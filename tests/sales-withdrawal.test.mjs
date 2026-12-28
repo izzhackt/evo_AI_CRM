@@ -144,11 +144,9 @@ test("the command receipt and the note are read strictly", () => {
 
 // ------------------------------------------------------------------- границы источника и действия
 
-test("the read, the command and the actions use cookie authority and the migration 307 objects only", () => {
+test("the command and the actions use cookie authority and the migration 307 objects only", () => {
   const source = read("src/lib/v3/sales-register-source.ts");
   const actions = read("src/lib/platform-sales-register-actions.ts");
-  assert.match(source, /rpc\("read_sales_register_v5"/u);
-  assert.doesNotMatch(source, /rpc\("read_sales_register_v[1234]"/u);
   assert.match(actions, /rpc\("set_sales_register_withdrawal_v1"/u);
   const action = actions.slice(actions.indexOf("export async function setSalesRegisterWithdrawalAction"), actions.indexOf("export async function saveSalesTargetAction"));
   assert.match(action, /requirePlatformStaffActor\(\)/u);

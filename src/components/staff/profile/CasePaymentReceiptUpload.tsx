@@ -29,6 +29,11 @@ const ROW_ACTION = "inline-flex min-h-11 items-center t-label text-fg-2 underlin
  * обновить историю оплаты.
  */
 export function CasePaymentReceiptUpload({ paymentEventId }: { paymentEventId: string }) {
+  return <ReceiptUpload endpoint={`/api/v2/payment-receipts/${paymentEventId}`} />;
+}
+
+/** То же для чеков «Отчёта продаж» (499): тот же ответ сервера, другой адрес. После загрузки кнопка остаётся выключенной — пересоздайте её. */
+export function ReceiptUpload({ endpoint, label = "Загрузить чек", align = "end" }: { endpoint: string; label?: string; align?: "start" | "end" }) {
   const hydrated = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -53,7 +58,7 @@ export function CasePaymentReceiptUpload({ paymentEventId }: { paymentEventId: s
     try {
       const body = new FormData();
       body.set("file", file);
-      const response = await fetch(`/api/v2/payment-receipts/${paymentEventId}`, { method: "POST", body });
+      const response = await fetch(endpoint, { method: "POST", body });
       if (response.status === 201) {
         stopped.current = true;
         setStatus("saved");
@@ -86,10 +91,10 @@ export function CasePaymentReceiptUpload({ paymentEventId }: { paymentEventId: s
 
   // До гидратации поле недоступно (выбор потерялся бы), но выглядит как обычно.
   const locked = status === "pending" || status === "saved" || status === "unknown";
-  return <div className="flex min-w-0 max-w-72 flex-col items-end gap-1 text-end" aria-busy={!hydrated || status === "pending"}>
+  return <div className={`flex min-w-0 max-w-72 flex-col gap-1 ${align === "start" ? "items-start text-start" : "items-end text-end"}`} aria-busy={!hydrated || status === "pending"}>
     <label className={`${ROW_ACTION} cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring ${locked ? "pointer-events-none text-fg-3 no-underline" : ""}`}>
       <input ref={input} type="file" accept={UPLOAD_DOCUMENT_ACCEPT} disabled={!hydrated || locked} onChange={upload} className="sr-only" />
-      {status === "pending" ? "Загружаем…" : "Загрузить чек"}
+      {status === "pending" ? "Загружаем…" : label}
     </label>
     {message ? <p role={status === "rejected" || status === "unknown" ? "alert" : "status"} className="break-words t-meta text-fg-2">{message}</p> : null}
     {status === "unknown" ? <button type="button" className={ROW_ACTION} onClick={() => router.refresh()}>Обновить историю оплаты</button> : null}

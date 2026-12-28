@@ -183,6 +183,16 @@ test("SQL platform-documents bucket and CHECKs (latest migration) follow STUDENT
   }
 });
 
+// Чеки «Отчёта продаж» (499): размер и типы держат CHECK таблицы, а не функция записи.
+test("SQL sales_register_receipts CHECKs: byte limit and types follow the module", () => {
+  const migration = migrations.filter((item) => item.text.includes("CREATE TABLE platform_private.sales_register_receipts (")).at(-1);
+  assert.ok(migration, "SQL: no migration creates platform_private.sales_register_receipts");
+  const table = /CREATE TABLE platform_private\.sales_register_receipts \(([\s\S]*?)\n\);/u.exec(migration.text);
+  const where = `SQL layer (${migration.name}) sales_register_receipts`;
+  assert.match(table[1], new RegExp(`byte_size BETWEEN 1 AND ${UPLOAD_MAX_BYTES}\\b`, "u"), `${where}: byte limit is not ${UPLOAD_MAX_BYTES} (UPLOAD_MAX_BYTES)`);
+  assert.deepEqual(sorted(documentMimesIn(table[1])), sorted(DOC_MIMES), `${where}: MIME list drifted from UPLOAD_DOCUMENT_MIME_TYPES`);
+});
+
 test("SQL platform-ai-agent-knowledge bucket (migration 271): limit and MIME types follow the AI upload formats", () => {
   const migration = migrations.filter((item) => item.text.includes("'platform-ai-agent-knowledge', 'platform-ai-agent-knowledge'")).at(-1);
   assert.ok(migration, "SQL: bucket platform-ai-agent-knowledge is not created in any migration");

@@ -10,14 +10,19 @@ import {
   searchSalesRegisterStudentsAction, readSalesReportConditionsPreviewAction,
   type SalesRegisterActionState, type SalesReportConditionsPreview,
 } from "@/lib/platform-sales-register-actions";
-import { SALES_CURRENCIES, type SalesRegisterRow, type SalesRegisterTarget, type SalesRegisterIntakeOptions } from "@/lib/platform-sales-register-contract";
+import { SALES_CREATE_DETAIL_KEYS, SALES_CURRENCIES, type SalesRegisterRow, type SalesRegisterTarget, type SalesRegisterIntakeOptions } from "@/lib/platform-sales-register-contract";
+import { bishkekDay } from "@/lib/platform-organization-time";
+import { UPLOAD_DOCUMENT_ACCEPT, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_MAX_BYTES } from "@/lib/portal/upload-limits";
+import { SalesExtraPayments } from "./sales-next/SalesExtraPayments";
+import { SalesReceipts, uploadSalesReceipt } from "./sales-next/SalesReceipts";
+import { decimal, extraDraftsOf, extraPaymentsText, extraPaymentsWire, minor } from "./sales-next/sales-payment-draft";
 import { salesManualReview, salesRowContractPaid } from "@/lib/sales-register-view";
 import { salesCountryCurator, salesCountryDirection } from "@/lib/sales-country-curator";
 import { isStudyCountryCode, studyCountryName } from "@/lib/study-countries";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 
 const MESSAGES: Record<Exclude<SalesRegisterActionState["status"], "idle">, string> = {
-  saved: "Сохранено в платформе.", invalid: "Проверьте поля, суммы, валюту и причину изменения.",
+  saved: "Сохранено в платформе.", invalid: "Проверьте поля, суммы, даты, валюту и причину изменения.",
   forbidden: "Нет доступа к этому действию или сотруднику.",
   stale: "Запись изменил другой сотрудник. Ваш ввод сохранён. Обновите данные и сравните изменения.",
   request_conflict: "Это уже сохранялось. Откройте запись и проверьте, всё ли на месте.",
@@ -35,15 +40,8 @@ const FIELD_LABELS: Record<string, string> = {
   paid: "Оплачено", paid_currency: "Валюта оплаты", paid_raw: "Исходная оплата",
   paid_contract: "Оплачено в валюте договора",
   needs_review: "Нужно уточнить", notes: "Примечание",
+  parent_name: "ФИО родителей", parent_phone: "Телефон родителей", paid_date: "Дата оплаты", receipt_note: "Чек", extra_payments: "Доплаты",
 };
-function decimal(minor: number | null): string { return minor === null ? "" : `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, "0")}`; }
-function minor(value: string): string {
-  if (value.trim() === "") return "";
-  const normalized = value.trim().replace(",", ".");
-  if (!/^\d{1,11}(\.\d{1,2})?$/.test(normalized)) return "invalid";
-  const [whole, cents = ""] = normalized.split(".");
-  return String(BigInt(whole) * BigInt(100) + BigInt(cents.padEnd(2, "0")));
-}
 function previewMoney(minorValue: number | null, currency: string | null): string {
   return minorValue === null || !currency ? "не указано" : `${decimal(minorValue)} ${currency}`;
 }
@@ -59,6 +57,8 @@ function fields(row: SalesRegisterRow | null, reportMonth: string, owner: string
     paid_contract: decimal(row ? salesRowContractPaid(row) : null),
     // Отметка в форме — ручная (253): пробелы, которые сервер отмечает сам, её заранее не ставят.
     needs_review: String(row ? salesManualReview(row) : true), notes: row?.notes ?? "",
+    parent_name: row?.parentName ?? "", parent_phone: row?.parentPhone ?? "", paid_date: row?.paidDate ?? "",
+    receipt_note: row?.receiptNote ?? "", extra_payments: extraDraftsOf(row),
   };
 }
 type FormProps = Readonly<{
@@ -140,20 +140,30 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const [conditionsPreview, setConditionsPreview] = useState<SalesReportConditionsPreview | null>(null);
   const [previewPending, startPreview] = useTransition();
   const selectionGeneration = useRef(0);
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptProblem, setReceiptProblem] = useState<"file" | "upload" | null>(null);
+  const finished = useRef(false);
+  // Форму могли закрыть, пока чек загружался: тогда с открытой страницы не уводим.
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const initialLeadRef = useRef(initialLead ?? null);
   const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => ({
     ...await saveSalesRegisterAction(previous, form), submittedVersion: base.version,
   }), { status: "idle", requestId, recordId, leadId: null, submittedVersion: base.version } as SalesRegisterActionState & { submittedVersion: number });
-  useEffect(() => {
-    if (!recordId && state.status === "saved" && state.recordId && state.reportMonth) {
-      const params = new URLSearchParams({ tab: "sales", year: state.reportMonth.slice(0, 4),
-        month: String(Number(state.reportMonth.slice(5, 7))), saved: state.recordId });
-      // Дело студента открыла сама продажа: отчёт ведёт в него, а не только в карточку лида.
-      if (state.studentCaseId) params.set("case", state.studentCaseId);
-      router.push(`/finance?${params.toString()}#saved-sale`);
-    }
-  }, [recordId, router, state.status, state.recordId, state.reportMonth, state.studentCaseId]);
+  const reportQuery = state.reportMonth ? { tab: "sales", year: state.reportMonth.slice(0, 4), month: String(Number(state.reportMonth.slice(5, 7))) } : null;
+  const finishSale = useEffectEvent(async () => {
+    if (recordId || finished.current || state.status !== "saved" || !state.recordId || !reportQuery) return;
+    finished.current = true;
+    if (receiptFile && !(await uploadSalesReceipt(state.recordId, receiptFile))) { setReceiptProblem("upload"); return; }
+    if (!mounted.current) return;
+    const params = new URLSearchParams({ ...reportQuery, saved: state.recordId });
+    // Дело студента открыла сама продажа: отчёт ведёт в него, а не только в карточку лида.
+    if (state.studentCaseId) params.set("case", state.studentCaseId);
+    router.push(`/finance?${params.toString()}#saved-sale`);
+  });
+  useEffect(() => { void finishSale(); }, [state.status, state.recordId]);
   const status = state.submittedVersion === base.version ? state.status : "idle";
+  const uploadingReceipt = !recordId && status === "saved" && receiptFile !== null && receiptProblem !== "upload";
   const fresh = fields(record, reportMonth, ownMembershipId, ownLabel);
   const displayValue = (key: string, value: string) => {
     if (key === "owner_membership_id") {
@@ -162,6 +172,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       return owner ? owner.label || "Сотрудник без имени" : "Сотрудник недоступен";
     }
     if (key === "needs_review") return value === "true" ? "Нужно уточнить" : "Данные уточнены";
+    if (key === "extra_payments") return extraPaymentsText(value) || "Нет";
     return value || "Не указано";
   };
   const changed = Boolean(record && record.version !== base.version);
@@ -182,8 +193,14 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     setDraft(previous => ({ ...previous, country: value }));
     setCountryAuto(Boolean(value)); autoCurator(value);
   };
+  /** Файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
+  function forgetStudentDetails() {
+    setReceiptFile(null); setReceiptProblem(null);
+    setDraft(previous => ({ ...previous, parent_name: "", parent_phone: "", paid_date: "", receipt_note: "" }));
+  }
   function chooseLead(lead: SalesRegisterIntakeOptions["leads"][number] | null) {
     const generation = ++selectionGeneration.current;
+    if ((lead?.id ?? "") !== leadId) forgetStudentDetails();
     setLeadId(lead?.id ?? ""); setSelectedLead(lead); setConditionsPreview(null);
     // Страна из анкеты лида: в пустое поле «Страна» и куратор этой страны.
     const applicationCountry = lead?.applicationCountry ?? null;
@@ -214,6 +231,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   useEffect(() => { searchInitialLead(); }, []);
   const searchStudents = () => startSearch(async () => {
     const generation = ++selectionGeneration.current;
+    forgetStudentDetails();
     setLeadId(""); setSelectedLead(null); setConditionsPreview(null);
     const result = await searchSalesRegisterStudentsAction(studentQuery).catch(() => ({ status: "unavailable" as const, leads: [] }));
     if (generation !== selectionGeneration.current) return;
@@ -223,13 +241,20 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const otherCurrency = Boolean(draft.service_cost_currency && draft.paid_currency && draft.paid_currency !== draft.service_cost_currency);
   const contractMinor = otherCurrency ? minor(draft.paid_contract) : "";
   const wire: Draft = { ...draft, report_month: `${draft.report_month}-01`, service_cost_minor: minor(draft.cost), paid_minor: minor(draft.paid),
-    paid_contract_minor: contractMinor, paid_contract_currency: contractMinor ? draft.service_cost_currency : "" };
+    paid_contract_minor: contractMinor, paid_contract_currency: contractMinor ? draft.service_cost_currency : "",
+    extra_payments: extraPaymentsWire(draft.extra_payments) };
   delete wire.cost; delete wire.paid; delete wire.paid_contract;
-  const input = (key: string, type = "text", required = false, maxLength = 200) => <label key={key} className="block min-w-0"><span className={fieldLabelCls}>{FIELD_LABELS[key]}</span>
-    <input type={type} value={draft[key]} onChange={event => update(key, event.target.value)} required={required} maxLength={maxLength}
+  const input = (key: string, type = "text", required = false, maxLength = 200, placeholder?: string) => <label key={key} className="block min-w-0"><span className={fieldLabelCls}>{FIELD_LABELS[key]}</span>
+    <input type={type} value={draft[key]} onChange={event => update(key, event.target.value)} required={required} maxLength={maxLength} placeholder={placeholder}
       min={type === "month" ? "1900-01" : type === "date" ? "1900-01-01" : undefined}
-      max={type === "month" ? "2100-12" : type === "date" ? "2100-12-31" : undefined}
+      // Оплата — не из будущего (так же проверяет база).
+      max={key === "paid_date" ? bishkekDay() : type === "month" ? "2100-12" : type === "date" ? "2100-12-31" : undefined}
       className={`${inputCls} min-h-11 w-full`} /></label>;
+  function chooseReceipt(file: File | null) {
+    const usable = Boolean(file && (UPLOAD_DOCUMENT_MIME_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size <= UPLOAD_MAX_BYTES);
+    setReceiptFile(usable ? file : null);
+    setReceiptProblem(file && !usable ? "file" : null);
+  }
   const currency = (key: string) => <label className="block"><span className={fieldLabelCls}>Валюта</span><select value={draft[key]} onChange={event => update(key, event.target.value)} className={`${inputCls} min-h-11 w-full`}>
     <option value="">Не указана</option>{SALES_CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
   </select></label>;
@@ -249,6 +274,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       {!recordId ? <>
         <input type="hidden" name="lead_id" value={leadId} />
         <input type="hidden" name="curator_membership_id" value={curatorId} />
+        {SALES_CREATE_DETAIL_KEYS.map(key => <input key={key} type="hidden" name={key} value={draft[key]} />)}
       </> : null}
       {recordId ? Object.entries(wire).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />) : null}
       <fieldset disabled={locked || record?.archived} className="space-y-6">
@@ -260,6 +286,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
             <label className="block"><span className={fieldLabelCls}>Имя или телефон</span><div className="flex gap-2">
               <input value={studentQuery} onChange={e => {
                 selectionGeneration.current += 1;
+                forgetStudentDetails();
                 setStudentQuery(e.target.value); setLeadId(""); setSelectedLead(null); setStudentResults([]); setSearchStatus("idle"); setConditionsPreview(null);
               }} onKeyDown={e => {
                 // Enter ищет: форма ниже сохраняет, а её кнопка до выбора лида недоступна — без этого Enter молчал.
@@ -294,9 +321,17 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
             <h2 className="t-item mb-2 text-fg">Условия продажи</h2>
             <ConditionsPreview leadId={leadId} preview={conditionsPreview} pending={previewPending} />
           </div> : null}
+          {leadId ? <div className={`border-t border-border pt-4 ${pair}`}>
+            {input("parent_name", "text", false, 500, "из карточки лида")}{input("parent_phone", "tel", false, 300)}
+            {input("paid_date", "date")}{input("receipt_note", "text", false, 200, "например, нал")}
+            <label className="block min-w-0"><span className={fieldLabelCls}>Файл чека</span>
+              {/* Без `name`: файл уходит отдельной загрузкой после сохранения продажи. */}
+              <input key={leadId} type="file" accept={UPLOAD_DOCUMENT_ACCEPT} onChange={event => chooseReceipt(event.target.files?.[0] ?? null)} className="t-body-compact min-h-11 max-w-full" />
+              {receiptProblem === "file" ? <span role="alert" className="t-meta text-fg-2">Нужен PDF, JPEG или PNG до 25 МБ.</span> : null}</label>
+          </div> : null}
         </> : null}
         {recordId ? <>
-        <div className={pair}>{input("applicant_name", "text", true, 300)}{input("phone", "tel")}{input("report_month", "month", true)}{input("signing_date", "date")}</div>
+        <div className={pair}>{input("applicant_name", "text", true, 300)}{input("phone", "tel")}{input("parent_name", "text", false, 500)}{input("parent_phone", "tel", false, 300)}{input("report_month", "month", true)}{input("signing_date", "date")}</div>
         <div className={panel ? "grid gap-5" : "grid gap-5 sm:grid-cols-2"}>
           <div className="space-y-3 border-t border-border pt-4"><div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
             <label><span className={fieldLabelCls}>Стоимость услуг</span><input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={draft.cost} onChange={e => update("cost", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("service_cost_currency")}
@@ -304,6 +339,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
           <div className="space-y-3 border-t border-border pt-4"><div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
             <label><span className={fieldLabelCls}>Оплачено</span><input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={draft.paid} onChange={e => update("paid", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("paid_currency")}
           </div>{record?.paidRaw ? <p className="break-words t-meta text-fg-3">В источнике: {record.paidRaw}</p> : null}
+          {input("paid_date", "date")}{input("receipt_note", "text", false, 200, "например, нал")}
           {/* Оплата в другой валюте: сколько это в валюте договора — вводит менеджер, система не пересчитывает (Э8.6). */}
           {otherCurrency ? <div className="space-y-1" data-testid="sales-contract-amount">
             <label className="block"><span className={fieldLabelCls}>Оплачено в валюте договора</span>
@@ -316,6 +352,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
           </div> : null}</div>
         </div>
         <p className="t-meta text-fg-3">Если сумма неизвестна, оставьте сумму и валюту пустыми.</p>
+        <SalesExtraPayments value={draft.extra_payments} onChange={value => update("extra_payments", value)} currency={draft.paid_currency || draft.service_cost_currency} />
         <div className={pair}>{input("manager_label", "text", false, 300)}
           {canChooseOwner ? <label><span className={fieldLabelCls}>Ответственный за продажу</span><select value={draft.owner_membership_id} disabled={locked} onChange={e => update("owner_membership_id", e.target.value)} className={`${inputCls} min-h-11 w-full`}>
             <option value="">Не назначен</option>{ownerOptions.map(owner => <option value={owner.id} key={owner.id}>{owner.label || "Сотрудник без имени"}</option>)}
@@ -331,7 +368,9 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
         </> : null}
       </fieldset>
       {readUnavailable ? <p role="alert" className="t-body-compact text-fg-2">Актуальные данные недоступны. Ввод сохранён; отправка остановлена.</p> : null}
-      {status !== "idle" ? <p role={status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{status === "saved" && !recordId ? "Продажа добавлена" : MESSAGES[status]}</p> : null}
+      {status !== "idle" ? <p role={status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{status === "saved" && !recordId ? uploadingReceipt ? "Продажа добавлена. Загружаю чек…" : "Продажа добавлена" : MESSAGES[status]}</p> : null}
+      {receiptProblem === "upload" && state.recordId && reportQuery ? <p role="alert" className="t-body-compact text-fg-2">Чек не загрузился. <Link
+        href={`/finance?${new URLSearchParams({ ...reportQuery, record: state.recordId, edit: "true" }).toString()}`} className="underline underline-offset-4">Прикрепите его в записи</Link>.</p> : null}
       {status === "conditions_missing" && leadId ? <Link href={`/profile?id=${encodeURIComponent(leadId)}&tab=overview#sale-conditions`} className={`${btnGhostCls} min-h-11`}>Заполнить условия в карточке</Link> : null}
       {changed ? <div className="space-y-3 border-s-2 border-border ps-4">
         <p className="t-label">Изменения другого сотрудника</p>
@@ -342,8 +381,9 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
         }}>Сверил изменения, продолжить с моим вводом</button>
       </div> : null}
       {status === "stale" || status === "unavailable" || readUnavailable ? <button type="button" className={`${btnGhostCls} min-h-11`} disabled={pending} onClick={() => router.refresh()}>Обновить данные без сброса ввода</button> : null}
-      <div className="flex flex-wrap gap-3"><button type="submit" disabled={!canSubmit} className={panel ? QUEUE_CONFIRM : `${btnCls} min-h-11`}>{pending ? "Сохраняем…" : recordId ? "Сохранить продажу" : "Сохранить"}</button><Link href={backHref} className={`${btnGhostCls} min-h-11`}>{status === "saved" ? panel ? "Готово" : "Готово — к отчёту" : "Отмена"}</Link></div>
+      <div className="flex flex-wrap gap-3"><button type="submit" disabled={!canSubmit} className={panel ? QUEUE_CONFIRM : `${btnCls} min-h-11`}>{pending ? "Сохраняем…" : recordId ? "Сохранить продажу" : "Сохранить"}</button>{uploadingReceipt ? null : <Link href={backHref} className={`${btnGhostCls} min-h-11`}>{status === "saved" ? panel ? "Готово" : "Готово — к отчёту" : "Отмена"}</Link>}</div>
     </form>
+    {record ? <SalesReceipts record={record} canWrite={!record.archived && !readUnavailable} /> : null}
     {record ? <details className="border-t border-border pt-3"><summary className="t-label cursor-pointer py-3">Источник и архив</summary>
       {record.sourceSheet ? <p className="my-3 t-body-compact text-fg-3">Импорт: {record.sourceSheet}, строка {record.sourceRow}.</p> : null}
       <ArchiveForm key={record.id} record={record} expectedVersion={base.version} requestId={archiveRequestId} disabled={readUnavailable || changed || pending || status === "saved"} backHref={backHref} />

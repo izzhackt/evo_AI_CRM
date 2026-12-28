@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requirePlatformStaffActor } from "./platform-guards";
 import { createSupabaseServerClient } from "./supabase/server";
 import { exactActionStringFields } from "./server/action-form-fields";
-import { parseSalesDate, parseSalesInteger, parseSalesUuid, SALES_CURRENCIES } from "./platform-sales-register-contract";
+import { parseSalesDate, parseSalesDetailsInput, parseSalesInteger, parseSalesUuid, SALES_CREATE_DETAIL_KEYS, SALES_CURRENCIES, SALES_EDIT_DETAIL_KEYS } from "./platform-sales-register-contract";
 import { readSalesRegisterIntakeOptions, readSalesRegisterWriteAccess, searchSalesRecordLeadOptions } from "./v3/sales-register-source";
 import { readLeadSaleConditions } from "./v3/lead-sale-conditions-source";
 import type { LeadSaleConditions } from "./lead-sale-conditions-contract";
@@ -47,8 +47,8 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   if (access !== "allowed") return outcome(form, access === "denied" ? "forbidden" : "unavailable");
   const operation = candidate(form, "operation");
   if (operation !== "create" && operation !== "update" && operation !== "archive" && operation !== "restore") return outcome(form, "invalid");
-  const fields = exactActionStringFields(form, operation === "create" ? [...BASE, ...INTAKE]
-    : operation === "update" ? [...BASE, ...REASON, ...EDIT, ...CONTRACT] : [...BASE, ...REASON]);
+  const fields = exactActionStringFields(form, operation === "create" ? [...BASE, ...INTAKE, ...SALES_CREATE_DETAIL_KEYS]
+    : operation === "update" ? [...BASE, ...REASON, ...EDIT, ...CONTRACT, ...SALES_EDIT_DETAIL_KEYS] : [...BASE, ...REASON]);
   if (!fields) return outcome(form, "invalid");
   const requestId = parseSalesUuid(fields.get("request_id"));
   const recordId = fields.get("record_id") === "" ? null : parseSalesUuid(fields.get("record_id"));
@@ -56,6 +56,10 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   if (!requestId || version === null || (operation === "create" ? recordId !== null || version !== 0 || fields.get("record_id") !== "" : !recordId || version < 1)) {
     return outcome(form, "invalid");
   }
+  // Платёжные поля (499): у архива и восстановления их нет.
+  const details = operation === "create" || operation === "update"
+    ? parseSalesDetailsInput(Object.fromEntries(fields), operation === "update") : {};
+  if (!details) return outcome(form, "invalid");
   const payload: Record<string, string | number | boolean | null> = {};
   let contractMinor: number | null = null;
   let contractCurrency: string | null = null;
@@ -105,13 +109,13 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   let needsLogin = false;
   try {
     const client = await createSupabaseServerClient();
-    const { data, error } = operation === "create" ? await client.schema("platform").rpc("create_sales_report_handoff", {
+    const { data, error } = operation === "create" ? await client.schema("platform").rpc("create_sales_report_handoff_v2", {
       p_organization_id: actor.organizationId, p_request_id: requestId, p_lead_id: leadId,
-      p_curator_membership_id: curatorId,
-    }) : await client.schema("platform").rpc("manage_sales_register_v2", {
+      p_curator_membership_id: curatorId, p_report_month: null, p_details: details,
+    }) : await client.schema("platform").rpc("manage_sales_register_v3", {
       p_organization_id: actor.organizationId, p_operation: operation, p_record_id: recordId,
       p_expected_version: version, p_fields: payload, p_paid_contract_minor: contractMinor,
-      p_paid_contract_currency: contractCurrency, p_reason: reason, p_request_id: requestId,
+      p_paid_contract_currency: contractCurrency, p_reason: reason, p_request_id: requestId, p_details: details,
     });
     if (error) {
       if (error.code === "42501") return outcome(form, "forbidden");
@@ -275,6 +279,23 @@ export async function setSalesRegisterWithdrawalAction(_previous: SalesWithdrawa
     revalidatePath("/profile");
     return outcome("saved", recordId, kind === null ? "withdraw_undo" : "withdraw");
   } catch { return outcome("unavailable"); }
+}
+
+export type SalesReceiptRemoveState = Readonly<{ status: "idle" | "saved" | "invalid" | "forbidden" | "stale" | "unavailable" }>;
+/** «Убрать» файл чека (499): менеджер отдела продаж; файл остаётся в хранилище, из записи он пропадает. */
+export async function removeSalesReceiptAction(recordId: string, receiptId: string, requestId: string): Promise<SalesReceiptRemoveState> {
+  const actor = await requirePlatformStaffActor();
+  if (!staffHasPermission(actor, "sales.register.manage") || isStaffPreview(actor)) return { status: "forbidden" };
+  if (!parseSalesUuid(recordId) || !parseSalesUuid(receiptId) || !parseSalesUuid(requestId)) return { status: "invalid" };
+  try {
+    const { data, error } = await (await createSupabaseServerClient()).schema("platform").rpc("remove_sales_receipt_v1", {
+      p_organization_id: actor.organizationId, p_record_id: recordId, p_receipt_id: receiptId, p_request_id: requestId,
+    });
+    if (error) return { status: error.code === "42501" ? "forbidden" : error.code === "PT409" ? "stale" : "unavailable" };
+    if (!data || typeof data !== "object" || Array.isArray(data) || data.receipt_id !== receiptId) return { status: "unavailable" };
+    revalidatePath("/finance");
+    return { status: "saved" };
+  } catch { return { status: "unavailable" }; }
 }
 
 export async function saveSalesTargetAction(_previous: SalesRegisterActionState, form: FormData): Promise<SalesRegisterActionState> {

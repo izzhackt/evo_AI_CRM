@@ -239,7 +239,7 @@ const saleRow = (over) => ({ id: "78000000-0000-4000-8000-000000000001", version
   university: "Тестовый университет", program: "Тестовая программа", direction: "", intake: "Осень 2026", contractNumber: "", managerLabel: "Тестовый Менеджер А", statusRaw: "Оплачено частично",
   ownerMembershipId: null, serviceCostRaw: "", serviceCostMinor: 100000, serviceCostCurrency: "USD", paidRaw: "", paidMinor: 40000, paidCurrency: "USD", needsReview: false, notes: "", archived: false,
   sourceKey: null, sourceKind: "manual", leadId: null, clientId: null, sourceSha256: null, sourceSheet: null, sourceRow: null, updatedAt: "2026-09-10T00:00:00Z",
-  paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], managerKey: "тестовый менеджер а", withdrawal: null, ...over });
+  paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], managerKey: "тестовый менеджер а", withdrawal: null, parentName: "", parentPhone: "", paidDate: null, receiptNote: "", extraPayments: [], receipts: [], ...over });
 
 test("the sales table carries the owner's columns as stored, the debt is cost - paid (a payment in som only by the EVO rate), and a row without data shows no invented number", () => {
   const ctx = { year: 2026, href: "/finance?tab=sales", manager: "Тестовый Менеджер А", showReportMonth: false, actionRequestId: null };
@@ -264,6 +264,11 @@ test("the sales table carries the owner's columns as stored, the debt is cost - 
   const plain = (value) => value.replace(/\u00a0/gu, " ");
   assert.deepEqual([sheet.phone, sheet.direction, plain(sheet.costAmount), sheet.costCurrency, plain(sheet.paidAmount), sheet.paidCurrency, sheet.dateFull],
     ["+996 000 000 001", "Тестовое направление", "1 900,00", "USD", "400,00", "KGS", "10.09.2026"]);
+  // С доплатами подсказка остатка называет всё оплаченное: 1 000 − (400 + 150) = 450.
+  const extra = { id: "78000000-0000-4000-8000-0000000000e1", paidOn: "2026-09-20", amountMinor: 15000, currency: "USD", note: "" };
+  const added = salesRowData(saleRow({ extraPayments: [extra] }), ctx);
+  assert.equal(added.debtMinor, 45000);
+  for (const part of ["450 USD", "1 000 USD", "550 USD"]) assert.ok(plain(added.remainderTitle).includes(part), `${part} in ${added.remainderTitle}`);
   const blank = salesRowData(saleRow({ serviceCostMinor: null, serviceCostCurrency: null, paidMinor: null, paidCurrency: null, signingDate: null }), ctx);
   assert.deepEqual([blank.costAmount, blank.costCurrency, blank.paidAmount, blank.paidCurrency, blank.dateFull], [null, null, null, null, null], "no data - no invented number");
 
@@ -292,7 +297,7 @@ test("the sheet summary: per salesperson the plan, the fact and the money receiv
   assert.equal(summary.paidUnknown, 1, "a sale in force without a payment is counted, not zeroed");
   assert.deepEqual(summary.currencies, [
     { currency: "USD", minor: 50000, kgsMinor: 4375000 }, { currency: "KGS", minor: 965000, kgsMinor: 965000 },
-    { currency: "RUB", minor: null, kgsMinor: null }, { currency: "EUR", minor: 0, kgsMinor: 0 },
+    { currency: "RUB", minor: 0, kgsMinor: 0 }, { currency: "EUR", minor: 0, kgsMinor: 0 },
   ]);
   assert.equal(summary.totalKgsMinor, summary.total.receivedKgsMinor);
   assert.equal(salesManagerKey("  Тестовый   Менеджер Б. "), "тестовый менеджер б");
@@ -307,6 +312,27 @@ test("the sheet summary: per salesperson the plan, the fact and the money receiv
   assert.equal(noRate.managers.some((one) => one.name === "Менеджер Без Продаж"), false, "without a plan month a planned manager without sales is not shown");
 });
 
+test("the sheet summary counts extra payments and rubles; without a rouble rate no som amount is invented", () => {
+  const extra = (id, amountMinor, currency, note = "") => ({ id, paidOn: "2026-09-12", amountMinor, currency, note });
+  const rows = [
+    saleRow({ id: "1", paidMinor: 40000, extraPayments: [extra("e1", 10000, "USD"), extra("e2", null, null, "после визы")] }),
+    saleRow({ id: "2", paidCurrency: "RUB", paidMinor: 100000 }),
+    saleRow({ id: "3", paidMinor: null, paidCurrency: null, extraPayments: [extra("e3", 10000, "USD")] }),
+  ];
+  const args = { rows, rates: { USD: 87.5, RUB: 1.1 }, planMonth: null, managerName: (row) => row.managerLabel, targets: [] };
+  const summary = salesExcelSummary(args);
+  assert.deepEqual(summary.currencies, [
+    { currency: "USD", minor: 60000, kgsMinor: 5250000 }, { currency: "KGS", minor: 0, kgsMinor: 0 },
+    { currency: "RUB", minor: 100000, kgsMinor: 110000 }, { currency: "EUR", minor: 0, kgsMinor: 0 },
+  ]);
+  assert.equal(summary.totalKgsMinor, 5360000);
+  assert.equal(summary.paidUnknown, 0, "an extra payment is money received even when the first payment is not filled");
+  const noRouble = salesExcelSummary({ ...args, rates: { USD: 87.5 } });
+  assert.equal(noRouble.currencies.find((one) => one.currency === "RUB").kgsMinor, null);
+  assert.equal(noRouble.totalKgsMinor, null);
+  assert.deepEqual(noRouble.missingRates, ["RUB"]);
+});
+
 test("the sheet summary on the screen: the rate and its date, honest notes about what is left out, nothing invented when the rows are not read", () => {
   const rows = [saleRow({ id: "1" }), saleRow({ id: "2", paidCurrency: "EUR", paidMinor: 10000 }), saleRow({ id: "3", paidMinor: null, paidCurrency: null })];
   const workspace = { withdrawn: { count: 1, paid: [] }, targets: [{ id: "t", version: 1, reportMonth: "2026-09-01", managerLabel: null, targetCount: 5 }] };
@@ -314,7 +340,8 @@ test("the sheet summary on the screen: the rate and its date, honest notes about
   const base = { rows, count, workspace, rates: { USD: 87.5 }, ratesUpdatedAt: "2026-09-24T05:00:00.000Z", planMonth: "2026-09-01", filtered: false,
     undatedHref: "/finance?tab=sales&sale=undated", rateEditable: true, managerName: (row) => row.managerLabel };
   const data = salesSheetData(base);
-  assert.deepEqual(data.rates, { usd: 87.5, eur: null, date: "24.09.26" });
+  assert.deepEqual(data.rates, { date: "24.09.26", items: [{ currency: "USD", kgs: 87.5 }, { currency: "EUR", kgs: null },
+    { currency: "RUB", kgs: null }, { currency: "KZT", kgs: null }, { currency: "CNY", kgs: null }] });
   assert.equal(data.summary.total.plan, 5);
   assert.equal(data.sales, null, "the number is in the table already");
   assert.deepEqual(data.notes.map((note) => note.text.replace(/\u00a0/gu, " ")), [

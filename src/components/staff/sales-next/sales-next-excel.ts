@@ -1,7 +1,7 @@
 import type { SalesRegisterRow, SalesRegisterWorkspace } from "@/lib/platform-sales-register-contract";
 import type { SalesCountRead } from "@/lib/sales-numbers-contract";
 import { salesExcelSummary } from "@/lib/sales-excel-summary";
-import type { SalesEvoRates } from "@/lib/sales-evo-rate";
+import { SALES_RATE_CURRENCIES, type SalesEvoRates } from "@/lib/sales-evo-rate";
 import { recordsWord } from "@/lib/sales-register-view";
 
 import type { SalesNote, SalesSheetSummaryData } from "./sales-next-types";
@@ -45,7 +45,8 @@ export function salesSheetData(args: Readonly<{
   return {
     summary,
     sales: summary ? null : filtered ? null : available?.sales ?? null,
-    rates: { usd: rates?.USD ?? null, eur: rates?.EUR ?? null, date: args.ratesUpdatedAt ? short.format(new Date(args.ratesUpdatedAt)) : null },
+    rates: { date: args.ratesUpdatedAt ? short.format(new Date(args.ratesUpdatedAt)) : null,
+      items: SALES_RATE_CURRENCIES.map((currency) => ({ currency, kgs: rates?.[currency] ?? null })) },
     notes,
   };
 }

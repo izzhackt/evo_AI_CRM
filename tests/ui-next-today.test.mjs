@@ -307,7 +307,7 @@ test("строка ведёт на свою запись; «Назначить»
     assert.ok(row.href.includes(row.key.split(":")[1]), `${row.name}: ${row.href}`);
   }
   const [request] = groups.waiting.rows;
-  assert.deepEqual(request.assign, { label: `Назначить ответственного: ${request.name}`, href: `/pipeline?lead=${request.key.slice("lead:".length)}` });
+  assert.deepEqual(request.assign, { label: `Назначить ответственного: ${request.name}`, href: `/profile?id=${request.key.slice("lead:".length)}` });
   // У руководителя ОЗО так назначают куратора.
   const uncurated = today.get("head-admissions").groups.waiting.rows.filter((row) => row.assign);
   assert.deepEqual(uncurated.map((row) => row.name), ["Жанна Вводная", "Лейла Тестовая"]);
@@ -467,7 +467,8 @@ test("«Сегодня» в просмотре роли: одна страниц
     assert.deepEqual([props.permissions.preview, props.permissions.admin], [true, false], name);
     assert.equal(count(html, /aria-label="(?:Завершить|Действия)/gu), 0, `${name}: действий нет`);
   }
-  assert.deepEqual(viewOf("preview-sales").notices.map(({ kind, source }) => [kind, source]), [["preview", "leads"]]);
-  assert.deepEqual(viewOf("preview-admissions").notices, []);
+  // Чаты без ответа читаются под настоящей сессией, поэтому в просмотре роли их нет — и об этом сказано.
+  assert.deepEqual(viewOf("preview-sales").notices.map(({ kind, source }) => [kind, source]), [["preview", "leads"], ["preview", "inbox"]]);
+  assert.deepEqual(viewOf("preview-admissions").notices.map(({ kind, source }) => [kind, source]), [["preview", "inbox"]]);
   assert.equal("calls" in viewOf("preview-admissions").numbers, false, "«Поступление» — без звонков продаж");
 });

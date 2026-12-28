@@ -125,7 +125,6 @@ test("URL-addressable: each page keeps its own parameter, and closing drops only
   // «Отчёт продаж»: строка открывает запись просмотром (Э8.6), правка — `&edit=true` из «Исправить запись».
   assert.match(numbers.get("report-panel"), /href="\/finance\?tab=sales&amp;year=2026&amp;month=9&amp;record=78787878-5555-4555-8555-000000000001"/u);
   assert.match(numbers.get("report-panel"), /data-testid="sales-record-edit" href="\/finance\?tab=sales&amp;year=2026&amp;month=9&amp;record=78787878-5555-4555-8555-000000000002&amp;edit=true"/u);
-  assert.match(read("src/components/staff/Pipeline.tsx"), /window\.history\.pushState\(null, "", href\)/u, "the board keeps ?lead= client-side");
 });
 
 test("«Сегодня» opens the same panels: each row leads to the address its page keeps", () => {
@@ -146,11 +145,11 @@ test("«Сегодня» opens the same panels: each row leads to the address it
     assert.deepEqual([kind, params.view, params.curator, params.open], ["ok", view, curator, CASE], `«Студенты» open this case in «${view}»`);
   }
 
-  // Лид — панель доски, заявка — панель своей вкладки «Заявок», задача — панель «Задач».
+  // Лид — его карточка (боковой панели доски с 28.12.2026 нет), заявка — панель своей вкладки «Заявок» (раздел открыт администратору), задача — панель «Задач».
   const lead = { id: LEAD, name: "Марат Примеров", stageKey: "new", source: "website", nextAction: null, due: "none", stageAgeDays: 1,
     workflow: { currentOwnerMembershipId: null, nextActionDueDate: null } };
-  assert.equal(todayLeadItems([lead], today)[0].openHref, `/pipeline?lead=${LEAD}`);
-  const [request] = todayRequestItems([lead]);
+  assert.equal(todayLeadItems([lead], today)[0].openHref, `/profile?id=${LEAD}`);
+  const [request] = todayRequestItems([lead], { requestsPage: true });
   assert.equal(request.openHref, `/requests?source=website&open=${encodeURIComponent(`lead:${LEAD}`)}`);
   assert.equal(parseRequestSelection(paramsOf(request.openHref)).source, "website");
   assert.deepEqual(parseRequestOpen(paramsOf(request.openHref).open), { kind: "lead", id: LEAD });

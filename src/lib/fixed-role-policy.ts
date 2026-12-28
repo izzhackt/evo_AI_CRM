@@ -78,7 +78,7 @@ type RouteCapabilityRequirement = readonly [
 
 const ROUTE_CAPABILITY_ANY_OF = {
   "/main": ["sales.read", "admissions.read"],
-  "/requests": ["sales.read"],
+  "/requests": ["admin.preview"],
   "/pipeline": ["sales.read"],
   "/admissions-pipeline": ["admissions.read"],
   "/inbox": ["messaging.read"],

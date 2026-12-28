@@ -791,6 +791,7 @@ test("the layout computes `financeSection` next to the existing reads and hands 
     "@/lib/v3/account-deletion-source": { readOpenAccountDeletionCount: async () => null },
     "@/lib/v3/staff-notification-source": { readStaffNotificationsForActor: async () => null },
     "@/lib/v3/report-links-source": { readFinanceSectionAccess: async (a) => { reads.push(a === actor); return finance(); } },
+    "@/lib/server/view-as-menu": { readViewAsMenu: async () => undefined },
   })("src/app/(staff)/layout.tsx").default;
   for (const [actor, result, expected] of [[admin, () => true, true], [accountant, () => true, true], [accountant, () => false, false]]) {
     shellProps.length = 0;
@@ -810,7 +811,7 @@ test("the layout computes `financeSection` next to the existing reads and hands 
   assert.equal(failing.props.children[0].props.financeSection, false);
   assert.ok(reads.length >= 4);
   const layout = read("src/app/(staff)/layout.tsx");
-  assert.match(layout, /const \[notifications, deletionRequests, financeSection\] = await Promise\.all\(\[/u, "one parallel batch with the existing reads");
+  assert.match(layout, /const \[notifications, deletionRequests, financeSection[^\]]*\] = await Promise\.all\(\[/u, "one parallel batch with the existing reads");
   assert.match(layout, /financeSection=\{financeSection\}/u);
   const shell = read("src/components/staff/AppShell.tsx");
   assert.match(shell, /buildV3Navigation\(actor, pathname, query, \{ financeSection \}\)/u);

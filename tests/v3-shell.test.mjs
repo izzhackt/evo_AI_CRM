@@ -52,13 +52,12 @@ const nav = (who, href = "/main") => {
 };
 const ids = (links) => links.map((link) => link.id);
 
-test("tab slots per role follow the owner's order: admissions and Admin — Студенты · Задачи · Переписка, sales — Воронка · Заявки · Задачи", () => {
+test("tab slots per role follow the owner's order: admissions and Admin — Студенты · Задачи · Переписка, sales — Воронка · Задачи · Inbox", () => {
   // 27.09.2026 (owner decision): «Переписка» (its short name since 28.09.2026)
-  // stands where «Переписки» of Э5 stood; the sales WhatsApp takes no slot of its own.
-  // Slots follow destinations, not groups: «Заявки» moving from «Общее» to
-  // «Продажи» (owner decision 28.09.2026) changes no slot.
+  // stands where «Переписки» of Э5 stood. «Заявки» are the admin's only since
+  // 28.12.2026, so their sales slot goes to the next menu item, Inbox.
   const admissions = ["home", "admissions-worklist", "tasks", "messages"];
-  const sales = ["home", "pipeline", "requests", "tasks"];
+  const sales = ["home", "pipeline", "tasks", "inbox"];
   for (const [who, kind, expected] of [
     ["admin", "admissions", admissions],
     ["admin-preview-admissions", "admissions", admissions],
@@ -71,14 +70,14 @@ test("tab slots per role follow the owner's order: admissions and Admin — Ст
     assert.deepEqual(ids(tabs.links), expected, who);
   }
   assert.deepEqual(shellTabs(nav("admin")).links.map((link) => link.label), ["Сегодня", "Студенты", "Задачи", "Переписка"]);
-  assert.deepEqual(shellTabs(nav("sales-staff")).links.map((link) => link.label), ["Сегодня", "Воронка продаж", "Заявки", "Задачи"]);
-  // WhatsApp does not make a sales role an admissions one; its four slots are
-  // taken, so WhatsApp lives in «Ещё», which lights up on its page.
+  assert.deepEqual(shellTabs(nav("sales-staff")).links.map((link) => link.label), ["Сегодня", "Воронка продаж", "Задачи", "Inbox"]);
+  // WhatsApp does not make a sales role an admissions one. Sales have it as a
+  // tab; the Admin's four slots are taken, so there it lives in «Ещё», which
+  // lights up on its page.
   assert.equal(shellTabs(nav("sales-staff")).kind, "sales");
-  for (const who of ["sales-staff", "admin-preview-sales", "admin"]) {
-    const onWhatsApp = shellTabs(nav(who, "/inbox"));
+  for (const [who, inMore] of [["sales-staff", false], ["admin-preview-sales", false], ["admin", true]]) {
     assert.equal(nav(who, "/inbox").activeId, "inbox", who);
-    assert.equal(onWhatsApp.currentInMore, true, `${who}: WhatsApp is in «Ещё»`);
+    assert.equal(shellTabs(nav(who, "/inbox")).currentInMore, inMore, who);
   }
   // The student chat highlights its own tab.
   assert.equal(shellTabs(nav("admissions-staff", "/messages?queue=all")).currentInMore, false);
@@ -156,7 +155,7 @@ test("tab labels fit one line: short label only where the full one does not, and
       assert.ok(label.text.length < label.name.length, link.id);
     }
   }
-  assert.deepEqual(shellTabs(nav("sales-staff")).links.map((link) => shellTabLabel(link).text), ["Сегодня", "Воронка", "Заявки", "Задачи"]);
+  assert.deepEqual(shellTabs(nav("sales-staff")).links.map((link) => shellTabLabel(link).text), ["Сегодня", "Воронка", "Задачи", "Inbox"]);
   assert.deepEqual(shellTabs(nav("admin")).links.map((link) => shellTabLabel(link).text), ["Сегодня", "Студенты", "Задачи", "Переписка"]);
   assert.equal(shellTabLabel({ id: "pipeline", label: "Воронка продаж" }).name, "Воронка продаж");
   // Owner decision 28.09.2026: the menu item itself is «Переписка» — the tab
@@ -202,7 +201,7 @@ const EXPECTED_TABS = {
   admin: ["Сегодня", "Студенты", "Задачи", "Переписка"],
   admissions: ["Сегодня", "Студенты", "Задачи", "Переписка"],
   "admissions-staff": ["Сегодня", "Студенты", "Задачи", "Переписка"],
-  sales: ["Сегодня", "Воронка", "Заявки", "Задачи"],
+  sales: ["Сегодня", "Воронка", "Задачи", "Inbox"],
 };
 function tabbar(html) {
   const start = html.indexOf('<nav aria-label="Быстрые разделы"');
@@ -273,20 +272,19 @@ test("one shell: no top bar; menu holds create, bell, preview exit and account; 
   assert.match(surface("rail-admin"), /data-testid="menu-collapse"[^>]*aria-expanded="false"[^>]*aria-label="Меню"/u);
 });
 
-// Решение владельца 28.09.2026: «Заявки» — первыми в «Продажах», а не в
-// «Общем». Меню компьютера и лист «Ещё» — одна разметка (MenuLists), поэтому
-// её проверка — проверка обоих. Места нижней панели выбираются по разделам и
-// не меняются (EXPECTED_TABS выше).
+// «Заявки» — первыми в «Продажах» (решение владельца 28.09.2026) и только у
+// администратора (решение владельца 28.12.2026). Меню компьютера и лист «Ещё» —
+// одна разметка (MenuLists), поэтому её проверка — проверка обоих.
 const MENU_BY_ROLE = {
   // «ИИ-агент» (план ИИ-агента §12.2): после «Базы знаний» у всех, кому открыт маршрут (ai.agent.use).
   // «Маркетинг» и «Финансы» (решение владельца 26.10.2026) — разделы верхнего уровня после «Поступления», а не пункты «Общего».
   admin: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
-  // Просмотр «Приёмной»: у фиксированной роли нет sales.read — ни доски, ни «Заявок», как и раньше;
+  // Просмотр «Приёмной»: у фиксированной роли нет sales.read — доски нет, как и раньше;
   // WhatsApp у неё с 06.10.2026 («нет, все могут»): единственный пункт «Продаж».
   admissions: { sales: ["/inbox"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
-  // Куратор с lead.read: правило D скрывает доску, «Заявки» остаются; «Финансы» ей не даются, её «Динамика продаж» осталась под «Сегодня» (06.11.2026), а WhatsApp с 06.10.2026 виден (communication.read.full).
-  "admissions-staff": { sales: ["/requests", "/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
-  sales: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
+  // Куратор с lead.read: правило D скрывает доску; «Финансы» ей не даются, её «Динамика продаж» осталась под «Сегодня» (06.11.2026), а WhatsApp с 06.10.2026 виден (communication.read.full).
+  "admissions-staff": { sales: ["/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
+  sales: { sales: ["/pipeline", "/inbox", "/quick-replies"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
 };
 function menuOf(html) {
   const list = html.slice(html.indexOf('<ul aria-label="Навигация по разделам"'), html.indexOf('<section aria-label="Общее"'));
@@ -306,7 +304,7 @@ function menuOf(html) {
   return { sales: group("Продажи"), sections, common: hrefs(common), rail: /role="group" aria-label="Продажи"/u.test(list) };
 }
 
-test("menu per role: «Заявки» lead «Продажи» wherever the role may open them, «Общее» starts with «Задачи», «Маркетинг» and «Финансы» stand between", () => {
+test("menu per role: «Заявки» lead «Продажи» of the admin and stand nowhere else, «Общее» starts with «Задачи», «Маркетинг» and «Финансы» stand between", () => {
   for (const { name, role, html } of surfaces) {
     const { rail, ...menu } = menuOf(html);
     assert.equal(rail, name.startsWith("rail-"), `${name}: rail list only when collapsed`);
@@ -425,11 +423,11 @@ test("one shell for every staff member: the layout has no look switch, the old s
   // Счётчик запросов на удаление аккаунта (миграция 315, UI-F6) приходит от сервера вместе с уведомлениями; пункт «Финансы»
   // (миграция 323) — точная проверка права на всю организацию, её тоже считает layout.
   // «Новый вид» (#1327): `data-ui="next"` у всех, переключателя нет (tests/ui-next-foundation.test.mjs).
-  assert.match(layout, /<div className="v3-world" data-surface="staff" data-ui="next">\s*<AppShell actor=\{actor\} initialNotifications=\{notifications\} deletionRequests=\{deletionRequests\} financeSection=\{financeSection\} menuCollapsed=\{menuCollapsed\}>/u);
+  assert.match(layout, /<div className="v3-world" data-surface="staff" data-ui="next">\s*<AppShell actor=\{actor\}/u);
   assert.doesNotMatch(layout, /look/iu, "no look is read or passed");
   assert.equal(existsSync(new URL("../src/components/staff/AppShellNext.tsx", import.meta.url)), false, "one shell file");
   const appShell = read("src/components/staff/AppShell.tsx");
-  assert.match(appShell, /export function AppShell\(\{\s*children,\s*actor,\s*initialNotifications,\s*deletionRequests = null,\s*financeSection,\s*menuCollapsed = false,\s*initialChatUnread = 0,\s*\}/u);
+  assert.match(appShell, /export function AppShell\(\{\s*children,\s*actor,\s*initialNotifications,\s*deletionRequests = null,\s*financeSection,\s*menuCollapsed = false,\s*initialChatUnread = 0,\s*viewAs,\s*\}/u);
   assert.doesNotMatch(appShell, /CurrentAppShell|AppShellNext|look|md:min-h-16|Открыть навигацию/u, "no second shell and no top bar");
   // Колокольчик — один вид: кнопка меню с панелью в верхнем слое.
   const notifications = read("src/components/staff/StaffNotifications.tsx");

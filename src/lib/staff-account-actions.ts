@@ -1,13 +1,17 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "./supabase/server";
 import { resolvePlatformActor } from "./platform-auth";
+import { VIEW_AS_COOKIE } from "./view-as";
 
 export type StaffAccountState = Readonly<{ ready: boolean; email: string; error: string }>;
 
 export async function acceptStaffAccountAction(_previous: StaffAccountState, form: FormData): Promise<StaffAccountState> {
   try {
+    // Ссылка из письма начинает новый вход: оставшийся «Смотреть как» не дал бы её принять.
+    (await cookies()).delete(VIEW_AS_COOKIE);
     const client = await createSupabaseServerClient();
     const tokenHash = String(form.get("token_hash") ?? "");
     const type = form.get("type");

@@ -37,8 +37,8 @@ const request = { key: "lead:1", source: "requests", band: "waiting", title: "Н
 const other = { ...request, key: "lead:2", source: "leads", band: "overdue", title: "Позвонить клиенту", reason: "действие просрочено" };
 const lead = (patch = {}) => ({ id: "l1", name: "Звонок +996 ••• 25 62 82", source: "phone_call", stageKey: "new", nextAction: null, nextActionAt: null, isTest: false, createdAt: "2026-12-09T03:07:00.000Z",
   workflow: { currentOwnerDisplayName: "Айжан Примерова", nextActionDueDate: null }, ...patch });
-const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: false, selected: false, today: "2026-12-09", href: "/pipeline?lead=l1", onOpen: () => {}, dueWord: null });
-const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/pipeline?lead=l1", openLead: () => () => {} });
+const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: false, selected: false, today: "2026-12-09", href: "/profile?id=l1", onOpen: () => {}, dueWord: null });
+const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/profile?id=l1", openLead: () => () => {} });
 const steps = salesPipelineSteps().map((step) => ({ key: step.key, title: step.label }));
 const tabs = [{ key: "all", label: "Все", count: 9, href: "/list" }, { key: "last", label: "Последняя", count: 5, href: "/list?tab=last" }];
 const stageMenu = (focus, truncated) => stageFilterMenu(steps, ["new", "new", "no_answer", "handed_off"].map((stageKey) => lead({ stageKey })), focus, truncated, (stage) => (stage === "all" ? "/pipeline" : "/pipeline?stage=" + stage));

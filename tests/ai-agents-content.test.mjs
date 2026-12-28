@@ -399,15 +399,19 @@ test("факты в инструменте, не в промпте: нет су�
   assert.match(facts("curator-my"), /topic_prefix: visa\.my\./);
   assert.match(facts("director"), /metric\.funnel\.stuck_lead/);
   // Правила остаются дословно, даже если тот же смысл есть фактом (факт может истечь, правило нет).
-  assert.ok(AI_AGENT_PREAMBLE.includes("Никаких гарантий поступления, визы, стипендии, сроков решения университета, посольства и других третьих сторон."));
+  // Решение владельца 28.12.2026: поступление гарантируется только по Китаю (есть в договоре), виза нигде, возврат не обещается.
+  assert.match(AI_AGENT_PREAMBLE, /Никаких гарантий визы, стипендии/);
+  assert.match(AI_AGENT_PREAMBLE, /Гарантия поступления[^\n]*только по Китаю/);
+  assert.match(AI_AGENT_PREAMBLE, /По остальным странам поступление не гарантируй/);
+  assert.match(AI_AGENT_PREAMBLE, /Возврат денег не обещай/);
   assert.ok(AI_AGENT_PREAMBLE.includes("Скидку агента или партнёрскую скидку никогда не называй стипендией."));
   assert.ok(AI_AGENT_PREAMBLE.includes("Не придумывай реквизиты и инструкции по оплате."));
   for (const key of ["curator-cn", "curator-my"]) assert.match(facts(key), /без партнёра/);
-  assert.ok(facts("curator-cn").includes("зачисление, стипендию и визу не гарантируй"));
+  assert.ok(facts("curator-cn").includes("Конкретный вуз, стипендию и визу не гарантируй"));
   assert.ok(facts("curator-cn").includes("Не называй предварительное решение зачислением"));
-  assert.ok(facts("curator-cn").includes("Никаких гарантий зачисления, стипендии или визы."));
+  assert.ok(facts("curator-cn").includes("Никаких гарантий стипендии, визы или конкретного вуза."));
   assert.ok(facts("curator-my").includes("гарантий поступления и визы не давай"));
-  assert.ok(facts("sales").includes("Не гарантируй поступление, визу, стипендию, сроки решений и балл на экзамене."));
+  assert.match(facts("sales"), /Не гарантируй визу, стипендию[^\n]*Поступление гарантируй только по Китаю/);
   assert.ok(facts("sales").includes("Рассрочку и дополнительные скидки не обещай"));
 });
 

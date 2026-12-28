@@ -88,6 +88,9 @@ export function CompanyFactForm({ fact, onDone, onLockedChange }: Readonly<{
         </>
       ) : (
         <div>
+          {/* Действие ждёт один и тот же набор полей; тему и аудиторию правка не меняет, поэтому они пустые. */}
+          <input type="hidden" name="topic" value="" />
+          <input type="hidden" name="audience" value="" />
           <p className="font-medium text-fg [overflow-wrap:anywhere]">{companyFactTopicTitle(fact.topic)}</p>
           <p className="t-meta text-fg-3 [overflow-wrap:anywhere]">{fact.topic} · {COMPANY_FACT_AUDIENCE_WORD[fact.audience]}</p>
         </div>

@@ -5,19 +5,34 @@ import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "./config.ts";
 import { createStatelessSupabaseClient } from "./stateless-client.ts";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "../session-cookie.ts";
+import { VIEW_AS_COOKIE, setViewAsReader, viewAsFetch, viewAsTarget } from "../view-as.ts";
+
+// Привилегированный клиент сам cookie не читает: «кого смотрят» в этом запросе он узнаёт отсюда.
+setViewAsReader(async () => {
+  try {
+    return viewAsTarget((await cookies()).get(VIEW_AS_COOKIE)?.value);
+  } catch {
+    return null; // вне запроса смотреть некому
+  }
+});
 
 export type SupabaseServerContext = Readonly<{
   client: SupabaseClient;
 }>;
 
-/** sessionOnly: вход «Это моё устройство» без галочки; без параметра решает cookie SESSION_ONLY_COOKIE. */
+/**
+ * sessionOnly: вход «Это моё устройство» без галочки; без параметра решает cookie SESSION_ONLY_COOKIE.
+ * ownIdentity: от себя, даже когда администратор смотрит чужими глазами (выбор сотрудника и выход).
+ */
 export async function createSupabaseServerClient(
-  settings: Readonly<{ sessionOnly?: boolean }> = {},
+  settings: Readonly<{ sessionOnly?: boolean; ownIdentity?: boolean }> = {},
 ): Promise<SupabaseClient> {
   const config = getSupabasePublicConfig();
   const cookieStore = await cookies();
+  const viewing = settings.ownIdentity ? null : viewAsTarget(cookieStore.get(VIEW_AS_COOKIE)?.value);
 
   return createServerClient(config.url, config.publishableKey, {
+    ...(viewing ? { global: { fetch: viewAsFetch(viewing) } } : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

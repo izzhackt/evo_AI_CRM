@@ -115,7 +115,7 @@ export type TodayLine = Readonly<{
 /** Все строки страницы одним порядком: от срочного к ближайшему, внутри группы — как у самого сотрудника. */
 export function todayLines({ departments, own }: TodayBoard, today: string): readonly TodayLine[] {
   return [...departments.flatMap((department) => department.lists), own]
-    .flatMap((list) => list.rows.map((item): TodayLine => ({ key: item.key, item, list: list.key, owner: item.source === "requests" ? "Без ответственного" : list.label })))
+    .flatMap((list) => list.rows.map((item): TodayLine => ({ key: item.key, item, list: list.key, owner: item.source === "requests" ? "Без ответственного" : item.ownerless ?? list.label })))
     .sort((left, right) => compareTodayItems(left.item, right.item, today));
 }
 

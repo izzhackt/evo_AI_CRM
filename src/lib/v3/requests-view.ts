@@ -3,6 +3,7 @@ import { formatQueueDay } from "../../components/staff/queue/due-bucket.ts";
 import { dayInOrganizationTimezone } from "../platform-task-deadline.ts";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 import {
+  REQUEST_SOURCE_FILTERS,
   requestTabCount,
   requestsHref,
   type RequestKind,
@@ -20,7 +21,7 @@ import { leadDisplayName, source as sourceWord } from "./wording.ts";
  * функции: их проверяют тесты и статический рендер.
  */
 export const REQUEST_TAB_LABELS: Readonly<Record<RequestSourceFilter, string>> = {
-  all: "Все", website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонки", chinese_lesson: "Китайский", platform_application: "Анкеты", portal_consultation: "Консультации",
+  all: "Все", website: "Сайт", whatsapp: "WhatsApp", instagram: "Instagram", phone_call: "Звонки", chinese_lesson: "Китайский", platform_application: "Анкеты", portal_consultation: "Консультации",
 };
 /**
  * Имя строки: лид, созданный звонком с неизвестного номера, база называет «Звонок +996 ••• 00 02 01» —
@@ -32,10 +33,10 @@ export function requestDisplayName(row: Pick<RequestRow, "source" | "personName"
 }
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatusFilter, string>> = { waiting: "Ждут разбора", all: "Включая разобранные" };
 export const REQUEST_SOURCE_WORDS: Readonly<Record<RequestRow["source"], string>> = {
-  website: "Сайт", whatsapp: "WhatsApp", phone_call: "Звонок", chinese_lesson: sourceWord("chinese_lesson") ?? "Китайский: урок", platform_application: "Анкета", portal_consultation: "Консультация",
+  website: "Сайт", whatsapp: "WhatsApp", instagram: "Instagram", phone_call: "Звонок", chinese_lesson: sourceWord("chinese_lesson") ?? "Китайский: урок", platform_application: "Анкета", portal_consultation: "Консультация",
 };
 const KIND_WORDS: Readonly<Record<RequestKind, string>> = {
-  lead: "Заявки с сайта и WhatsApp", application: "Анкеты", consultation: "Консультации с портала",
+  lead: "Заявки с сайта, WhatsApp и Instagram", application: "Анкеты", consultation: "Консультации с портала",
 };
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
@@ -102,21 +103,20 @@ export function requestTriage(row: RequestRow, options: Readonly<{ actorMembersh
 
 export type RequestTabView = Readonly<{ key: RequestSourceFilter; label: string; href: string; count: number | null; current: boolean }>;
 
-/** Вид источника: три лидовых источника — «lead», анкеты и консультации — по одному. */
+/** Вид источника: источники лидов — «lead», анкеты и консультации — по одному. */
 function kindOfSource(source: Exclude<RequestSourceFilter, "all">): RequestKind {
   return source === "platform_application" ? "application" : source === "portal_consultation" ? "consultation" : "lead";
 }
 
 /**
- * Вкладки «Все · Сайт · WhatsApp · Звонки · Анкеты · Консультации» с числами из
+ * Вкладки «Все», источники лидов, «Анкеты» и «Консультации» с числами из
  * чтения при выбранном состоянии. Вкладки вида, который роль не читает, нет;
  * без чтения — вкладки без чисел. «Звонки» есть, только когда звонки входят в
  * чтение (телефония включена для сотрудников, T9); выбранная вкладка остаётся
  * всегда, чтобы устаревшая ссылка не вела на страницу без места.
  */
 export function requestTabs(selection: RequestSelection, queue: RequestsQueue | null): readonly RequestTabView[] {
-  const sources: readonly RequestSourceFilter[] = ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"];
-  return sources
+  return REQUEST_SOURCE_FILTERS
     .filter((source) => source === "all" || source === selection.source
       || (source === "phone_call" ? queue !== null && queue.phoneCalls
         : !queue || queue.states[kindOfSource(source)] === "ready"))
@@ -158,13 +158,14 @@ export function requestClosedLine(queue: RequestsQueue): string | null {
 const ARRIVALS: Readonly<Record<Exclude<RequestSourceFilter, "all">, string>> = {
   website: "заявки с формы сайта",
   whatsapp: "обращения из WhatsApp, когда он подключён",
+  instagram: "обращения из Instagram",
   phone_call: "звонки с неизвестных номеров",
   chinese_lesson: "записи на бесплатный урок китайского",
   platform_application: "анкеты поступающих с сайта",
   portal_consultation: "запросы консультаций с портала студента",
 };
 const KIND_ARRIVALS: Readonly<Record<RequestKind, string>> = {
-  lead: "заявки с сайта и из WhatsApp", application: "анкеты поступающих", consultation: "запросы консультаций с портала студента",
+  lead: "заявки с сайта, из WhatsApp и Instagram", application: "анкеты поступающих", consultation: "запросы консультаций с портала студента",
 };
 
 /**
@@ -187,7 +188,7 @@ export function requestEmptyWhat(queue: RequestsQueue, source: RequestSourceFilt
   if (!readable.length) return null;
   if (source !== "all") return `Сюда приходят ${ARRIVALS[source]}.`;
   const words = readable.map((kind) => kind === "lead" && queue.phoneCalls
-    ? `${KIND_ARRIVALS.lead} и звонки с неизвестных номеров` : KIND_ARRIVALS[kind]);
+    ? `${KIND_ARRIVALS.lead}, звонки с неизвестных номеров` : KIND_ARRIVALS[kind]);
   return `Сюда приходят ${listWords(words, words.length === 2 ? ", а также " : " и ")}.`;
 }
 

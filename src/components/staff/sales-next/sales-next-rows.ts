@@ -6,7 +6,8 @@ import {
 } from "@/lib/sales-register-view";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
 
-import type { SalesRowData } from "./sales-next-types";
+import { salesReceiptFileHref } from "./sales-payment-draft";
+import type { SalesRowData, SalesRowFile } from "./sales-next-types";
 
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 /** Как в таблице отдела: «1 900,00» — без валюты, она в своём столбце. */
@@ -15,6 +16,9 @@ const salesAmount = (minor: number | null): string | null => (minor === null ? n
 /** «120 000 KGS»; нет суммы или валюты — null (в ячейке «—»). */
 export const salesMoney = (minor: number | null, currency: string | null): string | null => (minor === null || !currency ? null : `${number.format(minor / 100)} ${currency}`);
 export const salesTidy = (value: string): string => value.trim().replace(/\s+/gu, " ");
+const ruDate = (date: string | null): string | null => (date ? date.split("-").reverse().join(".") : null);
+const filesOf = (row: SalesRegisterRow, paymentId: string | null): readonly SalesRowFile[] => row.receipts
+  .filter((file) => file.extraPaymentId === paymentId).map((file) => ({ id: file.id, href: salesReceiptFileHref(row.id, file.id), name: file.filename }));
 
 /**
  * Строка таблицы «Отчёта продаж» нового вида — те же слова и правила, что у строки прежнего вида (`SaleRow`): сумма в валюте договора
@@ -55,11 +59,18 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
     direction: salesTidy(row.direction),
     intake: salesTidy(row.intake),
     status: salesTidy(row.statusRaw),
+    parentName: salesTidy(row.parentName),
+    parentPhone: salesTidy(row.parentPhone),
+    paidDate: ruDate(row.paidDate),
+    receiptNote: salesTidy(row.receiptNote),
+    receiptFiles: filesOf(row, null),
+    extras: row.extraPayments.map((item) => ({ id: item.id, note: salesTidy(item.note), date: ruDate(item.paidOn), files: filesOf(row, item.id),
+      text: item.amountMinor === null ? salesTidy(item.note) : `${amount.format(item.amountMinor / 100)} ${item.currency}` })),
     costAmount: salesAmount(row.serviceCostMinor),
     costCurrency: row.serviceCostCurrency,
     paidAmount: salesAmount(row.paidMinor),
     paidCurrency: row.paidCurrency,
-    dateFull: row.signingDate ? row.signingDate.split("-").reverse().join(".") : null,
+    dateFull: ruDate(row.signingDate),
     debtMinor: remainderMinor,
     manager: ctx.manager,
     signingDate: row.signingDate,

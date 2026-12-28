@@ -1,5 +1,8 @@
 import type { SalesExcelSummary } from "@/lib/sales-excel-summary";
+import type { SalesRateCurrency } from "@/lib/sales-evo-rate";
 
+/** Файл чека в ячейке таблицы: ссылка на скачивание и имя для подсказки. */
+export type SalesRowFile = Readonly<{ id: string; href: string; name: string }>;
 /**
  * Данные «Отчёта продаж» нового вида — только то, что видно на экране, простыми значениями (строки, числа): сервер страницы
  * готовит их из чтений (`readSalesRegisterPage`), клиентский кусок рисует. Поля записей, которых на экране нет (`sourceSha256`,
@@ -22,6 +25,13 @@ export type SalesRowData = Readonly<{
   intake: string;
   /** Статус оплаты, как записан в отчёте. */
   status: string;
+  /** Родители и платёжные поля (497): «ДД.ММ.ГГГГ», заметка о чеке, файлы, доплаты по строке. */
+  parentName: string;
+  parentPhone: string;
+  paidDate: string | null;
+  receiptNote: string;
+  receiptFiles: readonly SalesRowFile[];
+  extras: readonly Readonly<{ id: string; text: string; note: string; date: string | null; files: readonly SalesRowFile[] }>[];
   /** Сумма договора и оплаты без валюты («1 900,00») и их валюты отдельными столбцами. */
   costAmount: string | null;
   costCurrency: string | null;
@@ -61,8 +71,8 @@ export type SalesSheetSummaryData = Readonly<{
   summary: SalesExcelSummary | null;
   /** Число продаж по серверному счёту, когда строк нет; иначе null. */
   sales: number | null;
-  /** Курс EVO и день его последней правки («17.12.26»); null — не задан или не прочитан. */
-  rates: Readonly<{ usd: number | null; eur: number | null; date: string | null }>;
+  /** Курсы EVO по всем `SALES_RATE_CURRENCIES` и день последней правки («17.12.26»); null — курс не задан или не прочитан. */
+  rates: Readonly<{ date: string | null; items: readonly Readonly<{ currency: SalesRateCurrency; kgs: number | null }>[] }>;
   notes: readonly SalesNote[];
 }>;
 

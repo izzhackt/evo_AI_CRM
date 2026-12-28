@@ -4,25 +4,16 @@ import { Badge } from "@/components/ui/badge";
 import { SALES_STATUS_MISSING_TEXT } from "@/lib/sales-register-view";
 
 import { SalesCurrencyPill } from "./SalesCurrencyPill";
+import { head, salesExtraPaymentColumns, salesReceiptColumn } from "./SalesRecordPaymentCells";
 import type { SalesRowData } from "./sales-next-types";
 
 type Column = DataTableColumn<SalesRowData>;
 const byText = new Intl.Collator("ru", { sensitivity: "base" }).compare;
-/** Заголовок в несколько строк, как в таблице отдела. */
-const head = (label: string, width = "w-20") => <span className={`block whitespace-normal text-left ${width}`}>{label}</span>;
-
 /** Текстовый столбец: одна строка, длинное — с многоточием и подсказкой; пустое — пустая ячейка. Сортируется только названное. */
 function textColumn(id: string, header: string, value: (row: SalesRowData) => string, { width, sortable = false }: Readonly<{ width?: string; sortable?: boolean }> = {}): Column {
   return {
     id, header: () => head(header, width), accessorFn: value, enableSorting: sortable, sortFn: (a, b) => byText(value(a.original), value(b.original)), meta: { label: header, mobile: "hide" },
     cell: ({ row }) => <span className="block max-w-36 truncate t-meta" title={value(row.original) || undefined}>{value(row.original)}</span>,
-  };
-}
-/** Столбец таблицы отдела, которого пока нет в записи продажи: пустой, ничего не выдумывается. */
-function blankColumn(id: string, header: string, width?: string): Column {
-  return {
-    id, header: () => <span title="В CRM этого поля пока нет">{head(header, width)}</span>, accessorFn: () => "", enableSorting: false, meta: { label: header, mobile: "hide" },
-    cell: () => <span className="sr-only">нет в CRM</span>,
   };
 }
 /** Сумма в своём столбце, валюта — в соседнем «таблеткой»; на телефоне (карточка) валюта рядом с суммой. */
@@ -40,7 +31,7 @@ const currencyColumn = (id: string, header: string, value: (row: SalesRowData) =
 
 /**
  * Колонки «Отчёта продаж» — столбцы таблицы отдела по порядку (владелец 27.12.2026), плюс «Долг» (просил 06.11) и действие
- * «Убрать» / «Вернуть». Чего в записи продажи нет (родители, дата оплаты, чек, доп. оплаты), — пустая колонка.
+ * «Убрать» / «Вернуть». Чек и доплаты (497) — в `SalesRecordPaymentCells`.
  */
 export function salesRecordColumns({ showRest, showAction }: Readonly<{ showRest: boolean; showAction: boolean }>): Column[] {
   const number: Column = {
@@ -111,16 +102,16 @@ export function salesRecordColumns({ showRest, showAction }: Readonly<{ showRest
   return [
     number, name,
     textColumn("phone", "Номер телефона аппликанта", (row) => row.phone, { width: "w-24" }), textColumn("country", "Страна", (row) => row.country, { sortable: true }),
-    blankColumn("parentName", "ФИО родителей", "w-16"), blankColumn("parentPhone", "Номер телефона родителей", "w-16"),
+    textColumn("parentName", "ФИО родителей", (row) => row.parentName, { width: "w-16" }), textColumn("parentPhone", "Номер телефона родителей", (row) => row.parentPhone, { width: "w-16" }),
     moneyColumn("cost", "Сумма договора", (row) => row.costAmount, (row) => row.costCurrency, (row) => row.costMinor ?? -1),
     currencyColumn("costCurrency", "Валюта договора", (row) => row.costCurrency), date,
     moneyColumn("paid", "Сумма оплаты", (row) => row.paidAmount, (row) => row.paidCurrency, (row) => row.paidMinor ?? -1),
     currencyColumn("paidCurrency", "Валюта оплаты", (row) => row.paidCurrency),
-    blankColumn("paidDate", "Дата оплаты", "w-16"), blankColumn("receipt", "Чек", "w-10"),
+    textColumn("paidDate", "Дата оплаты", (row) => row.paidDate ?? "", { width: "w-16" }), salesReceiptColumn(),
     textColumn("university", "Университет", (row) => row.university, { sortable: true }), textColumn("program", "Программа", (row) => row.program, { sortable: true }),
     textColumn("direction", "Направление", (row) => row.direction), textColumn("intake", "Интейк", (row) => row.intake),
     status, manager,
-    blankColumn("extraPayment", "Доп оплаты (чек прикрепите)", "w-24"), blankColumn("extraDate", "Дата (доп оплаты)", "w-20"),
+    ...salesExtraPaymentColumns(),
     ...(showRest ? [debt] : []),
     ...(showAction ? [action] : []),
   ];

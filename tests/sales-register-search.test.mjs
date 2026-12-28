@@ -75,9 +75,32 @@ test("row v3 decoder: contract amount, reasons, import flag strings and the mana
   const paid = parseSalesRegisterRow(rowV2({ paid_contract: { minor: "52000", currency: "USD" }, review_reasons: [], needs_review: false }));
   assert.deepEqual([paid.paidContractMinor, paid.paidContractCurrency], [52000, "USD"]);
   for (const bad of [without(rowV2(), "paid_contract"), { ...rowV2(), source_snapshot: {} }, rowV2({ paid_contract: { minor: "1" } }),
-    rowV2({ paid_contract: { minor: "1", currency: "RUB" } }), rowV2({ review_reasons: ["guess"] }),
+    rowV2({ paid_contract: { minor: "1", currency: "CNY" } }), rowV2({ review_reasons: ["guess"] }),
     rowV2({ review_reasons: ["paid_missing", "paid_missing"] }), rowV2({ needs_review: false }),
     rowV2({ import_flags: ["Status Unspecified"] }), rowV2({ source_kind: "manual", source_key: null, import_flags: ["phone_missing"] })]) {
+    assert.throws(() => parseSalesRegisterRow(bad), /unavailable/);
+  }
+});
+
+// sales_register_row_v4 (497): the v3 row plus parents, payment date, receipt note, extra payments and receipt files, all or none.
+const payment = (fields = {}) => ({ id: "55555555-5555-4555-8555-555555555555", paid_on: "2026-10-02", amount_minor: "5000", currency: "RUB",
+  note: "", ...fields });
+const file = (fields = {}) => ({ id: "66666666-6666-4666-8666-666666666666", extra_payment_id: null, filename: "receipt.pdf", ...fields });
+const rowV4 = (fields = {}) => rowV2({ parent_name: "Синтетический родитель", parent_phone: "+996 000 000 001", paid_date: "2026-09-04",
+  receipt_note: "нал", extra_payments: [payment()], receipts: [file(), file({ id: "77777777-7777-4777-8777-777777777777",
+    extra_payment_id: "55555555-5555-4555-8555-555555555555" })], ...fields });
+
+test("row v4 decoder: payment fields and files are read together; a row without them reads as empty", () => {
+  const row = parseSalesRegisterRow(rowV4());
+  assert.deepEqual([row.parentName, row.parentPhone, row.paidDate, row.receiptNote], ["Синтетический родитель", "+996 000 000 001", "2026-09-04", "нал"]);
+  assert.deepEqual(row.extraPayments, [{ id: "55555555-5555-4555-8555-555555555555", paidOn: "2026-10-02", amountMinor: 5000, currency: "RUB", note: "" }]);
+  assert.deepEqual(row.receipts.map((f) => [f.extraPaymentId, f.filename]), [[null, "receipt.pdf"], ["55555555-5555-4555-8555-555555555555", "receipt.pdf"]]);
+  const old = parseSalesRegisterRow(rowV2());
+  assert.deepEqual([old.parentName, old.parentPhone, old.paidDate, old.receiptNote, old.extraPayments, old.receipts], ["", "", null, "", [], []]);
+  for (const bad of [without(rowV4(), "receipts"), rowV4({ extra_payments: [payment({ currency: null })] }),
+    rowV4({ extra_payments: [payment({ amount_minor: "0" })] }), rowV4({ extra_payments: [payment({ extra: 1 })] }),
+    rowV4({ extra_payments: [payment(), payment()] }), rowV4({ extra_payments: [] }),
+    rowV4({ paid_date: "04.09.2026" }), rowV4({ receipts: [file({ storage_object_name: "x" })] })]) {
     assert.throws(() => parseSalesRegisterRow(bad), /unavailable/);
   }
 });

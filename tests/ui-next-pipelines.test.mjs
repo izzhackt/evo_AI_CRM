@@ -428,7 +428,7 @@ test("«Отчёт продаж»: сводка как в таблице отд�
   // Поступления — все оплаты, и по отказу: деньги получены; в «Факт» отказ не входит.
   assert.deepEqual(summaryRows(next, "sales-plan-table"), ["Менеджер План Факт Остаток Сумма поступлений, KGS", "План продаж 35 6 29 252 500,00",
     "Санжар Эскизов — 4 — 207 500,00", "Айдана Макетова — 2 — 45 000,00"]);
-  assert.deepEqual(summaryRows(next, "sales-currency-table"), ["Валюта Сумма в валюте Сумма в KGS", "USD 1 800,00 157 500,00", "KGS 95 000,00 95 000,00", "RUB — —", "EUR 0,00 0,00", "Всего 252 500,00"]);
+  assert.deepEqual(summaryRows(next, "sales-currency-table"), ["Валюта Сумма в валюте Сумма в KGS", "USD 1 800,00 157 500,00", "KGS 95 000,00 95 000,00", "RUB 0,00 0,00", "EUR 0,00 0,00", "Всего 252 500,00"]);
   assert.deepEqual(summaryRows(next, "sales-rates-table"), ["Дата курса USD EUR RUB KZT CNY", "24.09.26 87,50 — — — —"]);
   const summary = text(next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-slot="data-table"'))).replace(/\u00a0/gu, " ");
   assert.match(summary, /Изменить план.*Курс EVO/u, "действия плана и курса — под сводкой");

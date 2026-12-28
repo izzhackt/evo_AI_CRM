@@ -1,9 +1,10 @@
 /**
- * «Курс EVO» отчёта продаж (владелец 11.12.2026, миграция 427): один курс на валюту, «1 USD = 87,5 KGS». Задаёт тот, кто задаёт
+ * «Курс EVO» отчёта продаж (владелец 11.12.2026, миграция 427; RUB, KZT и CNY — 497): один курс на валюту, «1 USD = 87,5 KGS». Задаёт тот, кто задаёт
  * план; по нему считается долг продажи, оплаченной в KGS по договору в USD или EUR. Сумма «Оплачено в валюте договора», введённая
  * менеджером, главнее курса. База ничего не пересчитывает: пересчёт только здесь.
  */
-export const SALES_RATE_CURRENCIES = ["USD", "EUR"] as const;
+/** USD, EUR и RUB участвуют в пересчёте продаж; KZT и CNY — в строке курсов отчёта, как в таблице отдела (497). */
+export const SALES_RATE_CURRENCIES = ["USD", "EUR", "RUB", "KZT", "CNY"] as const;
 export type SalesRateCurrency = (typeof SALES_RATE_CURRENCIES)[number];
 /** KGS за 1 единицу валюты; нет ключа — курс не задан. */
 export type SalesEvoRates = Readonly<Partial<Record<SalesRateCurrency, number>>>;
@@ -55,6 +56,8 @@ const rateNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 });
 /** «1 USD = 87,5 KGS · EUR — не задан»; ни одного курса и ни одной оплаты в другой валюте — ничего. */
 export function salesRateText(rates: SalesEvoRates | null, needed: boolean): string | null {
   if (rates === null) return needed ? "Курс EVO не прочитан: долг по оплате в другой валюте не посчитан." : null;
-  const parts = SALES_RATE_CURRENCIES.map((code) => (rates[code] ? `1 ${code} = ${rateNumber.format(rates[code]!)} KGS` : `${code} — не задан`));
-  return needed || SALES_RATE_CURRENCIES.some((code) => rates[code]) ? `Курс EVO: ${parts.join(" · ")}` : null;
+  // Долг считается в валютах продаж: USD и EUR называются всегда, RUB — когда задан; KZT и CNY в долгах не участвуют.
+  const codes = (["USD", "EUR", "RUB"] as const).filter((code) => code !== "RUB" || rates[code]);
+  const parts = codes.map((code) => (rates[code] ? `1 ${code} = ${rateNumber.format(rates[code]!)} KGS` : `${code} — не задан`));
+  return needed || codes.some((code) => rates[code]) ? `Курс EVO: ${parts.join(" · ")}` : null;
 }

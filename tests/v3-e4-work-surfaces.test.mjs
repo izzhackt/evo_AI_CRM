@@ -132,7 +132,7 @@ function row(fields = {}) {
   return {
     id: "r", signingDate: "2026-09-10", serviceCostRaw: "1500", serviceCostMinor: 150000, serviceCostCurrency: "USD",
     paidRaw: "600", paidMinor: 60000, paidCurrency: "USD", managerLabel: "Менеджер", needsReview: false, archived: false,
-    paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], withdrawal: null, ...fields,
+    paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], withdrawal: null, parentName: "", parentPhone: "", paidDate: null, receiptNote: "", extraPayments: [], receipts: [], ...fields,
   };
 }
 

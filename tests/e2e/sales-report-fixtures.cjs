@@ -46,11 +46,16 @@ function row(n, f) {
     leadId: f.leadId ?? null, clientId: null, sourceSha256: null, sourceSheet: f.flags ? "Сентябрь (синтетический лист)" : null, sourceRow: f.flags ? 10 + n : null, updatedAt: "2026-09-24T05:00:00.000Z",
     paidContractMinor: f.contract ?? null, paidContractCurrency: f.contract == null ? null : f.costCurrency ?? "USD", reviewReasons: [], importFlags: f.flags ?? [],
     managerKey: managerKey(f.manager ?? "Санжар Эскизов"), withdrawal: f.withdrawal ?? null,
+    parentName: f.parentName ?? "", parentPhone: f.parentPhone ?? "", paidDate: f.paidDate ?? null, receiptNote: f.receiptNote ?? "",
+    extraPayments: f.extraPayments ?? [], receipts: f.receipts ?? [],
   };
   return { ...base, reviewReasons: reviewReasonsOf(base) };
 }
 const ROWS = [
-  row(1, { name: "Алина Переданная", sale: "2026-09-22", university: "UCSI University", status: "Частично оплачено" }),
+  row(1, { name: "Алина Переданная", sale: "2026-09-22", university: "UCSI University", status: "Частично оплачено",
+    parentName: "Гульмира Макетова", parentPhone: "+996 000 000 101", paidDate: "2026-09-23", receiptNote: "нал",
+    receipts: [{ id: uuid("91919191", 1), extraPaymentId: null, filename: "чек-образец.pdf" }],
+    extraPayments: [{ id: uuid("92929292", 1), paidOn: "2026-10-15", amountMinor: null, currency: null, note: "после визы" }] }),
   row(2, { name: "Айжан Примерова", sale: "2026-09-20", manager: " санжар эскизов", review: true, flags: ["status_unspecified"] }),
   row(3, { name: "Тимур Образцов", sale: "2026-09-14", manager: "Айдана Макетова", country: "Китай", program: "Магистратура, экономика", paid: null, review: true }),
   row(4, { name: "Бекзат Тестов", sale: null, review: true }),

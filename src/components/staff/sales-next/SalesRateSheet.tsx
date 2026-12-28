@@ -43,7 +43,7 @@ function RateRow({ currency, rate }: Readonly<{ currency: SalesRateCurrency; rat
  */
 export function SalesRateSheet({ rates }: Readonly<{ rates: SalesEvoRates }>) {
   return (
-    <DetailSheet title="Курс EVO" description="По нему считается долг, если продажа оплачена в сомах, а договор в долларах или евро."
+    <DetailSheet title="Курс EVO" description="По нему переводятся суммы в сомы и считается долг, если оплата и договор в разных валютах."
       onEscapeKeyDown={sheetEscape} trigger={<Button variant="outline" id="sales-rate">Курс EVO</Button>}>
       <div className="grid gap-6">
         {SALES_RATE_CURRENCIES.map((currency) => <RateRow key={currency} currency={currency} rate={rates[currency]} />)}

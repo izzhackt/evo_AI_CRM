@@ -166,6 +166,18 @@ export function salesRowContractPaid(row: SalesRegisterRow): number | null {
  */
 export type SalesNoRemainderReason = "archived" | "withdrawn" | "no_cost" | "paid_unclear" | "paid_missing" | "other_currency";
 
+/** Доплата с суммой (497): полученные деньги после первой оплаты. Без суммы — обещание или заметка, в деньги не входит. */
+export type SalesExtraMoney = Readonly<{ minor: number; currency: string }>;
+export function salesRowExtras(row: SalesRegisterRow): readonly SalesExtraMoney[] {
+  return row.extraPayments.flatMap((x) => (x.amountMinor === null || !x.currency ? [] : [{ minor: x.amountMinor, currency: x.currency }]));
+}
+
+/** Все полученные деньги записи по валютам оплаты: первая оплата, если указана, и доплаты. */
+export function salesRowReceived(row: SalesRegisterRow): readonly SalesExtraMoney[] {
+  const first = row.paidMinor === null || !row.paidCurrency ? [] : [{ minor: row.paidMinor, currency: row.paidCurrency }];
+  return [...first, ...salesRowExtras(row)];
+}
+
 /**
  * Запись с отказом (307) остаётся в отчёте, но ждать с неё остаток нечего: долг человека,
  * который ушёл, в «Остаток» не входит, а то, что он успел оплатить, названо отдельно.
@@ -174,9 +186,8 @@ export function salesRowNoRemainder(row: SalesRegisterRow, rates?: SalesEvoRates
   if (row.archived) return "archived";
   if (row.withdrawal !== null) return "withdrawn";
   if (row.serviceCostMinor === null || row.serviceCostCurrency === null) return "no_cost";
-  if (row.paidMinor === null) return row.paidRaw.trim() ? "paid_unclear" : "paid_missing";
-  if (row.paidCurrency !== row.serviceCostCurrency && salesRowContractPaidAt(row, rates) === null) return "other_currency";
-  return null;
+  if (row.paidMinor === null && !salesRowExtras(row).length) return row.paidRaw.trim() ? "paid_unclear" : "paid_missing";
+  return salesRowPaidTotal(row, rates) === null ? "other_currency" : null;
 }
 
 /**
@@ -190,6 +201,32 @@ export function salesRowContractPaidAt(row: SalesRegisterRow, rates?: SalesEvoRa
   if (!rates || row.paidMinor === null || !row.paidCurrency || !row.serviceCostCurrency || row.paidCurrency === row.serviceCostCurrency) return null;
   const minor = salesConvertMinor(row.paidMinor, row.paidCurrency, row.serviceCostCurrency, rates);
   return minor === null ? null : { minor, byRate: true };
+}
+
+/**
+ * Всего оплачено в валюте договора: первая оплата (сумма менеджера или курс EVO) и доплаты по курсу. Первая оплата не указана,
+ * а доплаты есть — считаются доплаты (так же считает «Долги студентов», 497). Ничего не получено или не хватает курса — null.
+ */
+export function salesRowPaidTotal(row: SalesRegisterRow, rates?: SalesEvoRates): SalesContractPaid | null {
+  const target = row.serviceCostCurrency;
+  if (!target) return null;
+  const extras = salesRowExtras(row);
+  if (row.paidMinor === null && !extras.length) return null;
+  let minor = 0;
+  let byRate = false;
+  if (row.paidMinor !== null) {
+    const first = row.paidCurrency === target ? { minor: row.paidMinor, byRate: false } : salesRowContractPaidAt(row, rates);
+    if (first === null) return null;
+    minor = first.minor;
+    byRate = first.byRate;
+  }
+  for (const extra of extras) {
+    const converted = extra.currency === target ? extra.minor : rates ? salesConvertMinor(extra.minor, extra.currency, target, rates) : null;
+    if (converted === null) return null;
+    minor += converted;
+    byRate ||= extra.currency !== target;
+  }
+  return { minor, byRate };
 }
 
 export const SALES_NO_REMAINDER_TEXT: Readonly<Record<SalesNoRemainderReason, string>> = {
@@ -210,7 +247,7 @@ export const SALES_NO_REMAINDER_TEXT: Readonly<Record<SalesNoRemainderReason, st
  */
 export function salesRowRemainder(row: SalesRegisterRow, rates?: SalesEvoRates): number | null {
   if (salesRowNoRemainder(row, rates) !== null) return null;
-  return row.serviceCostMinor! - (salesRowContractPaidAt(row, rates)?.minor ?? row.paidMinor!);
+  return row.serviceCostMinor! - salesRowPaidTotal(row, rates)!.minor;
 }
 
 export type SalesMoneyLine = Readonly<{ currency: string; costMinor: number; paidMinor: number; remainderMinor: number; count: number }>;
@@ -250,9 +287,12 @@ export function salesMoneySummary(rows: readonly SalesRegisterRow[]): SalesMoney
     const costCurrency = row.serviceCostCurrency!;
     const costMinor = row.serviceCostMinor!;
     // Оплата в другой валюте с суммой в валюте договора входит в строку валюты стоимости этой суммой.
-    const paidMinor = salesRowContractPaid(row) ?? row.paidMinor!;
+    let paidMinor = 0;
     if (why === "other_currency") {
-      const paidCurrency = row.paidCurrency ?? "";
+      // Пара «валюта договора → валюта оплаты»: первая оплата в другой валюте, иначе такая доплата.
+      const foreign = salesRowReceived(row).find((payment) => payment.currency !== costCurrency);
+      const paidCurrency = foreign?.currency ?? "";
+      paidMinor = salesRowReceived(row).reduce((sum, payment) => sum + (payment.currency === paidCurrency ? payment.minor : 0), 0);
       const key = `${costCurrency}>${paidCurrency}`;
       const pair = cross.get(key) ?? { costCurrency, paidCurrency, costMinor: 0, paidMinor: 0, count: 0 };
       pair.costMinor += costMinor;
@@ -261,6 +301,7 @@ export function salesMoneySummary(rows: readonly SalesRegisterRow[]): SalesMoney
       cross.set(key, pair);
       continue;
     }
+    paidMinor = salesRowPaidTotal(row)!.minor;
     const line = lines.get(costCurrency) ?? { costMinor: 0, paidMinor: 0, remainderMinor: 0, count: 0 };
     line.costMinor += costMinor;
     line.paidMinor += paidMinor;

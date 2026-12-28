@@ -1,7 +1,9 @@
 import { BotOffIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/kit";
+import { AgentsPower } from "@/components/staff/ai-agents/AgentsPower";
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
+import { aiAgentsOffFor, type AiAgentsPower } from "@/lib/ai-agents/power";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
@@ -51,6 +53,7 @@ export function NextAgentsView({
   unsynced = {},
   assistant = false,
   needsDirection = false,
+  power = null,
 }: Readonly<{
   read: Readonly<{ status: "available"; data: AiAgentsListResult }> | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
   /** `all` — «Все агенты и их работа», `week` — «Работа агентов за 7 дней»; иначе старт с полем поручения. */
@@ -68,7 +71,17 @@ export function NextAgentsView({
   assistant?: boolean;
   /** Куратор: агент открывается по направлению, поэтому пустой список значит «направление не указано». */
   needsDirection?: boolean;
+  /** Общий выключатель (493); `canSwitch` уже без просмотра чужой роли. null — не прочиталось, про это молчим. */
+  power?: AiAgentsPower | null;
 }>) {
+  // Выключено, а зритель не администратор: у него нет ни одного агента — говорим об этом, а не «агентов нет».
+  if (aiAgentsOffFor(power)) {
+    return (
+      <Plain preview={preview} previewRole={previewRole}>
+        <AgentsPower power={power} preview={preview} />
+      </Plain>
+    );
+  }
   if (read.status !== "available") {
     return (
       <Plain preview={preview} previewRole={previewRole}>
@@ -81,6 +94,7 @@ export function NextAgentsView({
   if (list.agents.length === 0) {
     return (
       <Plain preview={preview} previewRole={previewRole}>
+        <AgentsPower power={power} preview={preview} />
         <div className="rounded-card border border-border bg-surface" data-testid="v3-aia-none">
           {needsDirection
             ? <EmptyState icon={BotOffIcon} title="Не указано ваше направление" description="Агент-куратор открывается по направлению. Администратор указывает его в карточке сотрудника: «Настройки» → «Сотрудники»." />
@@ -91,6 +105,6 @@ export function NextAgentsView({
     );
   }
   if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
-  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced, assistant };
+  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced, assistant, power };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

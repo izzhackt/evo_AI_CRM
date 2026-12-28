@@ -19,7 +19,7 @@ import { readInboxLeadPane } from "@/lib/v3/inbox-lead-pane-source";
 import { readInbox } from "@/lib/v3/inbox-source";
 import { DIAL_OFF, type DialOptions } from "@/lib/v3/telephony-dial";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
-import { inboxAssistantConfig } from "@/lib/server/inbox-assistant";
+import { readInboxAssistantConfig } from "@/lib/server/inbox-assistant";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inbox" };
@@ -130,7 +130,7 @@ export default async function InboxPart({
 
   // Окно ИИ: право — подсказка меню; доступ к диалогу, согласие и лимиты решает
   // база по каждому запросу. Без секрета агента окно говорит «не подключён».
-  const assistant = inboxAssistantConfig(actor);
+  const assistant = await readInboxAssistantConfig(actor);
 
   // Подключает Администратор — только ему ссылка на Настройки (не в просмотре роли).
   const settingsHref = actor.systemRole === "admin" && actor.presentationRole === null

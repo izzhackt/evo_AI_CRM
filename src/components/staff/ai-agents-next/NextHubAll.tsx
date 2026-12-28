@@ -1,4 +1,6 @@
+import { AgentsPower } from "@/components/staff/ai-agents/AgentsPower";
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
+import type { AiAgentsPower } from "@/lib/ai-agents/power";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
 import { hubModel, type HubRunning, type HubUnsynced } from "./hub-model";
@@ -13,7 +15,7 @@ import { NextHubPending } from "./NextHubPending";
  * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихими ссылками «Работа за 7 дней» (числа недели —
  * на своей странице, решение Айвара 29.11.2026) и «Помощник в чате ОП» (на телефоне старта их нет); поля поручения здесь нет — оно на старте.
  */
-export function NextHubAll({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false }: Readonly<{
+export function NextHubAll({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false, power = null }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   runtimeConfigured: boolean;
@@ -24,6 +26,8 @@ export function NextHubAll({ list, running, runtimeConfigured, preview, previewR
   unsynced?: HubUnsynced;
   /** Ссылка «Помощник в чате ОП» в шапке: только отдел продаж и администратор. */
   assistant?: boolean;
+  /** Общий выключатель всех агентов (как на старте). */
+  power?: AiAgentsPower | null;
 }>) {
   const model = hubModel({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   return (
@@ -40,6 +44,7 @@ export function NextHubAll({ list, running, runtimeConfigured, preview, previewR
       </div>
       <div className="mt-4 grid min-w-0 gap-4" data-testid="v3-aia-hub">
         {preview ? <div><NextHubPreviewChip role={previewRole} /></div> : null}
+        <AgentsPower power={power} preview={preview} />
         {runtimeConfigured ? null : <NextHubKeyMissing className="px-1" />}
         <NextHubAgents rows={model.rows} rules={model.rules} />
         {model.waiting ? (

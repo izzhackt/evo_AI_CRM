@@ -1,4 +1,6 @@
+import { AgentsPower } from "@/components/staff/ai-agents/AgentsPower";
 import type { AiAgentsListResult } from "@/lib/ai-agents/contract";
+import type { AiAgentsPower } from "@/lib/ai-agents/power";
 
 import type { NextAgentsHasDefault } from "./agent-defaults";
 import type { HubRunning, HubUnsynced } from "./hub-model";
@@ -20,7 +22,7 @@ import { NextHubUnset } from "./NextHubUnset";
  * состоянием (списком, без выбора); так же, когда ни один агент роли сейчас не берёт поручение. У роли, чьи агенты без правил,
  * вместо вопроса — «ИИ-агенты» и что делать (`NextHubUnset`). Просмотр роли видит то же поле, но отправить не может.
  */
-export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false }: Readonly<{
+export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false, power = null }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   runtimeConfigured: boolean;
@@ -31,6 +33,8 @@ export function NextHub({ list, running, runtimeConfigured, preview, previewRole
   unsynced?: HubUnsynced;
   /** Плитка «Помощник в чате ОП» в ряду агентов: только отдел продаж и администратор. */
   assistant?: boolean;
+  /** Общий выключатель всех агентов: кнопка администратору, строка — когда выключено. */
+  power?: AiAgentsPower | null;
 }>) {
   const start = hubStart({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   const live = start.picks.some((pick) => pick.ready);
@@ -41,6 +45,7 @@ export function NextHub({ list, running, runtimeConfigured, preview, previewRole
       className="v3-evi-bg @container flex min-h-[calc(100svh-var(--shell-top,0px)-var(--shell-tabbar,0px)-var(--shell-safe-bottom,0px))] w-full flex-col px-4 pt-4 pb-2 @2xl:px-10 @2xl:pt-2 @2xl:pb-6"
     >
       <NextHubHeader preview={preview} previewRole={previewRole} />
+      <AgentsPower power={power} preview={preview} className="mt-2" />
       <div className="v3-aia-stage flex flex-1 flex-col items-center justify-center pt-4 pb-6 @2xl:pt-6 @2xl:pb-24" data-testid="v3-aia-hub">
         <div className="flex w-full max-w-[50rem] flex-col items-center">
           {start.waiting ? <NextHubWaitChip waiting={start.waiting} /> : null}

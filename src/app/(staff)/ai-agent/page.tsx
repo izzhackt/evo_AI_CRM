@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 
 import type { AiAgentNextBody } from "@/components/staff/ai-agent-next/ai-agent-next-types";
 import { AiAgentNextLazy } from "@/components/staff/ai-agent-next/AiAgentNextLazy";
+import { AiAgentOff } from "@/components/staff/ai-agent-next/AiAgentOff";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";
 import { aiAutosendServerState } from "@/lib/server/ai-agent-send-config";
 import { readAiAgentStatus } from "@/lib/server/ai-agent-route-handlers";
+import { aiAgentsOffFor } from "@/lib/ai-agents/power";
 import { AI_AGENT_SECTIONS, aiAgentHref, parseAiAgentRoute } from "@/lib/v3/ai-agent";
+import { readAiAgentsPower } from "@/lib/v3/ai-agents-source";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 import { readAiAutosend, readAiAutosendJournal, readAiAutosendSummary } from "@/lib/v3/ai-agent-autosend-source";
 import {
@@ -46,6 +49,11 @@ export default async function AiAgentPage({ searchParams }: Readonly<{ searchPar
   if (!route) notFound();
   const { section } = route;
   const preview = isStaffPreview(actor);
+  // Общий выключатель (493). Просмотр чужой роли база видит администратором: переключать в нём нечем.
+  const powerRead = await readAiAgentsPower(actor);
+  const power = powerRead && preview && actor.presentationRole !== "admin" ? { ...powerRead, canSwitch: false } : powerRead;
+  // Выключено, а зритель не администратор: вместо страницы — строка об этом; читать настройки помощника незачем.
+  if (aiAgentsOffFor(power)) return <AiAgentOff power={power} preview={preview} hubHref={AI_AGENTS_HUB_HREF} />;
   const featureOn = aiAgentFeatureOn();
   // «Новый вид» — единственный вид (#1327): содержимое подраздела уходит входу данными.
   let nextBody: AiAgentNextBody | null = null;
@@ -138,6 +146,7 @@ export default async function AiAgentPage({ searchParams }: Readonly<{ searchPar
         ? { state: autosend.data, preview, compactHref: aiAgentHref("autosend") } : null}
       hubHref={AI_AGENTS_HUB_HREF}
       body={nextBody}
+      power={power}
     />
   );
 }

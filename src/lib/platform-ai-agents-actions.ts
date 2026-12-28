@@ -11,6 +11,7 @@ import {
   type AiAgentUiEvent,
 } from "./ai-agents/contract.ts";
 import { AI_AGENT_BRAIN_RPC, parseAiBrainChange } from "./ai-agents/brain.ts";
+import { AI_AGENTS_POWER_RPC, parseAiAgentsPower } from "./ai-agents/power.ts";
 import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-agents/index.ts";
 import { isStaffPreview, staffCanAccessRoute } from "./platform-access.ts";
 import { resolvePlatformActor, type ActivePlatformActor } from "./platform-auth";
@@ -198,6 +199,35 @@ async function applyUpdate(
   const enabled = patch.enabled === true || (after.status === "available" && after.data.enabled);
   const disabledNow = patch.enabled === false && changed.includes("enabled");
   return { status: "saved", code: sync.code, message: aiAgentNotSentMessage({ code: sync.code, enabled, disabledNow }), requestId };
+}
+
+/**
+ * «Выключить всех агентов» и «Включить» (493). Переключает только системный администратор — это проверяет и база.
+ * Расписание в Claude снимает (и возвращает) фоновая сверка раз в несколько минут: ей база отдаёт расписание пустым.
+ */
+export async function setAiAgentsPowerAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
+  let requestId: string | null = null;
+  try {
+    const fields = exactActionStringFields(form, ["request_id", "off"]);
+    const rawRequest = fields?.get("request_id") ?? "";
+    const off = fields?.get("off");
+    if (!fields || !isAiAgentUuid(rawRequest) || (off !== "true" && off !== "false")) return failed("invalid_input", null);
+    requestId = rawRequest;
+    const access = await authorize();
+    if (!access.ok) return failed(access.code, requestId);
+    if (access.actor.systemRole !== "admin") return failed("forbidden", requestId);
+    const { data, error } = await access.ctx.staffClient.schema("platform").rpc(AI_AGENTS_POWER_RPC.set, {
+      p_organization_id: access.actor.organizationId,
+      p_off: off === "true",
+    });
+    if (error) return failed(mapAiAgentsDbError(error as { code?: string; message?: string }), requestId);
+    if (parseAiAgentsPower(data)?.off !== (off === "true")) return failed("unavailable", requestId);
+    refresh();
+    revalidatePath("/ai-agent");
+    return { status: "saved", code: null, message: "Сохранено.", requestId };
+  } catch {
+    return failed("unavailable", requestId);
+  }
 }
 
 export async function updateAiAgentAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {

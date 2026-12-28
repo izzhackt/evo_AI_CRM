@@ -3,6 +3,7 @@ import type { AiAutosendJournal, AiAutosendState, AiAutosendSummaryRead } from "
 import type { AiDocumentDetail, AiDocumentPage, AiGoldenExample, AiLabState, AiReviewList } from "@/lib/v3/ai-agent-knowledge";
 import type { AiRead } from "@/lib/v3/ai-agent-source";
 import type { AiAgentStatus } from "@/lib/server/ai-agent-route-handlers";
+import type { AiAgentsPower } from "@/lib/ai-agents/power";
 
 /** request_id команд строк «Материалов» выдаёт страница на сервере (одна разметка на сервере и при гидратации). */
 export type AiDocumentRequestIds = Readonly<{
@@ -36,4 +37,6 @@ export type AiAgentNextProps = Readonly<{
   pause: Readonly<{ state: AiAutosendState; preview: boolean; compactHref: string }> | null;
   hubHref: string;
   body: AiAgentNextBody;
+  /** Общий выключатель всех агентов (493): кнопка администратору; выключено — строка. null — не прочиталось. */
+  power?: AiAgentsPower | null;
 }>;

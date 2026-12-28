@@ -57,7 +57,7 @@ test("своего списка агентов у приложения нет: �
 test("просмотр роли администратором — сама роль: «Продажи» — агент продаж, «Сопровождение» — агенты-кураторы, никогда «Директор»", () => {
   // Права и назначения в снимке — администратора; показанная роль их не наследует.
   const preview = (presentationRole) => ({ ...ADMIN, presentationRole, permissionKeys: [...SALES_KEYS, ...CURATOR_KEYS], assignments: [assignment(10, "direction", "CN")] });
-  assert.deepEqual(aiAgentPreviewKeys(preview("sales")), ["sales"]);
+  assert.deepEqual(aiAgentPreviewKeys(preview("sales")), [], "Closer не для рядовых продажников (владелец 28.12.2026)");
   assert.deepEqual(aiAgentPreviewKeys(preview("admissions")), CURATORS, "у роли нет человека и направления");
   assert.equal(aiAgentPreviewKeys(preview("admin")), null);
 });
@@ -96,7 +96,7 @@ test("чтения раздела: сотруднику — ровно то, ч�
   });
   // Просмотр роли: база отвечает как администратору — всеми семью.
   const everything = reads(fixtures.LIST);
-  for (const [presentationRole, keys, foreign] of [["sales", ["sales"], "curator-my"], ["admissions", CURATORS, "sales"]]) {
+  for (const [presentationRole, keys, foreign] of [["sales", [], "sales"], ["admissions", CURATORS, "sales"]]) {
     await asStaff(person({ ...ADMIN, presentationRole }, 9), everything, async () => {
       assert.deepEqual(keysOf(await readAiAgents(globalThis.__aia.actor)), keys, presentationRole);
       const before = everything.staffRpc.called("ai_agents_get_v1").length;

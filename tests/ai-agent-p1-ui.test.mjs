@@ -480,8 +480,8 @@ test("honest copy for every state of the window (plan §6.8)", () => {
 
 test("the chat window's unavailable states: one reason line, no consent, limit or spend pointers (owner, 08.10)", () => {
   // «давай без этого»: окно не отправляет к согласию, лимиту и расходам — только причина.
-  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_consent_missing", "budget_exhausted", "claude_auth", "claude_billing",
-    "consent_required", "forbidden", "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
+  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_agents_off", "ai_consent_missing", "budget_exhausted", "claude_auth",
+    "claude_billing", "consent_required", "forbidden", "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
   for (const code of AI_BLOCKED_CODES) assert.ok(aiWindowUnavailable(code), code);
   for (const [code, text] of Object.entries(AI_WINDOW_UNAVAILABLE)) {
     // 25.10: the STUDENT's refusal is a fact the window states, not a pointer to a consent section (migration 320).
@@ -508,6 +508,7 @@ test("the chat window's unavailable states: one reason line, no consent, limit o
 test("the student's refusal (migration 320) reaches the window as its own code and its own line, not as a generic error", async () => {
   // The database refuses the ticket with 42501 whose text is the code; any other 42501 stays «forbidden».
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_consent_missing" }), { status: "refused", code: "ai_consent_missing" });
+  assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_agents_off" }), { status: "refused", code: "ai_agents_off" });
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_conversation_unavailable" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "42501" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "PT412", message: "ai_consent_required" }), { status: "refused", code: "consent_required" });

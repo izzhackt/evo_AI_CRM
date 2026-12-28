@@ -55,8 +55,8 @@ import type { LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import { chatChannel, whatsAppChatTitle } from "@/lib/v3/whatsapp-contact";
 import { readWhatsAppContacts } from "@/lib/v3/whatsapp-contact-source";
-import { stagePhase } from "@/lib/v3/stages";
-import { salesStage } from "@/lib/sales-pipeline-steps";
+import { salesStageChip } from "@/lib/v3/stages";
+import { getPlatformSalesLead } from "@/lib/platform-sales";
 import {
   inboxListTime,
   inboxPulseSignature,
@@ -332,9 +332,11 @@ async function readStage(
   const read = await readLeadHandoffStrip(actor, leadId);
   if (read.status !== "available") return null;
   const stage = read.strip.stage;
-  if (stage === "closed") return Object.freeze({ label: "Лид закрыт", phase: null });
-  const label = salesStage(stage);
-  return label ? Object.freeze({ label, phase: stagePhase("sales", stage) }) : null;
+  // Полоса передачи не говорит, кто ведёт лид: на первом этапе это читаем отдельно.
+  const owner = stage === "new"
+    ? (await getPlatformSalesLead(actor, leadId).catch(() => null))?.currentOwnerMembershipId
+    : undefined;
+  return salesStageChip(stage, owner);
 }
 
 /**

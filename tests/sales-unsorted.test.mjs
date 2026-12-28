@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { leadRowStageWord } from "../src/lib/marketing-view.ts";
+import { isSalesUnsorted, SALES_STAGE_TITLE, SALES_UNSORTED_TITLE } from "../src/lib/sales-pipeline-steps.ts";
 import { parseSalesUnsorted, unsortedForBoard } from "../src/lib/v3/sales-unsorted.ts";
+import { salesStageChip } from "../src/lib/v3/stages.ts";
 
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (n, extra = {}) => ({
@@ -47,4 +50,24 @@ test("search narrows the column by name or message", () => {
   assert.deepEqual([byText.total, byText.rows[0].leadId], [1, ID(2)]);
   assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, query: "вымышленный" }).rows[0].leadId, ID(1));
   assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, query: "нет такого" }).total, 0);
+});
+
+test("a first-stage lead that nobody has is «Неразобранное», never «Лид распределён»", () => {
+  assert.equal(isSalesUnsorted("new", null), true);
+  assert.equal(isSalesUnsorted("new", ID(1)), false);
+  assert.equal(isSalesUnsorted("new", undefined), false, "не прочитали ведущего — не утверждаем");
+  assert.equal(isSalesUnsorted("qualified", null), false);
+  // Шапка чата.
+  assert.equal(salesStageChip("new", null).label, SALES_UNSORTED_TITLE);
+  assert.equal(salesStageChip("new", null).unsorted, true, "панель лида не предлагает «Сменить этап»");
+  assert.ok(!salesStageChip("new", ID(1)).unsorted);
+  assert.equal(salesStageChip("new", ID(1)).label, SALES_STAGE_TITLE.new);
+  assert.equal(salesStageChip("new", undefined), null);
+  assert.equal(salesStageChip("qualified", undefined).label, SALES_STAGE_TITLE.qualified);
+  assert.equal(salesStageChip("closed", undefined).phase, null);
+  // Таблица «Маркетинга».
+  const row = { stage: "new", lifecycleState: "open", owner: null };
+  assert.equal(leadRowStageWord(row, SALES_STAGE_TITLE), SALES_UNSORTED_TITLE);
+  assert.equal(leadRowStageWord({ ...row, owner: { membershipId: ID(1), name: "Вымышленный сотрудник" } }, SALES_STAGE_TITLE), SALES_STAGE_TITLE.new);
+  assert.equal(leadRowStageWord({ stage: "closed", lifecycleState: "disqualified", owner: null }, SALES_STAGE_TITLE), "Отказ");
 });

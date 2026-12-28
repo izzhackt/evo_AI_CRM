@@ -57,7 +57,7 @@ export function leadCardSource(input: LeadWorkPartsInput, c: LeadCardComputed): 
     actions: (
       <div className="flex flex-wrap items-center justify-end gap-2" data-testid="v3-lead-actions">
         {input.isTest === true ? <LeadTestBadge /> : null}
-        {c.stepEditable && !c.stripClosed
+        {c.stepEditable && !c.stripClosed && !c.unsorted
           ? <LeadStageSelect lead={sales.lead} stages={input.stages} stageTitle={stageTitle} />
           : <div className="flex min-h-11 items-center">{c.stage}</div>}
         {c.primaryLink}

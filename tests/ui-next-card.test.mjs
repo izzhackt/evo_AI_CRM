@@ -20,9 +20,9 @@ const CASES = [...pages.keys()].filter((name) => name.startsWith("case-"));
 const LEADS = [...pages.keys()].filter((name) => name.startsWith("lead-"));
 const text = (html) => html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
 
-test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), восемь лидов (один с перепиской) и три исхода «Интересует»", () => {
+test("сценарии собираются: двадцать одно дело (одиннадцать прежних и десять состояний кабинета), девять лидов (один с перепиской) и три исхода «Интересует»", () => {
   assert.equal(CASES.length, 21);
-  assert.equal(LEADS.length, 8);
+  assert.equal(LEADS.length, 9);
   assert.equal([...pages.keys()].filter((name) => name.startsWith("widget-interest-")).length, 3);
 });
 
@@ -73,6 +73,15 @@ test("сводка дела — одна строка «Документы · О
   // Лид без телефона и почты: ни одной выдуманной строки (фикстура лида даёт телефон и почту — они есть).
   assert.match(page("lead-potential"), /href="tel:\+996000000002"/u);
   assert.match(page("lead-potential"), /href="mailto:lead@example\.invalid"/u);
+});
+
+test("лид без ответственного на первом этапе — «Неразобранное»: этап не выбирают, пока некому за него отвечать", () => {
+  const html = page("lead-unsorted");
+  assert.match(text(html.match(/data-testid="v3-lead-stage"[\s\S]{0,400}/u)?.[0] ?? ""), /Неразобранное/u);
+  // Ни выбора этапа, ни слова «распределён»: лида никому не дали. Ведущего назначают здесь же.
+  assert.doesNotMatch(html, /<select[^>]*aria-label="Этап"/u);
+  assert.doesNotMatch(text(html), /Лид распределён/u);
+  assert.match(html, /<select[^>]*aria-label="Ведёт"/u);
 });
 
 test("карточка лида (26.12.2026): поля правятся на месте слева, заметка и задача — в колонке справа", () => {

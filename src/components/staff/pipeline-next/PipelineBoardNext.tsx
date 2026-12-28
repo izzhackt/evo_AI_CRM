@@ -42,7 +42,7 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
   unsorted?: (SalesUnsorted & Readonly<{ requestIds: Readonly<Record<string, string>> }>) | null;
   /** Право менять этапы и настоящий вход, а не просмотр чужими глазами. Каждого лида ещё раз проверяет база. Обязательное: забытое выключило бы перенос молча. */
   canMove: boolean;
-  /** Колонка после последнего этапа; карточек она не принимает. */
+  /** Колонка после последнего этапа («Проваленные», 28.12.2026); карточек она не принимает. */
   trailing?: ReactNode;
 }>) {
   const search = useSearchParams();
@@ -124,7 +124,7 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
       {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
       : <OwnerToneProvider order={toneOrder}><LeadDragContext value={{ enabled: dragging, stages, busy, moveFromMenu }}>
       <LeadBoardDnd boardRef={rootRef} onDrop={(item, stage) => void (item.kind === "lead" ? moveLead(item.lead, stage) : takeLead(item.lead, stage))}>
-      <PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0) + (trailing ? 1 : 0)} chips={readFiltered}>
+      <PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0) + (trailing ? 1 : 0)} chips={readFiltered || Boolean(search?.get("stage"))}>
         {unsorted && readUnsorted ? <UnsortedColumn unsorted={unsorted} requestIds={readUnsorted.requestIds} today={today} /> : null}
         {columns.map((column) => (
           <PipelineColumn key={column.stage.key} column={column} taking={taking.filter((take) => take.to === column.stage.key)} spread={filteredStage !== "all"} selectedId={selectedId} showOwner={showOwner} today={today}

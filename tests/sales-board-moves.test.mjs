@@ -28,7 +28,7 @@ function App() {
   const [props, setProps] = useState(window.__SETUP);
   window.__setProps = (patch) => setProps((current) => ({ ...current, ...patch }));
   return <BroadcastContext value={props.picking ? picking : null}>
-    <PipelineBoardNext stages={stages} ownerOptions={[]} handedExpanded={false} filteredStage="all" showOwner today="2026-12-28"
+    <PipelineBoardNext stages={props.ticked ? stages.filter((stage) => props.ticked.includes(stage.key)) : stages} ownerOptions={[]} handedExpanded={false} filteredStage="all" showOwner today="2026-12-28"
       leads={props.leads} unsorted={props.unsorted} canMove={props.canMove} trailing={<section data-stage="closed">Закрытые</section>} />
   </BroadcastContext>;
 }
@@ -205,6 +205,23 @@ test("с клавиатуры: «⋯ → Переместить в…»; фок�
   assert.equal((await board.sent())[0].stage_key, "region");
 });
 
+test("«⋯» предлагает только этапы, которые есть на доске; если двигать некуда, кнопки нет", async (t) => {
+  const board = await open(t, { ticked: ["new", "qualified"] });
+  if (!board) return;
+  const trigger = board.page.getByRole("button", { name: "Переместить лида: Айбек Тестовый" });
+  await trigger.focus();
+  await board.page.keyboard.press("Enter");
+  const items = board.column("new").getByTestId("v3-pipeline-move").first().getByRole("button");
+  await items.first().waitFor();
+  assert.deepEqual(await items.allTextContents(), ["Лид квалифицирован"]);
+  await board.page.keyboard.press("Escape");
+  await board.page.evaluate(() => window.__setProps({ ticked: ["new"] }));
+  await trigger.waitFor({ state: "detached", timeout: 3000 });
+  assert.equal(await board.in("new", "Айбек Тестовый"), 1);
+  await board.page.evaluate(() => window.__setProps({ ticked: ["new", "region"] }));
+  await trigger.waitFor();
+});
+
 test("«Неразобранное» на этап: одно действие «взять и поставить»; после отказа чат снова в «Неразобранном»", async (t) => {
   const board = await open(t);
   if (!board) return;
@@ -224,7 +241,7 @@ test("не двигают: без права менять лидов, в про�
   for (const setup of [{ canMove: false }, { picking: true }]) {
     const board = await open(t, setup);
     if (!board) return;
-    assert.equal(await board.page.getByTestId("v3-pipeline-move").count(), 0);
+    assert.equal(await board.page.getByRole("button", { name: /^Переместить лида/u }).count(), 0);
     await board.drag("Нурай Примерная", board.column("region"));
     await board.drag("Чат Выдуманный", board.column("region"));
     assert.deepEqual(await board.sent(), [], JSON.stringify(setup));

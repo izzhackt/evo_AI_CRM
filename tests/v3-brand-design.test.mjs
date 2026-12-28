@@ -316,10 +316,7 @@ test("staff CRM sources use the role system: no text below 12px, no caps labels,
   // label is t-label; the search field is named «Поиск» for assistive tech.
   const toolbar = read("src/components/staff/board/BoardToolbar.tsx");
   assert.match(toolbar, /<label className="t-label [^"]*">\s*\{label\}\s*<select/u, "board filter label");
-  const pipelinePage = read("src/app/(staff)/pipeline/page.tsx");
-  // 15.11.2026: фильтры воронки — в панели «Фильтры», как на «Студентах»; раздел так и называется «Ответственный».
-  assert.match(pipelinePage, /label: "Ответственный"/u, "pipeline «Ответственный» filter label");
-  assert.match(read("src/components/staff/board/Board.tsx"), /<span className="sr-only">Поиск<\/span>/u, "board search is named");
+  // Разделы фильтров воронки и имя её поля поиска — по отрисованной доске: tests/ui-next-pipelines.test.mjs, «поиск несёт с собой фильтры».
   // Э6: one 44 px toolbar row — the field names are labels for the screen reader, the values say what is chosen.
   const catalogue = read("src/components/staff/universities/UniversityToolbar.tsx");
   for (const name of ["Название университета", "Страна", "Уровень"]) {

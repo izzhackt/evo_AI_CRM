@@ -34,7 +34,7 @@ type Unsorted = ComponentProps<typeof PipelineBoardNext>["unsorted"];
  * и столбцы. Сервер отбирает поиском, сроком и ответственным и читает все этапы разом; отмеченные этапы доска отбирает здесь, без запроса.
  * Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, today, actions, form, notes, canBroadcast = false }: Readonly<{
+export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, today, actions, form, notes, canMove, canBroadcast = false }: Readonly<{
   query: PipelineQuery;
   /** Прочитаны не все лиды: чисел нет, частичное не выдаётся за общее. */
   truncated: boolean;
@@ -48,6 +48,8 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   actions?: ReactNode;
   form?: ReactNode;
   notes?: ReactNode;
+  /** Можно ли менять этапы на доске: право и не просмотр чужими глазами. */
+  canMove: boolean;
   /** «Рассылка» из воронки: только настоящий администратор и не в просмотре роли. */
   canBroadcast?: boolean;
 }>) {
@@ -83,7 +85,7 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
         <BroadcastStrip />
         {board.stages.length === 0 && !board.unsorted && !board.closed ? (board.nothingTicked || !board.closedNarrowed ? <PipelineNoColumns nothingTicked={board.nothingTicked} query={query} /> : null)
         : <PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
-            handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today}
+            handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
             trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} />}
         <BroadcastBar />
         <BroadcastPanel />

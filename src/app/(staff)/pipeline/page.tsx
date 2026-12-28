@@ -101,6 +101,7 @@ export default async function PipelinePart({
         notes={<>{ownersNote}{truncatedNote}</>}
         stages={stages}
         leads={board.leads}
+        canMove={canCreateLead && !actor.viewOnly}
         ownerOptions={ownerRows}
         today={dayInOrganizationTimezone(new Date())}
         unsorted={unsorted && { ...unsorted, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}

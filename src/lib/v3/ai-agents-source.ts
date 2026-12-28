@@ -105,7 +105,7 @@ export function readAiAgentDigests(
   }, parseAiAgentDigests);
 }
 
-/** Папка «Мозга агента» («Настройки», только администратор), пустая строка — сам ряд папок. Право и охват решает база (492); папки нет — `missing`. */
+/** Папка «Мозга агента» («Настройки», только администратор), пустая строка — сам ряд папок. Право и охват решает база (493); папки нет — `missing`. */
 export function readAiAgentBrain(actor: ActivePlatformActor, key: AiAgentKey, folder: string): Promise<AiAgentsRead<AiAgentBrain>> {
   return read(AI_AGENT_BRAIN_RPC.read, { p_organization_id: actor.organizationId, p_agent_key: key, p_folder: folder }, parseAiAgentBrain);
 }

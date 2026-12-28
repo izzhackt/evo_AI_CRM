@@ -1,4 +1,4 @@
--- 493: главная «Базы знаний» папками: сколько материалов в каждой папке и что меняли последним (вид выбран 28.12.2026).
+-- 494: главная «Базы знаний» папками: сколько материалов в каждой папке и что меняли последним (вид выбран 28.12.2026).
 --
 -- Было. `platform.kb_query_v1` (201) отдаёт содержимое одной папки, поиск и состояния. Чтобы показать число у папки, браузеру
 -- пришлось бы прочитать всю базу, а последних изменений функция не отдаёт совсем.
@@ -12,20 +12,20 @@
 -- Материал - любая запись, кроме папки. Корзина и архив не считаются.
 --
 -- Читает только администратор: та же проверка `kb_require_admin`, что у остальных функций базы. Данные не меняются.
--- Повторное применение - a493_already_applied.
+-- Повторное применение - a494_already_applied.
 
 BEGIN;
 
-DO $a493_guard$
+DO $a494_guard$
 BEGIN
   IF to_regprocedure('platform.kb_home_v1(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a493_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a494_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.kb_nodes') IS NULL OR to_regprocedure('platform_private.kb_require_admin(uuid)') IS NULL THEN
-    RAISE EXCEPTION 'a493_missing: the knowledge library of migration 201' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a494_missing: the knowledge library of migration 201' USING ERRCODE = '55000';
   END IF;
 END
-$a493_guard$;
+$a494_guard$;
 
 CREATE FUNCTION platform.kb_home_v1(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$

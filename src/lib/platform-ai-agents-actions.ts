@@ -247,7 +247,7 @@ export async function saveAiAgentInstructionsAction(_previous: AiAgentsActionSta
 
 /* ------------------------------------------------------------- мозг агента */
 
-/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (492). */
+/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (493). */
 export async function setAiAgentBrainAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
   let requestId: string | null = null;
   try {

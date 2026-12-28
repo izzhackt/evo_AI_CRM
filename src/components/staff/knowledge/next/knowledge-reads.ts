@@ -34,7 +34,7 @@ export function useKnowledgeFolders(refresh: number) {
   return { folders, folderRevision, folderError, retryFolders: () => { setFolderError(false); setAttempt((value) => value + 1); } };
 }
 
-/** Числа папок и последние изменения. undefined — ещё читаются, null — сервер их не считает (база без миграции 493): папки открываются и без чисел. */
+/** Числа папок и последние изменения. undefined — ещё читаются, null — сервер их не считает (база без миграции 494): папки открываются и без чисел. */
 export function useKnowledgeHome(refresh: number) {
   const [home, setHome] = useState<KnowledgeHome | null | undefined>(undefined);
   const [homeAt, setHomeAt] = useState<Date | null>(null);

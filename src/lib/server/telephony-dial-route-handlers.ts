@@ -23,6 +23,10 @@ import {
  * и свой `requestId`, а НЕ номер: номер берётся на сервере из карточки клиента, и его знает
  * только эта цепочка (база → сервер → ВАТС), но не браузер, не ответ и не журнал приложения.
  *
+ * Второй вход — телефон сотрудника (владелец 29.12.2026): `{phone, requestId}` с номером, который
+ * сотрудник набрал сам. Дальше путь тот же: `telephony_dial_number_v1` проверяет то же право, те же
+ * страны, запрещённые диапазоны и общие с карточкой лимиты; номер в ответ и в журнал не попадает.
+ *
  * Порядок (каждый шаг отказывает раньше следующего):
  *  1. `sameOrigin` (403), сессия сотрудника (401), просмотр роли (403 `preview`: набор пишет в
  *     журнал и тратит деньги), право `telephony.call.dial` (403);
@@ -54,7 +58,8 @@ type Authorization =
   | Readonly<{ status: "authorized"; actor: ActivePlatformActor }>
   | Readonly<{ status: "anonymous" | "forbidden" | "preview" | "unavailable"; actor: null }>;
 
-export type DialBeginInput = Readonly<{ leadId: string; requestId: string }>;
+/** Кого набрать: лида из карточки (номер знает только база) или номер, который сотрудник ввёл сам. */
+export type DialBeginInput = Readonly<{ leadId: string; requestId: string }> | Readonly<{ phone: string; requestId: string }>;
 
 export type DialRequestStatus = "requested" | "sent" | "unconfirmed" | "failed" | "refused";
 
@@ -210,10 +215,12 @@ const defaultDependencies: TelephonyDialDependencies = {
   },
   async begin(actor, input) {
     const { createSupabaseServerClient } = await import("../supabase/server.ts");
-    const { data, error } = await (await createSupabaseServerClient()).schema("platform").rpc(
-      "telephony_dial_begin_v1",
-      { p_organization_id: actor.organizationId, p_lead_id: input.leadId, p_request_id: input.requestId },
-    );
+    const platform = (await createSupabaseServerClient()).schema("platform");
+    const { data, error } = "leadId" in input
+      ? await platform.rpc("telephony_dial_begin_v1",
+        { p_organization_id: actor.organizationId, p_lead_id: input.leadId, p_request_id: input.requestId })
+      : await platform.rpc("telephony_dial_number_v1",
+        { p_organization_id: actor.organizationId, p_phone: input.phone, p_request_id: input.requestId });
     return error ? dialBeginRefusal(error) : dialBeginReceipt(data);
   },
   async target(actor, dialRequestId) {
@@ -323,6 +330,18 @@ function authorizationRefusal(status: Exclude<Authorization["status"], "authoriz
   return failure(503, "unavailable");
 }
 
+/** Тело набора: ровно `{leadId, requestId}` или `{phone, requestId}`. Форму и страну номера проверяет база. */
+export function parseDialBody(body: Record<string, unknown> | null): DialBeginInput | null {
+  const requestId = body ? parsePlatformRouteUuid(body.requestId) : null;
+  if (!body || !requestId || Object.keys(body).length !== 2) return null;
+  if (typeof body.phone === "string") {
+    const phone = body.phone.trim();
+    return phone !== "" && phone.length <= 40 && !/\p{Cc}/u.test(phone) ? { phone, requestId } : null;
+  }
+  const leadId = parsePlatformRouteUuid(body.leadId);
+  return leadId ? { leadId, requestId } : null;
+}
+
 export function createTelephonyDialHandler(dependencies: TelephonyDialDependencies = defaultDependencies) {
   return async function POST(request: Request): Promise<Response> {
     const started = dependencies.now();
@@ -342,17 +361,15 @@ export function createTelephonyDialHandler(dependencies: TelephonyDialDependenci
       }
       const actor = authorization.actor;
 
-      const body = await readJsonObject(request, ["leadId", "requestId"]);
-      const leadId = body ? parsePlatformRouteUuid(body.leadId) : null;
-      const requestId = body ? parsePlatformRouteUuid(body.requestId) : null;
-      if (!body || Object.keys(body).length !== 2 || !leadId || !requestId || new URL(request.url).search !== "") {
+      const input = parseDialBody(await readJsonObject(request, ["leadId", "phone", "requestId"]));
+      if (!input || new URL(request.url).search !== "") {
         return finish(failure(400, "invalid_request"), "bad_body");
       }
 
       const pbx = dependencies.pbxConfig();
       if (pbx.status !== "ready") return finish(failure(503, "not_configured"), "not_configured");
 
-      const begun = await dependencies.begin(actor, { leadId, requestId });
+      const begun = await dependencies.begin(actor, input);
       if (begun.status === "error") {
         switch (begun.kind) {
           case "forbidden": return finish(failure(403, "forbidden"), "begin_forbidden");

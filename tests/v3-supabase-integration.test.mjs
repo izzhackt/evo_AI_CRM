@@ -99,6 +99,10 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "period.ts",
     "person-contact-source.ts", // «Изменить»: имя и контакты лида и студента (457, 23.12.2026): RPC от имени сотрудника
     "personal-calendar-contract.ts", // #963 (21.09.2026)
+    "phone-access.ts", // телефон сотрудника (29.12.2026): у кого он есть, чистое правило без Supabase
+    "phone-actions.ts", // телефон сотрудника (29.12.2026): ответственные для «Создать лида» со звонка
+    "phone-source.ts", // телефон сотрудника (29.12.2026): RPC состояния от имени сотрудника
+    "phone.ts", // телефон сотрудника (29.12.2026): формы ответов и слова, без Supabase
     "pipeline-query.ts", // адрес «Воронки продаж» с фильтрами (28.12.2026), чистые правила без Supabase
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
@@ -239,6 +243,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     // operations-source.ts retired by #1067 (26.09.2026): see the file
     // inventory above.
     "person-contact-source.ts", // «Изменить»: имя и контакты лида и студента (457, 23.12.2026)
+    "phone-source.ts", // телефон сотрудника (29.12.2026)
     "pipeline-source.ts",
     "portal-source.ts",
     "portal-usage-source.ts", // 410 (08.12.2026)

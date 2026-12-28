@@ -790,13 +790,21 @@ test("the layout computes `financeSection` next to the existing reads and hands 
     "@/lib/release-metadata": { readReleaseMetadata: () => ({ status: "unavailable" }) },
     "@/lib/v3/account-deletion-source": { readOpenAccountDeletionCount: async () => null },
     "@/lib/v3/staff-notification-source": { readStaffNotificationsForActor: async () => null },
+    "@/lib/v3/phone-source": { readPhoneState: async () => null },
+    "@/components/staff/phone/PhoneWindow": { PhoneWindow: () => null },
     "@/lib/v3/report-links-source": { readFinanceSectionAccess: async (a) => { reads.push(a === actor); return finance(); } },
     "@/lib/server/view-as-menu": { readViewAsMenu: async () => undefined },
   })("src/app/(staff)/layout.tsx").default;
+  // Оболочка ищется по свойству, а не по месту: вокруг неё могут стоять провайдеры (телефон, 29.12.2026).
+  const shellIn = (node) => {
+    if (Array.isArray(node)) return node.map(shellIn).find(Boolean) ?? null;
+    if (!node?.props) return null;
+    return "financeSection" in node.props ? node : shellIn(node.props.children);
+  };
   for (const [actor, result, expected] of [[admin, () => true, true], [accountant, () => true, true], [accountant, () => false, false]]) {
     shellProps.length = 0;
     const tree = await make(actor, result)({ children: null });
-    const shell = tree.props.children[0];
+    const shell = shellIn(tree);
     assert.equal(shell.props.financeSection, expected);
     assert.equal(shell.props.actor, actor);
     assert.ok(!("nextUi" in shell.props), "переключателя «Нового вида» больше нет (#1327)");
@@ -804,11 +812,11 @@ test("the layout computes `financeSection` next to the existing reads and hands 
     void shellProps;
   }
   menuCookie = "rail";
-  assert.equal((await make(admin, () => true)({ children: null })).props.children[0].props.menuCollapsed, true, "the rail cookie folds the menu");
+  assert.equal(shellIn(await make(admin, () => true)({ children: null })).props.menuCollapsed, true, "the rail cookie folds the menu");
   menuCookie = undefined;
   // Ошибка чтения не роняет страницу: пункт скрыт.
   const failing = await make(accountant, () => { throw new Error("rpc down"); })({ children: null });
-  assert.equal(failing.props.children[0].props.financeSection, false);
+  assert.equal(shellIn(failing).props.financeSection, false);
   assert.ok(reads.length >= 4);
   const layout = read("src/app/(staff)/layout.tsx");
   assert.match(layout, /const \[notifications, deletionRequests, financeSection[^\]]*\] = await Promise\.all\(\[/u, "one parallel batch with the existing reads");

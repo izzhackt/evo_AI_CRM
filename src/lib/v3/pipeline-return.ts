@@ -1,3 +1,5 @@
+import { staffCanAccessRoute } from "../platform-access.ts";
+import type { ActivePlatformActor } from "../platform-auth.ts";
 import { PLATFORM_SALES_STAGES } from "../platform-sales-contract.ts";
 
 /**
@@ -60,6 +62,11 @@ export function parsePipelineReturnTo(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Возврат на воронку — только тому, кому она открыта: куратора (28.12.2026) присланная ссылка привела бы в «Нет доступа». */
+export function pipelineReturnFor(actor: ActivePlatformActor, value: unknown): string | null {
+  return staffCanAccessRoute(actor, PIPELINE_PATH) ? parsePipelineReturnTo(value) : null;
 }
 
 /** Проверенный адрес возврата ведёт на «Закрытые лиды» (`?view=closed`, 246). */

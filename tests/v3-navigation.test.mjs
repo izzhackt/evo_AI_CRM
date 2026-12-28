@@ -41,11 +41,10 @@ function links(model) {
 // «Поступление» right after the admissions board. Each page stands alone.
 // Э6 (27.09.2026): every destination has one place for all roles — roles only
 // hide items. WhatsApp follows the board (owner decision 27.09.2026).
-// Owner decision 06.10.2026 («нет, все могут»: every employee answers WhatsApp
-// from the CRM) supersedes the 27.09 rule that the admissions role has no
-// WhatsApp item: «WhatsApp» is shown exactly when /inbox is open
-// (messaging.read), so the admissions preview now lists it right after «Сегодня»
-// as the only item of «Продажи» it has.
+// Owner decision 28.12.2026 (a curator asked about: «почему он видит продажу?»):
+// «Продажи» stand only in the menu of those who work in sales. A curator reads
+// the chats of their own students, so for them Inbox stands in «Поступление»
+// after «Переписка»: the one destination whose place depends on the department.
 // «ИИ-агент» (plan of the AI agent §12.2, owner Q9 «нет, все могут»): one item
 // in «Общее» for every role, after «База знаний» — the route needs ai.agent.use,
 // which every staff role gets (268); a preview shows it for every fixed role.
@@ -55,7 +54,7 @@ function links(model) {
 const expectedRoleLinks = {
   admin: ["home", "requests", "pipeline", "inbox", "quick-replies", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
   sales: ["home", "pipeline", "inbox", "quick-replies", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
-  admissions: ["home", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
+  admissions: ["home", "admissions-pipeline", "messages", "inbox", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
 };
 
 for (const role of ["admin", "sales", "admissions"]) {
@@ -72,7 +71,7 @@ for (const role of ["admin", "sales", "admissions"]) {
       : role === "admin" ? ["Задачи", "Командный чат", "Календарь", "База знаний", "ИИ-агенты"]
       : ["Задачи", "Командный чат", "Календарь", "Документы", "ИИ-агенты"]);
     const every = links(model);
-    assert.equal(every.find((link) => link.id === "inbox")?.href, "/inbox", `${role}: WhatsApp (06.10.2026)`);
+    assert.equal(every.find((link) => link.id === "inbox")?.href, "/inbox", `${role}: Inbox`);
     assert.equal(every.find((link) => link.id === "messages")?.href, role === "sales" ? undefined : "/messages");
   });
 
@@ -104,8 +103,9 @@ test("the two disclosure groups use the approved destinations and worklist remai
     ["Поступление", [["Воронка поступления", "/admissions-pipeline"], ["Переписка", "/messages"], ["Студенты", "/profile"], ["Университеты", "/universities"]]],
   ]);
   assert.deepEqual(navigation("sales").groups[1].links.map((link) => link.id), ["admissions-worklist", "universities"]);
-  assert.deepEqual(navigation("admissions").groups.map((group) => group.id), ["sales", "admissions"]);
-  assert.deepEqual(navigation("admissions").groups[0].links.map((link) => link.id), ["inbox"], "06.10.2026: Inbox is the admissions role's only «Продажи» item");
+  assert.deepEqual(navigation("admissions").groups.map((group) => group.id), ["admissions"], "28.12.2026: no «Продажи» for a curator");
+  assert.deepEqual(navigation("admissions").groups[0].links.map((link) => link.id),
+    ["admissions-pipeline", "messages", "inbox", "admissions-worklist", "universities"]);
   assert.equal(model.settings?.href, "/settings");
 });
 
@@ -119,13 +119,14 @@ function placeOf(model, id) {
   return model.common.some((link) => link.id === id) ? "common" : null;
 }
 
-test("Э6: every destination has one fixed place for all roles, and no role sees it twice", () => {
+test("Э6: every destination has one fixed place for all roles, and no role sees it twice; Inbox stands in the person's own department", () => {
   const places = new Map();
   for (const role of ["admin", "sales", "admissions"]) {
     const model = navigation(role);
     const ids = links(model).map((link) => link.id);
     assert.equal(new Set(ids).size, ids.length, `${role}: no duplicate entries`);
-    for (const id of ids) {
+    assert.equal(placeOf(model, "inbox"), role === "admissions" ? "admissions" : "sales", `${role}: Inbox`);
+    for (const id of ids.filter((entry) => entry !== "inbox")) {
       const place = placeOf(model, id);
       if (places.has(id)) assert.equal(place, places.get(id), `${id}: ${role} moves it`);
       else places.set(id, place);
@@ -133,7 +134,6 @@ test("Э6: every destination has one fixed place for all roles, and no role sees
   }
   // Owner decision 28.09.2026: «Заявки» moved from «Общее» to «Продажи».
   assert.equal(places.get("requests"), "sales");
-  assert.equal(places.get("inbox"), "sales");
   assert.equal(places.get("messages"), "admissions");
   // «Продажи» and «Общее» keep one order for everyone: roles only drop items.
   const salesOrder = ["requests", "pipeline", "inbox", "quick-replies", "sales-dynamics"];

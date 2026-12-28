@@ -37,8 +37,8 @@ function Plain({ preview, previewRole, children }: Readonly<{ preview: boolean; 
 /**
  * Страница «ИИ-агенты»: старт хаба C «Старт как ChatGPT» (выбор владельца 29.11.2026, `NextHub`), подробный список
  * «Все агенты» (`view="all"`, `?view=all`, `NextHubAll`) или «Работа агентов за 7 дней» (`view="week"`, `?view=week`,
- * `NextHubWeek`); не прочиталось — «Раздел готовится» или отказ; агентов роли нет — честное «нет». Раскладка телефона и
- * компьютера — по ширине области (`@container`, порог `@2xl`), а не окна.
+ * `NextHubWeek`); не прочиталось — «Раздел готовится» или отказ; агентов нет — честное «нет», а куратору без направления —
+ * где его указать. Раскладка телефона и компьютера — по ширине области (`@container`, порог `@2xl`), а не окна.
  */
 export function NextAgentsView({
   read,
@@ -49,6 +49,8 @@ export function NextAgentsView({
   previewRole = null,
   hasDefault,
   unsynced = {},
+  assistant = false,
+  needsDirection = false,
 }: Readonly<{
   read: Readonly<{ status: "available"; data: AiAgentsListResult }> | Readonly<{ status: "not_ready" | "denied" | "missing" | "unavailable" }>;
   /** `all` — «Все агенты и их работа», `week` — «Работа агентов за 7 дней»; иначе старт с полем поручения. */
@@ -62,6 +64,10 @@ export function NextAgentsView({
   hasDefault: NextAgentsHasDefault;
   /** Не синхронизированные с Claude агенты роли (считает сервер); пусто — значков нет. */
   unsynced?: HubUnsynced;
+  /** Открыт ли сотруднику «Помощник в чате ОП» (отдел продаж и администратор): нет — ни плитки, ни ссылок на него. */
+  assistant?: boolean;
+  /** Куратор: агент открывается по направлению, поэтому пустой список значит «направление не указано». */
+  needsDirection?: boolean;
 }>) {
   if (read.status !== "available") {
     return (
@@ -76,13 +82,15 @@ export function NextAgentsView({
     return (
       <Plain preview={preview} previewRole={previewRole}>
         <div className="rounded-card border border-border bg-surface" data-testid="v3-aia-none">
-          <EmptyState icon={BotOffIcon} title="Для вашей роли ИИ-агентов нет." />
+          {needsDirection
+            ? <EmptyState icon={BotOffIcon} title="Не указано ваше направление" description="Агент-куратор открывается по направлению. Администратор указывает его в карточке сотрудника: «Настройки» → «Сотрудники»." />
+            : <EmptyState icon={BotOffIcon} title="Для вашей роли ИИ-агентов нет." />}
         </div>
-        <NextHubGemini testId="v3-aia-gemini-phone" className="justify-self-start px-1 t-label text-fg-2" />
+        {assistant ? <NextHubGemini testId="v3-aia-gemini-phone" className="justify-self-start px-1 t-label text-fg-2" /> : null}
       </Plain>
     );
   }
   if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
-  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced };
+  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced, assistant };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

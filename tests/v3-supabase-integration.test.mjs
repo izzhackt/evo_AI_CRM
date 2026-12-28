@@ -49,6 +49,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "command-palette.ts", // #1085 (27.09.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026)
     "contract-fields.ts", // «Договор» из карточки лида (466, 26.12.2026): чистые поля и метки без Supabase
+    "conversation-case-source.ts", // «Открыть дело» у чата куратора (492, 28.12.2026): RPC сотрудника от его имени
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
@@ -208,6 +209,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
     "chinese-lesson-source.ts", // «Китайский»: урок и записи в CRM (417, 09.12.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026): RPC сотрудника от его имени
+    "conversation-case-source.ts", // «Открыть дело» у чата куратора (492, 28.12.2026): RPC сотрудника от его имени
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // 411 (08.12.2026)
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

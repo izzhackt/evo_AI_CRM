@@ -1,9 +1,8 @@
 import "../ai-agents.css";
 
 import { NextAgentsViewLazy } from "@/components/staff/ai-agents-next/NextAgentsLazy";
-import { isStaffPreview } from "@/lib/platform-access";
+import { isStaffPreview, staffCan, staffCanAccessRoute } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
-import { aiAgentKeysFor } from "@/lib/server/ai-agents/agent-access";
 import { nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiAgentsRuntimeAvailability, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
@@ -20,10 +19,10 @@ type Query = Record<string, string | string[] | undefined>;
  * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md §D.3; хаб C «Старт как ChatGPT» — выбор
  * владельца 29.11.2026): старт «Что поручить агентам?» — плитки агентов, поле поручения, «N ждут решения»; `?view=all` —
  * «Все агенты и их работа» (строки агентов вида v2); `?view=week` — «Работа агентов за 7 дней» (числа недели своей страницей,
- * решение Айвара 29.11.2026). Все сотрудники (право ai.agent.use), но каждый видит только агентов своей
- * роли: список фильтрует `readAiAgents` (правило владельца 27.11.2026). Чтения — RPC сотрудника, сверка запусков — через
- * рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет. Каталог текстов агентов остаётся на сервере:
- * новому виду уходит только «есть ли инструкция» — и только про агентов роли (`nextAgentsHasDefault`). Адресаты ждущих
+ * решение Айвара 29.11.2026). Все сотрудники (право ai.agent.use), но каждый видит только своих агентов: список отбирает
+ * база (правило владельца 27.11.2026), «Помощник в чате ОП» — только у отдела продаж (28.12.2026). Чтения — RPC сотрудника,
+ * сверка запусков — через рантайм (не бросает). Просмотр роли видит то же, что роль, и ничего не меняет. Каталог текстов агентов остаётся на сервере:
+ * новому виду уходит только «есть ли инструкция» — и только про агентов сотрудника (`nextAgentsHasDefault`). Адресаты ждущих
  * черновиков не читаются и в браузер не уходят: «N ждут решения» — только число (без инициалов, решение владельца 07.12.2026).
  */
 export default async function AiAgentsPage({ searchParams }: Readonly<{ searchParams: Promise<Query> }>) {
@@ -38,12 +37,10 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
   }
   const list = await readAiAgents(actor);
   // «Работе за 7 дней» хватает чисел списка: чем занят агент, она не дочитывает. Кому черновики, хаб не читает нигде.
-  // «Не синхронизирован» (03.12.2026): только агенты роли, наружу — ключ и причина словами; сбой чтения — значков нет.
+  // «Не синхронизирован» (03.12.2026): только агенты сотрудника, наружу — ключ и причина словами; сбой чтения — значков нет.
+  const keys = list.status === "available" ? list.data.agents.map((agent) => agent.key) : [];
   const [now, unsynced] = list.status === "available" && hubView !== "week"
-    ? await Promise.all([
-      readAiAgentsHubNow(actor, list.data),
-      readAiAgentSyncBadges(actor.organizationId, list.data.agents.map((agent) => agent.key)),
-    ])
+    ? await Promise.all([readAiAgentsHubNow(actor, list.data), readAiAgentSyncBadges(actor.organizationId, keys)])
     : [null, {}];
   return (
     <NextAgentsViewLazy
@@ -53,8 +50,10 @@ export default async function AiAgentsPage({ searchParams }: Readonly<{ searchPa
       runtimeConfigured={runtime.configured}
       preview={preview}
       previewRole={preview ? roleTitle(actor.presentationRole) : null}
-      hasDefault={nextAgentsHasDefault(aiAgentKeysFor(actor))}
+      hasDefault={nextAgentsHasDefault(keys)}
       unsynced={unsynced}
+      assistant={staffCanAccessRoute(actor, "/ai-agent")}
+      needsDirection={!preview && staffCan(actor, "admissions.read")}
     />
   );
 }

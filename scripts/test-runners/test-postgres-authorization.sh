@@ -9286,6 +9286,34 @@ SQL
       exit 1
     fi
   fi
+  # A curator works with admissions only (владелец 28.12.2026). Matched by name, not number. Right after the migration: a second
+  # apply refuses (curator_own_scope_already_applied), then the suite, insisting on its marker: the shared sales chats and the
+  # sales assistant open only to those who work in sales, a curator reads the chats of the own cases (list, thread, tables,
+  # search, unanswered), and gets only the agents of the own directions.
+  if [[ "$(basename "$migration")" == *_platform_curator_own_scope.sql ]]; then
+    curator_scope_again_log="$(mktemp -t evo-curator-scope-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$curator_scope_again_log" 2>&1; then
+      echo "the curator scope migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "curator_own_scope_already_applied" "$curator_scope_again_log"; then
+      echo "a second apply of the curator scope migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$curator_scope_again_log" >&2
+      exit 1
+    fi
+    rm -f "$curator_scope_again_log"
+    curator_scope_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_curator_own_scope.sql </dev/null)"
+    printf '%s\n' "$curator_scope_log"
+    if ! grep -q 'A492_CURATOR_OWN_SCOPE_SUITE_PASSED' <<<"$curator_scope_log"; then
+      echo "platform_curator_own_scope.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+
   # «Университеты»: the light catalogue read says the teaching languages, and staff read the photos of the study countries
   # (28.12.2026). Matched by name, not number. Right after
   # the migration: a second apply refuses (university_catalog_languages_already_applied), then the suite, insisting on its marker.

@@ -599,15 +599,22 @@ test("route contract: only the three AI routes and the section page are connecte
   assert.equal(isConnectedPlatformPage("/ai-agent/laboratory"), false);
 });
 
-test("access: the section and the menu item follow ai.agent.use; every preview role sees it", () => {
+test("access: the assistant of the sales chat is a page of the sales department; the hub is open to every AI user", () => {
   const staff = (permissionKeys) => ({ systemRole: "staff", presentationRole: null, platformAccessVersion: 1, assignments: [], permissionKeys });
-  assert.equal(staffCanAccessRoute(staff(["ai.agent.use"]), "/ai-agent"), true);
-  assert.equal(staffCanAccessRoute(staff(["communication.read.full"]), "/ai-agent"), false);
+  // Куратор помощника отдела продаж не видит (решение владельца 28.12.2026); своих агентов он открывает на «ИИ-агентах».
+  const sales = ["ai.agent.use", "lead.sales.workflow.manage"];
+  assert.equal(staffCanAccessRoute(staff(sales), "/ai-agent"), true);
+  assert.equal(staffCanAccessRoute(staff(["ai.agent.use", "sales.register.read"]), "/ai-agent"), true);
+  assert.equal(staffCanAccessRoute(staff(["ai.agent.use", "case.read.full"]), "/ai-agent"), false);
+  assert.equal(staffCanAccessRoute(staff(["ai.agent.use", "case.read.full"]), "/ai-agents"), true);
+  assert.equal(staffCanAccessRoute(staff(["communication.read.full", "lead.sales.workflow.manage"]), "/ai-agent"), false);
   assert.equal(staffCanAccessRoute({ ...staff([]), systemRole: "admin" }, "/ai-agent"), true);
-  for (const role of ["sales", "admissions"]) {
-    assert.equal(staffCanAccessRoute({ ...staff([]), systemRole: "admin", presentationRole: role }, "/ai-agent"), true, role);
+  for (const [role, open] of [["sales", true], ["admissions", false]]) {
+    const previewed = { ...staff([]), systemRole: "admin", presentationRole: role };
+    assert.equal(staffCanAccessRoute(previewed, "/ai-agent"), open, role);
+    assert.equal(staffCanAccessRoute(previewed, "/ai-agents"), true, role);
   }
-  const nav = buildV3Navigation(staff(["ai.agent.use"]), "/ai-agent", new URLSearchParams());
+  const nav = buildV3Navigation(staff(sales), "/ai-agent", new URLSearchParams());
   // 22.10.2026: пункт меню — «ИИ-агенты» (хаб); Gemini-страница — его дочерняя, пункт подсвечен и на ней.
   assert.equal(nav.activeId, "ai-agents");
   assert.deepEqual(nav.common.map((link) => [link.label, link.href]), [["ИИ-агенты", "/ai-agents"]]);

@@ -74,7 +74,7 @@ test("parse: unknown extra keys are ignored, as the old SQL still sends deadline
   assert.equal("deadlinePrograms" in read.items[0], false);
 });
 
-test("languages of teaching (492): counted by level from the card; a database without them or a broken list is «not known», not a failed read", () => {
+test("languages of teaching (493): counted by level from the card; a database without them or a broken list is «not known», not a failed read", () => {
   const full = card("Языки", [["a", "bachelor", []], ["b", "bachelor", []], ["c", "master", []], ["d", "master", []]]);
   full.content.programs[0].language = "Английский"; full.content.programs[1].language = "Английский"; full.content.programs[2].language = "Китайский";
   const item = universityListItem(full);
@@ -86,7 +86,7 @@ test("languages of teaching (492): counted by level from the card; a database wi
   };
   assert.deepEqual(answer(item.languages), item.languages);
   assert.deepEqual(answer([]), [], "no programme names its language");
-  assert.equal(answer(undefined), null, "a database before 492: the catalogue still opens");
+  assert.equal(answer(undefined), null, "a database before 493: the catalogue still opens");
   for (const broken of ["Английский", [{ level: "phd", language: "Английский", count: 1 }], [{ level: "bachelor", language: "Английский", count: 0 }], [{ level: "bachelor", count: 1 }]]) {
     assert.equal(answer(broken), null, JSON.stringify(broken));
   }

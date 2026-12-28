@@ -15,7 +15,12 @@ import { NextHubTiles } from "./NextHubTiles";
  * Агент роли один (продажи; куратор одной страны; решение владельца 30.11.2026) — выбирать не из чего: ни ряда плиток, ни «×»,
  * только подпись «@ Агент» в поле (с «+» агентов без правил, у администратора, ряд остаётся: в нём эта ссылка).
  */
-export function NextHubAsk({ picks, rules, disabled }: Readonly<{ picks: readonly HubPick[]; rules: HubStart["rules"]; disabled: boolean }>) {
+export function NextHubAsk({ picks, rules, assistant, disabled }: Readonly<{
+  picks: readonly HubPick[];
+  rules: HubStart["rules"];
+  assistant: boolean;
+  disabled: boolean;
+}>) {
   const [key, setKey] = useState<AiAgentKey | null>(() => (picks.find((pick) => pick.ready) ?? picks[0])?.key ?? null);
   const box = useRef<HTMLDivElement>(null);
   const pick = picks.find((one) => one.key === key) ?? null;
@@ -27,7 +32,7 @@ export function NextHubAsk({ picks, rules, disabled }: Readonly<{ picks: readonl
   }
   return (
     <div ref={box} className="contents">
-      {alone ? null : <NextHubTiles picks={picks} rules={rules} selected={pick?.key} onSelect={setKey} />}
+      {alone ? null : <NextHubTiles picks={picks} rules={rules} assistant={assistant} selected={pick?.key} onSelect={setKey} />}
       <NextHubComposer pick={pick} onClear={alone ? undefined : clear} disabled={disabled} />
     </div>
   );

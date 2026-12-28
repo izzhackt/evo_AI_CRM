@@ -25,7 +25,8 @@ export function InboxNextList({ view }: Readonly<{ view: InboxView }>) {
   const title = view.queueNewestHref
     ? "На этой странице диалогов нет"
     : view.tab === "mine" && !view.searchQuery ? "За вами пока нет диалогов"
-    : filtered ? "По выбранным условиям диалогов нет" : "Пока нет доступных диалогов";
+    : filtered ? "По выбранным условиям диалогов нет"
+    : view.tabHrefs === null ? "Диалогов ваших студентов пока нет" : "Пока нет доступных диалогов";
   return (
     <section aria-label="Диалоги" className={cn("flex min-h-0 min-w-0 flex-col border-border @4xl:border-e", open && "@max-4xl:absolute @max-4xl:size-px @max-4xl:overflow-hidden")}>
       {/* Видимой шапки над списком нет (владелец 27.12.2026): `h1` страницы — только для читалки. */}

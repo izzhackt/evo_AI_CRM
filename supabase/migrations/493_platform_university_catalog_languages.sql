@@ -1,4 +1,4 @@
--- 492: «Университеты» — язык обучения в лёгком чтении каталога и фото стран для сотрудников (28.12.2026).
+-- 493: «Университеты» — язык обучения в лёгком чтении каталога и фото стран для сотрудников (28.12.2026).
 --
 -- 1. Язык обучения (фильтр «Язык обучения»). Было: `platform.staff_university_catalog_rows_v1` (364) отдаёт строку вуза без программ, только их число по уровням, поэтому
 -- отобрать вузы по языку обучения было нечем.
@@ -22,7 +22,7 @@ DECLARE
   was CONSTANT TEXT := $x$
         FROM (SELECT pr ->> 'level' AS level, count(*) AS n FROM jsonb_array_elements(f.programs) pr GROUP BY 1) x),
 $x$;
-  becomes CONSTANT TEXT := was || $x$      -- 492: сколько программ какого уровня на каком языке, словами карточки; без языка — нет в списке.
+  becomes CONSTANT TEXT := was || $x$      -- 493: сколько программ какого уровня на каком языке, словами карточки; без языка — нет в списке.
       'languages', (SELECT COALESCE(jsonb_agg(jsonb_build_object('level', x.level, 'language', x.language, 'count', x.n)
           ORDER BY x.level, x.language), '[]'::JSONB)
         FROM (SELECT pr ->> 'level' AS level, pr ->> 'language' AS language, count(*) AS n
@@ -72,6 +72,6 @@ REVOKE ALL ON FUNCTION platform.staff_catalog_country_photos_v1(UUID)
 GRANT EXECUTE ON FUNCTION platform.staff_catalog_country_photos_v1(UUID) TO authenticated;
 
 COMMENT ON FUNCTION platform.staff_catalog_country_photos_v1(UUID) IS
-  'Migration 492: photos of the study countries for the staff «Университеты по странам» page, read-only, catalog.read.';
+  'Migration 493: photos of the study countries for the staff «Университеты по странам» page, read-only, catalog.read.';
 
 NOTIFY pgrst, 'reload schema';

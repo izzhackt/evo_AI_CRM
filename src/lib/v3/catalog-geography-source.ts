@@ -57,7 +57,7 @@ export async function readStaffCatalogGeographyBrowse(actor: ActivePlatformActor
   return geography;
 }
 
-/** Фото стран единого списка (миграция 492), те же, что в портале: право `catalog.read`. Сбой — ошибка, страница покажет страны без фото. */
+/** Фото стран единого списка (миграция 493), те же, что в портале: право `catalog.read`. Сбой — ошибка, страница покажет страны без фото. */
 export async function readStaffCountryPhotos(actor: ActivePlatformActor): Promise<ReadonlyMap<string, GeoPhoto>> {
   if (!staffHasPermission(actor, "catalog.read")) throw new Error("Country photos unavailable");
   const client = await createSupabaseServerClient();

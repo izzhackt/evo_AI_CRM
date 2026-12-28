@@ -83,8 +83,8 @@ export type InboxView = Readonly<{
   sort: V3InboxSort;
   /** Вкладка очереди: «Все» (по умолчанию) или «Мои». */
   tab: V3InboxTab;
-  /** Ссылки вкладок: с первой страницы, с тем же поиском, порядком и открытым чатом. */
-  tabHrefs: Readonly<Record<V3InboxTab, string>>;
+  /** Ссылки вкладок: с первой страницы, с тем же поиском, порядком и открытым чатом; null — вкладок нет (куратор). */
+  tabHrefs: Readonly<Record<V3InboxTab, string>> | null;
   /** Ссылки обоих порядков: с первой страницы, с тем же поиском и открытым чатом. */
   sortHrefs: Readonly<Record<V3InboxSort, string>>;
   channelState: InboxSelectedConversation["channelState"];
@@ -172,7 +172,7 @@ export function Inbox({
   /** «организация:сотрудник» — черновики и очередь отправки этого сотрудника. */
   storageScope: string;
   mediaAttachmentContext?: V3InboxMediaAttachmentContext | null;
-  /** Окно ИИ (план ИИ-агента §12.1): null — у сотрудника нет права ai.agent.use. */
+  /** Окно ИИ «Помочь с ответом» (план ИИ-агента §12.1): null — сотрудник не из отдела продаж или просмотр роли. */
   assistant?: InboxAssistantConfig | null;
   /**
    * «Позвонить» («Телефония Beeline KG», T7): `ready` — кнопка в шапке диалога с привязанным

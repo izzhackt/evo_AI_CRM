@@ -1,5 +1,5 @@
 // «ИИ-агенты → Чат» на весь экран (холст «Чат C v2», 28.11.2026): модель чата без React — переключатель агента только из
-// агентов роли (правило владельца 27.11.2026: `readAiAgents` → `aiAgentKeysFor`), свои разговоры по дням (часы Бишкека) и
+// агентов сотрудника (правило владельца 27.11.2026: `readAiAgents`, отбирает база), свои разговоры по дням (часы Бишкека) и
 // черновики разговора в ленте. Сотрудники, агенты, разговоры и черновики здесь выдуманы.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agents-chat-model.test.mjs
@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG } from "../src/lib/ai-agents/contract.ts";
-import { aiAgentKeysFor } from "../src/lib/server/ai-agents/agent-access.ts";
 import { aiAgentsListOnly } from "../src/lib/v3/ai-agents-view.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -107,17 +106,13 @@ test("место черновика в ленте: после ответа то�
   assert.deepEqual([...waiting.keys()], [DRAFTS_AT_END], "агент ещё не ответил — черновик в конце ленты");
 });
 
-test("переключатель агента: только агенты роли с правилами, в порядке каталога, со словом состояния; ссылка — в чат агента", async () => {
+test("переключатель агента: только агенты сотрудника с правилами, в порядке каталога, со словом состояния; ссылка — в чат агента", async () => {
   const { chatAgentOptions } = await model();
   const hasDefault = Object.fromEntries(AI_AGENT_CATALOG.map((entry) => [entry.key, false]));
-  const options = (actor) => chatAgentOptions(aiAgentsListOnly(F.LIST, aiAgentKeysFor(actor)), { runtimeConfigured: true, preview: false, hasDefault });
-  const ADMIN = { systemRole: "admin", presentationRole: null, permissionKeys: [], assignments: [] };
-  const scope = (kind, key) => ({ id: uuid(50), roleId: uuid(51), label: "Роль синтетическая", bundleId: uuid(52), bundleVersion: 1, scope: { kind, key, resourceKind: null } });
-  const SALES = { systemRole: "staff", presentationRole: null, permissionKeys: ["ai.agent.use", "lead.read", "lead.sales.workflow.manage"], assignments: [scope("own", null)] };
-  const CURATOR_CN = { systemRole: "staff", presentationRole: null, permissionKeys: ["ai.agent.use", "case.read.full", "profile.read.full"], assignments: [scope("direction", "CN")] };
-  const PREVIEW_SALES = { ...ADMIN, presentationRole: "sales" };
+  // Список, каким его отдаёт `readAiAgents`: агентов сотрудника отобрала база.
+  const options = (keys) => chatAgentOptions(aiAgentsListOnly(F.LIST, keys), { runtimeConfigured: true, preview: false, hasDefault });
 
-  const admin = options(ADMIN);
+  const admin = options(AI_AGENT_CATALOG.map((entry) => entry.key));
   const catalogOrder = AI_AGENT_CATALOG.map((entry) => entry.key).filter((key) => admin.some((option) => option.key === key));
   assert.deepEqual(admin.map((option) => option.key), catalogOrder, "порядок каталога");
   assert.ok(admin.some((option) => option.key === "director"), "администратор — все, в том числе «Директор / Аналитик»");
@@ -126,20 +121,18 @@ test("переключатель агента: только агенты рол�
     key: "sales", title: "Продажи (Closer)", glyph: { kind: "chat" }, status: admin.find((option) => option.key === "sales").status, href: "/ai-agents/sales",
   });
   assert.equal(admin.find((option) => option.key === "curator-cn").status?.word, "Ошибка", "состояние — словом, как на хабе");
-  assert.deepEqual(options(SALES).map((option) => option.key), ["sales"], "продажник — только «Продажи (Closer)»: переключать некого");
-  assert.deepEqual(options(PREVIEW_SALES).map((option) => option.key), ["sales"], "просмотр роли «Продажи» — то же");
-  assert.deepEqual(options(CURATOR_CN).map((option) => option.key), ["curator-cn"], "куратор Китая — только свой куратор");
+  assert.deepEqual(options(["sales"]).map((option) => option.key), ["sales"], "продажник — только «Продажи (Closer)»: переключать некого");
+  assert.deepEqual(options(["curator-my"]).map((option) => option.key), ["curator-my"], "куратор Малайзии — только свой куратор");
+  assert.deepEqual(options(["curator-eu", "curator-ae"]).map((option) => option.key), ["curator-eu"], "агента без правил в переключателе нет");
 });
 
-test("исходники: чат берёт агентов из чтения роли, чужой агент уводит на хаб до чтений, нельзя дать задачу — «Обзор»", () => {
+test("исходники: чат берёт агентов из чтения сотрудника, нельзя дать задачу — «Обзор»", () => {
+  // Чужой агент (отказ базы) уводит на хаб — поведением в tests/ai-agents-next-ui.test.mjs.
   const page = read("src/app/(staff)/ai-agents/[key]/page.tsx");
-  assert.ok(page.indexOf("if (!aiAgentAllowedFor(actor, key)) redirect(AI_AGENTS_HUB_HREF);") < page.indexOf("await readAiAgent(actor, key)"), "правило роли — до любого чтения агента");
   assert.match(page, /chat \|\| tab === "drafts" \? readAiAgents\(actor\) : Promise\.resolve\(null\)/u, "переключатель (чат) и «Ещё N у других агентов» («На одобрение») — из `readAiAgents` (агенты роли)");
   assert.match(page, /chatAgentOptions\(agentsRead\.data,/u);
   assert.match(page, /route\.tab === "command" && query\.tab === undefined && !route\.runId[\s\S]{0,260}if \(!forRole\.canRun\) redirect\(aiAgentHref\(key, \{ tab: "overview" \}\)\);/u, "без `?tab=` — «Обзор», если задачу дать нельзя");
   assert.match(page, /agentGate\(\{ detail, canEdit, preview: false,/u, "просмотр роли считается как сама роль");
-  const source = read("src/lib/v3/ai-agents-source.ts");
-  assert.match(source, /aiAgentsListOnly\(list\.data, aiAgentKeysFor\(actor\)\)/u, "`readAiAgents` отдаёт только агентов роли");
   const switcher = read("src/components/staff/ai-agents-next/NextChatSwitcher.tsx");
   assert.match(switcher, /if \(!options\.some\(\(option\) => option\.key !== current\.key\)\)/u, "агент роли один — меню нет");
 });

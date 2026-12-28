@@ -163,7 +163,7 @@ const browseCity = (key, extra = {}) => ({
 });
 const browse = (extra = {}) => ({ organizationId: ORG, cities: [browseCity("alpha-city")], institutions: [{ id: LINK, cityKey: "alpha-city" }], ...extra });
 
-test("фото стран (492): свои берутся, лишний ключ и непонятная запись остальным не мешают, чужая организация — отказ", () => {
+test("фото стран (493): свои берутся, лишний ключ и непонятная запись остальным не мешают, чужая организация — отказ", () => {
   const { photo } = browseCity("alpha-city");
   const answer = { organizationId: ORG, added: "later", countries: [{ code: "CN", photo, more: 1 }, { code: "MY", photo: { path: "x" } }, { code: "TR", photo: null }, null] };
   assert.deepEqual([...parseCountryPhotos(answer, ORG)], [["CN", photo]]);

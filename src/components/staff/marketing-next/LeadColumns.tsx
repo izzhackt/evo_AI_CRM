@@ -1,7 +1,7 @@
 import type { DataTableColumn } from "@/components/kit";
 import { type LeadChannelRead, LEAD_CHANNELS } from "@/lib/lead-channel-contract";
 import type { MarketingLeadRow } from "@/lib/marketing-contract";
-import { formatBishkekMoment, stageWord } from "@/lib/marketing-view";
+import { formatBishkekMoment, leadRowStageWord } from "@/lib/marketing-view";
 import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 
 import { ChannelCell, connectionWord, DealCell } from "./LeadCells";
@@ -29,7 +29,7 @@ export function leadColumns(saved: LeadChannelSaves, onSaved: (leadId: string, r
       id: "channel", accessorFn: (row) => LEAD_CHANNELS[saved[row.leadId]?.channel ?? row.channel], header: "Откуда узнал",
       cell: ({ row }) => <ChannelCell row={row.original} saved={saved[row.original.leadId]} onSaved={onSaved} />,
     },
-    { id: "stage", accessorFn: (row) => stageWord(row.stage, row.lifecycleState, SALES_STAGE_TITLE), header: "Этап" },
+    { id: "stage", accessorFn: (row) => leadRowStageWord(row, SALES_STAGE_TITLE), header: "Этап" },
     { id: "deal", accessorFn: (row) => row.contractSignedOn ?? "", header: "Договор и оплата", cell: ({ row }) => <DealCell row={row.original} /> },
     { id: "owner", accessorFn: (row) => row.owner?.name ?? "Не назначен", header: "Ответственный", meta: { mobile: "hide" } },
   ];

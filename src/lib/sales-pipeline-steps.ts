@@ -83,3 +83,14 @@ export function salesStage(key: string | null | undefined): string | null {
   if (Object.hasOwn(SALES_STAGE_TITLE, key)) return SALES_STAGE_TITLE[key as SalesPipelineStepKey];
   return Object.hasOwn(PAST_STAGE_TITLE, key) ? PAST_STAGE_TITLE[key]! : null;
 }
+
+/** Слово для лида, которого ещё никому не дали: так называется колонка доски перед первым этапом. */
+export const SALES_UNSORTED_TITLE = "Неразобранное";
+
+/**
+ * Лид первого этапа без ответственного никому не распределён, поэтому этапом «Лид распределён» его не подписываем
+ * (владелец 28.12.2026). `owner`: кто ведёт лид; `null` — никто, `undefined` — не прочитано (тогда не утверждаем).
+ */
+export function isSalesUnsorted(stageKey: string | null | undefined, owner: unknown): boolean {
+  return stageKey === "new" && owner === null;
+}

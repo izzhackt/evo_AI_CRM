@@ -5,7 +5,7 @@ import Link from "next/link";
 import { StageChip } from "@/components/staff/blocks/StatusChip";
 import { LEAD_SALE_CONDITION_GROUP_KEYS, type LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 import { saveLeadSaleConditionsGroupAction } from "@/lib/platform-sales-actions";
-import type { StagePhase } from "@/lib/v3/stages";
+import type { SalesStageChip } from "@/lib/v3/stages";
 import { salesReportHref, type LeadPaneRow } from "@/lib/v3/inbox-lead-pane";
 import { applyConditionsEdit, CONDITIONS_REFUSALS, conditionsFormValues, type ConditionsEdit } from "@/lib/v3/inbox-lead-pane-edit";
 
@@ -20,7 +20,7 @@ export function LeadPaneDeal({ leadId, conditions, rows, stage, profileHref, onS
   leadId: string;
   conditions: LeadSaleConditions | null;
   rows: readonly LeadPaneRow[];
-  stage: Readonly<{ label: string; phase: StagePhase | null }> | null;
+  stage: SalesStageChip | null;
   profileHref: string | null;
   onSaved: (conditions: LeadSaleConditions) => void;
 }>) {
@@ -45,7 +45,7 @@ export function LeadPaneDeal({ leadId, conditions, rows, stage, profileHref, onS
           <dt className="t-meta text-fg-2">Этап</dt>
           <dd className="mt-1 flex flex-wrap items-center gap-x-3">
             <StageChip label={stage.label} phase={stage.phase} />
-            {profileHref ? <Link href={profileHref} className={ROW_LINK}>Сменить этап</Link> : null}
+            {profileHref && !stage.unsorted ? <Link href={profileHref} className={ROW_LINK}>Сменить этап</Link> : null}
           </dd>
         </div>
       ) : null}

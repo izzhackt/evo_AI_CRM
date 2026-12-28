@@ -78,6 +78,8 @@ export type LeadCardComputed = Readonly<{
   strip: HandoffStripView | null;
   stripClosed: boolean;
   stage: ReactNode;
+  /** Первый этап без ответственного: вместо выбора этапа — «Неразобранное». */
+  unsorted: boolean;
   nextStep: ReactNode;
   dueDate: string | null;
   dueWord: DueWordView | null;

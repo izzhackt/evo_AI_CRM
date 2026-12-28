@@ -4,7 +4,7 @@ import { KeyFacts } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { LeadChannelRead } from "@/lib/lead-channel-contract";
 import type { MarketingLeadRow } from "@/lib/marketing-contract";
-import { formatBishkekMoment, stageWord } from "@/lib/marketing-view";
+import { formatBishkekMoment, leadRowStageWord } from "@/lib/marketing-view";
 import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 
 import { ChannelCell, connectionWord, DealCell } from "./LeadCells";
@@ -17,7 +17,7 @@ export function LeadSheetBody({ row, saved, onSaved }: Readonly<{ row: Marketing
         { label: "Пришла", value: <span className="tabular-nums">{formatBishkekMoment(row.createdAt)}</span> },
         { label: "Телефон", value: row.phone ? <span className="tabular-nums">{row.phone}</span> : null },
         { label: "Канал связи", value: connectionWord(row.sourceKey) },
-        { label: "Этап", value: stageWord(row.stage, row.lifecycleState, SALES_STAGE_TITLE) },
+        { label: "Этап", value: leadRowStageWord(row, SALES_STAGE_TITLE) },
         { label: "Откуда узнал", value: <ChannelCell row={row} saved={saved} onSaved={onSaved} /> },
         { label: "Ответственный", value: row.owner?.name ?? "Не назначен" },
         { label: "Кампания", value: row.campaign },

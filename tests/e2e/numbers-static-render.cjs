@@ -593,7 +593,8 @@ function leadBuild(name, extra = {}) {
     salesHandoffAcknowledgement: null, saleConditions: extra.conditions ?? scenario.conditions ?? null, leadCabinetCase: extra.leadCase ?? null, contractSignedAt: null,
   };
   const sales = {
-    lead: { leadId: LEAD_ID, currentOwnerMembershipId: ME, currentOwnerDisplayName: "Санжар Эскизов", stageKey: scenario.stageKey,
+    lead: { leadId: LEAD_ID, currentOwnerMembershipId: scenario.ownerless ? null : ME,
+      currentOwnerDisplayName: scenario.ownerless ? null : "Санжар Эскизов", stageKey: scenario.stageKey,
       nextActionText: scenario.next, nextActionDueDate: scenario.due ?? null, workflowVersion: "5" },
     leadCreatedAt: "2026-09-05T05:00:00.000Z",
     gate: scenario.gate, handoff: { caseId: null, canOpenCase: false, handedOffAt: scenario.strip.handoff?.completedAt ?? null, ...scenario.handoff },

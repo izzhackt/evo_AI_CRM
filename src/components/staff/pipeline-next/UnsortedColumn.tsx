@@ -10,6 +10,7 @@ import { COLUMN_STEP, leadCreatedWord } from "@/components/staff/pipeline-next/p
 import { QUEUE_QUIET_LINK } from "@/components/staff/queue/QueueStates";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { takeUnsortedLeadAction, type UnsortedTakeState } from "@/lib/sales-unsorted-actions";
+import { SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 import type { SalesUnsorted } from "@/lib/v3/sales-unsorted";
 
 const FAILED: Readonly<Record<Exclude<UnsortedTakeState["status"], "idle" | "taken">, string>> = {
@@ -44,9 +45,9 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
   const hidden = unsorted.rows.length - visible.length;
 
   return (
-    <section aria-label="Неразобранное" data-testid="v3-pipeline-column" data-stage="unsorted"
+    <section aria-label={SALES_UNSORTED_TITLE} data-testid="v3-pipeline-column" data-stage="unsorted"
       className="grid min-w-0 content-start gap-2 @[43.75rem]:row-span-2 @[43.75rem]:grid-rows-subgrid">
-      <PipelineColumnHead title="Неразобранное" count={unsorted.total} leads={null} />
+      <PipelineColumnHead title={SALES_UNSORTED_TITLE} count={unsorted.total} leads={null} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <p role="status" aria-live="polite" className={result.status === "idle" ? "sr-only" : "t-meta px-1.5 text-fg"}>
           {result.status === "idle" ? null : result.status === "taken" ? (
@@ -86,7 +87,7 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
           {hidden > 0 ? (
             <li className="pt-1">
               <button type="button" onClick={() => setShown(shown + COLUMN_STEP)} className={`${QUEUE_SECONDARY} w-full`}>
-                Показать ещё {Math.min(COLUMN_STEP, hidden)}<span className="sr-only"> — Неразобранное</span>
+                Показать ещё {Math.min(COLUMN_STEP, hidden)}<span className="sr-only"> — {SALES_UNSORTED_TITLE}</span>
               </button>
             </li>
           ) : null}

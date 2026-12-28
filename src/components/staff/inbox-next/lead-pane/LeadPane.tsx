@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-import type { StagePhase } from "@/lib/v3/stages";
+import type { SalesStageChip } from "@/lib/v3/stages";
 import { leadPaneRows, type InboxLeadPaneData, type LeadPaneFile } from "@/lib/v3/inbox-lead-pane";
 
 import { LeadPaneContact } from "./LeadPaneContact";
@@ -14,7 +14,7 @@ import { LeadPaneRemind } from "./LeadPaneRemind";
 export type LeadPaneModel = Readonly<{
   data: InboxLeadPaneData;
   files: readonly LeadPaneFile[];
-  stage: Readonly<{ label: string; phase: StagePhase | null }> | null;
+  stage: SalesStageChip | null;
   profileHref: string | null;
 }>;
 

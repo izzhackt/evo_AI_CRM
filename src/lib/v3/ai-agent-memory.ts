@@ -24,7 +24,7 @@ import { AI_ADMIN_CONSENT_REQUIRED_LINE, AI_CONSENT_MISSING_CHAT_LINE } from "..
 import { LEAD_DIRECTIONS } from "../platform-manual-lead-contract.ts";
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 import { AiAgentShapeError } from "./ai-agent.ts";
-import { salesStage } from "../sales-pipeline-steps.ts";
+import { salesStage, SALES_UNSORTED_TITLE } from "../sales-pipeline-steps.ts";
 
 /** Окно ответа — последние 20 сообщений дословно (§9); сводка нужна только длиннее. */
 export const AI_MEMORY_WINDOW = 20;
@@ -211,11 +211,15 @@ export function aiMemoryHint(view: AiMemoryView): string {
     : state === "short" ? "Вся переписка на виду у ИИ" : "Интереса пока нет";
 }
 
-/** «Айгуль · Малайзия · Лид квалифицирован»: только то, что есть в карточке. */
-export function aiLeadLine(lead: AiMemoryLead | null): string {
+/**
+ * «Айгуль · Малайзия · Лид квалифицирован»: только то, что есть в карточке. `unsorted` — по чипу этапа того же чата:
+ * лида никому не дали, и вместо «Лид распределён» стоит «Неразобранное».
+ */
+export function aiLeadLine(lead: AiMemoryLead | null, unsorted = false): string {
   if (!lead) return AI_MEMORY_COPY.noLead;
   const direction = lead.interestDirection ? (LEAD_DIRECTIONS as Readonly<Record<string, string>>)[lead.interestDirection] ?? null : null;
-  const parts = [lead.name, direction, salesStage(lead.stage)].filter((part): part is string => !!part);
+  const stage = unsorted && lead.stage === "new" ? SALES_UNSORTED_TITLE : salesStage(lead.stage);
+  const parts = [lead.name, direction, stage].filter((part): part is string => !!part);
   return parts.length > 0 ? parts.join(" · ") : AI_MEMORY_COPY.emptyLead;
 }
 

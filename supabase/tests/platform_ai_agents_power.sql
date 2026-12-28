@@ -193,13 +193,15 @@ VALUES (pg_temp.a496_id(701), pg_temp.a496_id(1), pg_temp.a496_id(305), pg_temp.
   pg_temp.a496_id(401), 1, 'CN', 'new', NULL, clock_timestamp() - INTERVAL '2 days', clock_timestamp() - INTERVAL '4 days',
   clock_timestamp() - INTERVAL '1 hour');
 SET LOCAL session_replication_role = origin;
-INSERT INTO platform_private.ai_settings(organization_id, gemini_consent_at)
-  VALUES (pg_temp.a496_id(1), clock_timestamp())
-ON CONFLICT (organization_id) DO UPDATE SET gemini_consent_at = EXCLUDED.gemini_consent_at;
-INSERT INTO platform_private.ai_autosend_settings (organization_id, enabled, shadow_mode, date_overrides)
+INSERT INTO platform_private.ai_settings(organization_id, gemini_consent_at, gemini_consent_by, gemini_consent_text_version)
+  VALUES (pg_temp.a496_id(1), clock_timestamp(), pg_temp.a496_id(301), 'a496')
+ON CONFLICT (organization_id) DO UPDATE SET gemini_consent_at = EXCLUDED.gemini_consent_at,
+  gemini_consent_by = EXCLUDED.gemini_consent_by, gemini_consent_text_version = EXCLUDED.gemini_consent_text_version;
+INSERT INTO platform_private.ai_autosend_settings (organization_id, enabled, shadow_mode, date_overrides,
+  responsible_membership_id, enabled_at)
 VALUES (pg_temp.a496_id(1), TRUE, FALSE, jsonb_build_array(jsonb_build_object(
   'mode', 'on', 'from', ((clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE - 1)::TEXT,
-  'to', ((clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE + 1)::TEXT)));
+  'to', ((clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE + 1)::TEXT)), pg_temp.a496_id(301), clock_timestamp());
 SELECT pg_temp.a496_assert(platform_private.ai_autosend_gate(pg_temp.a496_id(1)), 'the autosend window of the fixture is open');
 
 CREATE FUNCTION pg_temp.a496_reserve(p_trigger TEXT, p_by INTEGER) RETURNS JSONB LANGUAGE SQL AS $$

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "../src/lib/session-cookie.ts";
+import { VIEW_AS_COOKIE } from "../src/lib/view-as.ts";
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -17,7 +19,7 @@ test("without the checkbox the sign-in cookies lose their lifetime, deletions st
   assert.deepEqual(sessionAwareCookieOptions("token", deletion, true), deletion, "maxAge 0 is a deletion");
 });
 
-test("the server client, the proxy and the login action all use the same switch", () => {
+test("the server client and the proxy use the same switch", () => {
   assert.equal(SESSION_ONLY_COOKIE, "evo_session_only");
   const server = source("src/lib/supabase/server.ts");
   assert.match(server, /settings\.sessionOnly \?\? cookieStore\.get\(SESSION_ONLY_COOKIE\)\?\.value === "1"/u);
@@ -25,11 +27,94 @@ test("the server client, the proxy and the login action all use the same switch"
   const proxy = source("src/proxy.ts");
   assert.match(proxy, /request\.cookies\.get\(SESSION_ONLY_COOKIE\)\?\.value === "1"/u);
   assert.match(proxy, /response\.cookies\.set\(name, value, sessionAwareCookieOptions\(value, options, sessionOnly\)\)/u);
-  const action = source("src/lib/staff-auth-actions.ts");
-  assert.match(action, /submittedValue\(form, "remember_device"\) === "1"/u);
-  assert.match(action, /createSupabaseServerClient\(\{ sessionOnly: !rememberDevice \}\)/u);
-  assert.match(action, /cookieStore\.delete\(SESSION_ONLY_COOKIE\)/u);
-  assert.match(action, /\(await cookies\(\)\)\.delete\(SESSION_ONLY_COOKIE\)/u, "sign-out forgets the choice");
   const form = source("src/components/AuthForms.tsx");
   assert.match(form, /name="remember_device"\s+value="1"\s+defaultChecked/u, "the checkbox is on by default");
+});
+
+/** Вход и выход сотрудника с подменёнными cookie и клиентом базы. Пока «Смотреть как» не отключён, база отвечает не за того. */
+function signInHarness(jar) {
+  const compiled = { exports: {} };
+  const output = ts.transpileModule(readFileSync(new URL("../src/lib/staff-auth-actions.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const clients = [];
+  const cookieStore = {
+    get: (name) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+    set: (name, value) => { jar.set(name, value); },
+    delete: (name) => { jar.delete(name); },
+  };
+  const stubs = {
+    "next/headers": { cookies: async () => cookieStore },
+    "next/navigation": { redirect: (path) => { throw Object.assign(new Error("redirect"), { path }); } },
+    "./fixed-role-policy": { canAdminSelectEffectiveRole: () => false },
+    "./platform-auth": { ADMIN_ROLE_PREVIEW_COOKIE: "evo_admin_role_preview", resolvePlatformActor: async () => ({ status: "anonymous" }) },
+    "./portal/consent-gate-rpc": { portalTargetAfterSignIn: async () => "/portal" },
+    "./view-as": { VIEW_AS_COOKIE },
+    "./session-cookie": { SESSION_ONLY_COOKIE },
+    "./student-account-contract": { hasTemporaryPassword: () => false, NEW_PASSWORD_PATH: "/portal/new-password" },
+    "./server/student-login": { resolveStudentLoginEmail: async () => ({ status: "not_found" }) },
+    "./server/student-signup-runtime": { resumeStudentApplication: async () => "unverified" },
+    "./server/student-invite-session-runtime": { createTrustedStudentInviteReceiptStore: () => ({}) },
+    "./server/student-invite-session": { readVerifiedStudentInviteSession: async () => ({ status: "invalid" }) },
+    "./supabase/student-portal-authority": { readVerifiedStudentPortalAuthority: async () => ({ status: "invalid" }) },
+    "./supabase/platform-authority": {
+      readVerifiedPlatformAuthority: async (client) => (client.viewing
+        ? { status: "invalid" } : { status: "authenticated", authority: { systemRole: "admin" } }),
+    },
+    "./supabase/server": {
+      createSupabaseServerClient: async (settings = {}) => {
+        const client = {
+          settings,
+          viewing: !settings.ownIdentity && jar.has(VIEW_AS_COOKIE),
+          auth: {
+            signInWithPassword: async () => ({ error: null }),
+            getClaims: async () => ({ data: { claims: { sub: "admin", email: "admin@example.test" } }, error: null }),
+            signOut: async () => ({ error: null }),
+          },
+        };
+        clients.push(client);
+        return client;
+      },
+    },
+  };
+  new Function("require", "module", "exports", output)((name) => {
+    if (!Object.hasOwn(stubs, name)) throw new Error(`Unexpected dependency: ${name}`);
+    return stubs[name];
+  }, compiled, compiled.exports);
+  const outcome = async (run) => {
+    try {
+      return await run();
+    } catch (error) {
+      if (typeof error?.path === "string") return { redirect: error.path };
+      throw error;
+    }
+  };
+  const signIn = (remember) => {
+    const form = new FormData();
+    form.set("email", "admin@example.test");
+    form.set("password", "synthetic-password");
+    if (remember) form.set("remember_device", "1");
+    return outcome(() => compiled.exports.loginStaffAction(null, form));
+  };
+  return { clients, signIn, signOut: () => outcome(() => compiled.exports.logoutStaffAction()) };
+}
+
+test("the checkbox decides whether the sign-in survives closing the browser; sign-out forgets it", async () => {
+  const jar = new Map();
+  const staff = signInHarness(jar);
+  assert.deepEqual(await staff.signIn(false), { redirect: "/" });
+  assert.equal(staff.clients.at(-1).settings.sessionOnly, true);
+  assert.equal(jar.get(SESSION_ONLY_COOKIE), "1");
+  assert.deepEqual(await staff.signIn(true), { redirect: "/" });
+  assert.equal(staff.clients.at(-1).settings.sessionOnly, false);
+  assert.equal(jar.has(SESSION_ONLY_COOKIE), false);
+  await staff.signIn(false);
+  assert.deepEqual(await staff.signOut(), { redirect: "/login" });
+  assert.equal(jar.has(SESSION_ONLY_COOKIE), false);
+});
+
+test("a view-as cookie left from the previous session neither blocks the next sign-in nor survives it", async () => {
+  const jar = new Map([[VIEW_AS_COOKIE, "a4900000-0000-4000-8000-000000000001"]]);
+  const staff = signInHarness(jar);
+  assert.deepEqual(await staff.signIn(true), { redirect: "/" });
+  assert.equal(jar.has(VIEW_AS_COOKIE), false);
 });

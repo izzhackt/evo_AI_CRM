@@ -83,7 +83,9 @@ export async function loginStaffAction(
 
   let redirectTarget: "/" | "/portal" | "/portal/privacy" | "/auth/account-pending" | "/apply" | "/apply/status" | typeof NEW_PASSWORD_PATH | null = null;
   try {
-    const client = await createSupabaseServerClient({ sessionOnly: !rememberDevice });
+    // ownIdentity: от прошлого входа может остаться «Смотреть как»; с ним база ответила бы за другого человека прямо во
+    // время входа, и администратор не мог бы войти, пока cookie не кончится.
+    const client = await createSupabaseServerClient({ sessionOnly: !rememberDevice, ownIdentity: true });
     const { error: signInError } = await client.auth.signInWithPassword({
       email,
       password,

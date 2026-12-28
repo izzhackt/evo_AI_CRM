@@ -17,6 +17,9 @@ export function LeadStageMenu({ lead }: Readonly<{ lead: PipelineLead }>) {
   const [reached, setReached] = useState(false);
   const reach = () => setReached(true);
   if (!drag?.enabled || lead.stageKey === "handed_off") return null;
+  // На доске только отмеченные в «Фильтрах» этапы: другого рабочего этапа может не быть, и пустое меню не показываем.
+  const targets = drag.stages.filter((stage) => !stage.terminal && stage.key !== lead.stageKey);
+  if (targets.length === 0) return null;
   return (
     <div className="v3-card-menu relative z-10 -my-1.5 -me-2 shrink-0" onMouseDown={(event) => event.stopPropagation()}>
       <TopLayerMenu
@@ -31,7 +34,7 @@ export function LeadStageMenu({ lead }: Readonly<{ lead: PipelineLead }>) {
         {(close) => (reached ? (
           <>
             <p className="t-caption px-2 pb-0.5 pt-1 text-fg-3">Переместить в…</p>
-            {drag.stages.filter((stage) => !stage.terminal && stage.key !== lead.stageKey).map((stage) => (
+            {targets.map((stage) => (
               <button key={stage.key} type="button" className={ITEM} onClick={() => { close(); drag.moveFromMenu(lead, stage.key); }}>
                 {stage.title}
               </button>

@@ -727,7 +727,7 @@ test("one create button per calendar screen: the shell opens the composer with t
   assert.match(host, /casesHaveMore=\{access\.case \? context\.casesHaveMore \?\? false : false\}/u);
   // Кнопка оболочки — у того же права, что и рабочая задача календаря.
   const shell = read("src/components/staff/AppShell.tsx");
-  assert.match(shell, /const canCreateTask = !previewing && staffHasPermission\(actor, "staff\.task\.create"\);/u);
+  assert.match(shell, /const canCreateTask = !previewing && [^;]*staffHasPermission\(actor, "staff\.task\.create"\);/u);
   // План A скорости (#1201): та же ссылка стала IntentPrefetchLink (подгрузка по намерению), адрес и условие прежние.
   assert.match(shell, /\{canCreateTask \? \(\s*<IntentPrefetchLink\s*href="\/tasks\?create=staff"/u);
 });

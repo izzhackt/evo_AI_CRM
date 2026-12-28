@@ -36,13 +36,14 @@ export async function requirePlatformCapability(
   return actor;
 }
 
-/** UI permission hints cannot replace the object RPC check. Preview never writes. */
+/** UI permission hints cannot replace the object RPC check. Preview and «Смотреть как» never write. */
 export async function requirePlatformMutationCapability(
   capability: FixedRoleCapability,
   from: string,
 ): Promise<ActivePlatformActor> {
   const actor = await requirePlatformCapability(capability, from);
   if (isStaffPreview(actor)) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
+  if (actor.viewOnly) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
   return actor;
 }
 

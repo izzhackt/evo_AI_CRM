@@ -15,6 +15,7 @@ import * as routes from "../src/lib/platform-route-contract.ts";
 import * as origins from "../src/lib/platform-public-origin.ts";
 import * as requestIds from "../src/lib/request-id.ts";
 import * as sessionCookie from "../src/lib/session-cookie.ts";
+import * as viewAs from "../src/lib/view-as.ts";
 import * as requestTiming from "../src/lib/request-timing.ts";
 import * as accountDeletion from "../src/lib/account-deletion-contract.ts";
 import * as aiConsentContract from "../src/lib/portal/ai-consent.ts";
@@ -65,6 +66,7 @@ const fields = compile("src/lib/server/action-form-fields.ts");
 const backendConfig = compile("src/lib/server/platform-supabase-backend-config.ts");
 const backendClient = compile("src/lib/server/platform-supabase-service-client.ts", {
   "@supabase/supabase-js": { createClient },
+  "../view-as.ts": viewAs,
 });
 
 const signupConfig = compile("src/lib/server/student-signup-confirmation-config.ts", {
@@ -358,6 +360,7 @@ function proxyHarness({ claimsError = null } = {}) {
     "@/lib/platform-public-origin": origins,
     "@/lib/request-id": requestIds,
     "@/lib/session-cookie": sessionCookie,
+    "@/lib/view-as": viewAs,
     "@/lib/request-timing": requestTiming,
     "@/lib/account-deletion-contract": accountDeletion,
     "@/lib/student-invite-callback-contract": callback,

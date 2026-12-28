@@ -9155,6 +9155,33 @@ SQL
       exit 1
     fi
   fi
+  # «Взять себе» из «Неразобранного» leaves a receipt (28.12.2026). Matched by name, not number. A second apply refuses
+  # (unsorted_take_receipt_already_applied), then the suite, insisting on its marker: after a take the sales board and
+  # «Заявки» still read, and the migration repairs a lead taken by the command of 470.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted_take_receipt.sql ]]; then
+    unsorted_take_again_log="$(mktemp -t evo-unsorted-take-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$unsorted_take_again_log" 2>&1; then
+      echo "the unsorted take receipt migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "unsorted_take_receipt_already_applied" "$unsorted_take_again_log"; then
+      echo "a second apply of the unsorted take receipt migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$unsorted_take_again_log" >&2
+      exit 1
+    fi
+    rm -f "$unsorted_take_again_log"
+    unsorted_take_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v "migration_file=/workspace/$migration" \
+      -f /workspace/supabase/tests/platform_sales_unsorted_take_receipt.sql </dev/null)"
+    printf '%s\n' "$unsorted_take_log"
+    if ! grep -q 'UNSORTED_TAKE_RECEIPT_SUITE_PASSED' <<<"$unsorted_take_log"; then
+      echo "platform_sales_unsorted_take_receipt.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

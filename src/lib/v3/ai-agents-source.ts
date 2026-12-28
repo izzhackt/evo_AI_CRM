@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ActivePlatformActor } from "../platform-auth.ts";
-import { aiAgentKeysFor } from "../server/ai-agents/agent-access.ts";
+import { aiAgentPreviewKeys } from "../server/ai-agents/agent-access.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import {
   AI_AGENT_STAFF_RPC,
@@ -61,15 +61,19 @@ async function read<T>(name: string, args: Record<string, unknown>, parse: (valu
 }
 
 /**
- * Хаб: агенты роли сотрудника (`aiAgentKeysFor`, правило владельца 27.11.2026) — база отдаёт всех семь каждому с правом
- * `ai.agent.use`, а дальше сервера уходят только разрешённые; сводка за 7 дней пересчитана по ним же.
+ * Хаб: агенты сотрудника — их отбирает база (правило владельца 27.11.2026: каждый видит только своих). Просмотр роли база видит
+ * администратором, поэтому там лишних убирает приложение (`aiAgentPreviewKeys`), и сводка за 7 дней пересчитана по оставшимся.
  */
 export async function readAiAgents(actor: ActivePlatformActor): Promise<AiAgentsRead<AiAgentsListResult>> {
   const list = await read(AI_AGENT_STAFF_RPC.list, { p_organization_id: actor.organizationId }, parseAiAgentsList);
-  return list.status === "available" ? { status: "available", data: aiAgentsListOnly(list.data, aiAgentKeysFor(actor)) } : list;
+  const preview = aiAgentPreviewKeys(actor);
+  return preview && list.status === "available" ? { status: "available", data: aiAgentsListOnly(list.data, preview) } : list;
 }
 
-export function readAiAgent(actor: ActivePlatformActor, key: AiAgentKey): Promise<AiAgentsRead<AiAgentDetail>> {
+/** Страница агента; чужой агент — `denied`: отказ базы, а в просмотре роли — приложения. */
+export async function readAiAgent(actor: ActivePlatformActor, key: AiAgentKey): Promise<AiAgentsRead<AiAgentDetail>> {
+  const preview = aiAgentPreviewKeys(actor);
+  if (preview && !preview.includes(key)) return { status: "denied" };
   return read(AI_AGENT_STAFF_RPC.get, { p_organization_id: actor.organizationId, p_key: key }, parseAiAgentDetail);
 }
 
@@ -105,7 +109,7 @@ export function readAiAgentDigests(
   }, parseAiAgentDigests);
 }
 
-/** Папка «Мозга агента» («Настройки», только администратор), пустая строка — сам ряд папок. Право и охват решает база (492); папки нет — `missing`. */
+/** Папка «Мозга агента» («Настройки», только администратор), пустая строка — сам ряд папок. Право и охват решает база (493); папки нет — `missing`. */
 export function readAiAgentBrain(actor: ActivePlatformActor, key: AiAgentKey, folder: string): Promise<AiAgentsRead<AiAgentBrain>> {
   return read(AI_AGENT_BRAIN_RPC.read, { p_organization_id: actor.organizationId, p_agent_key: key, p_folder: folder }, parseAiAgentBrain);
 }
@@ -119,16 +123,13 @@ export type AiAgentsHubNow = Readonly<{
 /**
  * Дочитывает хаб по списку агентов (`readAiAgents`): одно чтение последнего запуска у агента, который сейчас работает.
  * Черновики хаб не дочитывает: «N ждут решения» говорит число словами, без инициалов адресатов (решение владельца 07.12.2026).
- * Фильтр роли — свой, `aiAgentKeysFor(actor)`: читаются только агенты роли, как бы ни собран пришедший список. Сбой любого
- * чтения не роняет хаб: строка агента говорит то, что знает список.
+ * В списке уже только агенты сотрудника. Сбой любого чтения не роняет хаб: строка агента говорит то, что знает список.
  */
 export async function readAiAgentsHubNow(
   actor: ActivePlatformActor,
   list: AiAgentsListResult,
 ): Promise<AiAgentsHubNow> {
-  const allowed = new Set<AiAgentKey>(aiAgentKeysFor(actor));
-  const own = list.agents.filter((agent) => allowed.has(agent.key));
-  const runningKeys = own
+  const runningKeys = list.agents
     .filter((agent) => agent.stats.runsRunning > 0 && agent.stats.lastRunStatus !== null && aiAgentRunIsActive(agent.stats.lastRunStatus))
     .map((agent) => agent.key);
   const runs = await Promise.all(runningKeys.map((key) => readAiAgentRuns(actor, key, { limit: 1 })));

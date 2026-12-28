@@ -192,8 +192,8 @@ const ACTORS = {
     ...BASE_ACTOR, displayName: "Менеджер продаж (синтетический)", systemRole: "staff", presentationRole: null,
     assignments: [{ label: "Sales Manager", scope: { kind: "own", key: null, resourceKind: null } }], permissionKeys: staffRoleKeys("sales-manager"),
   },
-  // Куратор (права шаблонов 173): маршрут WhatsApp открыт и пункт «WhatsApp» есть в меню (решение
-  // владельца 06.10.2026, «все могут», заменило правило 27.09, где у поступления пункта не было).
+  // Куратор (права шаблонов 173): маршрут Inbox открыт, пункт стоит в «Поступлении» после «Переписки», а в списке — только
+  // чаты его студентов (решение владельца 28.12.2026).
   admissions: {
     ...BASE_ACTOR, displayName: "Куратор (синтетический)", systemRole: "staff", presentationRole: null,
     assignments: [{ label: "Admissions", scope: { kind: "own", key: null, resourceKind: null } }], permissionKeys: staffRoleKeys("admissions"),
@@ -283,9 +283,8 @@ const SCENARIOS = {
   "answered-awaiting": { actor: "admin", page: "messages", search: { queue: "awaiting_student" }, rows: ANSWERED_ROWS },
   // «Все»: отметки состояния в строках.
   all: { actor: "admin", page: "messages", search: { queue: "all" }, rows: ALL_ROWS },
-  // WhatsApp не подключён — отдельная страница «Продаж»: у Admin, у продаж и у
-  // куратора (решение владельца 06.10.2026, «нет, все могут»: пункт есть и у
-  // ролей поступления, диалоги и ответы решает база — миграция 261).
+  // WhatsApp не подключён: страница Inbox у Admin, у продаж и у куратора (какие
+  // диалоги кому открыты, решает база — миграции 261 и 492).
   whatsapp: { actor: "admin", page: "inbox", search: {}, rows: ALL_ROWS },
   "whatsapp-sales": { actor: "sales", page: "inbox", search: {}, rows: ALL_ROWS },
   "whatsapp-admissions": { actor: "admissions", page: "inbox", search: {}, rows: ALL_ROWS },

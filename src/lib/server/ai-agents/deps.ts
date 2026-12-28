@@ -17,15 +17,15 @@ import { readAnthropicApiKey, readAnthropicBaseUrl, type Env } from "./env.ts";
  */
 
 /**
- * Контекст сотрудника: его серверный клиент Supabase и проверенный актор. `agentKeys` — агенты его роли (`aiAgentKeysFor`,
- * правило владельца 27.11.2026). Задан — рантайм отказывает (`forbidden`) в поручении, разговоре, опросе, хронике и решении
- * по черновику агента не из этого списка: сразу, как прочитал, чей это запуск или черновик, — до Claude и до записи. Его
- * задают действия раздела «ИИ-агенты» (агенты роли) и кнопки карточки дела (только агенты-кураторы,
- * `AI_AGENTS_CURATOR_KEYS`); сверка запусков — служебная, без списка.
+ * Контекст сотрудника: его серверный клиент Supabase и проверенный актор. Своих агентов сотрудника знает база (421, 492) и в
+ * чужом отказывает сама. `agentKeys` — список уже, чем у базы. Задан — рантайм отказывает (`forbidden`) в поручении, разговоре,
+ * опросе, хронике и решении по черновику агента не из этого списка: сразу, как прочитал, чей это запуск или черновик, — до
+ * Claude и до записи. Его задают просмотр роли (`aiAgentPreviewKeys`) и кнопки карточки дела (только агенты-кураторы,
+ * `AI_AGENTS_CURATOR_KEYS`).
  */
 export type AiAgentsStaffContext = Readonly<{ staffClient: SupabaseClient; actor: ActivePlatformActor; agentKeys?: readonly AiAgentKey[] }>;
 
-/** Агент разрешён контексту: списка агентов роли нет — решает база, как прежде. */
+/** Агент разрешён контексту: списка нет — решает база. */
 export const staffContextAllows = (ctx: AiAgentsStaffContext, key: AiAgentKey): boolean => !ctx.agentKeys || ctx.agentKeys.includes(key);
 
 export type ServiceClient = PlatformProviderRpcClient;

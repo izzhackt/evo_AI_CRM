@@ -146,19 +146,18 @@ const menuOf = (actor, href = "/main") => {
   return { model, every, place };
 };
 
-test("menu per role: WhatsApp in «Продажи» for every WhatsApp reader (06.10), «Переписка» in «Поступление», each behind its own route", () => {
+test("menu per role: Inbox in «Продажи» for those who work in sales, in «Поступление» for the others, «Переписка» in «Поступление»", () => {
   const cases = [
-    // [кто, актёр, место WhatsApp, место «Переписки»]
+    // [кто, актёр, место Inbox, место «Переписки»]
     ["Admin", preview(null), "sales", "admissions"],
-    ["preview: Приёмная", preview("admissions"), "sales", "admissions"],
+    ["preview: Приёмная", preview("admissions"), "admissions", "admissions"],
     ["preview: Продажи", preview("sales"), "sales", null],
-    ["Admissions (173)", staff([...staffRoleKeys("admissions")]), "sales", "admissions"],
+    ["Admissions (173)", staff([...staffRoleKeys("admissions")]), "admissions", "admissions"],
     ["Sales Manager (173)", staff([...staffRoleKeys("sales-manager")]), "sales", null],
     ["case reader without WhatsApp", staff(["case.read.full"]), null, "admissions"],
-    // Решение владельца 06.10.2026 («нет, все могут») заменило 27.09: правило D
-    // «Продаж» не скрывает WhatsApp у роли без работы продаж; пункт — у каждого,
-    // кому открыт маршрут (communication.read.full), а диалоги отдаёт база (261).
-    ["WhatsApp reader without sales work", staff(["communication.read.full"]), "sales", null],
+    // Отвечают из CRM все (06.10.2026), но куратор продаж не видит (28.12.2026): у того, кто продажи не ведёт, Inbox стоит в
+    // «Поступлении», а диалоги — только его студентов — отдаёт база (492).
+    ["WhatsApp reader without sales work", staff(["communication.read.full"]), "admissions", null],
     ["WhatsApp reader with sales work", staff(["communication.read.full", "lead.sales.workflow.manage"]), "sales", null],
     ["team only", staff(["staff.task.read", "team.chat.general"]), null, null],
     ["no rights", staff([]), null, null],

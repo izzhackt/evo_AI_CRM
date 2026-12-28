@@ -15,7 +15,7 @@ import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-a
 import { isStaffPreview, staffCanAccessRoute } from "./platform-access.ts";
 import { resolvePlatformActor, type ActivePlatformActor } from "./platform-auth";
 import { exactActionStringFields } from "./server/action-form-fields";
-import { aiAgentAllowedFor, aiAgentKeysFor } from "./server/ai-agents/agent-access.ts";
+import { aiAgentPreviewKeys } from "./server/ai-agents/agent-access.ts";
 import {
   aiAgentsRuntimeAvailability,
   decideAiAgentDraft,
@@ -52,10 +52,9 @@ import { readAiAgent } from "./v3/ai-agents-source.ts";
  * возвращает тот же id, и форма повторяет им, а база отвечает прежней
  * квитанцией (как `postCaseChatMessageAction`).
  *
- * Каждая роль работает только со своими агентами (правило владельца
- * 27.11.2026, `agent-access.ts`): поручение проверяется по ключу формы, а
- * действия по id запуска или черновика — в рантайме по агенту самой записи
- * (контекст несёт агентов роли, `sectionContext`). Чужой агент — `forbidden`.
+ * Каждый работает только со своими агентами (правило владельца 27.11.2026):
+ * это решает база в каждой RPC сотрудника (421, 492) — и по ключу поручения,
+ * и по агенту самого запуска или черновика. Чужой агент — `forbidden`.
  */
 
 const SECTION = "/ai-agents";
@@ -72,9 +71,9 @@ type Authorized =
   | Readonly<{ ok: true; actor: ActivePlatformActor; ctx: AiAgentsStaffContext }>
   | Readonly<{ ok: false; code: "forbidden" | "preview_read_only" }>;
 
-/** Контекст рантайма для действий раздела: клиент сотрудника, актор и агенты его роли — по ним рантайм отказывает чужому агенту. */
+/** Контекст рантайма для действий раздела. Список агентов — только в просмотре роли: база видит там администратора. */
 async function sectionContext(actor: ActivePlatformActor): Promise<AiAgentsStaffContext> {
-  return { staffClient: await createSupabaseServerClient(), actor, agentKeys: aiAgentKeysFor(actor) };
+  return { staffClient: await createSupabaseServerClient(), actor, agentKeys: aiAgentPreviewKeys(actor) ?? undefined };
 }
 
 async function authorize(): Promise<Authorized> {
@@ -247,7 +246,7 @@ export async function saveAiAgentInstructionsAction(_previous: AiAgentsActionSta
 
 /* ------------------------------------------------------------- мозг агента */
 
-/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (492). */
+/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (493). */
 export async function setAiAgentBrainAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
   let requestId: string | null = null;
   try {
@@ -317,8 +316,6 @@ export async function startAiAgentRunAction(_previous: AiAgentsActionState, form
     }
     const access = await authorize();
     if (!access.ok) return failed(access.code, requestId);
-    // Поручают только агентам своей роли (правило владельца 27.11.2026): чужой агент — отказ до базы и Claude.
-    if (!aiAgentAllowedFor(access.actor, key)) return failed("forbidden", requestId);
     const result = await startAiAgentRun(access.ctx, { key, text, sendAuthority: authority === "1", requestId });
     if (!result.ok) return startFailed(result, requestId);
     return { status: "saved", code: null, message: null, requestId, runId: result.runId };

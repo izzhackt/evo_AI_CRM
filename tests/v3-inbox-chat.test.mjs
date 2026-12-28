@@ -376,18 +376,20 @@ test("the chat imports no Gemini or amoCRM code; the AI window fills the slot on
 });
 
 // «ИИ-агент» P1 (план §12.1): одно правило для «WhatsApp» и переписки в карточке лида.
-test("the AI window goes to a staff member with ai.agent.use outside a role preview; the agent secret switches it on", async () => {
+test("the AI window is the sales department's assistant: ai.agent.use and sales work, never in a role preview; the agent secret switches it on", async () => {
   const { inboxAssistantConfig } = await import("../src/lib/server/inbox-assistant.ts");
   const actor = (systemRole, permissionKeys, presentationRole = null) => ({ systemRole, permissionKeys, presentationRole });
   const previous = process.env.EVO_AI_AGENT_INTERNAL_SECRET;
   try {
     process.env.EVO_AI_AGENT_INTERNAL_SECRET = "s".repeat(32);
-    assert.deepEqual(inboxAssistantConfig(actor("staff", ["ai.agent.use"])), { featureOn: true });
+    const seller = actor("staff", ["ai.agent.use", "lead.sales.workflow.manage"]);
+    assert.deepEqual(inboxAssistantConfig(seller), { featureOn: true });
+    assert.equal(inboxAssistantConfig(actor("staff", ["ai.agent.use", "lead.read", "case.read.full"])), null, "у куратора его нет (28.12.2026)");
     assert.deepEqual(inboxAssistantConfig(actor("admin", [])), { featureOn: true });
     assert.equal(inboxAssistantConfig(actor("staff", ["lead.read", "messaging.read"])), null);
     assert.equal(inboxAssistantConfig(actor("admin", [], "sales")), null, "в просмотре роли окна нет");
     delete process.env.EVO_AI_AGENT_INTERNAL_SECRET;
-    assert.deepEqual(inboxAssistantConfig(actor("staff", ["ai.agent.use"])), { featureOn: false }, "без секрета окно говорит «не подключён»");
+    assert.deepEqual(inboxAssistantConfig(seller), { featureOn: false }, "без секрета окно говорит «не подключён»");
   } finally {
     if (previous === undefined) delete process.env.EVO_AI_AGENT_INTERNAL_SECRET;
     else process.env.EVO_AI_AGENT_INTERNAL_SECRET = previous;

@@ -22,7 +22,7 @@
  * умолчанию, plain, running, running-staff, key, off, unsynced, preview, no-runs, unavailable, denied, not-ready; ещё many — все
  * семь агентов с правилами, many5 — пять с правилами и «+», muted — «Продажи» выключены, cur1 — куратор одной страны (роль с одним
  * агентом), preview-sales — просмотр роли «Продажи», unset — правил нет ни у кого (администратор), unset-staff — куратор Европы
- * (правил у его агента нет)), `?view=all`
+ * (правил у его агента нет), no-direction — куратор без направления), `?view=all`
  * (главная — «Все агенты и их работа»), `?view=week` («Работа агентов за 7 дней»), `?agent=<ключ>`, `?drafts=<число ждущих>`,
  * `?fresh=1` (пустой «Чат») и `?poll=working` (опрос отвечает «идёт работа», пока не нажата «Остановить»); `fixture.search`
  * сцены (`tab`, `run`, `view`) остаётся прежним.
@@ -189,14 +189,17 @@ if (fixture.path === "/ai-agents") {
   // куратор одной страны — «Куратор Китай» (cur1) или «Куратор Европа», у которого правил ещё нет (unset-staff); просмотр роли
   // «Приёмная» — агентов-кураторов (и тех, у кого правил ещё нет).
   const keys = hubMode === "running-staff" || hubMode === "preview-sales" ? ["sales"] : hubMode === "cur1" ? ["curator-cn"] : hubMode === "unset-staff" ? ["curator-eu"]
+    : hubMode === "no-direction" ? []
     : AI_AGENT_CATALOG.filter((entry) => hubMode !== "preview" || entry.groupKey === "curators").map((entry) => entry.key);
-  const notAdmin = ["running-staff", "cur1", "unset-staff"].includes(hubMode);
+  const notAdmin = ["running-staff", "cur1", "unset-staff", "no-direction"].includes(hubMode);
   const list = aiAgentsListOnly(notAdmin ? { ...base, isAdmin: false, canManage: false } : base, keys);
   const failure = { unavailable: "unavailable", denied: "denied", "not-ready": "not_ready" }[hubMode];
   page = h(NextAgentsView, {
     read: failure ? { status: failure } : F.available(list), view: hubView, running: F.HUB_NOW.running,
     runtimeConfigured: hubMode !== "key", preview: hubMode.startsWith("preview"), previewRole: hubMode === "preview" ? "Приёмная" : hubMode === "preview-sales" ? "Продажи" : null,
     hasDefault: hubMode === "unset" ? {} : nextAgentsHasDefault(keys),
+    // «Помощник в чате ОП» — отдел продаж и администратор (28.12.2026): у куратора и в просмотре роли «Приёмная» его нет.
+    assistant: !["cur1", "unset-staff", "no-direction", "preview"].includes(hubMode), needsDirection: hubMode === "no-direction",
   });
 } else {
   const base = F.detail(agent ?? "director");
@@ -568,6 +571,7 @@ async function main() {
     ["no-runs", "за 7 дней запусков не было"], ["unavailable", "список агентов не прочитался"], ["denied", "нет доступа"], ["not-ready", "раздел готовится"],
     ["many", "все семь агентов с правилами"], ["many5", "пять агентов с правилами и «+»"], ["muted", "«Продажи» выключены"], ["cur1", "куратор одной страны"],
     ["unset", "правил нет ни у кого (администратор)"], ["unset-staff", "куратор Европы: правил у его агента нет"],
+    ["no-direction", "куратор без направления"],
   ];
   const viewsOf = { running: ["start", "all"], "running-staff": ["start", "all", "week"], preview: ["start", "all", "week"], "no-runs": ["week"], unavailable: ["start", "all", "week"] };
   for (const key of ["d1440", "d1280", "m390"]) {
@@ -635,6 +639,8 @@ async function main() {
           report(`${name}: the switched-off agent is a flat dashed tile, the live one is solid and lifted; the first live agent is pressed`, look.sales.muted && look.sales.border === "dashed" && look.sales.shadow && !look.director.muted && look.director.border === "solid" && !look.director.shadow && (await pressedOf(page, "director")) === "true", look);
         } else if (mode === "cur1") {
           report(`${name}: one agent of the role — a label «@ Куратор Китай» in the field, no tiles and no «×»`, tiles === 0 && composer === 1 && (await page.locator("[data-testid=v3-aia-mention-clear]").count()) === 0 && (await placeholderOf(page)) === "Поручение агенту «Куратор Китай»", { text });
+        } else if (mode === "no-direction") {
+          report(`${name}: no agents — the page says the direction is not set and where to set it, no assistant link`, tiles === 0 && composer === 0 && text.includes("Не указано ваше направление") && text.includes("«Сотрудники»") && (await page.locator("[data-testid^=v3-aia-gemini], [data-testid=v3-aia-assistant]").count()) === 0, { text });
         } else if (mode === "unset" || mode === "unset-staff") {
           // Тупик: вместо вопроса — «ИИ-агенты», что случилось и чей ход; ссылка «Написать правила» — только администратору.
           const headingText = (await page.locator("h1").allInnerTexts()).map((one) => one.trim());

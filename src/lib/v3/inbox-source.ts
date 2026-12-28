@@ -28,7 +28,7 @@ import {
   type PlatformWhatsAppChatMessage,
   type PlatformWhatsAppChatState,
 } from "@/lib/platform-communications";
-import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffPresentationCan, staffWorksSales } from "@/lib/platform-access";
 import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
@@ -40,7 +40,7 @@ import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
 import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
 import { buildV3InboxHref, inboxTabListOptions, type V3InboxHrefFilters, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
-import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
+import { inboxPresentationQueue, inboxReadsNightReply, inboxReplyActor } from "@/lib/v3/inbox-access";
 import { inboxCallSignatureParts, toInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import { readInboxLeadCalls } from "@/lib/v3/inbox-calls-source";
 import { readInboxLeadNotes } from "@/lib/v3/inbox-notes-source";
@@ -323,12 +323,12 @@ function replyAccessOf(
   });
 }
 
-/** Этап лида словами доски для шапки чата; без права или без чтения — ничего. */
+/** Этап лида словами доски для шапки чата — тому, кто ведёт продажи; без чтения — ничего. */
 async function readStage(
   actor: ActivePlatformActor,
   leadId: string | null,
 ): Promise<InboxChatModel["stage"]> {
-  if (leadId === null || !staffPresentationCan(actor, "sales.read")) return null;
+  if (leadId === null || !staffPresentationCan(actor, "sales.read") || !staffWorksSales(actor)) return null;
   const read = await readLeadHandoffStrip(actor, leadId);
   if (read.status !== "available") return null;
   const stage = read.strip.stage;
@@ -350,7 +350,7 @@ async function readAutoreplyAtNight(
   /** Чат только для чтения (путь Wazzup или беседа Wazzup): автоответчик ничего не отправит, чипа нет. */
   receiveOnly: boolean,
 ): Promise<boolean> {
-  if (receiveOnly || !staffHasPermission(actor, "ai.agent.use")) return false;
+  if (!inboxReadsNightReply(actor, receiveOnly)) return false;
   try {
     const read = await readAiAutosendChat(actor, conversationId);
     return read.status === "available" && aiAutosendAnswersHere(read.data, aiAutosendServerState() === "on");
@@ -584,11 +584,12 @@ export async function readInbox(
           filters: Object.freeze({ query: options.query, sort: "unanswered", tab }),
         }),
       }),
-      // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются.
-      tabHrefs: Object.freeze({
+      // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются. У куратора вкладок нет: в списке и так
+      // только чаты его студентов, а «Мои» — это чаты, где он ответственный продажник.
+      tabHrefs: staffWorksSales(actor) ? Object.freeze({
         all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
         mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),
-      }),
+      }) : null,
       queueCurrentHref: buildV3InboxHref({
         queueCursor: options.queueCursor,
         filters,

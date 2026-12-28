@@ -118,7 +118,12 @@ test("Sales read and task queue route hints use independent live permissions", (
     assert.equal(staffCan(actor(keys), "sales.read"), false);
     assert.equal(staffCanAccessRoute(actor(keys), "/pipeline"), false);
   }
-  assert.equal(staffCanAccessRoute(actor(["lead.read"]), "/pipeline"), true);
+  // 28.12.2026: `lead.read` есть и у куратора, ради лида его студента; воронка — у тех, кто ведёт лиды или читает отчёт продаж.
+  assert.equal(staffCanAccessRoute(actor(["lead.read"]), "/pipeline"), false);
+  assert.equal(staffCanAccessRoute(actor(["lead.read", "case.read.full"]), "/pipeline"), false);
+  for (const work of ["lead.sales.workflow.manage", "sales.register.read"]) {
+    assert.equal(staffCanAccessRoute(actor(["lead.read", work]), "/pipeline"), true, work);
+  }
   assert.equal(staffCanAccessRoute(actor(["task.manage"]), "/calendar"), true);
   assert.equal(staffCanAccessRoute(actor(["task.create"]), "/calendar"), false);
   assert.equal(staffCan(actor(["lead.read"]), "sales.write"), false);

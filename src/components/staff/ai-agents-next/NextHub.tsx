@@ -20,7 +20,7 @@ import { NextHubUnset } from "./NextHubUnset";
  * состоянием (списком, без выбора); так же, когда ни один агент роли сейчас не берёт поручение. У роли, чьи агенты без правил,
  * вместо вопроса — «ИИ-агенты» и что делать (`NextHubUnset`). Просмотр роли видит то же поле, но отправить не может.
  */
-export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
+export function NextHub({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   runtimeConfigured: boolean;
@@ -29,6 +29,8 @@ export function NextHub({ list, running, runtimeConfigured, preview, previewRole
   hasDefault: NextAgentsHasDefault;
   /** Не синхронизированные с Claude агенты роли (значок у имени, «!» на плитке). */
   unsynced?: HubUnsynced;
+  /** Плитка «Помощник в чате ОП» в ряду агентов: только отдел продаж и администратор. */
+  assistant?: boolean;
 }>) {
   const start = hubStart({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   const live = start.picks.some((pick) => pick.ready);
@@ -49,10 +51,10 @@ export function NextHub({ list, running, runtimeConfigured, preview, previewRole
             <>
               <h1 className="v3-aia-title t-page-title text-center text-fg">Что поручить агентам?</h1>
               {live ? (
-                <NextHubAsk picks={start.picks} rules={start.rules} disabled={preview} />
+                <NextHubAsk picks={start.picks} rules={start.rules} assistant={assistant} disabled={preview} />
               ) : (
                 <>
-                  <NextHubTiles picks={start.picks} rules={start.rules} />
+                  <NextHubTiles picks={start.picks} rules={start.rules} assistant={assistant} />
                   {runtimeConfigured ? (
                     <p className="mt-4 text-center t-body-compact text-fg-2" data-testid="v3-aia-nobody">Сейчас поручить некому: агенты выключены или не готовы.</p>
                   ) : (

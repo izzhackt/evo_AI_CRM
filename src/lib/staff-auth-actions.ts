@@ -83,6 +83,9 @@ export async function loginStaffAction(
 
   let redirectTarget: "/" | "/portal" | "/portal/privacy" | "/auth/account-pending" | "/apply" | "/apply/status" | typeof NEW_PASSWORD_PATH | null = null;
   try {
+    // От прошлого входа может остаться «Смотреть как». Его убираем до создания клиентов: иначе база (и служебный клиент
+    // тоже) ответила бы за другого человека прямо во время входа, и администратор не мог бы войти, пока cookie не кончится.
+    (await cookies()).delete(VIEW_AS_COOKIE);
     const client = await createSupabaseServerClient({ sessionOnly: !rememberDevice });
     const { error: signInError } = await client.auth.signInWithPassword({
       email,

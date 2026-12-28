@@ -28,7 +28,7 @@ import {
   type PlatformWhatsAppChatMessage,
   type PlatformWhatsAppChatState,
 } from "@/lib/platform-communications";
-import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffCanAccessRoute, staffPresentationCan, staffWorksSales } from "@/lib/platform-access";
 import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
@@ -323,12 +323,12 @@ function replyAccessOf(
   });
 }
 
-/** Этап лида словами доски для шапки чата; без права или без чтения — ничего. */
+/** Этап лида словами доски для шапки чата — тому, кто ведёт продажи; без чтения — ничего. */
 async function readStage(
   actor: ActivePlatformActor,
   leadId: string | null,
 ): Promise<InboxChatModel["stage"]> {
-  if (leadId === null || !staffPresentationCan(actor, "sales.read")) return null;
+  if (leadId === null || !staffPresentationCan(actor, "sales.read") || !staffWorksSales(actor)) return null;
   const read = await readLeadHandoffStrip(actor, leadId);
   if (read.status !== "available") return null;
   const stage = read.strip.stage;
@@ -350,7 +350,7 @@ async function readAutoreplyAtNight(
   /** Чат только для чтения (путь Wazzup или беседа Wazzup): автоответчик ничего не отправит, чипа нет. */
   receiveOnly: boolean,
 ): Promise<boolean> {
-  if (receiveOnly || !staffHasPermission(actor, "ai.agent.use")) return false;
+  if (receiveOnly || !staffCanAccessRoute(actor, "/ai-agent")) return false;
   try {
     const read = await readAiAutosendChat(actor, conversationId);
     return read.status === "available" && aiAutosendAnswersHere(read.data, aiAutosendServerState() === "on");
@@ -584,11 +584,12 @@ export async function readInbox(
           filters: Object.freeze({ query: options.query, sort: "unanswered", tab }),
         }),
       }),
-      // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются.
-      tabHrefs: Object.freeze({
+      // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются. У куратора вкладок нет: в списке и так
+      // только чаты его студентов, а «Мои» — это чаты, где он ответственный продажник.
+      tabHrefs: staffWorksSales(actor) ? Object.freeze({
         all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
         mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),
-      }),
+      }) : null,
       queueCurrentHref: buildV3InboxHref({
         queueCursor: options.queueCursor,
         filters,

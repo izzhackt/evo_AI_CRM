@@ -482,15 +482,20 @@ test("the empty-day action follows the role's sources, not lead.read alone; the 
   assert.deepEqual(linksOf({ permissionKeys: ["lead.read"] }), { mainAction: null });
 });
 
-test("a lead reader without report records gets no «Финансы»; her «Динамика по дням» stays under «Сегодня» (06.11.2026)", () => {
+test("«Динамика по дням» under «Сегодня» is for those who work leads without report records; a curator gets no sales item (28.12.2026)", () => {
   const menu = (permissionKeys, href = "/main", query = "view=sales") => buildV3Navigation(actor({ permissionKeys }), href, new URLSearchParams(query));
   const sections = (model) => model.sections.map((link) => link.id);
   const sales = (model) => model.groups.flatMap((group) => group.links.map((link) => link.id));
-  // До переезда Admissions (lead.read без sales.register.read) видела графики и воронку в «Отчёте продаж»; «Финансы» ей не открыты.
+  // Ведёт лиды, но записи отчёта не читает: «Финансы» не открыты, графики — отдельным пунктом.
+  const seller = menu(["lead.read", "lead.sales.workflow.manage"]);
+  assert.deepEqual(sections(seller), []);
+  assert.ok(sales(seller).includes("sales-dynamics"));
+  assert.equal(seller.activeId, "sales-dynamics");
+  // Куратор читает лид своего студента (lead.read), но продаж в меню у него нет; прежний адрес подсвечивает «Сегодня».
   const admissions = menu(ADMISSIONS);
   assert.deepEqual(sections(admissions), []);
-  assert.ok(sales(admissions).includes("sales-dynamics"));
-  assert.equal(admissions.activeId, "sales-dynamics");
+  assert.ok(!sales(admissions).includes("sales-dynamics"));
+  assert.equal(admissions.activeId, "home");
   // Читатель записей отчёта идёт во «Финансы» (вкладка «Отчёт продаж») и своего пункта «Динамика продаж» не имеет.
   const reader = menu(["sales.register.read"], "/finance", "tab=sales");
   assert.deepEqual(sections(reader), ["finance"]);
@@ -504,7 +509,7 @@ test("a lead reader without report records gets no «Финансы»; her «Д�
   assert.match(view, /home === "today" \? false/u, "under «Сегодня» the register is never drawn");
   const main = readFileSync(new URL("../src/app/(staff)/main/page.tsx", import.meta.url), "utf8");
   assert.match(main, /if \(query\.view === "sales" && staffCanSalesTab\(actor\)\) redirect\(salesReportRedirectHref\(query\)\);/u, "report readers are redirected");
-  assert.match(main, /if \(query\.view === "sales" && canReadSales\) return <SalesTabView actor=\{actor\} query=\{query\} home="today" \/>;/u, "the others keep the dynamics here");
+  assert.match(main, /if \(query\.view === "sales" && canReadSales && staffWorksSales\(actor\)\) return <SalesTabView actor=\{actor\} query=\{query\} home="today" \/>;/u, "those who work leads keep the dynamics here");
 });
 
 function fakeReaders(overrides = {}) {

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { InboxNextLazy } from "@/components/staff/inbox-next/InboxNextLazy";
-import { isStaffPreview, staffHasPermission, staffPresentationCan } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission, staffPresentationCan, staffWorksSales } from "@/lib/platform-access";
 import {
   parsePlatformConversationCursor,
   parsePlatformRouteUuid,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/platform-communications";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import { readConversationCaseId } from "@/lib/v3/conversation-case-source";
 import { buildV3InboxHref, legacyWaitingHref, type V3InboxSort, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
@@ -39,11 +40,12 @@ type SearchParams = Readonly<{
 }>;
 
 /**
- * «Продажи → WhatsApp» (решение владельца 06.10.2026): полноценный чат вместо
- * блока «Ответ и отправка». Подтверждения одной отправки и панели
- * синхронизации с внешней CRM на этой странице нет; окно ИИ «Помочь с
- * ответом» (план ИИ-агента §12.1) — у того, у кого есть ai.agent.use, кроме
+ * Inbox (решение владельца 06.10.2026): полноценный чат вместо блока «Ответ и отправка». Подтверждения одной отправки и панели
+ * синхронизации с внешней CRM на этой странице нет; окно ИИ «Помочь с ответом» (план ИИ-агента §12.1) — у отдела продаж, кроме
  * просмотра роли: оно готовит черновик, отправляет сотрудник из поля внизу чата.
+ *
+ * Продажи видят общую очередь: вкладки «Мои / Все», панель лида, «Карточка лида». Куратор (28.12.2026) — только чаты своих
+ * студентов, без всего этого, а шапка чата ведёт в дело. Какие чаты кому открыты, решает база (492).
  */
 export default async function InboxPart({
   searchParams,
@@ -65,7 +67,9 @@ export default async function InboxPart({
   });
   if (legacyHref) redirect(legacyHref);
   const sort = parseSort(query.sort);
-  const tab = parseTab(query.tab);
+  const worksSales = staffWorksSales(actor);
+  // Вкладка «Мои» есть только у продаж; прежняя ссылка у куратора открывает тот же список его студентов.
+  const tab = parseTab(query.tab, worksSales);
   const queueCursor = parseQueueCursor(sort, query.before_at, query.before_id, query.before_waiting);
   const messageCursor = parseCursor(
     query.messages_before_at,
@@ -104,19 +108,22 @@ export default async function InboxPart({
   let leadPane: InboxLeadPaneData | null = null;
   if (view.selected) {
     const selected = view.selected;
-    [mediaAttachmentContext, dial, leadPane] = await Promise.all([
+    const { leadId, studentCaseId: linkedCaseId } = selected.canonicalContext;
+    let studentCaseId: string | null;
+    [mediaAttachmentContext, dial, leadPane, studentCaseId] = await Promise.all([
       readV3InboxMediaAttachmentContext(actor, {
         conversationId: selected.id,
-        studentCaseId: selected.canonicalContext.studentCaseId,
+        studentCaseId: linkedCaseId,
         media: selected.chat.messages.flatMap((message) => message.media),
       }),
-      selected.canonicalContext.leadId ? readDialOptions(actor) : Promise.resolve(DIAL_OFF),
-      selected.canonicalContext.leadId ? readInboxLeadPane(actor, selected.canonicalContext.leadId) : Promise.resolve(null),
+      leadId ? readDialOptions(actor) : Promise.resolve(DIAL_OFF),
+      leadId ? readInboxLeadPane(actor, leadId) : Promise.resolve(null),
+      linkedCaseId === null && !worksSales ? readConversationCaseId(actor, selected.id) : Promise.resolve(linkedCaseId),
     ]);
-    profileHref = v3InboxProfileHref(actor, selected.canonicalContext);
+    profileHref = v3InboxProfileHref(actor, { leadId, studentCaseId });
     profileLabel = profileHref?.startsWith("/profile?case=") ? "Открыть дело" : "Карточка лида";
     // Приём WhatsApp лида не заводит: тогда карточка открывается командой, которая найдёт его по номеру или заведёт (464).
-    canOpenLead = profileHref === null && selected.canonicalContext.leadId === null && selected.canonicalContext.studentCaseId === null
+    canOpenLead = profileHref === null && leadId === null && linkedCaseId === null
       && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read") && staffHasPermission(actor, "lead.sales.workflow.manage");
   }
 
@@ -190,12 +197,12 @@ function parseSort(raw: string | string[] | undefined): V3InboxSort {
   return "unanswered";
 }
 
-/** Без параметра - «Все»; чужое значение - 404, как у порядка. */
-function parseTab(raw: string | string[] | undefined): V3InboxTab {
+/** Без параметра - «Все»; чужое значение - 404, как у порядка. У того, кто не ведёт продажи, вкладок нет: всегда «Все». */
+function parseTab(raw: string | string[] | undefined, worksSales: boolean): V3InboxTab {
   const value = singleValue(raw);
   if (value === undefined) return "all";
   if (value !== "mine") notFound();
-  return value;
+  return worksSales ? value : "all";
 }
 
 /**

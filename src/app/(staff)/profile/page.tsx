@@ -256,7 +256,8 @@ export default async function ProfilePart({
   // «К списку студентов» возвращает тот же вид очереди, фильтры, страницу и строку.
   const studentsReturnTo = requestsReturnTo ? null : parseStudentsReturnTo(singleSearchParam(params.returnTo));
   // Карточка лида, открытая с доски, возвращает на неё в то же состояние.
-  const pipelineReturnTo = requestsReturnTo || studentsReturnTo ? null : parsePipelineReturnTo(singleSearchParam(params.returnTo));
+  const pipelineReturnTo = requestsReturnTo || studentsReturnTo || !staffCanAccessRoute(actor, PIPELINE_PATH)
+    ? null : parsePipelineReturnTo(singleSearchParam(params.returnTo));
   // Дело с «Воронки поступления» (06.11.2026): «Назад» возвращает на доску с её фильтрами.
   const boardReturnTo = requestsReturnTo || studentsReturnTo || pipelineReturnTo ? null : parseAdmissionsBoardReturnTo(singleSearchParam(params.returnTo));
   const listReturnTo = requestsReturnTo ?? studentsReturnTo ?? pipelineReturnTo ?? boardReturnTo;

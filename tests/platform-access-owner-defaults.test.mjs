@@ -232,34 +232,25 @@ test("D: the role bundles are the production ones", () => {
 // moves them. «Заявки» (platform questionnaires 177, cabinet consultations 197
 // and sales intake) stand first in «Продажи» (owner decision 28.09.2026) and,
 // since the owner decision of 28.12.2026 («чисто чтобы admin мог это видеть»),
-// only for the real admin. WhatsApp — the sales WhatsApp where leads
-// arrive — stands in «Продажи»; the owner decision 06.10.2026 («нет, все
-// могут»: every employee answers WhatsApp from the CRM) supersedes the 27.09
-// rule that D also hid it from admissions roles, so it stands for every role
-// that holds communication.read.full. «Переписка» (owner decision 28.09.2026;
-// formerly «Переписка со студентами») — the cabinet chat with existing
-// students — stays in «Поступление».
+// only for the real admin. Inbox stands in the person's own department: the
+// shared queue of WhatsApp and Instagram in «Продажи», a curator's students in
+// «Поступление» (owner decision 28.12.2026: a curator sees no sales at all).
+// «Переписка» (owner decision 28.09.2026; formerly «Переписка со студентами»)
+// — the cabinet chat with existing students — stays in «Поступление».
 for (const label of ["Admissions", "Admissions Manager"]) {
-  test(`D: ${label} sees no sales board and no «Заявки», only WhatsApp (06.10) and «Отчёт продаж» of #1067 in «Продажи»; «Переписка» in «Поступление»`, () => {
+  test(`28.12: ${label} sees no «Продажи»; «Переписка» and Inbox stand in «Поступление»`, () => {
     const keys = [...bundles[label], ...bundles["Admissions common"]];
     const model = navigationFor(keys);
-    // D hides «Воронка продаж» in «Продажи»; «Заявки» are the admin's only.
-    // WhatsApp stays since 06.10.2026 (communication.read.full opens the route;
-    // migration 261 lets the member see and answer the sales conversations).
-    // «Отчёт продаж» keeps its own rule of «Сегодня» (#1067): a lead reader
-    // without report records opens «Динамику по дням» there, the charts of the
-    // former Главная.
+    // Neither the board, nor the shared queue, nor «Динамика продаж» (a lead reader without report records had it until 28.12.2026).
     assert.deepEqual(ids(model).groups, [
-      ["sales", ["inbox", "sales-dynamics"]],
-      ["admissions", ["admissions-pipeline", "messages", "admissions-worklist", "universities"]],
+      ["admissions", ["admissions-pipeline", "messages", "inbox", "admissions-worklist", "universities"]],
     ]);
     assert.equal(ids(model).common[0], "tasks");
-    // 27.09.2026: the student chat (case.read.full) is an admissions item and
-    // stays so; WhatsApp is the separate sales page.
-    assert.equal(model.groups[1].links.find((link) => link.id === "messages")?.label, "Переписка");
+    // 27.09.2026: the student chat (case.read.full) is an admissions item; Inbox — WhatsApp and Instagram — is a page of its own.
+    assert.equal(model.groups[0].links.find((link) => link.id === "messages")?.label, "Переписка");
     assert.equal(staffCanAccessRoute(staffActor(keys), "/inbox"), true);
     const everyLink = [...model.groups.flatMap((group) => group.links), ...model.common];
-    assert.equal(everyLink.filter((link) => link.id === "inbox").length, 1, "WhatsApp stands once");
+    assert.equal(everyLink.filter((link) => link.id === "inbox").length, 1, "Inbox stands once");
     assert.deepEqual(model.groups[0].links.find((link) => link.id === "inbox"), {
       id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
     });
@@ -267,9 +258,10 @@ for (const label of ["Admissions", "Admissions Manager"]) {
     assert.equal(everyLink.some((link) => link.id === "requests"), false, "no «Заявки»");
     assert.equal(staffCanAccessRoute(staffActor(keys), "/requests"), false);
     assert.equal(navigationFor(keys, "/requests").activeId, null, "a closed page highlights nothing");
-    // 06.11.2026: «Отчёт продаж» is a tab of «Финансы»; a lead reader without report records gets NO «Финансы» (owner rule) and keeps
-    // her «Динамика по дням» under «Сегодня» (`/main?view=sales`, item «Динамика продаж»).
-    assert.equal(navigationFor(keys, "/main?view=sales").activeId, "sales-dynamics");
+    // 06.11.2026: «Отчёт продаж» is a tab of «Финансы»; no report records — no «Финансы» (owner rule). The old address of «Динамика по
+    // дням» opens «Сегодня» (28.12.2026).
+    assert.equal(navigationFor(keys, "/main?view=sales").activeId, "home");
+    assert.equal(staffCanAccessRoute(staffActor(keys), "/pipeline"), false);
     assert.equal(model.sections.some((link) => link.id === "finance"), false, "no «Финансы» for a lead reader");
     assert.equal(staffCanAccessRoute(staffActor(keys), "/finance"), false);
     // A lead card opened from a case highlights «Студенты», not a hidden board.
@@ -338,7 +330,7 @@ test("28.12: «Заявки» are open to the admin only — the item is shown e
   }
 });
 
-test("Э6: with the production bundles a destination stands in the same place for every role", () => {
+test("Э6: with the production bundles a destination stands in the same place for every role; Inbox — in the person's own department", () => {
   const place = (model, id) => model.groups.find((group) => group.links.some((link) => link.id === id))?.id
     ?? (model.common.some((link) => link.id === id) ? "common" : null);
   const models = [
@@ -347,14 +339,14 @@ test("Э6: with the production bundles a destination stands in the same place fo
     ...["Sales Manager", "Sales"].map((label) => navigationFor([...bundles[label], ...bundles["Sales common"]])),
   ];
   const seen = new Map();
+  assert.deepEqual(models.map((model) => place(model, "inbox")), ["sales", "admissions", "admissions", "sales", "sales"]);
   for (const model of models) {
-    for (const link of [...model.groups.flatMap((group) => group.links), ...model.common]) {
+    for (const link of [...model.groups.flatMap((group) => group.links), ...model.common].filter((entry) => entry.id !== "inbox")) {
       const where = place(model, link.id);
       if (seen.has(link.id)) assert.equal(where, seen.get(link.id), link.id);
       else seen.set(link.id, where);
     }
   }
   assert.equal(seen.get("requests"), "sales");
-  assert.equal(seen.get("inbox"), "sales");
   assert.equal(seen.get("messages"), "admissions");
 });

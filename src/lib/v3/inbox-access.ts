@@ -4,21 +4,21 @@ import type { ActivePlatformActor } from "../platform-auth.ts";
 /**
  * Presentation decisions of the WhatsApp page that depend only on the actor.
  * The database stays the authority: which conversations a member sees and
- * may answer is decided by the scoped evaluator (migration 261 opens the
- * sales queue to every holder of `communication.read.full` /
- * `communication.manual.send`); nothing here grants or widens anything.
+ * may answer is decided by the scoped evaluator (migration 492: the sales
+ * queue for those who work in sales, a student's chat for the staff of the
+ * case); nothing here grants or widens anything.
  */
 
 /**
- * Queue filter of the Admin's role preview. «Продажи» previews the sales queue
- * only. Since 06.10.2026 («нет, все могут») the admissions role sees the sales
- * WhatsApp as well as its own handed-off chats, so its preview — like the
- * Admin's own view — has no queue filter.
+ * Queue filter of the Admin's role preview: each role previews its own queue.
+ * The preview reads as the Admin and has no person behind it, so the students'
+ * chats that a curator also gets from the sales queue cannot be told apart
+ * there: «Смотреть как» shows them for a real curator.
  */
 export function inboxPresentationQueue(
   actor: Pick<ActivePlatformActor, "presentationRole">,
-): "sales" | undefined {
-  return actor.presentationRole === "sales" ? "sales" : undefined;
+): "sales" | "admissions" | undefined {
+  return actor.presentationRole === "sales" || actor.presentationRole === "admissions" ? actor.presentationRole : undefined;
 }
 
 /**

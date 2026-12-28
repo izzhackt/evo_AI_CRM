@@ -9,10 +9,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { sheetEscape } from "@/components/staff/panel/sheet-escape";
 import { LEAD_CHANNELS } from "@/lib/lead-channel-contract";
-import { MARKETING_STAGES, type MarketingLeadFilters } from "@/lib/marketing-contract";
-import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
+import { MARKETING_STAGE_FILTERS, type MarketingLeadFilters } from "@/lib/marketing-contract";
+import { SALES_STAGE_TITLE, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 
-const STAGE_TITLES: Readonly<Record<string, string>> = { ...SALES_STAGE_TITLE, closed: "Закрыт" };
+const STAGE_TITLES: Readonly<Record<string, string>> = { unsorted: SALES_UNSORTED_TITLE, ...SALES_STAGE_TITLE, closed: "Закрыт" };
 
 /**
  * Фильтры «Заявок» в панели: обычная GET-форма, как раньше — в адресе только ключи и даты, имён и телефонов там нет. Период
@@ -41,7 +41,7 @@ export function LeadFiltersSheet({ period, filters, clearHref }: Readonly<{
         <div className="grid gap-1.5"><Label htmlFor="mk-campaign">Кампания</Label><Input id="mk-campaign" name="campaign" maxLength={100} defaultValue={filters.campaign ?? ""} /></div>
         <div className="grid gap-1.5"><Label htmlFor="mk-stage">Этап</Label>
           <NativeSelect id="mk-stage" name="stage" defaultValue={filters.stage ?? ""}>
-            <option value="">Любой</option>{MARKETING_STAGES.map((key) => <option key={key} value={key}>{STAGE_TITLES[key]}</option>)}
+            <option value="">Любой</option>{MARKETING_STAGE_FILTERS.map((key) => <option key={key} value={key}>{STAGE_TITLES[key]}</option>)}
           </NativeSelect></div>
         <div className="grid gap-1.5"><Label htmlFor="mk-contract">Договор</Label>
           <NativeSelect id="mk-contract" name="contract" defaultValue={filters.hasContract === null ? "" : filters.hasContract ? "yes" : "no"}>

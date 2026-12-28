@@ -27,6 +27,7 @@ import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-t
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
 import { QUICK_REPLY_FILE_PREFIX } from "@/lib/v3/quick-replies";
+import type { SalesStageChip } from "@/lib/v3/stages";
 import {
   AUTOREPLY_LABEL,
   CONNECTION_LOST_COPY,
@@ -62,6 +63,7 @@ import {
 
 import { appendChatDraft, chatStoreKey, readChatStore, useChatStore, writeChatStore } from "./chat-store";
 import { InboxAiAssistant, type InboxAssistantConfig } from "./InboxAiAssistant";
+import { LeadUnsortedContext } from "./lead-unsorted-context";
 import { InboxComposer } from "./InboxComposer";
 import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
@@ -79,6 +81,8 @@ const CLOCK_TICK_MS = 15_000;
 const AI_ADDED_TINT_MS = 380;
 
 export type InboxChatData = Readonly<{
+  /** Этап лида: чату нужен только признак «Неразобранное» (лида никому не дали). */
+  stage?: Pick<SalesStageChip, "unsorted"> | null;
   messages: readonly InboxChatMessage[];
   hasOlder: boolean;
   attempts: readonly InboxChatAttempt[];
@@ -875,15 +879,17 @@ export function InboxChat({
           </button>
         ) : null}
         {assistant && canSend ? (
-          <InboxAiAssistant
-            conversationId={conversationId}
-            latestInboundMessageId={chat.latestInboundMessageId}
-            config={assistant}
-            autoreply={!instagram}
-            triggerSlot={aiSlot}
-            fieldHasText={store.draft.trim() !== ""}
-            onInsert={insertFromAssistant}
-          />
+          <LeadUnsortedContext.Provider value={chat.stage?.unsorted === true}>
+            <InboxAiAssistant
+              conversationId={conversationId}
+              latestInboundMessageId={chat.latestInboundMessageId}
+              config={assistant}
+              autoreply={!instagram}
+              triggerSlot={aiSlot}
+              fieldHasText={store.draft.trim() !== ""}
+              onInsert={insertFromAssistant}
+            />
+          </LeadUnsortedContext.Provider>
         ) : null}
       </div>
       {stalled ? (

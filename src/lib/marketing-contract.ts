@@ -257,6 +257,9 @@ export type MarketingOverviewRead =
 
 export const MARKETING_STAGES = [...PLATFORM_SALES_STAGES, "handed_off", "closed"] as const;
 export type MarketingStage = (typeof MARKETING_STAGES)[number];
+/** Значения фильтра «Этап»: «unsorted» — первый этап без ответственного («Неразобранное», 496), в строках списка такого этапа нет. */
+export const MARKETING_STAGE_FILTERS = ["unsorted", ...MARKETING_STAGES] as const;
+export type MarketingStageFilter = (typeof MARKETING_STAGE_FILTERS)[number];
 const LIFECYCLES = ["open", "converted", "disqualified", "archived"] as const;
 export type MarketingLifecycle = (typeof LIFECYCLES)[number];
 export const PAID_SOURCES = ["case", "gate", "report"] as const;
@@ -350,7 +353,7 @@ export type MarketingLeadsRead =
 export type MarketingLeadFilters = Readonly<{
   channel: LeadChannel | null;
   campaign: string | null;
-  stage: MarketingStage | null;
+  stage: MarketingStageFilter | null;
   hasContract: boolean | null;
   unknownOnly: boolean;
   noOwner: boolean;
@@ -371,7 +374,7 @@ export function parseMarketingLeadFilters(params: Params): MarketingLeadFilters 
   return Object.freeze({
     channel: isLeadChannel(channel) ? channel : null,
     campaign: campaign && campaign.length <= 100 && !/[\u0000-\u001f\u007f]/.test(campaign) ? campaign : null,
-    stage: (MARKETING_STAGES as readonly string[]).includes(stage ?? "") ? (stage as MarketingStage) : null,
+    stage: (MARKETING_STAGE_FILTERS as readonly string[]).includes(stage ?? "") ? (stage as MarketingStageFilter) : null,
     hasContract: contract === "yes" ? true : contract === "no" ? false : null,
     unknownOnly: single(params, "unknown") === "1",
     noOwner: single(params, "no_owner") === "1",

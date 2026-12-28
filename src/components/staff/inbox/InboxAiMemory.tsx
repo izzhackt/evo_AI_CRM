@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import {
@@ -15,6 +15,8 @@ import {
   normalizeAiMemoryView,
   type AiMemoryView,
 } from "@/lib/v3/ai-agent-memory";
+
+import { LeadUnsortedContext } from "./lead-unsorted-context";
 
 /**
  * «Что ИИ знает о клиенте» — свёрнутый блок наверху окна ИИ (план ИИ-агента
@@ -54,6 +56,7 @@ async function readMemory(conversationId: string, signal?: AbortSignal): Promise
 }
 
 export function InboxAiMemory({ conversationId }: Readonly<{ conversationId: string }>) {
+  const leadUnsorted = useContext(LeadUnsortedContext);
   const id = useId();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [whole, setWhole] = useState(false);
@@ -244,7 +247,7 @@ export function InboxAiMemory({ conversationId }: Readonly<{ conversationId: str
               <div>
                 <dt className="t-caption text-fg-3">Карточка лида</dt>
                 <dd className={`mt-0.5 break-words t-body-compact ${view.lead ? "text-fg" : "text-fg-2"}`} data-testid="v3-ai-memory-lead">
-                  {aiLeadLine(view.lead)}
+                  {aiLeadLine(view.lead, leadUnsorted)}
                 </dd>
               </div>
             </dl>

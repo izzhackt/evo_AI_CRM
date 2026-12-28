@@ -1,4 +1,4 @@
-// «Мозг агента» («ИИ-агенты» → агент → «Настройки», миграция 486): папки, переключатели «агент видит» и загрузка файла агенту. Данные
+// «Мозг агента» («ИИ-агенты» → агент → «Настройки», миграция 490): папки, переключатели «агент видит» и загрузка файла агенту. Данные
 // выдуманные; база, вход и навигация — заглушки. Права и охват в самой базе проверяет supabase/tests/platform_ai_agent_brain.sql.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agent-brain.test.mjs
@@ -18,7 +18,7 @@ import { AI_PERSONAL_DOCUMENT_CODE } from "../src/lib/v3/ai-agent.ts";
 import { AI_AGENTS_IDLE, aiAgentHref, parseAiAgentRoute } from "../src/lib/v3/ai-agents-view.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-const ID = (n) => `48600000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const ID = (n) => `49000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 /* -------------------------------------------------------------------- ответы базы, какими их отдаёт ai_agent_brain_v1 */
 

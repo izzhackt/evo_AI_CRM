@@ -1,4 +1,4 @@
--- 486: «Мозг агента» - администратор видит папками всё, что знает каждый ИИ-агент, и сам решает, чем агент пользуется
+-- 490: «Мозг агента» - администратор видит папками всё, что знает каждый ИИ-агент, и сам решает, чем агент пользуется
 -- (задание владельца 27.12.2026: «brain for every agent, make a folder interface with all info inside»).
 --
 -- Было. Три инструмента агентов (`search_knowledge`, `get_company_facts`, `search_catalog`) отдавали всем семи агентам одно и
@@ -20,18 +20,18 @@
 -- Четыре действующие функции меняются заменой проверенных фрагментов (приём 282 и 320) и только если их тело ровно то, на
 -- которое написана миграция (md5): иначе миграция падает, а не затирает чужую правку. Владелец, права, сигнатуры и ответы
 -- прежние; у закрытого целиком источника в ответе есть `note`, чтобы агент не сказал клиенту «такого у нас нет».
--- Повторное применение - a486_already_applied.
+-- Повторное применение - a490_already_applied.
 
 BEGIN;
 
 -- Настройку `hnsw.*` у функции можно поставить, только когда библиотека векторов уже загружена в соединение (приём 269).
-SELECT '[0]'::public.halfvec IS NOT NULL AS a486_vector_loaded;
+SELECT '[0]'::public.halfvec IS NOT NULL AS a490_vector_loaded;
 
-DO $a486_guard$
+DO $a490_guard$
 DECLARE f RECORD;
 BEGIN
   IF to_regclass('platform_private.ai_agent_brain_hidden') IS NOT NULL THEN
-    RAISE EXCEPTION 'a486_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a490_already_applied' USING ERRCODE = '55000';
   END IF;
   FOR f IN SELECT * FROM (VALUES
     ('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)', '2dc328b12a810c0fb2fec11099e8ace6'),
@@ -41,14 +41,14 @@ BEGIN
     ('platform_private.ai_example_stale(platform_private.ai_golden_examples,platform_private.ai_settings)', '5ac56c0f955786a6e7becba6dcbb05fe')
   ) AS x(signature, body_md5) LOOP
     IF to_regprocedure(f.signature) IS NULL THEN
-      RAISE EXCEPTION 'a486_missing: %', f.signature USING ERRCODE = '55000';
+      RAISE EXCEPTION 'a490_missing: %', f.signature USING ERRCODE = '55000';
     END IF;
     IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure(f.signature)) IS DISTINCT FROM f.body_md5 THEN
-      RAISE EXCEPTION 'a486_anchor_drift: % is not the definition 486 was written against', f.signature USING ERRCODE = '55000';
+      RAISE EXCEPTION 'a490_anchor_drift: % is not the definition 490 was written against', f.signature USING ERRCODE = '55000';
     END IF;
   END LOOP;
 END
-$a486_guard$;
+$a490_guard$;
 
 -- ---------------------------------------------------------------------------
 -- 1. Что закрыто. Строка = «этот агент этого не видит».
@@ -178,25 +178,25 @@ CREATE TRIGGER ai_agent_brain_carry_version AFTER INSERT ON platform_private.ai_
 -- ---------------------------------------------------------------------------
 -- 3. Инструменты агентов и поиск помощника: закрытое не находится.
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.a486_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER)
+CREATE FUNCTION pg_temp.a490_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE body TEXT := pg_get_functiondef(to_regprocedure(p_signature)); matches INTEGER;
 BEGIN
   matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
   IF body IS NULL OR matches IS DISTINCT FROM p_count THEN
-    RAISE EXCEPTION 'a486_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a490_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(body, p_old, p_new);
 END
 $$;
 
 -- search_knowledge: списки закрытого считаются один раз на поиск и стоят в каждой выдаче (русская, простая, по смыслу).
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
   $old$  v_tq TSQUERY; v_sq TSQUERY; v_out JSONB;
 $old$, $new$  v_tq TSQUERY; v_sq TSQUERY; v_out JSONB;
-  v_hidden_docs UUID[]; v_hidden_nodes UUID[];  -- 486: что администратор закрыл от этого агента
+  v_hidden_docs UUID[]; v_hidden_nodes UUID[];  -- 490: что администратор закрыл от этого агента
 $new$, 1);
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
   $old$  v_tq := pg_catalog.websearch_to_tsquery('pg_catalog.russian'::REGCONFIG, p_args ->> 'query');
 $old$, $new$  IF platform_private.ai_agent_brain_section_hidden(p_organization_id, p_agent_key, 'files')
     AND platform_private.ai_agent_brain_section_hidden(p_organization_id, p_agent_key, 'knowledge.internal')
@@ -207,16 +207,16 @@ $old$, $new$  IF platform_private.ai_agent_brain_section_hidden(p_organization_i
   v_hidden_nodes := platform_private.ai_agent_brain_hidden_nodes(p_organization_id, p_agent_key);
   v_tq := pg_catalog.websearch_to_tsquery('pg_catalog.russian'::REGCONFIG, p_args ->> 'query');
 $new$, 1);
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
   $old$d.status = 'ready' AND d.superseded_by_id IS NULL$old$,
   $new$d.status = 'ready' AND d.superseded_by_id IS NULL AND d.id <> ALL (v_hidden_docs)$new$, 3);
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_search_knowledge_v1(uuid,text,jsonb,public.halfvec)',
   $old$n.deleted_at IS NULL AND n.archived_at IS NULL$old$,
   $new$n.deleted_at IS NULL AND n.archived_at IS NULL AND n.id <> ALL (v_hidden_nodes)$new$, 2);
 -- Если почти всё закрыто, ближайшие 40 фрагментов могут быть сплошь чужими: индекс продолжает поиск, пока не наберёт свои.
 ALTER FUNCTION platform.ai_agent_tool_search_knowledge_v1(UUID, TEXT, JSONB, public.halfvec) SET hnsw.iterative_scan = strict_order;
 
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_get_company_facts_v1(uuid,text,jsonb)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_get_company_facts_v1(uuid,text,jsonb)',
   $old$  v_today := platform_private.company_facts_today();
 $old$, $new$  v_today := platform_private.company_facts_today();
   IF platform_private.ai_agent_brain_section_hidden(p_organization_id, p_agent_key, 'facts') THEN
@@ -224,12 +224,12 @@ $old$, $new$  v_today := platform_private.company_facts_today();
       'note', platform_private.ai_agent_brain_closed_note());
   END IF;
 $new$, 1);
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_get_company_facts_v1(uuid,text,jsonb)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_get_company_facts_v1(uuid,text,jsonb)',
   $old$AND (v_prefix IS NULL OR left(f.topic, char_length(v_prefix)) = v_prefix)$old$,
   $new$AND (v_prefix IS NULL OR left(f.topic, char_length(v_prefix)) = v_prefix)
     AND NOT platform_private.ai_agent_brain_fact_hidden(p_organization_id, p_agent_key, f.topic)$new$, 2);
 
-SELECT pg_temp.a486_replace('platform.ai_agent_tool_search_catalog_v1(uuid,text,jsonb)',
+SELECT pg_temp.a490_replace('platform.ai_agent_tool_search_catalog_v1(uuid,text,jsonb)',
   $old$  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'search_catalog', p_args);
 $old$, $new$  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'search_catalog', p_args);
   IF platform_private.ai_agent_brain_section_hidden(p_organization_id, p_agent_key, 'catalog') THEN
@@ -238,12 +238,12 @@ $old$, $new$  a := platform_private.ai_agent_tool_begin(p_organization_id, p_age
 $new$, 1);
 
 -- «Помощник в чате ОП»: файл, загруженный одному агенту, в его подсказки не попадает.
-SELECT pg_temp.a486_replace('platform_private.ai_search_rank(uuid,text,public.halfvec[],text[])',
+SELECT pg_temp.a490_replace('platform_private.ai_search_rank(uuid,text,public.halfvec[],text[])',
   $old$d.superseded_by_id IS NULL AND d.audience = p_audience$old$,
   $new$d.superseded_by_id IS NULL AND d.audience = p_audience
         AND d.id <> ALL ((SELECT platform_private.ai_agent_brain_hidden_documents(p_organization_id, 'assistant'))::UUID[])$new$, 3);
 -- Сохранённый пример ответа по закрытому от помощника файлу не подсказывается, пока файл не откроют снова.
-SELECT pg_temp.a486_replace('platform_private.ai_example_stale(platform_private.ai_golden_examples,platform_private.ai_settings)',
+SELECT pg_temp.a490_replace('platform_private.ai_example_stale(platform_private.ai_golden_examples,platform_private.ai_settings)',
   $old$OR d.audience IS DISTINCT FROM e.value ->> 'a')$old$,
   $new$OR d.audience IS DISTINCT FROM e.value ->> 'a'
         OR d.id = ANY ((SELECT platform_private.ai_agent_brain_hidden_documents(p_example.organization_id, 'assistant'))::UUID[]))$new$, 1);
@@ -522,7 +522,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 7. Права: закрытые функции - никому, три функции экрана - вошедшим сотрудникам (администратора проверяет сама функция).
 -- ---------------------------------------------------------------------------
-DO $a486_grants$
+DO $a490_grants$
 DECLARE f RECORD;
 BEGIN
   FOR f IN SELECT p.oid::REGPROCEDURE AS signature, n.nspname FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -533,7 +533,7 @@ BEGIN
     END IF;
   END LOOP;
 END
-$a486_grants$;
+$a490_grants$;
 
 NOTIFY pgrst, 'reload schema';
 

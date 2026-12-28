@@ -24,10 +24,9 @@ function links(model) {
   ];
 }
 
-// «Заявки» (unified-workflow S1) is sales.read-gated, so it joins admin/sales
-// at the FRONT of the Продажи group (plan §3 order: Заявки, WhatsApp,
-// Воронка продаж, Отчёт продаж) and never reaches the admissions preview,
-// which lacks sales.read entirely — its list is unchanged from before this slice.
+// «Заявки» lead the Продажи group (owner decision 28.09.2026) for the real admin
+// only (owner decision 28.12.2026: «чисто чтобы admin мог это видеть»): no role
+// and no role preview lists them.
 // OTH-1: «Воронка поступления» (id admissions-pipeline, /admissions-pipeline) is the
 // FIRST item of the Поступление group (owner plan) — inserted right after
 // "home"/"sales-report" and before "admissions-worklist" for admin and
@@ -41,11 +40,7 @@ function links(model) {
 // line) is the cabinet chat with existing students and stands in
 // «Поступление» right after the admissions board. Each page stands alone.
 // Э6 (27.09.2026): every destination has one place for all roles — roles only
-// hide items. Owner decision 28.09.2026 («Переносить «Заявки» из «Общего» в
-// «Продажи»? Да»): «Заявки» lead «Продажи» for every role that may open them
-// (they stood first in «Общее» from Э6 until then); WhatsApp still follows the
-// board (owner decision 27.09.2026). Rights are unchanged: the item is shown
-// exactly when /requests is open.
+// hide items. WhatsApp follows the board (owner decision 27.09.2026).
 // Owner decision 06.10.2026 («нет, все могут»: every employee answers WhatsApp
 // from the CRM) supersedes the 27.09 rule that the admissions role has no
 // WhatsApp item: «WhatsApp» is shown exactly when /inbox is open
@@ -59,7 +54,7 @@ function links(model) {
 // «Поступление» and before «Общее»; real Admin only, never a role preview.
 const expectedRoleLinks = {
   admin: ["home", "requests", "pipeline", "inbox", "quick-replies", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
-  sales: ["home", "requests", "pipeline", "inbox", "quick-replies", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
+  sales: ["home", "pipeline", "inbox", "quick-replies", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
   admissions: ["home", "inbox", "admissions-pipeline", "messages", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
 };
 
@@ -153,13 +148,11 @@ test("Э6: every destination has one fixed place for all roles, and no role sees
 });
 
 test("«Заявки» highlight themselves and open «Продажи» with their filters (owner decision 28.09.2026)", () => {
-  for (const role of ["admin", "sales"]) {
-    for (const href of ["/requests", "/requests?status=all", "/requests?source=website&lead=record"]) {
-      const model = navigation(role, href);
-      assert.equal(model.activeId, "requests", `${role} ${href}`);
-      assert.deepEqual(model.groups.filter((group) => group.active).map((group) => group.id), ["sales"], `${role} ${href}`);
-      assert.equal(model.destinationKey, navigation(role, "/requests").destinationKey, `${role} ${href}`);
-    }
+  for (const href of ["/requests", "/requests?status=all", "/requests?source=website&lead=record"]) {
+    const model = navigation("admin", href);
+    assert.equal(model.activeId, "requests", href);
+    assert.deepEqual(model.groups.filter((group) => group.active).map((group) => group.id), ["sales"], href);
+    assert.equal(model.destinationKey, navigation("admin", "/requests").destinationKey, href);
   }
 });
 
@@ -230,12 +223,12 @@ test("forbidden and unknown paths never mark an unrelated link current", () => {
   // /main is «Сегодня» for admissions too (Э3, 26.09.2026); only the sales
   // report view and sales-only routes stay outside that role's navigation.
   assert.equal(navigation("admissions", "/main").activeId, "home");
-  // «Заявки» is sales.read-gated (unified workflow S1); admissions lacks that
-  // capability entirely, so it never becomes this preview's active link.
+  // «Заявки» belong to the real admin only (28.12.2026), so they never become
+  // the active link of a role.
   for (const href of ["/finance?tab=sales", "/pipeline", "/settings", "/requests"]) {
     assert.equal(navigation("admissions", href).activeId, null, href);
   }
-  for (const href of ["/settings", "/calendar"]) {
+  for (const href of ["/settings", "/calendar", "/requests"]) {
     assert.equal(navigation("sales", href).activeId, null, href);
   }
   for (const role of ["admin", "sales", "admissions"]) {

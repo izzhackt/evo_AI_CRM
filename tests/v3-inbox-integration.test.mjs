@@ -452,6 +452,20 @@ test("WhatsApp list previews (438): one GET read for the page's chats, unknown k
   assert.equal(read.calls.length, 1);
 });
 
+test("имя чата из одних невидимых знаков — это «без имени»: вместо пустой строки стоит номер", () => {
+  const contact = (contact_name, contact_phone = "+996 700 12 46 64") =>
+    normalizePlatformWhatsAppContact({ conversation_id: CHAT_A, contact_name, contact_phone });
+  // Заполнитель хангыля, пустой Брайль, вариант начертания, нулевая ширина
+  for (const name of ["\u3164", "\u3164 \u3164", "\u2800", "\ufe0f", "\u200b\u200d"]) {
+    assert.equal(contact(name).name, null, JSON.stringify(name));
+    assert.deepEqual(whatsAppChatTitle("WhatsApp ••••4664", contact(name)), { name: "WhatsApp", phone: "+996 700 12 46 64" });
+    assert.deepEqual(whatsAppChatTitle("Instagram #1a2b", contact(name, "@aidana.test_01")),
+      { name: "@aidana.test_01", phone: "Instagram", channel: "instagram" });
+  }
+  // Одно эмодзи и имя с невидимым знаком внутри — настоящие имена, их не трогаем.
+  for (const name of ["🌸", "Ай\u200dгуль"]) assert.equal(contact(name).name, name);
+});
+
 test("WhatsApp chat titles: profile name or «WhatsApp» with the number; no 278 row keeps the subject; list, header, journal and lead card share it", () => {
   assert.deepEqual(whatsAppChatTitle("WhatsApp ••••4664", { conversationId: CHAT_A, name: "Айгуль", phone: "+996 ••• 12 46 64" }),
     { name: "Айгуль", phone: "+996 ••• 12 46 64" });

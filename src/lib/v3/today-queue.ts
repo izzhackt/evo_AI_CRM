@@ -2,7 +2,8 @@
  * «Сегодня» (Э3 плана редизайна, 26.09.2026) — одна очередь того, что пора
  * сделать, из существующих чтений: мои задачи, мои студенты (241/242), мои
  * лиды и заявки без ответственного (чтение доски продаж), переписки, ждущие
- * ответа («Сообщения»). Группа сроков вузов (27.09, #1083) из «Сегодня»
+ * ответа («Сообщения»), и все чаты WhatsApp и Instagram, где клиент ждёт ответа
+ * (486, владелец 28.12.2026: «всее должны быть там»). Группа сроков вузов (27.09, #1083) из «Сегодня»
  * убрана решением владельца 28.09 (PLAN_CHANGES «Э8: ответы владельца на
  * открытые вопросы»): сроки подачи остаются только в «Университетах».
  *
@@ -25,10 +26,12 @@ import type { PlatformAdmissionsTaskQueueRow } from "../platform-admissions-task
 import type { CaseChatThreadRow } from "../platform-case-chat-contract.ts";
 import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueueRow } from "../platform-student-case-queue-contract.ts";
+import { isLeadSource } from "../requests-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
 import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
+import type { WaitingChat } from "./today-inbox.ts";
 import { leadDisplayName, source as sourceWord } from "./wording.ts";
 
 /**
@@ -44,7 +47,7 @@ export type TodayBand = (typeof TODAY_BANDS)[number];
  * «Требуют действия» (`handoffs` — ждёт принятия и нужен куратор); у каждого
  * своя полнота, поэтому это два источника.
  */
-export const TODAY_SOURCES = ["tasks", "students", "handoffs", "leads", "requests", "chats"] as const;
+export const TODAY_SOURCES = ["tasks", "students", "handoffs", "leads", "requests", "chats", "inbox"] as const;
 export type TodaySource = (typeof TODAY_SOURCES)[number];
 
 /** «Ближайшие 14 дней»: срок после сегодняшнего дня и не дальше этого числа дней. */
@@ -74,6 +77,7 @@ export const TODAY_SOURCE_BANDS: Readonly<Record<TodaySource, readonly TodayBand
   leads: ["overdue", "today", "no_step", "upcoming"],
   requests: ["calls", "waiting"],
   chats: ["waiting"],
+  inbox: ["waiting"],
 };
 
 /**
@@ -89,6 +93,7 @@ export const TODAY_MERGED_SOURCES: Readonly<Record<TodaySource, readonly TodaySo
   leads: ["requests"],
   requests: ["leads"],
   chats: [],
+  inbox: [],
 };
 
 const BAND_RANK: Readonly<Record<TodayBand, number>> = Object.fromEntries(TODAY_BANDS.map((band, index) => [band, index])) as Record<TodayBand, number>;
@@ -158,6 +163,12 @@ export type TodayItem = Readonly<{
   assignHref?: string;
   /** Особый вид строки; сейчас один — документы на проверке (знак «file-check»). */
   kind?: "documents";
+  /** Чей отдел у чата (`inbox`): у остальных строк раздел решают источник и задача. */
+  section?: "sales" | "admissions";
+  /** Лид или дело, по которым страница находит этап строки, если сама строка его не знает (`inbox`). */
+  stageRef?: string;
+  /** Ничей чат: что стоит в колонке «Сотрудник» вместо имени списка. */
+  ownerless?: string;
   /** Задача рисуется настоящей строкой «Задач» (круг завершения, «Отменить»); иначе null. */
   task: QueueTask | null;
 }>;
@@ -241,7 +252,7 @@ export function todayQueueSummary(queue: TodayQueue): TodayQueueSummary {
 }
 
 const TODAY_PATH = "/main";
-/** «Заявки» (Э3): очередь разбора, по умолчанию «Ждут разбора». */
+/** «Заявки» (Э3): очередь разбора, по умолчанию «Ждут разбора». С 28.12.2026 раздел открыт только администратору. */
 const TODAY_REQUESTS_PATH = "/requests";
 
 /**
@@ -288,7 +299,8 @@ const SOURCE_COPY: Readonly<Record<TodaySource, SourceCopy>> = {
     partial: "Показаны не все заявки — числа скрыты.",
     denied: "Заявки недоступны вашей роли.",
     preview: "При просмотре роли заявки не показываются.",
-    all: { label: "Все заявки", href: TODAY_REQUESTS_PATH },
+    // Раздел «Заявки» есть не у всех: администратору его ссылку подставляет чтение (`today-source.ts`).
+    all: { label: "Без ответственного", href: "/pipeline?assignment=unassigned" },
   },
   chats: {
     error: "Сообщения не загрузились.",
@@ -296,6 +308,13 @@ const SOURCE_COPY: Readonly<Record<TodaySource, SourceCopy>> = {
     denied: "Сообщения недоступны вашей роли.",
     preview: "При просмотре роли переписки не показываются.",
     all: { label: "Нужен ответ", href: "/messages?queue=needs_reply" },
+  },
+  inbox: {
+    error: "Чаты без ответа не загрузились.",
+    partial: "Показаны не все чаты без ответа — числа скрыты.",
+    denied: "Чаты без ответа недоступны вашей роли.",
+    preview: "При просмотре роли чаты без ответа не показываются.",
+    all: { label: "Неотвеченные", href: "/inbox?sort=unanswered" },
   },
 };
 
@@ -501,16 +520,18 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
  * Заявки без ответственного — чтение доски продаж `assignment=unassigned`.
  * Только рабочие этапы. Сколько ждёт — только у новой заявки: дни на этапе
  * «Новый» и есть дни с прихода. У лида дальше по воронке дни этапа — не время
- * без ответственного, поэтому слова срока у него нет. Заявка с сайта и из
- * WhatsApp открывает «Заявки» (Э3, 27.09): вкладку своего источника в
- * «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе;
- * лид не на первой странице — открыт список без панели. Звонок с неизвестного
- * номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка
- * заведомо читается (`callsTab`, T9: этому сотруднику открыт набор): без этого
- * звонок открывается, как раньше, в панели доски. Лид из других источников в
- * «Заявки» не входит и тоже открывается в панели доски.
+ * без ответственного, поэтому слова срока у него нет.
+ *
+ * Куда ведёт строка: в панель лида на «Воронке продаж», где выбирают ответственного. У администратора (`requestsPage`:
+ * раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта, из WhatsApp, Instagram и на урок китайского открывает «Заявки»
+ * (Э3, 27.09): вкладку своего источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на
+ * первой странице — открыт список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка заведомо
+ * читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
  */
-export function todayRequestItems(leads: readonly PipelineLead[], options: Readonly<{ callsTab?: boolean; assign?: boolean }> = {}): readonly TodayItem[] {
+export function todayRequestItems(
+  leads: readonly PipelineLead[],
+  options: Readonly<{ requestsPage?: boolean; callsTab?: boolean; assign?: boolean }> = {},
+): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const lead of leads) {
     if (lead.stageKey === "handed_off" || lead.workflow.currentOwnerMembershipId !== null) continue;
@@ -531,7 +552,7 @@ export function todayRequestItems(leads: readonly PipelineLead[], options: Reado
       due: null,
       since: null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
-      openHref: lead.source === "website" || lead.source === "whatsapp" || (lead.source === "phone_call" && options.callsTab === true)
+      openHref: options.requestsPage === true && isLeadSource(lead.source) && (lead.source !== "phone_call" || options.callsTab === true)
         ? queueHref(TODAY_REQUESTS_PATH, { source: lead.source, open: `lead:${lead.id}` })
         : queueHref("/pipeline", { lead: lead.id }),
       ...(options.assign ? { assignHref: queueHref("/pipeline", { lead: lead.id }) } : {}),
@@ -565,6 +586,40 @@ export function todayChatItems(rows: readonly CaseChatThreadRow[]): readonly Tod
   })));
 }
 
+const CHANNEL_WORDS: Readonly<Record<WaitingChat["channel"], string>> = { whatsapp: "WhatsApp", instagram: "Instagram" };
+
+/**
+ * Чаты, где клиент ждёт ответа (486): все, без ограничения по давности. В названии — имя из «Сообщений», а без него тема чата
+ * (маска). Ничей чат называет это в колонке «Сотрудник», а у нового обращения, которое никто не взял, — и в «Что сделать»;
+ * «Назначить» есть у него у тех, кто назначает.
+ */
+export function todayInboxItems(chats: readonly WaitingChat[], options: Readonly<{ assign?: boolean }> = {}): readonly TodayItem[] {
+  return Object.freeze(chats.map((chat) => {
+    const nobody = chat.ownerMembershipId === null;
+    const unclaimed = nobody && chat.section === "sales" && chat.leadId !== null;
+    const channel = CHANNEL_WORDS[chat.channel];
+    const stageRef = chat.studentCaseId ?? chat.leadId;
+    return Object.freeze({
+      key: `wa:${chat.conversationId}`,
+      source: "inbox" as const,
+      band: "waiting" as const,
+      title: chat.name ?? chat.subject,
+      who: null,
+      reason: channel,
+      note: unclaimed ? `Никто не взял · ответить в ${channel}` : `Ответить в ${channel}`,
+      section: chat.section,
+      ...(stageRef ? { stageRef } : {}),
+      ...(nobody ? { ownerless: chat.section === "sales" ? "Без ответственного" : "Без куратора" } : {}),
+      due: null,
+      since: chat.waitingSince,
+      waitingDays: null,
+      openHref: queueHref("/inbox", { conversation: chat.conversationId }),
+      ...(options.assign && unclaimed ? { assignHref: queueHref("/pipeline", { lead: chat.leadId }) } : {}),
+      task: null,
+    });
+  }));
+}
+
 // --- Очередь -------------------------------------------------------------
 
 function dueSortTime(item: TodayItem): number {
@@ -582,6 +637,12 @@ function waitSortTime(item: TodayItem, today: string): number {
   }
   if (item.waitingDays !== null) return platformTaskDeadlineSortTime(shiftDay(today, -item.waitingDays), null);
   return Number.POSITIVE_INFINITY;
+}
+
+/** Чаты — свежие первыми: их сотни, и написавшего сегодня не должны закрывать молчащие с осени. Без момента — в конце. */
+function inboxSortTime(item: TodayItem, today: string): number {
+  const time = waitSortTime(item, today);
+  return Number.isFinite(time) ? -time : time;
 }
 
 /** Когда строка «Без следующего шага» встала: дольше всех стоящие на этапе — первыми, неизвестное — в конце. */
@@ -604,7 +665,8 @@ const SORT_TIMES = new WeakMap<TodayItem, Readonly<{ today: string; time: number
 function sortTime(item: TodayItem, today: string): number {
   const known = SORT_TIMES.get(item);
   if (known?.today === today) return known.time;
-  const time = item.band === "waiting" ? waitSortTime(item, today)
+  const time = item.source === "inbox" ? inboxSortTime(item, today)
+    : item.band === "waiting" ? waitSortTime(item, today)
     : item.band === "calls" ? callSortTime(item, today)
     : item.band === "no_step" ? stageSortTime(item)
       : dueSortTime(item);
@@ -614,10 +676,12 @@ function sortTime(item: TodayItem, today: string): number {
 
 /**
  * Порядок строк: группы от срочной к ближайшей, внутри группы — по сроку, у ждущих — дольше всех ждущие первыми, у «Без следующего
- * шага» — дольше всех стоящие на этапе, у звонков — самые свежие; без момента — в конце. Затем по источнику и названию.
+ * шага» — дольше всех стоящие на этапе, у звонков — самые свежие; без момента — в конце. Затем по источнику и названию. Чаты стоят
+ * после остальных ждущих и идут от свежих к давним.
  */
 export function compareTodayItems(left: TodayItem, right: TodayItem, today: string): number {
   if (left.band !== right.band) return BAND_RANK[left.band] - BAND_RANK[right.band];
+  if ((left.source === "inbox") !== (right.source === "inbox")) return left.source === "inbox" ? 1 : -1;
   const a = sortTime(left, today);
   const b = sortTime(right, today);
   if (a !== b) return a < b ? -1 : 1;
@@ -755,14 +819,16 @@ export const TODAY_SECTION_TITLES: Readonly<Record<TodaySection, string>> = {
 
 /** Какие источники могут писать в раздел: от них зависят его числа и предупреждения. */
 const SECTION_SOURCES: Readonly<Record<TodaySection, readonly TodaySource[]>> = {
-  sales: ["leads", "requests", "tasks"],
-  admissions: ["students", "handoffs", "chats", "tasks"],
+  sales: ["leads", "requests", "inbox", "tasks"],
+  admissions: ["students", "handoffs", "chats", "inbox", "tasks"],
   work: ["tasks"],
 };
 
-/** Раздел строки без учёта роли смотрящего (задача — по своему виду и названию). */
-export function todaySectionOf(item: Pick<TodayItem, "source" | "task">): TodaySection {
+/** Раздел строки без учёта роли смотрящего (задача — по своему виду и названию, чат — по тому, чей клиент). */
+export function todaySectionOf(item: Pick<TodayItem, "source" | "task" | "section">): TodaySection {
   switch (item.source) {
+    case "inbox":
+      return item.section ?? "sales";
     case "leads":
     case "requests":
       return "sales";
@@ -779,14 +845,16 @@ export type TodayRoleSections = Readonly<{ sales: boolean; admissions: boolean }
 
 /**
  * Задача-перезвон телефонии — работа продаж. Куратору без продаж («только поступление») она «Сегодня» не нужна:
- * она остаётся в «Задачах», а не засоряет его день.
+ * она остаётся в «Задачах», а не засоряет его день. Чат без ответа — только тому, чей это отдел: переписки продаж
+ * читают и кураторы, но отвечать в них не их работа.
  */
-export function todayShowsItem(item: Pick<TodayItem, "source" | "task">, role: TodayRoleSections): boolean {
+export function todayShowsItem(item: Pick<TodayItem, "source" | "task" | "section">, role: TodayRoleSections): boolean {
+  if (item.source === "inbox") return todaySectionOf(item) === "sales" ? role.sales : role.admissions;
   return !(role.admissions && !role.sales && todaySectionOf(item) === "sales" && item.source === "tasks");
 }
 
 /** Раздел с учётом роли: у человека одного отдела рабочие задачи стоят в его разделе, без третьего заголовка. */
-function placeItem(item: Pick<TodayItem, "source" | "task">, role: TodayRoleSections): TodaySection {
+function placeItem(item: Pick<TodayItem, "source" | "task" | "section">, role: TodayRoleSections): TodaySection {
   const section = todaySectionOf(item);
   if (section !== "work") return section;
   return role.sales && !role.admissions ? "sales" : role.admissions && !role.sales ? "admissions" : "work";

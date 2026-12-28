@@ -251,7 +251,8 @@ export default async function ProfilePart({
   const actor = await requireV3PageActor("/profile");
   const params = await searchParams;
   const directoryParams = parseV3ProfileCaseDirectoryParams(params);
-  const requestsReturnTo = parseRequestsReturnTo(singleSearchParam(params.returnTo));
+  // «Заявки» открывает только администратор (28.12.2026): присланная им ссылка на карточку не вернёт другого сотрудника в «Нет доступа».
+  const requestsReturnTo = staffCanAccessRoute(actor, "/requests") ? parseRequestsReturnTo(singleSearchParam(params.returnTo)) : null;
   // «К списку студентов» возвращает тот же вид очереди, фильтры, страницу и строку.
   const studentsReturnTo = requestsReturnTo ? null : parseStudentsReturnTo(singleSearchParam(params.returnTo));
   // Карточка лида из панели доски возвращает на доску в то же состояние.

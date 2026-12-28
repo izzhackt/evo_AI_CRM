@@ -15,6 +15,7 @@ const SOURCE_ICON: Readonly<Record<Exclude<TodaySource, "tasks">, IconName>> = {
   leads: "funnel",
   requests: "file-check",
   chats: "message-square",
+  inbox: "message-circle",
 };
 
 /** Часть второй строки (разделитель в её отступе, перенос целиком): общая с «Заявками», `queue/meta-piece.ts`. */

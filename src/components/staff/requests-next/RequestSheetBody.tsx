@@ -37,7 +37,7 @@ export function requestSheetContent(row: RequestRow, props: ViewProps, listHref:
     { label: "Звонок", value: callLine },
     { label: "Телефон", value: row.phone },
     { label: "Почта", value: row.email },
-    { label: "Контакт", value: row.phone || row.email ? null : <span className="text-fg-2">не указан</span> },
+    { label: "Контакт", value: row.phone || row.email ? null : row.source === "instagram" ? "чат Instagram" : <span className="text-fg-2">не указан</span> },
     { label: "Ответственный", value: owner },
   ] : row.kind === "application" ? [
     { label: "Почта", value: row.email },

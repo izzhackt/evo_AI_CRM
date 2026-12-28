@@ -9130,8 +9130,112 @@ SQL
       exit 1
     fi
   fi
+  # «Сегодня» → «Ждут»: все чаты без ответа (28.12.2026). Matched by name, not number. A second apply refuses
+  # (a486_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_today_waiting_chats.sql ]]; then
+    t486_again_log="$(mktemp -t evo-t486-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t486_again_log" 2>&1; then
+      echo "migration 486 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a486_already_applied" "$t486_again_log"; then
+      echo "a second apply of migration 486 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t486_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t486_again_log"
+    waiting_chats_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_today_waiting_chats.sql </dev/null)"
+    printf '%s\n' "$waiting_chats_log"
+    if ! grep -q 'A486_TODAY_WAITING_CHATS_SUITE_PASSED' <<<"$waiting_chats_log"; then
+      echo "platform_today_waiting_chats.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Взять себе» из «Неразобранного» leaves a receipt (28.12.2026). Matched by name, not number. A second apply refuses
+  # (unsorted_take_receipt_already_applied), then the suite, insisting on its marker: after a take the sales board and
+  # «Заявки» still read, and the migration repairs a lead taken by the command of 470.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted_take_receipt.sql ]]; then
+    unsorted_take_again_log="$(mktemp -t evo-unsorted-take-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$unsorted_take_again_log" 2>&1; then
+      echo "the unsorted take receipt migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "unsorted_take_receipt_already_applied" "$unsorted_take_again_log"; then
+      echo "a second apply of the unsorted take receipt migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$unsorted_take_again_log" >&2
+      exit 1
+    fi
+    rm -f "$unsorted_take_again_log"
+    unsorted_take_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v "migration_file=/workspace/$migration" \
+      -f /workspace/supabase/tests/platform_sales_unsorted_take_receipt.sql </dev/null)"
+    printf '%s\n' "$unsorted_take_log"
+    if ! grep -q 'UNSORTED_TAKE_RECEIPT_SUITE_PASSED' <<<"$unsorted_take_log"; then
+      echo "platform_sales_unsorted_take_receipt.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # A website request opens a lead nobody owns (28.12.2026). Matched by name, not number. A second apply refuses
+  # (website_lead_unassigned_anchor_drift), then the suite, insisting on its marker: the request waits in «Заявки», a repeat
+  # joins the lead and keeps its owner, the gate of the configured membership and the caller are as before.
+  if [[ "$(basename "$migration")" == *_platform_website_lead_unassigned.sql ]]; then
+    website_unassigned_again_log="$(mktemp -t evo-website-unassigned-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$website_unassigned_again_log" 2>&1; then
+      echo "the unassigned website lead migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "website_lead_unassigned_anchor_drift" "$website_unassigned_again_log"; then
+      echo "a second apply of the unassigned website lead migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$website_unassigned_again_log" >&2
+      exit 1
+    fi
+    rm -f "$website_unassigned_again_log"
+    website_unassigned_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_website_lead_unassigned.sql </dev/null)"
+    printf '%s\n' "$website_unassigned_log"
+    if ! grep -q 'WEBSITE_LEAD_UNASSIGNED_SUITE_PASSED' <<<"$website_unassigned_log"; then
+      echo "platform_website_lead_unassigned.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Заявки»: лиды из Instagram, очередь читает только администратор (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_v5_exists), then the suite, insisting on its marker: the new tab, paging, «Взять себе», everybody
+  # but the Admin refused, v4 unchanged for the previous release.
+  if [[ "$(basename "$migration")" == *_platform_requests_queue_instagram.sql ]]; then
+    requests_instagram_again_log="$(mktemp -t evo-requests-instagram-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_instagram_again_log" 2>&1; then
+      echo "the Instagram requests migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_v5_exists" "$requests_instagram_again_log"; then
+      echo "a second apply of the Instagram requests migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_instagram_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_instagram_again_log"
+    requests_instagram_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_requests_queue_instagram.sql </dev/null)"
+    printf '%s\n' "$requests_instagram_log"
+    if ! grep -q 'REQUESTS_QUEUE_INSTAGRAM_SUITE_PASSED' <<<"$requests_instagram_log"; then
+      echo "platform_requests_queue_instagram.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Мозг агента» (27.12.2026): администратор решает, что знает каждый ИИ-агент. Matched by name, not number. Right after the
-  # migration: a second apply refuses (a486_already_applied), then the suite, insisting on its marker.
+  # migration: a second apply refuses (a490_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_brain.sql ]]; then
     agent_brain_again_log="$(mktemp -t evo-agent-brain-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -9140,7 +9244,7 @@ SQL
       echo "the agent-brain migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a486_already_applied" "$agent_brain_again_log"; then
+    if ! grep -Fq "a490_already_applied" "$agent_brain_again_log"; then
       echo "a second apply of the agent-brain migration failed for the wrong reason" >&2
       sed -n '1,60p' "$agent_brain_again_log" >&2
       exit 1
@@ -9150,7 +9254,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_brain.sql </dev/null)"
     printf '%s\n' "$agent_brain_log"
-    if ! grep -q 'A486_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
+    if ! grep -q 'A490_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
       echo "platform_ai_agent_brain.sql did not reach its PASSED marker" >&2
       exit 1
     fi

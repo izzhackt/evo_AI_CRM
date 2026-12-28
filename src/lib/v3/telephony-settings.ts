@@ -617,7 +617,7 @@ export const TELEPHONY_FLAG_COPY: Readonly<Record<TelephonyFlagKey, Readonly<{ t
   },
   unknownLeadEnabled: {
     title: "Лиды «Звонок» по неизвестным номерам",
-    hint: "Звонок с неизвестного номера создаёт лид в «Заявках».",
+    hint: "Звонок с неизвестного номера создаёт лид без ответственного.",
     opens: "Система начнёт создавать лиды.",
   },
   backfillEnabled: {

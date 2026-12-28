@@ -27,6 +27,16 @@ export function knowledgeDay(value: string, now: Date): string | null {
   return date ? formatQueueDay(dayInOrganizationTimezone(date), dayInOrganizationTimezone(now)) : null;
 }
 
+/** «сегодня, 14:05», «вчера», иначе «20.09» (другой год — «20.09.25») по Бишкеку. */
+export function knowledgeWhen(value: string, now: Date): string | null {
+  const date = moment(value);
+  if (!date) return null;
+  const day = dayInOrganizationTimezone(date);
+  if (day === dayInOrganizationTimezone(now)) return `сегодня, ${TIME.format(date)}`;
+  // Летнего времени в Бишкеке нет: сутки назад — всегда вчерашний день.
+  return day === dayInOrganizationTimezone(new Date(now.getTime() - 86_400_000)) ? "вчера" : knowledgeDay(value, now);
+}
+
 /** «20.09 14:05» по Бишкеку (год — только не текущий). */
 export function knowledgeMoment(value: string, now: Date): string | null {
   const date = moment(value);

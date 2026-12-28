@@ -8,7 +8,7 @@ import { buildKnowledgeExport, cleanupKnowledgeExports, knowledgeExportAction, k
 import { resolvePlatformActor } from "@/lib/platform-auth";
 import { isStaffOrigin } from "./same-origin";
 import { KNOWLEDGE_PART_SIZE, KNOWLEDGE_UUID, type KnowledgeCommand, type KnowledgeQuery } from "@/lib/knowledge-library-contract";
-import { KnowledgeError, knowledgeQuery, readKnowledgeBlob, readKnowledgeHistory, readKnowledgeItem, readKnowledgePage, requireKnowledgeAdmin, runKnowledgeCommand } from "@/lib/v3/knowledge-library-source";
+import { KnowledgeError, knowledgeQuery, readKnowledgeBlob, readKnowledgeHistory, readKnowledgeHome, readKnowledgeItem, readKnowledgePage, requireKnowledgeAdmin, runKnowledgeCommand } from "@/lib/v3/knowledge-library-source";
 import { completeKnowledgeBlob, knowledgeBlobStream, uploadKnowledgePart } from "./storage";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
@@ -98,6 +98,7 @@ export async function knowledgeHttp(request: Request, segments: string[]): Promi
       }
     }
     if (request.method === "GET" && route === "search-canonical" && segments.length === 1) return json(await searchKnowledgeCanonical(actor, url));
+    if (request.method === "GET" && route === "home" && segments.length === 1) return json(await readKnowledgeHome(actor));
     if (request.method === "GET" && route === "list" && segments.length === 1) {
       const query = Object.fromEntries(url.searchParams) as KnowledgeQuery;
       if (url.searchParams.has("limit")) query.limit = Number(url.searchParams.get("limit"));

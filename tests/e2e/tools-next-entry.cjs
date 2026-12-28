@@ -74,6 +74,18 @@ function respond(path, params) {
     return kpage(all.filter((item) => item.area === area && item.parent_id === (parent || null)).sort((a, b) => (a.kind === "folder" ? 0 : 1) - (b.kind === "folder" ? 0 : 1) || byTitle(a, b)), params);
   }
   if (route === "item" && !option) { const item = all.find((candidate) => candidate.id === itemId); return item ? { ...item, body: item.body ?? "" } : null; }
+  if (route === "home") {
+    const inside = (id) => all.filter((item) => item.parent_id === id).reduce((sum, item) => sum + (item.kind === "folder" ? inside(item.id) : 1), 0);
+    const own = K.items.filter((item) => item.kind !== "folder");
+    return {
+      areas: Object.fromEntries(["internal", "clients", "raw", "secrets"].map((area) => {
+        const here = own.filter((item) => item.area === area);
+        return [area, { materials: here.length, inbox: here.filter((item) => !item.parent_id).length, review: here.filter((item) => item.review_question).length }];
+      })),
+      folders: Object.fromEntries(K.folders.map((folder) => [folder.id, inside(folder.id)]).filter(([, count]) => count)),
+      recent: own.filter((item) => item.area !== "secrets").sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6),
+    };
+  }
   if (route === "exports") return [];
   if (route === "clients" && !itemId) return { items: [], hasMore: false, nextCursor: null };
   if (route === "search-canonical") return { items: [], hasMore: false, nextCursor: null };
@@ -85,7 +97,7 @@ window.fetch = async (input, init) => {
   if (!url.pathname.startsWith("/api/v3/knowledge/")) return realFetch(input, init);
   const path = url.pathname.slice("/api/v3/knowledge/".length);
   window.__harness.requests.push(path + url.search);
-  if (fx.hang && path.startsWith("list") && url.searchParams.get("mode") !== "folders") return new Promise(() => {});
+  if (fx.hang && (path === "home" || (path.startsWith("list") && url.searchParams.get("mode") !== "folders"))) return new Promise(() => {});
   if (path === "command" && init && init.method === "POST") {
     const body = JSON.parse(init.body);
     window.__harness.calls.push(["knowledge-command", body.command]);

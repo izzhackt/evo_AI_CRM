@@ -79,7 +79,7 @@ export const brainFolderOf = (folder: string): string => folder.split(/[.:]/u)[0
 
 function rowOf(entry: AiBrainEntry, successor: AiDocument | null, readers: readonly AiBrainReader[], agentKey: AiAgentKey): BrainRow {
   const base = {
-    id: `${entry.kind}:${entry.id}`, tone: entry.kind === "fact" ? "facts" as const : "knowledge" as const, tag: null, note: null, about: null, folder: null, href: null, seen: entry.visible, document: entry.document, hiddenFor: entry.hiddenFor, successor,
+    id: `${entry.kind}:${entry.id}`, tone: entry.kind === "fact" ? "orange" as const : "green" as const, tag: null, note: null, about: null, folder: null, href: null, seen: entry.visible, document: entry.document, hiddenFor: entry.hiddenFor, successor,
     toggle: entry.kind === "institution" ? null : { kind: entry.kind as AiBrainKind, ref: entry.ref, visible: entry.visible, locked: entry.locked },
   };
   if (entry.document) {

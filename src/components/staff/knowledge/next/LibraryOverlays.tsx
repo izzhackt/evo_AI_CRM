@@ -1,6 +1,7 @@
 "use client";
 
 import { DetailSheet } from "@/components/kit";
+import type { KnowledgeItem } from "@/lib/knowledge-library-contract";
 
 import { KnowledgeAssignCase } from "../KnowledgeAssignCase";
 import { KnowledgeExport } from "../KnowledgeExport";
@@ -10,48 +11,39 @@ import { LibraryDialogs } from "./LibraryDialogs";
 import type { KnowledgeActions } from "./useKnowledgeActions";
 import type { KnowledgeData } from "./useKnowledgeData";
 
-export type ExportState = "scope" | "all" | "selected" | null;
-
 /**
  * Окна «Базы знаний», которые живут в корне: перенос локальной базы смонтирован всё время (закрытое окно не останавливает идущий
- * перенос), три выгрузки (раздел или папка, вся база, выбранное), «Привязать к делу», «Папки» узкого экрана и окно названия или
- * переноса. Окна выгрузки, переноса и привязки — прежние (`KnowledgeExport`, `KnowledgeImport`, `KnowledgeAssignCase`).
+ * перенос), три выгрузки (раздел или папка, вся база, выбранное), «Привязать к делу», дерево всех папок и окно названия или переноса.
+ * Какое открыто и куда вернуть фокус — `useLibraryWindows`.
  */
-export function LibraryOverlays({ data, actions, fileRef, directoryRef, exportOpen, setExportOpen, exportIds, importOpen, setImportOpen, setImportRunning, assignCase, setAssignCase, treeOpen, setTreeOpen }: Readonly<{
+export function LibraryOverlays({ data, actions, folderById, fileRef, directoryRef, onImportRunning }: Readonly<{
   data: KnowledgeData;
   actions: KnowledgeActions;
+  folderById: ReadonlyMap<string, KnowledgeItem>;
   fileRef: React.RefObject<HTMLInputElement | null>;
   directoryRef: React.RefObject<HTMLInputElement | null>;
-  exportOpen: ExportState;
-  setExportOpen: (value: ExportState) => void;
-  exportIds: string[];
-  importOpen: boolean;
-  setImportOpen: (value: boolean) => void;
-  setImportRunning: (value: boolean) => void;
-  assignCase: boolean;
-  setAssignCase: (value: boolean) => void;
-  treeOpen: boolean;
-  setTreeOpen: (value: boolean) => void;
+  onImportRunning: (running: boolean) => void;
 }>) {
   const { area, parentId, folders, folderRevision, refresh, reload } = data;
-  // Окно, открытое из «⋯», закрылось: фокус — обратно на «⋯» (пункт меню уже скрыт).
-  const returnFocus = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="knowledge-more-menu"]')?.focus());
-  const close = (which: ExportState) => (open: boolean) => { if (!open && exportOpen === which) { setExportOpen(null); returnFocus(); } };
+  const { windows } = actions;
+  const { current, subject } = windows;
+  // Окна на `<dialog>` фокус сами не возвращают: ждём кадр, пока верхний слой уйдёт.
+  const close = () => { windows.close(); requestAnimationFrame(windows.returnFocus); };
+  const closed = (open: boolean) => { if (!open) close(); };
   return (
     <>
-      <input ref={fileRef} type="file" multiple hidden onChange={(event) => { void actions.upload(event.target.files); event.target.value = ""; }} />
-      <input ref={directoryRef} type="file" multiple hidden {...{ webkitdirectory: "" }} onChange={(event) => { void actions.upload(event.target.files); event.target.value = ""; }} />
-      <KnowledgeImport open={importOpen} onClose={() => { setImportOpen(false); returnFocus(); }} onChanged={reload} onRunningChange={setImportRunning} />
-      <KnowledgeExport open={exportOpen === "scope"} onOpenChange={close("scope")} ids={parentId ? [parentId] : undefined} area={area} label={parentId ? "Выгрузить папку" : "Выгрузить раздел"} />
-      <KnowledgeExport open={exportOpen === "all"} onOpenChange={close("all")} label="Выгрузить всю базу" />
-      <KnowledgeExport open={exportOpen === "selected"} onOpenChange={close("selected")} ids={exportIds} label="Выгрузить выбранное" />
-      {assignCase && folderRevision === refresh ? <KnowledgeAssignCase items={[...actions.chosen]} folders={folders} onClose={() => setAssignCase(false)} onSaved={reload} /> : null}
-      <DetailSheet title="Папки" open={treeOpen} onOpenChange={setTreeOpen}>
-        <KnowledgeTree folders={data.folderRevision === null ? null : folders} folderError={data.folderError} onRetryFolders={data.retryFolders} area={area} parentId={parentId} view={data.view}
-          section={null} href={data.href} sections={false} onNavigate={() => setTreeOpen(false)} />
+      <input ref={fileRef} type="file" multiple hidden onChange={(event) => { actions.upload(event.target.files); event.target.value = ""; }} />
+      <input ref={directoryRef} type="file" multiple hidden {...{ webkitdirectory: "" }} onChange={(event) => { actions.upload(event.target.files); event.target.value = ""; }} />
+      <KnowledgeImport open={current === "import"} onClose={close} onChanged={reload} onRunningChange={onImportRunning} />
+      <KnowledgeExport open={current === "export-place"} onOpenChange={closed} ids={parentId ? [parentId] : undefined} area={area} label={parentId ? "Выгрузить папку" : area === "internal" ? "Выгрузить внутреннюю базу" : "Выгрузить раздел"} />
+      <KnowledgeExport open={current === "export-all"} onOpenChange={closed} label="Выгрузить всю базу" />
+      <KnowledgeExport open={current === "export"} onOpenChange={closed} ids={subject.map((item) => item.id)} label="Выгрузить выбранное" />
+      {current === "assign" && folderRevision === refresh ? <KnowledgeAssignCase items={[...subject]} folders={folders} onClose={close} onSaved={reload} /> : null}
+      <DetailSheet title="Все папки" open={current === "tree"} onOpenChange={(open) => { if (!open) windows.close(); }} onCloseAutoFocus={(event) => { event.preventDefault(); windows.returnFocus(); }}>
+        <KnowledgeTree folders={folderRevision === null ? null : folders} folderError={data.folderError} onRetryFolders={data.retryFolders} area={area} parentId={parentId} view={data.view}
+          section={null} href={data.href} sections={false} onNavigate={() => { data.setSearch(""); windows.close(); }} />
       </DetailSheet>
-      <LibraryDialogs dialog={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitDialog} busy={actions.busy} error={data.error}
-        name={actions.name} onName={actions.setName} targetFolder={actions.targetFolder} onTarget={actions.setTargetFolder} area={area} folders={folders} selected={data.selected} />
+      <LibraryDialogs data={data} actions={actions} folderById={folderById} />
     </>
   );
 }

@@ -22,7 +22,7 @@ import type { BrainRow } from "./brain-rows";
 /** Что за запись: папка, страница или тип файла. У фактов и университетов все строки одного вида — знака у них нет. */
 function RowSign({ row }: Readonly<{ row: BrainRow }>) {
   if (row.icon === "fact" || row.icon === "university") return null;
-  if (row.icon === "folder") return <span className="grid w-11 shrink-0 place-items-center"><FolderPicture tone={row.seen ? row.tone : "closed"} size="sm" /></span>;
+  if (row.icon === "folder") return <span className="grid w-11 shrink-0 place-items-center"><FolderPicture tone={row.seen ? row.tone : "grey"} size="sm" /></span>;
   return <span aria-hidden={row.tag ? undefined : "true"} className="grid h-6 w-11 shrink-0 place-items-center rounded-nav bg-bg t-meta text-fg-2">{row.tag ?? <FileTextIcon className="size-4" />}</span>;
 }
 

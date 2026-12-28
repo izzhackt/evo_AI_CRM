@@ -11,10 +11,10 @@ import { BrainSwitch } from "./BrainSwitch";
 import type { BrainFolder } from "./brain-rows";
 
 const LOOK: Readonly<Record<BrainFolder["ref"], Readonly<{ tone: FolderTone; sign: LucideIcon }>>> = {
-  files: { tone: "files", sign: FileTextIcon },
-  knowledge: { tone: "knowledge", sign: BookOpenIcon },
-  facts: { tone: "facts", sign: LightbulbIcon },
-  catalog: { tone: "universities", sign: GraduationCapIcon },
+  files: { tone: "blue", sign: FileTextIcon },
+  knowledge: { tone: "green", sign: BookOpenIcon },
+  facts: { tone: "orange", sign: LightbulbIcon },
+  catalog: { tone: "violet", sign: GraduationCapIcon },
 };
 const COLUMNS: Readonly<Record<number, string>> = { 3: "@3xl:grid-cols-3", 4: "@3xl:grid-cols-4" };
 
@@ -40,7 +40,7 @@ export function BrainFolders({ agentKey, folders, current, hrefOf }: Readonly<{
                 data-folder={ref}
                 className="v3-choice grid h-full min-w-0 gap-2 rounded-card border border-border p-3 hover:bg-surface-2"
               >
-                <FolderPicture tone={seen ? tone : "closed"} sign={seen ? sign : LockIcon} open={ref === current} />
+                <FolderPicture tone={seen ? tone : "grey"} sign={seen ? sign : LockIcon} open={ref === current} />
                 <span className="min-w-0">
                   <span className={cn("block truncate t-item", seen ? "text-fg" : "text-fg-3")}>{title}</span>
                   <span className="block truncate t-meta font-normal text-fg-2">{note}</span>

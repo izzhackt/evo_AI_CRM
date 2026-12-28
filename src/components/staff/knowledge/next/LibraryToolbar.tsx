@@ -1,63 +1,73 @@
 "use client";
 
-import { ChevronDownIcon, DownloadIcon, FileTextIcon, FolderIcon, FolderOpenIcon, LockIcon, RefreshCwIcon, SearchIcon, UploadIcon, EllipsisIcon } from "lucide-react";
+import { useRef } from "react";
+import { DownloadIcon, EllipsisIcon, FileTextIcon, FolderInputIcon, FolderPlusIcon, ListTreeIcon, LockIcon, PlusIcon, RefreshCwIcon, SearchIcon, UploadIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import type { KnowledgeArea } from "@/lib/knowledge-library-contract";
 
-import type { KnowledgeView } from "../KnowledgeTree";
+import type { KnowledgeActions } from "./useKnowledgeActions";
+import type { KnowledgeData } from "./useKnowledgeData";
+
+/** Поиск по всей базе: ищет сервер по названиям, описаниям и тексту страниц. */
+export function LibrarySearch({ value, onChange }: Readonly<{ value: string; onChange: (value: string) => void }>) {
+  return (
+    <div className="relative w-full min-w-0 @[58rem]:w-[18.75rem] @[58rem]:shrink">
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+      <Input type="search" maxLength={240} aria-label="Поиск по базе знаний" placeholder="Найти материал" value={value} onChange={(event) => onChange(event.target.value)} className="pl-9" />
+    </div>
+  );
+}
 
 /**
- * Строка инструментов «Базы знаний»: поиск по базе (ищет сервер), «Папки» на узком экране, «Создать» — единственная красная кнопка
- * (в корзине, архиве и «На уточнении» её нет: она создавала бы запись в корне раздела, мимо открытого) и «⋯» с выгрузкой и переносом.
+ * «Создать» — единственная красная кнопка: страница, папка, файлы и целая папка в открытое место. В корзине, архиве и других состояниях её
+ * нет: создавать там негде. В «⋯» — дерево всех папок, выгрузка и перенос локальной базы.
  */
-export function LibraryToolbar({ search, onSearch, area, view, hasParent, busy, importRunning, onFolders, onCreate, onPickFiles, onPickFolder, onExport, onImport }: Readonly<{
-  search: string;
-  onSearch: (value: string) => void;
-  area: KnowledgeArea;
-  view: KnowledgeView;
-  hasParent: boolean;
-  busy: boolean;
+export function LibraryActions({ data, actions, importRunning, onSecret, onPickFiles, onPickFolder }: Readonly<{
+  data: KnowledgeData;
+  actions: KnowledgeActions;
   importRunning: boolean;
-  onFolders: () => void;
-  onCreate: (kind: "folder" | "page" | "secret") => void;
+  onSecret: () => void;
   onPickFiles: () => void;
   onPickFolder: () => void;
-  onExport: (scope: "scope" | "all") => void;
-  onImport: () => void;
 }>) {
-  const secrets = area === "secrets";
+  const createButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const { busy, windows } = actions;
+  const secrets = data.area === "secrets";
+  const place = data.parentId ? "Выгрузить папку" : data.area === "internal" ? "Выгрузить внутреннюю базу" : "Выгрузить раздел";
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="knowledge-toolbar">
-      <div className="relative min-w-0 flex-1 basis-full @md/kbl:basis-56">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-        <Input type="search" maxLength={240} aria-label="Поиск по базе знаний" placeholder="Найти материал" value={search} onChange={(event) => onSearch(event.target.value)} className="pl-9" />
-      </div>
-      <Button variant="outline" aria-haspopup="dialog" onClick={onFolders} data-testid="knowledge-tree-open" className="@3xl/kb:hidden"><FolderOpenIcon aria-hidden="true" />Папки</Button>
-      {view === "list" ? (
+    <>
+      {data.view === "list" && !data.caseId ? (
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild><Button data-testid="knowledge-create-menu">Создать<ChevronDownIcon aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button ref={createButton} data-testid="knowledge-create-menu"><PlusIcon aria-hidden="true" />Создать</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
-            <DropdownMenuItem onSelect={() => onCreate("folder")}><FolderIcon aria-hidden="true" />Папку</DropdownMenuItem>
             {secrets
-              ? <DropdownMenuItem onSelect={() => onCreate("secret")}><LockIcon aria-hidden="true" />Доступ</DropdownMenuItem>
-              : <DropdownMenuItem onSelect={() => onCreate("page")}><FileTextIcon aria-hidden="true" />Страницу</DropdownMenuItem>}
-            {secrets ? null : <DropdownMenuItem disabled={busy} onSelect={onPickFiles}><UploadIcon aria-hidden="true" />Загрузить файлы</DropdownMenuItem>}
+              ? <DropdownMenuItem onSelect={onSecret}><LockIcon aria-hidden="true" />Доступ</DropdownMenuItem>
+              : <DropdownMenuItem onSelect={() => actions.create("page", createButton.current)}><FileTextIcon aria-hidden="true" />Страницу</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => actions.create("folder", createButton.current)}><FolderPlusIcon aria-hidden="true" />Папку</DropdownMenuItem>
+            {secrets ? null : (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={busy} onSelect={onPickFiles}><UploadIcon aria-hidden="true" />Загрузить файлы</DropdownMenuItem>
+                <DropdownMenuItem disabled={busy} onSelect={onPickFolder}><FolderInputIcon aria-hidden="true" />Загрузить папку</DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Ещё действия с базой знаний" data-testid="knowledge-more-menu"><EllipsisIcon aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button ref={moreButton} variant="outline" size="icon" aria-label="Ещё действия с базой знаний" data-testid="knowledge-more-menu"><EllipsisIcon aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-64">
-          {secrets || view !== "list" ? null : <DropdownMenuItem disabled={busy} onSelect={onPickFolder}><UploadIcon aria-hidden="true" />Загрузить папку</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={() => onExport("scope")}><DownloadIcon aria-hidden="true" />{hasParent ? "Выгрузить папку" : "Выгрузить раздел"}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onExport("all")}><DownloadIcon aria-hidden="true" />Выгрузить всю базу</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => windows.open("tree", moreButton.current)}><ListTreeIcon aria-hidden="true" />Все папки списком</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onImport}><RefreshCwIcon aria-hidden="true" />Перенос локальной базы{importRunning ? " · идёт" : ""}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => windows.open("export-place", moreButton.current)}><DownloadIcon aria-hidden="true" />{place}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => windows.open("export-all", moreButton.current)}><DownloadIcon aria-hidden="true" />Выгрузить всю базу</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => windows.open("import", moreButton.current)}><RefreshCwIcon aria-hidden="true" />Перенос локальной базы{importRunning ? " · идёт" : ""}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </>
   );
 }

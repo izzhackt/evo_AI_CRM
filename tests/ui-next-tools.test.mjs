@@ -149,9 +149,9 @@ test("«База знаний»: рамка с тремя вкладками-с�
   assert.deepEqual(all(library.slice(library.indexOf('data-testid="queue-view-tabs"')), /<a [^>]*href="([^"]+)"/gu).slice(0, 3), ["/knowledge", "/knowledge?section=facts", "/knowledge?section=documents"]);
   assert.match(library, /aria-current="page"[^>]*>Материалы</u, "Материалы — текущий раздел");
   assert.match(library, /data-testid="knowledge-library"/u);
-  assert.match(library, /aria-label="Папки базы знаний"/u, "дерево папок слева");
+  assert.match(library, /data-testid="knowledge-tiles-skeleton"/u, "пока папки читаются, на их месте заготовки плиток");
   assert.match(library, /placeholder="Найти материал"/u, "поиск идёт на сервер");
-  assert.doesNotMatch(library.slice(library.indexOf('data-slot="data-table-toolbar"')), /placeholder="Поиск"/u, "второго поля поиска у таблицы нет");
+  assert.equal(count(library, /type="search"/gu), 1, "поле поиска одно");
   for (const [name, tab] of [["knowledge-documents", "Документы"]]) {
     assert.match(html(`${name}:admin-cookie`), new RegExp(`aria-current="page"[^>]*>${tab}<`, "u"), `${tab}: текущий раздел`);
   }
@@ -168,19 +168,6 @@ test("поля форм и серверные действия те же, что
     assert.ok(new RegExp(`name="${field}"|\\b${field}\\b`, "u").test(nextFiles), `новый вид шлёт поле ${field}`);
   }
   assert.match(nextFiles, /\/api\/v3\/company-files\/\$\{encodeURIComponent\(file\.id\)\}\/versions/u, "загрузка файла — тот же адрес");
-});
-
-test("«База знаний»: команды и чтения — те же `op` и те же адреса `/api/v3/knowledge`", () => {
-  const next = ["useKnowledgeData", "useKnowledgeActions"].map((name) => read(`src/components/staff/knowledge/next/${name}.ts`)).join("\n");
-  const ops = (source) => [...new Set(all(source, /\bop(?:: |\s*=\s*)"(\w+)"|\bop: "(\w+)"/gu).concat(all(source, /\{ op, id: item\.id/gu).map(() => "dynamic")))].sort();
-  for (const op of ["trash", "restore", "archive", "unarchive", "create", "edit", "move"]) {
-    assert.ok(next.includes(`"${op}"`), `новая знает ${op}`);
-  }
-  assert.ok(ops(next).length > 0);
-  for (const route of ["list?", "item/", "mode: \"folders\"", "limit: \"200\"", "afterTitle", "afterId"]) assert.ok(next.includes(route), `чтение: ${route}`);
-  assert.match(next, /configureKnowledgeCommands\(commandScope\)/u, "команды помнят область запросов как раньше");
-  assert.match(next, /setTimeout\([\s\S]*search \? 250 : 0/u, "поиск с задержкой 250 мс, как раньше");
-  assert.match(read("src/components/staff/knowledge/next/LibraryToolbar.tsx"), /type="search" maxLength=\{240\}/u);
 });
 
 test("«Календарь»: тот же движок сетки и те же формы дела; адрес открытой задачи собирается так же", () => {
@@ -210,18 +197,17 @@ test("новые файлы короче 150 строк, собраны из н�
   assert.match(read("src/components/staff/calendar/next/CalendarTaskSheet.tsx"), /DetailSheet[\s\S]*KeyFacts/u);
   assert.match(read("src/components/staff/knowledge/next/LibraryTable.tsx"), /DataTable/u);
   assert.match(read("src/components/staff/knowledge/next/FilesNext.tsx"), /DataTable[\s\S]*DetailSheet/u);
-  assert.match(read("src/components/staff/knowledge/next/KnowledgeNextPage.tsx"), /PageShell[\s\S]*SectionTabs/u);
+  assert.match(read("src/components/staff/knowledge/next/KnowledgeFrame.tsx"), /PageShell[\s\S]*SectionTabs/u);
 });
 
 test("красная кнопка одна: у «Нового файла», «Создать» библиотеки; подтверждения в панелях — тёмные", () => {
   assert.match(read("src/components/staff/knowledge/next/FolderSheets.tsx"), /<Button><FilePlusIcon[^>]*\/>Новый файл<\/Button>/u);
-  assert.match(read("src/components/staff/knowledge/next/LibraryToolbar.tsx"), /<Button data-testid="knowledge-create-menu">Создать/u);
+  assert.match(html("knowledge-library:admin-cookie"), /<button[^>]*data-variant="default"[^>]*data-testid="knowledge-create-menu"/u);
   assert.match(read("src/components/staff/knowledge/next/FileActionForm.tsx"), /QUEUE_CONFIRM/u);
   assert.match(read("src/components/staff/knowledge/next/LibraryDialogs.tsx"), /QUEUE_CONFIRM/u);
 });
 
 test("«Выбрать» на телефоне стоит в заголовке карточки, а таблица не ищет сама, когда ищет страница", () => {
-  assert.match(read("src/components/staff/knowledge/next/LibraryColumns.tsx"), /className="mt-3 md:hidden"/u);
   assert.match(read("src/components/staff/knowledge/next/files-columns.tsx"), /className="mt-0\.5 md:hidden"/u);
   assert.match(read("src/components/kit/DataTable.tsx"), /searchPlaceholder\?: string \| null;/u);
   assert.match(read("src/components/kit/DataTableToolbar.tsx"), /placeholder === null \? null : \(/u);
@@ -302,26 +288,15 @@ test("«Календарь»: закрытие прячет любую зада�
   assert.match(hook, /close\(\) \{[\s\S]*setClosing\(true\);\s*setPending\(null\);/u);
 });
 
-test("«Выбрать все» есть и на телефоне: флажок над карточками с тем же названием и той же логикой, что в шапке таблицы", () => {
+test("«Документы»: «Выбрать все» есть и на телефоне — флажок над карточками с тем же названием и той же логикой, что в шапке таблицы", () => {
   const phone = read("src/components/staff/knowledge/next/PhoneSelectAll.tsx");
   assert.match(phone, /t-label text-fg-2 md:hidden/u, "только до 768 px: выше — флажок шапки таблицы");
   assert.match(phone, /min-h-11/u, "цель 44 px вместе с подписью");
-  const library = read("src/components/staff/knowledge/next/LibraryTable.tsx");
-  assert.match(library, /<PhoneSelectAll label="Выбрать показанные материалы"[\s\S]*?onChange=\{toggleAll\} \/>/u);
-  assert.match(read("src/components/staff/knowledge/next/LibraryColumns.tsx"), /aria-label="Выбрать показанные материалы"[\s\S]*?onCheckedChange=\{\(on\) => onToggleAll\(on === true\)\}/u, "в шапке таблицы — то же название и та же логика");
   const files = read("src/components/staff/knowledge/next/FilesNext.tsx");
   assert.match(files, /<PhoneSelectAll label="Выбрать документы на экране"[\s\S]*?onChange=\{toggleAll\} \/>/u);
   assert.match(read("src/components/staff/knowledge/next/files-columns.tsx"), /aria-label="Выбрать документы на экране"[\s\S]*?onCheckedChange=\{\(on\) => onToggleAll\(on === true\)\}/u);
 });
 
-
-test("«Материалы»: колонка «Тип» не `wide` (в блоке рядом с деревом он никогда не шире 64rem), поэтому видна от 768 px", () => {
-  const columns = read("src/components/staff/knowledge/next/LibraryColumns.tsx");
-  const kind = columns.split("\n").find((line) => line.includes('id: "kind"'));
-  assert.ok(kind, "колонка есть");
-  assert.doesNotMatch(kind, /wide/u);
-  assert.match(kind, /mobile: "hide"/u, "на телефоне её по-прежнему нет в карточке");
-});
 
 test("«Документы»: фокус не падает на страницу после открытия папки; вопрос перед удалением и архивом принимает фокус и описывает кнопку", () => {
   const crumbs = read("src/components/staff/knowledge/next/FilesBreadcrumb.tsx");

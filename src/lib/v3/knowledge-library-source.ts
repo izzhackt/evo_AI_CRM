@@ -4,8 +4,8 @@ import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  KNOWLEDGE_AREAS, KNOWLEDGE_PART_SIZE, KNOWLEDGE_SHA256, KNOWLEDGE_UUID,
-  type KnowledgeBlob, type KnowledgeCommand, type KnowledgeItem, type KnowledgePage,
+  KNOWLEDGE_AREAS, KNOWLEDGE_PART_SIZE, KNOWLEDGE_SHA256, KNOWLEDGE_UUID, decodeKnowledgeHome,
+  type KnowledgeBlob, type KnowledgeCommand, type KnowledgeHome, type KnowledgeItem, type KnowledgePage,
   type KnowledgeQuery, type KnowledgeVersion,
 } from "@/lib/knowledge-library-contract";
 
@@ -66,6 +66,16 @@ export async function readKnowledgePage(actor: ActivePlatformActor, query: Knowl
   const items = result.items.slice(0, limit).map((item) => checkedItem(item, actor.organizationId));
   const last = items.at(-1);
   return { items, hasMore: result.hasMore, nextCursor: result.hasMore && last ? { title: last.title, id: last.id } : null };
+}
+/** Числа папок и последние изменения для главной; `null` — в базе ещё нет миграции 493: папки открываются и без чисел. */
+export async function readKnowledgeHome(actor: ActivePlatformActor, suppliedClient?: SupabaseClient): Promise<KnowledgeHome | null> {
+  requireKnowledgeAdmin(actor);
+  const client = suppliedClient ?? await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc("kb_home_v1", { p_organization_id: actor.organizationId });
+  if (error?.code === "PGRST202" || error?.code === "42883") return null;
+  if (error) knowledgeRpcError(error);
+  const home = decodeKnowledgeHome(row(data));
+  return { ...home, recent: home.recent.map((item) => checkedItem(item, actor.organizationId)) };
 }
 export async function readKnowledgeItem(actor: ActivePlatformActor, id: string): Promise<KnowledgeItem> {
   if (!KNOWLEDGE_UUID.test(id)) throw new KnowledgeError("knowledge_not_found", 404);

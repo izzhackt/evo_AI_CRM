@@ -6,48 +6,48 @@ import { useRouter } from "next/navigation";
 import { DataTable, EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { KnowledgeItem } from "@/lib/knowledge-library-contract";
+import { cn } from "@/lib/utils";
 
-import type { KnowledgeData } from "./useKnowledgeData";
-import { itemHref, libraryColumns } from "./LibraryColumns";
+import { ELSEWHERE, IN_FOLDER, isElsewhere, itemHref, LibraryProvider, libraryRows, type LibraryRow } from "./LibraryColumns";
+import { EMPTY_VIEWS, VIEW_NAMES } from "./library-model";
 import { PhoneSelectAll } from "./PhoneSelectAll";
+import { ReadFailed } from "./ReadFailed";
+import type { KnowledgeActions } from "./useKnowledgeActions";
+import type { KnowledgeData } from "./useKnowledgeData";
 
 /**
- * Список материалов папки, поиска или состояния (корзина, архив…): `DataTable` над теми же 100 строками сервера. Поиск ведёт
- * сервер (поле над таблицей), сортировка по заголовку — по показанным строкам; «Показать ещё» читает следующую страницу курсором.
+ * Материалы папки, поиска или состояния: `DataTable` над строками сервера (по 100). Ищет сервер (поле в шапке страницы), сортировка по заголовку —
+ * по показанным строкам; «Показать ещё» читает следующую страницу курсором. `divided` — над таблицей стоят вложенные папки.
  */
-export function LibraryTable({ data, toggle, toggleAll, title }: Readonly<{
-  data: KnowledgeData;
-  toggle: (id: string, on: boolean) => void;
-  toggleAll: (on: boolean) => void;
-  title: string;
-}>) {
+export function LibraryTable({ data, actions, folderById, divided = false }: Readonly<{ data: KnowledgeData; actions: KnowledgeActions; folderById: ReadonlyMap<string, KnowledgeItem>; divided?: boolean }>) {
   const router = useRouter();
-  const { rows, shown, error, loading, page, folders, selected, view, search, loadedAt, href, searchAll } = data;
-  const folderById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder] as const)), [folders]);
-  const columns = useMemo(() => libraryColumns({
-    selected, onToggle: toggle, onToggleAll: toggleAll, shownIds: rows.map((item) => item.id), href, folderById,
-    // В корзине, архиве и поиске строка без пути не отличает две одноимённые папки: путь — второй строкой.
-    showPath: view !== "list" || Boolean(search.trim()), searchAll, loadedAt,
-  }), [selected, toggle, toggleAll, rows, href, folderById, view, search, searchAll, loadedAt]);
-  if (error && rows.length === 0) return null;
+  const { rows, shown, error, loading, page, selected, view, text, href } = data;
+  // Отметка и открытое меню строк не меняют: таблица перечитывает их, только когда пришёл новый список или папки.
+  const { searchAll } = data;
+  const lines = useMemo(() => libraryRows({ rows, text, view, searchAll }, folderById), [rows, text, view, searchAll, folderById]);
+  if (error && rows.length === 0) return <ReadFailed text={error} onRetry={data.reload} />;
+  if (shown && rows.length === 0 && !page?.hasMore) return <EmptyState title={text ? "В базе знаний ничего не нашлось" : view === "list" ? "Материалов пока нет" : EMPTY_VIEWS[view]} />;
+  const title = text ? `поиск «${text}»` : view === "list" ? folderById.get(data.parentId ?? "")?.title ?? "раздел" : VIEW_NAMES[view];
   return (
-    <div className="grid gap-2" aria-busy={loading}>
-      {shown && rows.length > 0 ? <PhoneSelectAll label="Выбрать показанные материалы" text="Выбрать показанные" checked={rows.every((item) => selected.has(item.id))} onChange={toggleAll} /> : null}
-      <DataTable<KnowledgeItem>
-        label={`Материалы: ${title}`}
-        data={rows}
-        columns={columns}
-        getRowId={(item) => item.id}
-        getRowLabel={(item) => item.title}
-        onRowClick={(item) => router.push(itemHref(item, href))}
-        searchPlaceholder={null}
-        paginate={false}
-        columnMenu={false}
-        loading={!shown && !error}
-        partial={Boolean(page?.hasMore)}
-        empty={<EmptyState title={search ? "В материалах библиотеки ничего не найдено" : view === "trash" ? "Корзина пуста" : "Материалов пока нет"} />}
-      />
-      {shown && page?.hasMore ? <div><Button variant="ghost" disabled={loading} onClick={() => void data.more()}>{loading ? "Загружаем…" : "Показать ещё"}</Button></div> : null}
+    <div className={cn("grid min-w-0 gap-2", divided && "border-t border-border pt-2")} aria-busy={loading}>
+      {shown && rows.length > 0 ? <PhoneSelectAll label="Выбрать показанные материалы" text="Выбрать показанные" checked={rows.every((item) => selected.has(item.id))} onChange={data.toggleAll} /> : null}
+      <LibraryProvider value={{ data, actions, folderById }}>
+        <DataTable<LibraryRow>
+          label={`Материалы: ${title}`}
+          data={lines}
+          columns={isElsewhere(data) ? ELSEWHERE : IN_FOLDER}
+          getRowId={(item) => item.id}
+          getRowLabel={(item) => item.title}
+          onRowClick={(item) => router.push(itemHref(item, href))}
+          searchPlaceholder={null}
+          paginate={false}
+          columnMenu={false}
+          loading={!shown && !error}
+          partial={Boolean(page?.hasMore)}
+        />
+      </LibraryProvider>
+      {error ? <p role="alert" className="px-4 t-body-compact text-danger">{error}</p> : null}
+      {shown && page?.hasMore ? <div className="text-center"><Button variant="ghost" disabled={loading} onClick={() => void data.more()}>{loading ? "Загружаем…" : "Показать ещё"}</Button></div> : null}
     </div>
   );
 }

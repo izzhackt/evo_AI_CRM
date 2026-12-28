@@ -14,6 +14,13 @@ export type KnowledgeItem = {
   created_at: string; updated_at: string; updated_by: string;
 };
 export type KnowledgePage = { items: KnowledgeItem[]; hasMore: boolean; nextCursor: { title: string; id: string } | null };
+/** Главная «Базы знаний» (миграция 493): числа разделов и папок и последние изменённые материалы. */
+export type KnowledgeHome = {
+  areas: Record<KnowledgeArea, { materials: number; inbox: number; review: number }>;
+  /** Материалов в папке вместе с вложенными; пустой папки здесь нет. */
+  folders: Record<string, number>;
+  recent: KnowledgeItem[];
+};
 export type KnowledgeVersion = { version: number; created_at: string; actor_membership_id: string; snapshot: KnowledgeItem };
 export type KnowledgeBlob = {
   id: string; organization_id: string; area: KnowledgeArea; sha256: string; byte_size: number;
@@ -29,6 +36,22 @@ export type KnowledgeQuery = {
 export type KnowledgeCommand = Record<string, unknown> & { op: string };
 export const KNOWLEDGE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const KNOWLEDGE_SHA256 = /^[0-9a-f]{64}$/;
+
+const counted = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0);
+const fields = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
+/** Ответ `kb_home_v1`: раздела нет — в нём пусто, лишние ключи не мешают. Сами материалы проверяет чтение. */
+export function decodeKnowledgeHome(value: unknown): Omit<KnowledgeHome, "recent"> & { recent: unknown[] } {
+  const home = fields(value);
+  const areas = fields(home.areas);
+  return {
+    areas: Object.fromEntries(KNOWLEDGE_AREAS.map((area) => {
+      const found = fields(areas[area]);
+      return [area, { materials: counted(found.materials), inbox: counted(found.inbox), review: counted(found.review) }];
+    })) as KnowledgeHome["areas"],
+    folders: Object.fromEntries(Object.entries(fields(home.folders)).flatMap(([id, materials]) => (counted(materials) ? [[id, counted(materials)]] : []))),
+    recent: Array.isArray(home.recent) ? home.recent : [],
+  };
+}
 
 export function knowledgeMessage(code: string): string {
   const messages: Record<string, string> = {

@@ -192,7 +192,7 @@ function moveElsewhere(studentCaseId, stage) {
 }
 // Браузер гидратации: сценарий зовёт чужое перемещение, читает вызовы и
 // задерживает ответ (`delayMs`), чтобы увидеть доску до ответа сервера.
-const boardsFixture = { moveElsewhere, pipelineCalls, delayMs: 0 };
+const boardsFixture = { moveElsewhere, pipelineCalls, delayMs: 0, eligibility: null };
 globalThis.__boardsFixture = boardsFixture;
 
 /**
@@ -291,10 +291,13 @@ const STUBS = {
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
   "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
   "@/lib/sales-unsorted-actions": { takeUnsortedLeadAction: async (previous) => previous },
-  // «Рассылка» (кнопка у администратора): на стендах досок действия ничего не читают и не пишут.
-  "@/lib/funnel-broadcast-actions": Object.fromEntries(["readFunnelBroadcastStateAction", "readFunnelBroadcastEligibilityAction",
-    "createFunnelBroadcastAction", "controlFunnelBroadcastAction", "setFunnelBroadcastEnabledAction"]
-    .map((name) => [name, async () => ({ ok: false, code: "unavailable" })])),
+  // «Рассылка» (кнопка у администратора): на стендах досок действия ничего не читают и не пишут; кому можно писать
+  // (чтение «Выбора») сценарий задаёт сам (`__boardsFixture.eligibility`), иначе чтение отказывает.
+  "@/lib/funnel-broadcast-actions": {
+    ...Object.fromEntries(["readFunnelBroadcastStateAction", "createFunnelBroadcastAction", "controlFunnelBroadcastAction", "setFunnelBroadcastEnabledAction"]
+      .map((name) => [name, async () => ({ ok: false, code: "unavailable" })])),
+    readFunnelBroadcastEligibilityAction: async () => (boardsFixture.eligibility ? { ok: true, value: boardsFixture.eligibility } : { ok: false, code: "unavailable" }),
+  },
   "@/lib/platform-sales-actions": {
     updatePlatformSalesWorkflowAction: async (previous, form) => {
       if (!state.saveSucceeds) return previous;

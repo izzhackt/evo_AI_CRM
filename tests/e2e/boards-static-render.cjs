@@ -173,12 +173,12 @@ const PAGES = {
 
 const SCENARIOS = {
   "sales": { page: "sales", search: "" },
-  "sales-panel": { page: "sales", search: `lead=${leadId(5)}` },
-  // Лид в самой правой рабочей колонке: панель не должна закрыть его карточку.
-  "sales-panel-right": { page: "sales", search: `lead=${leadId(11)}` },
-  // Переданный лид при всех этапах («Все этапы» из фокуса «Переданы» или
-  // ссылка): рядом с панелью раскрыт «Переданы», рабочие этапы — рейки.
-  "sales-panel-handed": { page: "sales", search: `lead=${leadId(13)}` },
+  // `?lead=` — вернулись из карточки лида: он отмечен на доске.
+  "sales-lead": { page: "sales", search: `lead=${leadId(5)}` },
+  // Лид в самой правой рабочей колонке.
+  "sales-lead-right": { page: "sales", search: `lead=${leadId(11)}` },
+  // Переданный лид при всех этапах (ссылка): в рабочих колонках его нет, отметить нечего.
+  "sales-lead-handed": { page: "sales", search: `lead=${leadId(13)}` },
   "sales-focus": { page: "sales", search: "stage=qualified" },
   "sales-handed": { page: "sales", search: "stage=handed_off" },
   "sales-mine": { page: "sales", search: "assignment=mine" },
@@ -187,8 +187,8 @@ const SCENARIOS = {
   "sales-unscheduled": { page: "sales", search: "due=unscheduled" },
   "sales-search": { page: "sales", search: "q=%D0%A2%D0%B8%D0%BC%D1%83%D1%80" },
   "sales-volume": { page: "sales", search: "", rows: "volume" },
-  // Все лиды в одном этапе и открытая панель: пустые рабочие этапы — рейки, имена не режутся.
-  "sales-panel-lopsided": { page: "sales", search: `lead=${leadId(100)}`, rows: "lopsided" },
+  // Все лиды в одном этапе: пустые рабочие этапы, имена не режутся.
+  "sales-lead-lopsided": { page: "sales", search: `lead=${leadId(100)}`, rows: "lopsided" },
   "sales-loading": { page: "sales", search: "", loading: true },
   // «Закрытые лиды» (246): список закрытых с причиной, датой и «Вернуть в работу».
   "sales-closed": { page: "sales", search: "view=closed" },
@@ -213,7 +213,7 @@ const SCENARIOS = {
  * «Новый вид» (27.10.2026): колонки-карточки и панель. Он один для всех ролей; имена сценариев «cookie» / «no-cookie»
  * прежние (их читают тесты) и рисуют один и тот же вид.
  */
-const NEXT_BASES = ["sales", "sales-panel", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions",
+const NEXT_BASES = ["sales", "sales-lead", "sales-focus", "sales-handed", "sales-mine", "sales-search", "sales-volume", "sales-closed", "admissions",
   "admissions-curator", "admissions-first-empty", "admissions-stage", "admissions-cn",
   "admissions-volume", "admissions-search", "admissions-overdue", "admissions-cn-search"];
 const NEXT_SCENARIOS = {
@@ -319,7 +319,7 @@ async function nextProps() {
     return predicate(node) ? node : findElement(node.props?.children, predicate);
   };
   const out = {};
-  for (const [name, lazy] of [["next-sales", PipelineNextLazy], ["next-sales-panel", PipelineNextLazy], ["next-sales-closed", PipelineClosedNextLazy], ["next-admissions", AdmissionsPipelineNextLazy]]) {
+  for (const [name, lazy] of [["next-sales", PipelineNextLazy], ["next-sales-lead", PipelineNextLazy], ["next-sales-closed", PipelineClosedNextLazy], ["next-admissions", AdmissionsPipelineNextLazy]]) {
     const scenario = SCENARIOS[name] ?? { ...SCENARIOS[name.replace("next-", "")] };
     const { pathname, module } = PAGES[scenario.page];
     setActor("admin");
@@ -467,14 +467,14 @@ async function screenshots() {
     ["sales", ["1280", "1366", "1440", "1920", "390"]],
     ["sales-rail", ["1280", "1366", "1440"]],
     ["admissions-rail", ["1280", "1366", "1440"]],
-    ["sales-panel", ["1280", "1440", "1920", "390"]],
-    ["sales-panel-right", ["1440"]],
-    ["sales-panel-handed", ["1280", "1440", "1536", "1920"]],
+    ["sales-lead", ["1280", "1440", "1920", "390"]],
+    ["sales-lead-right", ["1440"]],
+    ["sales-lead-handed", ["1280", "1440", "1536", "1920"]],
     ["sales-focus", ["1440"]],
     ["sales-handed", ["1280"]],
     ["sales-search", ["1440", "390"]],
     ["sales-volume", ["1440"]],
-    ["sales-panel-lopsided", ["1280", "1440", "1920"]],
+    ["sales-lead-lopsided", ["1280", "1440", "1920"]],
     ["sales-loading", ["1440"]],
     ["sales-closed", ["1440", "390"]],
     ["admissions", ["1280", "1366", "1440", "1920", "390", "360"]],

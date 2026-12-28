@@ -11,6 +11,7 @@ import {
 } from "./platform-auth";
 import { portalTargetAfterSignIn } from "./portal/consent-gate-rpc";
 import { createSupabaseServerClient } from "./supabase/server";
+import { VIEW_AS_COOKIE } from "./view-as";
 import { SESSION_ONLY_COOKIE } from "./session-cookie";
 import { resolveStudentLoginEmail } from "./server/student-login";
 import { readVerifiedPlatformAuthority } from "./supabase/platform-authority";
@@ -45,8 +46,11 @@ function logStaffAuthFailure(
   );
 }
 
+/** Вход и выход начинают с чистого листа: ни просмотра роли, ни «Смотреть как» от прошлого входа. */
 async function clearAdminPreview(): Promise<void> {
-  (await cookies()).delete(ADMIN_ROLE_PREVIEW_COOKIE);
+  const store = await cookies();
+  store.delete(ADMIN_ROLE_PREVIEW_COOKIE);
+  store.delete(VIEW_AS_COOKIE);
 }
 
 export async function loginStaffAction(
@@ -79,6 +83,9 @@ export async function loginStaffAction(
 
   let redirectTarget: "/" | "/portal" | "/portal/privacy" | "/auth/account-pending" | "/apply" | "/apply/status" | typeof NEW_PASSWORD_PATH | null = null;
   try {
+    // От прошлого входа может остаться «Смотреть как». Его убираем до создания клиентов: иначе база (и служебный клиент
+    // тоже) ответила бы за другого человека прямо во время входа, и администратор не мог бы войти, пока cookie не кончится.
+    (await cookies()).delete(VIEW_AS_COOKIE);
     const client = await createSupabaseServerClient({ sessionOnly: !rememberDevice });
     const { error: signInError } = await client.auth.signInWithPassword({
       email,
@@ -174,7 +181,7 @@ export async function loginStaffAction(
 
 export async function logoutStaffAction(): Promise<void> {
   try {
-    const client = await createSupabaseServerClient();
+    const client = await createSupabaseServerClient({ ownIdentity: true });
     await client.auth.signOut({ scope: "local" });
   } finally {
     await clearAdminPreview();

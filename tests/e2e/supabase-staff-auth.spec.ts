@@ -667,9 +667,6 @@ async function expectExactSupabaseSalesRead(
     }),
   ).toBeVisible();
 
-  const workflowPanel = page.locator(
-    `[data-testid="v3-pipeline-decision"][data-lead-id="${leadId}"]`,
-  );
   const exactLead = page.locator(
     `[data-testid="v3-pipeline-card"][data-lead-id="${leadId}"]`,
   );
@@ -677,27 +674,12 @@ async function expectExactSupabaseSalesRead(
   await expect(exactLead).toContainText(
     "Verify authenticated Supabase Sales read path",
   );
-  // Boards 25.09: the card opens the right-hand lead panel (?lead=); the
-  // decision form and the link to the lead card live in that panel.
-  await exactLead.locator(`a[data-lead-link="${leadId}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`/pipeline\\?lead=${leadId}$`));
-  const leadPanel = page.getByTestId("v3-pipeline-lead-panel");
-  await expect(leadPanel).toHaveAttribute("data-lead-id", leadId);
-  if (readOnly) {
-    await expect(workflowPanel).toHaveCount(0);
-  } else {
-    await expect(workflowPanel).toBeVisible();
-    await expect(workflowPanel.locator('input[name="expected_version"]')).toHaveValue("7");
-  }
-  // Audit 26.09: the lead card returns to this exact board state, so the
-  // panel link carries ?returnTo= with the open panel (?lead=), and the card
-  // offers a way back to it instead of «К списку студентов». Э4 27.09: Lead
-  // 360 carries that return above the title as «Воронка продаж» (the case
-  // page's «Студенты» pattern); the side-menu link of the same name points
-  // at the bare board, so the assertion pins the exact return href.
+  // 28.12.2026: the board has no side panel. A card click opens the lead card
+  // with `returnTo` pointing at this exact board state (`?lead=`), and the card
+  // offers that way back instead of «К списку студентов».
   const boardHref = `/pipeline?lead=${leadId}`;
   const leadCardSearch = `?id=${leadId}&returnTo=${encodeURIComponent(boardHref)}`;
-  await leadPanel.locator(`a[href="/profile${leadCardSearch}"]`).click();
+  await exactLead.locator(`a[data-lead-link="${leadId}"]`).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === "/profile" && url.search === leadCardSearch,
   );
@@ -705,6 +687,10 @@ async function expectExactSupabaseSalesRead(
     "data-lead-id",
     leadId,
   );
+  // The stage is editable on the card only for someone who may change it.
+  await expect(
+    page.getByTestId("v3-lead-stage").getByRole("combobox", { name: "Этап" }),
+  ).toHaveCount(readOnly ? 0 : 1);
   const boardBack = page
     .getByRole("link", { name: "Воронка продаж", exact: true })
     .and(page.locator(`a[href="${boardHref}"]`));
@@ -1366,83 +1352,57 @@ test("Sales and Admin persist the same canonical workflow through the real inter
 }) => {
   test.skip(authMode !== "configured");
   const leadId = requireUuid("EVO_SUPABASE_SALES_WORKFLOW_LEAD_ID");
-  const workflowPanel = () =>
-    page.locator(
-      `[data-testid="v3-pipeline-decision"][data-lead-id="${leadId}"]`,
+  // The lead card opens from the board; its stage saves as soon as it is picked
+  // and the next step has its own small form (28.12.2026: no side panel).
+  const stageSelect = () =>
+    page.getByTestId("v3-lead-stage").getByRole("combobox", { name: "Этап" });
+  const nextStep = () => page.getByTestId("v3-lead-next-step");
+  const openCard = async () => {
+    await page.goto("/pipeline");
+    await page
+      .locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId}"] a[data-lead-link="${leadId}"]`)
+      .click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === "/profile" && url.searchParams.get("id") === leadId,
     );
-  const workflowForm = () =>
-    workflowPanel().getByTestId("v3-pipeline-workflow-form");
-  // Boards 25.09: the decision form lives in the lead panel that the card
-  // opens (?lead=); after a reload the panel is rendered open by the URL.
-  const openWorkflow = async () => {
-    if ((await workflowPanel().count()) === 0) {
-      await page
-        .locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId}"] a[data-lead-link="${leadId}"]`)
-        .click();
-    }
-    await expect(workflowPanel()).toBeVisible();
-    return workflowForm();
+  };
+  // Both saves are server actions; wait for the answer before reading it back.
+  const saving = () =>
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        "next-action" in response.request().headers(),
+    );
+  const saveWorkflow = async (stage: string, action: string, dueDate: string) => {
+    let saved = saving();
+    await stageSelect().selectOption(stage);
+    await saved;
+    await page.reload();
+    await expect(stageSelect()).toHaveValue(stage);
+    await nextStep().getByRole("button", { name: /^(Задать шаг|Изменить)$/u }).click();
+    await nextStep().getByRole("textbox", { name: "Что сделать" }).fill(action);
+    await nextStep().getByLabel("Срок").fill(dueDate);
+    saved = saving();
+    await nextStep().getByRole("button", { name: "Сохранить" }).click();
+    await saved;
+    await page.reload();
+    await expect(nextStep()).toContainText(action);
+    await expect(nextStep().locator("time")).toHaveAttribute("datetime", dueDate);
+    await expect(stageSelect()).toHaveValue(stage);
   };
 
   await signIn(page, "sales");
-  await page.goto("/pipeline");
-  let form = await openWorkflow();
-  await expect(form).toBeVisible();
-  await expect(form.getByTestId("v3-pipeline-stage")).toHaveValue("new");
-  await expect(form.locator('input[name="expected_version"]')).toHaveValue("11");
-  await expect(form.getByTestId("v3-pipeline-owner")).not.toHaveValue("");
-
-  await form.getByTestId("v3-pipeline-stage").selectOption("meeting_scheduled");
-  await form
-    .getByTestId("v3-pipeline-next-action")
-    .fill("Browser Sales meeting follow-up");
-  await form
-    .getByTestId("v3-pipeline-next-action-date")
-    .fill("2099-09-08");
-  await form.getByTestId("v3-pipeline-submit").click();
-  // The panel stays open; the refreshed form carries the next version.
-  await expect(workflowForm().locator('input[name="expected_version"]')).toHaveValue("12");
-  form = await openWorkflow();
-
-  await page.reload();
-  form = await openWorkflow();
-  await expect(form.getByTestId("v3-pipeline-stage")).toHaveValue(
-    "meeting_scheduled",
-  );
-  await expect(form.getByTestId("v3-pipeline-next-action")).toHaveValue(
-    "Browser Sales meeting follow-up",
-  );
-  await expect(
-    form.getByTestId("v3-pipeline-next-action-date"),
-  ).toHaveValue("2099-09-08");
+  await openCard();
+  await expect(stageSelect()).toHaveValue("new");
+  await expect(page.getByTestId("v3-lead-owner-row")).not.toContainText(/не назначен/iu);
+  await saveWorkflow("meeting_scheduled", "Browser Sales meeting follow-up", "2099-09-08");
 
   await page.context().clearCookies();
   await signIn(page, "admin");
-  await page.goto("/pipeline");
-  form = await openWorkflow();
-  await expect(form.locator('input[name="expected_version"]')).toHaveValue("12");
-  await form.getByTestId("v3-pipeline-stage").selectOption("qualified");
-  await form
-    .getByTestId("v3-pipeline-next-action")
-    .fill("Browser Admin qualification review");
-  await form
-    .getByTestId("v3-pipeline-next-action-date")
-    .fill("2099-09-09");
-  await form.getByTestId("v3-pipeline-submit").click();
-  await expect(workflowForm().locator('input[name="expected_version"]')).toHaveValue("13");
-  form = await openWorkflow();
-
-  await page.reload();
-  form = await openWorkflow();
-  await expect(form.getByTestId("v3-pipeline-stage")).toHaveValue(
-    "qualified",
-  );
-  await expect(form.getByTestId("v3-pipeline-next-action")).toHaveValue(
-    "Browser Admin qualification review",
-  );
-  await expect(
-    form.getByTestId("v3-pipeline-next-action-date"),
-  ).toHaveValue("2099-09-09");
+  await openCard();
+  await expect(stageSelect()).toHaveValue("meeting_scheduled");
+  await expect(nextStep()).toContainText("Browser Sales meeting follow-up");
+  await saveWorkflow("qualified", "Browser Admin qualification review", "2099-09-09");
 });
 
 test("real contract, payment and handoff open one Supabase Student 360 with role-safe access", async ({

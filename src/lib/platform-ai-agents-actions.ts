@@ -81,6 +81,7 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
   if (!staffCanAccessRoute(actor, SECTION)) return { ok: false, code: "forbidden" };
   return { ok: true, actor, ctx: await sectionContext(actor) };
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import { requestViewAsFetch } from "../view-as.ts";
 import type { PlatformSupabaseBackendConfig } from "./platform-supabase-backend-config.ts";
 
 /**
@@ -17,5 +18,6 @@ export function createPlatformSupabaseServiceClient(
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
+    global: { fetch: requestViewAsFetch },
   });
 }

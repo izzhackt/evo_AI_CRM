@@ -84,7 +84,7 @@ export function CommandWorkspace({
   glyph?: HubGlyph;
   /** Одно предложение о том, что агент делает (пустой чат). */
   roleLine?: string;
-  /** Агенты роли для переключателя (`aiAgentKeysFor`); один — меню нет. */
+  /** Агенты сотрудника для переключателя (`readAiAgents`); один — меню нет. */
   agents?: readonly ChatAgentOption[];
   /** Черновики своих разговоров: в ленте — у ответа агента. */
   drafts?: readonly AiAgentDraftRow[];

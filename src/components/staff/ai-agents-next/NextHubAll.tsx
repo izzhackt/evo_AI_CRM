@@ -13,7 +13,7 @@ import { NextHubPending } from "./NextHubPending";
  * «N ждут решения». Своя небольшая шапка «Все агенты» с возвратом на старт и тихими ссылками «Работа за 7 дней» (числа недели —
  * на своей странице, решение Айвара 29.11.2026) и «Помощник в чате ОП» (на телефоне старта их нет); поля поручения здесь нет — оно на старте.
  */
-export function NextHubAll({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {} }: Readonly<{
+export function NextHubAll({ list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced = {}, assistant = false }: Readonly<{
   list: AiAgentsListResult;
   running: HubRunning;
   runtimeConfigured: boolean;
@@ -22,6 +22,8 @@ export function NextHubAll({ list, running, runtimeConfigured, preview, previewR
   hasDefault: NextAgentsHasDefault;
   /** Не синхронизированные с Claude агенты роли (значок у имени, «!» на плитке). */
   unsynced?: HubUnsynced;
+  /** Ссылка «Помощник в чате ОП» в шапке: только отдел продаж и администратор. */
+  assistant?: boolean;
 }>) {
   const model = hubModel({ list, running, runtimeConfigured, preview, hasDefault, unsynced });
   return (
@@ -33,7 +35,7 @@ export function NextHubAll({ list, running, runtimeConfigured, preview, previewR
         </div>
         <div className="flex flex-wrap items-center gap-x-5">
           <NextHubWeekLink testId="v3-aia-week-link" className="t-caption text-fg" />
-          <NextHubGemini testId="v3-aia-gemini" className="t-caption text-fg" />
+          {assistant ? <NextHubGemini testId="v3-aia-gemini" className="t-caption text-fg" /> : null}
         </div>
       </div>
       <div className="mt-4 grid min-w-0 gap-4" data-testid="v3-aia-hub">

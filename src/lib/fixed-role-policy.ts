@@ -93,9 +93,9 @@ const ROUTE_CAPABILITY_ANY_OF = {
   "/marketing": ["admin.preview"],
   "/finance": ["admin.preview"],
   "/ui-kit": ["admin.preview"],
-  // «ИИ-агент» — все сотрудники (решение владельца Q9, «нет, все могут»).
-  "/ai-agent": ["dashboard.read"],
-  // «ИИ-агенты» (отдел агентов Claude, 22.10.2026) — те же сотрудники.
+  // «Помощник в чате ОП» — отдел продаж (решение владельца 28.12.2026; до него — все сотрудники, Q9).
+  "/ai-agent": ["sales.read"],
+  // «ИИ-агенты» (отдел агентов Claude, 22.10.2026) — все сотрудники, каждый видит своих агентов.
   "/ai-agents": ["dashboard.read"],
   "/documents": ["documents.read"],
   "/settings": ["admin.preview"],

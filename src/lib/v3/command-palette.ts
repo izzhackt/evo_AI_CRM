@@ -5,12 +5,12 @@
  * снаружи (`command-palette-actions.ts` — настоящие, тест — синтетические).
  * Правило одно: в результатах только то, что роль может открыть той же
  * страницей. Студенты — роли с `admissions.read` и только дела с полным
- * доступом; лиды — роли с `sales.read`; обе ведут в `/profile`, чей
- * маршрут тоже должен быть открыт. Просмотр роли — по правам роли
- * (`staffPresentationCan`), как у страниц.
+ * доступом; лиды — у тех, кто ведёт продажи (`staffWorksSales`): куратор ищет
+ * студентов; обе группы ведут в `/profile`, чей маршрут тоже должен быть
+ * открыт. Просмотр роли — по правам роли (`staffPresentationCan`), как у страниц.
  */
 import type { ActivePlatformActor } from "../platform-auth.ts";
-import { staffCanAccessRoute, staffPresentationCan } from "../platform-access.ts";
+import { staffCanAccessRoute, staffPresentationCan, staffWorksSales } from "../platform-access.ts";
 import type { V3Navigation, V3NavigationLink } from "./navigation.ts";
 import { caseCountry, caseDegree } from "./wording.ts";
 import { SEARCH_LEVEL, searchLevel } from "../search-match.ts";
@@ -56,7 +56,7 @@ export function paletteSearchAccess(actor: ActivePlatformActor): Readonly<{ stud
   const profile = staffCanAccessRoute(actor, "/profile");
   return {
     students: profile && staffPresentationCan(actor, "admissions.read"),
-    leads: profile && staffPresentationCan(actor, "sales.read"),
+    leads: profile && staffPresentationCan(actor, "sales.read") && staffWorksSales(actor),
   };
 }
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isStaffPreview, staffCanAccessRoute, staffHasPermission } from "../platform-access.ts";
+import { isStaffPreview, staffCanAccessRoute } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { parsePlatformRouteUuid } from "../platform-communications.ts";
 import { AI_CONSENT_MISSING_CODE } from "../ai-agents/consent.ts";
@@ -150,7 +150,7 @@ async function defaultAuthorize(): Promise<Authorization> {
   if (result.status === "anonymous") return { status: "anonymous", actor: null };
   if (result.status === "invalid") return { status: "unavailable", actor: null };
   if (isStaffPreview(result.actor)) return { status: "preview", actor: null };
-  if (!staffHasPermission(result.actor, "ai.agent.use") || !staffCanAccessRoute(result.actor, "/inbox")) {
+  if (!staffCanAccessRoute(result.actor, "/ai-agent") || !staffCanAccessRoute(result.actor, "/inbox")) {
     return { status: "forbidden", actor: null };
   }
   return { status: "authorized", actor: result.actor };

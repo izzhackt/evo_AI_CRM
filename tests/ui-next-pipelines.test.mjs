@@ -13,6 +13,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { shortPersonName } from "../src/components/staff/queue/person-name.ts";
+import { parsePipelineReturnTo } from "../src/lib/v3/pipeline-return.ts";
 
 const here = (path) => fileURLToPath(new URL(`./e2e/${path}`, import.meta.url));
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -114,10 +115,10 @@ test("«Отчёт продаж»: новый вид у каждой роли, c
 });
 
 test("свойства ленивых входов — данные: страницы отдают их через границу сервер → клиент без функций и экземпляров классов", () => {
-  assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-sales", "next-sales-closed", "next-sales-panel"]);
+  assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-sales", "next-sales-closed", "next-sales-lead"]);
   assert.deepEqual(Object.keys(reportProps).sort(), ["import", "managers", "report", "report-edit", "report-record"]);
   // Те же чтения, что у прежней страницы: доска получает данные и права, а не готовый вид; панель записи и форма плана — серверные части.
-  for (const key of ["stages", "leads", "ownerOptions", "actor", "requestIds", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
+  for (const key of ["stages", "leads", "ownerOptions", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
   for (const key of ["rows", "query", "boardUnavailable", "truncated", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
   for (const key of ["summary", "summaryActions", "table", "plan", "toolbar", "period", "dynamics", "tabs"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
 });
@@ -172,12 +173,36 @@ test("«Воронка продаж» (25.12.2026, как в amoCRM): над с�
 test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; перетаскивания нет", () => {
   assert.equal(count(mainOf(nextBoards.get("next-sales")), RED), 1, "сплошной красный — «Добавить лида»");
   assert.match(text(mainOf(nextBoards.get("next-sales"))), /Добавить лида/u);
-  assert.doesNotMatch(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx") + read("src/components/staff/pipeline-next/PipelineColumn.tsx"), /draggable|@dnd-kit|onDrop/u, "в продажах этап меняет форма решения в панели: перетаскивания нет, как у прежней доски");
-  // Панель — настоящая форма решения прежнего вида: те же поля, версия и request_id, а не новая.
-  const body = read("src/components/staff/pipeline-next/LeadSheetBody.tsx");
-  assert.match(body, /<PipelineDecisionForm key=\{`\$\{lead\.workflow\.leadId\}:\$\{lead\.workflow\.workflowVersion\}`\}/u);
-  assert.match(body, /requestId=\{requestId\}/u);
-  assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<CloseRecordMenu kind="lead"[\s\S]*onClosed=\{onLeadClosed\}/u, "«Закрыть лид» — прежняя команда");
+  assert.doesNotMatch(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx") + read("src/components/staff/pipeline-next/PipelineColumn.tsx"), /draggable|@dnd-kit|onDrop/u, "в продажах этап меняют в карточке лида: перетаскивания нет, как у прежней доски");
+});
+
+test("«Воронка продаж» (28.12.2026): нажатие на лида открывает его карточку, а «← Воронка продаж» вернёт на эту же доску к этому лиду", () => {
+  const links = (name) => [...nextBoards.get(name).matchAll(/<a [^>]*data-lead-link="([^"]+)"[^>]*>/gu)]
+    .map(([tag, id]) => [id, new URL(/ href="([^"]+)"/u.exec(tag)[1].replace(/&amp;/gu, "&"), "https://x.invalid")]);
+  // Колонки всех этапов, этап строками, «Переданы», «Мои» и поиск: у каждого лида одна и та же ссылка с возвратом к тому же виду доски.
+  for (const [name, view] of [["next-sales", ""], ["next-sales-focus", "stage=qualified"], ["next-sales-handed", "stage=handed_off"],
+    ["next-sales-mine", "assignment=mine"], ["next-sales-search", `q=${encodeURIComponent("Тимур")}`]]) {
+    const found = links(name);
+    assert.ok(found.length > 0, name);
+    for (const [id, href] of found) {
+      assert.deepEqual([href.pathname, href.searchParams.get("id")], ["/profile", id], `${name}: карточка этого лида`);
+      const returnTo = href.searchParams.get("returnTo");
+      assert.equal(parsePipelineReturnTo(returnTo), returnTo, `${name}: карточка принимает этот адрес возврата`);
+      const back = new URL(returnTo, "https://x.invalid");
+      assert.equal(back.searchParams.get("lead"), id, `${name}: возврат к этому лиду`);
+      back.searchParams.delete("lead");
+      assert.equal(back.pathname + back.search, `/pipeline${view ? `?${view}` : ""}`, `${name}: фильтры сохранены`);
+    }
+  }
+  // Боковой панели нет: ни своей разметки, ни адреса, который бы её открывал.
+  for (const name of ["next-sales", "next-sales-lead"]) assert.doesNotMatch(nextBoards.get(name), /role="dialog"|data-slot="sheet-content"/u, name);
+});
+
+test("«Воронка продаж»: вернулись из карточки (`?lead=`) — этот лид отмечен на доске", () => {
+  const marked = all(nextBoards.get("next-sales-lead"), /data-testid="v3-pipeline-card" data-lead-id="([^"]+)" aria-current="true"/gu);
+  assert.deepEqual(marked, ["dddddddd-3333-4333-8333-000000000005"]);
+  assert.doesNotMatch(nextBoards.get("next-sales-lead"), /data-testid="v3-pipeline-lead-missing"/u);
+  assert.deepEqual(all(nextBoards.get("next-sales"), /data-testid="v3-pipeline-card"[^>]*aria-current="true"/gu), []);
 });
 
 test("«Воронка продаж»: закрытые лиды — тот же список в рамке нового вида с возвратом к доске", () => {
@@ -518,7 +543,6 @@ test("новые файлы короче 150 строк, собраны из н�
     assert.doesNotMatch(source, /dark:/u, `${file}: CRM только светлая`);
   }
   assert.match(read("src/components/staff/board-next/BoardColumnCard.tsx"), /Card size="sm"/u);
-  assert.match(read("src/components/staff/pipeline-next/LeadSheetNext.tsx"), /<DetailSheet/u);
   // Одна доска без вкладок (владелец, 15.12.2026): рамка страницы, строка инструментов и доска.
   assert.match(read("src/components/staff/admissions-pipeline-next/AdmissionsPipelineNextPage.tsx"), /<PageShell[\s\S]*<AdmissionsBoardNext/u);
   // Страна в шапке (18.12.2026): заголовок называет выбранную страну.
@@ -539,9 +563,7 @@ test("набор: у `DataTable` есть `searchable` (по умолчанию 
   assert.match(read("DESIGN.md"), /`searchable=\{false\}`/u);
 });
 
-test("правила нового вида: доски — карточки набора; «Закрыть лид», «Убрать» и «Связать с лидом» остаются прежними командами; текст на экране — заголовки, данные, кнопки", () => {
-  const sheet = read("src/components/staff/pipeline-next/LeadSheetNext.tsx");
-  assert.match(sheet, /blockedReason=\{terminal \? closureWords\.lead\.handedOff : null\}/u, "переданный лид: причина названа");
+test("правила нового вида: доски — карточки набора; «Убрать» и «Связать с лидом» остаются прежними командами; текст на экране — заголовки, данные, кнопки", () => {
   const closed = text(mainOf(nextBoards.get("next-sales-closed")));
   assert.match(closed, /Вернуть в работу/u);
   // Пояснения за «?»: «Фильтр направления точный…» остаётся на виду (предупреждение о данных), а справка «Менеджеров в отчёте» — за «?».
@@ -555,22 +577,13 @@ test("правила нового вида: доски — карточки на
 
 /* ---------------------------------------------------------------- исправления после независимой проверки сборки 2A (28.10.2026) */
 
-test("Esc в панелях лида, записи и плана: первая Esc только выводит из поля (`sheetEscape`), набранное не пропадает; в браузере — pipelines-next и sales-report-next --screenshots", () => {
-  for (const file of ["pipeline-next/LeadSheetNext", "sales-next/SalesRecordsTable", "sales-next/SalesPlanCard"]) {
+test("Esc в панелях записи и плана: первая Esc только выводит из поля (`sheetEscape`), набранное не пропадает; в браузере — sales-report-next --screenshots", () => {
+  for (const file of ["sales-next/SalesRecordsTable", "sales-next/SalesPlanCard"]) {
     const source = read(`src/components/staff/${file}.tsx`);
     assert.equal(count(source, /<DetailSheet\b/gu), 1, `${file}: одна панель`);
     assert.match(source, /onEscapeKeyDown=\{sheetEscape\}/u, `${file}: Esc решает правило боковой панели`);
     assert.match(source, /import \{ sheetEscape \} from "@\/components\/staff\/panel\/sheet-escape";/u, file);
   }
-});
-
-test("подвал панели лида: «Открыть карточку лида» и «⋯» — одна строка и на телефоне (кнопка занимает остаток, «⋯» справа), а не столбец с одинокой «⋯»", () => {
-  const sheet = read("src/components/staff/pipeline-next/LeadSheetNext.tsx");
-  assert.match(sheet, /footer=\{\s*(?:\/\/[^\n]*\n\s*)?<div className="flex items-center gap-2 sm:justify-end">\s*<Button variant="outline" asChild className="flex-1 sm:flex-none">/u);
-  assert.match(sheet, /<CloseRecordMenu [\s\S]*?\/>\s*\) : null\}\s*<\/div>\s*\}/u, "меню закрытия лежит в той же строке");
-  // Подвал панели — столбец наизнанку: две отдельные кнопки без обёртки опять дали бы «⋯» одну над кнопкой.
-  assert.match(read("src/components/ui/sheet.tsx"), /flex flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end/u);
-  assert.match(read("DESIGN.md"), /в подвале одной строкой и на телефоне/u);
 });
 
 test("«Воронка продаж» в просмотре роли: вместо доски тихая строка и «Закрытые»; передачи и «Неразобранное» не читаются", () => {
@@ -612,7 +625,7 @@ test("«Воронка продаж» (26.11.2026): рабочая колонк�
   assert.match(list, /Math\.max\(shown, selectedAt \+ 1\)/u, "открытый лид виден среди первых строк");
   assert.match(list, /setShown\(limit \+ STAGE_LIST_STEP\);/u, "«Показать ещё» прибавляет строки");
   assert.match(list, /a\[data-lead-link\]"\)\[limit\]\?\.focus\(\)/u, "фокус — на первую новую строку");
-  assert.match(list, /data-lead-link=\{lead\.id\}/u, "возврат фокуса после панели — на строку");
+  assert.match(list, /data-lead-link=\{lead\.id\}/u, "возврат из карточки лида — на строку");
   assert.match(list, /\{leadLabel\(lead\)\}/u);
   assert.doesNotMatch(list, /\{lead\.name\}/u);
   assert.match(list, /t-item line-clamp-2 min-w-0 break-words/u, "имя — до двух строк, как на карточке: фамилии и последние цифры звонков не режутся");

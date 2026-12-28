@@ -16,6 +16,7 @@ import { dayInOrganizationTimezone } from "../platform-task-deadline.ts";
 import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
 import { taskIsOpen } from "./task-queue.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
+import type { WaitingChat } from "./today-inbox.ts";
 import {
   TODAY_BANDS,
   TODAY_SECTIONS,
@@ -26,6 +27,7 @@ import {
   todayBlindBands,
   todayChatItems,
   todayHandoffItems,
+  todayInboxItems,
   todayLeadItems,
   todayRequestItems,
   todaySectionReads,
@@ -48,8 +50,9 @@ export type TodayRows =
   | (Read & Readonly<{ source: "tasks"; staff: readonly StaffTask[]; cases: readonly PlatformAdmissionsTaskQueueRow[] }>)
   | (Read & Readonly<{ source: "students" | "handoffs"; students: readonly StudentCaseQueueRow[] }>)
   | (Read & Readonly<{ source: "leads"; leads: readonly PipelineLead[] }>)
-  | (Read & Readonly<{ source: "requests"; leads: readonly PipelineLead[]; callsTab: boolean }>)
+  | (Read & Readonly<{ source: "requests"; leads: readonly PipelineLead[]; requestsPage: boolean; callsTab: boolean }>)
   | (Read & Readonly<{ source: "chats"; threads: readonly CaseChatThreadRow[] }>)
+  | (Read & Readonly<{ source: "inbox"; chats: readonly WaitingChat[] }>)
   | TodaySourceFailure;
 type ReadRows = Exclude<TodayRows, TodaySourceFailure>;
 
@@ -67,6 +70,8 @@ export type TodayRowsContext = Readonly<{
   team: TodayRoleSections;
   /** Переписка куратора не называет: чья она, видно только по делу. */
   curators: TodayCaseCurators;
+  /** Лиды, уже стоящие строкой «Новая заявка»: их чат второй строкой не нужен. */
+  requestLeads: ReadonlySet<string>;
 }>;
 
 function isRead(rows: TodayRows): rows is ReadRows {
@@ -79,6 +84,12 @@ export function todayCaseCurators(rows: TodayRows | null | undefined): TodayCase
     byCase: new Map(rows.students.map((row) => [row.studentCaseId, row.currentCuratorMembershipId])),
     complete: rows.state === "complete",
   });
+}
+
+/** Лиды строк «Новая заявка» и «Лид без ответственного» (звонки — другое действие, их чат остаётся). */
+export function todayRequestLeads(rows: TodayRows | null | undefined): ReadonlySet<string> {
+  if (!rows || !isRead(rows) || rows.source !== "requests") return new Set();
+  return new Set(todayRequestItems(rows.leads).filter((item) => item.band === "waiting").map((item) => item.key.slice("lead:".length)));
 }
 
 /** Этап каждого прочитанного клиента по id его лида или дела: задача и переписка сами этапа не несут. */
@@ -107,6 +118,16 @@ function ownsChat(studentCaseId: string, whose: TodayWhose, { curators, team }: 
   return curator === null ? whose.kind === "own" : whose.kind !== "none" && curator === whose.membershipId;
 }
 
+/**
+ * Чей чат без ответа: того, кто отвечает за клиента. Ничей стоит строкой отдела у того, кто отдел видит, иначе в своём списке —
+ * чтобы на него ответили; чат без лида в свой список не идёт (это старые переписки, не новые обращения).
+ */
+function ownsWaitingChat(chat: WaitingChat, whose: TodayWhose, { team }: TodayRowsContext): boolean {
+  if (chat.ownerMembershipId !== null) return whose.kind !== "none" && chat.ownerMembershipId === whose.membershipId;
+  if (chat.section === "sales" ? team.sales : team.admissions) return whose.kind === "none";
+  return whose.kind === "own" && (chat.section === "admissions" || chat.leadId !== null);
+}
+
 function itemsOf(rows: ReadRows, whose: TodayWhose, context: TodayRowsContext): readonly TodayItem[] {
   const today = dayInOrganizationTimezone(context.now);
   const none = whose.kind === "none";
@@ -125,9 +146,12 @@ function itemsOf(rows: ReadRows, whose: TodayWhose, context: TodayRowsContext): 
     case "requests":
       // Заявки без ответственного: строкой отдела у того, кто его видит, иначе — в своём списке, как раньше.
       return whose.kind === (context.team.sales ? "none" : "own")
-        ? todayRequestItems(rows.leads, { callsTab: rows.callsTab, assign: context.assign }) : [];
+        ? todayRequestItems(rows.leads, { requestsPage: rows.requestsPage, callsTab: rows.callsTab, assign: context.assign }) : [];
     case "chats":
       return todayChatItems(rows.threads.filter((thread) => ownsChat(thread.studentCaseId, whose, context)));
+    case "inbox":
+      return todayInboxItems(rows.chats.filter((chat) => ownsWaitingChat(chat, whose, context)
+        && !(chat.section === "sales" && chat.leadId !== null && context.requestLeads.has(chat.leadId))), { assign: context.assign });
   }
 }
 
@@ -161,7 +185,10 @@ export type TodayList = Readonly<{
   unassigned: string | null;
 }>;
 
-/** Сколько строк группы страница берёт у каждого списка отдела: дальше первых ждущих руководителю нужны числа, а не строки. */
+/**
+ * Сколько строк группы страница берёт у каждого списка отдела: дальше первых ждущих руководителю нужны числа, а не строки.
+ * Чаты без ответа берутся все: владелец 28.12.2026 — «всее должны быть там».
+ */
 export const TODAY_TEAM_ROWS = 30;
 
 export type TodayDepartment = Readonly<{
@@ -180,7 +207,7 @@ function listOf(who: Omit<TodayList, "counts" | "rows">, queue: TodayQueue, read
   return Object.freeze({
     ...who,
     counts: Object.fromEntries(TODAY_BANDS.map((band) => [band, count(band)])) as Record<TodayBand, number | null>,
-    rows: queue.bands.flatMap((view) => view.items.slice(0, limit)),
+    rows: queue.bands.flatMap((view) => view.items.filter((item, index) => index < limit || item.source === "inbox")),
   });
 }
 
@@ -217,6 +244,8 @@ function teamMembers(rows: readonly TodayRows[], teammates: readonly TodayTeamma
       for (const { stageKey, workflow } of read.leads) if (stageKey !== "handed_off") add(workflow.currentOwnerMembershipId, workflow.currentOwnerDisplayName, { leads: true });
     } else if (read.source === "students") {
       for (const row of read.students) add(row.currentCuratorMembershipId, row.currentCuratorDisplayName, { students: true });
+    } else if (read.source === "inbox") {
+      for (const chat of read.chats) add(chat.ownerMembershipId, chat.ownerName, chat.section === "sales" ? { leads: true } : { students: true });
     } else if (read.source === "tasks") {
       for (const task of read.staff) add(task.assigneeMembershipId, task.assigneeDisplayName, isCallbackTaskTitle(task.title) ? { calls: true } : {});
       for (const task of read.cases) if (taskIsOpen(task.status)) add(task.assigneeMembershipId, task.assigneeDisplayName, { studentTasks: true });
@@ -243,8 +272,9 @@ export function buildTodayTeam(rows: readonly TodayRows[], viewerId: string, con
     })
     .filter(({ role }) => both || role.sales || role.admissions)
     .sort((left, right) => left.name.localeCompare(right.name, "ru") || (left.id < right.id ? -1 : 1));
-  // Ничьими бывают только заявки и дела: недочитанные задачи или переписки их чисел не скрывают.
-  const nobody = rows.filter(({ source }) => source === "requests" || source === "handoffs").map((read) => todayReadOf(read, { kind: "none" }, context));
+  // Ничьими бывают только заявки, дела и чаты: недочитанные задачи или переписки их чисел не скрывают.
+  const nobody = rows.filter(({ source }) => source === "requests" || source === "handoffs" || source === "inbox")
+    .map((read) => todayReadOf(read, { kind: "none" }, context));
   const list = (who: Omit<TodayList, "counts" | "rows">, reads: readonly TodaySourceRead[]) => listOf(who, buildTodayQueue(reads, now), reads, TODAY_TEAM_ROWS);
 
   return Object.freeze(TODAY_SECTIONS.flatMap((section): TodayDepartment[] => {
@@ -278,9 +308,9 @@ export type TodayBoard = Readonly<{
   home: TodaySection;
 }>;
 
-/** Этап клиента у строки, которая сама его не знает: задача по студенту и переписка находят его по делу. */
+/** Этап клиента у строки, которая сама его не знает: задача по студенту и переписка находят его по делу, чат — по делу или лиду. */
 function withStages(list: TodayList, stages: ReadonlyMap<string, string>): TodayList {
-  const caseOf = (item: TodayItem) => item.task?.studentCaseId ?? (item.source === "chats" ? item.key.slice("chat:".length) : null);
+  const caseOf = (item: TodayItem) => item.task?.studentCaseId ?? (item.source === "chats" ? item.key.slice("chat:".length) : item.stageRef ?? null);
   return { ...list, rows: list.rows.map((item) => {
     const stage = item.stage ?? stages.get(caseOf(item) ?? "");
     return stage ? { ...item, stage } : item;

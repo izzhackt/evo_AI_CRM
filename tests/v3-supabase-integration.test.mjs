@@ -167,6 +167,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-settings.ts", // «Настройки → Телефония» T4b (17.10.2026): pure screen contract, no Supabase
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» называет клиента (18.10.2026): тот же лид, что читает страница «Задач», session
     "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026): RPC администратора от его имени; освобождённый объект удаляет service
+    "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026): RPC сотрудника от его имени
+    "today-inbox.ts", // «Сегодня»: разбор ответа 485, без Supabase
     "today-queue.ts", // #1067 (26.09.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "today-team.ts", // «Сегодня» по людям (27.12.2026): чистый разбор прочитанных строк по сотрудникам, без Supabase
@@ -268,6 +270,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-request-calls-source.ts", // «Заявки → Звонки» (18.10.2026)
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» (18.10.2026)
     "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026)
+    "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

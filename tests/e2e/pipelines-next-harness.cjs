@@ -180,6 +180,8 @@ function Harness({ initial }) {
   const router = React.useMemo(() => {
     const load = async (href, mode) => {
       const url = new URL(href, location.href);
+      // Стенд знает только страницы из настроек: переход дальше (например в карточку лида) записан в \`pushes\`, вид остаётся.
+      if (!PAGES[url.pathname]) return;
       if (mode === "push") history.pushState(null, "", url.pathname + url.search);
       if (mode === "replace") history.replaceState(null, "", url.pathname + url.search);
       const content = await renderPage(url.pathname, url.search);
@@ -210,8 +212,11 @@ function Harness({ initial }) {
 }
 (async () => {
   window.__harness = { pushes: [], refreshes: [], recoverable: [] };
+  // Next.js встраивает history.pushState и replaceState в свой маршрутизатор: useSearchParams видит новый адрес.
   const pushState = history.pushState.bind(history);
   history.pushState = (...args) => { pushState(...args); window.dispatchEvent(new Event("harness:pushstate")); };
+  const replaceState = history.replaceState.bind(history);
+  history.replaceState = (...args) => { replaceState(...args); window.dispatchEvent(new Event("harness:pushstate")); };
   const initial = { pathname: location.pathname, search: location.search.slice(1), content: await renderPage(location.pathname, location.search) };
   hydrateRoot(document.getElementById("root"), h(Harness, { initial }), {
     onRecoverableError: (error) => window.__harness.recoverable.push(String((error && error.message) || error)),

@@ -19,8 +19,8 @@ const PLATFORM_STAFF_PAGE_ALLOWLIST = new Set([
   // «Договор» клиента из карточки лида (26.12.2026): только из своей ссылки `?id=`.
   "/profile/contract",
   "/requests",
-  // Retired route (unified workflow S1, replaced by /requests, gated by
-  // sales.read not admissions.read): kept connected so old bookmarks/links
+  // Retired route (unified workflow S1, replaced by /requests, which only the
+  // real admin opens since 28.12.2026): kept connected so old bookmarks/links
   // still resolve. The page itself is an unconditional redirect.
   "/admissions-requests",
   "/settings",

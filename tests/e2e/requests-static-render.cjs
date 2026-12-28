@@ -11,8 +11,7 @@
  * Рисуется НАСТОЯЩАЯ страница `src/app/(staff)/requests/page.tsx` в
  * настоящем `AppShell`; подменены только границы данных и прав: смотрящий,
  * список сотрудников формы лида, серверные действия и чтение очереди.
- * Чтение отдаёт СИНТЕТИЧЕСКИЙ ответ в форме `staff_requests_queue_v3`
- * (телефония T9; v2 — миграция 250) и проходит через настоящий `parseRequestsQueue` с
+ * Чтение отдаёт СИНТЕТИЧЕСКИЙ ответ в форме `staff_requests_queue_v5` и проходит через настоящий `parseRequestsQueue` с
  * настоящими декодерами анкеты и консультации — страница видит ровно то, что
  * пропустил бы контракт. Люди, контакты и заявки выдуманы для проверки
  * вёрстки и не являются записями EVO. Живой Supabase, права и данные этот
@@ -123,7 +122,7 @@ function questionnaire(n, first, last, countries) {
   };
 }
 
-/** Строки в форме v3 до отбора по вкладке и состоянию (всё, что роль читает). */
+/** Строки в форме чтения до отбора по вкладке и состоянию (всё, что роль читает). */
 function leadRow(n, fields) {
   const leadId = id("dddddddd", n);
   return {
@@ -184,6 +183,12 @@ const ALL_ROWS = [
   consultationRow(8, { name: "Руслан Черновиков", at: "2026-09-21T07:30:00Z", handledBy: "Бекболот Примеров" }),
   leadRow(9, { name: "Абитуриент с очень длинным двойным именем Нурсултан-Бекмурза Тестов", at: "2026-09-20T04:00:00Z", phone: "+996 555 000 109" }),
 ];
+// Чаты (28.12.2026): Instagram — без телефона и почты, свободный и взятый; клиент WhatsApp с именем из невидимых знаков.
+const CHAT_ROWS = [
+  leadRow(41, { name: "Бермет Инстаграмова", source: "instagram", at: "2026-09-27T05:02:00Z" }),
+  leadRow(42, { name: "@primer_abiturient", source: "instagram", at: "2026-09-25T14:30:00Z", owner: COLLEAGUE }),
+  leadRow(43, { name: "\u3164\u2800", source: "whatsapp", at: "2026-09-27T04:45:00Z", phone: "+996700000443" }),
+];
 // Звонки (телефония T9): лиды по неизвестным номерам, без ответственного и взятый звонок.
 const CALL_ROWS = [
   leadRow(31, { name: "Звонок ••••4521", source: "phone_call", at: "2026-09-27T04:20:00Z", phone: "+996 700 004 521" }),
@@ -197,15 +202,15 @@ const SALES_ROWS = [
 ];
 
 const TAB_OF = (row) => (row.raw.kind === "lead" ? row.raw.source : row.raw.kind);
-const SOURCE_OF_TAB = { website: "website", whatsapp: "whatsapp", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation" };
+const SOURCE_OF_TAB = { website: "website", whatsapp: "whatsapp", instagram: "instagram", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation" };
 
 /**
- * Ответ v3 так, как его собрал бы сервер: отбор, числа всех вкладок, последняя заявка.
+ * Ответ v5 так, как его собрал бы сервер: отбор, числа всех вкладок, последняя заявка.
  * Звонки (`phoneCalls`) входят в чтение, только когда телефония включена для сотрудников.
  */
 function queueResponse(rows, states, source, status, limit, calls = false) {
-  const tabs = ["website", "whatsapp", "phone_call", "chinese_lesson", "application", "consultation"];
-  const kindOfTab = { website: "lead", whatsapp: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation" };
+  const tabs = ["website", "whatsapp", "instagram", "phone_call", "chinese_lesson", "application", "consultation"];
+  const kindOfTab = { website: "lead", whatsapp: "lead", instagram: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation" };
   const phoneCalls = calls && states.lead === "ready";
   const readable = rows.filter((row) => states[row.raw.kind] === "ready" && (phoneCalls || TAB_OF(row) !== "phone_call"));
   const counts = Object.fromEntries(tabs.map((tab) => [tab, states[kindOfTab[tab]] === "ready" && (tab !== "phone_call" || phoneCalls)
@@ -216,7 +221,7 @@ function queueResponse(rows, states, source, status, limit, calls = false) {
     .slice(0, limit);
   const latestAt = ofSource.length ? ofSource.map((row) => row.sortAt).sort().at(-1) : null;
   return {
-    version: 4, offset: 0, organizationId: ORG, source, status, limit, states, phoneCalls, counts, latestAt,
+    version: 5, offset: 0, organizationId: ORG, source, status, limit, states, phoneCalls, counts, latestAt,
     rows: picked.map((row) => row.raw), nextCursor: null, previousCursor: null,
   };
 }
@@ -247,6 +252,9 @@ const SCENARIOS = {
   "calls-hidden": { actor: "admin", search: "status=all", rows: [...ALL_ROWS, ...CALL_ROWS], states: { lead: "ready", application: "ready", consultation: "ready" }, calls: false },
   // Устаревшая ссылка на вкладку «Звонки» при выключенной телефонии.
   "calls-off-link": { actor: "admin", search: "source=phone_call", rows: [...ALL_ROWS, ...CALL_ROWS], states: { lead: "ready", application: "ready", consultation: "ready" }, calls: false },
+  // Чаты: вкладка Instagram с числом; лид без имени назван номером.
+  chats: { actor: "admin", search: "", rows: [...ALL_ROWS, ...CALL_ROWS, ...CHAT_ROWS], states: { lead: "ready", application: "ready", consultation: "ready" }, calls: true },
+  "chats-instagram": { actor: "admin", search: `source=instagram&open=lead:${id("dddddddd", 41)}`, rows: [...ALL_ROWS, ...CHAT_ROWS], states: { lead: "ready", application: "ready", consultation: "ready" } },
   // Чтение не удалось: вкладки без чисел, ошибка с «Повторить».
   error: { actor: "admin", search: "", rows: ALL_ROWS, states: { lead: "ready", application: "ready", consultation: "ready" }, fail: "unavailable" },
 };
@@ -255,7 +263,7 @@ const SCENARIOS = {
  * «Новый вид» (27.10.2026): те же синтетические данные, что у прежних сценариев; единственный вид для всех ролей (`next-sales-cookie`,
  * `next-preview` — продажи и просмотр роли). `next-error`, `next-invalid` — сбой чтения и неверная ссылка.
  */
-const NEXT_BASES = ["empty", "populated", "waiting", "drawer", "drawer-lead", "sales-empty", "sales-untakeable", "preview", "calls", "calls-dial", "calls-off-link", "error"];
+const NEXT_BASES = ["empty", "populated", "waiting", "drawer", "drawer-lead", "sales-empty", "sales-untakeable", "preview", "calls", "calls-dial", "calls-off-link", "chats", "chats-instagram", "error"];
 const NEXT_SCENARIOS = {
   ...Object.fromEntries(NEXT_BASES.map((name) => [`next-${name}`, { ...SCENARIOS[name] }])),
   "next-sales-cookie": { ...SCENARIOS["sales-empty"] },
@@ -465,42 +473,54 @@ async function screenshots() {
 
 async function json() {
   const out = [];
-  for (const name of Object.keys(SCENARIOS)) out.push({ name, html: await renderScenario(name) });
+  for (const name of Object.keys(SCENARIOS)) out.push({ name, html: await renderScenario(name), panel: await renderPanel(name) });
   process.stdout.write(JSON.stringify(out));
 }
 
+/** Свойства `RequestsNextView`, которые настоящая страница отдаёт `RequestsNextLazy` в этом сценарии; «сейчас» и `randomUUID` предсказуемы. */
+async function lazyProps(name) {
+  const { RequestsNextLazy } = require(join(ROOT, "src/components/staff/requests-next/RequestsNextLazy.tsx"));
+  const page = require(join(ROOT, "src/app/(staff)/requests/page.tsx")).default;
+  current = SCENARIOS[name] ?? NEXT_SCENARIOS[name];
+  const originalUuid = nodeCrypto.randomUUID;
+  nodeCrypto.randomUUID = syntheticUuids();
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length) super(...args); else super(NOW.getTime()); }
+    static now() { return NOW.getTime(); }
+  };
+  try {
+    const content = await page({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(current.search))) });
+    const view = findElement(content, (element) => element.type === RequestsNextLazy);
+    if (!view) throw new Error("the page renders no RequestsNextLazy");
+    return view.props;
+  } finally {
+    nodeCrypto.randomUUID = originalUuid;
+    globalThis.Date = RealDate;
+  }
+}
 
+/** Панель открытой записи: на экране её вставляет клиент (портал), поэтому в разметке страницы её нет. Записи не открыто — null. */
+async function renderPanel(name) {
+  const { requestSheetContent } = require(join(ROOT, "src/components/staff/requests-next/RequestSheetBody.tsx"));
+  const props = await lazyProps(name);
+  const row = props.open && props.read.queue?.rows.find((candidate) => candidate.kind === props.open.kind && candidate.id === props.open.id);
+  return row ? renderToStaticMarkup(withContexts(requestSheetContent(row, props, "/requests", NOW).body, current.search)) : null;
+}
 
 /**
  * «Новый вид»: свойства `RequestsNextView` (их передаёт страница в `RequestsNextLazy`) по сценариям — для tests/e2e/ui-next-today-client.cjs, который
  * собирает тот же компонент esbuild'ом и гоняет в Chromium (панель записи, действия, клавиатура).
  */
 async function nextProps() {
-  const { RequestsNextLazy } = require(join(ROOT, "src/components/staff/requests-next/RequestsNextLazy.tsx"));
-  const page = require(join(ROOT, "src/app/(staff)/requests/page.tsx")).default;
   const out = {};
   for (const name of ["next-populated", "next-calls-dial", "next-waiting"]) {
-    current = NEXT_SCENARIOS[name];
-    const originalUuid = nodeCrypto.randomUUID;
-    nodeCrypto.randomUUID = syntheticUuids();
-    const RealDate = Date;
-    globalThis.Date = class extends RealDate {
-      constructor(...args) { if (args.length) super(...args); else super(NOW.getTime()); }
-      static now() { return NOW.getTime(); }
-    };
-    try {
-      const content = await page({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(current.search))) });
-      const view = findElement(content, (element) => element.type === RequestsNextLazy);
-      if (!view) throw new Error("the page renders no RequestsNextLazy");
-      // Рамка страницы (`help`, `actions`, форма лида) приходит рядом со свойствами очереди: клиентскому стенду нужны только они.
-      assertFlightProps(view.props, `${name}: RequestsNextLazy`);
-      const viewProps = { ...view.props };
-      for (const key of ["help", "actions", "children"]) delete viewProps[key];
-      out[name] = viewProps;
-    } finally {
-      nodeCrypto.randomUUID = originalUuid;
-      globalThis.Date = RealDate;
-    }
+    const props = await lazyProps(name);
+    // Рамка страницы (`help`, `actions`, форма лида) приходит рядом со свойствами очереди: клиентскому стенду нужны только они.
+    assertFlightProps(props, `${name}: RequestsNextLazy`);
+    const viewProps = { ...props };
+    for (const key of ["help", "actions", "children"]) delete viewProps[key];
+    out[name] = viewProps;
   }
   process.stdout.write(JSON.stringify(out));
 }

@@ -2,8 +2,8 @@ import { PLATFORM_SALES_STAGES, type PlatformSalesStage } from "./platform-sales
 import type { StudentApplication } from "./student-application-contract.ts";
 
 /**
- * «Заявки» (Э3, 27.09.2026): контракт чтения `platform.staff_requests_queue_v3`
- * (телефония T9; v2 из миграции 250 берёт лиды только `website` и `whatsapp`).
+ * «Заявки» (Э3, 27.09.2026): контракт чтения `platform.staff_requests_queue_v5`
+ * (с 28.12.2026: лиды из Instagram, читает только администратор).
  * Вкладка — источник, состояние — «Ждут разбора» или «Все»;
  * ждёт разбора лид без ответственного и не переданный, анкета `pending`,
  * консультация `requested`. Числа вкладок приходят из чтения при выбранном
@@ -14,21 +14,25 @@ import type { StudentApplication } from "./student-application-contract.ts";
  * `phoneCalls`, и без него звонков в чтении нет вовсе (ни строк, ни числа), чтобы слияние
  * кода ничего не открывало до приёмки (план телефонии §9.1).
  */
-export const REQUEST_SOURCE_FILTERS = ["all", "website", "whatsapp", "phone_call", "chinese_lesson", "platform_application", "portal_consultation"] as const;
+
+/** Источники лидов очереди (`platform.leads.source_key`), в порядке вкладок. */
+export const REQUEST_LEAD_SOURCES = ["website", "whatsapp", "instagram", "phone_call", "chinese_lesson"] as const;
+export type RequestLeadSource = typeof REQUEST_LEAD_SOURCES[number];
+export const REQUEST_SOURCE_FILTERS = ["all", ...REQUEST_LEAD_SOURCES, "platform_application", "portal_consultation"] as const;
 export type RequestSourceFilter = typeof REQUEST_SOURCE_FILTERS[number];
 export const REQUEST_STATUS_FILTERS = ["waiting", "all"] as const;
 export type RequestStatusFilter = typeof REQUEST_STATUS_FILTERS[number];
 export const REQUEST_KINDS = ["lead", "application", "consultation"] as const;
 export type RequestKind = typeof REQUEST_KINDS[number];
 export type RequestKindState = "ready" | "forbidden";
-/** Ключи чисел вкладок: у лидов четыре источника (с 09.12.2026 и «Китайский: урок», миграция 418), у анкет и консультаций — по одному. */
-export const REQUEST_TABS = ["website", "whatsapp", "phone_call", "chinese_lesson", "application", "consultation"] as const;
+/** Ключи чисел вкладок: у лидов — по источнику, у анкет и консультаций — по одному. */
+export const REQUEST_TABS = [...REQUEST_LEAD_SOURCES, "application", "consultation"] as const;
 export type RequestTab = typeof REQUEST_TABS[number];
 export const REQUEST_TAB_SOURCE: Readonly<Record<RequestTab, Exclude<RequestSourceFilter, "all">>> = {
-  website: "website", whatsapp: "whatsapp", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation",
+  website: "website", whatsapp: "whatsapp", instagram: "instagram", phone_call: "phone_call", chinese_lesson: "chinese_lesson", application: "platform_application", consultation: "portal_consultation",
 };
 const TAB_KIND: Readonly<Record<RequestTab, RequestKind>> = {
-  website: "lead", whatsapp: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation",
+  website: "lead", whatsapp: "lead", instagram: "lead", phone_call: "lead", chinese_lesson: "lead", application: "application", consultation: "consultation",
 };
 export const REQUESTS_PAGE_SIZE = 50;
 
@@ -65,8 +69,6 @@ export type RequestLeadTake = Readonly<{
   nextActionText: string | null;
   nextActionDueDate: string | null;
 }>;
-/** Источники лидов очереди. */
-export type RequestLeadSource = "website" | "whatsapp" | "phone_call" | "chinese_lesson";
 type RowBase = Readonly<{ id: string; occurredAt: string; personName: string }>;
 export type RequestLeadRow = RowBase & Readonly<{
   kind: "lead"; source: RequestLeadSource; email: string | null; phone: string | null; leadId: string;
@@ -114,8 +116,8 @@ function date(value: unknown): value is string {
 function sameFilters(value: Record<string, unknown>, filters: RequestFilters): boolean {
   return value.source === filters.source && value.status === filters.status && value.limit === filters.limit;
 }
-function isLeadSource(source: string): source is RequestLeadSource {
-  return source === "website" || source === "whatsapp" || source === "phone_call" || source === "chinese_lesson";
+export function isLeadSource(source: string | null): source is RequestLeadSource {
+  return REQUEST_LEAD_SOURCES.includes(source as RequestLeadSource);
 }
 export function requestKindOfSource(source: Exclude<RequestSourceFilter, "all">): RequestKind {
   return isLeadSource(source) ? "lead" : source === "platform_application" ? "application" : "consultation";
@@ -259,10 +261,10 @@ export function parseRequestsQueue(
   decodeConsultation: (raw: unknown) => ConsultationRow,
 ): RequestsQueue {
   if (!keys(value, "counts,latestAt,limit,nextCursor,offset,organizationId,phoneCalls,previousCursor,rows,source,states,status,version")
-    || value.version !== 4 || value.organizationId !== organizationId || !sameFilters(value, selection)
+    || value.version !== 5 || value.organizationId !== organizationId || !sameFilters(value, selection)
     || !Number.isSafeInteger(value.offset) || (value.offset as number) < 0
     || !keys(value.states, "application,consultation,lead")
-    || !keys(value.counts, "application,chinese_lesson,consultation,phone_call,website,whatsapp")
+    || !keys(value.counts, [...REQUEST_TABS].sort().join(","))
     || typeof value.phoneCalls !== "boolean"
     || (value.latestAt !== null && !timestamp(value.latestAt))
     || !Array.isArray(value.rows) || value.rows.length > selection.limit) return invalid();
@@ -280,7 +282,8 @@ export function parseRequestsQueue(
   }
   const latestAt = value.latestAt as string | null;
   const rows: RequestRow[] = value.rows.map((raw): RequestRow => {
-    if (!record(raw) || !uuid(raw.id) || !timestamp(raw.occurredAt) || !text(raw.personName, 500) || !raw.personName.trim()
+    // Пустое имя (клиент назвал себя пробелами) не прячет всю очередь: экран назовёт такого клиента номером.
+    if (!record(raw) || !uuid(raw.id) || !timestamp(raw.occurredAt) || !text(raw.personName, 500)
       || !REQUEST_KINDS.includes(raw.kind as RequestKind) || states[raw.kind as RequestKind] !== "ready"
       || (selection.source !== "all" && raw.source !== selection.source)
       || latestAt === null || raw.occurredAt > latestAt) return invalid();

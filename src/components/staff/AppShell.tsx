@@ -19,6 +19,7 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { isStaffPreview, staffHasPermission, staffHomeRoute } from "@/lib/platform-access";
 import type { StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
 import { logoutStaffAction, selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
+import { ViewAsMenu, type ViewAsProps } from "@/components/staff/view-as/ViewAsMenu";
 import { EvoLogo } from "@/components/platform/brand/EvoLogo";
 import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/components/ui";
@@ -473,6 +474,7 @@ export function AppShell({
   financeSection,
   menuCollapsed = false,
   initialChatUnread = 0,
+  viewAs,
 }: {
   children: ReactNode;
   actor: ActivePlatformActor;
@@ -488,6 +490,8 @@ export function AppShell({
   menuCollapsed?: boolean;
   /** Непрочитанные сообщения студентов у «Переписки» до первого опроса колокольчика. */
   initialChatUnread?: number;
+  /** «Смотреть как» — только настоящему администратору: тогда имя внизу меню открывает список сотрудников. */
+  viewAs?: ViewAsProps;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -495,7 +499,7 @@ export function AppShell({
   const navigation = buildV3Navigation(actor, pathname, query, { financeSection });
   const tabs = shellTabs(navigation);
   const previewing = isStaffPreview(actor);
-  const canCreateTask = !previewing && staffHasPermission(actor, "staff.task.create");
+  const canCreateTask = !previewing && !viewAs?.viewing && staffHasPermission(actor, "staff.task.create");
   const board = isBoardRoute(pathname);
   const [collapsed, setCollapsed] = useState(menuCollapsed);
   const rail = collapsed;
@@ -607,6 +611,22 @@ export function AppShell({
     : [...new Set(actor.assignments.map((assignment) => assignment.label))].join(", ") || "Права ещё не назначены";
   const home = staffHomeRoute(actor);
   const unreadCount = unread && unread !== "0" ? unread : null;
+  // Имя и роль внизу меню; в просмотре чужими глазами — на тёмном фоне переключателя, со словом «Только просмотр».
+  const viewingNow = Boolean(viewAs?.viewing);
+  const identity = (
+    <>
+      <span className={cn("t-item block truncate", viewingNow ? "text-surface" : "text-fg")} title={displayName}>{displayName}</span>
+      <span
+        className={cn("t-meta mt-0.5 block truncate", viewingNow ? "text-surface" : "text-fg-3")}
+        title={accessLabel}
+        data-testid="active-role"
+        data-role={presentationRole ?? systemRole}
+        data-system-role={systemRole}
+      >
+        {viewingNow ? "Только просмотр" : accessLabel}
+      </span>
+    </>
+  );
   const settingsBadge: MenuBadge | null = deletionRequests && deletionRequests.open > 0
     ? {
       count: deletionRequests.open,
@@ -813,18 +833,13 @@ export function AppShell({
             </div>
             {/* «Набор виджетов» (/ui-kit) в меню не показывается (решение пользователя 07.11.2026): страница открывается по адресу, только администратору. */}
             {/* Имя и роль — во всю ширину строки (от края логотипа), каждая в одну строку; целиком — в подсказке. */}
-            <p className={cn("min-w-0 px-5 pb-3 pt-1", rail && "md:sr-only")}>
-              <span className="t-item block truncate text-fg" title={displayName}>{displayName}</span>
-              <span
-                className="t-meta mt-0.5 block truncate text-fg-3"
-                title={accessLabel}
-                data-testid="active-role"
-                data-role={presentationRole ?? systemRole}
-                data-system-role={systemRole}
-              >
-                {accessLabel}
-              </span>
-            </p>
+            {viewAs ? (
+              <div className="flex flex-col">
+                <ViewAsMenu {...viewAs} rail={rail}>{identity}</ViewAsMenu>
+              </div>
+            ) : (
+              <p className={cn("min-w-0 px-5 pb-3 pt-1", rail && "md:sr-only")}>{identity}</p>
+            )}
           </div>
         </nav>
 

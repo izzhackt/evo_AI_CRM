@@ -9130,6 +9130,162 @@ SQL
       exit 1
     fi
   fi
+  # «Сегодня» → «Ждут»: все чаты без ответа (28.12.2026). Matched by name, not number. A second apply refuses
+  # (a486_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_today_waiting_chats.sql ]]; then
+    t486_again_log="$(mktemp -t evo-t486-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t486_again_log" 2>&1; then
+      echo "migration 486 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a486_already_applied" "$t486_again_log"; then
+      echo "a second apply of migration 486 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t486_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t486_again_log"
+    waiting_chats_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_today_waiting_chats.sql </dev/null)"
+    printf '%s\n' "$waiting_chats_log"
+    if ! grep -q 'A486_TODAY_WAITING_CHATS_SUITE_PASSED' <<<"$waiting_chats_log"; then
+      echo "platform_today_waiting_chats.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Взять себе» из «Неразобранного» leaves a receipt (28.12.2026). Matched by name, not number. A second apply refuses
+  # (unsorted_take_receipt_already_applied), then the suite, insisting on its marker: after a take the sales board and
+  # «Заявки» still read, and the migration repairs a lead taken by the command of 470.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted_take_receipt.sql ]]; then
+    unsorted_take_again_log="$(mktemp -t evo-unsorted-take-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$unsorted_take_again_log" 2>&1; then
+      echo "the unsorted take receipt migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "unsorted_take_receipt_already_applied" "$unsorted_take_again_log"; then
+      echo "a second apply of the unsorted take receipt migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$unsorted_take_again_log" >&2
+      exit 1
+    fi
+    rm -f "$unsorted_take_again_log"
+    unsorted_take_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v "migration_file=/workspace/$migration" \
+      -f /workspace/supabase/tests/platform_sales_unsorted_take_receipt.sql </dev/null)"
+    printf '%s\n' "$unsorted_take_log"
+    if ! grep -q 'UNSORTED_TAKE_RECEIPT_SUITE_PASSED' <<<"$unsorted_take_log"; then
+      echo "platform_sales_unsorted_take_receipt.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # A website request opens a lead nobody owns (28.12.2026). Matched by name, not number. A second apply refuses
+  # (website_lead_unassigned_anchor_drift), then the suite, insisting on its marker: the request waits in «Заявки», a repeat
+  # joins the lead and keeps its owner, the gate of the configured membership and the caller are as before.
+  if [[ "$(basename "$migration")" == *_platform_website_lead_unassigned.sql ]]; then
+    website_unassigned_again_log="$(mktemp -t evo-website-unassigned-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$website_unassigned_again_log" 2>&1; then
+      echo "the unassigned website lead migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "website_lead_unassigned_anchor_drift" "$website_unassigned_again_log"; then
+      echo "a second apply of the unassigned website lead migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$website_unassigned_again_log" >&2
+      exit 1
+    fi
+    rm -f "$website_unassigned_again_log"
+    website_unassigned_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_website_lead_unassigned.sql </dev/null)"
+    printf '%s\n' "$website_unassigned_log"
+    if ! grep -q 'WEBSITE_LEAD_UNASSIGNED_SUITE_PASSED' <<<"$website_unassigned_log"; then
+      echo "platform_website_lead_unassigned.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Заявки»: лиды из Instagram, очередь читает только администратор (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_v5_exists), then the suite, insisting on its marker: the new tab, paging, «Взять себе», everybody
+  # but the Admin refused, v4 unchanged for the previous release.
+  if [[ "$(basename "$migration")" == *_platform_requests_queue_instagram.sql ]]; then
+    requests_instagram_again_log="$(mktemp -t evo-requests-instagram-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_instagram_again_log" 2>&1; then
+      echo "the Instagram requests migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_v5_exists" "$requests_instagram_again_log"; then
+      echo "a second apply of the Instagram requests migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_instagram_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_instagram_again_log"
+    requests_instagram_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_requests_queue_instagram.sql </dev/null)"
+    printf '%s\n' "$requests_instagram_log"
+    if ! grep -q 'REQUESTS_QUEUE_INSTAGRAM_SUITE_PASSED' <<<"$requests_instagram_log"; then
+      echo "platform_requests_queue_instagram.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Смотреть как» (владелец 28.12). Matched by name, not number. Right after the migration: a second apply refuses
+  # (a490_already_applied), then the suite, insisting on its marker: the hook swaps identity only for an admin with a
+  # live view, everything in that request is read-only, and every other caller's header changes nothing.
+  if [[ "$(basename "$migration")" == *_platform_view_as.sql ]]; then
+    view_as_again_log="$(mktemp -t evo-view-as-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$view_as_again_log" 2>&1; then
+      echo "the view-as migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a490_already_applied" "$view_as_again_log"; then
+      echo "a second apply of the view-as migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$view_as_again_log" >&2
+      exit 1
+    fi
+    rm -f "$view_as_again_log"
+    view_as_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_view_as.sql </dev/null)"
+    printf '%s\n' "$view_as_log"
+    if ! grep -q 'A490_VIEW_AS_SUITE_PASSED' <<<"$view_as_log"; then
+      echo "platform_view_as.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Заявки»: the earlier versions of the queue read are dropped (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_old_reads_already_dropped), then the suite, insisting on its marker: v1–v4 are gone, v5 answers
+  # the Admin as before.
+  if [[ "$(basename "$migration")" == *_platform_drop_old_requests_queue_reads.sql ]]; then
+    requests_old_reads_again_log="$(mktemp -t evo-requests-old-reads-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_old_reads_again_log" 2>&1; then
+      echo "the migration that drops the earlier requests reads applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_old_reads_already_dropped" "$requests_old_reads_again_log"; then
+      echo "a second apply of the migration that drops the earlier requests reads failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_old_reads_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_old_reads_again_log"
+    requests_old_reads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_drop_old_requests_queue_reads.sql </dev/null)"
+    printf '%s\n' "$requests_old_reads_log"
+    if ! grep -q 'REQUESTS_QUEUE_OLD_READS_SUITE_PASSED' <<<"$requests_old_reads_log"; then
+      echo "platform_drop_old_requests_queue_reads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

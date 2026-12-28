@@ -1,6 +1,7 @@
 import { staffCan } from "./platform-access.ts";
 import { isDisplayPhone } from "./phone-display.ts";
 import type { PlatformActor } from "./platform-auth";
+import { hasVisibleText } from "./visible-text.ts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1610,7 +1611,8 @@ function parseWhatsAppContact(value: unknown): PlatformWhatsAppContact | null {
     ? value.contact_phone
     : null;
   if ((value.contact_name !== null && (name === null || name.length > 500)) || phone === null) return null;
-  return Object.freeze({ conversationId, name: name?.trim() ?? null, phone });
+  // Имя из одних невидимых знаков — это «имени нет»: иначе вместо номера на экране пустая строка.
+  return Object.freeze({ conversationId, name: name !== null && hasVisibleText(name) ? name.trim() : null, phone });
 }
 
 export function normalizePlatformWhatsAppContact(value: unknown): PlatformWhatsAppContact {

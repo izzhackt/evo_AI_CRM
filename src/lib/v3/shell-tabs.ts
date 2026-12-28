@@ -69,13 +69,14 @@ export function shellTabLabel(link: Pick<V3NavigationLink, "id" | "label">): Rea
 
 /**
  * Порядок из решения владельца 26.09.2026: Admin и поступление — дела и
- * переписка, продажи — воронка и заявки. Переписка поступления — пункт
+ * переписка, продажи — воронка и задачи. Переписка поступления — пункт
  * «Переписка» (27.09.2026; имя пункта короткое с 28.09.2026, поэтому у
- * вкладки нет отдельного доступного имени). WhatsApp продаж мест не
- * занимает: четыре места продаж уже заняты, он — в «Ещё».
+ * вкладки нет отдельного доступного имени). «Заявки» с 28.12.2026 видит только
+ * администратор, а у него набор поступления: место продаж, где они стояли,
+ * занимает следующий пункт меню — Inbox.
  */
 const ADMISSIONS_TABS: readonly V3NavigationLinkId[] = ["home", "admissions-worklist", "tasks", "messages"];
-const SALES_TABS: readonly V3NavigationLinkId[] = ["home", "pipeline", "requests", "tasks"];
+const SALES_TABS: readonly V3NavigationLinkId[] = ["home", "pipeline", "tasks"];
 
 export type ShellTabs = Readonly<{
   /** Чей набор вкладок: по разделам, которые роль видит. */
@@ -101,7 +102,7 @@ export function visibleNavigationLinks(navigation: NavigationLists): V3Navigatio
 /**
  * Вкладки нижней панели. Набор выбирается по видимым разделам: доска или
  * «Переписка» (право admissions.read) — набор поступления, иначе
- * воронка или заявки — набор продаж. Пункт, которого роль не видит, не
+ * воронка — набор продаж. Пункт, которого роль не видит, не
  * показывается; свободное место занимает следующий видимый раздел по порядку
  * меню (кроме «Настроек» — они в «Ещё»). Больше четырёх мест не бывает.
  */
@@ -109,7 +110,7 @@ export function shellTabs(navigation: NavigationLists): ShellTabs {
   const visible = visibleNavigationLinks(navigation);
   const byId = new Map(visible.map((link) => [link.id, link]));
   const kind = byId.has("admissions-pipeline") || byId.has("messages") ? "admissions"
-    : byId.has("pipeline") || byId.has("requests") ? "sales"
+    : byId.has("pipeline") ? "sales"
     : "other";
   const preferred = kind === "admissions" ? ADMISSIONS_TABS : kind === "sales" ? SALES_TABS : [];
   const links = preferred.flatMap((id) => byId.get(id) ?? []);

@@ -33,6 +33,7 @@ function loadModule(file) {
   const existing = cache.get(file);
   if (existing) return existing.exports;
   const source = readFileSync(file, "utf8");
+  if (file.endsWith(".json")) return { __esModule: true, default: JSON.parse(source) };
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -361,6 +362,24 @@ test("country sample sets: the medical blank only for China, real passport for e
   );
 });
 
+test("Czech examples: only in a Czech case, next to the shared ones, and never instead of them elsewhere", () => {
+  const ids = (key, country, label = "") => documentGuideView({ requirementKey: key, label }, "ru", country).sampleSets.map((set) => set.id);
+  assert.deepEqual(ids("bank_statement", "CZ"), ["bank-cz"], "the Czech bank letter replaces the general one");
+  assert.deepEqual(ids("application_form", "CZ"), ["school-form-cz"]);
+  assert.deepEqual(ids("payment_receipt", "CZ"), ["payment-cz", "deposit-bill-cz"], "the receipt goes first, the bill second");
+  assert.deepEqual(ids(null, "CZ", "Чек об оплате вузу"), ["payment-cz", "deposit-bill-cz"]);
+  assert.deepEqual(ids("parental_consent", "CZ"), ["consent-cz", "consent"]);
+  assert.deepEqual(ids("passport", "CZ"), ["passport"], "shared examples stay");
+  assert.equal(documentGuideView({ requirementKey: "parental_consent", label: "" }, "ru", "CZ").sampleSets[0].download?.href,
+    "/portal/document-samples/cz-consent.pdf");
+  for (const country of ["CN", "MY", null]) {
+    for (const type of DOCUMENT_GUIDE_TYPES) {
+      assert.deepEqual(ids(type, country).filter((id) => id.endsWith("-cz")), [], `${type}: ${country}`);
+    }
+    assert.deepEqual(ids("bank_statement", country), ["bank"], String(country));
+  }
+});
+
 test("the photo memo shows the size of the student's country", () => {
   const cn = renderGuide({ label: "Фото", requirementKey: null, locale: "ru", country: "CN" });
   assert.match(cn, /33×48 мм · белый фон · 8 печатных и 1 электронное/u);
@@ -368,6 +387,9 @@ test("the photo memo shows the size of the student's country", () => {
   const my = renderGuide({ label: "Фото", requirementKey: null, locale: "ru", country: "MY" });
   assert.match(my, /35×45 мм · белый фон · цифровой файл JPG/u);
   assert.match(my, /Скан напечатанного фото не подойдёт/u);
+  const cz = renderGuide({ label: "Фото", requirementKey: null, locale: "ru", country: "CZ" });
+  assert.match(cz, /35×45 мм/u);
+  assert.doesNotMatch(cz, /Скан напечатанного фото/u);
   const any = renderGuide({ label: "Фото", requirementKey: null, locale: "ky" });
   assert.match(any, /Ак фон · түстүү · иштетүүсүз/u);
   assert.match(any, />Туура</u);
@@ -428,6 +450,13 @@ test("each document's help follows the country of its case; an unknown case fall
   assert.equal(documentGuideCountry("case-my", caseCountries, "CN"), "MY", "two cases, two countries: each row its own");
   assert.equal(documentGuideCountry("case-unknown", caseCountries, "MY"), "MY", "an unknown case: the choice");
   assert.equal(documentGuideCountry("case-cn", new Map(), null), null, "a failed read and no choice: the general help");
+  // A Europe case comes from the database as the direction EUROPE: the student's own European country names it.
+  const europe = new Map([["case-eu", "EUROPE"]]);
+  const samplesFor = (choice) => documentGuideView({ requirementKey: "bank_statement", label: "" }, "ru",
+    documentGuideCountry("case-eu", europe, choice)).sampleSets.map((set) => set.id);
+  assert.equal(documentGuideCountry("case-eu", europe, "CZ"), "CZ");
+  assert.deepEqual(samplesFor("CZ"), ["bank-cz"]);
+  for (const choice of ["CN", "MY", "IT", "UNDECIDED", null]) assert.deepEqual(samplesFor(choice), ["bank"], `Europe case, choice ${choice}`);
 
   const page = readFileSync(path.join(root, "src/app/(portal)/portal/documents/page.tsx"), "utf8");
   assert.match(page, /import \{ readStudentPortalCaseDirections \} from "@\/lib\/v3\/portal-source"/u);
@@ -501,7 +530,7 @@ test("drawn specimens: bank, language tests, CSCA and birth certificate say they
   assert.deepEqual(languageSets(null), ["IELTS"]);
   // Исходники лежат рядом и перерисовываются одной командой; в исходниках только вымышленные данные.
   const dir = path.join(root, "scripts/portal/document-specimens");
-  for (const name of ["bank-statement", "ielts", "hsk", "csca", "birth-certificate"]) {
+  for (const name of ["bank-statement", "ielts", "hsk", "csca", "birth-certificate", "cz-bank-statement", "cz-consent", "cz-payment"]) {
     const html = readFileSync(path.join(dir, `${name}.html`), "utf8");
     assert.match(html, /ОБРАЗЕЦ/u, name);
     assert.doesNotMatch(html, /<img\b|https?:\/\//u, `${name}: no outside images or links`);

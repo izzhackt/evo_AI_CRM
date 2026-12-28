@@ -262,6 +262,8 @@ BEGIN
   WHERE n.nspname = 'public'
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
     AND p.proname NOT IN (
+      -- PostgREST runs it before every request (migration 488); calling it by hand only repeats that.
+      'evo_pre_request',
       'filter_contacts_by_tags',
       'peek_invitation',
       'redeem_invitation',

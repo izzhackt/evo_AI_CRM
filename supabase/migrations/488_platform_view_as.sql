@@ -110,8 +110,19 @@ BEGIN
   PERFORM set_config('transaction_read_only', 'on', TRUE);
 END
 $$;
--- Перехватчик выполняется под ролью каждого запроса: закрыть его значило бы закрыть весь API.
-GRANT EXECUTE ON FUNCTION public.evo_pre_request() TO PUBLIC;
+-- Перехватчик выполняется под ролью каждого запроса, поэтому он открыт ролям API и никому больше. Если API умеет
+-- переключаться в роль, которой здесь нет, миграция останавливается: иначе все запросы этой роли перестали бы проходить.
+REVOKE ALL ON FUNCTION public.evo_pre_request() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.evo_pre_request() TO anon, authenticated, service_role;
+DO $a488_api_roles$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
+    WHERE m.member = 'authenticator'::REGROLE AND NOT r.rolsuper
+      AND NOT pg_catalog.has_function_privilege(r.oid, 'public.evo_pre_request()', 'EXECUTE')) THEN
+    RAISE EXCEPTION 'a488_api_role_without_pre_request' USING ERRCODE = '55000';
+  END IF;
+END
+$a488_api_roles$;
 
 -- Начать просмотр на 8 часов. След в журнале: кто, чьими глазами, до какого времени.
 CREATE FUNCTION platform.start_view_as_v1(p_membership_id UUID)

@@ -285,7 +285,7 @@ test("offline plan validates metadata and splits records by exact license allowl
     assert.ok(isOfficialMediaLicense(library[key].license), key);
     assert.ok(sites.get(key).every(website => onOfficialSite(library[key].sourceUrl, website)), key);
   }
-  assert.ok(plan.ineligible.some(entry => entry.key === "cyprus-university-of-technology"), "a photo of a university outside the product countries stays ineligible");
+  assert.ok(plan.ineligible.some(entry => entry.key === "european-university-cyprus"), "a photo of a university outside the product countries stays ineligible");
   // Review S3 веба, раунд 3: GBS Dubai и Guangzhou Huashang больше не с
   // сайтов агентства и родственной школы, а со своих официальных сайтов;
   // Chang’an University с Wikimedia Commons (CC BY-SA 3.0).
@@ -887,7 +887,7 @@ test("reduced copies (srcset) exist only for verified migrated photos and keep t
   for (const [key, entry] of Object.entries(manifest.entries)) {
     const srcSet = universityPhotoSrcSet(key, [480, 800]);
     if (entry.status === "verified" && entry.migrated === true) {
-      assert.match(srcSet, new RegExp(`^${render.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/${key}\\.[a-z]+\\?width=480&height=2500&resize=contain&quality=70 480w, `), key);
+      assert.match(srcSet, new RegExp(`^${render.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/${key}(?:-[0-9a-f]{12})?\\.[a-z]+\\?width=480&height=2500&resize=contain&quality=70 480w, `), key);
     } else {
       assert.equal(srcSet, null, key);
     }

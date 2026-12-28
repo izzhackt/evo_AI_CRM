@@ -104,7 +104,9 @@ test("no university photo of the six countries reaches the student as a hotlink 
       continue;
     }
     managed += 1;
-    assert.ok(url.startsWith(`${UNIVERSITY_PHOTO_PUBLIC_BASE_URL}/${key}.`), `${key}: ${url}`);
+    // Имя файла: `<ключ>.<расширение>`, а у заменённого снимка `<ключ>-<12 знаков sha256>.<расширение>`.
+    assert.equal(url, `${UNIVERSITY_PHOTO_PUBLIC_BASE_URL}/${entry.objectPath}`, key);
+    assert.ok([key, `${key}-${entry.sha256.slice(0, 12)}`].includes(entry.objectPath.replace(/\.[a-z]+$/u, "")), `${key}: ${url}`);
   }
   assert.ok(managed >= 70, `managed six-country photos: ${managed}`);
   // Экраны берут только managed-адрес: без запасного пути на сайт вуза.

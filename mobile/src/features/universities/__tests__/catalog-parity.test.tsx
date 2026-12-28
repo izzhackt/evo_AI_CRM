@@ -77,6 +77,9 @@ function transport(extra: Record<string, unknown> = {}) {
   });
 }
 
+/** Вуз со свободным снимком (CC BY…): автор и лицензия точно есть в данных. */
+const FREE_PHOTO = "peking-university";
+
 /** Подписи фото на экране нет: ни кнопки «©», ни автора, источника и лицензии (в тестовом каталоге они у фото есть). */
 function expectNoPhotoCredit(extra: RegExp | null = null) {
   expect(screen.queryByText("©", { includeHiddenElements: true })).toBeNull();
@@ -181,12 +184,12 @@ describe("страница вуза: шапка и путь", () => {
 
   it("с фото: шапка с описанием фото вместо названия для читалки; автора и лицензии из библиотеки (CC BY-SA) и кнопки «©» на экране нет", async () => {
     mockParams.current = { id: uuidN(1) };
-    const t = fakeTransport({ student_university_detail_v1: detail("sunway"), student_university_favorites_v1: [] });
+    const t = fakeTransport({ student_university_detail_v1: detail(FREE_PHOTO), student_university_favorites_v1: [] });
     await renderPortal(<UniversityScreen />, testApi(t.transport));
-    expect(await screen.findByLabelText("Корпус кампуса Sunway University")).toBeTruthy();
+    expect(await screen.findByLabelText(UNIVERSITY_PHOTOS[FREE_PHOTO].caption)).toBeTruthy();
     expect(screen.getByTestId("university-photo")).toBeTruthy();
     // у фото в библиотеке автор и лицензия есть: ищем именно их, а не только слова тестового каталога
-    const { author, license } = UNIVERSITY_PHOTOS.sunway;
+    const { author, license } = UNIVERSITY_PHOTOS[FREE_PHOTO];
     expect(license).toMatch(/^CC BY/);
     const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     expectNoPhotoCredit(new RegExp(`${escape(author)}|${escape(license)}`));

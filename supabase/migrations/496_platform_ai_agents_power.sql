@@ -1,5 +1,5 @@
 -- ============================================================
--- 493: общий выключатель ИИ-агентов и Closer не для рядовых продажников (владелец 28.12.2026).
+-- 496: общий выключатель ИИ-агентов и Closer не для рядовых продажников (владелец 28.12.2026).
 --
 --  1. «Выключить всех агентов» — одна настройка организации; переключает только системный администратор. Пока выключено:
 --     сотрудники не видят агентов CRM, не поручают им, не одобряют их черновики и не получают ответы помощника в чате ОП;
@@ -96,7 +96,7 @@ BEGIN
   IF p_off IS NULL THEN
     RAISE EXCEPTION 'ai_agents_power_invalid' USING ERRCODE = '22023';
   END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('ai_agents_power:' || p_organization_id::TEXT, 493));
+  PERFORM pg_advisory_xact_lock(hashtextextended('ai_agents_power:' || p_organization_id::TEXT, 496));
   v_was := platform_private.ai_agents_off(p_organization_id);
   IF v_was IS DISTINCT FROM p_off THEN
     INSERT INTO platform_private.ai_agents_power AS s (organization_id, agents_off, updated_by_membership_id, updated_at)

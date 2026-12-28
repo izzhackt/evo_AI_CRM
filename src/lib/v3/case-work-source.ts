@@ -87,7 +87,7 @@ async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget)
   });
 }
 
-/** Пока все агенты выключены (493), строки агента в деле нет ни у кого, кроме администратора. */
+/** Пока все агенты выключены (496), строки агента в деле нет ни у кого, кроме администратора. */
 async function readCaseAgentUnlessOff(actor: ActivePlatformActor, target: CaseWorkTarget): Promise<CaseWorkAgent | null> {
   const [power, agent] = await Promise.all([readAiAgentsPower(actor), readCaseAgent(actor, target)]);
   return aiAgentsOffFor(power) ? null : agent;

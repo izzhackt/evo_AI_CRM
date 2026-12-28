@@ -165,7 +165,7 @@ const runId = params.get("run");
 // unsynced (агенты включены, но ни один не синхронизирован),
 // preview (просмотр роли «Приёмная»), no-runs (за 7 дней агенты не запускались), unavailable / denied / not-ready (список агентов
 // не прочитался, нет доступа, раздел готовится); ?view=all — «Все агенты и их работа», ?view=week — «Работа агентов за 7 дней».
-// ?power=on|off — общий выключатель агентов (493): администратору кнопка, при off — строка «выключены».
+// ?power=on|off — общий выключатель агентов (496): администратору кнопка, при off — строка «выключены».
 const query = new URLSearchParams(location.search);
 const agent = query.get("agent");
 const drafts = query.get("drafts");

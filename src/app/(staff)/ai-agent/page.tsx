@@ -49,7 +49,7 @@ export default async function AiAgentPage({ searchParams }: Readonly<{ searchPar
   if (!route) notFound();
   const { section } = route;
   const preview = isStaffPreview(actor);
-  // Общий выключатель (493). Просмотр чужой роли база видит администратором: переключать в нём нечем.
+  // Общий выключатель (496). Просмотр чужой роли база видит администратором: переключать в нём нечем.
   const powerRead = await readAiAgentsPower(actor);
   const power = powerRead && preview && actor.presentationRole !== "admin" ? { ...powerRead, canSwitch: false } : powerRead;
   // Выключено, а зритель не администратор: вместо страницы — строка об этом; читать настройки помощника незачем.

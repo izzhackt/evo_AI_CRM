@@ -9408,7 +9408,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agents_power.sql </dev/null)"
     printf '%s\n' "$agents_power_log"
-    if ! grep -q 'A493_AI_AGENTS_POWER_SUITE_PASSED' <<<"$agents_power_log"; then
+    if ! grep -q 'A496_AI_AGENTS_POWER_SUITE_PASSED' <<<"$agents_power_log"; then
       echo "platform_ai_agents_power.sql did not reach its PASSED marker" >&2
       exit 1
     fi

@@ -16,7 +16,7 @@ export function inboxAssistantConfig(actor: ActivePlatformActor): InboxAssistant
   return !isStaffPreview(actor) && staffCanAccessRoute(actor, "/ai-agent") ? { featureOn: aiAgentFeatureOn() } : null;
 }
 
-/** То же окно, но пока все агенты выключены (493), его нет ни у кого, кроме администратора. */
+/** То же окно, но пока все агенты выключены (496), его нет ни у кого, кроме администратора. */
 export async function readInboxAssistantConfig(actor: ActivePlatformActor): Promise<InboxAssistantConfig | null> {
   const config = inboxAssistantConfig(actor);
   if (!config) return null;

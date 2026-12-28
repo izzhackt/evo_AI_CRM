@@ -1636,7 +1636,7 @@ test("«Мозг агента»: папки читаются только адм
   assert.match(strip(await agentPage(world(ADMIN, "next"), "director", { tab: "settings", folder: "catalog" })), /Такой папки больше нет\./u);
   for (const [label, actor, key, search, extra] of [
     ["продажник", STAFF, "sales", { tab: "settings" }, STAFF_LIST], ["куратор", CURATOR, "curator-cn", { tab: "settings" }, STAFF_LIST],
-    ["просмотр роли", PREVIEW, "sales", { tab: "settings" }, undefined], ["другая вкладка", ADMIN, "sales", { tab: "instructions" }, undefined],
+    ["просмотр роли", PREVIEW_CURATOR, "curator-cn", { tab: "settings" }, undefined], ["другая вкладка", ADMIN, "sales", { tab: "instructions" }, undefined],
   ]) {
     const { brain, calls } = await open(actor, key, search, extra);
     assert.deepEqual([brain, calls], [undefined, []], `${label}: в базу за папками не ходим и в браузер их не отдаём`);

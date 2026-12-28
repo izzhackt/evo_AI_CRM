@@ -168,7 +168,7 @@ export function ticketRefusal(error: RpcError): AiTicketResult {
   if (error.code === "PT429") return { status: "refused", code: "rate_limited" };
   // Миграция 320: студент чата не разрешил ИИ-помощников (42501 с кодом в тексте) - не «нет доступа», а своя причина.
   if (error.code === "42501" && error.message === AI_CONSENT_MISSING_CODE) return { status: "refused", code: "ai_consent_missing" };
-  // Миграция 493: все агенты выключены администратором (вкладка, открытая до выключения).
+  // Миграция 496: все агенты выключены администратором (вкладка, открытая до выключения).
   if (error.code === "42501" && error.message === AI_AGENTS_OFF_CODE) return { status: "refused", code: "ai_agents_off" };
   if (error.code === "42501") return { status: "refused", code: "forbidden" };
   if (error.code === "22023") return { status: "refused", code: "invalid_request" };

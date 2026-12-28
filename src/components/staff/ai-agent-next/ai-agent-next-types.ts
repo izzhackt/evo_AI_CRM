@@ -37,6 +37,6 @@ export type AiAgentNextProps = Readonly<{
   pause: Readonly<{ state: AiAutosendState; preview: boolean; compactHref: string }> | null;
   hubHref: string;
   body: AiAgentNextBody;
-  /** Общий выключатель всех агентов (493): кнопка администратору; выключено — строка. null — не прочиталось. */
+  /** Общий выключатель всех агентов (496): кнопка администратору; выключено — строка. null — не прочиталось. */
   power?: AiAgentsPower | null;
 }>;

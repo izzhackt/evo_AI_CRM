@@ -61,7 +61,7 @@ async function read<T>(name: string, args: Record<string, unknown>, parse: (valu
   }
 }
 
-/** Выключены ли все агенты (493). Не прочиталось (нет миграции или права) — `null`: экран про это ничего не говорит. */
+/** Выключены ли все агенты (496). Не прочиталось (нет миграции или права) — `null`: экран про это ничего не говорит. */
 export async function readAiAgentsPower(actor: ActivePlatformActor): Promise<AiAgentsPower | null> {
   const result = await read(AI_AGENTS_POWER_RPC.get, { p_organization_id: actor.organizationId }, parseAiAgentsPower);
   return result.status === "available" ? result.data : null;

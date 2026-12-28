@@ -12,11 +12,14 @@ function keyWithoutCopy(): string {
   return key;
 }
 
+/** Имя файла берётся из манифеста: при замене снимка оно меняется, а правило адреса нет. */
+const SUNWAY = manifest.entries.sunway;
+
 describe("адреса фото (бакет portal-university-photos)", () => {
   it("вуз: только копия из манифеста, ключ без копии или неизвестный - заглушка", () => {
     const urls = universityPhotoUrls("sunway", BASE, 700);
-    expect(urls?.original).toBe("http://localhost:46421/storage/v1/object/public/portal-university-photos/sunway.jpg");
-    expect(urls?.sized).toBe("http://localhost:46421/storage/v1/render/image/public/portal-university-photos/sunway.jpg?width=800&height=2500&resize=contain&quality=70");
+    expect(urls?.original).toBe(`http://localhost:46421/storage/v1/object/public/portal-university-photos/${SUNWAY}`);
+    expect(urls?.sized).toBe(`http://localhost:46421/storage/v1/render/image/public/portal-university-photos/${SUNWAY}?width=800&height=2500&resize=contain&quality=70`);
     // фото есть в библиотеке, но не перенесено в бакет: hotlink запрещён
     expect(universityPhotoUrls(keyWithoutCopy(), BASE)).toBeNull();
     expect(universityPhotoUrls("нет-такого", BASE)).toBeNull();
@@ -40,12 +43,14 @@ describe("адреса фото (бакет portal-university-photos)", () => {
 
   // Модель: автор и лицензия остаются в данных, хотя на экране их нет (решение владельца 07.12.2026).
   it("автор и лицензия фото вуза есть в модели; неизвестный ключ - нет записи", () => {
-    expect(universityPhotoCredit("sunway")).toMatchObject({ kind: "author", license: "CC BY-SA 4.0" });
+    const free = Object.entries(UNIVERSITY_PHOTOS).find(([, photo]) => photo.license === "CC BY-SA 4.0")?.[0] ?? null;
+    expect(universityPhotoCredit(free)).toMatchObject({ kind: "author", license: "CC BY-SA 4.0" });
+    expect(universityPhotoCredit("sunway")).toMatchObject({ kind: "official" });
     expect(universityPhotoCredit("нет")).toBeNull();
   });
 
   it("описание фото (подпись для читалки): из библиотеки, неизвестный ключ и null - нет описания", () => {
-    expect(universityPhotoCaption("sunway")).toBe("Корпус кампуса Sunway University");
+    expect(universityPhotoCaption("sunway")).toBe(UNIVERSITY_PHOTOS.sunway.caption);
     expect(universityPhotoCaption("нет-такого")).toBeNull();
     expect(universityPhotoCaption(null)).toBeNull();
   });

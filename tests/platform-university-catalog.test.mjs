@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { CARD_PHOTO_KEYS, buildSql as cardPhotoKeysSql } from "../scripts/catalog/card-photo-keys-sql.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -16,10 +17,6 @@ const clone = () => structuredClone(current.find((entry) => entry.key === "apu")
 const id = "59948000-0000-4000-8000-000000000001";
 const currentBundles = readdirSync(new URL("../src/lib/server/", import.meta.url)).filter((name) => /^university-catalog-reviewed-(?!content\.json$).+\.json$/.test(name));
 const current = currentBundles.flatMap((name) => JSON.parse(readFileSync(new URL(`../src/lib/server/${name}`, import.meta.url), "utf8")));
-// Malaysia 2026-11: INTI College Sabah has no freely licensed campus photo on Wikimedia Commons (the INTI Nilai photo is
-// another campus under «no reuse licence»). Every other card keeps the rule «a real campus photo with provenance»;
-// the card leaves this set when a licensed photo of that campus is found.
-const AWAITING_PHOTO = new Set(["inti-sabah"]);
 // China 2026-11: the 118 new cards from the EVO worksheet come without a photo; campus photos follow as their own slice (the
 // photoKey list lives inside a database function and needs a migration). They are recognised by their provenance note.
 const WORKSHEET_CARD = ({ content }) => content.country === "CN" && content.photoKey === null && content.notes.includes("рабочей таблицы EVO");
@@ -29,7 +26,7 @@ test("the complete real research package parses, has campus photos, and retains 
   assert.equal(rows.length, current.length);
   for (const entry of current) {
     assert.deepEqual(parseUniversityContent(entry.content), entry.content, entry.key);
-    if (AWAITING_PHOTO.has(entry.key) || WORKSHEET_CARD(entry)) { assert.equal(entry.content.photoKey, null, entry.key); continue; }
+    if (WORKSHEET_CARD(entry)) { assert.equal(entry.content.photoKey, null, entry.key); continue; }
     assert.ok(entry.content.photoKey, entry.key);
     const photo = UNIVERSITY_PHOTOS[entry.content.photoKey];
     assert.ok(photo?.caption && photo.author && photo.title && photo.license, entry.key);
@@ -121,12 +118,23 @@ test("forward migration photo vocabulary matches the fixed reviewed image regist
   // Migration 441 adds the official-site photo of the fourth China slice (university photo sent by the owner on 10.12.2026,
   // traced back to its own site).
   const china4 = keysOf("441_platform_university_photo_keys_china_4.sql");
+  // Migration 500 adds keys for the five catalogue cards that had no photo of their own (owner task 29.12.2026: new photos for 103 cards).
+  const catalog103 = keysOf("500_platform_university_photo_keys_catalog_103.sql");
   assert.deepEqual([...china, ...agency, ...china2, ...china3, ...china4].sort(), c8.map(photoKeyForCard).sort());
-  assert.deepEqual([...values, ...added, ...china, ...agency, ...china2, ...china3, ...china4].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
+  assert.deepEqual([...values, ...added, ...china, ...agency, ...china2, ...china3, ...china4, ...catalog103].sort(), Object.keys(UNIVERSITY_PHOTOS).sort());
   assert.match(sql, /platform_private\.valid_university_content\(jsonb\)/);
   assert.match(sql, /platform_private\.university_catalog_page\(uuid,text,text,text,uuid,integer\)/);
   assert.match(sql, /'doctorate','language'/);
   assert.doesNotMatch(sql, /INSERT INTO|UPDATE platform\.|GRANT |DROP /i);
+});
+test("the five cards with a new photo key carry it in the reviewed files, and the SQL touches nothing else by default", () => {
+  assert.deepEqual(CARD_PHOTO_KEYS.map((card) => card.to).sort(), current.filter((row) => CARD_PHOTO_KEYS.some((card) => card.to === row.content.photoKey))
+    .map((row) => row.key).sort());
+  for (const card of CARD_PHOTO_KEYS) assert.ok(current.some((row) => row.content.name === card.name && row.content.country === card.country && row.content.photoKey === card.to), card.name);
+  assert.match(cardPhotoKeysSql({ library: UNIVERSITY_PHOTOS }), /\nROLLBACK;\n$/);
+  assert.match(cardPhotoKeysSql({ library: UNIVERSITY_PHOTOS, commit: true }), /\nCOMMIT;\n$/);
+  assert.throws(() => cardPhotoKeysSql({ library: {} }), /missing from the photo library/);
+  assert.throws(() => cardPhotoKeysSql({ library: { x: {} }, cards: [{ country: "MY", name: "A $run$ B", from: null, to: "x" }] }), /unexpected characters/);
 });
 test("all real editorial templates have sources and no implied partnerships", () => {
   assert.equal(acceptedIdentities.length, 16);
@@ -273,7 +281,7 @@ test("real catalogue content renders known facts without missing-field or intake
     assert.ok(html.includes(`href="${escape(content.websiteUrl)}"`), `${key}: official website`);
     assert.ok(html.includes(`href="${escape(content.sourceUrl)}"`), `${key}: institutional source`);
     // PORT-9d: the photo comes from our managed bucket once the manifest says migrated, otherwise from the library's hotlink.
-    if (content.photoKey === null) assert.ok(AWAITING_PHOTO.has(key) || WORKSHEET_CARD({ content }), `${key}: only cards awaiting a photo may have none`);
+    if (content.photoKey === null) assert.ok(WORKSHEET_CARD({ content }), `${key}: only cards awaiting a photo may have none`);
     else {
     const agencyPhoto = isAgencyMediaLicense(UNIVERSITY_PHOTOS[content.photoKey].license);
     const photoSrc = universityPhotoUrl(content.photoKey);

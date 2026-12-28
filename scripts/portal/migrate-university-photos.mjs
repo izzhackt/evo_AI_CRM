@@ -57,8 +57,8 @@ export const UNIVERSITY_PHOTO_MANIFEST_FILE = "scripts/portal/university-photos-
 /** Точные строки лицензий библиотеки, разрешающие копирование байтов к нам.
  * Неизвестная строка — ineligible по умолчанию (право не заявлено). */
 export const REDISTRIBUTABLE_LICENSES = Object.freeze([
-  "CC BY 3.0", "CC BY 3.0 pl", "CC BY 4.0",
-  "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0",
+  "CC BY 2.0", "CC BY 3.0", "CC BY 3.0 pl", "CC BY 4.0",
+  "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 3.0 pl", "CC BY-SA 4.0",
   "CC0", "FAL", "Public domain", "Public domain (PD-self)", "Public domain (author release)",
 ]);
 const EXTENSION_BY_TYPE = Object.freeze({ "image/avif": "avif", "image/gif": "gif", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" });
@@ -256,6 +256,21 @@ function manifestMatchesLibrary(entry, record, rights) {
     && (record.ownerFile === undefined || entry.ownerFile?.sha256 === record.ownerFile.sha256);
 }
 
+/**
+ * Имя объекта в бакете. Обычно `<ключ>.<расширение>`. Если у ключа уже лежит другое фото и запись библиотеки сменила адрес,
+ * новое фото получает своё имя `<ключ>-<12 знаков sha256>.<расширение>`: бакет ничего не перезаписывает, ключ в карточке
+ * вуза остаётся прежним, а уже выпущенное приложение показывает прежний файл. Без смены адреса имя прежнее: тогда изменились
+ * байты самого источника, и это расхождение (source_drifted_since_migration), а не замена.
+ */
+function objectPathFor(key, record, entry, before) {
+  const extension = EXTENSION_BY_TYPE[entry.contentType];
+  const named = `${key}-${entry.sha256.slice(0, 12)}.${extension}`;
+  // Ещё не загружено: первое фото ключа или замена, которую проверяют повторно.
+  if (before?.migrated !== true) return before?.objectPath?.startsWith(`${key}-`) ? named : `${key}.${extension}`;
+  const replaced = before.sourceUrl !== undefined && before.sourceUrl !== record.path;
+  return replaced ? named : before.objectPath ?? `${key}.${extension}`;
+}
+
 export async function checkUniversityPhotoMigration({ library, sites, fetchImpl = fetch, previous = null, concurrency = 4, only = null, readOwnerFile = defaultReadOwnerFile(process.env) } = {}) {
   const plan = planUniversityPhotoMigration(library, sites);
   if (plan.totals.invalid > 0) return { exitCode: 1, report: { ...plan, status: "library_invalid" }, manifest: null };
@@ -304,7 +319,7 @@ export async function checkUniversityPhotoMigration({ library, sites, fetchImpl 
       else {
         entry.status = "verified"; entry.finalUrl = result.finalUrl;
         entry.sha256 = sha256(stored.bytes); entry.bytes = stored.bytes.byteLength;
-        entry.contentType = stored.contentType; entry.objectPath = `${key}.${EXTENSION_BY_TYPE[stored.contentType]}`;
+        entry.contentType = stored.contentType; entry.objectPath = objectPathFor(key, record, entry, previous?.entries?.[key]);
         if (stored.derivedFrom !== null) entry.derivedFrom = stored.derivedFrom;
         const before = previous?.entries?.[key];
         if (before?.migrated === true) {

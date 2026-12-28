@@ -80,12 +80,13 @@ const assertNoCredit = (html, label, fromData) => {
 const images = (html) => [...html.matchAll(/<img [^>]*>/gu)].map((match) => match[0]);
 
 // Фото вуза с лицензией, при которой автора надо было называть (CC BY-SA 4.0): оно по-прежнему в библиотеке, но не на экране.
-const SUNWAY = catalog.UNIVERSITY_PHOTOS.sunway;
-const CREDIT_IN_DATA = [SUNWAY.author, SUNWAY.license];
+const FREE_PHOTO_KEY = "ucsi";
+const FREE_PHOTO = catalog.UNIVERSITY_PHOTOS[FREE_PHOTO_KEY];
+const CREDIT_IN_DATA = [FREE_PHOTO.author, FREE_PHOTO.license];
 
 test("the library keeps the author and licence of the photo used below, so the checks have something to hide", () => {
-  assert.equal(SUNWAY.license, "CC BY-SA 4.0");
-  assert.ok(SUNWAY.author && SUNWAY.sourceUrl && SUNWAY.caption);
+  assert.equal(FREE_PHOTO.license, "CC BY-SA 4.0");
+  assert.ok(FREE_PHOTO.author && FREE_PHOTO.sourceUrl && FREE_PHOTO.caption);
 });
 
 test("a university card shows its photo and no credit, with or without the favourite heart", () => {
@@ -96,14 +97,14 @@ test("a university card shows its photo and no credit, with or without the favou
   const model = (favored) => ({
     id: "sunway", name: "Sunway University", href: "/portal/universities/sunway", place: "Куала-Лумпур · Малайзия",
     levels: ["Бакалавриат"], favored,
-    photo: { src: `${STORAGE}/sunway.jpg`, srcSet: null, alt: SUNWAY.caption },
+    photo: { src: `${STORAGE}/sunway.jpg`, srcSet: null, alt: FREE_PHOTO.caption },
   });
   for (const favored of [false, null]) {
     const html = renderToStaticMarkup(createElement(UniversityTile, { model: model(favored), strings: universities }));
     const [photo, ...rest] = images(html);
     assert.equal(rest.length, 0, "one photo");
     assert.match(photo, new RegExp(`src="${STORAGE}/sunway\\.jpg"`, "u"));
-    assert.match(photo, new RegExp(`alt="${SUNWAY.caption}"`, "u"), "the photo keeps its description for screen readers");
+    assert.match(photo, new RegExp(`alt="${FREE_PHOTO.caption}"`, "u"), "the photo keeps its description for screen readers");
     assert.match(visible(html), /Sunway University/u);
     assertNoCredit(html, `card, favourite ${favored}`, CREDIT_IN_DATA);
   }
@@ -147,14 +148,14 @@ test("the university page header shows the photo and no credit; a university wit
     // Адрес фото собирает сервер (server-only), здесь подставлен фиксированный; сама подпись от него не зависит.
     "lib/university-photo-url": {
       managedUniversityPhotoUrl: (key) => (key === null ? null : `${STORAGE}/${key}.jpg`),
-      universityPhotoSrcSet: () => `${STORAGE}/sunway-800.jpg 800w`,
+      universityPhotoSrcSet: () => `${STORAGE}/${FREE_PHOTO_KEY}-800.jpg 800w`,
     },
   });
-  const html = renderToStaticMarkup(createElement(PhotoFigure, { content: { photoKey: "sunway", name: "Sunway University" }, strings: universities }));
+  const html = renderToStaticMarkup(createElement(PhotoFigure, { content: { photoKey: FREE_PHOTO_KEY, name: "Sunway University" }, strings: universities }));
   const [photo, ...rest] = images(html);
   assert.equal(rest.length, 0);
-  assert.match(photo, new RegExp(`src="${STORAGE}/sunway\\.jpg"`, "u"));
-  assert.match(photo, new RegExp(`alt="${SUNWAY.caption}"`, "u"));
+  assert.match(photo, new RegExp(`src="${STORAGE}/${FREE_PHOTO_KEY}\\.jpg"`, "u"));
+  assert.match(photo, new RegExp(`alt="${FREE_PHOTO.caption}"`, "u"));
   assertNoCredit(html, "university header", CREDIT_IN_DATA);
   assert.equal(renderToStaticMarkup(createElement(PhotoFigure, { content: { photoKey: null, name: "Без фото" }, strings: universities })), "");
 });

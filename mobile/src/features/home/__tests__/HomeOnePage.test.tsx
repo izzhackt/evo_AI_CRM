@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { preparationHref } from "@/features/preparations/routes";
+import photoManifest from "@/features/universities/photo-manifest.generated.json";
 import { OVERVIEW_ROW_EMPTY } from "@/test-fixtures/rpc-rows";
 import { APPLICATION_ROW, favorites, homeHandlers, restoreNow, saved, setNow } from "@/test-fixtures/home";
 import { renderPortal, testApi } from "@/test-fixtures/render";
@@ -355,7 +356,7 @@ describe("Главная: «Мой список»", () => {
     const photo = screen.getAllByTestId(/^fav-photo-/, { includeHiddenElements: true })[0];
     const source = (photo.props as { source: { uri: string } | { uri: string }[] }).source;
     const uri = [source].flat()[0].uri;
-    expect(uri).toMatch(/^http:\/\/localhost:46421\/storage\/v1\/render\/image\/public\/portal-university-photos\/sunway\.jpg\?/);
+    expect(uri.split("?")[0]).toBe(`http://localhost:46421/storage/v1/render/image/public/portal-university-photos/${photoManifest.entries.sunway}`);
     expect(screen.getAllByLabelText(/^Университет 2\. Куала-Лумпур · Малайзия/)).toHaveLength(1);
     expect(within(second).queryByText(/Фото/)).toBeNull();
     // «Всё избранное» есть и при двух карточках (веб: `total > 0`); полный список со сравнением - в HomeFavoritesAll.test.tsx

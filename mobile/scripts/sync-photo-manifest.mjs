@@ -22,7 +22,8 @@ const entries = {};
 for (const key of Object.keys(manifest.entries).sort()) {
   const entry = manifest.entries[key];
   if (entry.status === "verified" && entry.migrated === true && typeof entry.objectPath === "string"
-    && OBJECT_PATH.test(entry.objectPath) && entry.objectPath.startsWith(`${key}.`)) {
+    && OBJECT_PATH.test(entry.objectPath) && entry.objectPath.startsWith(key)
+    && /^(?:-[0-9a-f]{12})?\./u.test(entry.objectPath.slice(key.length))) {
     entries[key] = entry.objectPath;
   }
 }

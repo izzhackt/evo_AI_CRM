@@ -237,7 +237,9 @@ test("committed manifest schema is complete, honest and attribution-preserving",
       assert.ok(Number.isSafeInteger(entry.bytes) && entry.bytes >= 1024 && entry.bytes <= UNIVERSITY_PHOTO_BUCKET.file_size_limit, key);
       assert.ok(UNIVERSITY_PHOTO_BUCKET.allowed_mime_types.includes(entry.contentType), key);
       assert.match(entry.objectPath, /^[a-z0-9][a-z0-9-]*\.(?:avif|gif|jpg|png|webp)$/u, key);
-      assert.ok(entry.objectPath.startsWith(`${key}.`), key);
+      // `<key>.<ext>`, or `<key>-<sha256 prefix>.<ext>` for a picture that replaced an earlier one.
+      const extension = entry.objectPath.split(".").at(-1);
+      assert.ok([`${key}.${extension}`, `${key}-${entry.sha256.slice(0, 12)}.${extension}`].includes(entry.objectPath), key);
       assert.ok(entry.rights === PHOTO_RIGHTS_OPEN_LICENSE
         ? licenseAllowsRedistribution(entry.license)
         : entry.rights === PHOTO_RIGHTS_AGENCY_MEDIA
@@ -283,7 +285,7 @@ test("offline plan validates metadata and splits records by exact license allowl
     assert.ok(isOfficialMediaLicense(library[key].license), key);
     assert.ok(sites.get(key).every(website => onOfficialSite(library[key].sourceUrl, website)), key);
   }
-  assert.ok(plan.ineligible.some(entry => entry.key === "cyprus-university-of-technology"), "a photo of a university outside the product countries stays ineligible");
+  assert.ok(plan.ineligible.some(entry => entry.key === "european-university-cyprus"), "a photo of a university outside the product countries stays ineligible");
   // Review S3 веба, раунд 3: GBS Dubai и Guangzhou Huashang больше не с
   // сайтов агентства и родственной школы, а со своих официальных сайтов;
   // Chang’an University с Wikimedia Commons (CC BY-SA 3.0).
@@ -599,6 +601,29 @@ const transportKey = "sb_secret_synthetic_transport_only_123";
 const applyEnvironment = Object.freeze({ NEXT_PUBLIC_SUPABASE_URL: SELFHOSTED_SUPABASE_URL,
   EVO_PLATFORM_SUPABASE_SECRET_KEY: transportKey });
 
+test("a new picture under an existing key gets its own file name; the old file is never overwritten", async () => {
+  const bytes = Buffer.alloc(4096, 7), sha = createHash("sha256").update(bytes).digest("hex");
+  const fetchImpl = async () => imageResponse(bytes);
+  const first = await checkUniversityPhotoMigration({ library: { ok: CHECK_LIBRARY.ok }, fetchImpl });
+  const live = { ...first.manifest, entries: { ok: { ...first.manifest.entries.ok, sourceUrl: "https://upload.wikimedia.org/old.jpg", migrated: true } } };
+  const next = await checkUniversityPhotoMigration({ library: { ok: CHECK_LIBRARY.ok }, fetchImpl, previous: live });
+  const entry = next.manifest.entries.ok;
+  assert.equal(entry.migrated, false, "the new file is not in the bucket yet");
+  const extension = first.manifest.entries.ok.objectPath.split(".").at(-1);
+  assert.equal(entry.objectPath, `ok-${sha.slice(0, 12)}.${extension}`);
+  const again = await checkUniversityPhotoMigration({ library: { ok: CHECK_LIBRARY.ok }, fetchImpl, previous: next.manifest });
+  assert.equal(again.manifest.entries.ok.objectPath, entry.objectPath, "a second check keeps the name");
+  const uploaded = { ...next.manifest, entries: { ok: { ...entry, migrated: true } } };
+  const settled = await checkUniversityPhotoMigration({ library: { ok: CHECK_LIBRARY.ok }, fetchImpl, previous: uploaded });
+  assert.equal(settled.manifest.entries.ok.migrated, true);
+  // The site shows the new file only by its own key.
+  const url = (key, objectPath) => resolveManagedUniversityPhotoUrl(key, { [key]: { path: "https://x.example/a.jpg" } },
+    { [key]: { status: "verified", migrated: true, objectPath } }, "https://base.example");
+  assert.equal(url("ok", entry.objectPath), `https://base.example/${entry.objectPath}`);
+  assert.equal(url("ok", "ok-campus.jpg"), null);
+  assert.equal(url("other", entry.objectPath), null);
+});
+
 test("apply refuses to start without environment credentials and before any network", async () => {
   for (const environment of [{}, { NEXT_PUBLIC_SUPABASE_URL: applyEnvironment.NEXT_PUBLIC_SUPABASE_URL }]) {
     const result = await applyUniversityPhotoMigration({ environment, manifest: APPLY_MANIFEST,
@@ -862,7 +887,7 @@ test("reduced copies (srcset) exist only for verified migrated photos and keep t
   for (const [key, entry] of Object.entries(manifest.entries)) {
     const srcSet = universityPhotoSrcSet(key, [480, 800]);
     if (entry.status === "verified" && entry.migrated === true) {
-      assert.match(srcSet, new RegExp(`^${render.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/${key}\\.[a-z]+\\?width=480&height=2500&resize=contain&quality=70 480w, `), key);
+      assert.match(srcSet, new RegExp(`^${render.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/${key}(?:-[0-9a-f]{12})?\\.[a-z]+\\?width=480&height=2500&resize=contain&quality=70 480w, `), key);
     } else {
       assert.equal(srcSet, null, key);
     }

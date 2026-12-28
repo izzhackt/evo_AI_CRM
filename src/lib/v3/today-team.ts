@@ -50,7 +50,7 @@ export type TodayRows =
   | (Read & Readonly<{ source: "tasks"; staff: readonly StaffTask[]; cases: readonly PlatformAdmissionsTaskQueueRow[] }>)
   | (Read & Readonly<{ source: "students" | "handoffs"; students: readonly StudentCaseQueueRow[] }>)
   | (Read & Readonly<{ source: "leads"; leads: readonly PipelineLead[] }>)
-  | (Read & Readonly<{ source: "requests"; leads: readonly PipelineLead[]; callsTab: boolean }>)
+  | (Read & Readonly<{ source: "requests"; leads: readonly PipelineLead[]; requestsPage: boolean; callsTab: boolean }>)
   | (Read & Readonly<{ source: "chats"; threads: readonly CaseChatThreadRow[] }>)
   | (Read & Readonly<{ source: "inbox"; chats: readonly WaitingChat[] }>)
   | TodaySourceFailure;
@@ -146,7 +146,7 @@ function itemsOf(rows: ReadRows, whose: TodayWhose, context: TodayRowsContext): 
     case "requests":
       // Заявки без ответственного: строкой отдела у того, кто его видит, иначе — в своём списке, как раньше.
       return whose.kind === (context.team.sales ? "none" : "own")
-        ? todayRequestItems(rows.leads, { callsTab: rows.callsTab, assign: context.assign }) : [];
+        ? todayRequestItems(rows.leads, { requestsPage: rows.requestsPage, callsTab: rows.callsTab, assign: context.assign }) : [];
     case "chats":
       return todayChatItems(rows.threads.filter((thread) => ownsChat(thread.studentCaseId, whose, context)));
     case "inbox":

@@ -61,6 +61,8 @@ const TEAM_ALL = {
   students: { label: "Все в работе", href: "/profile?view=active" },
   leads: { label: "Все лиды", href: "/pipeline?assignment=all" },
 } as const satisfies Partial<Record<TodaySource, TodayLink>>;
+/** «Заявки» с 28.12.2026 открывает только администратор: у остальных строки и «все» ведут на воронку. */
+const REQUESTS_ALL: TodayLink = { label: "Все заявки", href: "/requests" };
 
 async function productionReaders(): Promise<TodayReaders> {
   const [staff, workspace, queue, pipeline, chat, portal, inbox] = await Promise.all([
@@ -335,7 +337,8 @@ export async function readTodayQueue(
           source === "requests" && options.callsTab ? options.callsTab.catch(() => false) : Promise.resolve(false),
         ]);
         const state = board.truncated ? "partial" : "complete";
-        return source === "requests" ? { source, state, leads: board.leads, callsTab }
+        const requestsPage = staffCanAccessRoute(actor, "/requests");
+        return source === "requests" ? { source, state, leads: board.leads, requestsPage, callsTab, ...(requestsPage ? { all: REQUESTS_ALL } : {}) }
           : { source, state, leads: board.leads, ...(team.sales ? { all: TEAM_ALL.leads } : {}) };
       }
       case "chats": {

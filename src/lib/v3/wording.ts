@@ -30,6 +30,7 @@ import { PROFILE_FIELDS } from "../student-profile-fields.ts";
 import { salesPipelineSteps, salesStage } from "../sales-pipeline-steps.ts";
 import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import { formatFullPhone } from "../phone-display.ts";
+import { hasVisibleText } from "../visible-text.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
@@ -726,8 +727,13 @@ const WHATSAPP_PLACEHOLDER = /^WhatsApp (\+\d{1,3} ••• \d{1,2}(?: \d{2})*|
 /**
  * То же для лида с известным источником: переименовываются только лиды из звонков (`phone_call`). Заглушка клиента WhatsApp
  * тоже пишется с полным номером, если он передан; без номера или с чужим номером имя остаётся как есть.
+ * Имя из одних невидимых знаков — не имя: вместо него номер теми же словами, а без номера — «Без имени».
  */
 export function leadDisplayName(source: string | null | undefined, name: string, phone?: string | null): string {
+  if (!hasVisibleText(name)) {
+    const number = formatFullPhone(phone) ?? phone?.trim();
+    return number ? `${source === "whatsapp" ? "WhatsApp" : "Номер"} ${number}` : "Без имени";
+  }
   if (source === "phone_call") return callerDisplayName(name, phone);
   const placeholder = WHATSAPP_PLACEHOLDER.exec(name);
   const full = placeholder ? fullPhoneForMask(placeholder[1], phone) : null;

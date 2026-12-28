@@ -230,10 +230,9 @@ test("D: the role bundles are the production ones", () => {
 // Э6 (27.09.2026) keeps D — roles without sales work see no sales board — and
 // adds one fixed place per destination: a role only hides items, it never
 // moves them. «Заявки» (platform questionnaires 177, cabinet consultations 197
-// and sales intake) stood in «Общее» for every role that may open them; the
-// owner decision 28.09.2026 («Переносить «Заявки» из «Общего» в «Продажи»?
-// Да») puts them first in «Продажи», still for exactly those roles: D hides the
-// sales board, never «Заявки». WhatsApp — the sales WhatsApp where leads
+// and sales intake) stand first in «Продажи» (owner decision 28.09.2026) and,
+// since the owner decision of 28.12.2026 («чисто чтобы admin мог это видеть»),
+// only for the real admin. WhatsApp — the sales WhatsApp where leads
 // arrive — stands in «Продажи»; the owner decision 06.10.2026 («нет, все
 // могут»: every employee answers WhatsApp from the CRM) supersedes the 27.09
 // rule that D also hid it from admissions roles, so it stands for every role
@@ -241,24 +240,22 @@ test("D: the role bundles are the production ones", () => {
 // formerly «Переписка со студентами») — the cabinet chat with existing
 // students — stays in «Поступление».
 for (const label of ["Admissions", "Admissions Manager"]) {
-  test(`D: ${label} sees no sales board, only «Заявки», WhatsApp (06.10) and «Отчёт продаж» of #1067 in «Продажи»; «Переписка» in «Поступление»`, () => {
+  test(`D: ${label} sees no sales board and no «Заявки», only WhatsApp (06.10) and «Отчёт продаж» of #1067 in «Продажи»; «Переписка» in «Поступление»`, () => {
     const keys = [...bundles[label], ...bundles["Admissions common"]];
     const model = navigationFor(keys);
-    // D hides «Воронка продаж» in «Продажи». «Заявки» stay: the route is open
-    // (lead.read) and the page was reachable from the menu before the move.
+    // D hides «Воронка продаж» in «Продажи»; «Заявки» are the admin's only.
     // WhatsApp stays since 06.10.2026 (communication.read.full opens the route;
     // migration 261 lets the member see and answer the sales conversations).
     // «Отчёт продаж» keeps its own rule of «Сегодня» (#1067): a lead reader
     // without report records opens «Динамику по дням» there, the charts of the
     // former Главная.
     assert.deepEqual(ids(model).groups, [
-      ["sales", ["requests", "inbox", "sales-dynamics"]],
+      ["sales", ["inbox", "sales-dynamics"]],
       ["admissions", ["admissions-pipeline", "messages", "admissions-worklist", "universities"]],
     ]);
-    assert.equal(ids(model).common.includes("requests"), false, "«Заявки» left «Общее»");
     assert.equal(ids(model).common[0], "tasks");
     // 27.09.2026: the student chat (case.read.full) is an admissions item and
-    // stays so; WhatsApp is the separate sales page next to «Заявки».
+    // stays so; WhatsApp is the separate sales page.
     assert.equal(model.groups[1].links.find((link) => link.id === "messages")?.label, "Переписка");
     assert.equal(staffCanAccessRoute(staffActor(keys), "/inbox"), true);
     const everyLink = [...model.groups.flatMap((group) => group.links), ...model.common];
@@ -267,10 +264,9 @@ for (const label of ["Admissions", "Admissions Manager"]) {
       id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
     });
     assert.equal(everyLink.some((link) => link.id === "pipeline"), false, "pipeline");
-    assert.equal(everyLink.filter((link) => link.id === "requests").length, 1, "«Заявки» stands once");
-    const requests = navigationFor(keys, "/requests");
-    assert.equal(requests.activeId, "requests");
-    assert.deepEqual(requests.groups.filter((group) => group.active).map((group) => group.id), ["sales"], "their page opens «Продажи»");
+    assert.equal(everyLink.some((link) => link.id === "requests"), false, "no «Заявки»");
+    assert.equal(staffCanAccessRoute(staffActor(keys), "/requests"), false);
+    assert.equal(navigationFor(keys, "/requests").activeId, null, "a closed page highlights nothing");
     // 06.11.2026: «Отчёт продаж» is a tab of «Финансы»; a lead reader without report records gets NO «Финансы» (owner rule) and keeps
     // her «Динамика по дням» under «Сегодня» (`/main?view=sales`, item «Динамика продаж»).
     assert.equal(navigationFor(keys, "/main?view=sales").activeId, "sales-dynamics");
@@ -285,11 +281,11 @@ for (const label of ["Admissions", "Admissions Manager"]) {
 }
 
 for (const label of ["Sales Manager", "Sales"]) {
-  test(`D: ${label} keeps «Заявки», the sales board, WhatsApp and report in «Продажи»`, () => {
+  test(`D: ${label} keeps the sales board, WhatsApp and report in «Продажи», without «Заявки»`, () => {
     const keys = [...bundles[label], ...bundles["Sales common"]];
     const model = navigationFor(keys);
-    assert.deepEqual(ids(model).groups[0], ["sales", ["requests", "pipeline", "inbox", "quick-replies"]]);
-    assert.equal(ids(model).common.includes("requests"), false, "«Заявки» left «Общее»");
+    assert.deepEqual(ids(model).groups[0], ["sales", ["pipeline", "inbox", "quick-replies"]]);
+    assert.equal(ids(model).common.includes("requests"), false, "«Заявки» are nowhere in the menu");
     assert.equal(ids(model).common[0], "tasks");
     // No case.read.full / profile.read.full: the student chat stays closed and
     // hidden; WhatsApp (communication.read.full) is their conversation page.
@@ -304,7 +300,7 @@ for (const label of ["Sales Manager", "Sales"]) {
   });
 }
 
-test("D: the Admin keeps both groups with both conversation pages; «Заявки» lead «Продажи» as for every role; common roles without lead work see neither", () => {
+test("D: the Admin keeps both groups with both conversation pages; «Заявки» lead «Продажи» only there; common roles without lead work see neither", () => {
   const admin = navigationFor([], "/main", "admin");
   assert.deepEqual(ids(admin).groups, [
     ["sales", ["requests", "pipeline", "inbox", "quick-replies"]],
@@ -319,7 +315,7 @@ test("D: the Admin keeps both groups with both conversation pages; «Заявк�
   }
 });
 
-test("28.09: moving «Заявки» to «Продажи» changes no rights — the item is shown exactly when /requests is open, first in «Продажи»", () => {
+test("28.12: «Заявки» are open to the admin only — the item is shown exactly when /requests is open, first in «Продажи»", () => {
   const actors = [
     ["Admin", staffActor([]), "admin"],
     ...Object.keys(bundles).map((label) => [label, staffActor(bundles[label]), "staff"]),
@@ -337,8 +333,8 @@ test("28.09: moving «Заявки» to «Продажи» changes no rights —
     assert.equal(sales.includes("requests"), open, `${label}: «Заявки» in «Продажи» iff the route is open`);
     if (open) assert.equal(sales[0], "requests", `${label}: «Заявки» first`);
     assert.equal(model.common.some((link) => link.id === "requests"), false, `${label}: never in «Общее»`);
-    // The route itself did not change: sales.read (lead.read), as before.
-    assert.equal(open, systemRole === "admin" || who.permissionKeys.includes("lead.read"), `${label}: route rule`);
+    // No permission key opens the route, lead.read included (it did until 28.12.2026).
+    assert.equal(open, systemRole === "admin", `${label}: route rule`);
   }
 });
 

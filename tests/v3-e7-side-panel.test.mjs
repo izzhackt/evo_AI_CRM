@@ -146,11 +146,11 @@ test("«Сегодня» opens the same panels: each row leads to the address it
     assert.deepEqual([kind, params.view, params.curator, params.open], ["ok", view, curator, CASE], `«Студенты» open this case in «${view}»`);
   }
 
-  // Лид — панель доски, заявка — панель своей вкладки «Заявок», задача — панель «Задач».
+  // Лид — панель доски, заявка — панель своей вкладки «Заявок» (раздел открыт администратору), задача — панель «Задач».
   const lead = { id: LEAD, name: "Марат Примеров", stageKey: "new", source: "website", nextAction: null, due: "none", stageAgeDays: 1,
     workflow: { currentOwnerMembershipId: null, nextActionDueDate: null } };
   assert.equal(todayLeadItems([lead], today)[0].openHref, `/pipeline?lead=${LEAD}`);
-  const [request] = todayRequestItems([lead]);
+  const [request] = todayRequestItems([lead], { requestsPage: true });
   assert.equal(request.openHref, `/requests?source=website&open=${encodeURIComponent(`lead:${LEAD}`)}`);
   assert.equal(parseRequestSelection(paramsOf(request.openHref)).source, "website");
   assert.deepEqual(parseRequestOpen(paramsOf(request.openHref).open), { kind: "lead", id: LEAD });

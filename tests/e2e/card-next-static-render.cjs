@@ -66,7 +66,10 @@ const NOTE_TEXTS = ["Созвонились: семья выбирает меж�
 leads.E4_LEADS["many"] = { ...leads.E4_LEADS.potential,
   notes: Array.from({ length: 18 }, (_, index) => ({ body: `${NOTE_TEXTS[index % NOTE_TEXTS.length]} (запись ${index + 1})`, authorDisplayName: "Санжар Эскизов",
     createdAt: `2026-09-${String(24 - index).padStart(2, "0")}T09:40:00.000Z` })) };
-const LEAD_SCENARIOS = [["early", {}], ["potential", {}], ["handed", {}], ["many", {}], ["early", { calls: { status: "unavailable" } }], ["early", { next: null, due: null }],
+// Новый чат, который ещё никто не взял: первый этап без ответственного.
+leads.E4_LEADS["unsorted"] = { ...leads.E4_LEADS.early, strip: { ...leads.E4_LEADS.early.strip, stage: "new" }, stageKey: "new",
+  ownerless: true, next: null, due: null, notes: [] };
+const LEAD_SCENARIOS = [["unsorted", {}], ["early", {}], ["potential", {}], ["handed", {}], ["many", {}], ["early", { calls: { status: "unavailable" } }], ["early", { next: null, due: null }],
   ["early", { dial: { status: "ready", mapped: true } }]];
 const leadKey = ([name, extra]) => `lead-${name}${extra.calls ? "-calls-unavailable" : extra.next === null ? "-no-step" : extra.dial ? "-dial" : ""}`;
 

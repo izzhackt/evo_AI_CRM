@@ -10,6 +10,7 @@ import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { buildV3InboxHref } from "@/lib/v3/inbox-href";
 import { callRecordingItems, callbackDayBounds, type LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import { DIAL_TOUCH_HINT, type DialOptions } from "@/lib/v3/telephony-dial";
+import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 import { stageTrack } from "@/lib/v3/stages";
 import type { CaseAgreementReadResult } from "@/lib/v3/case-agreement-source";
 import { cabinetWords } from "@/lib/v3/cabinet-wording";
@@ -17,6 +18,7 @@ import { leadTestWords, source as sourceWord, sourceUnderLabel } from "@/lib/v3/
 
 import { DueWord } from "../blocks/DueWord";
 import { StageTrack } from "../blocks/StageTrack";
+import { StageChip } from "../blocks/StatusChip";
 import { DialButton } from "../telephony/DialButton";
 import { dueWordOf } from "../queue/due-bucket";
 import { TaskComposerDialog } from "../tasks/TaskComposerDialog";
@@ -329,9 +331,14 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
     </p>
   );
   const trackStage = stripRead && stripRead.stage !== "closed" && stageTrack("sales", stripRead.stage) ? stripRead.stage : null;
-  const stage = strip === null ? <span className="text-fg-2">не прочитан</span>
-    : trackStage ? <StageTrack kind="sales" current={trackStage} />
-      : <span data-testid="v3-lead-stage">{strip.stageTitle}</span>;
+  // Первый этап без ответственного — «Неразобранное», а не «Лид распределён», и выбора этапа у такого лида нет:
+  // сначала «Ведёт» (или «Взять себе» на доске), иначе лид уходит на этап, за который никто не отвечает.
+  const unsorted = !handedOff && stripRead?.stage !== "closed" && isSalesUnsorted(sales.lead.stageKey, sales.lead.currentOwnerMembershipId);
+  const stage = unsorted
+    ? <span data-testid="v3-lead-stage" title="Этап выбирают, когда у лида есть ответственный"><StageChip label={SALES_UNSORTED_TITLE} phase="sales" /></span>
+    : strip === null ? <span className="text-fg-2">не прочитан</span>
+      : trackStage ? <StageTrack kind="sales" current={trackStage} />
+        : <span data-testid="v3-lead-stage">{strip.stageTitle}</span>;
   const stepDrawer = stepEditable ? (
     <LeadStepDrawer
       name={profile.person}
@@ -638,7 +645,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
 
   const next = leadCardSource(input, {
     today, preview, leadId, handedOff, canManage, stepEditable, closable, primaryLink, dialHint, writeHref,
-    taskContext, taskCaseId, leadTaskAllowed, taskLabel, strip, stripClosed: stripRead?.stage === "closed", stage, nextStep, dueDate, dueWord,
+    taskContext, taskCaseId, leadTaskAllowed, taskLabel, strip, stripClosed: stripRead?.stage === "closed", stage, unsorted, nextStep, dueDate, dueWord,
     openTask, openTaskCount: openTasks.length, handoffEmpty, gate: sales.gate, gateForms, handoffEdit, cabinet,
     conditions, conditionsReadOnly, toSell, lastContact, conversations, answer: answerFact ? { current: answer, href: answerHref } : null,
     arrivedDay: arrivedDay ?? null, composer, feedRows, callsUnavailable,

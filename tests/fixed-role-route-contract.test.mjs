@@ -804,7 +804,7 @@ test("receipt routes use exact handler UUIDs and remain staff-cookie routes", ()
   }
 });
 
-test("sales report receipt routes (497) use exact UUIDs and remain staff-cookie routes", () => {
+test("sales report receipt routes (498) use exact UUIDs and remain staff-cookie routes", () => {
   const recordId = "10000000-0000-4000-8000-000000000001";
   const receiptId = "20000000-0000-4000-8000-000000000002";
   const paths = [`/api/v3/sales-register-receipts/${recordId}`, `/api/v3/sales-register-receipts/${recordId}/${receiptId}/download`];

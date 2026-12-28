@@ -7,7 +7,7 @@ import { bishkekDay } from "@/lib/platform-organization-time";
 import { extraDrafts, type ExtraDraft } from "./sales-payment-draft";
 
 /**
- * Доплаты записи (497): дата, сумма, валюта, примечание. С суммой дата обязательна; без суммы — это заметка о будущем платеже.
+ * Доплаты записи (498): дата, сумма, валюта, примечание. С суммой дата обязательна; без суммы — это заметка о будущем платеже.
  * Список заменяется целиком при сохранении записи; поля без `name` — в команду уходит один JSON из формы.
  */
 export function SalesExtraPayments({ value, onChange, currency }: Readonly<{ value: string; onChange: (json: string) => void; currency: string }>) {

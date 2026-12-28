@@ -609,15 +609,16 @@ test("the report funnel uses the board definition: a handed-off lead is «Пер
     { key: "qualified", title: "Квалифицирован", gate: false, terminal: false },
     { key: "handed_off", title: "Переданы", gate: false, terminal: true },
   ];
-  const funnel = salesBoardFunnel({ leads: [{ stageKey: "handed_off" }, { stageKey: "qualified" }], truncated: false }, stages);
+  const lead = (stageKey) => ({ stageKey, workflow: { currentOwnerMembershipId: "fictional-owner" } });
+  const funnel = salesBoardFunnel({ leads: [lead("handed_off"), lead("qualified")], truncated: false }, stages);
   assert.deepEqual(funnel, {
     status: "available", working: 1,
     stages: [{ key: "new", name: "Новый", value: 0 }, { key: "qualified", name: "Квалифицирован", value: 1 }, { key: "handed_off", name: "Переданы", value: 1 }],
   });
-  assert.deepEqual(salesBoardFunnel({ leads: [{ stageKey: "new" }], truncated: false }, stages).stages.map((stage) => [stage.key, stage.value]), [["new", 1], ["qualified", 0], ["handed_off", 0]],
+  assert.deepEqual(salesBoardFunnel({ leads: [lead("new")], truncated: false }, stages).stages.map((stage) => [stage.key, stage.value]), [["new", 1], ["qualified", 0], ["handed_off", 0]],
     "этап без лидов показан с нулём, как на доске");
-  assert.deepEqual(salesBoardFunnel({ leads: [{ stageKey: "new" }], truncated: true }, stages), { status: "truncated" });
-  assert.throws(() => salesBoardFunnel({ leads: [{ stageKey: "lost" }], truncated: false }, stages), /outside its stages/u);
+  assert.deepEqual(salesBoardFunnel({ leads: [lead("new")], truncated: true }, stages), { status: "truncated" });
+  assert.throws(() => salesBoardFunnel({ leads: [lead("lost")], truncated: false }, stages), /outside its stages/u);
 });
 
 test("«Динамика по дням» links keep the report period and filters and return to the section", () => {

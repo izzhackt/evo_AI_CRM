@@ -1,4 +1,4 @@
--- 497: «Отчёт продаж» — поля из таблицы отдела продаж (владелец 28.12.2026): ФИО и телефон родителей, дата оплаты, чек,
+-- 498: «Отчёт продаж» — поля из таблицы отдела продаж (владелец 28.12.2026): ФИО и телефон родителей, дата оплаты, чек,
 -- доплаты с датой и чеком; продажи в рублях и курсы RUB, KZT, CNY строки курсов.
 --
 -- Что добавляется:
@@ -20,7 +20,7 @@ BEGIN;
 
 DO $guard$ BEGIN
   IF to_regclass('platform_private.sales_register_extra_payments') IS NOT NULL THEN
-    RAISE EXCEPTION 'a497_already_applied';
+    RAISE EXCEPTION 'a498_already_applied';
   END IF;
 END $guard$;
 
@@ -187,7 +187,7 @@ BEGIN
   LOOP
     definition := pg_get_functiondef(patch.target::REGPROCEDURE);
     IF length(definition) - length(replace(definition, patch.was, '')) <> length(patch.was) THEN
-      RAISE EXCEPTION 'a497_anchor_missing: % / %', patch.target, left(patch.was, 80);
+      RAISE EXCEPTION 'a498_anchor_missing: % / %', patch.target, left(patch.was, 80);
     END IF;
     EXECUTE replace(definition, patch.was, patch.becomes);
   END LOOP;

@@ -621,4 +621,6 @@ test("«Показать ещё» re-validates its input: odd periods, filters a
     assert.deepEqual(await loadMoreMarketingLeadsAction({ ...good, ...bad }), { status: "unavailable" }, JSON.stringify(bad));
   }
   assert.equal(reads.length, 1, "invalid input never reaches the read");
+  await loadMoreMarketingLeadsAction({ ...good, stage: "unsorted" });
+  assert.equal(reads[1][2].stage, "unsorted", "«Неразобранное» — тоже значение фильтра");
 });

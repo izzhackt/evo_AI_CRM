@@ -80,7 +80,7 @@ export async function readSalesRegisterWorkspace(actor: PlatformActor, selection
     || (selection.recordId !== undefined && !recordId) || (manager !== null && (manager.length > 300 || /[\u0000-\u001f\u007f]/.test(manager)))
     || direction === null || (slice !== null && selection.archived)) throw unavailable();
   const client = await createSupabaseServerClient();
-  // Одно чтение v6 (497): строка v4 — v3 с отметкой отказа (307) плюс платёжные поля, доплаты и чеки; v1–v5 остаются на сервере
+  // Одно чтение v6 (498): строка v4 — v3 с отметкой отказа (307) плюс платёжные поля, доплаты и чеки; v1–v5 остаются на сервере
   // для отката.
   const { data, error } = await client.schema("platform").rpc("read_sales_register_v6", {
     p_organization_id: actor.organizationId, p_year: year, p_month: month, p_offset: offset,

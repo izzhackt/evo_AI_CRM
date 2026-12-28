@@ -430,7 +430,7 @@ const CONTRACT_PATH = "/api/v3/contract";
 const CASE_CONTRACT_FILE_UPLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CASE_CONTRACT_FILE_DOWNLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
 
-// Чеки «Отчёта продаж» (миграция 497): POST загружает файл (менеджер отдела продаж, размер/тип/подпись/ClamAV), GET открывает его
+// Чеки «Отчёта продаж» (миграция 498): POST загружает файл (менеджер отдела продаж, размер/тип/подпись/ClamAV), GET открывает его
 // (кто видит строку отчёта). Право проверяют маршрут и база.
 const SALES_RECEIPT_UPLOAD_PATH = /^\/api\/v3\/sales-register-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SALES_RECEIPT_DOWNLOAD_PATH = /^\/api\/v3\/sales-register-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;

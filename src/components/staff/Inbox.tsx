@@ -14,7 +14,7 @@ import type { InboxMessageHit } from "@/lib/v3/inbox-search";
 import type { InboxLastMessage } from "@/lib/v3/whatsapp-chat";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
-import type { StagePhase } from "@/lib/v3/stages";
+import type { SalesStageChip } from "@/lib/v3/stages";
 
 export type InboxCanonicalContext = Readonly<{
   leadId: string | null;
@@ -54,7 +54,7 @@ export type InboxConversation = Readonly<{
 /** Чат открытой переписки (решение владельца 06.10.2026, миграция 266). */
 export type InboxChatModel = InboxChatData & Readonly<{
   /** Этап лида словами доски; null — лида нет или его не прочитать. */
-  stage: Readonly<{ label: string; phase: StagePhase | null }> | null;
+  stage: SalesStageChip | null;
   /** Ночью в этом чате по-настоящему отвечает автоответчик (P4); нет данных — false. */
   autoreplyAtNight?: boolean;
 }>;

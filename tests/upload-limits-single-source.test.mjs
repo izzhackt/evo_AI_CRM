@@ -183,7 +183,7 @@ test("SQL platform-documents bucket and CHECKs (latest migration) follow STUDENT
   }
 });
 
-// Чеки «Отчёта продаж» (497): размер и типы держат CHECK таблицы, а не функция записи.
+// Чеки «Отчёта продаж» (498): размер и типы держат CHECK таблицы, а не функция записи.
 test("SQL sales_register_receipts CHECKs: byte limit and types follow the module", () => {
   const migration = migrations.filter((item) => item.text.includes("CREATE TABLE platform_private.sales_register_receipts (")).at(-1);
   assert.ok(migration, "SQL: no migration creates platform_private.sales_register_receipts");

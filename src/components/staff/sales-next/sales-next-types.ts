@@ -25,7 +25,7 @@ export type SalesRowData = Readonly<{
   intake: string;
   /** Статус оплаты, как записан в отчёте. */
   status: string;
-  /** Родители и платёжные поля (497): «ДД.ММ.ГГГГ», заметка о чеке, файлы, доплаты по строке. */
+  /** Родители и платёжные поля (498): «ДД.ММ.ГГГГ», заметка о чеке, файлы, доплаты по строке. */
   parentName: string;
   parentPhone: string;
   paidDate: string | null;

@@ -9413,8 +9413,34 @@ SQL
       exit 1
     fi
   fi
+  # «Неразобранное» in the «Этап» filter of «Маркетинг» and in the agents' dossiers (28.12.2026). Matched by name, not number.
+  # Right after the migration: a second apply refuses (sales_unsorted_labels_already_applied), then the suite, insisting on
+  # its marker.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted_labels.sql ]]; then
+    sales_unsorted_again_log="$(mktemp -t evo-sales-unsorted-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$sales_unsorted_again_log" 2>&1; then
+      echo "the sales unsorted labels migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "sales_unsorted_labels_already_applied" "$sales_unsorted_again_log"; then
+      echo "a second apply of the sales unsorted labels migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$sales_unsorted_again_log" >&2
+      exit 1
+    fi
+    rm -f "$sales_unsorted_again_log"
+    sales_unsorted_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_unsorted_labels.sql </dev/null)"
+    printf '%s\n' "$sales_unsorted_log"
+    if ! grep -q 'SALES_UNSORTED_LABELS_SUITE_PASSED' <<<"$sales_unsorted_log"; then
+      echo "platform_sales_unsorted_labels.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Отчёт продаж»: родители, дата оплаты, чеки, доплаты и рубли (28.12.2026). Matched by name, not number. Right after
-  # the migration: a second apply refuses (a497_already_applied), then the suite, insisting on its marker.
+  # the migration: a second apply refuses (a498_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_sales_register_payment_fields.sql ]]; then
     sales_payment_again_log="$(mktemp -t evo-sales-payment-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -9423,7 +9449,7 @@ SQL
       echo "the sales payment fields migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a497_already_applied" "$sales_payment_again_log"; then
+    if ! grep -Fq "a498_already_applied" "$sales_payment_again_log"; then
       echo "a second apply of the sales payment fields migration failed for the wrong reason" >&2
       sed -n '1,60p' "$sales_payment_again_log" >&2
       exit 1

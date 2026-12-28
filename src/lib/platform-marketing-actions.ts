@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import {
-  isRealIsoDate, MARKETING_STAGES, SPEND_CURRENCIES, type MarketingCursor, type MarketingLeadFilters, type MarketingLeadsRead,
-  type MarketingStage, type SpendCancelState, type SpendFormState,
+  isRealIsoDate, MARKETING_STAGE_FILTERS, SPEND_CURRENCIES, type MarketingCursor, type MarketingLeadFilters, type MarketingLeadsRead,
+  type MarketingStageFilter, type SpendCancelState, type SpendFormState,
 } from "./marketing-contract";
 import { isLeadChannel } from "./lead-channel-contract";
 import { parseSpendAmount } from "./marketing-view";
@@ -76,12 +76,12 @@ export async function loadMoreMarketingLeadsAction(input: MarketingLeadsMoreInpu
   if (!input || !isRealIsoDate(input.from) || !isRealIsoDate(input.to) || input.from > input.to || spanDays(input.from, input.to) > MAX_SPAN_DAYS
     || !cursorId || typeof input.cursor.createdAt !== "string" || !Number.isFinite(Date.parse(input.cursor.createdAt))
     || (input.channel !== null && !isLeadChannel(input.channel))
-    || (input.stage !== null && !(MARKETING_STAGES as readonly string[]).includes(input.stage))
+    || (input.stage !== null && !(MARKETING_STAGE_FILTERS as readonly string[]).includes(input.stage))
     || (campaign !== null && (campaign.length > 100 || CONTROL.test(campaign)))
     || (input.hasContract !== null && typeof input.hasContract !== "boolean")
     || typeof input.unknownOnly !== "boolean" || typeof input.noOwner !== "boolean") return { status: "unavailable" };
   const filters: MarketingLeadFilters = {
-    channel: input.channel as MarketingLeadFilters["channel"], campaign: campaign || null, stage: input.stage as MarketingStage | null,
+    channel: input.channel as MarketingLeadFilters["channel"], campaign: campaign || null, stage: input.stage as MarketingStageFilter | null,
     hasContract: input.hasContract, unknownOnly: input.unknownOnly, noOwner: input.noOwner,
   };
   const cursor: MarketingCursor = { createdAt: input.cursor.createdAt, id: cursorId };

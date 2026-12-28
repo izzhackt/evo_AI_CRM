@@ -47,7 +47,7 @@ test("source and actions use cookie authority with no provider or elevated clien
   const source = readFileSync(new URL("../src/lib/v3/sales-register-source.ts", import.meta.url), "utf8");
   const actions = readFileSync(new URL("../src/lib/platform-sales-register-actions.ts", import.meta.url), "utf8");
   assert.match(source, /createSupabaseServerClient\(\)/);
-  // Чтение v6 и команды 497 проверяет поведением tests/sales-register-actions.test.mjs.
+  // Чтение v6 и команды 498 проверяет поведением tests/sales-register-actions.test.mjs.
   assert.match(source, /rpc\("read_sales_manager_labels_v1"/);
   assert.match(actions, /rpc\("save_sales_manager_label_v1"/);
   assert.match(source, /p_organization_id: actor\.organizationId/);

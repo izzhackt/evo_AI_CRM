@@ -5,7 +5,7 @@ import { SalesReceiptLinks } from "./SalesReceipts";
 
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
-/** Строки просмотра записи под «Оплачено» (497): дата первой оплаты, чек и доплаты с их файлами. Пустого не рисуем. */
+/** Строки просмотра записи под «Оплачено» (498): дата первой оплаты, чек и доплаты с их файлами. Пустого не рисуем. */
 export function SalesPaymentRows({ record, year, rowClass }: Readonly<{ record: SalesRegisterRow; year: number; rowClass: string }>) {
   const filesOf = (paymentId: string | null) => record.receipts.filter((file) => file.extraPaymentId === paymentId);
   const day = (date: string) => <time dateTime={date} className="tabular-nums">{salesDay(date, year)}</time>;

@@ -11,6 +11,7 @@
  */
 import type { MarketingOverview, MoneyTotal, MarketingLeadFilters } from "./marketing-contract.ts";
 import { marketingLeadFilterParams } from "./marketing-contract.ts";
+import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "./sales-pipeline-steps.ts";
 
 /** Порог, с которого доли имеют смысл (план §6): ниже — только количества. */
 export const MARKETING_MIN_FOR_SHARE = 10;
@@ -192,4 +193,12 @@ export function stageWord(stage: string, lifecycleState: string, titles: Readonl
     return lifecycleState === "disqualified" ? "Отказ" : lifecycleState === "archived" ? "В архиве" : "Закрыт";
   }
   return titles[stage] ?? "—";
+}
+
+/** Этап строки лида: лид первого этапа без ответственного — «Неразобранное», а не «Лид распределён». */
+export function leadRowStageWord(
+  row: Readonly<{ stage: string; lifecycleState: string; owner: unknown }>,
+  titles: Readonly<Record<string, string | undefined>>,
+): string {
+  return isSalesUnsorted(row.stage, row.owner) ? SALES_UNSORTED_TITLE : stageWord(row.stage, row.lifecycleState, titles);
 }

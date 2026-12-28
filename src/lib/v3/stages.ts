@@ -22,7 +22,7 @@ import {
   type AdmissionsPipelineStage,
 } from "../platform-admissions-pipeline-contract.ts";
 import { SALES_BOARD_STAGES, type SalesBoardStage } from "./sales-stage.ts";
-import { salesStage } from "../sales-pipeline-steps.ts";
+import { isSalesUnsorted, salesStage, SALES_UNSORTED_TITLE } from "../sales-pipeline-steps.ts";
 import { admissionsPipelineTab } from "./wording.ts";
 
 /** Три фазы — три цвета: только у чипа и дорожки этапа и всегда со словом. */
@@ -47,6 +47,21 @@ export const ADMISSIONS_TRACK_STAGES: readonly AdmissionsPipelineStage[] = ADMIS
 /** «Лид распределён» … «Сотрудничество», «Переданы» — заголовки колонок доски продаж. */
 export function salesStageTitle(key: string | null | undefined): string | null {
   return salesStage(key);
+}
+
+/** Чип этапа лида в чате. `unsorted` — лид никому не дали: этап у него не меняют. */
+export type SalesStageChip = Readonly<{ label: string; phase: StagePhase | null; unsorted?: boolean }>;
+
+/**
+ * Чип этапа в шапке чата и в панели лида. Первый этап без ответственного — «Неразобранное», а не «Лид распределён»;
+ * ответственный не прочитан (`undefined`) — чипа нет, потому что ни одно из двух слов тогда не доказано.
+ */
+export function salesStageChip(stage: string, ownerMembershipId: string | null | undefined): SalesStageChip | null {
+  if (stage === "closed") return Object.freeze({ label: "Лид закрыт", phase: null });
+  if (stage === "new" && ownerMembershipId === undefined) return null;
+  if (isSalesUnsorted(stage, ownerMembershipId)) return Object.freeze({ label: SALES_UNSORTED_TITLE, phase: "sales", unsorted: true });
+  const label = salesStage(stage);
+  return label ? Object.freeze({ label, phase: stagePhase("sales", stage) }) : null;
 }
 
 /** Слово этапа дела — слово колонки «Воронки поступления» на доске направления дела. */

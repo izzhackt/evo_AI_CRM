@@ -1,12 +1,12 @@
 /** The sales report is a reporting snapshot, never payment evidence. */
 import { MONEY_CURRENCIES, type MoneyCurrency } from "./money-currencies.ts";
 
-/** Продажа и её отчёт принимают и рубли (владелец 28.12.2026, 497); договоры прямых студентов и маркетинг — `MONEY_CURRENCIES`. */
+/** Продажа и её отчёт принимают и рубли (владелец 28.12.2026, 498); договоры прямых студентов и маркетинг — `MONEY_CURRENCIES`. */
 export const SALES_CURRENCIES = [...MONEY_CURRENCIES, "RUB"] as const;
 export type SalesCurrency = MoneyCurrency | "RUB";
-/** Доплата после первой (497): без суммы — обещанная или заметка, в деньги не входит. */
+/** Доплата после первой (498): без суммы — обещанная или заметка, в деньги не входит. */
 export type SalesExtraPayment = Readonly<{ id: string; paidOn: string | null; amountMinor: number | null; currency: SalesCurrency | null; note: string }>;
-/** Файл чека (497): первой оплаты (`extraPaymentId` null) или доплаты. */
+/** Файл чека (498): первой оплаты (`extraPaymentId` null) или доплаты. */
 export type SalesReceipt = Readonly<{ id: string; extraPaymentId: string | null; filename: string }>;
 /** Вид отказа (307): оплатил часть и ушёл / совсем не платил и ушёл. */
 export const SALES_WITHDRAWAL_KINDS = ["partial", "unpaid"] as const;
@@ -33,7 +33,7 @@ export type SalesRegisterRow = Readonly<{
   managerKey: string;
   /** Отметка отказа (307, `sales_register_row_v3`); null — продажа в силе. */
   withdrawal: SalesWithdrawal | null;
-  /** Платёжные поля (497, `sales_register_row_v4`): родители, дата первой оплаты, чек словами, доплаты и файлы чеков. */
+  /** Платёжные поля (498, `sales_register_row_v4`): родители, дата первой оплаты, чек словами, доплаты и файлы чеков. */
   parentName: string; parentPhone: string; paidDate: string | null; receiptNote: string;
   extraPayments: readonly SalesExtraPayment[];
   receipts: readonly SalesReceipt[];
@@ -123,7 +123,7 @@ export function parseSalesInteger(value: unknown, max = Number.MAX_SAFE_INTEGER)
   const number = Number(value);
   return Number.isSafeInteger(number) && number >= 0 && number <= max ? number : null;
 }
-/** Поля формы «Добавить продажу» и «Исправить запись» из платёжной части (497); `extra_payments` — JSON-список доплат формы. */
+/** Поля формы «Добавить продажу» и «Исправить запись» из платёжной части (498); `extra_payments` — JSON-список доплат формы. */
 export const SALES_CREATE_DETAIL_KEYS = ["parent_name", "parent_phone", "paid_date", "receipt_note"] as const;
 export const SALES_EDIT_DETAIL_KEYS = [...SALES_CREATE_DETAIL_KEYS, "extra_payments"] as const;
 const DETAIL_LIMITS = { parent_name: 500, parent_phone: 300, receipt_note: 200 } as const;
@@ -158,7 +158,7 @@ function parseExtraInput(json: string): Record<string, unknown>[] | null {
 }
 
 /**
- * Платёжные поля формы → `p_details` команд 497. «Добавить продажу» (`full` = false) отправляет только заполненное: тогда родители
+ * Платёжные поля формы → `p_details` команд 498. «Добавить продажу» (`full` = false) отправляет только заполненное: тогда родители
  * берутся из карточки лида. «Исправить запись» отправляет всё, что в форме, и список доплат целиком. Неверное поле — null.
  */
 export function parseSalesDetailsInput(input: Readonly<Record<string, string>>, full: boolean): Record<string, unknown> | null {
@@ -242,7 +242,7 @@ function parseWithdrawal(raw: unknown): SalesWithdrawal | null {
 
 /**
  * Строка `sales_register_row_v3` (307): строка v2 (253: «Оплачено в валюте договора», причины пометки, пометки переноса, ключ
- * менеджера) + отметка отказа; `sales_register_row_v4` (497) добавляет все шесть платёжных ключей разом.
+ * менеджера) + отметка отказа; `sales_register_row_v4` (498) добавляет все шесть платёжных ключей разом.
  */
 export function parseSalesRegisterRow(raw: unknown): SalesRegisterRow {
   const details = record(raw).parent_name !== undefined;
@@ -291,7 +291,7 @@ export function parseSalesRegisterRow(raw: unknown): SalesRegisterRow {
     extraPayments, receipts,
   };
 }
-/** Ответ `read_sales_register_v6` (497, конверт как у v5) — точные ключи; v1–v5 остаются на сервере для отката. */
+/** Ответ `read_sales_register_v6` (498, конверт как у v5) — точные ключи; v1–v5 остаются на сервере для отката. */
 export function parseSalesRegisterWorkspace(raw: unknown, organizationId: string): SalesRegisterWorkspace {
   const r = exact(raw, ["query", "manager_key", "organization_id", "year", "month", "total_count", "rows", "selected", "offset", "has_more", "totals",
     "unresolved_cost_count", "unresolved_paid_count", "targets", "manager_options", "owner_options", "withdrawn"]);

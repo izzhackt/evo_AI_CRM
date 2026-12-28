@@ -1,4 +1,4 @@
-// «Отчёт продаж»: what the save actions and the report read send to the database (migration 497). The real modules bundled with a
+// «Отчёт продаж»: what the save actions and the report read send to the database (migration 498). The real modules bundled with a
 // fake signed-in actor and a fake database client; what the database allows is proven by supabase/tests/platform_sales_register_payment_fields.sql.
 // node --conditions=react-server --experimental-strip-types --test tests/sales-register-actions.test.mjs
 import assert from "node:assert/strict";

@@ -67,8 +67,18 @@ INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, s
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
   assignment_version, granted, actor_kind, reason, request_id)
   VALUES (pg_temp.a496_id(1), pg_temp.a496_id(301), pg_temp.a496_id(401), 1, 1, TRUE, 'system', 'A496 synthetic scope', pg_temp.a496_id(601));
+-- The curator's direction stands on the staff card.
+INSERT INTO platform.staff_organizational_details(organization_id, membership_id)
+  VALUES (pg_temp.a496_id(1), pg_temp.a496_id(304));
 INSERT INTO platform.staff_direction_assignments(organization_id, membership_id, direction_code)
   VALUES (pg_temp.a496_id(1), pg_temp.a496_id(304), 'CN');
+-- The student of the case below: a portal account, so the agent can write into the case chat.
+INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES (pg_temp.a496_id(105), 'a496-student@example.invalid', '{}'::JSONB);
+INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
+  VALUES (pg_temp.a496_id(205), pg_temp.a496_id(105), 'A496 Student', 'active', 1);
+INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id)
+  VALUES (pg_temp.a496_id(305), pg_temp.a496_id(1), pg_temp.a496_id(205), 'active', 'student',
+    (SELECT id FROM platform.role_bundle_versions WHERE role = 'student' AND status = 'published' ORDER BY version DESC LIMIT 1));
 
 -- Roles, granted with the real commands of the staff section.
 CREATE TEMP TABLE a496_roles(role_id UUID, label TEXT, keys JSONB, request_base INTEGER);
@@ -177,10 +187,11 @@ WHERE organization_id = pg_temp.a496_id(1) AND key = 'sales';
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.student_cases (id, organization_id, student_membership_id, responsible_sales_membership_id, current_curator_membership_id,
   source_key, student_display_name, target_country, target_degree, program_direction, intake, operational_stage, state, handoff_at, closed_at,
-  current_scope_id, current_scope_version, admissions_direction, pipeline_stage, next_action, created_at, updated_at)
-VALUES (pg_temp.a496_id(701), pg_temp.a496_id(1), NULL, pg_temp.a496_id(301), pg_temp.a496_id(304), 'a496-case-1',
+  current_scope_id, current_scope_version, admissions_direction, pipeline_stage, next_action, portal_activated_at, created_at, updated_at)
+VALUES (pg_temp.a496_id(701), pg_temp.a496_id(1), pg_temp.a496_id(305), pg_temp.a496_id(301), pg_temp.a496_id(304), 'a496-case-1',
   'A496 Выдуманный Студент', 'China', 'bachelor', 'CN', '2027-09', 'intake', 'active', clock_timestamp() - INTERVAL '3 days', NULL,
-  pg_temp.a496_id(401), 1, 'CN', 'new', NULL, clock_timestamp() - INTERVAL '4 days', clock_timestamp() - INTERVAL '1 hour');
+  pg_temp.a496_id(401), 1, 'CN', 'new', NULL, clock_timestamp() - INTERVAL '2 days', clock_timestamp() - INTERVAL '4 days',
+  clock_timestamp() - INTERVAL '1 hour');
 SET LOCAL session_replication_role = origin;
 INSERT INTO platform_private.ai_settings(organization_id, gemini_consent_at)
   VALUES (pg_temp.a496_id(1), clock_timestamp())

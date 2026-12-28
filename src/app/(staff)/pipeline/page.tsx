@@ -39,8 +39,8 @@ export const metadata = { title: "Воронка продаж" };
 
 /**
  * Имена параметров — контракт адресной строки, на него ссылаются другие
- * экраны (например, карточки главной). Не переименовывать. `lead` открывает
- * правую панель лида; его читает и меняет сама доска (`Pipeline`).
+ * экраны (например, карточки главной). Не переименовывать. `lead` — лид, из
+ * карточки которого вернулись: его читает сама доска, отмечает и листается к нему.
  */
 type SearchParams = Readonly<{
   q?: string | string[];
@@ -103,9 +103,6 @@ export default async function PipelinePart({
   });
   const ownerRows = ownerOptions?.rows ?? [];
   const leads = board.leads;
-  const requestIds = Object.fromEntries(
-    leads.map((lead) => [lead.id, randomUUID()]),
-  );
 
   // Числа «Срока» — только из этого чтения: при «Все» и без усечения все
   // группы видны; с выбранным сроком известно только его собственное число.
@@ -245,7 +242,7 @@ export default async function PipelinePart({
     </p>
   ) : null;
 
-  // Вид страницы: одна строка над столбцами, столбцы этапов и панель лида.
+  // Вид страницы: одна строка над столбцами и столбцы этапов.
   return (
     <ManualLeadDisclosure>
       <PipelineNextLazy
@@ -261,10 +258,6 @@ export default async function PipelinePart({
         leads={leads}
         filteredStage={query.stage}
         ownerOptions={ownerRows}
-        ownerOptionsHaveMore={ownerOptions?.hasNext ?? false}
-        actor={actor}
-        actorMembershipId={actor.membershipId}
-        requestIds={requestIds}
         handedExpanded={query.handed === "all"}
         showOwner={query.assignment !== "mine"}
         today={dayInOrganizationTimezone(new Date())}

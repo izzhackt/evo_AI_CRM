@@ -7,7 +7,7 @@
  * `/pipeline` и `/admissions-pipeline` в настоящей оболочке на СИНТЕТИЧЕСКИХ данных (`boards-fixtures.cjs`: имена и дела
  * выдуманы). Сервер стенда рисует разметку, браузер гидратирует её
  * теми же страницами. Серверные действия подменены; Supabase, права и маршрутизатор Next.js стенд не проверяет — проверяются
- * вёрстка, токены, адаптив, клавиатура, доступность и пути «карточка → панель → действие», «перетаскивание → Отменить».
+ * вёрстка, токены, адаптив, клавиатура, доступность и пути «карточка → карточка лида и назад», «перетаскивание → Отменить».
  *
  *   node tests/e2e/pipelines-next-static-render.cjs --screenshots [outDir]
  *     → снимки на 1440×900, 1280×800 и 390×844 и проверки (JSON-строки; при нарушении код 1). По умолчанию outDir —
@@ -196,101 +196,70 @@ async function main() {
       await context.close();
     }
 
-    // 2. Панель лида: карточка → панель (адрес `?lead=`, фокус на названии, внутри корня нового вида) → Esc → фокус на карточке.
-    for (const key of ["d1440", "m390"]) {
-      const { context, page, errors } = await open("/pipeline", key);
-      const name = `sales sheet ${key}`;
+    // 2. Нажатие на лида открывает его карточку с возвратом на эту доску (страницы карточки у стенда нет: переход записан в `pushes`),
+    // боковой панели нет; «Назад» по истории вернёт к этому же лиду — адрес доски заменён на `?lead=`.
+    {
+      const { context, page, errors } = await open("/pipeline", "d1440");
       const link = page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId(5)}"] a[data-lead-link]`);
-      await link.click();
-      const dialog = page.getByRole("dialog");
-      await dialog.waitFor();
-      await page.waitForFunction(() => document.activeElement?.closest('[role="dialog"]'));
-      const opened = await page.evaluate(() => {
-        const dialogEl = document.querySelector('[role="dialog"]');
-        return { url: location.pathname + location.search, inWorld: Boolean(dialogEl.closest('.v3-world[data-ui="next"]')), focus: document.activeElement.textContent.trim(),
-          form: Boolean(dialogEl.querySelector('[data-testid="v3-pipeline-workflow-form"]')), current: document.querySelector('[data-testid="v3-pipeline-card"][aria-current="true"]')?.getAttribute("data-lead-id") ?? null };
+      // Ctrl-нажатие открывает карточку в новой вкладке: доска не трогается (переход подавлен здесь, чтобы стенд остался на месте).
+      await link.evaluate((element) => {
+        window.addEventListener("click", (event) => event.preventDefault(), { once: true });
+        element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
       });
-      report(`${name}: opens by URL ?lead=, focus on the title, inside the new-view root, form inside`, opened.url.includes(`lead=${leadId(5)}`) && opened.inWorld && opened.focus === "Элина Демо" && opened.form && opened.current === leadId(5), opened);
-      await shot(page, `pipeline-sheet-${key}`);
-      report(`${name}: axe`, (await axeOf(page, '[role="dialog"]')).length === 0, await axeOf(page, '[role="dialog"]'));
-      report(`${name}: targets >= 44px`, (await smallTargets(page, '[role="dialog"]')).length === 0, await smallTargets(page, '[role="dialog"]'));
-      report(`${name}: no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), null);
-      // Подвал: «Открыть карточку лида» и «⋯» стоят в одной строке и на телефоне (раньше «⋯» оставалась одна над кнопкой), «⋯» справа от ссылки.
-      const footer = await page.evaluate(() => {
-        const link = [...document.querySelectorAll('[role="dialog"] [data-slot="sheet-footer"] a')].find((element) => element.textContent.trim() === "Открыть карточку лида");
-        const more = document.querySelector('[role="dialog"] [data-slot="sheet-footer"] button[aria-label="Ещё действия"]');
-        if (!link || !more) return { found: false };
-        const a = link.getBoundingClientRect();
-        const b = more.getBoundingClientRect();
-        const bar = document.querySelector('[role="dialog"] [data-slot="sheet-footer"]').getBoundingClientRect();
-        return { found: true, sameRow: Math.abs(a.top - b.top) < 4 && Math.abs(a.height - b.height) < 4, moreRight: b.left >= a.right - 1, link: Math.round(a.width), more: Math.round(b.width), bar: Math.round(bar.width) };
-      });
-      report(`${name}: footer keeps «Открыть карточку лида» and «⋯» on one row, «⋯» to the right`, footer.found && footer.sameRow && footer.moreRight, footer);
-      // Esc в поле панели: первая только выводит из поля (панель, ?lead= и набранный текст остаются), вторая закрывает панель.
-      const draft = "Черновик: перезвонить в пятницу после 18:00 (синтетика)";
-      const nextAction = dialog.getByTestId("v3-pipeline-next-action");
-      await nextAction.fill(draft);
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(250);
-      const kept = await page.evaluate(() => ({ dialogs: document.querySelectorAll('[role="dialog"]').length, url: location.pathname + location.search,
-        value: document.querySelector('[data-testid="v3-pipeline-next-action"]')?.value ?? null, onTitle: document.activeElement?.getAttribute("data-slot") === "sheet-title" }));
-      report(`${name}: the first Esc in «Следующее действие» only leaves the field (panel, ?lead= and the typed text stay, focus on the title)`,
-        kept.dialogs === 1 && kept.url.includes(`lead=${leadId(5)}`) && kept.value === draft && kept.onTitle, kept);
-      await page.keyboard.press("Escape");
-      await dialog.waitFor({ state: "detached" });
-      const closed = { url: url(page), focus: await focusInfo(page) };
-      report(`${name}: Esc closes, URL loses ?lead=, focus returns to the card`, !closed.url.includes("lead=") && closed.focus.leadLink === leadId(5), closed);
-      // Сохранение решения: прежняя форма и команда, итог остаётся в панели после обновления доски.
+      const kept = await page.evaluate(() => ({ pushes: window.__harness.pushes.length, url: location.pathname + location.search }));
+      report("sales card ctrl-click: the board and its address stay as they were", kept.pushes === 0 && kept.url === "/pipeline", kept);
       await link.click();
-      await dialog.waitFor();
-      const form = page.getByTestId("v3-pipeline-workflow-form");
-      await form.getByTestId("v3-pipeline-next-action").fill("Перезвонить после консультации (синтетика)");
-      await form.getByTestId("v3-pipeline-next-action-date").fill("2030-01-15");
-      await form.getByTestId("v3-pipeline-submit").click();
-      await page.waitForFunction(() => window.__harness.refreshes.length > 0, null, { timeout: 10_000 });
-      await page.waitForFunction(() => document.querySelector('[data-testid="v3-pipeline-workflow-form"] input[name="expected_version"]')?.value === "4", null, { timeout: 10_000 });
-      const saved = { refreshes: await page.evaluate(() => window.__harness.refreshes), open: await dialog.isVisible(), notices: await dialog.getByText("Решение сохранено.").count() };
-      report(`${name}: save keeps the panel open, one «Решение сохранено.», board refreshed`, saved.open && saved.notices === 1 && saved.refreshes.length === 1, saved);
-      await shot(page, `pipeline-sheet-saved-${key}`);
-      await page.keyboard.press("Escape");
+      const went = await page.evaluate(() => ({ pushes: window.__harness.pushes, url: location.pathname + location.search, dialogs: document.querySelectorAll('[role="dialog"]').length }));
+      const target = new URL(went.pushes.at(-1) ?? "/", origin);
+      const back = new URL(target.searchParams.get("returnTo") ?? "/", origin);
+      report("sales card click: opens the lead card with a return to this board and this lead; no side panel",
+        went.pushes.length === 1 && target.pathname === "/profile" && target.searchParams.get("id") === leadId(5)
+          && back.pathname === "/pipeline" && back.searchParams.get("lead") === leadId(5) && went.dialogs === 0, went);
+      report("sales card click: the board address keeps ?lead= for «Назад»", went.url === `/pipeline?lead=${leadId(5)}`, went.url);
+      report("sales card click: console clean", errors.length === 0, errors);
+      await context.close();
+    }
+
+    // 3. Вернулись из карточки (`?lead=`): доска листается к лиду, даже когда он ниже первых двадцати в колонке или в дальней колонке
+    // справа, и ставит на него фокус; в фокусе этапа — то же в списке строк.
+    for (const [label, path, id, row] of [
+      ["deep in a column", `/pipeline?lead=${leadId(133)}`, leadId(133), "card"],
+      ["in a far column", `/pipeline?lead=${leadId(302)}`, leadId(302), "card"],
+      ["in a stage list", `/pipeline?stage=new&lead=${leadId(133)}`, leadId(133), "row"],
+    ]) {
+      const { context, page, errors } = await open(path, "d1440", { rows: "volume" });
+      const name = `sales return to a lead ${label}`;
+      const seen = await page.evaluate(([leadKey, kind]) => {
+        const item = document.querySelector(`[data-testid="v3-pipeline-${kind}"][data-lead-id="${leadKey}"]`);
+        const field = document.querySelector('[data-testid="v3-pipeline-board"]');
+        const box = item.getBoundingClientRect(); const around = field.getBoundingClientRect();
+        return { inView: box.top >= Math.max(around.top, 0) && box.bottom <= Math.min(around.bottom, innerHeight) && box.left >= around.left - 1 && box.right <= around.right + 1,
+          focus: document.activeElement?.getAttribute("data-lead-link") ?? null, marked: item.getAttribute("aria-current"), box: [Math.round(box.left), Math.round(box.top)] };
+      }, [id, row]);
+      report(`${name}: the lead is on screen, marked and focused`, seen.inView && seen.focus === id && seen.marked === "true", seen);
+      await shot(page, `pipeline-return-${label.replaceAll(" ", "-")}`);
       report(`${name}: console clean`, errors.length === 0, errors);
       await context.close();
     }
 
-    // 3. «Закрыть лид»: «⋯» в подвале панели → окно → строка над доской → «Вернуть в работу» → «Скрыть».
+    // Рассылка: выбор живёт в памяти доски, поэтому в режиме выбора нажатие на карточку ставит галочку, а не уводит в карточку лида.
     {
       const { context, page, errors } = await open("/pipeline", "d1440");
-      await page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId(6)}"] a[data-lead-link]`).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.waitFor();
-      await dialog.getByRole("button", { name: "Ещё действия" }).click();
-      await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-      await page.getByRole("button", { name: "Закрыть лид…" }).click();
-      await page.getByTestId("v3-close-lead-dialog").waitFor();
-      await page.getByRole("radio", { name: "Другое", exact: true }).check();
-      await page.getByLabel("Что случилось").fill("Семья решила отложить поступление на год");
-      await shot(page, "pipeline-close-dialog-d1440");
-      await page.getByTestId("v3-close-lead-dialog").getByRole("button", { name: "Закрыть лид" }).click();
-      await page.getByTestId("v3-pipeline-closed-notice").waitFor();
-      await page.waitForFunction((id) => !document.querySelector(`[data-testid="v3-pipeline-card"][data-lead-id="${id}"]`), leadId(6));
-      const closed = await page.evaluate(() => ({ url: location.pathname + location.search, focusInNotice: Boolean(document.activeElement?.closest('[data-testid="v3-pipeline-closed-notice"]')),
-        notice: document.querySelector('[data-testid="v3-pipeline-closed-notice"]').textContent.replace(/\s+/gu, " ").trim(), dialogs: document.querySelectorAll('[role="dialog"]').length }));
-      report("sales close: lead leaves the board, notice takes focus, panel gone", !closed.url.includes("lead=") && closed.focusInNotice && /Лид «Бекзат Тестов»/u.test(closed.notice) && closed.dialogs === 0, closed);
-      await shot(page, "pipeline-closed-notice-d1440");
-      await page.getByTestId("v3-pipeline-closed-notice").getByRole("button", { name: "Вернуть в работу" }).click();
-      await page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${leadId(6)}"]`).waitFor();
-      report("sales close: «Вернуть в работу» puts the card back and says so", /снова в работе/u.test(await page.getByTestId("v3-pipeline-closed-notice").textContent()), null);
-      await page.getByTestId("v3-pipeline-closed-notice-dismiss").click();
-      report("sales close: «Скрыть» removes the notice, focus goes to a card", await page.evaluate(() => !document.querySelector('[data-testid="v3-pipeline-closed-notice"]') && Boolean(document.activeElement?.closest('[data-testid="v3-pipeline-card"]'))), await focusInfo(page));
-      // Переданный лид — продажа: закрыть нельзя, причина названа; формы решения нет.
-      await page.goto(`${origin}/pipeline?lead=${leadId(13)}`, { waitUntil: "load" });
-      await page.waitForSelector("html[data-hydrated=true]");
-      await page.getByRole("dialog").waitFor();
-      await page.getByRole("dialog").getByRole("button", { name: "Ещё действия" }).click();
-      await page.waitForSelector('[data-testid="v3-lead-actions-menu"]:popover-open');
-      const handed = await page.evaluate(() => ({ menu: document.querySelector('[data-testid="v3-lead-actions-menu"]').textContent.replace(/\s+/gu, " ").trim(), form: Boolean(document.querySelector('[data-testid="v3-pipeline-workflow-form"]')) }));
-      report("sales close: a handed-off lead is not closable and says why; no decision form", /Закрыть лид/u.test(handed.menu) && handed.menu.length > 20 && !handed.form, handed);
-      report("sales close: console clean", errors.length === 0, errors);
+      await page.evaluate((ids) => { window.__boardsFixture.eligibility = { leadIds: ids, waitingLeadIds: [] }; }, [leadId(5)]);
+      await page.getByTestId("v3-broadcast-toggle").click();
+      const card = (id) => page.locator(`[data-testid="v3-pipeline-card"][data-lead-id="${id}"]`);
+      const box = card(leadId(5)).getByTestId("v3-broadcast-pick");
+      await box.waitFor();
+      await page.waitForFunction((id) => !document.querySelector(`[data-testid="v3-pipeline-card"][data-lead-id="${id}"] [data-testid="v3-broadcast-pick"]`)?.disabled, leadId(5));
+      await card(leadId(5)).locator("a[data-lead-link]").click();
+      const picked = await box.getAttribute("aria-checked");
+      await card(leadId(6)).locator("a[data-lead-link]").click();
+      const after = await page.evaluate(() => ({ pushes: window.__harness.pushes.length, url: location.pathname + location.search }));
+      report("sales broadcast picking: a click on a card toggles it (or does nothing when it cannot be picked) and never leaves the board",
+        picked === "true" && (await box.getAttribute("aria-checked")) === "true" && after.pushes === 0 && after.url === "/pipeline", { picked, ...after });
+      await card(leadId(5)).locator("a[data-lead-link]").click();
+      report("sales broadcast picking: a second click takes the card out", (await box.getAttribute("aria-checked")) === "false", null);
+      report("sales broadcast picking: console clean", errors.length === 0, errors);
       await context.close();
     }
 
@@ -326,16 +295,6 @@ async function main() {
       const back = await applied();
       report(`${name}: the chip cross returns the nine columns`, back.url === "" && back.columns === 9 && back.chips.length === 0, back);
       report(`${name}: console clean`, errors.length === 0, errors);
-      await context.close();
-    }
-    // Лида, открытого по адресу, на доске может не быть (передан — в столбцах его нет): после закрытия панели фокус на «Фильтры», а не в начале страницы.
-    {
-      const { context, page } = await open(`/pipeline?lead=${leadId(13)}`, "d1440");
-      await page.getByRole("dialog").waitFor();
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "detached" });
-      const after = { url: url(page), focus: await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName) };
-      report("sales sheet: closing a lead that is not on the board puts the focus on «Фильтры»", after.url === "/pipeline" && after.focus === "list-filters", after);
       await context.close();
     }
     // Планшет: в одну линию всё не помещается — название и «Добавить лида» первой строкой, поиск с фильтрами второй; вбок ничего не выезжает.

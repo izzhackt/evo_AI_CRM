@@ -441,7 +441,6 @@ test("V3 pages guard presentation access before loading their workspace", () => 
   }
 
   const pipeline = source("src/app/(staff)/pipeline/page.tsx");
-  assert.match(pipeline, /actor=\{actor\}/);
   assert.doesNotMatch(pipeline, /actorRole=\{actor\.authorityRole\}/);
 
   const guards = source("src/lib/platform-guards.ts");

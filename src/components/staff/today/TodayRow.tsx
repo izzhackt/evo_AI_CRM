@@ -118,7 +118,7 @@ export function TodayRow({ item, nowIso, dial = null, hideReason = false, stacke
       </div>
 
       <div className="flex items-center justify-end">
-        {/* «Назначить» (06.11.2026): заявка без ответственного — тем, кто назначает, явное действие рядом с «Открыть»; панель лида доски с полем «Ответственный». */}
+        {/* «Назначить» (06.11.2026): заявка без ответственного — тем, кто назначает, явное действие рядом с «Открыть»; карточка лида с полем «Ответственный». */}
         {item.assignHref ? (
           <IntentPrefetchLink
             href={item.assignHref}

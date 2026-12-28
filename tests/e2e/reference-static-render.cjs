@@ -64,7 +64,7 @@ for (const extension of [".ts", ".tsx"]) {
     module._compile(compile(readFileSync(filename, "utf8")), filename);
   };
 }
-Module._extensions[".png"] = (module, filename) => {
+Module._extensions[".png"] = Module._extensions[".webp"] = (module, filename) => {
   module.exports = { src: pathToFileURL(filename).href, width: 1843, height: 842 };
 };
 

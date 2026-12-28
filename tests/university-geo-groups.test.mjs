@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -205,4 +206,16 @@ test("название города в строке и шапке: русско�
   // Латинская и русская подписи одного города — одна группа.
   const groups = groupCountryUniversities([latin, russian, linked], directory);
   assert.deepEqual(groups.map((group) => [group.label, group.items.length]), [["Гуанчжоу", 1], ["Шанхай", 2]]);
+});
+
+test("снимки стран в проекте: у каждого файла записаны автор, адрес и лицензия, лишних и изменённых файлов нет", () => {
+  const folder = new URL("../src/content/countries/", import.meta.url);
+  const { photos } = JSON.parse(readFileSync(new URL("photos.json", folder), "utf8"));
+  assert.deepEqual(photos.map((photo) => photo.file.path).sort(), readdirSync(new URL("photos/", folder)).map((name) => `photos/${name}`).sort());
+  for (const { country, author, authorUrl, sourceUrl, licence, licenceUrl, file } of photos) {
+    const bytes = readFileSync(new URL(file.path, folder));
+    assert.deepEqual([file.path, bytes.length, createHash("sha256").update(bytes).digest("hex")], [`photos/${country.toLowerCase()}.webp`, file.bytes, file.sha256], country);
+    assert.ok(author && licence, country);
+    for (const url of [authorUrl, sourceUrl, licenceUrl]) assert.equal(new URL(url).origin, "https://unsplash.com", country);
+  }
 });

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { countryPhotoFile } from "@/components/staff/universities-next/country-photo-files";
 import { CountryCards, type CountryCardModel } from "@/components/staff/universities-next/UniversityCountryCards";
 import { BackLink } from "@/components/staff/universities-next/UniversityGeoViews";
 import { UniversityShell } from "@/components/staff/universities-next/UniversityShell";
@@ -19,8 +20,8 @@ export const metadata = { title: "Университеты" };
  * Университеты по странам (CRM): вход в страну → города → вузы города и
  * карту страны, как в кабинете студента. Страны единого списка в порядке
  * продукта, затем прочие (их карточки студенты не видят) по названию.
- * Право и чтение те же, что у каталога (`catalog.read`). Фото страны — то же, что в портале (28.12.2026); оно украшение: не
- * прочиталось — страны остаются на месте без фото.
+ * Право и чтение те же, что у каталога (`catalog.read`). Фото страны — то же, что в портале (28.12.2026), а если в базе его нет — снимок из
+ * проекта. Фото — украшение: не прочиталось — страны остаются на месте.
  */
 export default async function UniversityCountriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [actor, query] = await Promise.all([requireV3PageActor("/universities"), searchParams]);
@@ -36,7 +37,7 @@ export default async function UniversityCountriesPage({ searchParams }: { search
   const others = facet.countries.filter((code) => !STUDY_COUNTRY_CODES.includes(code)).sort((a, b) => compareByLocale(universityCountry(a), universityCountry(b)));
   const countries: CountryCardModel[] = [...known, ...others].map((code) => {
     const photo = photos?.get(code);
-    return { code, name: universityCountry(code), count: totals?.get(code) ?? null, photo: photo ? geographyPhotoSources(photo.path, [320, 640, 960]) : null };
+    return { code, name: universityCountry(code), count: totals?.get(code) ?? null, photo: (photo && geographyPhotoSources(photo.path, [320, 640, 960])) ?? countryPhotoFile(code) };
   });
   return (
     <UniversityShell title="Университеты по странам" back={back} meta="Страна, затем город и вузы города; карта кампусов страны">

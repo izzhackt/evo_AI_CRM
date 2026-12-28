@@ -39,6 +39,7 @@ function loader(stubs = {}) {
       if (id.endsWith(".css")) return new Proxy({}, { get: (_target, key) => (typeof key === "string" && key !== "__esModule" ? key : undefined) });
       if (id.endsWith(".json")) return JSON.parse(read(id.startsWith(".") ? join(dirname(path), id) : join("src", id.slice(2))));
       if (id.endsWith(".png")) return { src: "/logo.png", width: 1843, height: 842 };
+      if (id.endsWith(".webp")) return { __esModule: true, default: { src: `/media/${id.split("/").at(-1)}`, width: 640, height: 400 } };
       const file = id.startsWith("@/") ? resolveFile(join("src", id.slice(2))) : id.startsWith(".") ? resolveFile(join(dirname(path), id)) : null;
       if (file) return file in stubs ? stubs[file] : load(file);
       if (id.startsWith("@/") || id.startsWith(".")) assert.fail(`${path}: ${id}`);
@@ -507,7 +508,7 @@ test("«Университеты»: ничего не нашлось и стра
   for (const params of [{ city: "Шанхай" }, { language: "Английский" }, { page: "2" }]) await assert.rejects(empty(params), JSON.stringify(params));
 });
 
-test("«Университеты по странам»: у страны фото из портала, без фото — место той же высоты; сбой чтения фото оставляет страны на месте", async () => {
+test("«Университеты по странам»: фото из портала, нет его в базе — снимок из проекта, нет нигде — место той же высоты; сбой чтения оставляет страны на месте", async () => {
   const cards = (html) => [...html.matchAll(/<li data-country="([A-Z]{2})"[\s\S]*?<\/li>/gu)].map(([card, code]) => ({ code, card, words: text(card).trim() }));
   const shown = cards(await universityPage("country/page.tsx", "next", ADMIN).run());
   assert.deepEqual(shown.map((item) => item.code), ["CN", "MY", "TR"], "порядок стран продукта");
@@ -519,6 +520,11 @@ test("«Университеты по странам»: у страны фото
   const without = cards(await universityPage("country/page.tsx", "next", ADMIN, {}, { "src/lib/v3/catalog-geography-source.ts": geography }).run());
   assert.deepEqual(without.map((item) => item.words), shown.map((item) => item.words), "база без функции: те же страны и числа, только без снимков");
   assert.ok(without.every((item) => !/cn-0123456789ab/u.test(item.card)));
+
+  const catalogue = { ...stubs["src/lib/v3/university-source.ts"], readStaffUniversityCountries: async () => ({ countries: ["CN", "FR", "PL", "SE"] }) };
+  const mixed = cards(await universityPage("country/page.tsx", "next", ADMIN, {}, { "src/lib/v3/university-source.ts": catalogue }).run());
+  const source = (item) => item.card.match(/<img [^>]*src="([^"]+)"/u)?.[1].split("/").at(-1) ?? null;
+  assert.deepEqual(Object.fromEntries(mixed.map((item) => [item.code, source(item)])), { CN: "cn-0123456789ab.jpg", PL: "pl.webp", FR: "fr.webp", SE: null });
 });
 
 test("«Университеты»: карточка вуза — программы без наборов; права на управление и панель города — те же", async () => {

@@ -10,6 +10,7 @@ import type { TabRead } from "@/components/staff/ai-agents/AgentBody";
 import { AgentSetup } from "@/components/staff/ai-agents/AgentSetup";
 import type { NextAgentPageProps } from "./agent-defaults";
 import type { AgentGate } from "./agent-gate";
+import { BrainPanel } from "./brain/BrainPanel";
 import { AgentAlert, NextNotReady, NextUnavailable } from "./NextNotices";
 import { NextDrafts } from "./NextDrafts";
 import { NextOverview } from "./NextOverview";
@@ -80,15 +81,18 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
     case "settings":
       // «Включён» и «Авто» живут только в шапке страницы: здесь второй пары переключателей нет.
       return (
-        <NextSettings
-          detail={detail} defaultSchedulePrompt={defaults.schedulePrompt ?? null} canEdit={canEdit} canRunNow={canRun} runNowNote={runtimeConfigured ? blockedNote : null}
-          whatsappCap={props.whatsappDailyCapCents ? {
-            capCents: props.whatsappDailyCapCents,
-            spentTodayCents: props.whatsappCapState?.spentCents ?? spentTodayCents(detail.charts.spendPerDay, Date.parse(now)),
-            reservedCents: props.whatsappCapState?.reservedCents ?? 0,
-          } : null}
-          sync={{ agentKey: key, sync: detail.sync, enabled: detail.enabled, needsSync, runtimeConfigured, hasInstructions, canEdit: canEdit && !preview, now }}
-        />
+        <div className="grid min-w-0 gap-4">
+          {props.brain ? <BrainPanel agentKey={key} settings={props.brain} /> : null}
+          <NextSettings
+            detail={detail} defaultSchedulePrompt={defaults.schedulePrompt ?? null} canEdit={canEdit} canRunNow={canRun} runNowNote={runtimeConfigured ? blockedNote : null}
+            whatsappCap={props.whatsappDailyCapCents ? {
+              capCents: props.whatsappDailyCapCents,
+              spentTodayCents: props.whatsappCapState?.spentCents ?? spentTodayCents(detail.charts.spendPerDay, Date.parse(now)),
+              reservedCents: props.whatsappCapState?.reservedCents ?? 0,
+            } : null}
+            sync={{ agentKey: key, sync: detail.sync, enabled: detail.enabled, needsSync, runtimeConfigured, hasInstructions, canEdit: canEdit && !preview, now }}
+          />
+        </div>
       );
   }
 }

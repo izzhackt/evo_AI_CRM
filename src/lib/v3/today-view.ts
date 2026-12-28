@@ -23,7 +23,7 @@ export const TODAY_BAND_WORDS: Readonly<Record<TodayBand, Readonly<{ label: stri
 
 const ALL = "all";
 
-/** Адрес списка: чей он (`who`) и какая группа открыта (`group`) — после «#», см. `useTodayAddress`. Без них — всё сразу. */
+/** Адрес списка: чей он (`who`) и какая группа открыта (`group`) — после «#», см. `useTodayAddress`. Без них — как страница открывается сама. */
 export function todayHref(who: string | null, band: TodayBand | null): string {
   return queueHref("/main", { who: who === ALL ? null : who, group: band }).replace("?", "#");
 }
@@ -35,7 +35,7 @@ export function todayAddress(hash: string): Readonly<{ who: string | null; group
 }
 
 export type TodaySelection = Readonly<{
-  /** Ключ вкладки: `all`, отдел, человек, ничьё отдела или `own`. */
+  /** Ключ вкладки: отдел, человек, ничьё отдела или `own`; `all` — весь единственный отдел, а у сотрудника — его список. */
   who: string;
   /** Открытый отдел: его люди стоят вторым рядом вкладок. */
   department: TodayDepartment | null;
@@ -43,14 +43,20 @@ export type TodaySelection = Readonly<{
   lists: readonly TodayList[];
 }>;
 
-/** Чей список открыт. Ключа из адреса на странице уже нет (у человека ничего не осталось) — открыто всё. */
+/**
+ * Чей список открыт. Отделов несколько — всегда один из них: общей вкладки «Все» нет (решение владельца 28.12.2026). Ключа из адреса на
+ * странице уже нет (последней ничьей заявке назначили ответственного) — открыт его отдел; отдела адрес не назвал — первый.
+ */
 export function todaySelection({ departments, own }: TodayBoard, who: string | null): TodaySelection {
   for (const department of departments) {
     const list = department.lists.find((entry) => entry.key === who);
     if (list) return { who: list.key, department, lists: [list] };
-    if (department.section === who && departments.length > 1) return { who, department, lists: department.lists };
   }
   if (departments.length > 0 && who === own.key && own.rows.length > 0) return { who: own.key, department: null, lists: [own] };
+  if (departments.length > 1) {
+    const department = departments.find(({ section }) => who?.split("-")[0] === section) ?? departments[0];
+    return { who: department.section, department, lists: department.lists };
+  }
   return { who: ALL, department: null, lists: [...departments.flatMap((department) => department.lists), own] };
 }
 
@@ -87,7 +93,7 @@ export function todayTabRows(board: TodayBoard, { who, department }: TodaySelect
   const first: TodayTabRow = {
     label: "Чей день",
     value: department?.section ?? who,
-    tabs: [{ key: ALL, label: "Все" }, ...departments.map(({ section, title }) => ({ key: section, label: title })), ...mine].map((tab) => ({ ...tab, count: null })),
+    tabs: [...departments.map(({ section, title }) => ({ key: section, label: title })), ...mine].map((tab) => ({ ...tab, count: null })),
   };
   // Один человек в отделе — второй ряд повторил бы первый.
   if (!department || department.lists.length < 2) return [first];

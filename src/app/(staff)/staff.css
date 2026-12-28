@@ -128,6 +128,56 @@
   --owner-8: #8a5a1f;
   --source-whatsapp: #0e7a6d;
   --source-instagram: #c1357a;
+  /* Таблетки валют «Отчёта продаж» (как в таблице отдела, 27.12.2026): цвет — только рядом со словом валюты. Текст на своей
+     заливке ≥7:1. */
+  --currency-usd: #0a4d2b;
+  --currency-usd-weak: #c3ecd1;
+  --currency-kgs: #5c3a00;
+  --currency-kgs-weak: #ffdd94;
+  --currency-eur: #83135b;
+  --currency-eur-weak: #ffd2ea;
+  --currency-rub: #333333;
+  --currency-rub-weak: #e2e2e2;
+  /* Папки с бумагами (`FolderPicture`: «Мозг агента» и «База знаний», 28.12.2026): тон — у папки, рядом всегда её имя. ≥3:1 на белом
+     (SC 1.4.11); закрытая от агента папка серая и с замком — состояние держит не только цвет. Кирпичный темнее и глуше фирменного
+     красного: красный остаётся у главного действия и проблемы. */
+  --folder-blue: #2b66d3;
+  --folder-green: #1c8458;
+  --folder-orange: #cf7408;
+  --folder-violet: #7549cf;
+  --folder-teal: #0e7a86;
+  --folder-pink: #b0237f;
+  --folder-brick: #a34a32;
+  --folder-grey: #8a8a8a;
+}
+
+/*
+ * Стенки, листы и знак папки — ступени одного тона. Под курсором листы чуть выглядывают: папка открывается.
+ */
+.v3-world .v3-folder { --folder: var(--folder-grey); }
+.v3-world .v3-folder[data-tone="blue"] { --folder: var(--folder-blue); }
+.v3-world .v3-folder[data-tone="green"] { --folder: var(--folder-green); }
+.v3-world .v3-folder[data-tone="orange"] { --folder: var(--folder-orange); }
+.v3-world .v3-folder[data-tone="violet"] { --folder: var(--folder-violet); }
+.v3-world .v3-folder[data-tone="teal"] { --folder: var(--folder-teal); }
+.v3-world .v3-folder[data-tone="pink"] { --folder: var(--folder-pink); }
+.v3-world .v3-folder[data-tone="brick"] { --folder: var(--folder-brick); }
+.v3-world .v3-folder-back { fill: var(--folder); }
+.v3-world .v3-folder-front { fill: color-mix(in oklab, var(--folder) 72%, var(--surface)); }
+.v3-world .v3-folder-sheet { fill: color-mix(in oklab, var(--folder) 18%, var(--surface)); }
+.v3-world .v3-folder-page { fill: var(--surface); }
+.v3-world .v3-folder-line { fill: none; stroke: color-mix(in oklab, var(--folder) 40%, var(--surface)); stroke-width: 2; stroke-linecap: round; }
+.v3-world .v3-folder-sign { color: var(--surface); }
+
+/* Вкладки плашкой у заголовка («База знаний», 28.12.2026): выбранная — белая на тёплой подложке. Нажимается вся высота плашки (44 px), а
+   закрашена середина: прозрачная рамка краску не берёт. */
+.v3-world .v3-segments { background: color-mix(in oklab, var(--accent-weak) 62%, var(--bg)); }
+.v3-world .v3-segments .v3-choice { border: 4px solid transparent; border-inline-width: 2px; background-clip: padding-box; }
+.v3-world .v3-segments [data-tab-ring] { gap: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .v3-world .v3-folder-papers { transition: transform 160ms ease-out; }
+  .v3-world a:is(:hover, :focus-visible) .v3-folder-papers { transform: translateY(-2px); }
 }
 
 /*
@@ -415,6 +465,8 @@
   color: var(--accent-text);
   font-weight: 600;
 }
+/* На плашке (`.v3-segments`) выбранное — белое: правило стоит после общего, при равной силе побеждает последнее. */
+.v3-world .v3-segments .v3-choice:is([aria-current="page"], [aria-pressed="true"], :hover) { border-color: transparent; background-color: var(--surface); }
 
 /*
  * «Перезвонить» в строке итога звонка раскрывает поле дня, но выбранным не является: раскрытая кнопка рядом с
@@ -1217,4 +1269,58 @@
 }
 .v3-world .v3-palette-field:has(.v3-palette-input:focus-visible) {
   box-shadow: inset 0 -2px 0 var(--focus-ring);
+}
+
+/*
+ * Таблицы «Отчёта продаж» как в таблице отдела (владелец 27.12.2026): границы ячеек и плотные строки; у таблицы записей «№» и
+ * «ФИО» закреплены при прокрутке вбок. Классы несложенные: поля ячеек набора (`px-4 py-3`) они и должны перебивать.
+ */
+.v3-world[data-surface="staff"] .v3-cellgrid table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid :is(th, td) {
+  padding-inline: 0.375rem;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid td {
+  padding-block: 0.375rem;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid th {
+  height: auto;
+  padding-block: 0.25rem;
+  box-shadow: none;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid :is(th, td):last-child {
+  border-right: 0;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid tbody tr:last-child td {
+  border-bottom: 0;
+}
+/* Шапка выше закреплённых ячеек, они — выше кнопок строки (`z-10`), уходящих под них при прокрутке. */
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned th {
+  z-index: 20;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned :is(th, td):nth-child(-n + 2) {
+  position: sticky;
+  background: var(--surface);
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned :is(th, td):nth-child(1) {
+  left: 0;
+  width: 2.75rem;
+  min-width: 2.75rem;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned :is(th, td):nth-child(2) {
+  left: 2.75rem;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned th:nth-child(-n + 2) {
+  z-index: 21;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned td:nth-child(-n + 2) {
+  z-index: 11;
+}
+.v3-world[data-surface="staff"] .v3-cellgrid-pinned tbody tr:is(:hover, :has([data-row-open]:focus-visible)) td:nth-child(-n + 2) {
+  background: var(--surface-2);
 }

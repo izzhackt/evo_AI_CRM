@@ -205,18 +205,18 @@ test("«Сегодня» руководителя ОЗО: кураторы и д
   assert.equal(rows.find((row) => row.key === `student:${caseNo(11)}`)?.cells.Сотрудник, "Бекболот П.");
 });
 
-test("«Сегодня» администратора: сначала отделы без чисел, люди — вторым рядом и только в открытом отделе", () => {
-  const all = viewOf("admin");
-  assert.equal(all.tabs.length, 1);
-  assert.deepEqual(tabsOf(all), [["Все", null], ["Продажи", null], ["ОЗО", null], ["Рабочие задачи", null], ["Мой список", null]]);
-  const sales = viewOf("admin-sales");
-  assert.equal(sales.tabs.length, 2);
-  assert.deepEqual(tabsOf(sales, 1), [["Весь отдел", 40], ["Динара О.", 0], ["Марат П.", 5], ["Эсен Н.", 0], ["Без ответственного", 35]]);
-  assert.deepEqual(currentOf(sales), ["Продажи", "Весь отдел"]);
+test("«Сегодня» администратора: отделы без чисел и свой список, общей вкладки нет; открыт первый отдел, его люди — вторым рядом", () => {
+  const start = viewOf("admin");
+  assert.equal(start.tabs.length, 2);
+  assert.deepEqual(tabsOf(start), [["Продажи", null], ["ОЗО", null], ["Рабочие задачи", null], ["Мой список", null]]);
+  assert.deepEqual(tabsOf(start, 1), [["Весь отдел", 40], ["Динара О.", 0], ["Марат П.", 5], ["Эсен Н.", 0], ["Без ответственного", 35]]);
+  assert.deepEqual(currentOf(start), ["Продажи", "Весь отдел"]);
+  assert.deepEqual(viewOf("admin-sales"), start, "вкладка «Продажи» открывает то же, с чего страница начинается");
   assert.deepEqual(currentOf(viewOf("admin-person")), ["Продажи", "Марат П."]);
-  // «Все» — это и продажи, и студенты, и рабочая задача того, кто не ведёт ни тех, ни других.
-  const owners = Object.values(today.get("admin").groups).flatMap((page) => page.rows.map((row) => row.cells.Сотрудник));
-  for (const owner of ["Марат П.", "Бекболот П.", "Улан Ч.", "Вы"]) assert.ok(owners.includes(owner), owner);
+  // В «Продажах» только продажи: студентов, рабочих задач остальных и своих строк администратора в них нет.
+  const rows = Object.values(today.get("admin").groups).flatMap((page) => page.rows);
+  assert.deepEqual([...new Set(rows.filter((row) => !row.assign).map((row) => row.cells.Сотрудник))], ["Марат П."]);
+  assert.ok(rows.every((row) => !row.assign || row.source === "requests"), "а ничьи — только заявки");
 });
 
 test("в отделе стоят все его сотрудники, даже без единого дела; второго администратора и чужих в нём нет", () => {

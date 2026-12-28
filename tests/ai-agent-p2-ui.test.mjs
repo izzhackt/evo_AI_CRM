@@ -290,7 +290,7 @@ test("lab stream: answer frames reuse the chat contract; critique ends in a prop
 function knowledgeDeps(overrides = {}) {
   const calls = { rpc: [], stored: [], removed: [], scanned: 0, authorized: [] };
   const objects = new Map(overrides.objects ?? []);
-  const rpcResult = overrides.rpc ?? (async (name, args) => (name === "ai_agent_document_upload_v1"
+  const rpcResult = overrides.rpc ?? (async (name, args) => (name === "ai_agent_document_upload_v1" || name === "ai_agent_brain_upload_v1"
     ? { data: { status: "queued", document: {
       id: args.p_document_id, title: args.p_title, kind: args.p_kind, audience: args.p_audience ?? "client", status: "queued",
       source: "upload", sourceRef: {}, rowVersion: 1, docVersion: 1, updatedAt: "2026-10-06T08:00:00Z" } }, error: null }
@@ -369,6 +369,23 @@ test("upload: a new version sends the predecessor and its row version, never an 
     replaces_id: ID(1), replaces_version: "4", audience: "internal",
   }));
   assert.equal(mixed.status, 400, "a replacement cannot choose its audience");
+});
+
+test("upload: a file added in «Мозг агента» is recorded for that agent in one RPC; a wrong agent or a replacement with one is refused before Storage", async () => {
+  const file = () => fileOf(pdf(), "прайс.pdf", "application/pdf");
+  const own = knowledgeDeps(), common = knowledgeDeps();
+  assert.equal((await createAiDocumentUploadHandler(own.deps)(uploadRequest(newUpload(file(), { agent_key: "sales" })))).status, 201);
+  assert.equal((await createAiDocumentUploadHandler(common.deps)(uploadRequest(newUpload(file())))).status, 201);
+  const [[[ownName, { p_agent_key: agent, ...ownArgs }]], [[commonName, commonArgs]]] = [own.calls.rpc, common.calls.rpc];
+  assert.deepEqual([ownName, agent, commonName], ["ai_agent_brain_upload_v1", "sales", "ai_agent_document_upload_v1"]);
+  assert.deepEqual(Object.keys(ownArgs).sort(), Object.keys(commonArgs).sort(), "everything else is the ordinary upload");
+  const replacement = { file: file(), title: "Прайс", company_material: "true", request_id: ID(8), replaces_id: ID(1), replaces_version: "4", agent_key: "sales" };
+  for (const fields of [newUpload(file(), { agent_key: "nobody" }), newUpload(file(), { agent_key: "assistant" }), newUpload(file(), { agent_key: "" }), replacement]) {
+    const { deps, calls } = knowledgeDeps();
+    const response = await createAiDocumentUploadHandler(deps)(uploadRequest(fields));
+    assert.deepEqual([response.status, (await response.json()).error.code], [400, "invalid_request"], String(fields.agent_key));
+    assert.equal(calls.stored.length + calls.rpc.length, 0, "nothing stored, no RPC");
+  }
 });
 
 test("upload: refusals before Storage — origin, session, preview, fields, type, signature, macro, size", async () => {

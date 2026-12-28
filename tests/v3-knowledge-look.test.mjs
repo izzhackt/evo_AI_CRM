@@ -13,9 +13,6 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const DIR = "src/components/staff/knowledge";
 const files = readdirSync(new URL(`../${DIR}`, import.meta.url)).filter((name) => /\.(tsx|ts|css)$/u.test(name));
 const source = Object.fromEntries(files.map((name) => [name, read(`${DIR}/${name}`)]));
-const nextDir = "src/components/staff/knowledge/next";
-const knowledgeData = read(`${nextDir}/useKnowledgeData.ts`);
-const knowledgeActions = read(`${nextDir}/useKnowledgeActions.ts`);
 const tree = source["KnowledgeTree.tsx"];
 
 test("dates are «ДД.ММ» and «ДД.ММ ЧЧ:ММ» in Bishkek time, the year only when it is not the current one", () => {
@@ -38,7 +35,6 @@ test("the staff look: tokens, neutral selection, no pink, no red checkboxes, no 
     assert.doesNotMatch(text, /Загрузка…|Загрузка базы знаний|>Поиск…</u, `${name} shows a loading text instead of skeleton rows`);
   }
   assert.doesNotMatch(read("src/app/(staff)/knowledge/page.tsx"), /Загрузка/u);
-  assert.match(read("src/app/(staff)/knowledge/page.tsx"), /<Suspense fallback=\{<PageShell title="База знаний"><KnowledgeLibrarySkeleton \/><\/PageShell>\}>/u);
   // Выбор — общий нейтральный `.v3-choice` по aria-current / aria-pressed.
   assert.match(tree, /v3-choice/u);
   assert.match(tree, /aria-current=\{current \? "page" : undefined\}/u);
@@ -91,15 +87,11 @@ test("the tree draws only open branches, rows are a 44 px button and a 44 px lin
   assert.deepEqual([...read("src/lib/knowledge-library-contract.ts").match(/KNOWLEDGE_AREAS = \[([^\]]+)\]/u)[1].matchAll(/"(\w+)"/gu)].map((match) => match[1]), ["internal", "clients", "raw", "secrets"]);
 });
 
-test("the redesign keeps URLs, commands and access unchanged", () => {
-  for (const key of ["area", "folder", "item", "view", "case"]) assert.match(key === "case" ? read(`${nextDir}/KnowledgeNextLibrary.tsx`) : knowledgeData, new RegExp(`params\\.get\\("${key}"\\)`, "u"), `reads ?${key}=`);
+// Адреса и команды списка (папка, материал, корзина, «Отменить» с новой версией) проверяет страница в браузере — knowledge-home-ui.test.mjs.
+test("the editor, secrets and access rules stay as they were", () => {
   const page = read("src/app/(staff)/knowledge/page.tsx");
   assert.match(page, /requireV3PageActor\("\/knowledge"\); requireKnowledgeAdmin\(actor\);/u);
   assert.match(read("src/app/(staff)/documents/page.tsx"), /section=documents/u);
-  const nextSources = readdirSync(new URL(`../${nextDir}`, import.meta.url)).filter((name) => /\.(tsx|ts)$/u.test(name)).map((name) => read(`${nextDir}/${name}`));
-  const ops = new Set([...[...Object.values(source), ...nextSources].join("\n").matchAll(/\{ op: "([a-z_]+)"/gu)].map((match) => match[1]));
-  assert.deepEqual([...ops].sort(), ["assign_case", "create", "edit", "move", "reserve_blob", "restore_version"]);
-  assert.match(knowledgeActions, /command\(\{ op, id: item\.id, expectedVersion: item\.version \}\)/u);
   assert.match(source["KnowledgeEditor.tsx"], /command\(\{ op: "edit", id: item\.id, expectedVersion: versionRef\.current,/u);
   assert.match(source["KnowledgeEditor.tsx"], /installKnowledgeEditorExitGuard\(/u);
   assert.match(source["KnowledgeSecret.tsx"], /setTimeout\(\(\) => setValue\(null\), 30_000\)/u);

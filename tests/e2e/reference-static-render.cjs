@@ -43,7 +43,9 @@ const ROOT = resolve(__dirname, "../..");
 
 // The university reader resolves managed photo addresses from NEXT_PUBLIC_SUPABASE_URL
 // (docs/runbooks/selfhosted-cutover.md); a synthetic render only needs a valid project origin.
+// The country photos ask for the whole public configuration, so the key is a made-up one of the right shape.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://supabase.evoadmissions.com";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_synthetic_for_tests";
 
 // --- require-hook: .ts/.tsx компилируются TypeScript'ом в CJS ---------------
 const compile = (source) =>
@@ -62,7 +64,7 @@ for (const extension of [".ts", ".tsx"]) {
     module._compile(compile(readFileSync(filename, "utf8")), filename);
   };
 }
-Module._extensions[".png"] = (module, filename) => {
+Module._extensions[".png"] = Module._extensions[".webp"] = (module, filename) => {
   module.exports = { src: pathToFileURL(filename).href, width: 1843, height: 842 };
 };
 
@@ -183,6 +185,10 @@ const fakeSupabase = {
           return { data: { organizationId: ORG, countries: [...new Set(CATALOGUE.map((item) => item.content.country))].sort() }, error: null };
         }
         if (name === "staff_catalog_geography_read_v1") return { data: geographyFixture(), error: null };
+        if (name === "staff_catalog_country_photos_v1") {
+          const photo = { ...geographyFixture().cities[0].photo, path: "geography/countries/cn-0123456789ab.jpg" };
+          return { data: { organizationId: ORG, countries: [{ code: "CN", photo }] }, error: null };
+        }
         if (name === "staff_university_catalog_rows_v1") {
           const { universityListItem } = require(join(ROOT, "src/lib/university-list-item.ts"));
           const all = filterCatalogue({ query: args.p_query ?? "", country: args.p_country ?? "", level: args.p_level ?? "" });

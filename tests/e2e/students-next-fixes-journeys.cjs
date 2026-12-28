@@ -6,7 +6,7 @@
  * Пути «Нового вида» для стенда `students-next-static-render.cjs`, которые независимая проверка потока (27.10.2026) нашла нерабочими
  * (PLAN_CHANGES, «Новый вид»: исправления потока students): «+ Задача» в панели, Esc в панели, стрелки и j/k в списках, фокус после
  * Esc в «Нагрузке кураторов», «Сигналы» на телефоне, шапка карточки «Управления каталогом» на узких экранах, цели 44 px в панелях и
- * дата «Проверено» у давно не проверявшейся карточки. Каждый путь получает `tools` (`open`, `shot`, `report`, …) и печатает проверки.
+ * меню фильтров «Университетов». Каждый путь получает `tools` (`open`, `shot`, `report`, …) и печатает проверки.
  */
 
 const { pressRow, pushes, calls } = require("./students-next-journeys.cjs");
@@ -268,16 +268,21 @@ const journeys = [
     }
   },
 
-  // Университеты: у давно не проверявшейся карточки машинная дата — ISO, на экране — день.
-  async ({ open: openPage, report }) => {
+  // Университеты: меню фильтров помещается на экран, у каждого варианта цель ≥ 44 px, открытое меню проходит axe.
+  async ({ open: openPage, report, AxeBuilder }) => {
     const open = quick(openPage);
-    await guarded(report, "uni-stale d1280: stale card date", async () => {
-      const { context, page } = await open("uni-stale", "d1280");
-      const stale = await page.evaluate(() => [...document.querySelectorAll("[data-university-row] time")].map((time) => ({ attr: time.getAttribute("datetime"), text: time.textContent.trim() }))
-        .filter((time) => /^\d\d\.\d\d(\.\d\d)?$/u.test(time.text)));
-      report("uni-stale d1280: a card checked long ago shows the day, and its machine date is ISO", stale.length > 0 && stale.every((time) => /^\d{4}-\d\d-\d\d$/u.test(time.attr)), stale.slice(0, 3));
-      await context.close();
-    });
+    for (const key of ["country", "level", "language"]) {
+      await guarded(report, `uni-list d1280: menu ${key}`, async () => {
+        const { context, page } = await open("uni-list", "d1280");
+        await page.locator(`[data-testid=filter-menu-${key}] button`).first().click();
+        await page.locator("[data-slot=popover-content]").waitFor();
+        const small = await smallTargets(page, "[data-slot=popover-content]");
+        const box = await page.locator("[data-slot=popover-content]").boundingBox();
+        const axe = await new AxeBuilder({ page }).include("[data-slot=popover-content]").analyze();
+        report(`uni-list d1280: menu ${key} fits, targets >= 44px, axe`, small.length === 0 && box.x >= 0 && box.x + box.width <= 1280 && axe.violations.length === 0, { small, box, axe: axe.violations.map((v) => v.id) });
+        await context.close();
+      });
+    }
   },
 ];
 

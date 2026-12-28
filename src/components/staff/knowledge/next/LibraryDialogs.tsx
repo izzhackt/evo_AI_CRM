@@ -2,68 +2,62 @@
 
 import { useState } from "react";
 
+import type { KnowledgeItem } from "@/lib/knowledge-library-contract";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
-import { KNOWLEDGE_AREA_NAMES, type KnowledgeArea, type KnowledgeItem } from "@/lib/knowledge-library-contract";
 
-import type { KnowledgeDialog } from "./useKnowledgeActions";
-import { folderPathLabel } from "./library-model";
+import type { KnowledgeActions } from "./useKnowledgeActions";
+import type { KnowledgeData } from "./useKnowledgeData";
+import { folderPathLabel, isInside } from "./library-model";
 
-const TITLES = { move: "Переместить", rename: "Переименовать", folder: "Новая папка", page: "Новая страница" } as const;
-/** Кнопка, с которой окно открыли: туда возвращается фокус (меню закрылось раньше окна, и Radix вернул бы его в начало страницы). */
-const OPENER = { move: "knowledge-move", rename: "knowledge-selection-menu", folder: "knowledge-create-menu", page: "knowledge-create-menu" } as const;
+const DIALOGS = {
+  folder: { title: "Новая папка", submit: "Создать папку", where: "Внутри папки" }, page: { title: "Новая страница", submit: "Создать страницу", where: "Папка" },
+  rename: { title: "Переименовать", submit: "Сохранить", where: null }, move: { title: "Переместить", submit: "Переместить", where: "Куда" },
+} as const;
+type DialogKind = keyof typeof DIALOGS;
+const kindOf = (value: string | null): DialogKind | null => (value !== null && value in DIALOGS ? value as DialogKind : null);
 
-/** Окно «Новая папка / Новая страница / Переименовать / Переместить»: те же поля и тот же текст ошибки, что раньше. */
-export function LibraryDialogs({ dialog, onClose, onSubmit, busy, error, name, onName, targetFolder, onTarget, area, folders, selected }: Readonly<{
-  dialog: KnowledgeDialog;
-  onClose: () => void;
-  onSubmit: (event: React.FormEvent) => void;
-  busy: boolean;
-  error: string;
-  name: string;
-  onName: (value: string) => void;
-  targetFolder: string;
-  onTarget: (value: string) => void;
-  area: KnowledgeArea;
-  folders: readonly KnowledgeItem[];
-  selected: ReadonlySet<string>;
-}>) {
-  const [shown, setShown] = useState(dialog);
+/** Окно «Новая папка / Новая страница / Переименовать / Переместить»: название и (кроме переименования) папка; у создания стоит открытая. */
+export function LibraryDialogs({ data, actions, folderById }: Readonly<{ data: KnowledgeData; actions: KnowledgeActions; folderById: ReadonlyMap<string, KnowledgeItem> }>) {
+  const { windows, busy, failure, name, targetFolder } = actions;
+  const dialog = kindOf(windows.current);
+  // Пока окно закрывается, его слова остаются на месте.
+  const [shown, setShown] = useState<DialogKind>("folder");
   if (dialog && dialog !== shown) setShown(dialog);
-  const byId = new Map(folders.map((folder) => [folder.id, folder] as const));
-  const destinations = folders.filter((folder) => folder.area === area && !selected.has(folder.id))
-    .map((folder) => ({ folder, label: folderPathLabel(folder, byId) })).sort((a, b) => a.label.localeCompare(b.label, "ru"));
+  const { title, submit, where } = DIALOGS[shown];
+  // Папку нельзя переместить в неё саму и в то, что внутри неё.
+  const moving = new Set(shown === "move" ? windows.subject.map((item) => item.id) : []);
+  const area = moving.size ? windows.subject[0]!.area : data.area;
+  const places = !dialog ? [] : data.folders.filter((folder) => folder.area === area && !isInside(folder, moving, folderById))
+    .map((folder) => ({ id: folder.id, label: folderPathLabel(folder, folderById) })).sort((a, b) => a.label.localeCompare(b.label, "ru"));
   return (
-    <Dialog open={dialog !== null} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent aria-describedby={undefined} data-testid="knowledge-dialog" onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        const target = (shown ? document.querySelector<HTMLElement>(`[data-testid="${OPENER[shown]}"]`) : null) ?? document.querySelector<HTMLElement>('[aria-label="Поиск по базе знаний"]');
-        target?.focus();
-      }}>
-        <form onSubmit={onSubmit} className="grid gap-4">
-          <DialogHeader><DialogTitle>{dialog ? TITLES[dialog] : ""}</DialogTitle></DialogHeader>
-          {dialog === "move" ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="kb-target">Куда</Label>
-              <NativeSelect id="kb-target" value={targetFolder} onChange={(event) => onTarget(event.target.value)}>
-                <option value="">В корень: {KNOWLEDGE_AREA_NAMES[area]}</option>
-                {destinations.map(({ folder, label }) => <option key={folder.id} value={folder.id}>{label}</option>)}
-              </NativeSelect>
-            </div>
-          ) : (
+    <Dialog open={dialog !== null} onOpenChange={(next) => { if (!next) actions.closeDialog(); }}>
+      <DialogContent aria-describedby={undefined} data-testid="knowledge-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); windows.returnFocus(); }}>
+        <form onSubmit={actions.submit} className="grid gap-4">
+          <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+          {shown === "move" ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="kb-name">Название</Label>
-              <Input id="kb-name" autoFocus required maxLength={240} value={name} onChange={(event) => onName(event.target.value)} />
+              <Input id="kb-name" autoFocus required maxLength={240} value={name} onChange={(event) => actions.setName(event.target.value)} />
             </div>
           )}
-          {error && dialog ? <p role="alert" className="t-body-compact text-danger">{error}</p> : null}
+          {where ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="kb-target">{where}</Label>
+              <NativeSelect id="kb-target" value={targetFolder} onChange={(event) => actions.setTargetFolder(event.target.value)}>
+                <option value="">Без папки</option>
+                {places.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </NativeSelect>
+            </div>
+          ) : null}
+          {failure && dialog ? <p role="alert" className="t-body-compact text-danger">{failure}</p> : null}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Отмена</Button>
-            <button type="submit" className={QUEUE_CONFIRM} disabled={busy}>{busy ? "Сохраняется…" : "Сохранить"}</button>
+            <Button type="button" variant="outline" onClick={actions.closeDialog}>Отмена</Button>
+            <button type="submit" className={QUEUE_CONFIRM} disabled={busy}>{busy ? "Сохраняется…" : submit}</button>
           </DialogFooter>
         </form>
       </DialogContent>

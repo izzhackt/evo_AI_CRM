@@ -9313,6 +9313,80 @@ SQL
       exit 1
     fi
   fi
+  # «Мозг агента» (27.12.2026): администратор решает, что знает каждый ИИ-агент. Matched by name, not number. Right after the
+  # migration: a second apply refuses (a493_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_brain.sql ]]; then
+    agent_brain_again_log="$(mktemp -t evo-agent-brain-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$agent_brain_again_log" 2>&1; then
+      echo "the agent-brain migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a493_already_applied" "$agent_brain_again_log"; then
+      echo "a second apply of the agent-brain migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_brain_again_log" >&2
+      exit 1
+    fi
+    rm -f "$agent_brain_again_log"
+    agent_brain_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_brain.sql </dev/null)"
+    printf '%s\n' "$agent_brain_log"
+    if ! grep -q 'A493_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
+      echo "platform_ai_agent_brain.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  if [[ "$(basename "$migration")" == *_platform_knowledge_home.sql ]]; then
+    knowledge_home_again_log="$(mktemp -t evo-knowledge-home-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$knowledge_home_again_log" 2>&1; then
+      echo "the knowledge-home migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a494_already_applied" "$knowledge_home_again_log"; then
+      echo "a second apply of the knowledge-home migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$knowledge_home_again_log" >&2
+      exit 1
+    fi
+    rm -f "$knowledge_home_again_log"
+    knowledge_home_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_knowledge_home.sql </dev/null)"
+    printf '%s\n' "$knowledge_home_log"
+    if ! grep -q 'A494_KNOWLEDGE_HOME_SUITE_PASSED' <<<"$knowledge_home_log"; then
+      echo "platform_knowledge_home.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Университеты»: the light catalogue read says the teaching languages, and staff read the photos of the study countries
+  # (28.12.2026). Matched by name, not number. Right after
+  # the migration: a second apply refuses (university_catalog_languages_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_university_catalog_languages.sql ]]; then
+    university_languages_again_log="$(mktemp -t evo-university-languages-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$university_languages_again_log" 2>&1; then
+      echo "the university languages migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "university_catalog_languages_already_applied" "$university_languages_again_log"; then
+      echo "a second apply of the university languages migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$university_languages_again_log" >&2
+      exit 1
+    fi
+    rm -f "$university_languages_again_log"
+    university_languages_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_university_catalog_languages.sql </dev/null)"
+    printf '%s\n' "$university_languages_log"
+    if ! grep -q 'UNIVERSITY_CATALOG_LANGUAGES_SUITE_PASSED' <<<"$university_languages_log"; then
+      echo "platform_university_catalog_languages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

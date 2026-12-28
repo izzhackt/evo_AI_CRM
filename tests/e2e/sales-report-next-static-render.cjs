@@ -38,11 +38,13 @@ const SCENARIOS = {
   "admin-cookie-management-unavailable": { actor: "admin", rows: "management-unavailable" },
   "admin-no-cookie-management-unavailable": { actor: "admin", rows: "management-unavailable" },
   "admin-cookie-no-plan": { actor: "admin", rows: "no-plan" },
+  // Архив: сводки нет — план остаётся отдельной карточкой.
+  "admin-cookie-archive-management-unavailable": { actor: "admin", rows: "management-unavailable", search: `${SEARCH}&archived=true` },
 };
 
 async function renderJson() {
   const out = [];
-  for (const [name, options] of Object.entries(SCENARIOS)) out.push({ name, html: await renderRequest("/finance", SEARCH, { rows: "default", ...options }) });
+  for (const [name, { search, ...options }] of Object.entries(SCENARIOS)) out.push({ name, html: await renderRequest("/finance", search ?? SEARCH, { rows: "default", ...options }) });
   process.stdout.write(JSON.stringify(out));
 }
 

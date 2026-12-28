@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "rules": "Фото стран, у которых нет своего снимка в базе (карточки «Университеты по странам» в CRM). Файлы входят в сборку. Новый файл добавляют вместе с записью: автор, адрес, лицензия, размер и sha256.",
+  "photos": [
+    {
+      "country": "AU",
+      "subject": "Скалы в океане у берега, Австралия",
+      "author": "Britta Reimann",
+      "authorUrl": "https://unsplash.com/@brittr",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/Z-GjTXWSk6E",
+      "downloadUrl": "https://images.unsplash.com/photo-1553461489-7956495f2b4e?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/au.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 63802,
+        "sha256": "b8ac312bb2b9b02901c5107076f52457820dcb398db01ca6d39445a52dc1d0c3"
+      }
+    },
+    {
+      "country": "GB",
+      "subject": "Вестминстерский дворец и Биг-Бен, Лондон",
+      "author": "Jacob Diehl",
+      "authorUrl": "https://unsplash.com/@jacob_diehl_film",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/d80dS3gesa8",
+      "downloadUrl": "https://images.unsplash.com/photo-1681407979872-0a4cbde28391?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/gb.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 57354,
+        "sha256": "e5f7cad726f1a8c5ba17206968dae49595117bb2d2166b29beab930fd5124f4f"
+      }
+    },
+    {
+      "country": "CY",
+      "subject": "Скалистый берег и бирюзовая вода, Кипр",
+      "author": "Antoine Angoulvant",
+      "authorUrl": "https://unsplash.com/@antoineangoulvant",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/_SihyvUGpBM",
+      "downloadUrl": "https://images.unsplash.com/photo-1598184812874-7142118ad06d?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/cy.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 126264,
+        "sha256": "705073fe80472e15862afe3e6ae79c1879ce96ff24a4b76db4f558078e632a63"
+      }
+    },
+    {
+      "country": "MT",
+      "subject": "Валлетта с моря, Мальта",
+      "author": "Nick Fewings",
+      "authorUrl": "https://unsplash.com/@jannerboy62",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/inaz3Iqs0LQ",
+      "downloadUrl": "https://images.unsplash.com/photo-1560365337-6f42f70dd874?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/mt.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 88600,
+        "sha256": "93ecf4aa722e69ebe12c38adb6db98be761424bf0a877f3073e46f95593c40d7"
+      }
+    },
+    {
+      "country": "KR",
+      "subject": "Дворец Кёнбоккун, Сеул",
+      "author": "Daniel Bernard",
+      "authorUrl": "https://unsplash.com/@nardly",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/RbaGeW_LbGs",
+      "downloadUrl": "https://images.unsplash.com/photo-1638964663550-e2123ac8900b?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/kr.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 78030,
+        "sha256": "dcf27e2bf266a13e109520b9779b6aca8a9f3d35995d5671a36670b62127611d"
+      }
+    },
+    {
+      "country": "US",
+      "subject": "Мост «Золотые Ворота», Сан-Франциско",
+      "author": "Nanda Firdaus",
+      "authorUrl": "https://unsplash.com/@nanda_firdaus",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/3R7F-gSLGow",
+      "downloadUrl": "https://images.unsplash.com/photo-1598197904775-6de974571795?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/us.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 82752,
+        "sha256": "7a2b0196c4ef94fa2271e6cc790b99456fb1c8846b8279e81bcf01647dbae17c"
+      }
+    },
+    {
+      "country": "FR",
+      "subject": "Эйфелева башня, Париж",
+      "author": "Anthony DELANOIX",
+      "authorUrl": "https://unsplash.com/@anthonydelanoix",
+      "sourceName": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/QAwciFlS1g4",
+      "downloadUrl": "https://images.unsplash.com/photo-1431274172761-fca41d930114?w=640&h=400&fit=crop&fm=webp&q=75",
+      "licence": "Unsplash License",
+      "licenceUrl": "https://unsplash.com/license",
+      "attributionRequired": false,
+      "fetchedOn": "2026-12-28",
+      "file": {
+        "path": "photos/fr.webp",
+        "width": 640,
+        "height": 400,
+        "bytes": 51626,
+        "sha256": "50faa3ff4cbad6e2e78a9930a05d82b4c6ad81db1f9d5b178f956dd845929a10"
+      }
+    }
+  ]
+}

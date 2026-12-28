@@ -108,7 +108,9 @@ function readReport(selection) {
     year: selection.year, month: selection.month ?? null, totalCount: rows.length, rows: rows.slice(offset, offset + 50), offset, hasMore: offset + 50 < rows.length,
     selected: selection.recordId ? REPORT.rows.find((one) => one.id === selection.recordId) ?? null : null,
     totals: archived ? [] : [...totals.values()], unresolvedCostCount: archived ? 0 : counted.filter((one) => one.serviceCostMinor === null).length,
-    unresolvedPaidCount: archived ? 0 : counted.filter((one) => one.paidMinor === null).length, targets: [], managerOptions,
+    unresolvedPaidCount: archived ? 0 : counted.filter((one) => one.paidMinor === null).length, managerOptions,
+    // План отдела сентября: как в read_sales_register_v5 — в `targets` выборки, без имени менеджера.
+    targets: !archived && selection.month === 9 && state.management !== "no-plan" ? [{ id: uuid("89898989", 1), version: 2, reportMonth: "2026-09-01", managerLabel: null, targetCount: state.target }] : [],
     ownerOptions: [{ membershipId: ME, displayLabel: "Администратор (синтетический)" }], query: selection.query || null, managerKey: selectedKey,
     withdrawn: archived ? { count: 0, paid: [] } : { count: rows.length - counted.length, paid: [...refusedPaid.entries()].map(([currency, paidMinor]) => ({ currency, paidMinor })) },
   };
@@ -146,7 +148,8 @@ const STUBS = {
     { currency: "USD", paymentsMinor: "1250000", refundsMinor: "150000", netMinor: "1100000", eventCount: "9" },
     { currency: "KGS", paymentsMinor: "9000000", refundsMinor: "0", netMinor: "9000000", eventCount: "2" }] }) },
   // Курс EVO (427): задан только доллар — у оплаты в сомах по договору в долларах долг считается, евро «не задан».
-  "@/lib/v3/sales-evo-rate-source": { readSalesEvoRates: async () => ({ USD: 87.5 }) },
+  "@/lib/v3/sales-evo-rate-source": { readSalesEvoRates: async () => ({ USD: 87.5 }),
+    readSalesEvoRatesDated: async () => ({ rates: { USD: 87.5 }, updatedAt: "2026-09-24T05:00:00.000Z" }) },
   "@/lib/v3/sales-numbers-source": { readSalesCount: async (_actor, period) => countFor(period), readLeadHandoffStrip: async () => ({ status: "unavailable" }) },
   "@/lib/platform-sales": { getPlatformSalesLead: async () => null },
   "@/lib/v3/sales-dynamics-source": { readSalesDynamics: async (_actor, period) => ({

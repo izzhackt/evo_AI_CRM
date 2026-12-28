@@ -2,73 +2,67 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SettingsIcon } from "lucide-react";
+import { useTransition } from "react";
+import { LoaderCircleIcon } from "lucide-react";
 
-import { DataTable, EmptyState, PageShell, type DataTableColumn } from "@/components/kit";
+import { EmptyState, PageShell } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 
-import { LinkFilters } from "../list-next/LinkFilters";
+import { FilterMenu } from "../list-next/FilterMenu";
 import { ListSearch } from "../list-next/ListSearch";
-import { UniversityGeoTabs } from "./UniversityGeoTabs";
-import { UniversityCell } from "./UniversityListCells";
-import type { UniversityListProps, UniversityListRow } from "./university-list-types";
+import { UniversityCard } from "./UniversityCard";
+import { UniversityMoreMenu } from "./UniversityMoreMenu";
+import type { UniversityListProps } from "./university-list-types";
 
-// Без стрелок в заголовках (25.11.2026): они переставляли только 30 строк страницы. Порядок всего каталога — меню «Порядок».
-const COLUMNS: DataTableColumn<UniversityListRow>[] = [
-  { id: "name", header: "Университет", accessorFn: (row) => row.name, enableSorting: false, enableHiding: false, meta: { label: "Университет", mobile: "title", opensRow: true }, cell: ({ row }) => <UniversityCell row={row.original} /> },
-  { id: "programs", header: "Программы", accessorFn: (row) => row.programs, enableSorting: false, meta: { label: "Программы" }, cell: ({ row }) => <span className="tabular-nums t-body-compact text-fg">{row.original.programs}</span> },
-];
+/** Поиск, фильтры и порядок — одной белой строкой; справа — сколько нашлось и колесо, пока каталог обновляется. */
+function FilterBar({ query, searchHidden, menus, order, found, pending, onOpen }: Pick<UniversityListProps, "query" | "searchHidden" | "menus" | "order" | "found"> & Readonly<{ pending: boolean; onOpen: (href: string) => void }>) {
+  return (
+    <div className="v3-soft-card flex flex-wrap items-center gap-2 p-3" data-testid="university-filters">
+      <div className="flex min-w-48 flex-1 sm:max-w-75">
+        <ListSearch action="/universities" value={query} placeholder="Найти университет" label="Поиск университетов" hidden={searchHidden} liveMs={300} />
+      </div>
+      {menus.map((menu) => <FilterMenu key={menu.key} menu={menu} onOpen={onOpen} />)}
+      <div className="ms-auto flex items-center gap-1">
+        {pending ? <LoaderCircleIcon aria-hidden="true" className="size-4 text-fg-3 motion-safe:animate-spin" /> : null}
+        <p role="status" className="t-body-compact tabular-nums text-fg-2">{found}</p>
+        {order ? <FilterMenu menu={order} kind="order" onOpen={onOpen} /> : null}
+      </div>
+    </div>
+  );
+}
 
 /**
- * Каталог «Университетов» в «Новом виде»: поиск по каталогу с паузой набора, «Страна» и «Уровень» ссылками, таблица
- * и страницы сервера. Порядок — по названию (меню «Порядок» — по числу программ), при большом каталоге — по названию;
- * управление каталогом — тихие кнопки в шапке только тому, у кого есть право.
+ * «Университеты» карточками с фото (28.12.2026): над ними поиск и фильтры «Страна», «Город», «Уровень», «Язык обучения», в шапке «…» с
+ * редкими страницами. Отбирает и считает сервер; выбор живёт в адресе, поэтому ссылку можно отправить, а «Назад» возвращает к выбору.
  */
-export function UniversitiesListNext({ rows, page, query, searchHidden, filters, canManage, empty }: UniversityListProps) {
+export function UniversitiesListNext({ cards, total, help, note, links, paging, empty, failure, ...bar }: UniversityListProps) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const open = (href: string) => startTransition(() => router.push(href, { scroll: false }));
   return (
-    <PageShell
-      title="Университеты"
-      count={page.total}
-      testId="v3-universities-next"
-      tabs={<UniversityGeoTabs current="all" />}
-      help={page.order === "server" ? "Каталог длиннее предела полного чтения: порядок — по названию, страницы ведёт сервер." : "По умолчанию — по названию; «Порядок» меняет это для всего каталога. Поиск и фильтры отбирает сервер по всему каталогу."}
-      actions={canManage ? <>
-        <Button variant="ghost" asChild><Link href="/universities/cities">Города</Link></Button>
-        <Button variant="ghost" asChild><Link href="/universities/rates">Курсы валют</Link></Button>
-        <Button variant="outline" asChild><Link href="/universities/manage"><SettingsIcon aria-hidden="true" />Управлять каталогом</Link></Button>
-      </> : undefined}
-    >
-      <div className="grid min-w-0 gap-3">
-        <DataTable
-          label="Университеты"
-          data={rows}
-          columns={COLUMNS}
-          getRowId={(row) => row.id}
-          onRowClick={(row) => router.push(`/universities/${row.id}`)}
-          getRowLabel={(row) => row.name}
-          searchable={false}
-          paginate={false}
-          columnMenu={false}
-          toolbar={<>
-            <ListSearch action="/universities" value={query} placeholder="Найти университет" label="Поиск университетов" hidden={searchHidden} liveMs={400} />
-            <LinkFilters bar={filters} />
-          </>}
-          empty={<EmptyState title={empty.title} description={empty.description}
-            action={empty.backHref ? <Button variant="outline" asChild><Link href={empty.backHref}>К предыдущей странице</Link></Button> : undefined} />}
-        />
-        {page.previousHref || page.nextHref ? (
+    <PageShell title="Университеты" count={total} help={help} testId="v3-universities-next" actions={<UniversityMoreMenu links={links} />}>
+      {failure ?? <>
+        <FilterBar {...bar} pending={pending} onOpen={open} />
+        {note ? <p className="t-body-compact text-fg-2">{note}</p> : null}
+        {cards.length > 0 ? (
+          <ul aria-label="Университеты" aria-busy={pending} className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+            {cards.map((card) => <UniversityCard key={card.id} card={card} />)}
+          </ul>
+        ) : (
+          <div className="v3-soft-card">
+            <EmptyState title={empty.title} description={empty.description} action={empty.action ? <Button variant="outline" asChild><Link href={empty.action.href}>{empty.action.label}</Link></Button> : undefined} />
+          </div>
+        )}
+        {paging.previousHref || paging.nextHref ? (
           <nav aria-label="Страницы каталога" className="flex flex-wrap items-center justify-between gap-3">
-            <p className="t-meta text-fg-2">
-              {page.first ? <><span className="tabular-nums">{page.first}–{page.last}</span>{page.total !== null ? <> из <span className="tabular-nums">{page.total}</span></> : null}</> : "На этой странице университетов нет"}
-            </p>
+            <p className="t-body-compact tabular-nums text-fg-2">{paging.range}</p>
             <div className="flex gap-2">
-              {page.previousHref ? <Button variant="outline" asChild><Link href={page.previousHref} scroll={false}>Назад</Link></Button> : null}
-              {page.nextHref ? <Button variant="outline" asChild><Link href={page.nextHref} scroll={false}>Дальше</Link></Button> : null}
+              {paging.previousHref ? <Button variant="outline" asChild><Link href={paging.previousHref}>Назад</Link></Button> : null}
+              {paging.nextHref ? <Button variant="outline" asChild><Link href={paging.nextHref}>Дальше</Link></Button> : null}
             </div>
           </nav>
         ) : null}
-      </div>
+      </>}
     </PageShell>
   );
 }

@@ -9286,8 +9286,36 @@ SQL
       exit 1
     fi
   fi
+  # A curator works with admissions only (владелец 28.12.2026). Matched by name, not number. Right after the migration: a second
+  # apply refuses (curator_own_scope_already_applied), then the suite, insisting on its marker: the shared sales chats and the
+  # sales assistant open only to those who work in sales, a curator reads the chats of the own cases (list, thread, tables,
+  # search, unanswered), and gets only the agents of the own directions.
+  if [[ "$(basename "$migration")" == *_platform_curator_own_scope.sql ]]; then
+    curator_scope_again_log="$(mktemp -t evo-curator-scope-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$curator_scope_again_log" 2>&1; then
+      echo "the curator scope migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "curator_own_scope_already_applied" "$curator_scope_again_log"; then
+      echo "a second apply of the curator scope migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$curator_scope_again_log" >&2
+      exit 1
+    fi
+    rm -f "$curator_scope_again_log"
+    curator_scope_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_curator_own_scope.sql </dev/null)"
+    printf '%s\n' "$curator_scope_log"
+    if ! grep -q 'A492_CURATOR_OWN_SCOPE_SUITE_PASSED' <<<"$curator_scope_log"; then
+      echo "platform_curator_own_scope.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+
   # «Мозг агента» (27.12.2026): администратор решает, что знает каждый ИИ-агент. Matched by name, not number. Right after the
-  # migration: a second apply refuses (a492_already_applied), then the suite, insisting on its marker.
+  # migration: a second apply refuses (a493_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_brain.sql ]]; then
     agent_brain_again_log="$(mktemp -t evo-agent-brain-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -9296,7 +9324,7 @@ SQL
       echo "the agent-brain migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a492_already_applied" "$agent_brain_again_log"; then
+    if ! grep -Fq "a493_already_applied" "$agent_brain_again_log"; then
       echo "a second apply of the agent-brain migration failed for the wrong reason" >&2
       sed -n '1,60p' "$agent_brain_again_log" >&2
       exit 1
@@ -9306,7 +9334,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_brain.sql </dev/null)"
     printf '%s\n' "$agent_brain_log"
-    if ! grep -q 'A492_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
+    if ! grep -q 'A493_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
       echo "platform_ai_agent_brain.sql did not reach its PASSED marker" >&2
       exit 1
     fi
@@ -9319,7 +9347,7 @@ SQL
       echo "the knowledge-home migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a493_already_applied" "$knowledge_home_again_log"; then
+    if ! grep -Fq "a494_already_applied" "$knowledge_home_again_log"; then
       echo "a second apply of the knowledge-home migration failed for the wrong reason" >&2
       sed -n '1,60p' "$knowledge_home_again_log" >&2
       exit 1
@@ -9329,7 +9357,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_knowledge_home.sql </dev/null)"
     printf '%s\n' "$knowledge_home_log"
-    if ! grep -q 'A493_KNOWLEDGE_HOME_SUITE_PASSED' <<<"$knowledge_home_log"; then
+    if ! grep -q 'A494_KNOWLEDGE_HOME_SUITE_PASSED' <<<"$knowledge_home_log"; then
       echo "platform_knowledge_home.sql did not reach its PASSED marker" >&2
       exit 1
     fi

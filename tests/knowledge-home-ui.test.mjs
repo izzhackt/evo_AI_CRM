@@ -47,7 +47,7 @@ test("числа главной читаются терпимо: лишние к
   assert.deepEqual(decodeKnowledgeHome(null).recent, []);
 });
 
-test("числа главной отдаются только администратору; база без миграции 493 — null, чужая запись — отказ", async () => {
+test("числа главной отдаются только администратору; база без миграции 494 — null, чужая запись — отказ", async () => {
   const { readKnowledgeHome } = await load('export { readKnowledgeHome } from "@/lib/v3/knowledge-library-source";');
   const admin = { organizationId: ORG, systemRole: "admin", presentationRole: null };
   const asked = [];

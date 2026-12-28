@@ -113,7 +113,8 @@ SELECT 'PW310_PERMISSION_ONCE_SUITE_START' AS pw_suite_marker;
 -- with pw_sets_only (`expected_end`). Migration 351 (08.11.2026) rewrote nine of these bodies from LANGUAGE sql to
 -- plpgsql (and, in current_actor_authority, stated the token's membership and organization on the membership row itself):
 -- the decisions are the same; the end column holds the md5 of the new prosrc. The sets below are still proven equal to the
--- live per-row answers in the pw_sets_only run, which is the check that no rule moved.
+-- live per-row answers in the pw_sets_only run, which is the check that no rule moved. Migration 492 (28.12.2026) did move
+-- a rule, in the row check and in the set together: whose the shared sales chats are.
 \if :{?pw_sets_only}
   SELECT set_config('pw.phase', 'end', FALSE);
 \else
@@ -126,7 +127,7 @@ FROM (VALUES
   ('platform_private.staff_resource_context(uuid,text,text,uuid)', '1567b2501a0762432a80d93c49be5c01', '1567b2501a0762432a80d93c49be5c01'),
   ('platform_private.staff_has_permission(uuid,uuid,text)', '2184ba936ea0fa1489cb4b182fcbd96e', 'ca87382930d37a5dca6639312e0bf11d'),
   ('platform_private.staff_membership_identity(uuid,uuid)', '50bcf36620d2806d48387c5896513ff1', 'a9dcf12e031142cc68d844cf3364f5b2'),
-  ('platform_private.staff_access_evaluate(uuid,uuid,text,text,uuid,boolean)', '89536bd904e1631fda1b264dc053c505', 'c1ddc1812f1a49ddc1f108381b17128a'),
+  ('platform_private.staff_access_evaluate(uuid,uuid,text,text,uuid,boolean)', '89536bd904e1631fda1b264dc053c505', 'ecda233e5c61313036354a609c86a29e'),
   ('platform_private.staff_can_access(uuid,uuid,text,text,uuid)', 'a4a97f1fc1bbc1979dd22ee287768fc7', '21e0ba2d0b74502c8611c5d8cf4852f8'),
   ('platform_private.staff_can_access_for_actor(uuid,text,text,uuid)', 'b938af689a78e6e5f9fff08c0b98db65', 'ce58f1a9f6c08620c7fbf736229db319'),
   ('platform.current_actor_authority()', 'cf589e34b195b1a9d7bc47c8f838a773', '63df306e246ed4fb3c407051bafa0395'),

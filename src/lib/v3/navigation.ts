@@ -1,6 +1,6 @@
 import type { FixedRoleRoute } from "../fixed-role-policy.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
-import { isStaffPreview, staffCanAccessRoute, staffCanSalesTab, staffHasPermission, staffPresentationCan } from "../platform-access.ts";
+import { isStaffPreview, staffCanAccessRoute, staffCanSalesTab, staffPresentationCan, staffWorksSales } from "../platform-access.ts";
 
 export type V3NavigationLinkId =
   | "home"
@@ -55,29 +55,29 @@ const SETTINGS: V3NavigationLink = {
 const REQUESTS: V3NavigationLink = {
   id: "requests", href: "/requests", route: "/requests", label: "Заявки",
 };
+// Inbox (WhatsApp и Instagram) — переписка отдела, после его доски (решение
+// владельца 27.09.2026). У продаж он в «Продажах»; у куратора — в «Поступлении»,
+// и там только чаты его студентов (решение владельца 28.12.2026, миграция 492).
+// Дважды пункт не стоит ни у кого: группу выбирает `staffWorksSales`.
+const INBOX: V3NavigationLink = {
+  id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
+};
 const GROUPS: readonly Omit<V3NavigationGroup, "active">[] = [
   {
     id: "sales",
     label: "Продажи",
-    // Э6 (27.09.2026): у каждого раздела одно место для всех ролей, роль
-    // только скрывает пункты. «Заявки» — первыми (решение владельца
-    // 28.09.2026), видны только администратору (28.12.2026).
-    // WhatsApp — сразу после доски (решение владельца
-    // 27.09.2026: WhatsApp продажников, куда приходят лиды; в обоих отделах
-    // доска, затем переписка отдела); его маршрут — `messaging.read`, и с
-    // 06.10.2026 пункт виден каждому, кому открыт маршрут (решение владельца
-    // 06.10.2026: «нет, все могут» — отвечают из CRM все сотрудники; правило D
-    // ниже скрывает у ролей без работы продаж только «Воронку продаж»). Each
-    // label equals its page h1 and browser-tab section (UX quick win 2,
-    // 2026-09-24).
+    // Группа отдела продаж: её видит только тот, кто ведёт продажи (решение
+    // владельца 28.12.2026). «Заявки» — первыми (28.09.2026), видны только
+    // администратору. Each label equals its page h1 and browser-tab section
+    // (UX quick win 2, 2026-09-24).
     links: [
       REQUESTS,
       { id: "pipeline", href: "/pipeline", route: "/pipeline", label: "Воронка продаж" },
-      { id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox" },
+      INBOX,
       // 26.12.2026: тексты и PDF для «/» в WhatsApp. Отдел продаж правит их здесь, не заходя в «Базу знаний»; видно с правом вести лиды.
       { id: "quick-replies", href: "/quick-replies", route: "/quick-replies", label: "Быстрые ответы" },
-      // 06.11.2026: «Отчёт продаж» переехал во «Финансы»; роль, которая читает лиды, но не записи отчёта (поступление), «Финансы» не получает —
-      // её «Динамика по дням» и «Звонки» остались под «Сегодня» (`/main?view=sales`), этот пункт ведёт туда (виден только ей).
+      // 06.11.2026: «Отчёт продаж» переехал во «Финансы»; у того, кто ведёт лиды без записей отчёта, «Динамика по дням» и «Звонки» остались под
+      // «Сегодня» (`/main?view=sales`), этот пункт ведёт туда (виден только ему).
       { id: "sales-dynamics", href: "/main?view=sales", route: "/main", label: "Динамика продаж" },
     ],
   },
@@ -100,6 +100,7 @@ const GROUPS: readonly Omit<V3NavigationGroup, "active">[] = [
       // Короткое имя — решение владельца 28.09.2026: «Переписка со
       // студентами» вставала в меню 260 px в две строки.
       { id: "messages", href: "/messages", route: "/messages", label: "Переписка" },
+      INBOX,
       // Plan §3: «Рабочий список» renamed to «Студенты» (id kept for stability).
       { id: "admissions-worklist", href: "/profile", route: "/profile", label: "Студенты" },
       { id: "universities", href: "/universities", route: "/universities", label: "Университеты" },
@@ -110,8 +111,8 @@ const GROUPS: readonly Omit<V3NavigationGroup, "active">[] = [
 ];
 // «Общее» — разделы обоих отделов, одно место у всех ролей (Э6, 27.09.2026).
 // «Заявок» здесь нет с 28.09.2026 — они первыми в «Продажах» (решение
-// владельца). Переписки здесь тоже нет: WhatsApp — в «Продажах», «Переписка» —
-// в «Поступлении» (решение владельца 27.09.2026 вместо одного пункта
+// владельца). Переписки здесь тоже нет: Inbox стоит в своём отделе, «Переписка»
+// — в «Поступлении» (решение владельца 27.09.2026 вместо одного пункта
 // «Переписки» Э5).
 const COMMON: readonly V3NavigationLink[] = [
   { id: "tasks", href: "/tasks", route: "/tasks", label: "Задачи" },
@@ -192,19 +193,6 @@ export function v3SectionTitle(
 }
 
 /**
- * Работа продаж в меню — у того, кто ведёт лиды или читает отчёт продаж
- * (решение владельца D, 26.09.2026). `lead.read` у ролей поступления
- * открывает куратору лид его дела (контакты и данные продажи в деле) и
- * поэтому остаётся в `sales.read`, но разделом продаж не делает. Просмотр
- * роли — по её `sales.read`, как раньше.
- */
-function salesWorkspace(actor: ActivePlatformActor): boolean {
-  return isStaffPreview(actor)
-    ? staffPresentationCan(actor, "sales.read")
-    : staffHasPermission(actor, "lead.sales.workflow.manage") || staffHasPermission(actor, "sales.register.read");
-}
-
-/**
  * Presentation-only navigation. Server route guards remain the authority.
  * `options.financeSection` — точная проверка пункта «Финансы» (право на всю организацию; план отчётов Looker §6.2):
  * без неё пункт только у настоящего администратора, просмотр роли его не видит ни при каком значении.
@@ -216,27 +204,21 @@ export function buildV3Navigation(
   options: Readonly<{ financeSection?: boolean }> = {},
 ) {
   const financeSection = options.financeSection ?? (actor.systemRole === "admin" && !isStaffPreview(actor));
-  // «Отчёт продаж» — записи отчёта или (Э3, 26.09.2026) раздел «Динамика по
-  // дням» для роли, которая читает лиды без записей: графики и воронка ушли
-  // сюда с прежней Главной, где она их видела. Просмотр роли — по sales.read.
+  // «Динамика продаж» (Э3, 26.09.2026) — тому, кто ведёт лиды без записей
+  // отчёта: у читателя записей она внутри «Отчётов». Просмотр роли — по sales.read.
   const allowed = (link: V3NavigationLink) =>
     staffCanAccessRoute(actor, link.route)
     && (link.id !== "finance" || financeSection || staffCanSalesTab(actor))
     && (link.id !== "sales-dynamics" || (!staffCanSalesTab(actor) && staffPresentationCan(actor, "sales.read")));
   const home = allowed(HOME) ? HOME : null;
   const settings = allowed(SETTINGS) ? SETTINGS : null;
-  // Без работы продаж (D) «Воронка продаж» в «Продажах» скрыта. Остаются
-  // пункты со своим правилом: «Отчёт продаж» по правилу выше (читатель лидов
-  // без записей отчёта видит там «Динамику по дням», Э3, #1067) — и WhatsApp:
-  // решение владельца 06.10.2026 («нет, все могут») заменило прежнее
-  // 27.09.2026, по которому у ролей поступления пункта
-  // не было, хотя маршрут им открыт. Пункт виден тому, кому открыт маршрут
-  // (`communication.read.full`); какие диалоги он увидит и в какие сможет
-  // ответить, решает база (миграция 261), не меню. Роль только скрывает
-  // пункты и никогда их не переносит (Э6).
-  const sales = salesWorkspace(actor);
+  // «Продажи» — целиком у того, кто ведёт продажи; у остальных группы нет
+  // (решение владельца 28.12.2026, уточняет «D» от 26.09.2026 и «нет, все
+  // могут» от 06.10.2026). Inbox у них стоит в «Поступлении»; какие чаты там
+  // видны и в какие можно ответить, решает база (миграция 492), не меню.
+  const sales = staffWorksSales(actor);
   const inGroup = (group: (typeof GROUPS)[number], link: V3NavigationLink) =>
-    group.id !== "sales" || sales || link.id === "inbox" || link.id === "sales-dynamics";
+    group.id === "sales" ? sales : link.id !== "inbox" || !sales;
   const visibleGroups = GROUPS.map((group) => ({
     ...group,
     links: group.links.filter((link) => allowed(link) && inGroup(group, link)),

@@ -19,6 +19,14 @@ test("Inbox profile links follow the exact presented role surface", () => {
   );
 });
 
+test("a staff member goes by their own work: sales to the lead card, a curator to the student's case, never to the lead", () => {
+  const staff = (...permissionKeys) => ({ systemRole: "staff", presentationRole: null, assignments: [], permissionKeys });
+  const curator = staff("lead.read", "case.read.full", "profile.read.full", "communication.read.full");
+  assert.equal(v3InboxProfileHref(staff("lead.read", "lead.sales.workflow.manage"), { leadId: LEAD_ID, studentCaseId: CASE_ID }), `/profile?id=${LEAD_ID}`);
+  assert.equal(v3InboxProfileHref(curator, { leadId: LEAD_ID, studentCaseId: CASE_ID }), `/profile?case=${CASE_ID}`);
+  assert.equal(v3InboxProfileHref(curator, { leadId: LEAD_ID, studentCaseId: null }), null);
+});
+
 test("Inbox profile links fail closed when the role identity is unavailable", () => {
   assert.equal(
     v3InboxProfileHref(preview("sales"), { leadId: null, studentCaseId: CASE_ID }),

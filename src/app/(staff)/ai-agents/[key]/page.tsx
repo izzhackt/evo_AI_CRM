@@ -15,7 +15,6 @@ import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { v3SectionTitle } from "@/lib/v3/navigation";
 import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";
-import { aiAgentAllowedFor } from "@/lib/server/ai-agents/agent-access";
 import { computeAiAgentConfigHash, resolveAiAgentsMcpUrl } from "@/lib/server/ai-agents/config-hash";
 import { nextAgentDefaults, nextAgentsHasDefault } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsRuntimeAvailability, aiAgentsWhatsappDailyCapCents, readAiAgentWhatsappCap, reconcileAiAgentRuns } from "@/lib/server/ai-agents/runtime";
@@ -71,7 +70,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
  * (правило владельца 27.11.2026); явный `?tab=command` показывает запертый чат с причиной.
  * «Новый вид» — единственный вид (#1327). Менять переключатели, правила, расписание и синхронизацию может только настоящий
  * администратор вне просмотра роли (`canEdit`); остальные сотрудники и просмотр роли видят те же вкладки только для чтения.
- * Агент не своей роли (правило владельца 27.11.2026, `aiAgentAllowedFor`) не рисуется: страница уводит на хаб до любого чтения.
+ * Чужой агент (правило владельца 27.11.2026) не рисуется: база на него отвечает отказом, и страница уводит на хаб.
  * `?run=` — только запуск этого агента (`aiAgentRunOnly`): запуск другого агента — «Такого запуска нет», в браузер он не уходит.
  */
 export default async function AiAgentPage({
@@ -84,7 +83,6 @@ export default async function AiAgentPage({
   const route = parseAiAgentRoute(query);
   if (!route) notFound();
   const actor = await requireV3PageActor("/ai-agents");
-  if (!aiAgentAllowedFor(actor, key)) redirect(AI_AGENTS_HUB_HREF);
   const preview = isStaffPreview(actor);
   const runtime = aiAgentsRuntimeAvailability();
   if (runtime.configured && !preview) {
@@ -93,6 +91,7 @@ export default async function AiAgentPage({
 
   const read = await readAiAgent(actor, key);
   if (read.status === "missing") notFound();
+  if (read.status === "denied") redirect(AI_AGENTS_HUB_HREF);
   if (read.status !== "available") return <NextAgentUnavailableLazy agentKey={key} status={read.status} />;
   const detail = read.data;
   const canEdit = actor.systemRole === "admin" && !preview;
@@ -125,7 +124,7 @@ export default async function AiAgentPage({
     tab === "drafts" ? readAiAgentDrafts(actor, { key, status: route.draftsFilter === "pending" ? "pending" : null, limit: 50 }) : Promise.resolve(null),
     // «Мои разговоры» — собственные поручения сотрудника этому агенту (RPC без изменений: фильтр здесь).
     chat ? readAiAgentRuns(actor, key, { limit: AI_AGENT_CONVERSATIONS_READ }) : Promise.resolve(null),
-    // Переключатель агента в чате и «Ещё N у других агентов» на «На одобрение» — только агенты роли (`readAiAgents` фильтрует `aiAgentKeysFor`).
+    // Переключатель агента в чате и «Ещё N у других агентов» на «На одобрение» — только свои агенты (`readAiAgents`).
     chat || tab === "drafts" ? readAiAgents(actor) : Promise.resolve(null),
     // Черновики в ленте чата: последние черновики агента, дальше — только привязанные к своим разговорам (`chatDraftsFor`).
     chat ? readAiAgentDrafts(actor, { key, status: null, limit: 50 }) : Promise.resolve(null),

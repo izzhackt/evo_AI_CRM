@@ -7,7 +7,7 @@ import { hubByPlace, hubShortTitle } from "./hub-start";
 /**
  * Модель страницы «Работа агентов за 7 дней» (`/ai-agents?view=week`, решение Айвара 29.11.2026: числа недели ушли со старта
  * хаба на свою страницу): три итога и строка на каждого агента роли, который работал. Ничего нового не читает — те же `stats`
- * списка, что отдаёт сервер (`readAiAgents`, правило роли — `agent-access.ts`). Чистые функции, без React.
+ * списка, что отдаёт сервер (`readAiAgents`: только агенты сотрудника). Чистые функции, без React.
  */
 export type HubWeekTotal = Readonly<{ label: string; value: string }>;
 export type HubWeekRow = Readonly<{

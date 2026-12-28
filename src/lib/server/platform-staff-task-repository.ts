@@ -1,5 +1,6 @@
 import "server-only";
 
+import { staffCanAccessRoute } from "../platform-access";
 import type { ActivePlatformActor, PlatformActor } from "../platform-auth";
 import { parseStaffParticipant, parseStaffTask, type StaffTask, type StaffTaskCursor, type StaffTaskFilter, type StaffTaskView } from "../platform-staff-task-contract";
 import { createSupabaseServerClient } from "../supabase/server";
@@ -43,7 +44,9 @@ export async function readStaffTaskLeadContext(actor: ActivePlatformActor, leadI
     || typeof data.can_open_pipeline !== "boolean") throw new Error("Lead task context is unavailable.");
   return { leadId: data.lead_id as string, clientDisplayName: data.client_name as string, clientPhone: staffTaskClientPhone(data.client_phone),
     workflowVersion: data.workflow_version as string, nextActionText: data.next_action as string | null,
-    nextActionDueDate: data.next_action_due_date as string | null, canOpenPipeline: data.can_open_pipeline as boolean };
+    nextActionDueDate: data.next_action_due_date as string | null,
+    // База отвечает, читает ли сотрудник лид; воронка открыта ещё и не всем, кто его читает (куратор — нет, 28.12.2026).
+    canOpenPipeline: data.can_open_pipeline === true && staffCanAccessRoute(actor, "/pipeline") };
 }
 /** Лид, имя и номер клиента задачи (`staff_task_lead_refs_v1`, миграции 367, 418). */
 export type StaffTaskLeadRef = Readonly<{ taskId: string; leadId: string; clientDisplayName: string; clientPhone: string | null }>;

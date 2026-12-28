@@ -171,13 +171,11 @@ const EXPECTED_TABS = {
 };
 const ADMISSIONS_TAB_TEXT = ["Сегодня", "Студенты", "Задачи", "Переписка", "Ещё"];
 // Состав отдела «Продажи» в меню; null — отдела у роли нет. «Заявки» — первыми
-// и только у администратора (решение владельца 28.12.2026). Куратор с lead.read
-// видит Inbox и «Динамику продаж» — правило D скрывает доску. Inbox открыт и
-// ролям поступления: решение владельца 06.10.2026 («нет, все могут»,
-// миграция 261) заменило прежнее 27.09.2026, по которому у них пункта не было.
+// и только у администратора. У ролей поступления отдела продаж нет: Inbox с
+// чатами своих студентов стоит в «Поступлении» (решения владельца 28.12.2026).
 const SALES_WORK = ["Воронка продаж", "Inbox", "Быстрые ответы"];
 const EXPECTED_SALES_GROUP = {
-  admin: ["Заявки", ...SALES_WORK], admissions: ["Inbox"], "admissions-staff": ["Inbox", "Динамика продаж"], sales: SALES_WORK,
+  admin: ["Заявки", ...SALES_WORK], admissions: null, "admissions-staff": null, sales: SALES_WORK,
 };
 const EXPECTED_TAB_TEXT = {
   admin: ADMISSIONS_TAB_TEXT, admissions: ADMISSIONS_TAB_TEXT, "admissions-staff": ADMISSIONS_TAB_TEXT,

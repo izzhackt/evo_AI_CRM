@@ -14,7 +14,7 @@ export type KnowledgeItem = {
   created_at: string; updated_at: string; updated_by: string;
 };
 export type KnowledgePage = { items: KnowledgeItem[]; hasMore: boolean; nextCursor: { title: string; id: string } | null };
-/** Главная «Базы знаний» (миграция 493): числа разделов и папок и последние изменённые материалы. */
+/** Главная «Базы знаний» (миграция 494): числа разделов и папок и последние изменённые материалы. */
 export type KnowledgeHome = {
   areas: Record<KnowledgeArea, { materials: number; inbox: number; review: number }>;
   /** Материалов в папке вместе с вложенными; пустой папки здесь нет. */

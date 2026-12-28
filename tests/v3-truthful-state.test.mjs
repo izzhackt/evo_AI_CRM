@@ -9,6 +9,7 @@ import { caseMessageNotificationCopy } from "../src/components/staff/staff-notif
 import { isBoardRoute, isFillRoute } from "../src/lib/v3/board-layout.ts";
 import {
   parsePipelineReturnTo,
+  pipelineReturnFor,
   pipelineReturnHref,
   withPipelineReturn,
 } from "../src/lib/v3/pipeline-return.ts";
@@ -423,7 +424,11 @@ test("lead card from the board panel returns to the same board state", () => {
   assert.match(pipeline, /open=\{\{ href: withPipelineReturn\(lead\.href, returnTo\), label: "Открыть карточку лида", prefetch: false \}\}/u);
   assert.match(pipeline, /returnTo=\{pipelineReturnHref\(search\)\}/u);
   const profile = source("src/app/(staff)/profile/page.tsx");
-  assert.match(profile, /const pipelineReturnTo = requestsReturnTo \|\| studentsReturnTo \? null : parsePipelineReturnTo\(singleSearchParam\(params\.returnTo\)\);/u);
+  // Воронка открыта тем, кто ведёт продажи: куратору с правом на лида своего студента прежний адрес не предлагается (28.12.2026).
+  const reader = (...permissionKeys) => ({ systemRole: "staff", presentationRole: null, assignments: [], permissionKeys: ["lead.read", ...permissionKeys] });
+  assert.equal(pipelineReturnFor(reader("lead.sales.workflow.manage"), board), board);
+  assert.equal(pipelineReturnFor(reader("lead.sales.workflow.manage"), "/pipeline?evil=1"), null);
+  assert.equal(pipelineReturnFor(reader("case.read.full"), board), null);
   // Дело с «Воронки поступления» (06.11.2026, #1377): строгий адрес доски стоит последним в цепочке и берётся, только когда ни один из трёх других не принят.
   assert.match(profile, /const boardReturnTo = requestsReturnTo \|\| studentsReturnTo \|\| pipelineReturnTo \? null : parseAdmissionsBoardReturnTo\(singleSearchParam\(params\.returnTo\)\);/u);
   assert.match(profile, /const listReturnTo = requestsReturnTo \?\? studentsReturnTo \?\? pipelineReturnTo \?\? boardReturnTo;/u);

@@ -231,7 +231,7 @@ test("undo lives in the top layer and only where a real reverse command exists",
     }
   }
   // «Новый вид» «Задач» (27.10.2026): таблица `TasksTable` — тот же хук и та же обратная команда, отдельного «Отменить» нет.
-  // «Мозг агента» (492): обратная команда — та же запись «видит / не видит» с обратным значением.
+  // «Мозг агента» (493): обратная команда — та же запись «видит / не видит» с обратным значением.
   assert.deepEqual(users.sort(), ["src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx", "src/components/staff/ai-agents-next/brain/BrainPanel.tsx", "src/components/staff/tasks/TaskQueueList.tsx", "src/components/staff/tasks/next/TasksTable.tsx", "src/components/staff/today-next/TodayDashboard.tsx", "src/components/staff/today/TodayQueueList.tsx"]);
   // Команда отмены — общая с «Сегодня» (useRecentCompletions, #1067).
   assert.match(read("src/components/staff/tasks/useRecentCompletions.ts"), /staffStatusForm\(\{ id: completion\.task\.id, version: completion\.version \}, completion\.previousStatus\)/u, "reverse command with the version after completion");

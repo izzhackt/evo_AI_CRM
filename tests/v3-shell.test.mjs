@@ -279,11 +279,10 @@ const MENU_BY_ROLE = {
   // «ИИ-агент» (план ИИ-агента §12.2): после «Базы знаний» у всех, кому открыт маршрут (ai.agent.use).
   // «Маркетинг» и «Финансы» (решение владельца 26.10.2026) — разделы верхнего уровня после «Поступления», а не пункты «Общего».
   admin: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
-  // Просмотр «Приёмной»: у фиксированной роли нет sales.read — доски нет, как и раньше;
-  // WhatsApp у неё с 06.10.2026 («нет, все могут»): единственный пункт «Продаж».
-  admissions: { sales: ["/inbox"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
-  // Куратор с lead.read: правило D скрывает доску; «Финансы» ей не даются, её «Динамика продаж» осталась под «Сегодня» (06.11.2026), а WhatsApp с 06.10.2026 виден (communication.read.full).
-  "admissions-staff": { sales: ["/inbox", "/main?view=sales"], sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
+  // «Приёмная» (просмотр роли) и настоящий куратор с lead.read: «Продаж» в меню нет, Inbox с чатами своих студентов стоит в
+  // «Поступлении» после «Переписки» (решение владельца 28.12.2026).
+  admissions: { sales: null, sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
+  "admissions-staff": { sales: null, sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents"] },
   sales: { sales: ["/pipeline", "/inbox", "/quick-replies"], sections: ["/finance"], common: ["/tasks", "/team-chat", "/calendar"] },
 };
 function menuOf(html) {
@@ -301,7 +300,7 @@ function menuOf(html) {
   // Разделы верхнего уровня — ссылки с подписью заголовка отдела (`t-label`), не раскрытия.
   const sections = [...list.matchAll(/<a class="v3-choice[^"]*\bt-label\b[^"]*" href="(\/[^"]*)"/gu)].map((match) => match[1]);
   const common = html.match(/<section aria-label="Общее"[\s\S]*?<\/section>/u)?.[0] ?? "";
-  return { sales: group("Продажи"), sections, common: hrefs(common), rail: /role="group" aria-label="Продажи"/u.test(list) };
+  return { sales: group("Продажи"), sections, common: hrefs(common), rail: /role="group" aria-label="(?:Продажи|Поступление)"/u.test(list) };
 }
 
 test("menu per role: «Заявки» lead «Продажи» of the admin and stand nowhere else, «Общее» starts with «Задачи», «Маркетинг» and «Финансы» stand between", () => {
@@ -312,6 +311,7 @@ test("menu per role: «Заявки» lead «Продажи» of the admin and s
     const everyMenuLink = html.slice(html.indexOf('<ul aria-label="Навигация по разделам"'), html.indexOf("</section>", html.indexOf('<section aria-label="Общее"')));
     const lists = rail ? 2 : 1;
     assert.equal(count(everyMenuLink, /href="\/requests"/gu), menu.sales?.includes("/requests") ? lists : 0, `${name}: «Заявки» stand once in the menu`);
+    if (menu.sales === null) assert.match(everyMenuLink, /href="\/messages"[\s\S]*?href="\/inbox"[\s\S]*?href="\/profile"/u, `${name}: Inbox stands in «Поступление» after «Переписка»`);
   }
   // Свёрнутое меню показывает те же пункты отдела в верхнем слое.
   assert.ok(menuOf(surface("rail-admin")).rail, "the collapsed menu renders the rail list");

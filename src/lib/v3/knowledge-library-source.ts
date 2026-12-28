@@ -67,7 +67,7 @@ export async function readKnowledgePage(actor: ActivePlatformActor, query: Knowl
   const last = items.at(-1);
   return { items, hasMore: result.hasMore, nextCursor: result.hasMore && last ? { title: last.title, id: last.id } : null };
 }
-/** Числа папок и последние изменения для главной; `null` — в базе ещё нет миграции 493: папки открываются и без чисел. */
+/** Числа папок и последние изменения для главной; `null` — в базе ещё нет миграции 494: папки открываются и без чисел. */
 export async function readKnowledgeHome(actor: ActivePlatformActor, suppliedClient?: SupabaseClient): Promise<KnowledgeHome | null> {
   requireKnowledgeAdmin(actor);
   const client = suppliedClient ?? await createSupabaseServerClient();

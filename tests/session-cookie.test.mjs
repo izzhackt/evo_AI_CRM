@@ -31,11 +31,8 @@ test("the server client and the proxy use the same switch", () => {
   assert.match(form, /name="remember_device"\s+value="1"\s+defaultChecked/u, "the checkbox is on by default");
 });
 
-/** Вход и выход сотрудника с подменёнными cookie и клиентом базы. Пока «Смотреть как» не отключён, база отвечает не за того. */
+/** Действия входа с подменёнными cookie и базой. Клиент, созданный при cookie «Смотреть как», отвечает не за того. */
 function signInHarness(jar) {
-  const compiled = { exports: {} };
-  const output = ts.transpileModule(readFileSync(new URL("../src/lib/staff-auth-actions.ts", import.meta.url), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const clients = [];
   const cookieStore = {
     get: (name) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
@@ -62,11 +59,14 @@ function signInHarness(jar) {
     },
     "./supabase/server": {
       createSupabaseServerClient: async (settings = {}) => {
+        const viewing = jar.has(VIEW_AS_COOKIE);
+        const answer = async () => (viewing ? { error: { name: "view_as_read_only" } } : { error: null });
         const client = {
           settings,
-          viewing: !settings.ownIdentity && jar.has(VIEW_AS_COOKIE),
+          viewing,
           auth: {
-            signInWithPassword: async () => ({ error: null }),
+            signInWithPassword: answer,
+            verifyOtp: answer,
             getClaims: async () => ({ data: { claims: { sub: "admin", email: "admin@example.test" } }, error: null }),
             signOut: async () => ({ error: null }),
           },
@@ -76,10 +76,21 @@ function signInHarness(jar) {
       },
     },
   };
-  new Function("require", "module", "exports", output)((name) => {
-    if (!Object.hasOwn(stubs, name)) throw new Error(`Unexpected dependency: ${name}`);
-    return stubs[name];
-  }, compiled, compiled.exports);
+  const load = (path) => {
+    const compiled = { exports: {} };
+    const output = ts.transpileModule(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    new Function("require", "module", "exports", output)((name) => {
+      if (!Object.hasOwn(stubs, name)) throw new Error(`Unexpected dependency: ${name}`);
+      return stubs[name];
+    }, compiled, compiled.exports);
+    return compiled.exports;
+  };
+  const session = load("src/lib/staff-auth-actions.ts");
+  const account = () => {
+    stubs["./platform-auth"].resolvePlatformActor = async () => ({ status: "authenticated", actor: { email: "admin@example.test" } });
+    return load("src/lib/staff-account-actions.ts");
+  };
   const outcome = async (run) => {
     try {
       return await run();
@@ -93,9 +104,15 @@ function signInHarness(jar) {
     form.set("email", "admin@example.test");
     form.set("password", "synthetic-password");
     if (remember) form.set("remember_device", "1");
-    return outcome(() => compiled.exports.loginStaffAction(null, form));
+    return outcome(() => session.loginStaffAction(null, form));
   };
-  return { clients, signIn, signOut: () => outcome(() => compiled.exports.logoutStaffAction()) };
+  const acceptInvite = () => {
+    const form = new FormData();
+    form.set("token_hash", "a".repeat(56));
+    form.set("type", "recovery");
+    return outcome(() => account().acceptStaffAccountAction({ ready: false, email: "", error: "" }, form));
+  };
+  return { clients, signIn, acceptInvite, signOut: () => outcome(() => session.logoutStaffAction()) };
 }
 
 test("the checkbox decides whether the sign-in survives closing the browser; sign-out forgets it", async () => {
@@ -116,5 +133,11 @@ test("a view-as cookie left from the previous session neither blocks the next si
   const jar = new Map([[VIEW_AS_COOKIE, "a4900000-0000-4000-8000-000000000001"]]);
   const staff = signInHarness(jar);
   assert.deepEqual(await staff.signIn(true), { redirect: "/" });
+  assert.equal(jar.has(VIEW_AS_COOKIE), false);
+});
+
+test("a leftover view-as cookie does not stop a staff recovery link either", async () => {
+  const jar = new Map([[VIEW_AS_COOKIE, "a4900000-0000-4000-8000-000000000001"]]);
+  assert.deepEqual(await signInHarness(jar).acceptInvite(), { ready: true, email: "admin@example.test", error: "" });
   assert.equal(jar.has(VIEW_AS_COOKIE), false);
 });

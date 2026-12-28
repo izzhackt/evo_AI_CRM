@@ -107,6 +107,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
+    "quick-replies-cache.ts",
     "quick-replies-editor-actions.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase

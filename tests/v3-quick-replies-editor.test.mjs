@@ -12,8 +12,9 @@ import { staffCanAccessRoute } from "../src/lib/platform-access.ts";
 import { ClamdScanError } from "../src/lib/server/clamd-malware-scanner.ts";
 import { createQuickReplyFileUploadHandler, createQuickReplyFileViewHandler } from "../src/lib/server/quick-replies-route-handlers.ts";
 import { buildV3Navigation } from "../src/lib/v3/navigation.ts";
+import { cachedQuickReplies, forgetQuickReplies, rememberQuickReplies } from "../src/lib/v3/quick-replies-cache.ts";
 import {
-  QUICK_REPLY_FAILURE_COPY, parseQuickReplyEntries, quickReplyFailure, quickReplyPdfProblem, quickReplyTitleFromFileName,
+  QUICK_REPLY_FAILURE_COPY, parseOwnQuickReplies, parseQuickReplyEntries, quickReplyFailure, quickReplyPdfProblem, quickReplyTitleFromFileName,
 } from "../src/lib/v3/quick-replies-editor.ts";
 
 const ID = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -44,6 +45,21 @@ test("список читается терпимо: лишние ключи не
     { id: "d", kind: "text", title: "  ", version: 1 },
     null,
   ]).map((entry) => [entry.id, entry.kind]), [["a", "text"], ["b", "pdf"]]);
+});
+
+test("своя версия: читается терпимо, «нет своей» отличается от пустой", () => {
+  assert.equal(parseOwnQuickReplies(null), null);
+  assert.equal(parseOwnQuickReplies({ started: true }), null);
+  assert.deepEqual(parseOwnQuickReplies({ started: true, items: [], extra: 1 }), { started: true, entries: [] });
+  assert.equal(parseOwnQuickReplies({ items: [{ id: "a", kind: "text", title: "Цены", body: "Текст", version: 1 }] }).started, false);
+});
+
+test("список «/» в памяти вкладки забывается: следующий человек или правка читает его заново", () => {
+  const loader = async () => [];
+  rememberQuickReplies(loader, [{ id: "a", title: "Цены", body: "Чужой текст" }]);
+  assert.equal(cachedQuickReplies(loader).replies.length, 1);
+  forgetQuickReplies();
+  assert.equal(cachedQuickReplies(loader), undefined);
 });
 
 test("проверка файла: только PDF до 10 МБ, название — из имени без расширения", () => {
@@ -98,6 +114,20 @@ test("загрузка: проверка на вирусы, части в хра
   assert.deepEqual(saved.p_command, { title: "Малайзия Пример", blobId: ID(50), id: ID(60), expectedVersion: 3 });
 });
 
+test("загрузка в свою версию идёт своей командой от имени самого сотрудника; без пометки — в общую", async () => {
+  for (const [fields, name] of [[{ version: "own" }, "quick_replies_own_file_save_v1"], [{ version: "common" }, "quick_replies_file_save_v1"], [{}, "quick_replies_file_save_v1"]]) {
+    const { calls, dependencies } = harness(SALES);
+    assert.equal((await createQuickReplyFileUploadHandler(dependencies)(uploadRequest({ fields }))).status, 200);
+    const [saved, args] = calls.at(-1);
+    assert.equal(saved, name);
+    assert.equal(args.p_membership_id, SALES.membershipId);
+    assert.deepEqual(args.p_command, { title: "Малайзия Пример", blobId: ID(50) }, "версию база узнаёт по команде, а не по полю");
+  }
+  const { calls, dependencies } = harness(SALES);
+  assert.equal((await createQuickReplyFileUploadHandler(dependencies)(uploadRequest({ fields: { version: ID(3) } }))).status, 400);
+  assert.deepEqual(calls, []);
+});
+
 test("загрузка отказывает до записи: чужая роль, просмотр роли, не PDF, больше 10 МБ, вирус, недоступная проверка", async () => {
   const cases = [
     [null, {}, 401],
@@ -147,21 +177,23 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const SCREEN = `
 import { createRoot } from "react-dom/client";
 import { QuickRepliesScreen } from "./src/components/staff/quick-replies/QuickRepliesScreen.tsx";
-createRoot(document.getElementById("root")).render(
-  <QuickRepliesScreen canEdit entries={[{ kind: "text", id: "t1", version: 1, title: "Цены", body: "Выдуманный текст." }]} />);`;
+const root = createRoot(document.getElementById("root"));
+window.show = (props) => root.render(
+  <QuickRepliesScreen canEdit key={props.version} entries={[{ kind: "text", id: "t1", version: 1, title: "Цены", body: "Выдуманный текст." }]} {...props} />);
+window.show({ version: "own", hasOwn: true, started: true });`;
 const STUBS = {
-  actions: `export async function saveQuickReplyAction() { return null; }`,
+  actions: `export async function saveQuickReplyAction(requestId, command, version) { (window.saved ??= []).push([command.op, version]); return null; }`,
   navigation: `export const useRouter = () => ({ refresh() {}, push() {} }); export const usePathname = () => "/quick-replies";
     export const useSearchParams = () => new URLSearchParams();`,
 };
 
-test("несохранённую правку панель не выбрасывает: Esc, щелчок мимо и крестик спрашивают", async (t) => {
+async function openScreen(t) {
   let browser;
   const dir = mkdtempSync(join(tmpdir(), "quick-replies-editor-"));
   t.after(async () => { await browser?.close(); rmSync(dir, { recursive: true, force: true }); });
   let chromium;
   try { ({ chromium } = createRequire(root("package.json"))("playwright")); browser = await chromium.launch({ headless: true }); }
-  catch (error) { if (process.env.EVO_REQUIRE_BROWSER === "1") throw error; t.skip(`нет браузера: ${error.message}`); return; }
+  catch (error) { if (process.env.EVO_REQUIRE_BROWSER === "1") throw error; t.skip(`нет браузера: ${error.message}`); return null; }
   const out = join(dir, "client.js");
   await build({
     stdin: { contents: SCREEN, resolveDir: root(""), sourcefile: "entry.jsx", loader: "jsx" },
@@ -179,8 +211,46 @@ test("несохранённую правку панель не выбрасыв
     }],
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.setContent('<!doctype html><div id="root"></div>');
+  // Адрес https (отвечает сам тест): без него в браузере нет crypto.randomUUID, и «Сохранить» не дошло бы до действия.
+  await page.route("https://crm.example.test/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
+  await page.goto("https://crm.example.test/");
   await page.addScriptTag({ content: readFileSync(out, "utf8") });
+  return page;
+}
+
+test("экран называет версию, а правка уходит именно в неё", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  const tabs = page.getByRole("navigation", { name: "Версия ответов" });
+  const sheet = page.getByRole("dialog");
+  const save = async () => {
+    await page.getByRole("button", { name: /Цены/ }).click();
+    await sheet.getByRole("textbox", { name: "Текст" }).fill("Другой выдуманный текст");
+    const heading = await sheet.getByRole("heading").innerText();
+    await sheet.getByRole("button", { name: "Сохранить" }).click();
+    await sheet.waitFor({ state: "detached" });
+    return heading;
+  };
+  const note = () => page.getByTestId("quick-replies-version-note").innerText();
+
+  await tabs.locator("[aria-current]", { hasText: "Моя версия" }).waitFor();
+  const own = [await note(), await save()];
+  await page.evaluate(() => window.show({ version: "common", hasOwn: true, started: true }));
+  await tabs.locator("[aria-current]", { hasText: "Общая" }).waitFor();
+  const common = [await note(), await save()];
+  assert.notEqual(own[0], common[0]);
+  assert.notEqual(own[1], common[1]);
+  assert.deepEqual(await page.evaluate(() => window.saved), [["update", "own"], ["update", "common"]]);
+
+  // Администратор: своей версии нет, вкладок тоже.
+  await page.evaluate(() => window.show({ version: "common", hasOwn: false, started: false }));
+  await tabs.waitFor({ state: "detached" });
+  assert.equal(await note(), common[0]);
+});
+
+test("несохранённую правку панель не выбрасывает: Esc, щелчок мимо и крестик спрашивают", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
   let asked = 0;
   let accept = false;
   page.on("dialog", async (dialog) => { asked += 1; await (accept ? dialog.accept() : dialog.dismiss()); });

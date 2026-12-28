@@ -23,7 +23,7 @@ type History = { events: ProfileEvent[]; nextCursor: { at: string; id: string } 
 const TABS = { documents: "Документы", chat: "Переписка", history: "История" } as const;
 type Tab = keyof typeof TABS;
 /** Вкладка — часть адреса (`&tab=chat`): обновление страницы и «Назад» её сохраняют. */
-export function KnowledgeDossiers({ caseId, search, tab: tabParam = null }: { caseId?: string | null; search: string; tab?: string | null }) {
+export function KnowledgeDossiers({ caseId, search, tab: tabParam = null, onFolder }: { caseId?: string | null; search: string; tab?: string | null; onFolder?: () => void }) {
   const router = useRouter(); const [directory, setDirectory] = useState<Directory | null>(null);
   const [record, setRecord] = useState<PlatformStudentCaseQueueRow | null>(null);
   const [documents, setDocuments] = useState<PlatformCaseDocumentWorkspace | null>(null);
@@ -75,6 +75,8 @@ export function KnowledgeDossiers({ caseId, search, tab: tabParam = null }: { ca
     try {
       const folder = await command({ op: "create", area: "clients", kind: "folder", title: record.studentDisplayName,
         caseId: record.studentCaseId, sourceKey: `case:${record.studentCaseId}`, source: { canonicalCaseId: record.studentCaseId } });
+      // Список папок прочитан раньше этой папки: без перечитывания открытая папка выглядела бы убранной.
+      onFolder?.();
       router.push(`/knowledge?area=clients&folder=${folder.id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось открыть папку."); }
     finally { setBusy(false); }

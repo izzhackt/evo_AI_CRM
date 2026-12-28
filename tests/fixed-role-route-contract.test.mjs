@@ -767,7 +767,8 @@ test("proxy hands a present-Authorization student document request to its fail-c
 
 test("canonical knowledge search crosses the staff proxy only at its exact endpoint", () => {
   assert.equal(isConnectedPlatformApi("/api/v3/knowledge/search-canonical"), true);
-  for (const path of ["/api/v3/knowledge/search-canonical/", "/api/v3/knowledge/search-canonical/extra", "/api/v3/knowledge/search-other"]) {
+  assert.equal(isConnectedPlatformApi("/api/v3/knowledge/home"), true, "the numbers of the knowledge start page (migration 494)");
+  for (const path of ["/api/v3/knowledge/search-canonical/", "/api/v3/knowledge/search-canonical/extra", "/api/v3/knowledge/search-other", "/api/v3/knowledge/home/", "/api/v3/knowledge/home/extra", "/api/v3/knowledge/homes"]) {
     assert.equal(isConnectedPlatformApi(path), false, path);
   }
 });

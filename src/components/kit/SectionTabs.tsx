@@ -33,6 +33,7 @@ export function SectionTabs({
   className,
   focusable = false,
   pinnedKey,
+  look,
 }: Readonly<{
   label: string;
   tabs: readonly SectionTab[];
@@ -44,6 +45,8 @@ export function SectionTabs({
   focusable?: boolean;
   /** Ряд ссылок: вкладка с этим ключом стоит справа вне прокрутки и видна на любой ширине. */
   pinnedKey?: string;
+  /** Ряд ссылок: `segments` — короткий ряд одной плашкой, стоит в линии с заголовком страницы («База знаний»). */
+  look?: "segments";
 }>) {
   if (tabs.length > 0 && tabs.every((tab) => tab.href)) {
     return (
@@ -52,6 +55,7 @@ export function SectionTabs({
           label={label}
           focusable={focusable}
           pinnedKey={pinnedKey}
+          look={look}
           onSelect={onValueChange}
           tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, title: tab.title, href: tab.href ?? "#", count: tab.count ?? null, current: tab.key === value }))}
         />

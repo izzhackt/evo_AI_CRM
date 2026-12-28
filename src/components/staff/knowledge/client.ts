@@ -29,6 +29,16 @@ export async function command<T = KnowledgeItem>(value: KnowledgeCommand, reques
   return result;
 }
 export const knowledgeSourceKey = (value: unknown) => bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(value))));
+type CreateFromSource = KnowledgeCommand & { op: "create"; parentId: string | null; sourceKey: string };
+/**
+ * Создание по ключу источника. Повторную загрузку база узнаёт и отдаёт прежнюю запись, чтобы не плодить копий. Если ту с тех пор убрали в
+ * корзину, в архив или в другую папку, здесь её не видно — запись создаётся заново, а прежняя остаётся, где лежит.
+ */
+export async function createFromSource(value: CreateFromSource): Promise<KnowledgeItem> {
+  const item = await command<KnowledgeItem>(value);
+  if (!item.deleted_at && !item.archived_at && item.parent_id === value.parentId) return item;
+  return createFromSource({ ...value, sourceKey: knowledgeSourceKey(["again", value.sourceKey, item.id]) });
+}
 export async function uploadKnowledgeFile(file: File, area: KnowledgeArea, parentId: string | null, progress: (done: number, total: number) => void, caseId: string | null = null) {
   const digest = sha256.create();
   for (let offset = 0; offset < file.size; offset += KNOWLEDGE_PART_SIZE) {
@@ -45,7 +55,7 @@ export async function uploadKnowledgeFile(file: File, area: KnowledgeArea, paren
   }
   await knowledgeFetch(`blob/${blob.id}/complete`, { method: "POST" });
   const sourceKey = bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(["upload", area, parentId, file.name, hash]))));
-  return command({ op: "create", kind: "file", area, parentId, caseId, title: file.name, blobId: blob.id,
+  return createFromSource({ op: "create", kind: "file", area, parentId, caseId, title: file.name, blobId: blob.id,
     mimeType: file.type || "application/octet-stream", sourceKey,
     source: { originalFilename: file.name, sha256: hash, byteSize: file.size, uploadedAt: new Date().toISOString() },
   });

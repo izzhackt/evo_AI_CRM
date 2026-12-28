@@ -200,13 +200,12 @@ const knowledge = {
     for (const key of ["d1280", "m390"]) {
       const label = `knowledge ${key}`;
       const { context, page, errors } = await open("knowledge-folder", key);
-      const links = await page.getByRole("navigation", { name: "Материалы, документы" }).getByRole("link").evaluateAll((els) => els.map((el) => [el.textContent.trim(), el.getAttribute("href"), el.getAttribute("aria-current")]));
-      report(`${label}: section tabs are links to the same addresses`, JSON.stringify(links.slice(0, 2)) === JSON.stringify([["Материалы", "/knowledge", "page"], ["Документы", "/knowledge?section=documents", null]]), links);
-      await page.getByRole("button", { name: /Показать ещё/u }).count();
+      const links = await page.getByRole("navigation", { name: "Материалы, факты, документы" }).getByRole("link").evaluateAll((els) => els.map((el) => [el.textContent.trim(), el.getAttribute("href"), el.getAttribute("aria-current")]));
+      report(`${label}: section tabs are links to the same addresses`, JSON.stringify(links) === JSON.stringify([["Материалы", "/knowledge", "page"], ["Факты", "/knowledge?section=facts", null], ["Документы", "/knowledge?section=documents", null]]), links);
       report(`${label}: the list is the server's rows`, (await (key === "m390" ? page.locator("[data-slot=data-table-cards] > li") : page.locator("tbody tr")).count()) === 5, null);
       // Окна из меню: Esc закрывает окно, фокус возвращается на кнопку меню, откуда его открыли.
       await page.getByTestId("knowledge-create-menu").click();
-      await page.getByRole("menuitem", { name: "Папку" }).click();
+      await page.getByRole("menuitem", { name: "Папку", exact: true }).click();
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(150);
@@ -221,14 +220,14 @@ const knowledge = {
       await page.getByTestId("knowledge-create-menu").click();
       const items = await page.getByRole("menuitem").allInnerTexts();
       report(`${label}: the create menu offers folder, page and upload`, ["Папку", "Страницу", "Загрузить файлы"].every((word) => items.some((item) => item.includes(word))), items);
-      await page.getByRole("menuitem", { name: "Папку" }).click();
+      await page.getByRole("menuitem", { name: "Папку", exact: true }).click();
       await page.getByRole("dialog").waitFor();
       await overlay(page, report, `${label}: create dialog`, "[data-slot=dialog-content]");
       await page.getByRole("dialog").getByLabel("Название").fill("Новая тестовая папка");
-      await page.getByRole("dialog").getByRole("button", { name: "Сохранить", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Создать папку", exact: true }).click();
       await page.waitForTimeout(150);
       const create = (await calls(page)).filter((entry) => entry[0] === "knowledge-command").at(-1);
-      report(`${label}: «Сохранить» sends the create command for the open folder`, create?.[1]?.op === "create" && create[1].kind === "folder" && create[1].title === "Новая тестовая папка" && typeof create[1].parentId === "string", create);
+      report(`${label}: «Создать папку» sends the create command for the open folder`, create?.[1]?.op === "create" && create[1].kind === "folder" && create[1].title === "Новая тестовая папка" && typeof create[1].parentId === "string", create);
       // Выбор → «В корзину» с «Отменить».
       await page.getByRole("checkbox", { name: /Выбрать: Анкета университета/u }).last().click({ force: true });
       await page.getByTestId("knowledge-selection").waitFor();
@@ -246,12 +245,12 @@ const knowledge = {
       // Строка открывает материал (адрес `item=`).
       await page.waitForTimeout(300);
       const first = rowOf(page, key, "Как готовить мотивационное письмо");
-      await clickRow(page, key, first, -1);
+      await clickRow(page, key, first, 1);
       report(`${label}: a row opens the material by address`, (await pushes(page)).at(-1)?.includes("item=") === true, await pushes(page));
       report(`${label}: console clean`, errors.length === 0, errors);
       await context.close();
     }
-    // Телефон: «Папки» — панель с деревом внутри корня staff CRM.
+    // Телефон: «Все папки» — панель с деревом внутри корня staff CRM.
     const phone = await open("knowledge-folder", "m390");
     await phone.page.getByTestId("knowledge-tree-open").click();
     await phone.page.getByRole("dialog").waitFor();
@@ -259,7 +258,9 @@ const knowledge = {
     report("knowledge m390: the folders sheet holds the tree without the section links", await phone.page.getByRole("dialog").getByTestId("knowledge-tree").isVisible() && (await phone.page.getByRole("dialog").getByText("Файлы и шаблоны").count()) === 0, null);
     await shot(phone.page, "knowledge-folders-m390");
     await phone.page.keyboard.press("Escape");
-    report("knowledge m390: Esc closes it and focus returns to «Папки»", (await phone.page.getByRole("dialog").count()) === 0 && await focusedId(phone.page) === "knowledge-tree-open" || /Папки/u.test(await phone.page.evaluate(() => document.activeElement?.textContent ?? "")), null);
+    await phone.page.waitForTimeout(250);
+    const back = await phone.page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+    report("knowledge m390: Esc closes it and focus returns to «Все папки»", (await phone.page.getByRole("dialog").count()) === 0 && back === "knowledge-tree-open", back);
     await phone.context.close();
     // Материал открыт: редактор в новой рамке.
     const item = await open("knowledge-item", "d1280");
@@ -268,7 +269,7 @@ const knowledge = {
     await shot(item.page, "knowledge-item-d1280");
     await item.context.close();
     const loading = await open("knowledge-loading", "d1280");
-    report("knowledge-loading: the table shows its skeleton while rows load", await loading.page.locator("[aria-busy=true]").count() > 0, null);
+    report("knowledge-loading: the folders are open while the recent list is still loading", await loading.page.getByTestId("knowledge-folder").count() > 0 && await loading.page.getByTestId("knowledge-recent-skeleton").isVisible(), null);
     await loading.context.close();
   },
 };

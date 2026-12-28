@@ -17,7 +17,7 @@ export default async function KnowledgePart({ searchParams }: { searchParams: Pr
   const facts = section === "facts" ? await readCompanyFacts(actor) : null;
   // Просмотр роли сюда не доходит (`requireKnowledgeAdmin`), поэтому режима только чтения у «Фактов» здесь нет; правку решает база (`canManage`).
   // «Новый вид» (единственный вид, #1327): вкладки разделов, таблицы и панели.
-  return <Suspense fallback={<PageShell title="База знаний"><KnowledgeLibrarySkeleton /></PageShell>}><KnowledgeNextLazy commandScope={`${actor.organizationId}:${actor.membershipId}`} section={section}>
+  return <Suspense fallback={<PageShell title="База знаний" look="soft"><KnowledgeLibrarySkeleton /></PageShell>}><KnowledgeNextLazy commandScope={`${actor.organizationId}:${actor.membershipId}`} section={section}>
     {section === "documents" ? <KnowledgeDocuments actor={actor} embedded next /> : facts ? <CompanyFactsNext read={facts} readOnly={false} /> : null}
   </KnowledgeNextLazy></Suspense>;
 }

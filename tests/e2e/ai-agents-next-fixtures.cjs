@@ -156,6 +156,15 @@ function makeFixtures(catalog) {
 
   const available = (data) => ({ status: "available", data });
   /** Свойства `AgentBody`/`NextAgentPage` для вкладки; `over` переопределяет любое. */
+  /** «Мозг агента»: ряд папок (пустой адрес) или открытая папка — так, как её отдаёт разбор `parseAiAgentBrain`. */
+  const brainRow = (kind, ref, over = {}) => ({
+    id: ref, kind, ref, visible: true, locked: false, inside: null, title: null, updatedAt: null, statement: null, country: null, city: null, document: null, hiddenFor: [], ...over,
+  });
+  const brain = (folder = "") => ({
+    folder, area: null, path: [], self: folder ? { kind: "section", ref: folder, visible: true, locked: false } : null, truncated: false,
+    readers: [...catalog.map((entry) => ({ key: entry.key, title: entry.title, closed: false })), { key: "assistant", title: null, closed: false }],
+    items: folder ? [] : ["files", "knowledge", "facts", "catalog"].map((ref) => brainRow("section", ref, { inside: { count: 3, hidden: 0 } })),
+  });
   const bodyProps = (tab, over = {}) => ({
     detail: detail("director"), tab, now: NOW, canEdit: true, canManage: true, preview: false, runtimeConfigured: true, needsSync: false,
     digests: available({ digests: DIGESTS }),
@@ -167,7 +176,7 @@ function makeFixtures(catalog) {
     whatsappCapState: { spentCents: 230, reservedCents: 0 },
     ...over,
   });
-  return { NOW, ACTOR, LIST, LIST_RUNNING, LIST_OFF, LIST_UNSYNCED, listVariant, HUB_NOW, detail, DIGESTS, RUNS, RUNS_MANY, RUN_DETAIL, DRAFTS, DRAFTS_ALL, DRAFTS_RECEIVE_ONLY, draftsFor, conversations, bodyProps, available, sync, stats };
+  return { NOW, ACTOR, LIST, LIST_RUNNING, LIST_OFF, LIST_UNSYNCED, listVariant, HUB_NOW, detail, DIGESTS, RUNS, RUNS_MANY, RUN_DETAIL, DRAFTS, DRAFTS_ALL, DRAFTS_RECEIVE_ONLY, draftsFor, conversations, bodyProps, brain, available, sync, stats };
 }
 
 module.exports = { makeFixtures, NOW, ACTOR };

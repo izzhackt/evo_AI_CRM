@@ -30,6 +30,7 @@ import {
   type AiAgentUiEvent,
   type AiAgentsListResult,
 } from "../ai-agents/contract.ts";
+import { AI_BRAIN_FOLDER, isAiBrainFolder } from "../ai-agents/brain.ts";
 
 /*
  * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md
@@ -76,19 +77,22 @@ export type AiAgentPageRoute = Readonly<{
   draftsFilter: "pending" | "all";
   /** `?new=1`: «Поручить» открывается пустым разговором и не подхватывает последний за 12 часов. */
   fresh: boolean;
+  /** `&folder=`: открытая папка «Мозга агента» на «Настройках»; без адреса — «Файлы». */
+  folder: string;
 }>;
 
 export const AI_AGENT_RUNS_STEP = 30;
 export const AI_AGENT_RUNS_MAX = 120;
 
-/** Разбор `?tab=`, `&run=`, `&limit=`, `&show=`, `&new=`; неизвестное значение — `null` (404), а не молчаливая замена. */
+/** Разбор `?tab=`, `&run=`, `&limit=`, `&show=`, `&new=`, `&folder=`; неизвестное значение — `null` (404), а не молчаливая замена. */
 export function parseAiAgentRoute(query: Query): AiAgentPageRoute | null {
   const tab = single(query, "tab");
   const run = single(query, "run");
   const limit = single(query, "limit");
   const show = single(query, "show");
   const fresh = single(query, "new");
-  if (tab === null || run === null || limit === null || show === null || fresh === null) return null;
+  const folder = single(query, "folder");
+  if (tab === null || run === null || limit === null || show === null || fresh === null || folder === null) return null;
   const known = tab === undefined ? AI_AGENT_DEFAULT_TAB : AI_AGENT_TABS.find((one) => one.key === tab)?.key;
   if (!known) return null;
   if (run !== undefined && !isAiAgentUuid(run)) return null;
@@ -99,14 +103,15 @@ export function parseAiAgentRoute(query: Query): AiAgentPageRoute | null {
   }
   if (show !== undefined && show !== "all") return null;
   if (fresh !== undefined && fresh !== "1") return null;
-  return { tab: known, runId: run ?? null, runsLimit, draftsFilter: show === "all" ? "all" : "pending", fresh: fresh === "1" };
+  if (folder !== undefined && !isAiBrainFolder(folder)) return null;
+  return { tab: known, runId: run ?? null, runsLimit, draftsFilter: show === "all" ? "all" : "pending", fresh: fresh === "1", folder: folder ?? AI_BRAIN_FOLDER };
 }
 
 export const AI_AGENTS_HUB_HREF = "/ai-agents";
 
 export function aiAgentHref(
   key: AiAgentKey,
-  options: Readonly<{ tab?: AiAgentTab; run?: string | null; limit?: number | null; show?: "all" | null; fresh?: boolean }> = {},
+  options: Readonly<{ tab?: AiAgentTab; run?: string | null; limit?: number | null; show?: "all" | null; fresh?: boolean; folder?: string | null }> = {},
 ): string {
   const params = new URLSearchParams();
   if (options.tab && options.tab !== AI_AGENT_DEFAULT_TAB) params.set("tab", options.tab);
@@ -114,6 +119,7 @@ export function aiAgentHref(
   if (options.limit && options.limit > AI_AGENT_RUNS_STEP) params.set("limit", String(options.limit));
   if (options.show === "all") params.set("show", "all");
   if (options.fresh) params.set("new", "1");
+  if (options.folder && options.folder !== AI_BRAIN_FOLDER) params.set("folder", options.folder);
   const query = params.toString();
   return `${AI_AGENTS_HUB_HREF}/${key}${query ? `?${query}` : ""}`;
 }

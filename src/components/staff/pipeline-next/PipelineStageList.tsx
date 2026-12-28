@@ -24,10 +24,10 @@ const COLUMNS = {
 /**
  * Этап одним списком (26.11.2026: вкладка этапа рисовала сетку из сотен одинаковых карточек «Номер … / Без действия»). Строка показывает
  * только лида, следующее действие со сроком словом и ответственного (полным именем, «Не назначен», пока
- * его нет; при фильтре «Мои» `showOwner` выключен — ответственного здесь нет). Источника и «на этапе N дн» в строке нет:
- * возраст этапа — только в панели лида (решение владельца 15.11.2026, подтверждено 27.11.2026). На компьютере — столбцы, на телефоне те же
- * данные тремя короткими строками: имя, действие со сроком, ответственный. Нажимается вся строка (ссылка растянута), открывается та же
- * панель лида. Первые 50, «Показать ещё 50» — фокус на первую новую.
+ * его нет; при фильтре «Мои» `showOwner` выключен — ответственного здесь нет). Источника отдельным столбцом и «на этапе N дн» в строке нет
+ * (решение владельца 15.11.2026, подтверждено 27.11.2026; боковой панели с возрастом этапа с 28.12.2026 нет). На компьютере — столбцы, на телефоне
+ * те же данные тремя короткими строками: имя, действие со сроком, ответственный. Нажимается вся строка (ссылка растянута), открывается карточка
+ * лида (в режиме рассылки — ставит галочку). Первые 50, «Показать ещё 50» — фокус на первую новую.
  */
 export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor, openLead }: Readonly<{
   leads: readonly PipelineLead[];
@@ -61,7 +61,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
             <li key={lead.id} data-testid="v3-pipeline-row" data-lead-id={lead.id} aria-current={lead.id === selectedId ? "true" : undefined}
               className={`relative grid min-h-12 gap-0.5 px-3 py-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2 has-[[data-slot=checkbox][data-state=checked]]:bg-surface-2 ${grid}`}>
               <BroadcastPick lead={lead} className="flex min-w-0 items-center gap-2">
-                <Link href={hrefFor(lead)} prefetch={false} scroll={false} onClick={openLead(lead)} data-lead-link={lead.id}
+                <Link href={hrefFor(lead)} prefetch={false} onClick={openLead(lead)} data-lead-link={lead.id}
                   className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
                   <UnbrokenPhone text={leadLabel(lead)} />
                   {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}

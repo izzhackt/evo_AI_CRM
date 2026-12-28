@@ -158,7 +158,7 @@ export type TodayItem = Readonly<{
   openHref: string;
   /**
    * Явное «Назначить» ответственного — только тем, кто назначает: заявка без ответственного (`lead.sales.owner.assign`) открывает
-   * панель лида доски с полем «Ответственный», дело без куратора (`case.curator.assign`) — «Нужен куратор». У остальных строк его нет.
+   * карточку лида с полем «Ответственный», дело без куратора (`case.curator.assign`) — «Нужен куратор». У остальных строк его нет.
    */
   assignHref?: string;
   /** Особый вид строки; сейчас один — документы на проверке (знак «file-check»). */
@@ -509,7 +509,7 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
       due: dueOn ? { dueOn, dueAt: null } : null,
       since: null,
       waitingDays: null,
-      openHref: queueHref("/pipeline", { lead: lead.id }),
+      openHref: queueHref("/profile", { id: lead.id }),
       task: null,
     }));
   }
@@ -522,11 +522,11 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
  * «Новый» и есть дни с прихода. У лида дальше по воронке дни этапа — не время
  * без ответственного, поэтому слова срока у него нет.
  *
- * Куда ведёт строка: в панель лида на «Воронке продаж», где выбирают ответственного. У администратора (`requestsPage`:
- * раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта, из WhatsApp, Instagram и на урок китайского открывает «Заявки»
- * (Э3, 27.09): вкладку своего источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на
- * первой странице — открыт список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка заведомо
- * читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
+ * Куда ведёт строка: в карточку лида, где выбирают ответственного (боковой панели доски с 28.12.2026 нет). У администратора
+ * (`requestsPage`: раздел «Заявки» с 28.12.2026 открыт только ему) заявка с сайта, из WhatsApp, Instagram и на урок китайского открывает
+ * «Заявки» (Э3, 27.09): вкладку своего источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на
+ * первой странице — открыт список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка
+ * заведомо читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
  */
 export function todayRequestItems(
   leads: readonly PipelineLead[],
@@ -554,8 +554,8 @@ export function todayRequestItems(
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
       openHref: options.requestsPage === true && isLeadSource(lead.source) && (lead.source !== "phone_call" || options.callsTab === true)
         ? queueHref(TODAY_REQUESTS_PATH, { source: lead.source, open: `lead:${lead.id}` })
-        : queueHref("/pipeline", { lead: lead.id }),
-      ...(options.assign ? { assignHref: queueHref("/pipeline", { lead: lead.id }) } : {}),
+        : queueHref("/profile", { id: lead.id }),
+      ...(options.assign ? { assignHref: queueHref("/profile", { id: lead.id }) } : {}),
       task: null,
     }));
   }
@@ -614,7 +614,7 @@ export function todayInboxItems(chats: readonly WaitingChat[], options: Readonly
       since: chat.waitingSince,
       waitingDays: null,
       openHref: queueHref("/inbox", { conversation: chat.conversationId }),
-      ...(options.assign && unclaimed ? { assignHref: queueHref("/pipeline", { lead: chat.leadId }) } : {}),
+      ...(options.assign && unclaimed ? { assignHref: queueHref("/profile", { id: chat.leadId }) } : {}),
       task: null,
     });
   }));

@@ -180,7 +180,7 @@ test("leads and requests: working stages only, the board's due words, unowned re
     ["Без даты", "no_step", "срок не назначен"],
     ["Встреча", "upcoming", "следующее действие"],
   ]);
-  assert.equal(leads[0].openHref, `/pipeline?lead=${uuid("ffffffff", 1)}`);
+  assert.equal(leads[0].openHref, `/profile?id=${uuid("ffffffff", 1)}`);
   assert.equal(leads[0].who.href, `/profile?id=${uuid("ffffffff", 1)}`);
   const requests = todayRequestItems([
     lead(8, { stage: "new", owner: null, source: "website" }),
@@ -874,10 +874,10 @@ const studentKey = (n, kind = "student") => `${kind}:${uuid("dddddddd", n)}`;
 
 test("список сотрудника у руководителя и администратора — тот же, что на его собственной странице: строки, группы, порядок и числа", async () => {
   // Нарочно отличаются право назначать, этап (его знает тот, кто прочитал дело) и место, где открывается запись: дело у куратора — в «Моих»,
-  // у руководителя — среди дел этого куратора; заявка у администратора — в «Заявках», у продажника — на воронке. Открывают они одно и то же.
+  // у руководителя — среди дел этого куратора; заявка у администратора — в «Заявках», у продажника — в карточке лида. Открывают они одно и то же.
   const opened = (href) => {
-    const params = new URL(href, "https://crm.example.invalid").searchParams;
-    return params.get("open") ?? (params.has("lead") ? `lead:${params.get("lead")}` : href);
+    const { pathname, searchParams } = new URL(href, "https://crm.example.invalid");
+    return searchParams.get("open") ?? (pathname === "/profile" && searchParams.has("id") ? `lead:${searchParams.get("id")}` : href);
   };
   const same = (item) => ({ ...item, stage: null, assignHref: null, openHref: opened(item.openHref) });
   const covered = new Set();
@@ -997,7 +997,7 @@ test("список сотрудников не прочитался — стра
 test("«Назначить» — только у ничьих строк и только у того, кто назначает", async () => {
   const assignable = async (who) => Object.fromEntries(todayLines((await pageOf(who)).board, TODAY)
     .filter((line) => line.item.assignHref).map((line) => [line.key, line.item.assignHref]));
-  const requests = Object.fromEntries([9, 10, 11].map((n) => [leadKey(n), `/pipeline?lead=${uuid("ffffffff", n)}`]));
+  const requests = Object.fromEntries([9, 10, 11].map((n) => [leadKey(n), `/profile?id=${uuid("ffffffff", n)}`]));
   const uncurated = { [studentKey(8)]: `/profile?view=needs_curator&open=${uuid("dddddddd", 8)}` };
   for (const [who, expected] of [
     [ADMIN, { ...requests, ...uncurated }], [ALIA, requests], [OZO_HEAD, uncurated], [SALES_HEAD, {}], [MARAT, {}], [NURAI, {}],
@@ -1348,7 +1348,7 @@ test("чат без ответа стоит у того, кто отвечает
 
   // «Назначить» — только у ничьего лида и только у того, кто назначает.
   const assignable = (page) => todayLines(page, TODAY).filter((line) => line.item.source === "inbox" && line.item.assignHref).map((line) => [line.key, line.item.assignHref]);
-  assert.deepEqual(assignable(board), [[chatKey(3), `/pipeline?lead=${uuid("ffffffff", 3)}`]]);
+  assert.deepEqual(assignable(board), [[chatKey(3), `/profile?id=${uuid("ffffffff", 3)}`]]);
   assert.deepEqual(assignable((await pageOf(MARAT, { office })).board), []);
   const row = inboxRows(marat)[0];
   assert.equal(row.openHref, `/inbox?conversation=${chatId(2)}`);

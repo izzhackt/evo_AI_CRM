@@ -10,6 +10,7 @@ import * as routes from "../src/lib/platform-route-contract.ts";
 import * as origins from "../src/lib/platform-public-origin.ts";
 import * as requestIds from "../src/lib/request-id.ts";
 import * as sessionCookie from "../src/lib/session-cookie.ts";
+import * as viewAs from "../src/lib/view-as.ts";
 import * as requestTiming from "../src/lib/request-timing.ts";
 import * as accountDeletion from "../src/lib/account-deletion-contract.ts";
 import * as callback from "../src/lib/student-invite-callback-contract.ts";
@@ -180,7 +181,7 @@ function compile(path, dependencies) {
 const USER = "10000000-0000-4000-8000-000000000001";
 
 /** The real proxy with real routing; Supabase is a stub that counts every database read. */
-function proxyHarness({ claims = { sub: USER, email: "person@example.test", session_id: "20000000-0000-4000-8000-000000000002", exp: 1_900_000_000 }, claimsError = null } = {}) {
+function proxyHarness({ claims = { sub: USER, email: "person@example.test", session_id: "20000000-0000-4000-8000-000000000002", exp: 1_900_000_000 }, claimsError = null, staff = false } = {}) {
   const calls = [];
   const loaded = compile("src/proxy.ts", {
     "next/server": { NextRequest, NextResponse },
@@ -188,6 +189,7 @@ function proxyHarness({ claims = { sub: USER, email: "person@example.test", sess
     "@/lib/platform-public-origin": origins,
     "@/lib/request-id": requestIds,
     "@/lib/session-cookie": sessionCookie,
+    "@/lib/view-as": viewAs,
     "@/lib/request-timing": requestTiming,
     "@/lib/account-deletion-contract": accountDeletion,
     "@/lib/student-invite-callback-contract": callback,
@@ -195,7 +197,7 @@ function proxyHarness({ claims = { sub: USER, email: "person@example.test", sess
     "@/lib/student-password-recovery-contract": recoveryContract,
     "@/lib/supabase/config": { getSupabasePublicConfig: () => ({ url: "https://supabase.example.test", publishableKey: "synthetic-public-key" }) },
     "@supabase/ssr": { createServerClient: () => ({ auth: { getClaims: async () => { calls.push("getClaims"); return claimsError ? { data: null, error: claimsError } : { data: { claims }, error: null }; } } }) },
-    "@/lib/supabase/platform-authority": { readPlatformAuthoritySnapshot: async () => { calls.push("staff"); return { result: { status: "invalid", authority: null }, rows: {} }; } },
+    "@/lib/supabase/platform-authority": { readPlatformAuthoritySnapshot: async () => { calls.push("staff"); return { result: { status: staff ? "authenticated" : "invalid", authority: null }, rows: {} }; } },
     "@/lib/supabase/student-portal-authority": {
       readStudentPortalAuthorityRows: async () => { calls.push("student"); return { result: { status: "invalid", authority: null }, rows: {} }; },
       isStudentAuthorityRow: () => false,
@@ -249,6 +251,25 @@ test("only GET is a light poll: other methods on the same paths keep the closed 
     assert.equal(response.status, 403, `${method} ${path}`);
     assert.deepEqual(await response.json(), { error: "platform_route_not_connected", request_id: "light-poll-request-1" });
     assert.deepEqual(run.calls, []);
+  }
+});
+
+test("«Смотреть как»: while the admin views as someone, API writes are refused before anything runs; reads and portal stay", async () => {
+  const viewing = `sb-test-auth-token=session; ${viewAs.VIEW_AS_COOKIE}=a4860000-0000-4000-8000-000000000302`;
+  const run = proxyHarness();
+  const refused = await run.proxy(request("crm.evoadmissions.com", "/api/v3/inbox/presence", "POST", viewing));
+  assert.equal(refused.status, 403);
+  assert.equal((await refused.json()).error, "view_as_read_only");
+  assert.deepEqual(run.calls, []);
+  for (const [path, method, cookie] of [["/api/v3/notifications/state", "GET", viewing], ["/api/v3/inbox/presence", "POST", "sb-test-auth-token=session"]]) {
+    const response = await proxyHarness().proxy(request("crm.evoadmissions.com", path, method, cookie));
+    assert.notEqual(response.status, 403, `${method} ${path}`);
+  }
+  // Скачивание идёт от самого администратора: выдача файла записывается на того, кто смотрит на самом деле.
+  for (const [path, seenByRoute] of [["/api/v3/company-file-versions/a4860000-0000-4000-8000-000000000302/download", false], ["/api/v3/inbox/pulse", true]]) {
+    const response = await proxyHarness({ staff: true }).proxy(request("crm.evoadmissions.com", path, "GET", viewing));
+    assert.equal(response.headers.get("x-middleware-next"), "1", path);
+    assert.equal(forwarded(response, "cookie").includes(viewAs.VIEW_AS_COOKIE), seenByRoute, path);
   }
 });
 

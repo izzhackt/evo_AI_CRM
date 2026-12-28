@@ -18,7 +18,7 @@ LABEL evo.d3.acceptance.production-image="${EVO_D3_COMBINED_IMAGE}" \
 USER root
 WORKDIR /opt/evo-document-recognition-acceptance
 COPY --from=acceptance-deps /app/node_modules ./node_modules
-COPY src/lib/document-recognition.ts src/lib/student-profile-fields.ts ./src/lib/
+COPY src/lib/document-recognition.ts src/lib/student-profile-fields.ts src/lib/view-as.ts ./src/lib/
 COPY src/lib/server/document-recognition-source.ts src/lib/server/document-source-preflight.ts \
      src/lib/server/platform-supabase-backend-config.ts src/lib/server/platform-supabase-service-client.ts ./src/lib/server/
 COPY scripts/lib/document-recognition-predispatch-proof.mjs ./scripts/lib/

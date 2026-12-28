@@ -9234,8 +9234,60 @@ SQL
       exit 1
     fi
   fi
+  # «Смотреть как» (владелец 28.12). Matched by name, not number. Right after the migration: a second apply refuses
+  # (a490_already_applied), then the suite, insisting on its marker: the hook swaps identity only for an admin with a
+  # live view, everything in that request is read-only, and every other caller's header changes nothing.
+  if [[ "$(basename "$migration")" == *_platform_view_as.sql ]]; then
+    view_as_again_log="$(mktemp -t evo-view-as-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$view_as_again_log" 2>&1; then
+      echo "the view-as migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a490_already_applied" "$view_as_again_log"; then
+      echo "a second apply of the view-as migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$view_as_again_log" >&2
+      exit 1
+    fi
+    rm -f "$view_as_again_log"
+    view_as_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_view_as.sql </dev/null)"
+    printf '%s\n' "$view_as_log"
+    if ! grep -q 'A490_VIEW_AS_SUITE_PASSED' <<<"$view_as_log"; then
+      echo "platform_view_as.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Заявки»: the earlier versions of the queue read are dropped (28.12.2026). Matched by name, not number. A second apply
+  # refuses (requests_queue_old_reads_already_dropped), then the suite, insisting on its marker: v1–v4 are gone, v5 answers
+  # the Admin as before.
+  if [[ "$(basename "$migration")" == *_platform_drop_old_requests_queue_reads.sql ]]; then
+    requests_old_reads_again_log="$(mktemp -t evo-requests-old-reads-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$requests_old_reads_again_log" 2>&1; then
+      echo "the migration that drops the earlier requests reads applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "requests_queue_old_reads_already_dropped" "$requests_old_reads_again_log"; then
+      echo "a second apply of the migration that drops the earlier requests reads failed for the wrong reason" >&2
+      sed -n '1,60p' "$requests_old_reads_again_log" >&2
+      exit 1
+    fi
+    rm -f "$requests_old_reads_again_log"
+    requests_old_reads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_drop_old_requests_queue_reads.sql </dev/null)"
+    printf '%s\n' "$requests_old_reads_log"
+    if ! grep -q 'REQUESTS_QUEUE_OLD_READS_SUITE_PASSED' <<<"$requests_old_reads_log"; then
+      echo "platform_drop_old_requests_queue_reads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Мозг агента» (27.12.2026): администратор решает, что знает каждый ИИ-агент. Matched by name, not number. Right after the
-  # migration: a second apply refuses (a490_already_applied), then the suite, insisting on its marker.
+  # migration: a second apply refuses (a492_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_ai_agent_brain.sql ]]; then
     agent_brain_again_log="$(mktemp -t evo-agent-brain-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -9244,7 +9296,7 @@ SQL
       echo "the agent-brain migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a490_already_applied" "$agent_brain_again_log"; then
+    if ! grep -Fq "a492_already_applied" "$agent_brain_again_log"; then
       echo "a second apply of the agent-brain migration failed for the wrong reason" >&2
       sed -n '1,60p' "$agent_brain_again_log" >&2
       exit 1
@@ -9254,7 +9306,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_ai_agent_brain.sql </dev/null)"
     printf '%s\n' "$agent_brain_log"
-    if ! grep -q 'A490_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
+    if ! grep -q 'A492_AI_AGENT_BRAIN_SUITE_PASSED' <<<"$agent_brain_log"; then
       echo "platform_ai_agent_brain.sql did not reach its PASSED marker" >&2
       exit 1
     fi

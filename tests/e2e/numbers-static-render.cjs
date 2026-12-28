@@ -1315,7 +1315,7 @@ function todayDialRows(dial) {
   const { TodayRow } = require(join(ROOT, "src/components/staff/today/TodayRow.tsx"));
   const row = (key, source, title) => ({
     key, source, band: "today", title, who: { name: "Алина Тестовая", href: `/profile?id=${LEAD_ID}` }, reason: "действие на сегодня",
-    due: { dueOn: "2026-09-27", dueAt: null }, since: null, waitingDays: null, openHref: `/pipeline?lead=${LEAD_ID}`, task: null,
+    due: { dueOn: "2026-09-27", dueAt: null }, since: null, waitingDays: null, openHref: `/profile?id=${LEAD_ID}`, task: null,
   });
   const items = [
     row(`lead:${LEAD_ID}`, "leads", "Назначить следующее действие"),

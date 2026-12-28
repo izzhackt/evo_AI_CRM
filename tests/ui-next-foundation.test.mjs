@@ -70,6 +70,7 @@ function renderLayout(who, cookieValue = undefined) {
     "@/lib/v3/account-deletion-source": { readOpenAccountDeletionCount: async () => null },
     "@/lib/v3/staff-notification-source": { readStaffNotificationsForActor: async () => null },
     "@/lib/v3/report-links-source": { readFinanceSectionAccess: async () => false },
+    "@/lib/server/view-as-menu": { readViewAsMenu: async () => undefined },
     "@/components/ServerReleaseMark": { ServerReleaseMark: () => null },
     "@/components/staff/AppShell": { AppShell: (props) => { seen.props = props; return createElement("div", { "data-shell": "" }, props.children); } },
   });

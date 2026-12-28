@@ -172,14 +172,14 @@ async function todayOf(who) {
   return { opens: rows.map((row) => row.openHref), all: queue.notices.find((notice) => notice.source === "requests")?.link ?? null };
 }
 
-test("«Сегодня»: лид без ответственного открывает «Заявки» у администратора и воронку у продаж", async () => {
+test("«Сегодня»: лид без ответственного открывает «Заявки» у администратора и карточку лида у продаж", async () => {
   assert.deepEqual(await todayOf(ADMIN), {
     opens: LEADS.map(({ id, source }) => `/requests?source=${source}&open=lead%3A${id}`),
     all: { label: "Все заявки", href: "/requests" },
   });
   for (const [name, who] of [["Продажи", SALES], ["Старший продаж", SALES_MANAGER]]) {
     assert.deepEqual(await todayOf(who), {
-      opens: LEADS.map(({ id }) => `/pipeline?lead=${id}`),
+      opens: LEADS.map(({ id }) => `/profile?id=${id}`),
       all: { label: "Без ответственного", href: "/pipeline?assignment=unassigned" },
     }, name);
   }

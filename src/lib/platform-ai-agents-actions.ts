@@ -82,6 +82,7 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
   if (!staffCanAccessRoute(actor, SECTION)) return { ok: false, code: "forbidden" };
   return { ok: true, actor, ctx: await sectionContext(actor) };
 }
@@ -246,7 +247,7 @@ export async function saveAiAgentInstructionsAction(_previous: AiAgentsActionSta
 
 /* ------------------------------------------------------------- мозг агента */
 
-/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (490). */
+/** «Агент видит» в «Мозге агента»: раздел, файл, папка, страница или факты. Право и охват проверяет ещё и база (492). */
 export async function setAiAgentBrainAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
   let requestId: string | null = null;
   try {

@@ -170,10 +170,14 @@ test("«Воронка продаж» (25.12.2026, как в amoCRM): над с�
   assert.deepEqual(["next-sales", "next-sales-focus", "next-sales-mine", "next-sales-stage-search-filtered"].map(reset), [false, false, false, true]);
 });
 
-test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; перетаскивания нет", () => {
+test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; этап меняют «⋯» у каждой карточки", () => {
   assert.equal(count(mainOf(nextBoards.get("next-sales")), RED), 1, "сплошной красный — «Добавить лида»");
   assert.match(text(mainOf(nextBoards.get("next-sales"))), /Добавить лида/u);
-  assert.doesNotMatch(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx") + read("src/components/staff/pipeline-next/PipelineColumn.tsx"), /draggable|@dnd-kit|onDrop/u, "в продажах этап меняют в карточке лида: перетаскивания нет, как у прежней доски");
+  // Перетаскивание (28.12.2026) и его правила проверяет в браузере `sales-board-moves.test.mjs`; «Переданы» не двигаются.
+  const cards = (name) => count(nextBoards.get(name), /data-testid="v3-pipeline-card"/gu);
+  const menus = (name) => count(nextBoards.get(name), /data-testid="v3-pipeline-move"/gu);
+  assert.equal(menus("next-sales"), cards("next-sales"));
+  assert.equal(menus("next-sales-handed"), 0);
 });
 
 test("«Воронка продаж» (28.12.2026): нажатие на лида открывает его карточку, а «← Воронка продаж» вернёт на эту же доску к этому лиду", () => {
@@ -400,8 +404,8 @@ test("«Воронка поступления»: перетаскивание �
   assert.match(hook, /moveCasePipelineAction\(/u);
   assert.match(board, /useAdmissionsBoard\(props\)/u);
   for (const file of NEXT_FILES.filter((name) => !name.endsWith("useAdmissionsBoard.ts"))) assert.doesNotMatch(read(file), /moveCasePipelineAction/u, `${file}: действие зовёт только движок`);
-  // @dnd-kit — только в ленивом куске поступления: у остальных сотрудников его в первой загрузке нет.
-  for (const file of NEXT_FILES) if (!file.includes("admissions-pipeline-next/")) assert.doesNotMatch(read(file), /@dnd-kit/u, file);
+  // @dnd-kit — только в ленивых кусках двух досок: у остальных сотрудников его в первой загрузке нет.
+  for (const file of NEXT_FILES) if (!/admissions-pipeline-next\/|\/pipeline-next\/drag\//u.test(file)) assert.doesNotMatch(read(file), /@dnd-kit/u, file);
 });
 
 /* ---------------------------------------------------------------- «Отчёт продаж»: числа и слова те же */

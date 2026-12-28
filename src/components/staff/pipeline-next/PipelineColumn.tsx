@@ -2,12 +2,15 @@ import Link from "next/link";
 import type { MouseEvent } from "react";
 
 import { BoardColumnCard } from "@/components/staff/board-next/BoardColumnCard";
-import { BOARD_EMPTY } from "@/components/staff/board/Board";
+import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
 import { BroadcastStageRow } from "@/components/staff/pipeline-next/broadcast/BroadcastColumnParts";
+import { DragCard, DropColumn } from "@/components/staff/pipeline-next/drag/DragCard";
+import { useLeadDrag } from "@/components/staff/pipeline-next/drag/lead-drag-context";
+import type { TakenLead } from "@/components/staff/pipeline-next/drag/useLeadMoves";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
-import { COLUMN_STEP, HANDED_VISIBLE_LIMIT, leadDueWord, type StageColumn } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { COLUMN_STEP, HANDED_VISIBLE_LIMIT, leadDueWord, leadLabel, type StageColumn } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +22,12 @@ const MORE_LINK = "flex min-h-11 items-center px-1.5 t-item text-fg-2 underline 
  * (25.11): он остался от передачи из карточки, а нынешняя передача — запись в «Отчёте продаж» (миграции 174 и 181) — этап не проверяет. С фокусом на
  * этапе карточки лежат сеткой (240 px и больше), иначе в колонку шириной с одну карточку. У «Переданных» — последние
  * 20 и «Показать все N» (тот же адрес `?handed=all`, что у прежней доски). Рабочие колонки «Всех этапов» — первые 20 (`columnLimit`),
- * «Показать ещё 20» и «Весь этап · N» — этап одним списком.
+ * «Показать ещё 20» и «Весь этап · N» — этап одним списком. В рабочую колонку бросают карточки других этапов (28.12.2026).
  */
-export function PipelineColumn({ column, spread, selectedId, showOwner, today, hrefFor, openLead, handedExpanded, handedHref, onMore, stageHref }: Readonly<{
+export function PipelineColumn({ column, taking, spread, selectedId, showOwner, today, hrefFor, openLead, handedExpanded, handedHref, onMore, stageHref }: Readonly<{
   column: StageColumn;
+  /** Лиды из «Неразобранного», брошенные сюда: сервер ещё не ответил. */
+  taking: readonly TakenLead[];
   spread: boolean;
   selectedId: string | null;
   showOwner: boolean;
@@ -37,6 +42,7 @@ export function PipelineColumn({ column, spread, selectedId, showOwner, today, h
   stageHref: string;
 }>) {
   const { stage, inStage, visible } = column;
+  const drag = useLeadDrag();
   const more = stage.terminal && visible.length < inStage.length;
   const less = stage.terminal && handedExpanded && inStage.length > HANDED_VISIBLE_LIMIT;
   const hidden = stage.terminal ? 0 : inStage.length - visible.length;
@@ -48,13 +54,21 @@ export function PipelineColumn({ column, spread, selectedId, showOwner, today, h
     <PipelineStageList leads={inStage} selectedId={selectedId} showOwner={showOwner} today={today} hrefFor={hrefFor} openLead={openLead} />
   ) : (
         <ul className={`flex flex-col gap-1.5 ${spread ? "@[43.75rem]:grid @[43.75rem]:grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] @[43.75rem]:content-start" : ""}`}>
-          {visible.map((lead) => (
-            <li key={lead.id}>
-              <LeadCardNext lead={lead} terminal={stage.terminal} selected={lead.id === selectedId} today={today}
-                href={hrefFor(lead)} onOpen={openLead(lead)} dueWord={leadDueWord(lead, today)} />
+          {taking.map((take) => (
+            <li key={take.leadId} className={BOARD_CARD_CLASS} data-testid="v3-pipeline-taking">
+              <p className="t-item break-words text-fg">{take.name}</p>
+              <p className="t-meta text-fg-2">Берём…</p>
             </li>
           ))}
-          {inStage.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.leads}</li> : null}
+          {visible.map((lead) => (
+            <li key={lead.id}>
+              <DragCard id={lead.id} source={{ kind: "lead", lead }} name={leadLabel(lead)} enabled={Boolean(drag?.enabled) && !stage.terminal && !drag?.busy(lead.id)}>
+                <LeadCardNext lead={lead} terminal={stage.terminal} selected={lead.id === selectedId} today={today}
+                  href={hrefFor(lead)} onOpen={openLead(lead)} dueWord={leadDueWord(lead, today)} />
+              </DragCard>
+            </li>
+          ))}
+          {inStage.length === 0 && taking.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.leads}</li> : null}
           {more ? <li className="col-span-full"><Link href={handedHref(true)} prefetch={false} scroll={false} className={MORE_LINK}>Показать все {inStage.length}</Link></li> : null}
           {less ? <li className="col-span-full"><Link href={handedHref(false)} prefetch={false} scroll={false} className={MORE_LINK}>Показать последние {HANDED_VISIBLE_LIMIT}</Link></li> : null}
           {hidden > 0 ? (
@@ -68,9 +82,9 @@ export function PipelineColumn({ column, spread, selectedId, showOwner, today, h
         </ul>
   );
   return (
-    <section aria-label={stage.title} data-testid="v3-pipeline-column" data-stage={stage.key} className={cn("min-w-0", rows)}>
+    <DropColumn stage={stage} className={cn("min-w-0", rows)}>
       {spread ? <BoardColumnCard title={stage.title} count={inStage.length}><BroadcastStageRow title={stage.title} leads={inStage} />{list}</BoardColumnCard>
         : <><PipelineColumnHead title={stage.title} count={inStage.length} leads={inStage} />{list}</>}
-    </section>
+    </DropColumn>
   );
 }

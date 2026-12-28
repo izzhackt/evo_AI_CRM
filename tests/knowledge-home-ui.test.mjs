@@ -47,7 +47,7 @@ test("числа главной читаются терпимо: лишние к
   assert.deepEqual(decodeKnowledgeHome(null).recent, []);
 });
 
-test("числа главной отдаются только администратору; база без миграции 493 — null, чужая запись — отказ", async () => {
+test("числа главной отдаются только администратору; база без миграции 494 — null, чужая запись — отказ", async () => {
   const { readKnowledgeHome } = await load('export { readKnowledgeHome } from "@/lib/v3/knowledge-library-source";');
   const admin = { organizationId: ORG, systemRole: "admin", presentationRole: null };
   const asked = [];
@@ -148,7 +148,7 @@ function run(command) {
 window.fetch = async (input, init) => { const url = new URL(input, location.href), path = url.pathname.replace("/api/v3/knowledge/", ""); const answer = (body, status = 200) => new Response(JSON.stringify(body), { status });
   if (path === "command") { const { command } = JSON.parse(init.body); log.commands.push(command); const saved = run(command); return saved ? answer(saved) : answer({ error: "knowledge_version_conflict" }, 409); }
   log.reads.push(path === "list" ? url.searchParams.get("mode") : path.split("/")[0]);
-  return answer(path === "list" ? list(url.searchParams) : path === "home" ? home() : path.startsWith("item/") ? { ...nodes.find((item) => item.id === path.slice(5)), body: "" } : path === "exports" ? [] : { items: [], hasMore: false, nextCursor: null }); };
+  return answer(path === "list" ? list(url.searchParams) : path === "home" ? home() : path.startsWith("item/") ? { ...nodes.find((item) => item.id === path.slice(5)), body: "" } : path === "exports" ? [] : path.startsWith("clients/") ? { studentCaseId: path.slice(8), studentDisplayName: "Выдуманный Клиент", state: "pending", targetCountry: null, targetDegree: null, intake: null } : { items: [], hasMore: false, nextCursor: null }); };
 const watch = (listener) => { addEventListener("popstate", listener); return () => removeEventListener("popstate", listener); };
 function App() { useSyncExternalStore(watch, () => location.search); return <main className="v3-world" data-surface="staff"><KnowledgeNextPage commandScope="test" section={null} /></main>; }
 createRoot(document.getElementById("root")).render(<App />);`;
@@ -205,6 +205,15 @@ const commands = (page) => page.evaluate(() => window.__log.commands.map(({ op, 
 const dock = (page) => page.getByTestId("knowledge-dock");
 /** Окна и меню возвращают фокус следующим шагом браузера, поэтому его ждут, а не читают сразу. */
 const focused = (page, label) => page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, label);
+
+test("папка клиента из досье открывается пустой папкой, а не «этой папки больше нет»", async (t) => {
+  const page = await open(t, `/knowledge?area=clients&case=${ID(90)}`);
+  if (!page) return;
+  await page.getByRole("button", { name: "Папка клиента" }).click();
+  await page.getByText("Здесь пока пусто").waitFor();
+  assert.equal(await page.getByText("Этой папки больше нет среди открытых").count(), 0);
+  assert.deepEqual((await commands(page)).map(({ op, title }) => [op, title]), [["create", "Выдуманный Клиент"]]);
+});
 
 test("главная: папки и разделы с числами, ниже — недавнее; список материалов она не читает", async (t) => {
   const page = await open(t);

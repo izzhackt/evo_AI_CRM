@@ -52,7 +52,7 @@ export function KnowledgeNextLibrary({ commandScope }: Readonly<{ commandScope: 
     body = itemError ? <Card><ReadFailed text={itemError} onRetry={data.retryItem} /></Card>
       : <div aria-busy="true" className={`${SHEET} space-y-4 p-4`} data-testid="knowledge-item-loading"><p role="status" className="sr-only">Открываем материал…</p><Skeleton className="h-11 w-32" /><Skeleton className="h-6 w-2/3" /><Skeleton className="h-4 w-full" /></div>;
   } else if (data.text) body = <LibraryFound {...place} />;
-  else if (data.caseId) body = <Card className="px-5"><KnowledgeDossiers key={data.caseId} caseId={data.caseId} tab={params.get("tab")} search="" /></Card>;
+  else if (data.caseId) body = <Card className="px-5"><KnowledgeDossiers key={data.caseId} caseId={data.caseId} tab={params.get("tab")} search="" onFolder={data.reload} /></Card>;
   else if (data.view !== "list") body = <LibraryState {...place} />;
   else if (data.atHome) body = <LibraryHome {...place} />;
   else body = <LibraryFolder {...place} onPickFiles={pickFiles} onSecret={openSecret} />;

@@ -47,13 +47,9 @@ test("source and actions use cookie authority with no provider or elevated clien
   const source = readFileSync(new URL("../src/lib/v3/sales-register-source.ts", import.meta.url), "utf8");
   const actions = readFileSync(new URL("../src/lib/platform-sales-register-actions.ts", import.meta.url), "utf8");
   assert.match(source, /createSupabaseServerClient\(\)/);
-  // 307: отчёт читает v5 (строка v3 с отметкой отказа), правка — manage v2; v1–v4 и manage v1 остаются на сервере для отката.
-  assert.match(source, /rpc\("read_sales_register_v5"/);
-  assert.doesNotMatch(source, /rpc\("read_sales_register_v[1234]"/);
+  // Чтение v6 и команды 499 проверяет поведением tests/sales-register-actions.test.mjs.
   assert.match(source, /rpc\("read_sales_manager_labels_v1"/);
-  assert.match(actions, /rpc\("manage_sales_register_v2"/);
   assert.match(actions, /rpc\("save_sales_manager_label_v1"/);
-  assert.doesNotMatch(actions, /rpc\("manage_sales_register_v1"/);
   assert.match(source, /p_organization_id: actor\.organizationId/);
   assert.doesNotMatch(source, /row\.ownerMembershipId !== actor\.membershipId|actor\.authorityRole/);
   assert.match(actions, /p_expected_version: version/);
@@ -68,27 +64,6 @@ test("source and actions use cookie authority with no provider or elevated clien
 // Unified workflow S2 (plan §6): «Отчёт продаж → Добавить продажу» narrows
 // to выбор лида и куратора; conditions/applicant identity are read back
 // server-side from the card, never resubmitted through this form.
-test("saveSalesRegisterAction's create path takes lead+curator and lets the server choose the month and drops the retired new-student intake", () => {
-  const actions = readFileSync(new URL("../src/lib/platform-sales-register-actions.ts", import.meta.url), "utf8");
-  assert.match(actions, /const INTAKE = \["lead_id", "curator_membership_id"\] as const;/);
-  assert.doesNotMatch(actions, /"email"|"interest_direction"/);
-  assert.doesNotMatch(actions, /create_manual_sales_lead|existing_student/);
-  assert.match(
-    actions,
-    /rpc\("create_sales_report_handoff", \{\s*p_organization_id: actor\.organizationId, p_request_id: requestId, p_lead_id: leadId,\s*p_curator_membership_id: curatorId,/,
-  );
-  assert.doesNotMatch(actions, /p_report_month: reportMonth/);
-  // create no longer submits or expects a reason; only update/archive/restore do.
-  assert.match(actions, /const REASON = \["reason"\] as const;/);
-  assert.match(
-    actions,
-    /exactActionStringFields\(form, operation === "create" \? \[\.\.\.BASE, \.\.\.INTAKE\]\s*: operation === "update" \? \[\.\.\.BASE, \.\.\.REASON, \.\.\.EDIT, \.\.\.CONTRACT\] : \[\.\.\.BASE, \.\.\.REASON\]\)/,
-  );
-  // «Оплачено в валюте договора» (253) — отдельной парой, не в полях записи.
-  assert.match(actions, /const CONTRACT = \["paid_contract_minor", "paid_contract_currency"\] as const;/);
-  assert.match(actions, /p_paid_contract_minor: contractMinor,\s*p_paid_contract_currency: contractCurrency,/);
-});
-
 test("conditions-missing UX: a distinct status routes the create form back to the lead card, never a generic invalid message", () => {
   const actions = readFileSync(new URL("../src/lib/platform-sales-register-actions.ts", import.meta.url), "utf8");
   const forms = readFileSync(new URL("../src/components/staff/SalesRegisterForms.tsx", import.meta.url), "utf8");
@@ -248,9 +223,9 @@ test("migration 258 patches the released sale command by one verified anchor and
 });
 
 // One currency list for staff money (CLAUDE.md, rule 1, owner 04.12.2026).
-test("sale, direct-student and marketing money use one currency set; the spend form keeps its own order", () => {
+test("direct-student and marketing money use one currency set, sales add rubles; the spend form keeps its own order", () => {
   assert.deepEqual([...MONEY_CURRENCIES], ["USD", "EUR", "KGS"]);
-  assert.equal(SALES_CURRENCIES, MONEY_CURRENCIES);
+  assert.deepEqual([...SALES_CURRENCIES], [...MONEY_CURRENCIES, "RUB"]);
   assert.equal(ADMISSIONS_DIRECT_CURRENCIES, MONEY_CURRENCIES);
   assert.deepEqual([...SPEND_CURRENCIES], ["USD", "KGS", "EUR"], "the spend form's display order");
   assert.deepEqual([...SPEND_CURRENCIES].sort(), [...MONEY_CURRENCIES].sort(), "same currencies as the shared set");

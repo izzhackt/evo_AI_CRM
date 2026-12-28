@@ -24,11 +24,12 @@ export function PipelineNoResults({ query, filtered, stage, leads, handedFound, 
 }>) {
   // Этап — вид, а не фильтр чтения (доска читает все этапы): если на выбранном этапе пусто, а лиды по запросу есть, они на других этапах.
   // «Все этапы» ведёт к рабочим этапам, а переданных там нет — для них своя ссылка.
-  const stageEmpty = stage !== "all" && leads.length > 0;
-  const workingElsewhere = stageEmpty && leads.some((lead) => lead.stageKey !== "handed_off");
+  // Отмечено несколько этапов (28.12.2026) — `stage` = «all»: пустая доска при найденном рабочем лиде значит то же, его этап не отмечен.
+  const workingElsewhere = leads.some((lead) => lead.stageKey !== "handed_off");
+  const stageEmpty = workingElsewhere || (stage !== "all" && leads.length > 0);
   return (
     <div className="grid justify-items-start gap-2 py-6" data-testid="v3-pipeline-no-results">
-      <p role="status" className="t-body text-fg">{stageEmpty ? pipelineWords.noResultsInStage(query, filtered) : pipelineWords.noResults(query, filtered)}</p>
+      <p role="status" className="t-body text-fg">{stageEmpty ? (stage === "all" ? pipelineWords.noResultsInStages : pipelineWords.noResultsInStage)(query, filtered) : pipelineWords.noResults(query, filtered)}</p>
       {workingElsewhere ? <Link href={href({ stage: null, lead: null })} className={LINK}>{pipelineWords.showAllStages}</Link> : null}
       {handedFound ? <Link href={href({ stage: "handed_off", lead: null })} className={LINK}>{pipelineWords.foundHanded}</Link> : null}
       <Link href={filtered ? resetHref : href({ q: null, lead: null })} className={LINK}>{pipelineWords.resetSearch(filtered)}</Link>

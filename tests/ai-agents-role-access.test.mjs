@@ -527,6 +527,33 @@ test("выключатель переключает только админис�
   assert.equal((await set(ADMIN_PERSON, stubborn, "true")).status, "failed");
 });
 
+test("«Включён» в списке агентов: действие само берёт текущую версию настроек и меняет только enabled; не администратор — отказ без записи", async () => {
+  const actions = await sectionActions();
+  const fixtures = createRequire(import.meta.url)("./e2e/ai-agents-next-fixtures.cjs").makeFixtures(AI_AGENT_CATALOG);
+  const sales = fixtures.detail("sales");
+  const saving = () => powered({
+    // Агента ещё нет в Claude — после выключения отправлять нечего.
+    ai_agents_get_v1: () => ({ data: { ...sales, configVersion: 7, sync: { ...sales.sync, claudeAgentId: null } } }),
+    ai_agents_update_v1: ({ p_key: key, p_expected_version: version }) => ({ data: { key, configVersion: version + 1, changed: ["enabled"] } }),
+  });
+  const flip = (actor, w, fields) => asStaff(actor, w, () => actions.setAiAgentEnabledAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, key: "sales", ...fields })));
+
+  const admin = saving();
+  assert.equal((await flip(ADMIN_PERSON, admin, { enabled: "false" })).status, "saved");
+  const [write] = admin.staffRpc.called("ai_agents_update_v1");
+  assert.deepEqual([write.args.p_key, write.args.p_expected_version, write.args.p_patch], ["sales", 7, { enabled: false }]);
+
+  for (const [actor, code] of [[SALES_PERSON, "forbidden"], [CURATOR_CHINA, "forbidden"], [PREVIEW_SALES, "preview_read_only"]]) {
+    const w = saving();
+    const answer = await flip(actor, w, { enabled: "true" });
+    assert.deepEqual([answer.status, answer.code], ["failed", code]);
+    assert.equal(w.staffRpc.calls.length, 0, "база не спрашивается");
+  }
+  const odd = saving();
+  assert.equal((await flip(ADMIN_PERSON, odd, { enabled: "maybe" })).code, "invalid_input");
+  assert.equal(odd.staffRpc.calls.length, 0);
+});
+
 test("окно помощника у чата: пока агенты выключены, его видит только администратор", async () => {
   const { readInboxAssistantConfig } = await moduleOf("src/lib/server/inbox-assistant.ts");
   const off = (canSwitch) => powered({ ai_agents_power_v1: () => ({ data: { off: true, canSwitch } }) });

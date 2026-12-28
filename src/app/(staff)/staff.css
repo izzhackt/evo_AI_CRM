@@ -936,6 +936,43 @@
   background: var(--stage-tone);
 }
 
+/*
+ * «Воронка продаж» — цвет каждого этапа (владелец 28.12.2026: «цветы добавить», как в фильтре amoCRM). Исключение из «не раскрашивать
+ * данные» — только в двух местах: строка этапа в «Фильтрах» и линия в шапке его колонки; колонки и карточки не подкрашены. Слово этапа стоит
+ * рядом всегда. Ключ — постоянный код этапа в `data-stage`; тест (`tests/pipeline-stage-ticks.test.mjs`) сверяет коды с этапами и контраст
+ * текста `--text` на каждом цвете (≥ 4.5:1). Красного нет: он бренд и проблема. Синий, жёлтые и серые — на тех же местах, что в amoCRM.
+ */
+.v3-world[data-surface="staff"] {
+  --sales-stage-unsorted: #b9b6ae;
+  --sales-stage-new: #92bdf3;
+  --sales-stage-no_answer: #bba9ea;
+  --sales-stage-qualified: #e3d45f;
+  --sales-stage-region: #82cfc9;
+  --sales-stage-meeting_scheduled: #f5c71a;
+  --sales-stage-meeting_completed: #8fcb85;
+  --sales-stage-meeting_no_show: #eea06d;
+  --sales-stage-potential: #e6a5c6;
+  --sales-stage-partnership: #d9b678;
+  --sales-stage-closed: #cbc7bd;
+}
+.v3-world[data-surface="staff"] [data-stage="unsorted"] { --sales-tone: var(--sales-stage-unsorted); }
+.v3-world[data-surface="staff"] [data-stage="new"] { --sales-tone: var(--sales-stage-new); }
+.v3-world[data-surface="staff"] [data-stage="no_answer"] { --sales-tone: var(--sales-stage-no_answer); }
+.v3-world[data-surface="staff"] [data-stage="qualified"] { --sales-tone: var(--sales-stage-qualified); }
+.v3-world[data-surface="staff"] [data-stage="region"] { --sales-tone: var(--sales-stage-region); }
+.v3-world[data-surface="staff"] [data-stage="meeting_scheduled"] { --sales-tone: var(--sales-stage-meeting_scheduled); }
+.v3-world[data-surface="staff"] [data-stage="meeting_completed"] { --sales-tone: var(--sales-stage-meeting_completed); }
+.v3-world[data-surface="staff"] [data-stage="meeting_no_show"] { --sales-tone: var(--sales-stage-meeting_no_show); }
+.v3-world[data-surface="staff"] [data-stage="potential"] { --sales-tone: var(--sales-stage-potential); }
+.v3-world[data-surface="staff"] [data-stage="partnership"] { --sales-tone: var(--sales-stage-partnership); }
+.v3-world[data-surface="staff"] [data-stage="closed"] { --sales-tone: var(--sales-stage-closed); }
+.v3-world[data-surface="staff"] .v3-sales-row {
+  background: var(--sales-tone);
+}
+.v3-world[data-surface="staff"] .v3-sales-head {
+  border-bottom: 3px solid var(--sales-tone, var(--control-edge));
+}
+
 .v3-world[data-surface="staff"] .v3-channel {
   display: inline-flex;
   max-width: 100%;

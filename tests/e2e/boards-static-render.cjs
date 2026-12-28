@@ -233,6 +233,14 @@ const NEXT_SCENARIOS = {
   // «Неразобранное» (26.12.2026): колонка первой; поиск, который находит только чат в ней; «Мои» колонку убирают.
   "next-sales-unsorted": { page: "sales", search: "", unsorted: true },
   "next-sales-unsorted-search": { page: "sales", search: `q=${encodeURIComponent("стоит Малайзия")}`, unsorted: true },
+  // Отмеченные этапы (28.12.2026): несколько, снято всё, «Проваленные» рядом с рабочими и под поиском.
+  "next-sales-ticks": { page: "sales", search: "stage=unsorted.qualified.potential", unsorted: true },
+  "next-sales-ticks-without-unsorted": { page: "sales", search: "stage=new.qualified", unsorted: true },
+  "next-sales-ticks-none": { page: "sales", search: "stage=none", unsorted: true },
+  "next-sales-ticks-closed": { page: "sales", search: "stage=all.closed", unsorted: true },
+  "next-sales-ticks-closed-search": { page: "sales", search: `stage=all.closed&q=${encodeURIComponent("Тимур")}` },
+  "next-sales-ticks-search-other": { page: "sales", search: `stage=region.partnership&q=${encodeURIComponent("Айжан")}` },
+  "next-sales-search-keeps": { page: "sales", search: `stage=new.qualified&due=overdue&owner=eeeeeeee-1111-4111-8111-000000000001&q=${encodeURIComponent("Тимур")}` },
   "next-sales-unsorted-mine": { page: "sales", search: "assignment=mine", unsorted: true },
   // «Успешно завершённые» на доске Малайзии (26.12.2026): обычная, этап телефона из адреса и сотрудник без права завершать дело.
   "next-admissions-my": { page: "admissions", search: "country=MY" },
@@ -295,7 +303,26 @@ async function renderSurface(name) {
   const { page, search, ...options } = SCENARIOS[name];
   const node = await renderPageTree(page, search, options);
   // Новый вид страница подгружает лениво: рисуем, пока разметка не устоится.
-  return { name, html: await renderSettled(node), menus: filterMenus(node) };
+  return { name, html: await renderSettled(node), menus: filterMenus(node) ?? salesFilters(node, search) };
+}
+
+/** «Фильтры» воронки продаж собирает сам экран (этапы отбираются на месте): те же свойства страницы — в те же функции, что у панели. */
+function salesFilters(node, search) {
+  const { PipelineNextLazy } = require(join(ROOT, "src/components/staff/pipeline-next/PipelineNextLazy.tsx"));
+  const { pipelineFilterMenus, pipelineStageView, stageTickRows } = require(join(ROOT, "src/components/staff/pipeline-next/pipeline-stage-view.ts"));
+  const { parseStageView, stageViewParam } = require(join(ROOT, "src/lib/v3/pipeline-stage-ticks.ts"));
+  const props = findProps(node, PipelineNextLazy);
+  if (!props) return null;
+  const view = parseStageView(new URLSearchParams(search).get("stage"));
+  const { dated } = pipelineStageView(props, view);
+  return [{ key: "stage", options: stageTickRows(props, view, props.hasUnsorted) },
+    ...pipelineFilterMenus({ query: props.query, stage: stageViewParam(view), dated, truncated: props.truncated, owners: props.ownerOptions })];
+}
+
+function findProps(node, type) {
+  if (Array.isArray(node)) { for (const item of node) { const found = findProps(item, type); if (found) return found; } return null; }
+  if (!node || typeof node !== "object" || !node.$$typeof) return null;
+  return node.type === type ? node.props : findProps(Object.values(node.props ?? {}), type);
 }
 
 function filterMenus(node) {

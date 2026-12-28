@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { ChevronDownIcon, ListFilterIcon, XIcon } from "lucide-react";
 
 import { DetailSheet } from "@/components/kit";
@@ -20,14 +20,14 @@ const APPLIED = "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-ct
 /** «Готово» — тёмная кнопка панели, как «Подтвердить» очередей: красный остаётся главным действием страницы. */
 const DONE = "border-fg bg-fg text-surface hover:border-fg-2 hover:bg-fg-2 hover:text-surface";
 
-/** Чип, который снимает фильтр: он исчезает вместе с фильтром, и фокус ушёл бы в начало страницы (`FilterPanel` вернёт его на кнопку). */
+/** Чип, который снимает фильтр: он исчезает вместе с фильтром, и фокус ушёл бы в начало страницы (`useRemovedChipFocus` вернёт его на кнопку). */
 let removedChip: HTMLElement | null = null;
 
 /**
  * Раздел панели: название и текущее значение (выбранное не по умолчанию — темнее и жирнее). Раскрыт может быть один
  * раздел (`name` у `details`): открыл «Этап» — «Направление» свернулся, панель не разрастается. Внутри — ровный список.
  */
-function FilterSection({ menu }: Readonly<{ menu: LinkFilterMenu }>) {
+export function FilterSection({ menu }: Readonly<{ menu: LinkFilterMenu }>) {
   const chosen = chosenOf(menu);
   // Несколько выбранных (теги) — все имена, как у чипа; иначе — выбранный пункт.
   const current = chosen?.option.label ?? menu.options.find((option) => option.selected)?.label ?? menu.valueLabel ?? "";
@@ -87,6 +87,15 @@ export function AppliedFilters({ menus }: Readonly<{ menus: readonly LinkFilterM
   );
 }
 
+/** Новое чтение пришло, снятый чип исчез: фокус с него упал на страницу — ставим на кнопку «Фильтры». Чип ещё на месте — переход идёт. */
+export function useRemovedChipFocus(trigger: RefObject<HTMLButtonElement | null>, changed: unknown) {
+  useEffect(() => {
+    if (!removedChip || removedChip.isConnected) return;
+    removedChip = null;
+    if (document.activeElement === null || document.activeElement === document.body) trigger.current?.focus();
+  }, [trigger, changed]);
+}
+
 /**
  * Все фильтры списка — на отдельной панели за кнопкой «Фильтры» рядом с поиском (14.11.2026, решение владельца: все фильтры
  * в одном месте, каждый раскрывается подробным списком; панель нужно было доработать, а чипы в рамках внутри неё перегружали).
@@ -94,17 +103,11 @@ export function AppliedFilters({ menus }: Readonly<{ menus: readonly LinkFilterM
  * ссылка, отбирает сервер; панель остаётся открытой, можно выбрать следующий фильтр. Выбранные фильтры видны и на
  * странице — чипами с крестиком рядом с кнопкой (сортировка — нет: это порядок, а не отбор). Точка на кнопке и «Сбросить» —
  * ровно когда в панели что-то выбрано не по умолчанию (сортировка тоже); поиск — не выбор панели, у него своё поле.
- * `applied={false}` — чипы ставит сама страница (`AppliedFilters`): у «Воронки продаж» над столбцами одна линия, чипы — под ней.
  */
-export function FilterPanel({ menus, resetHref, applied = true }: Readonly<{ menus: readonly LinkFilterMenu[]; resetHref: string | null; applied?: boolean }>) {
+export function FilterPanel({ menus, resetHref }: Readonly<{ menus: readonly LinkFilterMenu[]; resetHref: string | null }>) {
   const trigger = useRef<HTMLButtonElement>(null);
   const marked = chosenMenus(menus).length > 0;
-  // Новое чтение пришло, снятый чип исчез: фокус с него упал на страницу — ставим на «Фильтры». Чип ещё на месте — переход идёт.
-  useEffect(() => {
-    if (!removedChip || removedChip.isConnected) return;
-    removedChip = null;
-    if (document.activeElement === null || document.activeElement === document.body) trigger.current?.focus();
-  }, [menus]);
+  useRemovedChipFocus(trigger, menus);
   return (
     <>
       <DetailSheet
@@ -128,7 +131,7 @@ export function FilterPanel({ menus, resetHref, applied = true }: Readonly<{ men
           {menus.map((menu) => <FilterSection key={menu.key} menu={menu} />)}
         </div>
       </DetailSheet>
-      {applied ? <AppliedFilters menus={menus} /> : null}
+      <AppliedFilters menus={menus} />
     </>
   );
 }

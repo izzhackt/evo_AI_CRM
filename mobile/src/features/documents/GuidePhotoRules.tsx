@@ -65,7 +65,8 @@ export function GuidePhotoRules({ country, width, id }: { country: GuideCountry 
   const { t } = useLang();
   const { fontScale } = useWindowDimensions();
   const strings = t("admission");
-  const spec = country === "CN" ? strings.guidePhotoSpecCN : country === "MY" ? strings.guidePhotoSpecMY : strings.guidePhotoSpecAny;
+  const spec = country === "CN" ? strings.guidePhotoSpecCN : country === "MY" ? strings.guidePhotoSpecMY
+    : country === "CZ" ? strings.guidePhotoSpecCZ : strings.guidePhotoSpecAny;
   const cases: readonly { variant: Variant; title: string; hint: string }[] = [
     { variant: "ok", title: strings.guidePhotoOk, hint: strings.guidePhotoOkHint },
     { variant: "glasses", title: strings.guidePhotoGlasses, hint: strings.guidePhotoGlassesHint },

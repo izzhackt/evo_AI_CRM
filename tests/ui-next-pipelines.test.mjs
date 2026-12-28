@@ -118,7 +118,7 @@ test("свойства ленивых входов — данные: стран�
   assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-sales", "next-sales-closed", "next-sales-lead"]);
   assert.deepEqual(Object.keys(reportProps).sort(), ["import", "managers", "report", "report-edit", "report-record"]);
   // Те же чтения, что у прежней страницы: доска получает данные и права, а не готовый вид; панель записи и форма плана — серверные части.
-  for (const key of ["stages", "leads", "ownerOptions", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
+  for (const key of ["stages", "leads", "ownerOptions", "query", "today", "unsorted"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
   for (const key of ["rows", "query", "boardUnavailable", "truncated", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
   for (const key of ["summary", "summaryActions", "table", "plan", "toolbar", "period", "dynamics", "tabs"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
 });
@@ -223,7 +223,7 @@ test("«Воронка продаж»: числа в заголовке и в «
   assert.equal(heading(full), "Воронка продаж 12");
   assert.match(text(mainOf(cut)), /Прочитаны первые 4000 лидов — уточните поиск или фильтры\./u, "обрыв чтения назван");
   assert.equal(heading(cut), "Воронка продаж", "в заголовке числа нет");
-  const stages = { all: 12, new: 3, no_answer: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, handed_off: 2 };
+  const stages = { new: 3, no_answer: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, closed: null };
   assert.deepEqual(filterCounts("next-sales", "stage"), stages, "у этапов — те же числа, что в шапках столбцов");
   assert.deepEqual(filterCounts("next-sales-focus", "stage"), stages, "выбран один этап — у остальных прежние числа, а не ноль");
   const due = (name) => Object.values(filterCounts(name, "due"));
@@ -432,7 +432,7 @@ test("«Отчёт продаж»: сводка как в таблице отд�
   // Поступления — все оплаты, и по отказу: деньги получены; в «Факт» отказ не входит.
   assert.deepEqual(summaryRows(next, "sales-plan-table"), ["Менеджер План Факт Остаток Сумма поступлений, KGS", "План продаж 35 6 29 252 500,00",
     "Санжар Эскизов — 4 — 207 500,00", "Айдана Макетова — 2 — 45 000,00"]);
-  assert.deepEqual(summaryRows(next, "sales-currency-table"), ["Валюта Сумма в валюте Сумма в KGS", "USD 1 800,00 157 500,00", "KGS 95 000,00 95 000,00", "RUB — —", "EUR 0,00 0,00", "Всего 252 500,00"]);
+  assert.deepEqual(summaryRows(next, "sales-currency-table"), ["Валюта Сумма в валюте Сумма в KGS", "USD 1 800,00 157 500,00", "KGS 95 000,00 95 000,00", "RUB 0,00 0,00", "EUR 0,00 0,00", "Всего 252 500,00"]);
   assert.deepEqual(summaryRows(next, "sales-rates-table"), ["Дата курса USD EUR RUB KZT CNY", "24.09.26 87,50 — — — —"]);
   const summary = text(next.slice(next.indexOf('data-testid="v3-sales-summary"'), next.indexOf('data-slot="data-table"'))).replace(/\u00a0/gu, " ");
   assert.match(summary, /Изменить план.*Курс EVO/u, "действия плана и курса — под сводкой");
@@ -616,6 +616,38 @@ test("«Воронка продаж»: «Неразобранное» перво
   assert.doesNotMatch(found, /data-testid="v3-pipeline-no-results"/u);
   assert.deepEqual(unsortedCards(found), [taken]);
   assert.doesNotMatch(nextBoards.get("next-sales-unsorted-mine"), /data-stage="unsorted"/u);
+});
+
+test("«Воронка продаж» (28.12.2026): на доске только отмеченные этапы; «Проваленные» — последняя колонка со своим чтением", () => {
+  const columns = (name) => all(mainOf(nextBoards.get(name)), /data-testid="v3-pipeline-column" data-stage="([^"]+)"/gu);
+  const heading = (name) => text(nextBoards.get(name).match(/<h1[^>]*>[\s\S]*?<\/h1>/u)[0]);
+  assert.deepEqual(columns("next-sales-ticks"), ["unsorted", "qualified", "potential"]);
+  assert.equal(heading("next-sales-ticks"), "Воронка продаж 6", "два неразобранных и по два лида двух этапов");
+  assert.deepEqual(appliedChips("next-sales-ticks"), [["Этап: отмечено 3 из 11", "/pipeline"]]);
+  // «Неразобранное» не отмечено: его лиды не всплывают в «Лид распределён», где администратор видел бы их вторыми.
+  assert.deepEqual(columns("next-sales-ticks-without-unsorted"), ["new", "qualified"]);
+  assert.ok(!nextBoards.get("next-sales-ticks-without-unsorted").includes('data-lead-link="dddddddd-3333-4333-8333-000000000003"'));
+  assert.deepEqual(columns("next-sales-ticks-none"), []);
+  assert.match(text(mainOf(nextBoards.get("next-sales-ticks-none"))), /Ни один этап не отмечен\. Показать все этапы/u);
+  assert.deepEqual(columns("next-sales-ticks-closed").slice(-2), ["partnership", "closed"]);
+  assert.deepEqual(columns("next-sales-ticks-closed").slice(0, 2), ["unsorted", "new"]);
+  // Чтение закрытых не умеет искать: колонки нет, и доска говорит об этом, а не показывает лишних.
+  assert.ok(!columns("next-sales-ticks-closed-search").includes("closed"));
+  assert.match(nextBoards.get("next-sales-ticks-closed-search"), /data-testid="v3-pipeline-closed-narrowed"/u);
+  const other = text(mainOf(nextBoards.get("next-sales-ticks-search-other")));
+  assert.match(other, /На отмеченных этапах по запросу «Айжан» лидов нет Показать все этапы/u);
+});
+
+test("«Воронка продаж»: поиск несёт с собой фильтры — ответственного, срок и отмеченные этапы, — а разделы панели названы", () => {
+  const form = nextBoards.get("next-sales-search-keeps").match(/<form[^>]*role="search"[\s\S]*?<\/form>/u)[0];
+  const hidden = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/gu)].map((match) => [match[1], match[2]]));
+  assert.deepEqual(Object.keys(hidden).sort(), ["due", "owner", "stage"]);
+  assert.deepEqual([hidden.due, hidden.stage], ["overdue", "new.qualified"]);
+  assert.match(form, /<span class="sr-only">Поиск<\/span>/u);
+  assert.match(form, /type="search"[^>]*name="q"[^>]*value="Тимур"/u);
+  const menus = boardSurfaces.find((surface) => surface.name === "next-sales-search-keeps").menus;
+  assert.deepEqual(menus.slice(1).map((menu) => menu.label), ["Ответственный", "Срок"]);
+  assert.ok(menus.find((menu) => menu.key === "owner").options.some((option) => new URL(option.href, "https://x").searchParams.get("stage") === "new.qualified"), "смена ответственного не снимает галочки");
 });
 
 test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {

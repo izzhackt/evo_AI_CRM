@@ -7,7 +7,7 @@ type Variant = "ok" | "glasses" | "ears" | "clothes";
 /**
  * Памятка «Каким должно быть фото» (присланная руководителем памятка 20.11.2026, перерисована): правильно, очки,
  * закрытые уши, светлая одежда. Размер — по стране: Китай 33×48 и 8+1 (руководство куратора), Малайзия 35×45 и только
- * цифровой файл (памятка). Рисунок — силуэт, не фото человека; подписи переводятся.
+ * цифровой файл (памятка), Чехия 35×45 и 2 печатных (путеводитель студента). Рисунок — силуэт, не фото человека; подписи переводятся.
  */
 export function DocumentGuidePhotoRules({
   country,
@@ -18,7 +18,8 @@ export function DocumentGuidePhotoRules({
   strings: Strings;
   titleId: string;
 }) {
-  const spec = country === "CN" ? strings.guidePhotoSpecCN : country === "MY" ? strings.guidePhotoSpecMY : strings.guidePhotoSpecAny;
+  const spec = country === "CN" ? strings.guidePhotoSpecCN : country === "MY" ? strings.guidePhotoSpecMY
+    : country === "CZ" ? strings.guidePhotoSpecCZ : strings.guidePhotoSpecAny;
   const cases: readonly { variant: Variant; title: string; hint: string }[] = [
     { variant: "ok", title: strings.guidePhotoOk, hint: strings.guidePhotoOkHint },
     { variant: "glasses", title: strings.guidePhotoGlasses, hint: strings.guidePhotoGlassesHint },

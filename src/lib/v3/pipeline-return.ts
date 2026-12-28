@@ -1,10 +1,10 @@
 import { staffCanAccessRoute } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
-import { PLATFORM_SALES_STAGES } from "../platform-sales-contract.ts";
+import { parseStageView } from "./pipeline-stage-ticks.ts";
 
 /**
  * Возврат из карточки лида на «Воронку продаж» в то же состояние доски:
- * поиск, фокус этапа, срок, ответственный, раскрытые «Переданы» и лид, из
+ * поиск, отмеченные этапы, срок, ответственный, раскрытые «Переданы» и лид, из
  * карточки которого возвращаются (`lead`; аудит 26.09: карточка вела назад
  * «К списку студентов»). Адрес приходит строкой `?returnTo=` и потому проверяется
  * целиком: только путь доски и только её собственные параметры, каждый не
@@ -15,11 +15,10 @@ export const PIPELINE_PATH = "/pipeline";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001F\u007F]/u;
 const CLOSED_CURSOR = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-const STAGES: ReadonlySet<string> = new Set([...PLATFORM_SALES_STAGES, "handed_off", "all"]);
 
 const VALID: Readonly<Record<string, (value: string) => boolean>> = Object.freeze({
   q: (value) => value.length <= 200 && !CONTROL.test(value),
-  stage: (value) => STAGES.has(value),
+  stage: (value) => parseStageView(value) !== null,
   due: (value) => ["all", "overdue", "today", "unscheduled"].includes(value),
   assignment: (value) => ["all", "mine", "unassigned"].includes(value),
   owner: (value) => UUID.test(value),

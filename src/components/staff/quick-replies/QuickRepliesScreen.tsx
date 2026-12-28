@@ -2,18 +2,39 @@
 
 import { useState } from "react";
 
+import { SectionTabs } from "@/components/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { quickReplySizeLabel, type QuickReplyEntry } from "@/lib/v3/quick-replies-editor";
+import {
+  QUICK_REPLY_VERSION_LABELS, quickRepliesHref, quickReplySizeLabel, quickReplyVersionNote, type QuickReplyEntry, type QuickReplyVersion,
+} from "@/lib/v3/quick-replies-editor";
 import { previewLine } from "@/lib/v3/quick-replies";
 import { QuickReplyEditor, type QuickReplyDraft } from "./QuickReplyEditor";
 
-/** Список ответов и панель редактора. В WhatsApp эти ответы находит «/» по названию. */
-export function QuickRepliesScreen({ entries, canEdit }: Readonly<{ entries: readonly QuickReplyEntry[] | null; canEdit: boolean }>) {
+const VERSIONS: readonly QuickReplyVersion[] = ["own", "common"];
+
+/**
+ * Список ответов и панель редактора. В WhatsApp эти ответы находит «/» по названию. У отдела продаж две вкладки: своя версия и
+ * общая (владелец 28.12.2026); у кого своей нет, видит только общую.
+ */
+export function QuickRepliesScreen({ entries, canEdit, version, hasOwn, started }: Readonly<{
+  entries: readonly QuickReplyEntry[] | null;
+  canEdit: boolean;
+  /** Чьи ответы на экране — их и меняют все кнопки. */
+  version: QuickReplyVersion;
+  hasOwn: boolean;
+  /** Своя версия уже отделилась от общей. */
+  started: boolean;
+}>) {
   const [draft, setDraft] = useState<QuickReplyDraft | null>(null);
   if (!entries) return <p role="alert" className="t-body text-danger">Не удалось загрузить ответы. Обновите страницу.</p>;
   return (
     <>
+      {hasOwn ? (
+        <SectionTabs label="Версия ответов" className="mb-3" value={version}
+          tabs={VERSIONS.map((key) => ({ key, label: QUICK_REPLY_VERSION_LABELS[key], href: quickRepliesHref(key) }))} />
+      ) : null}
+      <p className="mb-4 t-body-compact text-fg-2" data-testid="quick-replies-version-note">{quickReplyVersionNote(version, started)}</p>
       {canEdit ? (
         <div className="mb-4 flex flex-wrap gap-2">
           <Button type="button" onClick={() => setDraft({ kind: "text", entry: null })}>Добавить текст</Button>
@@ -41,7 +62,7 @@ export function QuickRepliesScreen({ entries, canEdit }: Readonly<{ entries: rea
           ))}
         </ul>
       )}
-      {draft ? <QuickReplyEditor key={draft.entry?.id ?? draft.kind} draft={draft} onClose={() => setDraft(null)} /> : null}
+      {draft ? <QuickReplyEditor key={draft.entry?.id ?? draft.kind} draft={draft} version={version} onClose={() => setDraft(null)} /> : null}
     </>
   );
 }

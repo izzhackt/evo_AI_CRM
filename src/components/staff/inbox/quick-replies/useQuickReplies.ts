@@ -9,6 +9,7 @@ import {
   findSlashTrigger,
   type QuickReply,
 } from "@/lib/v3/quick-replies";
+import { cachedQuickReplies, rememberQuickReplies } from "@/lib/v3/quick-replies-cache";
 import { quickReplyOptionId } from "./QuickReplyMenu";
 
 /** Откуда читать список: серверное действие своей страницы. */
@@ -19,9 +20,6 @@ type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; replies: r
 /** Список живёт в памяти вкладки минуту: правка папки видна без перезагрузки, а лишних чтений нет. */
 const TTL_MS = 60_000;
 const NONE: readonly QuickReply[] = [];
-type Cached = { at: number; replies: readonly QuickReply[] };
-/** Кэш на каждый источник отдельно: «WhatsApp» и «Переписка» читают список с разными правами. */
-const cacheBySource = new WeakMap<QuickRepliesLoader, Cached>();
 
 /**
  * Состояние «/» в поле ответа: где курсор, какие ответы подходят, какая строка выбрана и что вставить.
@@ -45,7 +43,7 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [load, setLoad] = useState<Load>(() => {
-    const cached = cacheBySource.get(loader);
+    const cached = cachedQuickReplies(loader);
     return cached && Date.now() - cached.at < TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" };
   });
   const [cursor, setCursor] = useState<{ query: string; index: number }>({ query: "", index: 0 });
@@ -67,12 +65,12 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   }
 
   useEffect(() => {
-    const cached = cacheBySource.get(loader);
+    const cached = cachedQuickReplies(loader);
     const stale = load.state === "ready" && cached !== undefined && Date.now() - cached.at >= TTL_MS;
     if (!wanted || (load.state !== "idle" && !stale)) return;
     let current = true;
     loader().then(
-      (list) => { cacheBySource.set(loader, { at: Date.now(), replies: list }); if (current) setLoad({ state: "ready", replies: list }); },
+      (list) => { rememberQuickReplies(loader, list); if (current) setLoad({ state: "ready", replies: list }); },
       () => { if (current) setLoad((previous) => (previous.state === "ready" ? previous : { state: "failed" })); },
     );
     return () => { current = false; };

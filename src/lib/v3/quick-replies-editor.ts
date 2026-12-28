@@ -14,6 +14,31 @@ export type QuickReplyEntry =
   | Readonly<{ kind: "text"; id: string; version: number; title: string; body: string }>
   | Readonly<{ kind: "pdf"; id: string; version: number; title: string; byteSize: number; sendable: boolean }>;
 
+/** Какую версию правят: свою (у каждого в отделе продаж, миграция 498) или общую. */
+export type QuickReplyVersion = "own" | "common";
+/** Своя версия: `started: false` — человек её ещё не менял и видит общую. */
+export type OwnQuickReplies = Readonly<{ started: boolean; entries: readonly QuickReplyEntry[] }>;
+
+export const QUICK_REPLY_VERSION_LABELS: Readonly<Record<QuickReplyVersion, string>> = { own: "Моя версия", common: "Общая" };
+
+/** Адрес вкладки: «Моя версия» открывается без параметра. */
+export function quickRepliesHref(version: QuickReplyVersion): string {
+  return version === "own" ? QUICK_REPLIES_ROUTE : `${QUICK_REPLIES_ROUTE}?version=common`;
+}
+
+/** Одна строка под вкладками: кого коснётся правка. */
+export function quickReplyVersionNote(version: QuickReplyVersion, started: boolean): string {
+  if (version === "common") return "Общую видят кураторы и те в продажах, кто ещё не менял свою версию.";
+  return started ? "Меняется только у вас." : "Пока как общая. После первой правки меняется только у вас, а правки общей сюда не попадают.";
+}
+
+/** Ответ `quick_replies_own_v1`; `null` — своей версии нет (администратор) или ответ непонятен. */
+export function parseOwnQuickReplies(value: unknown): OwnQuickReplies | null {
+  if (typeof value !== "object" || value === null || !Array.isArray((value as { items?: unknown }).items)) return null;
+  const { started, items } = value as { started?: unknown; items: unknown };
+  return { started: started === true, entries: parseQuickReplyEntries(items) };
+}
+
 /** Терпимое чтение: лишние ключи и непонятные строки пропускаются. */
 export function parseQuickReplyEntries(value: unknown): QuickReplyEntry[] {
   if (!Array.isArray(value)) return [];

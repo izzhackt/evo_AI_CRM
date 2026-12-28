@@ -8683,6 +8683,32 @@ SQL
       exit 1
     fi
   fi
+  # «У каждого в отделе продаж своя версия быстрых ответов» (владелец 28.12.2026). Matched by name, not number. A second apply
+  # refuses (quick_replies_personal_already_applied), then the suite: two salespeople with different versions closed to each
+  # other, the curator and the admin on the common set, the PDF of an own version sent.
+  if [[ "$(basename "$migration")" == *_platform_quick_replies_personal.sql ]]; then
+    quick_replies_personal_again_log="$(mktemp -t evo-quick-replies-personal-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$quick_replies_personal_again_log" 2>&1; then
+      echo "the personal quick replies migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "quick_replies_personal_already_applied" "$quick_replies_personal_again_log"; then
+      echo "a second apply of the personal quick replies migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$quick_replies_personal_again_log" >&2
+      exit 1
+    fi
+    rm -f "$quick_replies_personal_again_log"
+    quick_replies_personal_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_quick_replies_personal.sql </dev/null)"
+    printf '%s\n' "$quick_replies_personal_log"
+    if ! grep -q 'A498_QUICK_REPLIES_PERSONAL_SUITE_PASSED' <<<"$quick_replies_personal_log"; then
+      echo "platform_quick_replies_personal.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Успешно завершённые» в воронке поступления (migration 463, владелец 26.12.2026). Matched by name. A second apply
   # refuses (a463_already_applied), then the suite: only «Поступил», not hidden, within the reader's access, newest first.
   if [[ "$(basename "$migration")" == *_platform_admissions_completed_cases.sql ]]; then

@@ -9,21 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { QUICK_REPLY_BODY_LIMIT } from "@/lib/v3/quick-replies";
-import { QUICK_REPLY_TITLE_LIMIT, quickReplyPdfProblem, quickReplyTitleFromFileName, type QuickReplyEntry } from "@/lib/v3/quick-replies-editor";
+import {
+  QUICK_REPLY_TITLE_LIMIT, QUICK_REPLY_VERSION_LABELS, quickReplyPdfProblem, quickReplyTitleFromFileName, type QuickReplyEntry, type QuickReplyVersion,
+} from "@/lib/v3/quick-replies-editor";
 import { useQuickReplySave } from "./useQuickReplySave";
 
 export type QuickReplyDraft =
   | Readonly<{ kind: "text"; entry: Extract<QuickReplyEntry, { kind: "text" }> | null }>
   | Readonly<{ kind: "pdf"; entry: Extract<QuickReplyEntry, { kind: "pdf" }> | null }>;
 
-/** Один ответ: название и текст либо PDF. «Убрать» уносит в архив «Базы знаний» и спрашивает второй раз. */
-export function QuickReplyEditor({ draft, onClose }: Readonly<{ draft: QuickReplyDraft; onClose: () => void }>) {
+/** Один ответ выбранной версии (она названа в заголовке): название и текст либо PDF. «Убрать» уносит в архив и спрашивает второй раз. */
+export function QuickReplyEditor({ draft, version, onClose }: Readonly<{ draft: QuickReplyDraft; version: QuickReplyVersion; onClose: () => void }>) {
   const { kind, entry } = draft;
   const [title, setTitle] = useState(entry?.title ?? "");
   const [body, setBody] = useState(draft.kind === "text" ? draft.entry?.body ?? "" : "");
   const [file, setFile] = useState<File | null>(null);
   const [removing, setRemoving] = useState(false);
-  const { busy, error, save, archive, changed } = useQuickReplySave(onClose);
+  const { busy, error, save, archive, changed } = useQuickReplySave(version, onClose);
   // Esc, щелчок мимо и крестик над несохранённой правкой спрашивают; пока идёт сохранение, панель не закрывается.
   const guard = useSheetGuard();
   const problem = file ? quickReplyPdfProblem(file) : null;
@@ -34,7 +36,7 @@ export function QuickReplyEditor({ draft, onClose }: Readonly<{ draft: QuickRepl
     <Sheet open onOpenChange={(open) => { if (!open && guard.allowClose(busy)) onClose(); }}>
       <SheetContent aria-describedby={undefined} onEscapeKeyDown={sheetEscape}>
         {/* tabIndex: сюда `sheetEscape` уводит курсор из поля первой Esc. */}
-        <SheetHeader><SheetTitle tabIndex={-1}>{heading}</SheetTitle></SheetHeader>
+        <SheetHeader><SheetTitle tabIndex={-1}>{heading} · {QUICK_REPLY_VERSION_LABELS[version].toLowerCase()}</SheetTitle></SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4"><GuardedBody guard={guard}><form id="quick-reply-form" className="flex flex-col gap-4"
           onSubmit={(event) => { event.preventDefault(); if (complete && !problem) void save({ kind, entry, title: title.trim(), body, file }); }}>
           {kind === "pdf" ? (

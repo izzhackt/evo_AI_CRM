@@ -1,4 +1,4 @@
-// Мелкие правки видов продаж (09.12.2026): «Сегодня» → «Ждут вас», воронка (карточка и строка этапа, «Этап» в «Фильтрах»), «WhatsApp»
+// Мелкие правки видов продаж (09.12.2026): «Сегодня» → «Ждут вас», воронка (карточка и строка этапа), «WhatsApp»
 // (строка списка, шапка, поле ответа). Настоящие компоненты рисуются на синтетических данных; проверяется то, что видит человек.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/sales-view-details.test.mjs
@@ -22,7 +22,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TodayRow } from "@/components/staff/today/TodayRow";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
-import { decisionStages, leadCreatedWord, stageFilterMenu } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { decisionStages, leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { salesPipelineSteps } from "@/lib/sales-pipeline-steps";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
 import { SectionTabs } from "@/components/kit/SectionTabs";
@@ -41,7 +41,6 @@ const card = (patch) => render(LeadCardNext, { lead: lead(patch), terminal: fals
 const row = (patch) => render(PipelineStageList, { leads: [lead(patch)], selectedId: null, showOwner: true, today: "2026-12-09", hrefFor: () => "/profile?id=l1", openLead: () => () => {} });
 const steps = salesPipelineSteps().map((step) => ({ key: step.key, title: step.label }));
 const tabs = [{ key: "all", label: "Все", count: 9, href: "/list" }, { key: "last", label: "Последняя", count: 5, href: "/list?tab=last" }];
-const stageMenu = (focus, truncated) => stageFilterMenu(steps, ["new", "new", "no_answer", "handed_off"].map((stageKey) => lead({ stageKey })), focus, truncated, (stage) => (stage === "all" ? "/pipeline" : "/pipeline?stage=" + stage));
 const conversation = { id: "c1", person: "WhatsApp", phone: "+996 ••• 12 46 64", queue: "sales", status: "open", updatedAt: "08.12 12:40", listTime: "08.12", lastMessage: null,
   waitingSince: "08.10 12:40", waitingSinceIso: new Date(Date.now() - 63 * 86_400_000 - 5_000).toISOString(), awaitingReplyFor: "63 дн", href: "/inbox?conversation=c1" };
 const composer = { fieldId: "f", value: "Здравствуйте", onChange: () => {}, onSend: () => {}, blocked: false, textareaRef: { current: null } };
@@ -54,7 +53,6 @@ process.stdout.write(JSON.stringify({
   decision: decisionStages(steps).map((stage) => stage.key),
   rowBare: row({}), rowAction: row({ nextAction: "Позвонить" }),
   tabsPinned: render(SectionTabs, { label: "Разделы", tabs, value: "all", pinnedKey: "last" }),
-  stageMenu: stageMenu("no_answer", false), stageMenuCut: stageMenu("all", true),
   chatHealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: true }),
   chatDefault: render(InboxNextRow, { conversation, active: false }),
   chatUnhealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: false }),
@@ -134,16 +132,6 @@ test("воронка: форма решения предлагает шаги am
   const { decision } = await load();
   assert.deepEqual(decision, ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"],
     "«Переданы» — не выбор: этап ставит передача");
-});
-
-test("воронка: этап выбирают в «Фильтрах», как «Активные статусы» в amoCRM (25.12.2026): у каждого этапа число и адрес, «Переданы» последними", async () => {
-  const { stageMenu, stageMenuCut } = await load();
-  assert.equal(stageMenu.options[0].key, "all", "первый пункт — значение по умолчанию: без него нет чипа");
-  assert.deepEqual(stageMenu.options.map((option) => option.key), ["all", "new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership", "handed_off"], "шаги amoCRM по порядку; пустого «Связались» нет");
-  assert.deepEqual(stageMenu.options.filter((option) => option.count > 0).map((option) => [option.key, option.count]), [["all", 3], ["new", 2], ["no_answer", 1], ["handed_off", 1]]);
-  assert.deepEqual(stageMenu.options.filter((option) => option.selected).map((option) => [option.key, option.href]), [["no_answer", "/pipeline?stage=no_answer"]]);
-  assert.equal(stageMenu.options.at(0).href, "/pipeline");
-  assert.ok(stageMenuCut.options.every((option) => option.count === null), "чтение обрезано: частичное число не выдаётся за общее");
 });
 
 test("ряд вкладок-ссылок листается вбок, а вкладка `pinnedKey` прилипает к правому краю ряда (от 42rem ширины области)", async () => {

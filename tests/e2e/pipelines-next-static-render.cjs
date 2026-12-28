@@ -180,10 +180,11 @@ async function main() {
         await page.locator('[data-testid="list-filters-panel"]').waitFor();
         await page.locator('[data-testid="list-filter-due"] summary').click();
         const panel = await page.evaluate(() => ({
+          ticks: document.querySelectorAll('[data-testid="v3-pipeline-stage-ticks"] [role="checkbox"]').length,
           sections: [...document.querySelectorAll('[data-testid="list-filters-panel"] details > summary > span:first-child')].map((span) => span.textContent.trim()),
           due: [...document.querySelectorAll('[data-testid="list-filter-due"] li a')].map((link) => [...link.querySelectorAll("span")].map((span) => span.textContent.trim()).filter(Boolean).join(" ")),
         }));
-        report(`${name}: «Фильтры» panel — «Этап», «Ответственный» and «Срок» with the same counts`, panel.sections.join("|") === "Этап|Ответственный|Срок" && panel.due.join("|") === "Все|Просрочено 3|Сегодня 3|Без действия 2", panel);
+        report(`${name}: «Фильтры» panel — stage ticks, «Ответственный» and «Срок» with the same counts`, panel.ticks === 12 && panel.sections.join("|") === "Ответственный|Срок" && panel.due.join("|") === "Все|Просрочено 3|Сегодня 3|Без действия 2", panel);
         await shot(page, "pipeline-filters-d1440");
         await page.locator('[data-testid="list-filter-due"] a', { hasText: /^Просрочено/u }).click();
         await page.waitForURL(/due=overdue/u);

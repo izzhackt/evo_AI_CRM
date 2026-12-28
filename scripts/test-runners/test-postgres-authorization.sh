@@ -9130,8 +9130,60 @@ SQL
       exit 1
     fi
   fi
+  # «Сегодня» → «Ждут»: все чаты без ответа (28.12.2026). Matched by name, not number. A second apply refuses
+  # (a486_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_today_waiting_chats.sql ]]; then
+    t486_again_log="$(mktemp -t evo-t486-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t486_again_log" 2>&1; then
+      echo "migration 486 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a486_already_applied" "$t486_again_log"; then
+      echo "a second apply of migration 486 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t486_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t486_again_log"
+    waiting_chats_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_today_waiting_chats.sql </dev/null)"
+    printf '%s\n' "$waiting_chats_log"
+    if ! grep -q 'A486_TODAY_WAITING_CHATS_SUITE_PASSED' <<<"$waiting_chats_log"; then
+      echo "platform_today_waiting_chats.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Взять себе» из «Неразобранного» leaves a receipt (28.12.2026). Matched by name, not number. A second apply refuses
+  # (unsorted_take_receipt_already_applied), then the suite, insisting on its marker: after a take the sales board and
+  # «Заявки» still read, and the migration repairs a lead taken by the command of 470.
+  if [[ "$(basename "$migration")" == *_platform_sales_unsorted_take_receipt.sql ]]; then
+    unsorted_take_again_log="$(mktemp -t evo-unsorted-take-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$unsorted_take_again_log" 2>&1; then
+      echo "the unsorted take receipt migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "unsorted_take_receipt_already_applied" "$unsorted_take_again_log"; then
+      echo "a second apply of the unsorted take receipt migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$unsorted_take_again_log" >&2
+      exit 1
+    fi
+    rm -f "$unsorted_take_again_log"
+    unsorted_take_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -v "migration_file=/workspace/$migration" \
+      -f /workspace/supabase/tests/platform_sales_unsorted_take_receipt.sql </dev/null)"
+    printf '%s\n' "$unsorted_take_log"
+    if ! grep -q 'UNSORTED_TAKE_RECEIPT_SUITE_PASSED' <<<"$unsorted_take_log"; then
+      echo "platform_sales_unsorted_take_receipt.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Смотреть как» (владелец 28.12). Matched by name, not number. Right after the migration: a second apply refuses
-  # (a486_already_applied), then the suite, insisting on its marker: the hook swaps identity only for an admin with a
+  # (a488_already_applied), then the suite, insisting on its marker: the hook swaps identity only for an admin with a
   # live view, everything in that request is read-only, and every other caller's header changes nothing.
   if [[ "$(basename "$migration")" == *_platform_view_as.sql ]]; then
     view_as_again_log="$(mktemp -t evo-view-as-again.XXXXXX)"
@@ -9141,7 +9193,7 @@ SQL
       echo "the view-as migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a486_already_applied" "$view_as_again_log"; then
+    if ! grep -Fq "a488_already_applied" "$view_as_again_log"; then
       echo "a second apply of the view-as migration failed for the wrong reason" >&2
       sed -n '1,60p' "$view_as_again_log" >&2
       exit 1
@@ -9151,7 +9203,7 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_view_as.sql </dev/null)"
     printf '%s\n' "$view_as_log"
-    if ! grep -q 'A486_VIEW_AS_SUITE_PASSED' <<<"$view_as_log"; then
+    if ! grep -q 'A488_VIEW_AS_SUITE_PASSED' <<<"$view_as_log"; then
       echo "platform_view_as.sql did not reach its PASSED marker" >&2
       exit 1
     fi

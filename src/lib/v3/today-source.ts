@@ -10,12 +10,14 @@ import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueuePage, StudentCaseQueueRequest } from "../platform-student-case-queue-contract.ts";
 import { shiftDay } from "../../components/staff/calendar/types.ts";
 import { CASE_QUEUE_PAGE_SIZE, taskQueueAccess } from "./staff-task-source.ts";
+import type { WaitingChats } from "./today-inbox.ts";
 import { TODAY_HORIZON_DAYS, type TodayLink, type TodayRoleSections, type TodaySource, type TodaySourceRead } from "./today-queue.ts";
-import { buildTodayTeam, todayCaseCurators, todayReadOf, todayStages, todayTeammates, type TodayDepartment, type TodayRows, type TodayRowsContext, type TodayTeammate } from "./today-team.ts";
+import { buildTodayTeam, todayCaseCurators, todayReadOf, todayRequestLeads, todayStages, todayTeammates, type TodayDepartment, type TodayRows, type TodayRowsContext, type TodayTeammate } from "./today-team.ts";
 
 /**
  * Чтения «Сегодня» — только существующие: те же функции и параметры, что у
- * «Задач», «Студентов» (241/242), доски продаж и «Сообщений». Каждый
+ * «Задач», «Студентов» (241/242), доски продаж и «Сообщений», плюс все чаты
+ * без ответа одним чтением (486). Каждый
  * источник читается независимо: ошибка одного не прячет остальные. Права —
  * подсказка интерфейса; строки отбирает сервер.
  */
@@ -39,6 +41,8 @@ export type TodayReaders = Readonly<{
   readLeads: (actor: ActivePlatformActor, assignment: "mine" | "unassigned" | "all") => Promise<Readonly<{ leads: readonly PipelineLead[]; truncated: boolean }>>;
   /** Отказ сервера — `TodaySourceDenied`. */
   readChats: (actor: ActivePlatformActor) => Promise<Readonly<{ rows: readonly CaseChatThreadRow[]; truncated: boolean }>>;
+  /** Все чаты WhatsApp и Instagram без ответа (486). Отказ сервера — `TodaySourceDenied`. */
+  readWaitingChats: (actor: ActivePlatformActor) => Promise<WaitingChats>;
   /** Сотрудники отделов, которые видит смотрящий. */
   readTeammates: (actor: ActivePlatformActor, team: TodayRoleSections) => Promise<readonly TodayTeammate[]>;
 }>;
@@ -59,13 +63,14 @@ const TEAM_ALL = {
 } as const satisfies Partial<Record<TodaySource, TodayLink>>;
 
 async function productionReaders(): Promise<TodayReaders> {
-  const [staff, workspace, queue, pipeline, chat, portal] = await Promise.all([
+  const [staff, workspace, queue, pipeline, chat, portal, inbox] = await Promise.all([
     import("../server/platform-staff-task-repository.ts"),
     import("../platform-admissions-workspace.ts"),
     import("../platform-student-case-queue.ts"),
     import("./pipeline-source.ts"),
     import("./case-chat-source.ts"),
     import("../server/student-portal-curator-options.ts"),
+    import("./today-inbox-source.ts"),
   ]);
   return {
     listStaffTaskPages: (actor, options) => staff.listStaffTaskPages(actor, options),
@@ -88,6 +93,11 @@ async function productionReaders(): Promise<TodayReaders> {
         if (error instanceof chat.CaseChatReadError && error.status === "forbidden") throw new TodaySourceDenied();
         throw error;
       }
+    },
+    readWaitingChats: async (actor) => {
+      const chats = await inbox.readWaitingChats(actor);
+      if (chats === "denied") throw new TodaySourceDenied();
+      return chats;
     },
     readTeammates: async (actor, team) => {
       const [everyone, sellers, curators] = await Promise.all([
@@ -139,7 +149,8 @@ function worksSales(actor: ActivePlatformActor): boolean {
  * Какие источники относятся к смотрящему — по тем же правилам, что меню и
  * страницы: задачи — как у «Задач» (`taskQueueAccess`), студенты — как у
  * очереди «Студентов» (поступление и полное чтение дел), лиды и заявки —
- * тем, кто ведёт продажи, переписки — «Сообщения» (поступление).
+ * тем, кто ведёт продажи, переписки — «Сообщения» (поступление), чаты без
+ * ответа — тем, кто ведёт продажи или студентов и открывает «Сообщения».
  */
 export function todayAccess(actor: ActivePlatformActor): TodayAccess {
   const tasks = taskQueueAccess(actor);
@@ -153,6 +164,8 @@ export function todayAccess(actor: ActivePlatformActor): TodayAccess {
   if (students) sources.push("students", "handoffs");
   if (sales) sources.push("leads", "requests");
   if (admissions) sources.push("chats");
+  // Чаты без ответа — тем, кто ведёт продажи или студентов и открывает «Сообщения»; при просмотре роли они не читаются.
+  if ((sales || students) && staffCanAccessRoute(actor, "/inbox")) sources.push("inbox");
   return Object.freeze({
     sources: Object.freeze(sources),
     coverage,
@@ -242,7 +255,8 @@ export type TodayRead = Readonly<{
  * (`staff_case_task_queue`, до 10 страниц по 100 со сроком до сегодня + 14
  * дней). Студенты — одна страница вида «Мои» и одна «Требуют действия»
  * (241/242). Лиды и заявки — чтение доски продаж с `assignment=mine` и
- * `unassigned`; переписки — очередь «Нужен ответ» «Сообщений».
+ * `unassigned`; переписки — очередь «Нужен ответ» «Сообщений»; чаты без ответа
+ * — все сразу (486), они делятся по людям вместе с остальным.
  *
  * У того, кто видит отдел по людям (`access.team`), те же чтения шире: рабочие задачи и студенты — «все», лиды — одно чтение
  * доски вместо двух; и список самих сотрудников — чтобы у каждого была вкладка. Разбор по людям — `today-team.ts`, один для своего
@@ -328,15 +342,24 @@ export async function readTodayQueue(
         const threads = await readers.readChats(actor);
         return { source, state: threads.truncated ? "partial" : "complete", threads: threads.rows };
       }
+      case "inbox": {
+        // Чтение идёт под настоящей сессией: при просмотре роли оно отдало бы чаты администратора, а не роли.
+        if (access.preview) return { source, state: "preview" };
+        const waiting = await readers.readWaitingChats(actor);
+        return { source, state: waiting.truncated ? "partial" : "complete", chats: waiting.rows };
+      }
     }
   });
 
   const pending = access.sources.map((source) => ({ source, rows: readRows(source) }));
   const students = pending.find((entry) => entry.source === "students")?.rows;
-  const context = async (source: TodaySource): Promise<TodayRowsContext> => ({
+  const requests = pending.find((entry) => entry.source === "requests")?.rows;
+  const context = async (source: TodaySource | "team"): Promise<TodayRowsContext> => ({
     now: options.now, assign: access.assign, team,
-    // Чья переписка, видно только по студентам: ждут их одни переписки, остальные источники готовы сразу.
-    curators: todayCaseCurators(source === "chats" ? await students : null),
+    // Чья переписка, видно только по студентам, а чаты без заявки-дубля — только по заявкам: ждут их лишь эти источники,
+    // остальные готовы сразу.
+    curators: todayCaseCurators(source === "chats" || source === "team" ? await students : null),
+    requestLeads: todayRequestLeads(source === "inbox" || source === "team" ? await requests : null),
   });
   const reads = await Promise.all(pending.map(async ({ source, rows }) => {
     const result = todayReadOf(await rows, { kind: "own", membershipId: actor.membershipId }, await context(source));
@@ -347,7 +370,7 @@ export async function readTodayQueue(
   return Object.freeze({
     access,
     reads: Object.freeze(reads),
-    team: teammates ? buildTodayTeam(rows, actor.membershipId, await context("chats"), await teammates) : [],
+    team: teammates ? buildTodayTeam(rows, actor.membershipId, await context("team"), await teammates) : [],
     stages: todayStages(rows),
   });
 }

@@ -1,4 +1,4 @@
--- 486 «Смотреть как» (решение владельца 28.12; docs/design/v3/product.md «28.12»). Администратор (CEO, CTO) открывает CRM
+-- 488 «Смотреть как» (решение владельца 28.12; docs/design/v3/product.md «28.12»). Администратор (CEO, CTO) открывает CRM
 -- глазами выбранного сотрудника и видит всё, что видит тот, только без возможности что-то изменить. Это не вход под чужим
 -- именем: пароль не нужен, дата входа сотрудника не меняется.
 --
@@ -13,24 +13,24 @@
 -- Откат: ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';
 BEGIN;
 
-DO $a486_anchor$
+DO $a488_anchor$
 BEGIN
   IF to_regprocedure('platform_private.custom_access_token_hook(jsonb)') IS NULL
     OR to_regprocedure('platform_private.staff_membership_identity(uuid,uuid)') IS NULL
     OR to_regclass('platform.audit_events') IS NULL
   THEN
-    RAISE EXCEPTION 'a486_anchor_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a488_anchor_drift' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.view_as_grants') IS NOT NULL OR to_regprocedure('public.evo_pre_request()') IS NOT NULL THEN
-    RAISE EXCEPTION 'a486_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a488_already_applied' USING ERRCODE = '55000';
   END IF;
   -- Чужой уже настроенный перехватчик запросов не перезаписываем молча.
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s JOIN pg_catalog.pg_roles r ON r.oid = s.setrole,
       LATERAL unnest(s.setconfig) AS option WHERE r.rolname = 'authenticator' AND option LIKE 'pgrst.db_pre_request=%') THEN
-    RAISE EXCEPTION 'a486_pre_request_taken' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a488_pre_request_taken' USING ERRCODE = '55000';
   END IF;
 END
-$a486_anchor$;
+$a488_anchor$;
 
 -- Начатые просмотры: они и дают право подменить личность, пока не истекли. По строке на пару, чтобы просмотр в другом
 -- браузере не обрывал этот.
@@ -169,7 +169,7 @@ GRANT EXECUTE ON FUNCTION platform.start_view_as_v1(UUID), platform.view_as_stat
 
 -- Три чтения по пути что-то записывают (напоминания о сроках, строки настроек при первом открытии). В транзакции только для
 -- чтения сама запись падает, даже пустая, поэтому там её пропускаем и отдаём то, что есть.
-DO $a486_reads$
+DO $a488_reads$
 DECLARE
   -- функция, место (встречается ровно один раз), чем его заменить
   v_edits CONSTANT TEXT[][] := ARRAY[
@@ -201,7 +201,7 @@ BEGIN
       v_def := pg_catalog.pg_get_functiondef(v_edits[i][1]::REGPROCEDURE);
     END IF;
     IF (length(v_def) - length(replace(v_def, v_edits[i][2], ''))) / length(v_edits[i][2]) <> 1 THEN
-      RAISE EXCEPTION 'a486_anchor_drift' USING ERRCODE = '55000', DETAIL = v_edits[i][1];
+      RAISE EXCEPTION 'a488_anchor_drift' USING ERRCODE = '55000', DETAIL = v_edits[i][1];
     END IF;
     v_def := replace(v_def, v_edits[i][2], v_edits[i][3]);
     IF i = array_length(v_edits, 1) OR v_edits[i][1] <> v_edits[i + 1][1] THEN
@@ -209,7 +209,7 @@ BEGIN
     END IF;
   END LOOP;
 END
-$a486_reads$;
+$a488_reads$;
 
 -- Эти строки настроек заводит первое открытие страницы, а под просмотром записать нельзя: заводим их сразу.
 INSERT INTO platform_private.ai_settings (organization_id) SELECT id FROM platform.organizations

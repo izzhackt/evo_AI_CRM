@@ -1085,16 +1085,18 @@ test("число точное и у длинной группы: руковод�
   assert.equal(nobody.unassigned, "/pipeline?assignment=unassigned", "остальные ничьи заявки — на доске");
 });
 
-test("чей список открыт: всё, отдел, человек или своё; чего на странице нет, открывает всё; ссылка на список его и открывает", async () => {
+test("чей список открыт: отдел, человек или своё, сначала — первый отдел; чего на странице нет, открывает свой отдел; ссылка на список его и открывает", async () => {
   const { board } = await pageOf(ADMIN);
   const [sales, admissions] = board.departments;
-  const all = { who: "all", department: null, lists: [...listsOf(board), board.own] };
+  const whole = (department) => ({ who: department.section, department, lists: department.lists });
   const [marat] = listsAbout(board, MARAT);
   for (const [asked, expected] of [
-    [null, all],
-    ["all", all],
-    [`sales-${uuid("aaaaaaaa", 99)}`, all], // у этого человека на сегодня ничего нет
-    ["sales", { who: "sales", department: sales, lists: sales.lists }],
+    [null, whole(sales)],
+    ["all", whole(sales)], // старая ссылка: вкладки «Все» больше нет
+    [`sales-${uuid("aaaaaaaa", 99)}`, whole(sales)], // у этого человека на сегодня ничего нет
+    [`admissions-${uuid("aaaaaaaa", 99)}`, whole(admissions)], // и открыт остаётся его отдел, а не первый
+    ["sales", whole(sales)],
+    ["admissions", whole(admissions)],
     [marat.key, { who: marat.key, department: sales, lists: [marat] }],
     ["admissions-none", { who: "admissions-none", department: admissions, lists: [admissions.lists.at(-1)] }],
     ["own", { who: "own", department: null, lists: [board.own] }],
@@ -1109,13 +1111,15 @@ test("чей список открыт: всё, отдел, человек ил�
   // Своих строк у администратора нет — нет и «Моего списка».
   const idle = (await pageOf(ADMIN, { office: { ...NOTHING, leads: [client(1, MARAT)] } })).board;
   assert.equal(todaySelection(idle, "own").who, "all");
+  const both = (await pageOf(ADMIN, { office: { ...NOTHING, leads: [client(1, MARAT)], students: [student(1, NURAI)] } })).board;
+  assert.equal(todaySelection(both, "own").who, "sales");
 
-  // Ссылку можно переслать: она открывает тот же список и ту же группу. «Всё» адрес не называет.
+  // Ссылку можно переслать: она открывает тот же список и ту же группу. Весь единственный отдел адрес не называет.
   assert.deepEqual([todayHref(null, null), todayHref("all", null)], ["/main", "/main"]);
   assert.deepEqual(todayAddress(""), { who: null, group: null });
-  for (const [who, group] of [["all", "calls"], ["sales", "overdue"], [marat.key, null], ["admissions-none", "waiting"], ["own", "no_step"]]) {
+  for (const [page, who, group] of [[head, "all", "calls"], [board, "sales", "overdue"], [board, marat.key, null], [board, "admissions-none", "waiting"], [board, "own", "no_step"]]) {
     const address = todayAddress(new URL(todayHref(who, group), "https://crm.example.invalid").hash);
-    assert.deepEqual([todaySelection(board, address.who).who, address.group], [who, group]);
+    assert.deepEqual([todaySelection(page, address.who).who, address.group], [who, group]);
   }
 });
 
@@ -1144,19 +1148,21 @@ test("вкладки: сотруднику не нужны, руководите
 
   const { board } = await pageOf(ADMIN);
   const [sales] = board.departments;
-  const departments = ["all", "sales", "admissions", "work", "own"];
-  // Закрыты все отделы — один ряд; открыт отдел или человек в нём — второй ряд с его людьми.
-  for (const who of [null, "own"]) assert.deepEqual(rowsOf(board, who).map((row) => [row.value, keysOf(row)]), [[who ?? "all", departments]]);
-  for (const who of ["sales", sales.lists[1].key]) {
+  const departments = ["sales", "admissions", "work", "own"];
+  // Открыт свой список — один ряд; открыт отдел (сначала — первый) или человек в нём — второй ряд с его людьми.
+  assert.deepEqual(rowsOf(board, "own").map((row) => [row.value, keysOf(row)]), [["own", departments]]);
+  for (const who of [null, "sales", sales.lists[1].key]) {
     const [first, second, ...rest] = rowsOf(board, who, "calls");
-    assert.deepEqual([rest, first.value, keysOf(first), second.value, keysOf(second)], [[], "sales", departments, who, ["sales", ...sales.lists.map((list) => list.key)]]);
+    assert.deepEqual([rest, first.value, keysOf(first), second.value, keysOf(second)], [[], "sales", departments, who ?? "sales", ["sales", ...sales.lists.map((list) => list.key)]]);
     assert.ok(countsOf(first).every((count) => count === null), "у отделов чисел нет");
     assert.deepEqual(countsOf(second), [total(sales.lists, "calls"), ...sales.lists.map((list) => total([list], "calls"))]);
   }
+  // Общей вкладки нет, но без неё ни один список не потерян: каждый открывает какая-то из этих.
+  assert.deepEqual(departments.flatMap((key) => todaySelection(board, key).lists), [...listsOf(board), board.own]);
 
   // Один человек в отделе — второй ряд повторил бы первый; своих строк нет — нет и «Моего списка».
   const small = (await pageOf(ADMIN, { office: { ...NOTHING, students: [student(1, NURAI)], leads: [client(1, MARAT), client(2, ALIA)] } })).board;
-  assert.deepEqual(rowsOf(small, "admissions").map((row) => [row.value, keysOf(row)]), [["admissions", ["all", "sales", "admissions"]]]);
+  assert.deepEqual(rowsOf(small, "admissions").map((row) => [row.value, keysOf(row)]), [["admissions", ["sales", "admissions"]]]);
   assert.equal(rowsOf(small, "sales").length, 2);
 });
 

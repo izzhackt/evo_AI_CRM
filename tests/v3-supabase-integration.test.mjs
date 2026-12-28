@@ -45,6 +45,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
     "chat-focus.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "chinese-lesson-source.ts", // «Китайский»: урок и записи в CRM (417, 09.12.2026)
+    "closed-leads-column.ts", // колонка «Проваленные» воронки (28.12.2026): запрос страницы к своему маршруту и склейка, без Supabase
     "command-palette-actions.ts", // #1085 (27.09.2026)
     "command-palette.ts", // #1085 (27.09.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026)
@@ -98,8 +99,10 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "period.ts",
     "person-contact-source.ts", // «Изменить»: имя и контакты лида и студента (457, 23.12.2026): RPC от имени сотрудника
     "personal-calendar-contract.ts", // #963 (21.09.2026)
+    "pipeline-query.ts", // адрес «Воронки продаж» с фильтрами (28.12.2026), чистые правила без Supabase
     "pipeline-return.ts", // #1064 (26.09.2026)
     "pipeline-source.ts",
+    "pipeline-stage-ticks.ts", // этапы воронки галочками: разбор и запись `?stage=` (28.12.2026), чистые правила без Supabase
     "portal-source.ts",
     "portal-usage-source.ts", // заходы на портал для «Главного» «Отчётов» (410): platform.portal_usage_report_v1, session
     "possible-duplicates.ts", // предупреждение о дубле студента (07.11.2026)
@@ -107,6 +110,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-route-load.ts",
     "profile-source.ts",
+    "quick-replies-cache.ts",
     "quick-replies-editor-actions.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase

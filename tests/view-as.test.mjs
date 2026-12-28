@@ -68,7 +68,9 @@ test("downloads open as the admin themselves; screen data stays the viewed perso
     "/api/v3/team-chat-attachments/x", "/api/v3/company-file-versions/x/download", "/api/v3/telephony/recordings/x"]) {
     assert.equal(viewAsOpensAsSelf(path), true, path);
   }
-  for (const path of ["/api/v3/inbox/pulse", "/api/v3/inbox/conversations/x/messages", "/api/v3/notifications/state", "/api/v3/inbox/presence"]) {
+  for (const path of ["/api/v3/inbox/pulse", "/api/v3/inbox/conversations/x/messages", "/api/v3/notifications/state", "/api/v3/inbox/presence",
+    // Файл своей версии «Быстрых ответов» открыт только её хозяину: администратор видит его, пока смотрит его глазами.
+    "/api/v3/quick-replies/files/x"]) {
     assert.equal(viewAsOpensAsSelf(path), false, path);
   }
 });

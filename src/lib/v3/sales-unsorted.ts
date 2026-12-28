@@ -49,14 +49,14 @@ export function parseSalesUnsorted(data: unknown): SalesUnsorted | null {
 }
 
 /**
- * Колонка стоит на всей доске: выбранный этап, срок, ответственный или «Мои» её убирают — у этих лидов нет ни того, ни
- * другого. Поиск сужает и её (по имени и тексту).
+ * Срок, ответственный или «Мои» колонку убирают: у этих лидов нет ни того, ни другого. Поиск сужает и её (по имени и тексту). Отмечена ли
+ * она среди этапов, решает доска (`pipeline-stage-ticks.ts`).
  */
 export function unsortedForBoard(
   unsorted: SalesUnsorted | null,
-  view: Readonly<{ stage: string; due: string; assignment: string; owner: string | null; query: string | null }>,
+  view: Readonly<{ due: string; assignment: string; owner: string | null; query: string | null }>,
 ): SalesUnsorted | null {
-  if (!unsorted || view.stage !== "all" || view.due !== "all" || view.owner !== null || view.assignment === "mine") return null;
+  if (!unsorted || view.due !== "all" || view.owner !== null || view.assignment === "mine") return null;
   const needle = view.query?.trim().toLocaleLowerCase("ru") ?? "";
   if (!needle) return unsorted;
   const rows = unsorted.rows.filter((row) => `${row.name}\n${row.lastText ?? ""}`.toLocaleLowerCase("ru").includes(needle));

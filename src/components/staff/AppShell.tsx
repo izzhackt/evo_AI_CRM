@@ -45,6 +45,7 @@ import {
   trapFocusIndex,
   type ShellTabs,
 } from "@/lib/v3/shell-tabs";
+import { forgetQuickReplies } from "@/lib/v3/quick-replies-cache";
 import { roleTitle } from "@/lib/v3/wording";
 import { onCreateTaskClick, PaletteButton, PaletteIconButton, ShellCommands } from "@/components/staff/palette/ShellCommands";
 
@@ -537,6 +538,8 @@ export function AppShell({
   const address = `${pathname}?${query.toString()}`;
   const [sheetAt, setSheetAt] = useState<string | null>(null);
   if (sheetAt !== null && sheetAt !== address) setSheetAt(null);
+  // Другой человек в той же вкладке (вход, «Смотреть как») не получает список «/» прежнего.
+  useEffect(() => forgetQuickReplies, [actor.membershipId]);
   const sheetOpen = sheetAt !== null;
   const closeSheet = (focusMore: boolean) => {
     returnFocus.current = focusMore;

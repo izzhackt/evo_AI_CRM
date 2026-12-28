@@ -16,7 +16,7 @@ const row = (n, extra = {}) => ({
   last_at: "2026-12-26T09:00:00+00:00", ...extra,
 });
 const answer = (rows, extra = {}) => ({ eligible: true, total: rows.length, rows, ...extra });
-const WHOLE_BOARD = { stage: "all", due: "all", assignment: "all", owner: null, query: null };
+const WHOLE_BOARD = { due: "all", assignment: "all", owner: null, query: null };
 
 test("a row keeps its chat and message; a file without a caption has no text; new keys are ignored", () => {
   const parsed = parseSalesUnsorted(answer([row(1, { channel: "whatsapp" }), row(2, { last_text: null, name: " " })], { later: 1 }));
@@ -42,7 +42,7 @@ test("the column stands on the whole board and on «Без ответствен�
   const unsorted = parseSalesUnsorted(answer([row(1)]));
   assert.equal(unsortedForBoard(unsorted, WHOLE_BOARD), unsorted);
   assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, assignment: "unassigned" }), unsorted);
-  for (const change of [{ stage: "new" }, { due: "today" }, { assignment: "mine" }, { owner: ID(9) }]) {
+  for (const change of [{ due: "today" }, { assignment: "mine" }, { owner: ID(9) }]) {
     assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, ...change }), null, JSON.stringify(change));
   }
   assert.equal(unsortedForBoard(null, WHOLE_BOARD), null);

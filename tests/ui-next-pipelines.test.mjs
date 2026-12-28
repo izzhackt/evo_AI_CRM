@@ -118,7 +118,7 @@ test("свойства ленивых входов — данные: стран�
   assert.deepEqual(Object.keys(boardProps).sort(), ["next-admissions", "next-sales", "next-sales-closed", "next-sales-lead"]);
   assert.deepEqual(Object.keys(reportProps).sort(), ["import", "managers", "report", "report-edit", "report-record"]);
   // Те же чтения, что у прежней страницы: доска получает данные и права, а не готовый вид; панель записи и форма плана — серверные части.
-  for (const key of ["stages", "leads", "ownerOptions", "filteredStage", "today", "toolbar"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
+  for (const key of ["stages", "leads", "ownerOptions", "query", "today", "unsorted"]) assert.ok(boardProps["next-sales"].includes(key), `доска продаж: ${key}`);
   for (const key of ["rows", "query", "boardUnavailable", "truncated", "toolbar"]) assert.ok(boardProps["next-admissions"].includes(key), `доска поступления: ${key}`);
   for (const key of ["summary", "summaryActions", "table", "plan", "toolbar", "period", "dynamics", "tabs"]) assert.ok(reportProps.report.includes(key), `отчёт: ${key}`);
 });
@@ -170,10 +170,14 @@ test("«Воронка продаж» (25.12.2026, как в amoCRM): над с�
   assert.deepEqual(["next-sales", "next-sales-focus", "next-sales-mine", "next-sales-stage-search-filtered"].map(reset), [false, false, false, true]);
 });
 
-test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; перетаскивания нет", () => {
+test("«Воронка продаж»: строка поиска и фильтров — те же части, что у прежней страницы (адреса, скрытые поля, «Закрытые»); красная кнопка одна; этап меняют «⋯» у каждой карточки", () => {
   assert.equal(count(mainOf(nextBoards.get("next-sales")), RED), 1, "сплошной красный — «Добавить лида»");
   assert.match(text(mainOf(nextBoards.get("next-sales"))), /Добавить лида/u);
-  assert.doesNotMatch(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx") + read("src/components/staff/pipeline-next/PipelineColumn.tsx"), /draggable|@dnd-kit|onDrop/u, "в продажах этап меняют в карточке лида: перетаскивания нет, как у прежней доски");
+  // Перетаскивание (28.12.2026) и его правила проверяет в браузере `sales-board-moves.test.mjs`; «Переданы» не двигаются.
+  const cards = (name) => count(nextBoards.get(name), /data-testid="v3-pipeline-card"/gu);
+  const menus = (name) => count(nextBoards.get(name), /data-testid="v3-pipeline-move"/gu);
+  assert.equal(menus("next-sales"), cards("next-sales"));
+  assert.equal(menus("next-sales-handed"), 0);
 });
 
 test("«Воронка продаж» (28.12.2026): нажатие на лида открывает его карточку, а «← Воронка продаж» вернёт на эту же доску к этому лиду", () => {
@@ -219,7 +223,7 @@ test("«Воронка продаж»: числа в заголовке и в «
   assert.equal(heading(full), "Воронка продаж 12");
   assert.match(text(mainOf(cut)), /Прочитаны первые 4000 лидов — уточните поиск или фильтры\./u, "обрыв чтения назван");
   assert.equal(heading(cut), "Воронка продаж", "в заголовке числа нет");
-  const stages = { all: 12, new: 3, no_answer: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, handed_off: 2 };
+  const stages = { new: 3, no_answer: 2, qualified: 2, region: 0, meeting_scheduled: 1, meeting_completed: 2, meeting_no_show: 0, potential: 2, partnership: 0, closed: null };
   assert.deepEqual(filterCounts("next-sales", "stage"), stages, "у этапов — те же числа, что в шапках столбцов");
   assert.deepEqual(filterCounts("next-sales-focus", "stage"), stages, "выбран один этап — у остальных прежние числа, а не ноль");
   const due = (name) => Object.values(filterCounts(name, "due"));
@@ -400,8 +404,8 @@ test("«Воронка поступления»: перетаскивание �
   assert.match(hook, /moveCasePipelineAction\(/u);
   assert.match(board, /useAdmissionsBoard\(props\)/u);
   for (const file of NEXT_FILES.filter((name) => !name.endsWith("useAdmissionsBoard.ts"))) assert.doesNotMatch(read(file), /moveCasePipelineAction/u, `${file}: действие зовёт только движок`);
-  // @dnd-kit — только в ленивом куске поступления: у остальных сотрудников его в первой загрузке нет.
-  for (const file of NEXT_FILES) if (!file.includes("admissions-pipeline-next/")) assert.doesNotMatch(read(file), /@dnd-kit/u, file);
+  // @dnd-kit — только в ленивых кусках двух досок: у остальных сотрудников его в первой загрузке нет.
+  for (const file of NEXT_FILES) if (!/admissions-pipeline-next\/|\/pipeline-next\/drag\//u.test(file)) assert.doesNotMatch(read(file), /@dnd-kit/u, file);
 });
 
 /* ---------------------------------------------------------------- «Отчёт продаж»: числа и слова те же */
@@ -612,6 +616,38 @@ test("«Воронка продаж»: «Неразобранное» перво
   assert.doesNotMatch(found, /data-testid="v3-pipeline-no-results"/u);
   assert.deepEqual(unsortedCards(found), [taken]);
   assert.doesNotMatch(nextBoards.get("next-sales-unsorted-mine"), /data-stage="unsorted"/u);
+});
+
+test("«Воронка продаж» (28.12.2026): на доске только отмеченные этапы; «Проваленные» — последняя колонка со своим чтением", () => {
+  const columns = (name) => all(mainOf(nextBoards.get(name)), /data-testid="v3-pipeline-column" data-stage="([^"]+)"/gu);
+  const heading = (name) => text(nextBoards.get(name).match(/<h1[^>]*>[\s\S]*?<\/h1>/u)[0]);
+  assert.deepEqual(columns("next-sales-ticks"), ["unsorted", "qualified", "potential"]);
+  assert.equal(heading("next-sales-ticks"), "Воронка продаж 6", "два неразобранных и по два лида двух этапов");
+  assert.deepEqual(appliedChips("next-sales-ticks"), [["Этап: отмечено 3 из 11", "/pipeline"]]);
+  // «Неразобранное» не отмечено: его лиды не всплывают в «Лид распределён», где администратор видел бы их вторыми.
+  assert.deepEqual(columns("next-sales-ticks-without-unsorted"), ["new", "qualified"]);
+  assert.ok(!nextBoards.get("next-sales-ticks-without-unsorted").includes('data-lead-link="dddddddd-3333-4333-8333-000000000003"'));
+  assert.deepEqual(columns("next-sales-ticks-none"), []);
+  assert.match(text(mainOf(nextBoards.get("next-sales-ticks-none"))), /Ни один этап не отмечен\. Показать все этапы/u);
+  assert.deepEqual(columns("next-sales-ticks-closed").slice(-2), ["partnership", "closed"]);
+  assert.deepEqual(columns("next-sales-ticks-closed").slice(0, 2), ["unsorted", "new"]);
+  // Чтение закрытых не умеет искать: колонки нет, и доска говорит об этом, а не показывает лишних.
+  assert.ok(!columns("next-sales-ticks-closed-search").includes("closed"));
+  assert.match(nextBoards.get("next-sales-ticks-closed-search"), /data-testid="v3-pipeline-closed-narrowed"/u);
+  const other = text(mainOf(nextBoards.get("next-sales-ticks-search-other")));
+  assert.match(other, /На отмеченных этапах по запросу «Айжан» лидов нет Показать все этапы/u);
+});
+
+test("«Воронка продаж»: поиск несёт с собой фильтры — ответственного, срок и отмеченные этапы, — а разделы панели названы", () => {
+  const form = nextBoards.get("next-sales-search-keeps").match(/<form[^>]*role="search"[\s\S]*?<\/form>/u)[0];
+  const hidden = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/gu)].map((match) => [match[1], match[2]]));
+  assert.deepEqual(Object.keys(hidden).sort(), ["due", "owner", "stage"]);
+  assert.deepEqual([hidden.due, hidden.stage], ["overdue", "new.qualified"]);
+  assert.match(form, /<span class="sr-only">Поиск<\/span>/u);
+  assert.match(form, /type="search"[^>]*name="q"[^>]*value="Тимур"/u);
+  const menus = boardSurfaces.find((surface) => surface.name === "next-sales-search-keeps").menus;
+  assert.deepEqual(menus.slice(1).map((menu) => menu.label), ["Ответственный", "Срок"]);
+  assert.ok(menus.find((menu) => menu.key === "owner").options.some((option) => new URL(option.href, "https://x").searchParams.get("stage") === "new.qualified"), "смена ответственного не снимает галочки");
 });
 
 test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {

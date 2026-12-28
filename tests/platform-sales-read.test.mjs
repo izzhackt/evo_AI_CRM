@@ -206,10 +206,7 @@ test("Pipeline page uses the tested coordinator and manual creation keeps the ac
   assert.match(adapter, /board: \(current\) => readPipelineLeads\(current, filters\)/);
   assert.match(adapter, /owners: readPipelineOwnerOptions/);
   assert.match(page, /canCreateLead \? <ManualLeadForm/);
-  // Boards 25.09: «Ответственный» applies on change through its own link
-  // addresses, so the search form always carries a chosen owner as a hidden field.
-  assert.match(page, /\{query\.owner !== null \? \(\s*<input type="hidden" name="owner" value=\{query\.owner\} \/>/);
-  assert.match(page, /name="owner" value=\{query\.owner\}/);
+  // Что поиск не теряет выбранного ответственного — на отрисованной форме: tests/ui-next-pipelines.test.mjs, «поиск несёт с собой фильтры».
   const action = source("src/lib/platform-manual-lead-actions.ts");
   const manual = source("src/lib/v3/manual-lead-source.ts");
   assert.match(action, /isStaffPreview\(actor\) \|\| !staffHasPermission\(actor, "lead\.sales\.workflow\.manage"\)/);

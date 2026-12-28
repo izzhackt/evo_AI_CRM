@@ -7,6 +7,7 @@ import { BroadcastCardMark, BroadcastPick } from "@/components/staff/pipeline-ne
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
+import { LeadStageMenu } from "@/components/staff/pipeline-next/drag/LeadStageMenu";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { leadCreatedWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
@@ -21,7 +22,7 @@ const PICKED_CARD = "has-[[data-slot=checkbox][data-state=checked]]:border-fg ha
  * создан, перед днём — значок источника (26.12.2026); у ответственного — точка его цвета; под именем — ответственный (коротким именем, без круга с инициалами — решение 07.12.2026; виден и под фильтром «Мои»);
  * внизу — следующее действие и его срок справа, без действия — «Без действия», то же слово, что в фильтре «Срок». Возраста этапа здесь нет
  * (был только в убранной боковой панели, 28.12.2026). Нажимается вся карточка: ссылка растянута на неё, открывается карточка лида (в режиме
- * рассылки — ставит галочку). На `data-testid` и `data-lead-*` опираются возврат к лиду на доске и стенды.
+ * рассылки — ставит галочку). Этап меняют перетаскиванием (`DragCard`) или «⋯» справа от ответственного. На `data-testid` и `data-lead-*` опираются возврат к лиду на доске и стенды.
  */
 export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, dueWord }: Readonly<{
   lead: PipelineLead;
@@ -47,6 +48,7 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
           <Link
             href={href}
             prefetch={false}
+            draggable={false}
             onClick={onOpen}
             title={leadLabel(lead)}
             data-lead-link={lead.id}
@@ -61,10 +63,13 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
           <time dateTime={lead.createdAt} className="whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
         </span>
       </p>
-      <p className="min-w-0 truncate t-label text-fg-2">
-        <span className="sr-only">Ответственный: </span>
-        {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
-      </p>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <p className="min-w-0 truncate t-label text-fg-2">
+          <span className="sr-only">Ответственный: </span>
+          {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
+        </p>
+        <LeadStageMenu lead={lead} />
+      </div>
       {terminal ? null : (
         <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
           {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}

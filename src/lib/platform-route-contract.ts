@@ -408,6 +408,8 @@ const TELEPHONY_DIAL_PATH = "/api/v3/telephony/dial";
 const INBOX_PULSE_PATH = "/api/v3/inbox/pulse";
 // «Смотрит / печатает» в диалоге (POST): the route only forwards to the database ping, which decides access and fan-out (434).
 const INBOX_PRESENCE_PATH = "/api/v3/inbox/presence";
+// Колонка «Проваленные» «Воронки продаж» (GET, 28.12.2026): страница закрытых лидов. Маршрут требует доступ к /pipeline, строки решает база.
+const PIPELINE_CLOSED_LEADS_PATH = "/api/v3/pipeline/closed-leads";
 const INBOX_OLDER_MESSAGES_PATH = /^\/api\/v3\/inbox\/conversations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/messages$/i;
 // Фото профиля чата (GET, migration 482): the handler requires staff messaging.read and /inbox access, then the chat
 // must be among the member's visible chats with a stored copy. The proxy keeps the handler's own cache header.
@@ -461,6 +463,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === INBOX_PULSE_PATH ||
     path === INBOX_PRESENCE_PATH ||
     INBOX_OLDER_MESSAGES_PATH.test(path) ||
+    path === PIPELINE_CLOSED_LEADS_PATH ||
     isChatAvatarApi(path) ||
     TELEPHONY_CALL_RESULT_PATH.test(path) ||
     TELEPHONY_RECORDING_PATH.test(path) ||

@@ -237,7 +237,7 @@ export function parseBrowseGeography(value: unknown, organizationId: string): Br
 }
 
 /**
- * Фото стран для страницы «Университеты по странам» (миграция 492, `staff_catalog_country_photos_v1`): те же, что в портале. Фото
+ * Фото стран для страницы «Университеты по странам» (миграция 495, `staff_catalog_country_photos_v1`): те же, что в портале. Фото
  * здесь украшение: лишние ключи игнорируются, запись с непонятным фото пропускается, остальные остаются. Чужой ответ: `null`.
  */
 export function parseCountryPhotos(value: unknown, organizationId: string): ReadonlyMap<string, GeoPhoto> | null {

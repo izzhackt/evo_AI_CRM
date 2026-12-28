@@ -2,7 +2,7 @@
  * Лёгкая строка каталога «Университетов» сотрудников (миграция 364, `staff_university_catalog_rows_v1`): то, что
  * рисуют список, страны, страна и город, без программ целиком — число программ по уровням. Карточку целиком
  * читает только страница вуза. Модуль нейтральный (без server-only): сервер и тесты зовут одни и те же функции.
- * Чтение терпимое: лишние ключи ответа (прежний `deadlinePrograms`) игнорируются, а языков обучения (миграция 492) может ещё не быть.
+ * Чтение терпимое: лишние ключи ответа (прежний `deadlinePrograms`) игнорируются, а языков обучения (миграция 495) может ещё не быть.
  */
 import {
   UNIVERSITY_LEVELS, UNIVERSITY_MAX_PROGRAMS, UNIVERSITY_PHOTOS, universityDate, universityText, universityUuid,
@@ -19,7 +19,7 @@ export type UniversityListItem = Readonly<{
   content: Readonly<Pick<UniversityContent, "name" | "country" | "city" | "verifiedOn" | "photoKey">>;
   /** Программ по уровням; уровня без программ нет. */
   levels: Readonly<Partial<Record<UniversityLevel, number>>>;
-  /** Программы по уровню и языку обучения (миграция 492); программ без языка здесь нет. `null` — база этого ещё не отдаёт. */
+  /** Программы по уровню и языку обучения (миграция 495); программ без языка здесь нет. `null` — база этого ещё не отдаёт. */
   languages: readonly UniversityLanguagePrograms[] | null;
 }>;
 /** Весь отфильтрованный каталог или «больше предела»: тогда страница читает прежние страницы сервера по названию. */
@@ -28,7 +28,7 @@ export type UniversityListRead = Readonly<{ complete: true; items: readonly Univ
 /** Предел одного ответа — как у SQL 364 (прежнее полное чтение: 40 страниц по 30). */
 export const UNIVERSITY_LIST_LIMIT = 1200;
 
-/** Та же проекция из полной карточки, что у SQL 364 и 492: страница сервера по названию и тесты. */
+/** Та же проекция из полной карточки, что у SQL 364 и 495: страница сервера по названию и тесты. */
 export function universityListItem(university: PublishedUniversity): UniversityListItem {
   const { content } = university;
   const levels: Partial<Record<UniversityLevel, number>> = {};

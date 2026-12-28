@@ -112,7 +112,7 @@ test("order: countries of the portal first, then the others by name; levels in t
   assert.deepEqual(rows.map((row) => row.university.content.name), rows.map((row) => row.university.content.name).sort(collator.compare));
 });
 
-test("a database before 492 sends no languages: the menu is not offered, the other filters work", () => {
+test("a database before 495 sends no languages: the menu is not offered, the other filters work", () => {
   const old = TEMPLATES.map((item) => ({ ...item, languages: null }));
   const result = browse({ country: "CN", level: "bachelor" }, old);
   assert.equal(result.languages, null);

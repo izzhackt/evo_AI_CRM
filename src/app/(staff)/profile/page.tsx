@@ -53,7 +53,7 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { v3SectionTitle } from "@/lib/v3/navigation";
-import { PIPELINE_PATH, isClosedLeadsReturn, parsePipelineReturnTo } from "@/lib/v3/pipeline-return";
+import { PIPELINE_PATH, isClosedLeadsReturn, pipelineReturnFor } from "@/lib/v3/pipeline-return";
 import { parseAdmissionsBoardReturnTo } from "@/lib/v3/admissions-board-return";
 import { parseProfileActivityCursor } from "@/lib/v3/profile-activity-source";
 import { readLeadCalls } from "@/lib/v3/telephony-lead-calls-source";
@@ -256,8 +256,7 @@ export default async function ProfilePart({
   // «К списку студентов» возвращает тот же вид очереди, фильтры, страницу и строку.
   const studentsReturnTo = requestsReturnTo ? null : parseStudentsReturnTo(singleSearchParam(params.returnTo));
   // Карточка лида, открытая с доски, возвращает на неё в то же состояние.
-  const pipelineReturnTo = requestsReturnTo || studentsReturnTo || !staffCanAccessRoute(actor, PIPELINE_PATH)
-    ? null : parsePipelineReturnTo(singleSearchParam(params.returnTo));
+  const pipelineReturnTo = requestsReturnTo || studentsReturnTo ? null : pipelineReturnFor(actor, singleSearchParam(params.returnTo));
   // Дело с «Воронки поступления» (06.11.2026): «Назад» возвращает на доску с её фильтрами.
   const boardReturnTo = requestsReturnTo || studentsReturnTo || pipelineReturnTo ? null : parseAdmissionsBoardReturnTo(singleSearchParam(params.returnTo));
   const listReturnTo = requestsReturnTo ?? studentsReturnTo ?? pipelineReturnTo ?? boardReturnTo;

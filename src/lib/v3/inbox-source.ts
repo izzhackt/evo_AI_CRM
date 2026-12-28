@@ -28,7 +28,7 @@ import {
   type PlatformWhatsAppChatMessage,
   type PlatformWhatsAppChatState,
 } from "@/lib/platform-communications";
-import { isStaffPreview, staffCanAccessRoute, staffPresentationCan, staffWorksSales } from "@/lib/platform-access";
+import { isStaffPreview, staffPresentationCan, staffWorksSales } from "@/lib/platform-access";
 import { isFreshWorkingWahaSession } from "@/lib/provider-display-status";
 import { isPlatformWahaIngressEnabled } from "@/lib/server/platform-waha-ingress-config";
 import { isPlatformWazzupIngressEnabled } from "@/lib/server/platform-wazzup-ingress-config";
@@ -40,7 +40,7 @@ import { aiAutosendAnswersHere } from "@/lib/v3/ai-agent-autosend";
 import { readAiAutosendChat } from "@/lib/v3/ai-agent-autosend-source";
 import { buildV3InboxHref, inboxTabListOptions, type V3InboxHrefFilters, type V3InboxTab } from "@/lib/v3/inbox-href";
 import { textOnlyHits, type InboxMessageHit } from "@/lib/v3/inbox-search";
-import { inboxPresentationQueue, inboxReplyActor } from "@/lib/v3/inbox-access";
+import { inboxPresentationQueue, inboxReadsNightReply, inboxReplyActor } from "@/lib/v3/inbox-access";
 import { inboxCallSignatureParts, toInboxCalls, type InboxCalls } from "@/lib/v3/inbox-calls";
 import { readInboxLeadCalls } from "@/lib/v3/inbox-calls-source";
 import { readInboxLeadNotes } from "@/lib/v3/inbox-notes-source";
@@ -350,7 +350,7 @@ async function readAutoreplyAtNight(
   /** Чат только для чтения (путь Wazzup или беседа Wazzup): автоответчик ничего не отправит, чипа нет. */
   receiveOnly: boolean,
 ): Promise<boolean> {
-  if (receiveOnly || !staffCanAccessRoute(actor, "/ai-agent")) return false;
+  if (!inboxReadsNightReply(actor, receiveOnly)) return false;
   try {
     const read = await readAiAutosendChat(actor, conversationId);
     return read.status === "available" && aiAutosendAnswersHere(read.data, aiAutosendServerState() === "on");

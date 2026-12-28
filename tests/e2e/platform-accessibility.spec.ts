@@ -41,7 +41,6 @@ const ROLE_ROUTES: Readonly<Record<FixedRole, readonly string[]>> = {
   ],
   admissions: [
     "/main",
-    "/pipeline",
     "/inbox",
     "/profile",
     "/calendar",

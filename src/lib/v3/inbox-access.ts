@@ -1,4 +1,4 @@
-import { isStaffPreview, staffCan } from "../platform-access.ts";
+import { isStaffPreview, staffCan, staffCanAccessRoute } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 
 /**
@@ -33,4 +33,13 @@ export function inboxReplyActor(
 ): "allowed" | "preview" | "no_permission" {
   if (isStaffPreview(actor)) return "preview";
   return staffCan(actor, "messaging.send") ? "allowed" : "no_permission";
+}
+
+/**
+ * Whether the «ночью отвечает автоответчик» chip of the chat header is read at
+ * all: the autoresponder belongs to the sales assistant, so only for those who
+ * may open its page, and never in a chat it cannot answer (receive only).
+ */
+export function inboxReadsNightReply(actor: ActivePlatformActor, receiveOnly: boolean): boolean {
+  return !receiveOnly && staffCanAccessRoute(actor, "/ai-agent");
 }

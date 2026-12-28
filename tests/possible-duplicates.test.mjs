@@ -11,7 +11,9 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 
 const ME = "70000000-0000-4000-8000-000000000001";
 const admin = { systemRole: "admin", presentationRole: null, membershipId: ME, assignments: [], permissionKeys: [] };
-const sales = { systemRole: "staff", presentationRole: null, membershipId: ME, assignments: [], permissionKeys: ["lead.read"] };
+const staff = (...permissionKeys) => ({ systemRole: "staff", presentationRole: null, membershipId: ME, assignments: [], permissionKeys });
+const sales = staff("lead.read", "lead.sales.workflow.manage");
+const curator = staff("lead.read", "case.read.full");
 const CASE = (n) => `90000000-0000-4000-8000-00000000000${n}`;
 const LEAD = (n) => `a0000000-0000-4000-8000-00000000000${n}`;
 
@@ -75,6 +77,9 @@ test("a role reads only its groups; a short surname or a failed read never stops
   const forSales = await findPossibleDuplicates(sales, { firstName: "Абдурахман", lastName: "Сатыбалдиев" }, readers(log));
   assert.deepEqual(log.map(([group]) => group), ["leads"], "Sales never reads cases");
   assert.deepEqual(forSales.map((row) => row.kind), ["lead"]);
+  const curatorLog = [];
+  await findPossibleDuplicates(curator, { firstName: "Абдурахман", lastName: "Сатыбалдиев" }, readers(curatorLog));
+  assert.deepEqual(curatorLog.map(([group]) => group), ["students"], "a curator reads the cases: the lead of an own student stands behind its case");
   const quiet = [];
   assert.deepEqual(await findPossibleDuplicates(admin, { firstName: "Абдурахман", lastName: "Т" }, readers(quiet)), []);
   assert.equal(quiet.length, 0, "a one-letter surname reads nothing");

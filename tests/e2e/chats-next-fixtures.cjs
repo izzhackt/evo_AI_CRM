@@ -286,6 +286,9 @@ const INBOX_SCENARIOS = {
   "list-waits": { search: {}, inbox: waView({ selected: false, rows: WA_WAIT_ROWS, extra: { queueOlderHref: null } }) },
   "list-mine": { search: { tab: "mine" }, inbox: waView({ selected: false, rows: WA_ROWS.slice(0, 3), extra: { tab: "mine", tabHrefs: WA_TAB_HREFS, queueOlderHref: null } }) },
   empty: { search: {}, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null } }) },
+  // Куратор (28.12.2026): сервер отдаёт только чаты его студентов и не даёт вкладок.
+  "list-curator": { search: {}, inbox: waView({ selected: false, rows: WA_ROWS.slice(0, 2), extra: { tabHrefs: null, queueOlderHref: null } }) },
+  "empty-curator": { search: {}, inbox: waView({ selected: false, rows: [], extra: { tabHrefs: null, queueOlderHref: null } }) },
   "list-message-hits": { search: { q: "Тимур" }, inbox: waView({ selected: false, rows: [WA_ROWS[2]], extra: { searchQuery: "Тимур", queueOlderHref: null, messageHits: WA_MESSAGE_HITS } }) },
   "empty-filtered": { search: { q: "Нет такого" }, inbox: waView({ selected: false, rows: [], extra: { searchQuery: "Нет такого", queueOlderHref: null } }) },
   "empty-paged": { search: { before_at: "2026-10-01T00:00:00.000Z", before_id: waId(1) }, inbox: waView({ selected: false, rows: [], extra: { queueOlderHref: null, queueNewestHref: "/inbox" } }) },

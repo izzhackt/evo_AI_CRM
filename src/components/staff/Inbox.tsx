@@ -172,7 +172,7 @@ export function Inbox({
   /** «организация:сотрудник» — черновики и очередь отправки этого сотрудника. */
   storageScope: string;
   mediaAttachmentContext?: V3InboxMediaAttachmentContext | null;
-  /** Окно ИИ (план ИИ-агента §12.1): null — у сотрудника нет права ai.agent.use. */
+  /** Окно ИИ «Помочь с ответом» (план ИИ-агента §12.1): null — сотрудник не из отдела продаж или просмотр роли. */
   assistant?: InboxAssistantConfig | null;
   /**
    * «Позвонить» («Телефония Beeline KG», T7): `ready` — кнопка в шапке диалога с привязанным

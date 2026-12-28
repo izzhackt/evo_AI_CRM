@@ -894,7 +894,8 @@ test("Sales and Admissions are denied outside their server-authorized interfaces
   await expectActiveRole(page, "admissions");
   await expect(page).toHaveURL(/\/main$/);
   await expectDirectRouteAllowed(page, "/main");
-  await expectDirectRouteAllowed(page, "/pipeline");
+  // The curator reads the lead of an own student, not the sales funnel (28.12.2026).
+  await expectDirectRouteDenied(page, "/pipeline");
   await expectDirectRouteDenied(page, "/settings");
   await expectDirectRouteAllowed(page, "/calendar");
   await expectDirectRouteAllowed(page, "/knowledge");

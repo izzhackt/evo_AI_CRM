@@ -294,6 +294,18 @@ test("«Переписка»: дела, найденные только по т�
   assert.doesNotMatch(page("messages", "cabinet", "admin-cookie"), /case-chat-message-hits|Найдено в сообщениях/u);
 });
 
+/* ---------------------------------------------------------------- куратор: только чаты его студентов (28.12.2026) */
+
+test("Inbox куратора: вкладок «Мои / Все» нет — список и так только его студенты; пустой список говорит о студентах, а не об очереди отдела", () => {
+  const tabs = (scenario) => page("inbox", scenario, "admin-cookie").includes('data-testid="v3-inbox-tabs"');
+  assert.deepEqual(["list", "empty", "list-curator", "empty-curator"].map(tabs), [true, true, false, false]);
+  assert.equal(all(page("inbox", "list-curator", "admin-cookie"), /data-testid="v3-inbox-row" data-conversation-id="([^"]+)"/gu).length, 2);
+  const emptyOf = (scenario) => text(page("inbox", scenario, "admin-cookie").split('data-testid="v3-inbox-empty"')[1].split("</li>")[0]);
+  assert.match(emptyOf("empty-curator"), /студентов/u);
+  assert.doesNotMatch(emptyOf("empty"), /студентов/u);
+  assert.doesNotMatch(emptyOf("empty-curator"), /Сбросить/u, "сбрасывать нечего");
+});
+
 /* ---------------------------------------------------------------- текст: на экране заголовки, данные и кнопки; пояснения за «?» */
 
 test("текст: над «Inbox» пояснений нет, пустой список — одна строка с кнопкой; беды канала и «не подключён» остаются на виду", () => {

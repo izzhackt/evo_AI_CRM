@@ -108,22 +108,23 @@ export default async function InboxPart({
   let leadPane: InboxLeadPaneData | null = null;
   if (view.selected) {
     const selected = view.selected;
-    const { leadId, studentCaseId: linkedCaseId } = selected.canonicalContext;
     let studentCaseId: string | null;
     [mediaAttachmentContext, dial, leadPane, studentCaseId] = await Promise.all([
       readV3InboxMediaAttachmentContext(actor, {
         conversationId: selected.id,
-        studentCaseId: linkedCaseId,
+        studentCaseId: selected.canonicalContext.studentCaseId,
         media: selected.chat.messages.flatMap((message) => message.media),
       }),
-      leadId ? readDialOptions(actor) : Promise.resolve(DIAL_OFF),
-      leadId ? readInboxLeadPane(actor, leadId) : Promise.resolve(null),
-      linkedCaseId === null && !worksSales ? readConversationCaseId(actor, selected.id) : Promise.resolve(linkedCaseId),
+      selected.canonicalContext.leadId ? readDialOptions(actor) : Promise.resolve(DIAL_OFF),
+      selected.canonicalContext.leadId ? readInboxLeadPane(actor, selected.canonicalContext.leadId) : Promise.resolve(null),
+      // Приём WhatsApp и Instagram чат к делу не привязывает: дело студента для ссылки куратора находит база.
+      selected.canonicalContext.studentCaseId === null && !worksSales
+        ? readConversationCaseId(actor, selected.id) : Promise.resolve(selected.canonicalContext.studentCaseId),
     ]);
-    profileHref = v3InboxProfileHref(actor, { leadId, studentCaseId });
+    profileHref = v3InboxProfileHref(actor, { leadId: selected.canonicalContext.leadId, studentCaseId });
     profileLabel = profileHref?.startsWith("/profile?case=") ? "Открыть дело" : "Карточка лида";
     // Приём WhatsApp лида не заводит: тогда карточка открывается командой, которая найдёт его по номеру или заведёт (464).
-    canOpenLead = profileHref === null && leadId === null && linkedCaseId === null
+    canOpenLead = profileHref === null && selected.canonicalContext.leadId === null && selected.canonicalContext.studentCaseId === null
       && !isStaffPreview(actor) && staffPresentationCan(actor, "sales.read") && staffHasPermission(actor, "lead.sales.workflow.manage");
   }
 

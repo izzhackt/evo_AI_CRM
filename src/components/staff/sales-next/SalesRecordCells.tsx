@@ -31,7 +31,7 @@ const currencyColumn = (id: string, header: string, value: (row: SalesRowData) =
 
 /**
  * Колонки «Отчёта продаж» — столбцы таблицы отдела по порядку (владелец 27.12.2026), плюс «Долг» (просил 06.11) и действие
- * «Убрать» / «Вернуть». Чек и доплаты (498) — в `SalesRecordPaymentCells`.
+ * «Убрать» / «Вернуть». Чек и доплаты (499) — в `SalesRecordPaymentCells`.
  */
 export function salesRecordColumns({ showRest, showAction }: Readonly<{ showRest: boolean; showAction: boolean }>): Column[] {
   const number: Column = {

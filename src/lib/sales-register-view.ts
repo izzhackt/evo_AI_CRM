@@ -166,7 +166,7 @@ export function salesRowContractPaid(row: SalesRegisterRow): number | null {
  */
 export type SalesNoRemainderReason = "archived" | "withdrawn" | "no_cost" | "paid_unclear" | "paid_missing" | "other_currency";
 
-/** Доплата с суммой (498): полученные деньги после первой оплаты. Без суммы — обещание или заметка, в деньги не входит. */
+/** Доплата с суммой (499): полученные деньги после первой оплаты. Без суммы — обещание или заметка, в деньги не входит. */
 export type SalesExtraMoney = Readonly<{ minor: number; currency: string }>;
 export function salesRowExtras(row: SalesRegisterRow): readonly SalesExtraMoney[] {
   return row.extraPayments.flatMap((x) => (x.amountMinor === null || !x.currency ? [] : [{ minor: x.amountMinor, currency: x.currency }]));
@@ -209,7 +209,7 @@ export function salesRowContractPaidAt(row: SalesRegisterRow, rates?: SalesEvoRa
 
 /**
  * Всего оплачено в валюте договора: первая оплата (сумма менеджера или курс EVO) и доплаты по курсу. Первая оплата не указана,
- * а доплаты есть — считаются доплаты (так же считает «Долги студентов», 498). Ничего не получено или не хватает курса — null.
+ * а доплаты есть — считаются доплаты (так же считает «Долги студентов», 499). Ничего не получено или не хватает курса — null.
  */
 export function salesRowPaidTotal(row: SalesRegisterRow, rates?: SalesEvoRates): SalesContractPaid | null {
   const target = row.serviceCostCurrency;

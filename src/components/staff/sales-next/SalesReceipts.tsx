@@ -63,7 +63,7 @@ function RemoveReceipt({ recordId, receiptId, onRemoved }: Readonly<{ recordId: 
 }
 
 /**
- * Чеки записи продажи (498): первая оплата и каждая сохранённая доплата. Файлы не входят в форму записи — грузятся и убираются сразу;
+ * Чеки записи продажи (499): первая оплата и каждая сохранённая доплата. Файлы не входят в форму записи — грузятся и убираются сразу;
  * новую доплату сначала сохраняют, потом прикрепляют чек.
  */
 export function SalesReceipts({ record, canWrite }: Readonly<{ record: SalesRegisterRow; canWrite: boolean }>) {

@@ -32,7 +32,7 @@ export function CasePaymentReceiptUpload({ paymentEventId }: { paymentEventId: s
   return <ReceiptUpload endpoint={`/api/v2/payment-receipts/${paymentEventId}`} />;
 }
 
-/** То же для чеков «Отчёта продаж» (498): тот же ответ сервера, другой адрес. После загрузки кнопка остаётся выключенной — пересоздайте её. */
+/** То же для чеков «Отчёта продаж» (499): тот же ответ сервера, другой адрес. После загрузки кнопка остаётся выключенной — пересоздайте её. */
 export function ReceiptUpload({ endpoint, label = "Загрузить чек", align = "end" }: { endpoint: string; label?: string; align?: "start" | "end" }) {
   const hydrated = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const router = useRouter();

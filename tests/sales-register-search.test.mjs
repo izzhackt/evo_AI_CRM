@@ -82,7 +82,7 @@ test("row v3 decoder: contract amount, reasons, import flag strings and the mana
   }
 });
 
-// sales_register_row_v4 (498): the v3 row plus parents, payment date, receipt note, extra payments and receipt files, all or none.
+// sales_register_row_v4 (499): the v3 row plus parents, payment date, receipt note, extra payments and receipt files, all or none.
 const payment = (fields = {}) => ({ id: "55555555-5555-4555-8555-555555555555", paid_on: "2026-10-02", amount_minor: "5000", currency: "RUB",
   note: "", ...fields });
 const file = (fields = {}) => ({ id: "66666666-6666-4666-8666-666666666666", extra_payment_id: null, filename: "receipt.pdf", ...fields });

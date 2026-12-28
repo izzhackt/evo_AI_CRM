@@ -9440,7 +9440,7 @@ SQL
     fi
   fi
   # «Отчёт продаж»: родители, дата оплаты, чеки, доплаты и рубли (28.12.2026). Matched by name, not number. Right after
-  # the migration: a second apply refuses (a498_already_applied), then the suite, insisting on its marker.
+  # the migration: a second apply refuses (a499_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_sales_register_payment_fields.sql ]]; then
     sales_payment_again_log="$(mktemp -t evo-sales-payment-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -9449,7 +9449,7 @@ SQL
       echo "the sales payment fields migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a498_already_applied" "$sales_payment_again_log"; then
+    if ! grep -Fq "a499_already_applied" "$sales_payment_again_log"; then
       echo "a second apply of the sales payment fields migration failed for the wrong reason" >&2
       sed -n '1,60p' "$sales_payment_again_log" >&2
       exit 1

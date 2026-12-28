@@ -56,7 +56,7 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   if (!requestId || version === null || (operation === "create" ? recordId !== null || version !== 0 || fields.get("record_id") !== "" : !recordId || version < 1)) {
     return outcome(form, "invalid");
   }
-  // Платёжные поля (498): у архива и восстановления их нет.
+  // Платёжные поля (499): у архива и восстановления их нет.
   const details = operation === "create" || operation === "update"
     ? parseSalesDetailsInput(Object.fromEntries(fields), operation === "update") : {};
   if (!details) return outcome(form, "invalid");
@@ -282,7 +282,7 @@ export async function setSalesRegisterWithdrawalAction(_previous: SalesWithdrawa
 }
 
 export type SalesReceiptRemoveState = Readonly<{ status: "idle" | "saved" | "invalid" | "forbidden" | "stale" | "unavailable" }>;
-/** «Убрать» файл чека (498): менеджер отдела продаж; файл остаётся в хранилище, из записи он пропадает. */
+/** «Убрать» файл чека (499): менеджер отдела продаж; файл остаётся в хранилище, из записи он пропадает. */
 export async function removeSalesReceiptAction(recordId: string, receiptId: string, requestId: string): Promise<SalesReceiptRemoveState> {
   const actor = await requirePlatformStaffActor();
   if (!staffHasPermission(actor, "sales.register.manage") || isStaffPreview(actor)) return { status: "forbidden" };

@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Boundary suite for «Отчёт продаж»: родители, дата оплаты, чеки, доплаты, рубли (migration 498). Runs on the real chain
+-- Boundary suite for «Отчёт продаж»: родители, дата оплаты, чеки, доплаты, рубли (migration 499). Runs on the real chain
 -- right after it, inside one transaction that is rolled back. Synthetic data only; no provider, no real person.
 --
 -- Members as in production (339's suite): invited staff have coarse role NULL, permissions come from scoped role

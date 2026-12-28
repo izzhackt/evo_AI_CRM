@@ -10,7 +10,7 @@ import { createPlatformSupabaseServiceClient } from "./platform-supabase-service
 import { cleanReceiptFilename, sameOrigin } from "./student-payment-receipts-route-handlers.ts";
 
 /**
- * Чеки «Отчёта продаж» (миграция 498): загрузка и открытие файла. Тот же путь, что у чеков дела: база под сессией сотрудника решает,
+ * Чеки «Отчёта продаж» (миграция 499): загрузка и открытие файла. Тот же путь, что у чеков дела: база под сессией сотрудника решает,
  * можно ли (`staff_sales_receipt_upload_target_v1`: менеджер отдела продаж; открыть — кто видит строку), PDF/JPEG/PNG до 25 МБ,
  * антивирус, служебный ключ только кладёт файл и пишет его строку; открытие — ссылка на 60 секунд.
  */

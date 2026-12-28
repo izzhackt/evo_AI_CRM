@@ -1,4 +1,4 @@
-import { BotOffIcon } from "lucide-react";
+import { BotIcon, BotOffIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/kit";
 import { AgentsPower } from "@/components/staff/ai-agents/AgentsPower";
@@ -98,13 +98,17 @@ export function NextAgentsView({
         <div className="rounded-card border border-border bg-surface" data-testid="v3-aia-none">
           {needsDirection
             ? <EmptyState icon={BotOffIcon} title="Не указано ваше направление" description="Агент-куратор открывается по направлению. Администратор указывает его в карточке сотрудника: «Настройки» → «Сотрудники»." />
-            : <EmptyState icon={BotOffIcon} title="Для вашей роли ИИ-агентов нет." />}
+            // Продажник: Closer не для него (владелец 28.12.2026), но помощник в чате остаётся — не пишем, что агентов нет.
+            : assistant ? <EmptyState icon={BotIcon} title="Вам доступен помощник в чате ОП." />
+              : <EmptyState icon={BotOffIcon} title="Для вашей роли ИИ-агентов нет." />}
         </div>
         {assistant ? <NextHubGemini testId="v3-aia-gemini-phone" className="justify-self-start px-1 t-label text-fg-2" /> : null}
       </Plain>
     );
   }
   if (view === "week") return <NextHubWeek list={list} preview={preview} previewRole={previewRole} />;
-  const props = { list, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced, assistant, power };
+  // Выключено (остаётся только администратор): агент сам клиентам не пишет и по расписанию не идёт — экран этого не обещает.
+  const shown = power?.off ? { ...list, agents: list.agents.map((agent) => ({ ...agent, autoSend: false, scheduleCron: null })) } : list;
+  const props = { list: shown, running, runtimeConfigured, preview, previewRole, hasDefault, unsynced, assistant, power };
   return view === "all" ? <NextHubAll {...props} /> : <NextHub {...props} />;
 }

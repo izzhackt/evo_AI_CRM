@@ -498,3 +498,42 @@ test("кнопки карточки дела: опрос «Агент думае
   assert.equal(started.status, "failed");
   assert.equal(start.claude.calls.length, 0);
 });
+
+/* ---------------------------------- общий выключатель всех агентов (владелец 28.12.2026, миграция 493) */
+
+/** Мир выключателя: база сотрудника отвечает только про него. */
+const powered = (handlers) => ({ staffRpc: fakeRpc(handlers), service: fakeRpc(), claude: fakeClaude() });
+
+test("выключатель переключает только администратор вне «Смотреть как»; несогласный ответ базы — не «сохранено»", async () => {
+  const actions = await sectionActions();
+  const set = (actor, w, off) => asStaff(actor, w, () => actions.setAiAgentsPowerAction(AI_AGENTS_IDLE, formOf({ request_id: REQUEST, off })));
+  const obeys = () => powered({ ai_agents_power_set_v1: ({ p_off: off }) => ({ data: { off, canSwitch: true } }) });
+
+  const admin = obeys();
+  assert.deepEqual([(await set(ADMIN_PERSON, admin, "true")).status, (await set(ADMIN_PERSON, admin, "false")).status], ["saved", "saved"]);
+  assert.deepEqual(admin.staffRpc.called("ai_agents_power_set_v1").map((call) => call.args.p_off), [true, false]);
+
+  for (const [actor, code] of [[SALES_PERSON, "forbidden"], [CURATOR_CHINA, "forbidden"], [PREVIEW_SALES, "preview_read_only"]]) {
+    const w = obeys();
+    const answer = await set(actor, w, "true");
+    assert.deepEqual([answer.status, answer.code], ["failed", code]);
+    assert.equal(w.staffRpc.calls.length, 0, "база не спрашивается");
+  }
+  const odd = obeys();
+  assert.equal((await set(ADMIN_PERSON, odd, "maybe")).code, "invalid_input");
+  assert.equal(odd.staffRpc.calls.length, 0);
+  // База ответила другим значением или не тем — не говорим «сохранено».
+  const stubborn = powered({ ai_agents_power_set_v1: () => ({ data: { off: false, canSwitch: true } }) });
+  assert.equal((await set(ADMIN_PERSON, stubborn, "true")).status, "failed");
+});
+
+test("окно помощника у чата: пока агенты выключены, его видит только администратор", async () => {
+  const { readInboxAssistantConfig } = await moduleOf("src/lib/server/inbox-assistant.ts");
+  const off = (canSwitch) => powered({ ai_agents_power_v1: () => ({ data: { off: true, canSwitch } }) });
+  const on = powered({ ai_agents_power_v1: () => ({ data: { off: false, canSwitch: false } }) });
+  const config = (actor, w) => asStaff(actor, w, () => readInboxAssistantConfig(actor));
+
+  assert.equal(await config(SALES_PERSON, off(false)), null);
+  assert.notEqual(await config(ADMIN_PERSON, off(true)), null);
+  assert.notEqual(await config(SALES_PERSON, on), null);
+});

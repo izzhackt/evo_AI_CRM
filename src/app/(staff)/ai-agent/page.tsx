@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import type { AiAgentNextBody } from "@/components/staff/ai-agent-next/ai-agent-next-types";
 import { AiAgentNextLazy } from "@/components/staff/ai-agent-next/AiAgentNextLazy";
-import { AiAgentOff } from "@/components/staff/ai-agent-next/AiAgentOff";
+import { AiAgentOff } from "@/components/staff/ai-agents/AiAgentOff";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { aiAgentFeatureOn } from "@/lib/server/ai-agent-internal-auth";

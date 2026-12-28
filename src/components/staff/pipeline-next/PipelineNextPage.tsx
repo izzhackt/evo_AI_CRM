@@ -12,7 +12,7 @@ import { PipelineBoardNext } from "@/components/staff/pipeline-next/PipelineBoar
 /**
  * «Воронка продаж» нового вида целиком. Над столбцами одна строка, как в amoCRM (25.12.2026): название с числом лидов на экране, поиск,
  * «Фильтры», «Закрытые», «Рассылка» (только у администратора) и «Добавить лида». Форма ручного лида, инструменты и чипы выбранных
- * фильтров приходят готовыми со страницы, ниже — ход рассылки, столбцы и панель лида. Показывается через `PipelineNextLazy`.
+ * фильтров приходят готовыми со страницы, ниже — ход рассылки и столбцы. Показывается через `PipelineNextLazy`.
  */
 export function PipelineNextPage({ count, actions, form, toolbar, applied, notes, canBroadcast = false, ...board }: Readonly<{
   count: number | null;

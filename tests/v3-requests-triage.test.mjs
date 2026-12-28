@@ -261,15 +261,15 @@ test("«Сегодня»: for the admin website and WhatsApp requests open «З�
   const requestsPage = true;
   const items = todayRequestItems([lead(1, "website"), lead(2, "whatsapp"), lead(3, "phone_call")], { requestsPage });
   assert.deepEqual(items.map((item) => item.openHref), [
-    `/requests?source=website&open=lead%3A${lead(1).id}`, `/requests?source=whatsapp&open=lead%3A${lead(2).id}`, `/pipeline?lead=${lead(3).id}`,
+    `/requests?source=website&open=lead%3A${lead(1).id}`, `/requests?source=whatsapp&open=lead%3A${lead(2).id}`, `/profile?id=${lead(3).id}`,
   ]);
   // Телефония включена для сотрудников: звонок с неизвестного номера открывает вкладку «Звонки», где его берут себе.
   assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { requestsPage, callsTab: true }).map((item) => item.openHref),
     [`/requests?source=phone_call&open=lead%3A${lead(3).id}`]);
-  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { requestsPage, callsTab: false }).map((item) => item.openHref), [`/pipeline?lead=${lead(3).id}`]);
-  // Без раздела любая заявка — в панели доски: там же и читаемая вкладка «Звонки» ничего не меняет.
+  assert.deepEqual(todayRequestItems([lead(3, "phone_call")], { requestsPage, callsTab: false }).map((item) => item.openHref), [`/profile?id=${lead(3).id}`]);
+  // Без раздела любая заявка — в карточке лида: там и читаемая вкладка «Звонки» ничего не меняет.
   assert.deepEqual(todayRequestItems([lead(1, "website"), lead(2, "whatsapp"), lead(3, "phone_call")], { callsTab: true }).map((item) => item.openHref),
-    [1, 2, 3].map((n) => `/pipeline?lead=${lead(n).id}`));
+    [1, 2, 3].map((n) => `/profile?id=${lead(n).id}`));
   // Тот же адрес, что у «Открыть» строки «Заявок»: панель этого лида.
   assert.equal(items[0].openHref, requestsHref(parseRequestSelection({ source: "website" }), `lead:${lead(1).id}`));
   const queue = buildTodayQueue([{ source: "requests", state: "partial", items }], NOW);

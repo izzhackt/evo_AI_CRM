@@ -51,7 +51,9 @@ export function contractDefaults(input: Readonly<{
   today: string;
 }>): ContractValues {
   const { lead, conditions } = input;
-  const currency = conditions?.serviceCostCurrency ?? conditions?.paidCurrency ?? "USD";
+  // Договор пишется только в долларах, евро и сомах: рублёвую сумму сотрудник вписывает сам, она не подставляется под чужой валютой.
+  const sold = conditions?.serviceCostCurrency ?? conditions?.paidCurrency ?? "USD";
+  const currency = (CONTRACT_CURRENCIES as readonly string[]).includes(sold) ? sold : "USD";
   const clip = (field: ContractField, value: string) => [...value].slice(0, CONTRACT_FIELD_LIMITS[field]).join("");
   return {
     clientName: clip("clientName", lead.clientDisplayName ?? ""), phone: clip("phone", lead.clientPhone ?? ""),
@@ -59,7 +61,7 @@ export function contractDefaults(input: Readonly<{
     passportIssuedBy: "", address: "", contractNumber: "", contractDate: conditions?.signingDate ?? input.today,
     program: clip("program", conditions?.serviceLabel || conditions?.wishesEducationLevel || ""),
     country: clip("country", conditions?.wishesCountries ?? ""), reviewDays: "", currency,
-    price: decimal(conditions?.serviceCostMinor ?? null),
+    price: conditions?.serviceCostCurrency === currency ? decimal(conditions.serviceCostMinor) : "",
     stage1: conditions?.paidCurrency === currency ? decimal(conditions.paidMinor) : "", stage2: "", stage3: "",
   };
 }

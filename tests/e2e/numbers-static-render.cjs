@@ -261,7 +261,7 @@ function saleRow(n, fields) {
     sourceKind: fields.pipeline ? "pipeline" : "manual", leadId: fields.pipeline ? LEAD_ID : null, clientId: null,
     sourceSha256: null, sourceSheet: null, sourceRow: null, updatedAt: "2026-09-24T05:00:00.000Z",
     paidContractMinor: null, paidContractCurrency: null, reviewReasons: [], importFlags: [], managerKey: managerKey("Санжар Эскизов"),
-    withdrawal: null,
+    withdrawal: null, parentName: "", parentPhone: "", paidDate: null, receiptNote: "", extraPayments: [], receipts: [],
   };
 }
 const REPORT_ROWS = [

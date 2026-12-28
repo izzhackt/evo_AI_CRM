@@ -804,6 +804,25 @@ test("receipt routes use exact handler UUIDs and remain staff-cookie routes", ()
   }
 });
 
+test("sales report receipt routes (499) use exact UUIDs and remain staff-cookie routes", () => {
+  const recordId = "10000000-0000-4000-8000-000000000001";
+  const receiptId = "20000000-0000-4000-8000-000000000002";
+  const paths = [`/api/v3/sales-register-receipts/${recordId}`, `/api/v3/sales-register-receipts/${recordId}/${receiptId}/download`];
+  for (const path of paths) {
+    assert.equal(isConnectedPlatformApi(path), true, path);
+    assert.equal(isConnectedPlatformPrivateApi(path), false, path);
+    for (const method of ["GET", "POST"]) {
+      assert.equal(isConnectedStudentPortalApi(path, method), false, path);
+      assert.equal(isPublicStudentRegistrationApi(path, method), false, path);
+    }
+    for (const suffix of ["/", "/extra"]) assert.equal(isConnectedPlatformApi(path + suffix), false, path + suffix);
+  }
+  for (const path of ["/api/v3/sales-register-receipts", "/api/v3/sales-register-receipts/not-a-uuid",
+    `/api/v3/sales-register-receipts/${recordId}/${receiptId}`, `/api/v3/sales-register-receipts/${recordId}/download`]) {
+    assert.equal(isConnectedPlatformApi(path), false, path);
+  }
+});
+
 const STAFF_API_ID = "10000000-0000-4000-8000-000000000001";
 const STAFF_API_CASE_ID = "20000000-0000-4000-8000-000000000002";
 // Browser APIs connected after #1157 (chat refresh/older page) and the older

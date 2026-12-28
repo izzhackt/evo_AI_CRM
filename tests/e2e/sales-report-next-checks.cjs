@@ -61,9 +61,9 @@ async function run({ outDir, bundleHydration, compileCss, fixtures, startServer,
     // Ссылки и поля внутри строк — цели, которые строка и накладка карточки дают целиком; «?» увеличивает зону псевдоэлементом.
     return [...document.querySelectorAll(`${root} a, ${root} button, ${root} select, ${root} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`)]
       .filter((element) => visible(element) && !element.matches("[aria-label^=Пояснение], [data-row-open], [data-card-open]") && !element.closest("[popover]:not(:popover-open)"))
-      // Таблица записей плотная, как в Excel отдела: кнопка в строке 32 px (десктоп; порог доступности WCAG 2.2 — 24 px).
+      // Таблица записей плотная, как в Excel отдела: кнопка и файл чека в строке 32 px (десктоп; порог доступности WCAG 2.2 — 24 px).
       .map((element) => ({ text: (element.textContent || element.getAttribute("aria-label") || element.tagName).trim().slice(0, 30), h: Math.round(element.getBoundingClientRect().height),
-        min: element.closest("[data-slot=data-table] [data-sale-action]") ? 32 : 44 }))
+        min: element.closest("[data-slot=data-table] [data-sale-action], [data-slot=data-table] [data-sale-file]") ? 32 : 44 }))
       .filter((box) => box.h < box.min);
   }, scope);
   const rowOf = (page, key, title) => (key === "m390" ? page.locator("[data-slot=data-table-cards] > li").filter({ hasText: title }).first() : page.locator("[data-slot=data-table] tbody tr").filter({ hasText: title }).first());

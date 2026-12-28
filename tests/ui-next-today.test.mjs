@@ -307,7 +307,7 @@ test("строка ведёт на свою запись; «Назначить»
     assert.ok(row.href.includes(row.key.split(":")[1]), `${row.name}: ${row.href}`);
   }
   const [request] = groups.waiting.rows;
-  assert.deepEqual(request.assign, { label: `Назначить ответственного: ${request.name}`, href: `/pipeline?lead=${request.key.slice("lead:".length)}` });
+  assert.deepEqual(request.assign, { label: `Назначить ответственного: ${request.name}`, href: `/profile?id=${request.key.slice("lead:".length)}` });
   // У руководителя ОЗО так назначают куратора.
   const uncurated = today.get("head-admissions").groups.waiting.rows.filter((row) => row.assign);
   assert.deepEqual(uncurated.map((row) => row.name), ["Жанна Вводная", "Лейла Тестовая"]);

@@ -912,7 +912,7 @@ test("rendered «Сегодня»: a lead row and a request row get a 44 px phon
 
 // ------------------------------------------------------------ one name for a lead made by an unknown number
 
-test("a lead made by an unknown number is «Номер …» on the lead card, the lead's tasks, the pipeline board and the take button", () => {
+test("a lead made by an unknown number is «Номер …» on the lead card, the lead's tasks and the take button", () => {
   // The rule: only the name the database wrote («Звонок» + the mask) of a phone-call lead is renamed.
   assert.equal(callerDisplayName("Звонок +996 ••• 12 46 64"), "Номер +996 ••• 12 46 64");
   assert.equal(callerDisplayName("Звонок ••••4521"), "Номер ••••4521");
@@ -951,17 +951,8 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
   assert.match(leadCards, /const name = lead\.clientDisplayName \?\? "Имя клиента не указано";/u);
   assert.match(leadCards, /title=\{callerDisplayName\(name, lead\.clientPhone\)\}/u);
   assert.match(leadCards, /`\/pipeline\?q=\$\{encodeURIComponent\(lead\.clientDisplayName \?\? ""\)\}`/u, "the pipeline search link keeps the database name");
-  // The board («Новый вид»): the card (text and title), the side panel (title and the close menu) and the «closed» line.
-  assert.match(read("src/components/staff/pipeline-next/pipeline-next-model.ts"),
-    /export const leadLabel = \(lead: Pick<PipelineLead, "source" \| "name" \| "phone">\): string => leadDisplayName\(lead\.source, lead\.name, lead\.phone\);/u);
-  const card = read("src/components/staff/pipeline-next/LeadCardNext.tsx");
-  assert.equal((card.match(/leadLabel\(lead\)/gu) ?? []).length, 2, "card title and text");
-  const sheet = read("src/components/staff/pipeline-next/LeadSheetNext.tsx");
-  assert.equal((sheet.match(/leadLabel\(lead\)/gu) ?? []).length, 2, "panel title, close-menu subject");
-  assert.match(read("src/components/staff/pipeline-next/PipelineBoardNext.tsx"), /setClosed\(\{ name: leadLabel\(lead\), receipt/u, "the «closed» line");
-  for (const file of ["LeadCardNext", "LeadSheetNext", "PipelineBoardNext"]) {
-    assert.doesNotMatch(read(`src/components/staff/pipeline-next/${file}.tsx`), /\{lead\.name\}|title=\{lead\.name\}|subjectName=\{lead\.name\}|name: lead\.name/u, `no raw name left on the board (${file})`);
-  }
+  // The board shows the same name on its card and its stage row: behaviour through the real components,
+  // tests/sales-view-details.test.mjs.
 });
 
 // ------------------------------------------------------------ the task of a missed call names the client

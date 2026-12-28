@@ -19,6 +19,7 @@ import {
 } from "@/lib/platform-route-contract";
 import { requestId } from "@/lib/request-id";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "@/lib/session-cookie";
+import { VIEW_AS_COOKIE, viewAsOpensAsSelf } from "@/lib/view-as";
 import { markProxied } from "@/lib/request-timing";
 import { ACCOUNT_DELETED_PATH, isDeletedAuthUserError } from "@/lib/account-deletion-contract";
 import {
@@ -490,6 +491,17 @@ export async function proxy(request: NextRequest) {
       id,
       poll.state === "unavailable" ? "auth_unavailable" : poll.state === "invalid" ? "session_invalid" : null,
     );
+  }
+
+  // «Смотреть как»: записи через API (файлы, звонки) не проходят, а скачивания идут от самого администратора.
+  if (path.startsWith("/api/") && !studentPortalApi && request.cookies.has(VIEW_AS_COOKIE)) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return setResponseHeaders(NextResponse.json({ error: "view_as_read_only", request_id: id }, { status: 403 }), id);
+    }
+    if (viewAsOpensAsSelf(path)) {
+      request.cookies.delete(VIEW_AS_COOKIE);
+      requestHeaders.set("cookie", request.cookies.toString());
+    }
   }
 
   if (!isConnectedPlatformPage(path) && !isConnectedPlatformApi(path)) {

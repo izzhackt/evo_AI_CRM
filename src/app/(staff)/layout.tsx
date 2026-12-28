@@ -8,6 +8,7 @@ import { AppShell } from "@/components/staff/AppShell";
 import { MENU_COLLAPSED_COOKIE } from "@/lib/v3/shell-tabs";
 import { requirePlatformStaffActor } from "@/lib/platform-guards";
 import { readReleaseMetadata } from "@/lib/release-metadata";
+import { readViewAsMenu } from "@/lib/server/view-as-menu";
 import { readOpenAccountDeletionCount } from "@/lib/v3/account-deletion-source";
 import { readFinanceSectionAccess } from "@/lib/v3/report-links-source";
 import { readStaffNotificationsForActor } from "@/lib/v3/staff-notification-source";
@@ -49,15 +50,16 @@ export default async function V3Layout({ children }: { children: ReactNode }) {
   // просмотра роли (иначе `null`), любой сбой чтения — «нет счётчика», а не ошибка страницы. «Финансы» — точная
   // проверка права на всю организацию (план внешних отчётов §6.2): просмотр роли, настоящий Admin и сотрудник без
   // finance.read.full решаются без чтения, держатель права — одним лёгким чтением; ошибка — пункта нет.
-  const [notifications, deletionRequests, financeSection] = await Promise.all([
+  const [notifications, deletionRequests, financeSection, viewAs] = await Promise.all([
     !isStaffPreview(actor) ? readStaffNotificationsForActor(actor).catch(() => null) : Promise.resolve(null),
     readOpenAccountDeletionCount(actor),
     readFinanceSectionAccess(actor).catch(() => false),
+    readViewAsMenu(actor),
   ]);
 
   return (
     <div className="v3-world" data-surface="staff" data-ui="next">
-      <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed}>
+      <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
         {children}
       </AppShell>
       <ServerReleaseMark release={release.status === "available" ? release.revision : null} />

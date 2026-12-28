@@ -67,9 +67,12 @@ export type IconName =
   | "maximize"
   | "minimize"
   // «Открыть в новой вкладке» у встроенного отчёта Looker Studio (миграция 323): ссылка уводит из CRM.
-  | "external-link";
+  | "external-link"
+  // «Смотреть как» (28.12): просмотр CRM глазами сотрудника.
+  | "eye";
 
 const PATHS: Record<IconName, string> = {
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   funnel: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
   users:

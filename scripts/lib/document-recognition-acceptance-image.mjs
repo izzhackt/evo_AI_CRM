@@ -10,7 +10,7 @@ const IMAGE = /^sha256:[a-f0-9]{64}$/u;
 const SHA = /^[a-f0-9]{64}$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 export const PRODUCTION_MODULES = Object.freeze([
-  "src/lib/document-recognition.ts", "src/lib/student-profile-fields.ts",
+  "src/lib/document-recognition.ts", "src/lib/student-profile-fields.ts", "src/lib/view-as.ts",
   "src/lib/server/document-recognition-source.ts", "src/lib/server/document-source-preflight.ts",
   "src/lib/server/platform-supabase-backend-config.ts", "src/lib/server/platform-supabase-service-client.ts",
 ]);

@@ -256,6 +256,7 @@ export default async function PipelinePart({
         notes={<>{ownersNote}{truncatedNote}</>}
         stages={stages}
         leads={leads}
+        canMove={canCreateLead && !actor.viewOnly}
         filteredStage={query.stage}
         ownerOptions={ownerRows}
         handedExpanded={query.handed === "all"}

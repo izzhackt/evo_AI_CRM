@@ -290,7 +290,9 @@ const STUBS = {
   "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => { refusePreview("передачи"); return HANDED; } },
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
   "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
-  "@/lib/sales-unsorted-actions": { takeUnsortedLeadAction: async (previous) => previous },
+  "@/lib/sales-unsorted-actions": {
+    takeUnsortedLeadAction: async (previous) => previous, takeUnsortedLeadToStageAction: async () => ({ status: "unavailable" }),
+  },
   // «Рассылка» (кнопка у администратора): на стендах досок действия ничего не читают и не пишут; кому можно писать
   // (чтение «Выбора») сценарий задаёт сам (`__boardsFixture.eligibility`), иначе чтение отказывает.
   "@/lib/funnel-broadcast-actions": {

@@ -21,6 +21,7 @@ import { createPlatformSupabaseServiceClient } from "./platform-supabase-service
  * «Быстрые ответы»: загрузка и просмотр PDF одной папки «Базы знаний» (миграция 461).
  * Загрузка: право сотрудника -> размер и сигнатура PDF -> ClamAV -> части в закрытое хранилище «Базы знаний» -> файл в папке.
  * Место под байты и привязку файла заводит только сервер (service_role), а база ещё раз проверяет сотрудника.
+ * Поле `version: own` кладёт файл в свою версию сотрудника (миграция 498), без него — в общую.
  */
 
 const HEADERS = Object.freeze({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
@@ -75,7 +76,7 @@ async function editor(dependencies: QuickReplyFileDependencies): Promise<ActiveP
   return authorization.actor;
 }
 
-/** POST /api/v3/quick-replies/files — multipart: requestId, title, file; для замены файла ещё id и expectedVersion. */
+/** POST /api/v3/quick-replies/files — multipart: requestId, title, version, file; для замены файла ещё id и expectedVersion. */
 export function createQuickReplyFileUploadHandler(dependencies: QuickReplyFileDependencies = defaultDependencies) {
   return async function POST(request: Request): Promise<Response> {
     try {
@@ -89,11 +90,12 @@ export function createQuickReplyFileUploadHandler(dependencies: QuickReplyFileDe
       const requestId = form.get("requestId");
       const title = String(form.get("title") ?? "").trim();
       const id = form.get("id");
-      const version = form.get("expectedVersion");
+      const expected = form.get("expectedVersion");
+      const version = form.get("version") ?? "common";
       const file = form.get("file");
-      const replacing = id !== null || version !== null;
-      if (!uuid(requestId) || !(file instanceof File) || !title || title.length > QUICK_REPLY_TITLE_LIMIT
-        || (replacing && (!uuid(id) || !/^[1-9]\d{0,8}$/.test(String(version))))) return fail(400, "invalid");
+      const replacing = id !== null || expected !== null;
+      if (!uuid(requestId) || (version !== "own" && version !== "common") || !(file instanceof File) || !title || title.length > QUICK_REPLY_TITLE_LIMIT
+        || (replacing && (!uuid(id) || !/^[1-9]\d{0,8}$/.test(String(expected))))) return fail(400, "invalid");
       if (file.size > QUICK_REPLY_PDF_MAX_BYTES) return fail(413, "too_large");
       if (quickReplyPdfProblem(file) !== null) return fail(400, "not_pdf");
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -115,9 +117,9 @@ export function createQuickReplyFileUploadHandler(dependencies: QuickReplyFileDe
         p_sha256: sha256, p_byte_size: bytes.length, p_complete: true, p_scan_status: "clean",
       });
       if (completed.error) return rpcFailure(completed.error.code);
-      const saved = await service.rpc("quick_replies_file_save_v1", {
+      const saved = await service.rpc(version === "own" ? "quick_replies_own_file_save_v1" : "quick_replies_file_save_v1", {
         ...owner, p_request_id: requestId,
-        p_command: { title, blobId: blob.id, ...(replacing ? { id, expectedVersion: Number(version) } : {}) },
+        p_command: { title, blobId: blob.id, ...(replacing ? { id, expectedVersion: Number(expected) } : {}) },
       });
       if (saved.error) return rpcFailure(saved.error.code);
       return Response.json({ saved: saved.data }, { headers: HEADERS });
@@ -127,7 +129,7 @@ export function createQuickReplyFileUploadHandler(dependencies: QuickReplyFileDe
   };
 }
 
-/** GET /api/v3/quick-replies/files/<id> — PDF папки для просмотра сотрудником; база отдаёт только файлы этой папки. */
+/** GET /api/v3/quick-replies/files/<id> — PDF для просмотра сотрудником; база отдаёт только файлы общей и его собственной версии. */
 export function createQuickReplyFileViewHandler(dependencies: QuickReplyFileDependencies = defaultDependencies) {
   return async function GET(_request: Request, context: Readonly<{ params: Promise<Readonly<{ nodeId: string }>> }>): Promise<Response> {
     try {

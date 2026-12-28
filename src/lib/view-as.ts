@@ -15,9 +15,12 @@ export function viewAsTarget(value: unknown): string | null {
   return typeof value === "string" && UUID.test(value) ? value : null;
 }
 
-/** Файлы администратор открывает от себя: выдача ссылки записывается, и записать её надо на того, кто смотрит на самом деле. */
+/**
+ * Файлы администратор открывает от себя: выдача ссылки записывается, и записать её надо на того, кто смотрит на самом деле.
+ * PDF «Быстрых ответов» — нет: их просмотр ничего не записывает, а файл своей версии сотрудника виден только его глазами.
+ */
 export function viewAsOpensAsSelf(pathname: string): boolean {
-  return /\/download$|^\/api\/v2\/document-versions\/zip$|^\/api\/v3\/(application-document-downloads|communication-media|team-chat-attachments|quick-replies\/files|telephony\/recordings|university-forms|knowledge)(\/|$)/
+  return /\/download$|^\/api\/v2\/document-versions\/zip$|^\/api\/v3\/(application-document-downloads|communication-media|team-chat-attachments|telephony\/recordings|university-forms|knowledge)(\/|$)/
     .test(pathname);
 }
 

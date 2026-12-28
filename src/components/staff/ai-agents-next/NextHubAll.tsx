@@ -46,7 +46,8 @@ export function NextHubAll({ list, running, runtimeConfigured, preview, previewR
         {preview ? <div><NextHubPreviewChip role={previewRole} /></div> : null}
         <AgentsPower power={power} preview={preview} />
         {runtimeConfigured ? null : <NextHubKeyMissing className="px-1" />}
-        <NextHubAgents rows={model.rows} rules={model.rules} />
+        {/* Выключатель у каждого агента — только администратору и вне «Смотреть как»; права проверяют действие и база. */}
+        <NextHubAgents rows={model.rows} rules={model.rules} canSwitch={list.isAdmin && !preview} />
         {model.waiting ? (
           <NextHubPending waiting={model.waiting} className="justify-self-center" />
         ) : null}

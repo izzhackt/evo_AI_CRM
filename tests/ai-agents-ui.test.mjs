@@ -440,7 +440,7 @@ const LINK_SHIM = `const React = require("react");
 function Link(props) { const { href, prefetch, scroll, replace, children, ...rest } = props; return React.createElement("a", { ...rest, href: String(href) }, children); }
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
-module.exports = { setAiAgentsPowerAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
+module.exports = { setAiAgentsPowerAction: f, setAiAgentEnabledAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
   pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f };`;
 
 let rendered;

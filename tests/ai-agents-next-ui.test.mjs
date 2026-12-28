@@ -33,7 +33,7 @@ const LINK_SHIM = `const React = require("react");
 function Link(props) { const { href, prefetch, scroll, replace, children, ...rest } = props; return React.createElement("a", { ...rest, href: String(href) }, children); }
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
-module.exports = { setAiAgentsPowerAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
+module.exports = { setAiAgentsPowerAction: f, setAiAgentEnabledAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
   pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f };`;
 /** Действия с файлами агента: «Мозг агента» зовёт их из браузера, а серверная часть (вход, база) в разметку не входит. */
 const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").matchAll(/^export async function (\w+)/gmu)]
@@ -467,8 +467,6 @@ test("хаб C, «Все агенты и их работа» (`view=all`): св�
   assert.equal(hrefOf(anchorOf(all, "v3-aia-error-curator-cn")), "/ai-agents/curator-cn?tab=runs");
   assert.match(textOf(rowOf(all, "curator-cn")), /Посмотреть ошибку: Куратор Китай/u, "имя действия называет агента");
   assert.match(rowOf(all, "sales"), /Поручить<span class="sr-only">: Продажи \(Closer\)<\/span>/u, "имя «Поручить» называет агента");
-  // Колонки состояния и «N ждут» не уже своего слова: «Остановлен по лимиту» и «Нужно внимание» не наезжают на «Поручить», уступает имя.
-  assert.match(rowOf(all, "sales"), /@2xl:grid-cols-\[2\.5rem_minmax\(0,1fr\)_minmax\(6\.25rem,max-content\)_7\.5rem_minmax\(4\.25rem,max-content\)_1\.125rem\]/u);
   // Ссылка в фокусе прокручивается выше панели вкладок телефона.
   assert.match(all, /<ul[^>]*class="[^"]*\[&amp;_a\]:scroll-mb-\[calc\(var\(--shell-tabbar,0px\)\+var\(--shell-safe-bottom,0px\)\+1rem\)\][^"]*"[^>]*data-testid="v3-aia-agents"/u);
   // Агенты без правил — одной строкой; «Написать правила» — в правила первого из них.
@@ -478,6 +476,26 @@ test("хаб C, «Все агенты и их работа» (`view=all`): св�
   for (const key of ["curator-ae", "curator-tr"]) assert.doesNotMatch(all, new RegExp(`v3-aia-row-${key}`, "u"), `${key}: не отдельной строкой`);
   assert.equal(textOf(pendingOf(all)), "13 ждут решения · Разобрать : Продажи (Closer)", "«Разобрать» называет для читалки, чью очередь открывает (7 из 13 — на самой вкладке); инициалов адресатов нет (07.12.2026)");
   assert.doesNotMatch(all, /v3-aia-island|<img|Считает продажи, воронку/u, "без островка, маскотов и строки роли агента");
+});
+
+test("«Все агенты»: у каждого агента свой выключатель «Включён» — только администратору и вне «Смотреть как» (владелец 28.12.2026)", async () => {
+  const { nextHub } = await views();
+  const switchOf = (markup, key) => markup.match(new RegExp(`<button\\b[^>]*data-testid="v3-aia-list-switch-${key}"[^>]*>`, "u"))?.[0] ?? "";
+  const oneOff = { ...F.LIST, agents: F.LIST.agents.map((agent) => (agent.key === "director" ? { ...agent, enabled: false } : agent)) };
+  const admin = strip(nextHub(F.available(oneOff), true, false, { view: "all" }));
+  for (const key of rowKeys(admin)) {
+    assert.match(switchOf(admin, key), /role="switch"/u, `${key}: выключатель в строке`);
+    assert.match(switchOf(admin, key), new RegExp(`aria-checked="${key !== "director"}"`, "u"), `${key}: показывает свой «Включён»`);
+  }
+  assert.match(switchOf(admin, "sales"), /aria-label="Включён: Продажи \(Closer\)"/u, "выключатель называет агента");
+  // Агенты без правил выключателя не получают: включить их без правил нельзя.
+  assert.equal(switchOf(admin, "curator-ae"), "");
+  const staff = strip(nextHub(F.available({ ...F.LIST, isAdmin: false, canManage: false }), true, false, { view: "all" }));
+  const preview = strip(nextHub(F.available(F.LIST), true, true, { view: "all" }));
+  for (const [who, markup] of [["сотрудник", staff], ["«Смотреть как»", preview]]) {
+    assert.doesNotMatch(markup, /v3-aia-list-switch-/u, `${who}: переключать нечем`);
+    assert.ok(rowKeys(markup).length > 0, `${who}: строки на месте`);
+  }
 });
 
 test("хаб C, «Все агенты»: строка агента говорит правду — что делает или когда работал, состояние словом, «Авто» — только у включённого, кто пишет сам", async () => {

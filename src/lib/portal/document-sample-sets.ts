@@ -12,6 +12,12 @@
  * csca.cn запрещают перепечатку, у банков своих образцов нет, а фото свидетельства в новостях — с настоящими данными.
  * Исходники и отрисовка — scripts/portal/document-specimens (HTML -> JPG одной командой).
  *
+ * Чехия (29.12.2026, задание владельца: «по чехии у нас примеры доков чтобы было») — по «Путеводителю студента. Чехия» (набор
+ * 2027). Справка на английском на 600 000 сом с суммой в евро и номером карты и чек перевода нарисованы так же, как прочие;
+ * текст согласия родителей — из путеводителя, с пустыми местами вместо данных. Анкета языковой школы и счёт на депозит — листы
+ * из путеводителя: данные людей и реквизиты в них заменены нулями, печать размыта. Справку настоящего банка из путеводителя не
+ * взяли: бланк банка — шаблон для подделки (решение 23.11.2026).
+ *
  * Если у документа есть наборы для страны дела, справка показывает их вместо нарисованной схемы.
  */
 import type { DocumentKindCode } from "./document-catalog.ts";
@@ -24,6 +30,8 @@ export type DocumentSampleSetSource = Readonly<{
   label: Line;
   /** Только для этой страны (бланк медсправки — китайский). Без страны — для всех. */
   country?: GuideCountry;
+  /** Общий набор, вместо которого у этих стран стоит свой. */
+  exceptCountries?: readonly GuideCountry[];
   pages: readonly Readonly<{ file: string; caption: Line }>[];
   /** Пустой бланк, который студент печатает сам. */
   download?: Readonly<{ file: string; label: Line }>;
@@ -36,6 +44,8 @@ const NOTARY_EN: Line = { ru: "Заверка, англ.", ky: "Күбөлөнд
 const page = (n: number): Line => ({ ru: `Страница ${n}`, ky: `${n}-бет` });
 /** Нарисованный нами образец с вымышленными данными. */
 const FICTIONAL: Line = { ru: "Пример, данные вымышлены", ky: "Үлгү, маалыматтар ойдон чыгарылган" };
+/** Настоящий лист: данные людей и реквизиты закрыты. */
+const MASKED: Line = { ru: "Личные данные скрыты", ky: "Жеке маалыматтар жашырылган" };
 /** Официального образца нет нигде (CSCA): вид примерный, настоящий отчёт может выглядеть иначе. */
 const APPROXIMATE: Line = { ru: "Примерный вид, данные вымышлены", ky: "Болжолдуу көрүнүшү, маалыматтар ойдон чыгарылган" };
 
@@ -135,6 +145,13 @@ export const DOCUMENT_SAMPLE_SETS: Readonly<Partial<Record<DocumentKindCode, rea
   ],
   parental_consent: [
     {
+      id: "consent-cz",
+      label: { ru: "Текст для Чехии", ky: "Чехия үчүн текст" },
+      country: "CZ",
+      pages: [{ file: "cz-consent-1.jpg", caption: { ru: "Текст согласия", ky: "Макулдуктун тексти" } }],
+      download: { file: "cz-consent.pdf", label: { ru: "Скачать текст", ky: "Текстти жүктөп алуу" } },
+    },
+    {
       id: "consent",
       label: { ru: "Согласие у нотариуса", ky: "Нотариустагы макулдук" },
       pages: [{ file: "consent-1.jpg", caption: ORIGINAL }],
@@ -163,9 +180,39 @@ export const DOCUMENT_SAMPLE_SETS: Readonly<Partial<Record<DocumentKindCode, rea
   ],
   bank_statement: [
     {
+      id: "bank-cz",
+      label: { ru: "Справка на английском", ky: "Англисче маалымкат" },
+      country: "CZ",
+      pages: [{ file: "cz-bank-statement-1.jpg", caption: FICTIONAL }],
+    },
+    {
       id: "bank",
       label: { ru: "Справка на английском", ky: "Англисче маалымкат" },
+      // У Чехии другая сумма, эквивалент в евро и номер карты.
+      exceptCountries: ["CZ"],
       pages: [{ file: "bank-statement-1.jpg", caption: FICTIONAL }],
+    },
+  ],
+  application_form: [
+    {
+      id: "school-form-cz",
+      label: { ru: "Анкета языковой школы", ky: "Тил мектебинин анкетасы" },
+      country: "CZ",
+      pages: [{ file: "cz-school-form-1.jpg", caption: MASKED }],
+    },
+  ],
+  payment_receipt: [
+    {
+      id: "payment-cz",
+      label: { ru: "Чек", ky: "Чек" },
+      country: "CZ",
+      pages: [{ file: "cz-payment-1.jpg", caption: FICTIONAL }],
+    },
+    {
+      id: "deposit-bill-cz",
+      label: { ru: "Счёт из Чехии", ky: "Чехиядан келген эсеп" },
+      country: "CZ",
+      pages: [{ file: "cz-deposit-bill-1.jpg", caption: { ru: "Это счёт, а не чек", ky: "Бул чек эмес, төлөөчү эсеп" } }],
     },
   ],
   birth_certificate: [

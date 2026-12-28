@@ -30,7 +30,7 @@ export type HubRow = Readonly<{
   askHref: string | null;
   /** «Посмотреть» у последнего запуска с ошибкой — «История работы». */
   errorHref: string | null;
-  auto: boolean;
+  auto: boolean; enabled: boolean;
   /** «Не синхронизирован» у имени: причина ошибки словами или null (изменения ещё не отправлены); синхронизирован — null. */
   unsynced: Readonly<{ reason: string | null }> | null;
   status: HubStatus | null;
@@ -131,7 +131,7 @@ export function hubModel(input: HubInput): HubModel {
       unsynced,
       askHref: ready(agent) && !preview && words.status?.tone !== "danger" ? aiAgentHref(agent.key, { fresh: true }) : null,
       errorHref: words.status?.tone === "danger" && agent.stats.lastRunStatus === "failed" ? aiAgentHref(agent.key, { tab: "runs" }) : null,
-      auto: agent.autoSend && agent.enabled, waiting: agent.stats.draftsPending, ...words,
+      auto: agent.autoSend && agent.enabled, enabled: agent.enabled, waiting: agent.stats.draftsPending, ...words,
       ...(reason ? { line: reason, tail: reason } : {}),
     };
   });

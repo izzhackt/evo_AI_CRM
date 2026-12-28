@@ -1,17 +1,18 @@
 /**
  * Сводка «Отчёта продаж» как в таблице отдела (владелец 27.12.2026): «План продаж» и строки менеджеров (план, факт, остаток, сумма
  * поступлений в сомах) и блок валют. Считается из тех же строк выборки, что таблица (по дате продажи, без архива). «Факт» — как продажи:
- * отказы (307) не считаются; поступления — все оплаты записей, включая отказные: деньги получены (так считает и таблица отдела).
+ * отказы (307) не считаются; поступления — все оплаты записей и доплаты (499), включая отказные: деньги получены (так считает и таблица отдела).
  * Пересчёт только по курсу EVO; нет курса валюты — суммы в сомах нет, а не ноль.
  */
 import type { SalesRegisterRow, SalesRegisterTarget } from "./platform-sales-register-contract.ts";
 import { salesConvertMinor, type SalesEvoRates } from "./sales-evo-rate.ts";
+import { salesRowReceived } from "./sales-register-view.ts";
 
-/** Порядок строк блока валют как в таблице отдела. RUB CRM не принимает: строка есть, цифр нет. */
+/** Порядок строк блока валют как в таблице отдела. */
 export const SALES_EXCEL_CURRENCIES = ["USD", "KGS", "RUB", "EUR"] as const;
 
 export type SalesPlanLine = Readonly<{ name: string; plan: number | null; fact: number; rest: number | null; receivedKgsMinor: number | null }>;
-export type SalesCurrencyLine = Readonly<{ currency: string; minor: number | null; kgsMinor: number | null }>;
+export type SalesCurrencyLine = Readonly<{ currency: string; minor: number; kgsMinor: number | null }>;
 export type SalesExcelSummary = Readonly<{
   total: SalesPlanLine;
   managers: readonly SalesPlanLine[];
@@ -50,19 +51,19 @@ export function salesExcelSummary(args: Readonly<{
     const person = people.get(key) ?? empty(name || "Менеджер не указан");
     people.set(key, person);
     if (!row.withdrawal) { person.fact += 1; total.fact += 1; }
-    if (row.paidMinor === null || !row.paidCurrency) {
-      if (!row.withdrawal) paidUnknown += 1;
-      continue;
+    const received = salesRowReceived(row);
+    if (!received.length && !row.withdrawal) paidUnknown += 1;
+    for (const payment of received) {
+      paid.set(payment.currency, (paid.get(payment.currency) ?? 0) + payment.minor);
+      const kgs = salesConvertMinor(payment.minor, payment.currency, "KGS", args.rates);
+      if (kgs === null) {
+        missing.add(payment.currency);
+        person.incomplete = total.incomplete = true;
+        continue;
+      }
+      person.kgs += kgs;
+      total.kgs += kgs;
     }
-    paid.set(row.paidCurrency, (paid.get(row.paidCurrency) ?? 0) + row.paidMinor);
-    const kgs = salesConvertMinor(row.paidMinor, row.paidCurrency, "KGS", args.rates);
-    if (kgs === null) {
-      missing.add(row.paidCurrency);
-      person.incomplete = total.incomplete = true;
-      continue;
-    }
-    person.kgs += kgs;
-    total.kgs += kgs;
   }
 
   const month = args.planMonth ? args.targets.filter((target) => target.reportMonth === args.planMonth) : [];
@@ -83,7 +84,6 @@ export function salesExcelSummary(args: Readonly<{
     managers: [...people.entries()].map(([key, sum]) => line(sum, plans.get(key) ?? null))
       .sort((a, b) => b.fact - a.fact || a.name.localeCompare(b.name, "ru")),
     currencies: SALES_EXCEL_CURRENCIES.map((currency) => {
-      if (currency === "RUB") return { currency, minor: null, kgsMinor: null };
       const minor = paid.get(currency) ?? 0;
       return { currency, minor, kgsMinor: minor === 0 ? 0 : salesConvertMinor(minor, currency, "KGS", args.rates) };
     }),

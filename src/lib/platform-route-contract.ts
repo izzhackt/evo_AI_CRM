@@ -432,6 +432,11 @@ const CONTRACT_PATH = "/api/v3/contract";
 const CASE_CONTRACT_FILE_UPLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CASE_CONTRACT_FILE_DOWNLOAD_PATH = /^\/api\/v2\/case-contract-files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
 
+// Чеки «Отчёта продаж» (миграция 499): POST загружает файл (менеджер отдела продаж, размер/тип/подпись/ClamAV), GET открывает его
+// (кто видит строку отчёта). Право проверяют маршрут и база.
+const SALES_RECEIPT_UPLOAD_PATH = /^\/api\/v3\/sales-register-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SALES_RECEIPT_DOWNLOAD_PATH = /^\/api\/v3\/sales-register-receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/download$/i;
+
 /** The one staff API image the browser may keep (the route sets `private, max-age` for a current version). */
 export function isChatAvatarApi(path: string): boolean {
   return INBOX_AVATAR_PATH.test(path);
@@ -469,6 +474,8 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === QUICK_REPLY_FILE_UPLOAD_PATH ||
     QUICK_REPLY_FILE_VIEW_PATH.test(path) ||
     path === CONTRACT_PATH ||
+    SALES_RECEIPT_UPLOAD_PATH.test(path) ||
+    SALES_RECEIPT_DOWNLOAD_PATH.test(path) ||
     CASE_CONTRACT_FILE_UPLOAD_PATH.test(path) ||
     CASE_CONTRACT_FILE_DOWNLOAD_PATH.test(path) ||
     AI_AGENT_ANSWER_PATH.test(path) ||

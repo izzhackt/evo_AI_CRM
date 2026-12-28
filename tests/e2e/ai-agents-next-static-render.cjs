@@ -108,6 +108,7 @@ const EVENTS = [
   { id: "e5", at: "2026-10-27T10:20:10.000Z", kind: "status", status: "idle", stopReason: "end_turn" },
 ];
 export async function updateAiAgentAction(_p, form) { rec("update", form); await wait(120); return saved(form, "Сохранено."); }
+export async function setAiAgentEnabledAction(_p, form) { rec("enabled", form); await wait(120); return saved(form, "Сохранено."); }
 export async function setAiAgentsPowerAction(_p, form) { rec("power", form); await wait(120); return saved(form, "Сохранено."); }
 export async function saveAiAgentInstructionsAction(_p, form) { rec("saveInstructions", form); await wait(120); return saved(form, "Правила сохранены."); }
 export async function syncAiAgentAction(_p, form) { rec("sync", form); await wait(120); return saved(form, "Агент синхронизирован с Claude."); }

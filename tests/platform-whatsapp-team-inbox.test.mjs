@@ -1,5 +1,6 @@
-// «WhatsApp: отвечать могут все сотрудники» (решение владельца 06.10.2026,
-// «нет, все могут»). Узел-слой: меню и маршрут следуют праву communication.read.full,
+// «WhatsApp: отвечать могут все сотрудники» (решение владельца 06.10.2026, «нет, все могут»), сужено 28.12.2026: общая очередь —
+// тем, кто ведёт продажи, куратору — чаты его студентов (492; в базе — supabase/tests/platform_curator_own_scope.sql).
+// Узел-слой: меню и маршрут следуют праву communication.read.full,
 // решения страницы WhatsApp, которые зависят только от актёра, и контракт миграции 261
 // (самопроверяемая правка оценщика прав, одна добавочная строка контекста, только две
 // permission-ключа и только очередь продаж). Что сотрудник видит и в какие диалоги
@@ -11,7 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { staffCan, staffCanAccessRoute } from "../src/lib/platform-access.ts";
+import { staffCan, staffCanAccessRoute, staffWorksSales } from "../src/lib/platform-access.ts";
 import { inboxPresentationQueue, inboxReplyActor } from "../src/lib/v3/inbox-access.ts";
 import { buildV3Navigation } from "../src/lib/v3/navigation.ts";
 import { staffRoleKeys } from "./e2e/staff-role-templates.cjs";
@@ -36,14 +37,14 @@ const menu = (actor, href = "/main") => {
 };
 
 // ---------------------------------------------------------------------------
-// The menu: «WhatsApp» for every holder of communication.read.full (06.10.2026)
+// The menu: Inbox for every holder of communication.read.full, in the person's own department (28.12.2026)
 // ---------------------------------------------------------------------------
-for (const role of ["admissions", "admissions-manager", "sales", "sales-manager"]) {
-  test(`${role} (migration 173 bundle + common role): WhatsApp stands in «Продажи» and its page opens`, () => {
+for (const [role, department] of [["admissions", "admissions"], ["admissions-manager", "admissions"], ["sales", "sales"], ["sales-manager", "sales"]]) {
+  test(`${role} (migration 173 bundle + common role): Inbox stands in their own department and its page opens`, () => {
     const keys = staffRoleKeys(role);
     assert.ok(keys.includes("communication.read.full") && keys.includes("communication.manual.send"), "the bundle holds both WhatsApp keys");
     const { every, place } = menu(staff(keys));
-    assert.equal(place("inbox"), "sales", role);
+    assert.equal(place("inbox"), department, role);
     assert.deepEqual(every.find((link) => link.id === "inbox"), {
       id: "inbox", href: "/inbox", route: "/inbox", label: "Inbox",
     });
@@ -55,17 +56,38 @@ for (const role of ["admissions", "admissions-manager", "sales", "sales-manager"
   });
 }
 
-test("rule D still hides the sales board from admissions roles; they have WhatsApp and «Отчёт продаж», and «Заявки» are the admin's only", () => {
+test("admissions roles have no «Продажи» at all, by the menu and by the address; «Заявки» are the admin's only (28.12.2026)", () => {
   for (const role of ["admissions", "admissions-manager"]) {
-    const { model, every } = menu(staff(staffRoleKeys(role)));
-    assert.deepEqual(model.groups.find((group) => group.id === "sales")?.links.map((link) => link.id),
-      ["inbox", "sales-dynamics"], role);
-    assert.equal(every.some((link) => link.id === "pipeline"), false, `${role}: no sales board`);
+    const actor = staff(staffRoleKeys(role));
+    const { model, every } = menu(actor);
+    assert.equal(model.groups.some((group) => group.id === "sales"), false, role);
+    assert.deepEqual(every.filter((link) => ["pipeline", "sales-dynamics", "quick-replies", "requests", "finance"].includes(link.id)), [], role);
+    for (const route of ["/pipeline", "/requests", "/quick-replies", "/finance", "/ai-agent"]) assert.equal(staffCanAccessRoute(actor, route), false, `${role}: ${route}`);
+    // `lead.read` is what opens the lead of the curator's own student (the case card), so it stays.
+    assert.equal(staffCan(actor, "sales.read"), true, role);
+    assert.equal(staffWorksSales(actor), false, role);
   }
   for (const role of ["sales", "sales-manager"]) {
-    assert.deepEqual(menu(staff(staffRoleKeys(role))).model.groups[0].links.map((link) => link.id),
-      ["pipeline", "inbox", "quick-replies"], role);
+    const actor = staff(staffRoleKeys(role));
+    assert.deepEqual(menu(actor).model.groups[0].links.map((link) => link.id), ["pipeline", "inbox", "quick-replies"], role);
+    assert.equal(staffWorksSales(actor), true, role);
   }
+});
+
+test("who works in sales: leads or the sales report; the role preview follows its role", () => {
+  for (const [label, actor, works] of [
+    ["salesperson", staff(["lead.read", "lead.sales.workflow.manage"]), true],
+    ["report reader", staff(["sales.register.read"]), true],
+    ["a lead reader alone", staff(["lead.read"]), false],
+    ["both departments", staff(["case.read.full", "lead.sales.workflow.manage"]), true],
+    ["no rights", staff([]), false],
+    ["admin", preview(null), true],
+    ["preview of «Продажи»", preview("sales"), true],
+    ["preview of «Сопровождение»", preview("admissions"), false],
+  ]) assert.equal(staffWorksSales(actor), works, label);
+  const both = staff(["case.read.full", "lead.read", "lead.sales.workflow.manage", "communication.read.full"]);
+  assert.equal(menu(both).place("inbox"), "sales", "both departments: Inbox with the shared queue stands once, in «Продажи»");
+  assert.equal(menu(both).every.filter((link) => link.id === "inbox").length, 1);
 });
 
 test("the menu still follows the permission: no communication.read.full, no WhatsApp item and no page", () => {
@@ -97,19 +119,19 @@ test("Student-private surfaces are not opened by the WhatsApp rule: «Переп
   assert.equal(menu(caseReader).every.some((link) => link.id === "inbox"), false);
 });
 
-test("the Admin's role preview follows the role: «Приёмная» and «Продажи» both list WhatsApp, the Admin keeps it", () => {
-  for (const role of ["admissions", "sales", null]) {
+test("the Admin's role preview follows the role: Inbox stands in that role's department, the Admin keeps it in «Продажи»", () => {
+  for (const [role, department] of [["admissions", "admissions"], ["sales", "sales"], [null, "sales"]]) {
     const { place } = menu(preview(role));
-    assert.equal(place("inbox"), "sales", String(role));
+    assert.equal(place("inbox"), department, String(role));
   }
 });
 
 // ---------------------------------------------------------------------------
 // The two page decisions that depend only on the actor
 // ---------------------------------------------------------------------------
-test("role preview queue: only «Продажи» is filtered; «Приёмная» and the Admin see every queue (06.10.2026)", () => {
+test("role preview queue: each role previews its own queue, the Admin sees every queue", () => {
   assert.equal(inboxPresentationQueue({ presentationRole: "sales" }), "sales");
-  assert.equal(inboxPresentationQueue({ presentationRole: "admissions" }), undefined);
+  assert.equal(inboxPresentationQueue({ presentationRole: "admissions" }), "admissions", "28.12.2026: no sales chats in the admissions preview");
   assert.equal(inboxPresentationQueue({ presentationRole: "admin" }), undefined);
   assert.equal(inboxPresentationQueue({ presentationRole: null }), undefined);
 });

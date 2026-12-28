@@ -47,7 +47,8 @@ function Face({ pick }: Readonly<{ pick: HubPick }>) {
 
 /**
  * «Помощник в чате ОП» (решение владельца 26.12.2026, название 27.12): не агент каталога и поручений не берёт, поэтому плитка — ссылка на
- * его страницу `/ai-agent`, а не кнопка выбора. Только на компьютере: CRM — для ноутбука.
+ * его страницу `/ai-agent`, а не кнопка выбора. Только у отдела продаж и администратора (28.12.2026) и только на компьютере:
+ * CRM — для ноутбука.
  */
 function AssistantTile() {
   return (
@@ -86,9 +87,11 @@ function RulesTile({ rules }: Readonly<{ rules: NonNullable<HubStart["rules"]> }
  * который не помещается, листается вбок: у него фокус и имя, только пока он прокручивается (`useScrollable`); на компьютере
  * плитки переносятся по центру.
  */
-export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
+export function NextHubTiles({ picks, rules, assistant, selected, onSelect }: Readonly<{
   picks: readonly HubPick[];
   rules: HubStart["rules"];
+  /** Сотруднику открыт «Помощник в чате ОП» — его плитка последней в ряду. */
+  assistant: boolean;
   /** Выбранный агент; после «×» у упоминания в поле — никто (`undefined`), ни одна плитка не нажата. */
   selected?: AiAgentKey;
   onSelect?: (key: AiAgentKey) => void;
@@ -121,7 +124,7 @@ export function NextHubTiles({ picks, rules, selected, onSelect }: Readonly<{
             <Face pick={pick} />
           </div>
         )))}
-        {onSelect ? <AssistantTile /> : <div role="listitem" className="contents"><AssistantTile /></div>}
+        {!assistant ? null : onSelect ? <AssistantTile /> : <div role="listitem" className="contents"><AssistantTile /></div>}
       </div>
       {rules ? <RulesTile rules={rules} /> : null}
     </div>

@@ -18,6 +18,7 @@ import {
   normalizePlatformWhatsAppChatState,
 } from "../src/lib/platform-communications.ts";
 import { parsePlatformWhatsAppTransport } from "../src/lib/platform-whatsapp-transport.ts";
+import { inboxReadsNightReply } from "../src/lib/v3/inbox-access.ts";
 import { settingsIntegrations, settingsBlockingIntegrations } from "../src/lib/v3/settings-health.ts";
 import {
   REPLY_ACCESS_COPY,
@@ -346,7 +347,12 @@ test("the night autoresponder chip is off in a read-only chat: Wazzup path or a 
   const source = read("src/lib/v3/inbox-source.ts");
   assert.match(source, /const receiveOnly = conversationIsReceiveOnly\(channelStatus\.receiveOnly === true, thread\.conversation\.wahaSessionName\);/u);
   assert.match(source, /readAutoreplyAtNight\(actor, thread\.conversation\.id, receiveOnly\)/u);
-  assert.match(source, /if \(receiveOnly \|\| !staffHasPermission\(actor, "ai\.agent\.use"\)\) return false;/u, "no read of the autosend settings at all");
+  // Настройки автоответчика читаются только у чата, где он может ответить, и только для отдела продаж (28.12.2026).
+  const staff = (...permissionKeys) => ({ systemRole: "staff", presentationRole: null, assignments: [], permissionKeys: ["communication.read.full", "ai.agent.use", ...permissionKeys] });
+  const salesPerson = staff("lead.read", "lead.sales.workflow.manage");
+  assert.equal(inboxReadsNightReply(salesPerson, true), false, "no read of the autosend settings at all");
+  assert.equal(inboxReadsNightReply(salesPerson, false), true);
+  assert.equal(inboxReadsNightReply(staff("lead.read", "case.read.full"), false), false, "the sales assistant is not a curator's");
 });
 
 test("the settings card: type, last four digits only when given, last incoming, intake, no replies; no key, address or number", () => {

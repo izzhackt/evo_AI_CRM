@@ -31,7 +31,7 @@ type Query = Record<string, string | string[] | undefined>;
 const requestIdsFor = (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, randomUUID()]));
 
 /**
- * «ИИ-агент» (план ИИ-агента §12.2): все сотрудники (Q9, право ai.agent.use).
+ * «Помощник в чате ОП» (план ИИ-агента §12.2): отдел продаж и администратор (28.12.2026; прежде все с правом ai.agent.use, Q9).
  * Подразделы — настоящие ссылки `?section=`: «Материалы» (список,
  * загрузка, «Новая версия» `?replace=`, просмотр `?document=&page=&chunk=`),
  * «Лист сверки» (`?status=resolved`, `?document=`), «Лаборатория», «Правила

@@ -39,6 +39,17 @@ export function staffPresentationCan(actor: ActivePlatformActor, capability: Fix
     ? fixedRoleCan(actor.presentationRole, capability) : staffCan(actor, capability);
 }
 /**
+ * Ведёт продажи — лиды или отчёт продаж (решения владельца 26.09.2026 «D» и 28.12.2026). `lead.read` не признак: он есть и у куратора, ради
+ * лида его студента. Этим правилом закрыто общее отдела продаж: раздел «Продажи», воронка, чужие чаты, «Помощник в чате ОП». В базе то же
+ * правило держит `platform_private.staff_works_sales` (492), права сверяет `tests/curator-own-scope-sql.test.mjs`. Просмотр роли — по её `sales.read`.
+ */
+export const SALES_WORK_PERMISSIONS: readonly string[] = ["lead.sales.workflow.manage", "sales.register.read"];
+export function staffWorksSales(actor: ActivePlatformActor): boolean {
+  return isStaffPreview(actor)
+    ? staffPresentationCan(actor, "sales.read")
+    : SALES_WORK_PERMISSIONS.some((permission) => staffHasPermission(actor, permission));
+}
+/**
  * Вкладки страницы «Финансы» (решения владельца 06.11.2026). «Финансовый отчёт» и «Долги студентов» — подсказка права
  * `finance.read.full` (область «вся организация» проверяет база при чтении); «Отчёт продаж» — тем, кто читает записи отчёта
  * (`sales.register.read`) и админу. Просмотр роли не видит ни одной: страница отвечает «Нет доступа». Это подсказки
@@ -68,9 +79,12 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
   // «Быстрые ответы» (26.12.2026): то же право, что проверяет база (миграция 461); администратор проходит.
   if (route === "/quick-replies") return staffHasPermission(actor, "lead.sales.workflow.manage");
   if (route === "/documents") return staffHasPermission(actor, "document.read.full") || staffHasPermission(actor, "company.file.read");
-  // «ИИ-агент» (план ИИ-агента §12.2, §13): право ai.agent.use — у всех
-  // сотрудников через роли «… — общие разделы» (268); решает каждый RPC раздела.
-  if (route === "/ai-agent" || route === "/ai-agents") return staffHasPermission(actor, "ai.agent.use");
+  // «ИИ-агенты»: право ai.agent.use есть у всех сотрудников через роли «… — общие разделы» (268), каких агентов видит сотрудник, решает база.
+  // «Помощник в чате ОП» — помощник отдела продаж: ещё и работа с продажами (28.12.2026). И то и другое проверяет база (421, 492).
+  if (route === "/ai-agents") return staffHasPermission(actor, "ai.agent.use");
+  if (route === "/ai-agent") return staffHasPermission(actor, "ai.agent.use") && staffWorksSales(actor);
+  // Воронка продаж — тем, кто ведёт продажи: одного `lead.read` мало, он есть и у куратора (28.12.2026).
+  if (route === "/pipeline") return staffCan(actor, "sales.read") && staffWorksSales(actor);
   // «Настройки → Телефония» (план телефонии §11, §12; срез T4b): администратор,
   // как и раньше, и держатель telephony.manage («Телефония — руководитель»). Этому
   // сотруднику страница показывает один раздел — «Телефония»; остальные разделы

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isStaffPreview, staffHasPermission, staffPresentationCan } from "../platform-access.ts";
+import { isStaffPreview, staffHasPermission, staffPresentationCan, staffWorksSales } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { getPlatformSalesLead } from "../platform-sales.ts";
 import { leadDirectionFromWord, type InboxLeadPaneData } from "./inbox-lead-pane.ts";
@@ -10,11 +10,11 @@ import { readLeadInterest } from "./manual-lead-source.ts";
 
 /**
  * Панель лида «WhatsApp» (решение владельца 11.12.2026): четыре чтения по лиду открытого чата идут разом и независимо —
- * сбой одного убирает только его строки (честное «нет»), панель остаётся. Тяжёлого чтения профиля здесь нет. Нет права на
- * продажи или нет лида — панели нет (null), а не пустая.
+ * сбой одного убирает только его строки (честное «нет»), панель остаётся. Тяжёлого чтения профиля здесь нет. Сотрудник не
+ * ведёт продажи или нет лида — панели нет (null), а не пустая.
  */
 export async function readInboxLeadPane(actor: ActivePlatformActor, leadId: string): Promise<InboxLeadPaneData | null> {
-  if (!staffPresentationCan(actor, "sales.read")) return null;
+  if (!staffPresentationCan(actor, "sales.read") || !staffWorksSales(actor)) return null;
   const [lead, conditions, channel, interest] = await Promise.all([
     getPlatformSalesLead(actor, leadId).catch(() => null),
     readLeadSaleConditions(actor, leadId).catch(() => null),

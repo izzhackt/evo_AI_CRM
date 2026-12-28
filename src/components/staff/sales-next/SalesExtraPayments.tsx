@@ -7,8 +7,8 @@ import { bishkekDay } from "@/lib/platform-organization-time";
 import { extraDrafts, type ExtraDraft } from "./sales-payment-draft";
 
 /**
- * Доплаты записи (497): дата, сумма, валюта, примечание. Без суммы — это заметка о будущем платеже. Список заменяется целиком при
- * сохранении записи; поля без `name` — в команду уходит один JSON из формы.
+ * Доплаты записи (497): дата, сумма, валюта, примечание. С суммой дата обязательна; без суммы — это заметка о будущем платеже.
+ * Список заменяется целиком при сохранении записи; поля без `name` — в команду уходит один JSON из формы.
  */
 export function SalesExtraPayments({ value, onChange, currency }: Readonly<{ value: string; onChange: (json: string) => void; currency: string }>) {
   const rows = extraDrafts(value);
@@ -21,7 +21,7 @@ export function SalesExtraPayments({ value, onChange, currency }: Readonly<{ val
       {rows.map((row, index) => (
         <div key={row.id} className="grid grid-cols-2 gap-3 rounded-card border border-border p-3">
           <label className="min-w-0"><span className={fieldLabelCls}>Дата</span>
-            <input type="date" min="2000-01-01" max={row.amount.trim() ? bishkekDay() : undefined} value={row.paid_on}
+            <input type="date" min="2000-01-01" max={row.amount.trim() ? bishkekDay() : undefined} required={Boolean(row.amount.trim())} value={row.paid_on}
               onChange={(event) => change(index, "paid_on", event.target.value)} className={control} /></label>
           <label className="min-w-0"><span className={fieldLabelCls}>Сумма</span>
             <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={row.amount}

@@ -49,6 +49,8 @@ CREATE TABLE platform_private.sales_register_extra_payments (
   removed_by_membership_id UUID,
   UNIQUE (organization_id, id),
   CHECK ((amount_minor IS NULL) = (currency IS NULL)),
+  -- Деньги без даты не попали бы ни в один «Получено за месяц».
+  CHECK (amount_minor IS NULL OR paid_on IS NOT NULL),
   CHECK (paid_on IS NOT NULL OR amount_minor IS NOT NULL OR note <> ''),
   CHECK ((removed_at IS NULL) = (removed_by_membership_id IS NULL)),
   FOREIGN KEY (organization_id, record_id) REFERENCES platform_private.sales_register (organization_id, id),
@@ -125,7 +127,8 @@ BEGIN
       sum(CASE WHEN x.currency = s.currency THEN x.amount_minor::NUMERIC
             ELSE round(x.amount_minor * rf.kgs_per_unit / NULLIF(rt.kgs_per_unit, 0)) END) AS paid_minor,
       bool_or(x.currency IS DISTINCT FROM s.currency AND (rf.kgs_per_unit IS NULL OR rt.kgs_per_unit IS NULL)) AS unconverted
-    FROM sales_matched s
+    -- У лида с двумя делами продажа приходит двумя строками: доплаты считаются по продаже один раз.
+    FROM (SELECT DISTINCT sale_id, currency FROM sales_matched) s
     JOIN platform_private.sales_register_extra_payments x
       ON x.organization_id = p_organization_id AND x.record_id = s.sale_id AND x.removed_at IS NULL AND x.amount_minor IS NOT NULL
     LEFT JOIN rates rf ON rf.currency = x.currency
@@ -133,7 +136,9 @@ BEGIN
     GROUP BY s.sale_id
   ), sale_paid AS (
     SELECT f.sale_id, f.case_id, f.fields, f.currency, f.cost_minor,
-      coalesce(f.paid_amount, CASE WHEN e.sale_id IS NOT NULL THEN 0 END) AS paid_amount,
+      -- Первая оплата не разобрана (текст есть, суммы нет): продажа без дела в долги не входит, доплаты её не подменяют.
+      coalesce(f.paid_amount,
+        CASE WHEN e.sale_id IS NOT NULL AND btrim(coalesce(f.fields->>'paid_raw', '')) = '' THEN 0 END) AS paid_amount,
       CASE WHEN f.paid_minor IS NULL AND e.sale_id IS NULL THEN NULL
         ELSE coalesce(f.paid_minor, 0) + coalesce(e.paid_minor, 0) END AS paid_minor,
       f.unconverted OR coalesce(e.unconverted, FALSE) AS unconverted
@@ -196,7 +201,8 @@ CREATE FUNCTION platform_private.sales_register_prefill_parents()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF NEW.lead_id IS NOT NULL AND NEW.parent_name = '' THEN
-    SELECT left(btrim(coalesce(c.fields ->> 'student_parents', '')), 500) INTO NEW.parent_name
+    -- Карточка лида допускает переносы строк и табуляцию, поле отчёта — нет: иначе запись потом не исправить.
+    SELECT left(btrim(regexp_replace(coalesce(c.fields ->> 'student_parents', ''), '[[:cntrl:]]+', ' ', 'g')), 500) INTO NEW.parent_name
     FROM platform_private.lead_sale_conditions c
     WHERE c.organization_id = NEW.organization_id AND c.lead_id = NEW.lead_id;
     NEW.parent_name := coalesce(NEW.parent_name, '');
@@ -291,9 +297,11 @@ BEGIN
     IF (item_amount IS NULL) <> (item_currency IS NULL)
       OR (item_currency IS NOT NULL AND item_currency NOT IN ('USD', 'EUR', 'KGS', 'RUB')) THEN
       RAISE EXCEPTION 'sales_register_invalid_details' USING ERRCODE = '22023'; END IF;
-    -- Без суммы дата может быть будущей: так записывают обещанную доплату.
+    -- Без суммы дата может быть будущей: так записывают обещанную доплату. С суммой дата обязательна.
     item_date := platform_private.sales_register_detail_date(item -> 'paid_on',
       CASE WHEN item_amount IS NULL THEN DATE '2100-12-31' ELSE today END);
+    IF item_amount IS NOT NULL AND item_date IS NULL THEN
+      RAISE EXCEPTION 'sales_register_invalid_details' USING ERRCODE = '22023'; END IF;
     item_note := coalesce(platform_private.sales_register_detail_text(item -> 'note', 200), '');
     IF item_date IS NULL AND item_amount IS NULL AND item_note = '' THEN
       RAISE EXCEPTION 'sales_register_invalid_details' USING ERRCODE = '22023'; END IF;

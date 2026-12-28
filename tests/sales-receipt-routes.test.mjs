@@ -77,9 +77,9 @@ function world({ actor = MANAGER, infected = false, target, record, file } = {})
   return log;
 }
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
-function post(query = "", { origin = "http://localhost", bytes = PDF, type = "application/pdf" } = {}) {
+function post(query = "", { origin = "http://localhost", bytes = PDF, type = "application/pdf", name = "check.pdf" } = {}) {
   const body = new FormData();
-  body.append("file", new File([bytes], "check.pdf", { type }));
+  body.append("file", new File([bytes], name, { type }));
   return [new Request(`http://localhost/api/v3/sales-register-receipts/${RECORD}${query}`, { method: "POST", body, headers: { origin, host: "localhost" } }),
     { params: Promise.resolve({ recordId: RECORD }) }];
 }
@@ -116,6 +116,12 @@ test("a clean file goes into the record's folder and is written down for that pa
   assert.deepEqual([args.p_record_id, args.p_extra_payment_id, args.p_uploaded_by_membership_id, args.p_declared_mime_type,
     args.p_byte_size, args.p_original_filename, args.p_storage_object_name],
   [RECORD, id(4), MANAGER.membershipId, "application/pdf", PDF.byteLength, "check.pdf", log.stored[0]]);
+});
+
+test("control characters in a file name are dropped before it is written down: one of them would break reading the whole report", async () => {
+  const log = world();
+  assert.equal((await upload(...post("", { name: "scan\u0001\tcheck.pdf" }))).status, 201);
+  assert.equal(log.recorded[0].args.p_original_filename, "scancheck.pdf");
 });
 
 test("if the file cannot be written down, it is taken back out of storage", async () => {

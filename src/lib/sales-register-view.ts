@@ -178,6 +178,9 @@ export function salesRowReceived(row: SalesRegisterRow): readonly SalesExtraMone
   return [...first, ...salesRowExtras(row)];
 }
 
+/** Первая оплата записана текстом, который не разобран в сумму: доплаты её не заменяют, остаток не считается. */
+const firstPaymentUnclear = (row: SalesRegisterRow): boolean => row.paidMinor === null && row.paidRaw.trim() !== "";
+
 /**
  * Запись с отказом (307) остаётся в отчёте, но ждать с неё остаток нечего: долг человека,
  * который ушёл, в «Остаток» не входит, а то, что он успел оплатить, названо отдельно.
@@ -186,7 +189,8 @@ export function salesRowNoRemainder(row: SalesRegisterRow, rates?: SalesEvoRates
   if (row.archived) return "archived";
   if (row.withdrawal !== null) return "withdrawn";
   if (row.serviceCostMinor === null || row.serviceCostCurrency === null) return "no_cost";
-  if (row.paidMinor === null && !salesRowExtras(row).length) return row.paidRaw.trim() ? "paid_unclear" : "paid_missing";
+  if (firstPaymentUnclear(row)) return "paid_unclear";
+  if (row.paidMinor === null && !salesRowExtras(row).length) return "paid_missing";
   return salesRowPaidTotal(row, rates) === null ? "other_currency" : null;
 }
 
@@ -211,7 +215,7 @@ export function salesRowPaidTotal(row: SalesRegisterRow, rates?: SalesEvoRates):
   const target = row.serviceCostCurrency;
   if (!target) return null;
   const extras = salesRowExtras(row);
-  if (row.paidMinor === null && !extras.length) return null;
+  if (firstPaymentUnclear(row) || (row.paidMinor === null && !extras.length)) return null;
   let minor = 0;
   let byRate = false;
   if (row.paidMinor !== null) {

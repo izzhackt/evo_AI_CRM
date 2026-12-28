@@ -143,6 +143,9 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptProblem, setReceiptProblem] = useState<"file" | "upload" | null>(null);
   const finished = useRef(false);
+  // Форму могли закрыть, пока чек загружался: тогда с открытой страницы не уводим.
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const initialLeadRef = useRef(initialLead ?? null);
   const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => ({
     ...await saveSalesRegisterAction(previous, form), submittedVersion: base.version,
@@ -152,6 +155,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     if (recordId || finished.current || state.status !== "saved" || !state.recordId || !reportQuery) return;
     finished.current = true;
     if (receiptFile && !(await uploadSalesReceipt(state.recordId, receiptFile))) { setReceiptProblem("upload"); return; }
+    if (!mounted.current) return;
     const params = new URLSearchParams({ ...reportQuery, saved: state.recordId });
     // Дело студента открыла сама продажа: отчёт ведёт в него, а не только в карточку лида.
     if (state.studentCaseId) params.set("case", state.studentCaseId);
@@ -159,6 +163,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   });
   useEffect(() => { void finishSale(); }, [state.status, state.recordId]);
   const status = state.submittedVersion === base.version ? state.status : "idle";
+  const uploadingReceipt = !recordId && status === "saved" && receiptFile !== null && receiptProblem !== "upload";
   const fresh = fields(record, reportMonth, ownMembershipId, ownLabel);
   const displayValue = (key: string, value: string) => {
     if (key === "owner_membership_id") {
@@ -188,8 +193,14 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     setDraft(previous => ({ ...previous, country: value }));
     setCountryAuto(Boolean(value)); autoCurator(value);
   };
+  /** Файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
+  function forgetStudentDetails() {
+    setReceiptFile(null); setReceiptProblem(null);
+    setDraft(previous => ({ ...previous, parent_name: "", parent_phone: "", paid_date: "", receipt_note: "" }));
+  }
   function chooseLead(lead: SalesRegisterIntakeOptions["leads"][number] | null) {
     const generation = ++selectionGeneration.current;
+    if ((lead?.id ?? "") !== leadId) forgetStudentDetails();
     setLeadId(lead?.id ?? ""); setSelectedLead(lead); setConditionsPreview(null);
     // Страна из анкеты лида: в пустое поле «Страна» и куратор этой страны.
     const applicationCountry = lead?.applicationCountry ?? null;
@@ -220,6 +231,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   useEffect(() => { searchInitialLead(); }, []);
   const searchStudents = () => startSearch(async () => {
     const generation = ++selectionGeneration.current;
+    forgetStudentDetails();
     setLeadId(""); setSelectedLead(null); setConditionsPreview(null);
     const result = await searchSalesRegisterStudentsAction(studentQuery).catch(() => ({ status: "unavailable" as const, leads: [] }));
     if (generation !== selectionGeneration.current) return;
@@ -274,6 +286,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
             <label className="block"><span className={fieldLabelCls}>Имя или телефон</span><div className="flex gap-2">
               <input value={studentQuery} onChange={e => {
                 selectionGeneration.current += 1;
+                forgetStudentDetails();
                 setStudentQuery(e.target.value); setLeadId(""); setSelectedLead(null); setStudentResults([]); setSearchStatus("idle"); setConditionsPreview(null);
               }} onKeyDown={e => {
                 // Enter ищет: форма ниже сохраняет, а её кнопка до выбора лида недоступна — без этого Enter молчал.
@@ -313,7 +326,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
             {input("paid_date", "date")}{input("receipt_note", "text", false, 200, "например, нал")}
             <label className="block min-w-0"><span className={fieldLabelCls}>Файл чека</span>
               {/* Без `name`: файл уходит отдельной загрузкой после сохранения продажи. */}
-              <input type="file" accept={UPLOAD_DOCUMENT_ACCEPT} onChange={event => chooseReceipt(event.target.files?.[0] ?? null)} className="t-body-compact min-h-11 max-w-full" />
+              <input key={leadId} type="file" accept={UPLOAD_DOCUMENT_ACCEPT} onChange={event => chooseReceipt(event.target.files?.[0] ?? null)} className="t-body-compact min-h-11 max-w-full" />
               {receiptProblem === "file" ? <span role="alert" className="t-meta text-fg-2">Нужен PDF, JPEG или PNG до 25 МБ.</span> : null}</label>
           </div> : null}
         </> : null}
@@ -355,7 +368,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
         </> : null}
       </fieldset>
       {readUnavailable ? <p role="alert" className="t-body-compact text-fg-2">Актуальные данные недоступны. Ввод сохранён; отправка остановлена.</p> : null}
-      {status !== "idle" ? <p role={status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{status === "saved" && !recordId ? "Продажа добавлена" : MESSAGES[status]}</p> : null}
+      {status !== "idle" ? <p role={status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{status === "saved" && !recordId ? uploadingReceipt ? "Продажа добавлена. Загружаю чек…" : "Продажа добавлена" : MESSAGES[status]}</p> : null}
       {receiptProblem === "upload" && state.recordId && reportQuery ? <p role="alert" className="t-body-compact text-fg-2">Чек не загрузился. <Link
         href={`/finance?${new URLSearchParams({ ...reportQuery, record: state.recordId, edit: "true" }).toString()}`} className="underline underline-offset-4">Прикрепите его в записи</Link>.</p> : null}
       {status === "conditions_missing" && leadId ? <Link href={`/profile?id=${encodeURIComponent(leadId)}&tab=overview#sale-conditions`} className={`${btnGhostCls} min-h-11`}>Заполнить условия в карточке</Link> : null}
@@ -368,7 +381,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
         }}>Сверил изменения, продолжить с моим вводом</button>
       </div> : null}
       {status === "stale" || status === "unavailable" || readUnavailable ? <button type="button" className={`${btnGhostCls} min-h-11`} disabled={pending} onClick={() => router.refresh()}>Обновить данные без сброса ввода</button> : null}
-      <div className="flex flex-wrap gap-3"><button type="submit" disabled={!canSubmit} className={panel ? QUEUE_CONFIRM : `${btnCls} min-h-11`}>{pending ? "Сохраняем…" : recordId ? "Сохранить продажу" : "Сохранить"}</button><Link href={backHref} className={`${btnGhostCls} min-h-11`}>{status === "saved" ? panel ? "Готово" : "Готово — к отчёту" : "Отмена"}</Link></div>
+      <div className="flex flex-wrap gap-3"><button type="submit" disabled={!canSubmit} className={panel ? QUEUE_CONFIRM : `${btnCls} min-h-11`}>{pending ? "Сохраняем…" : recordId ? "Сохранить продажу" : "Сохранить"}</button>{uploadingReceipt ? null : <Link href={backHref} className={`${btnGhostCls} min-h-11`}>{status === "saved" ? panel ? "Готово" : "Готово — к отчёту" : "Отмена"}</Link>}</div>
     </form>
     {record ? <SalesReceipts record={record} canWrite={!record.archived && !readUnavailable} /> : null}
     {record ? <details className="border-t border-border pt-3"><summary className="t-label cursor-pointer py-3">Источник и архив</summary>

@@ -7,7 +7,7 @@ import { applyDownloadName } from "./download-file-name.ts";
 import { BUCKET_ID, errorResponse, readValidatedUpload, scanOrRespond, uuid } from "./platform-case-agreement-storage-route-handlers.ts";
 import { getPlatformSupabaseBackendConfig } from "./platform-supabase-backend-config.ts";
 import { createPlatformSupabaseServiceClient } from "./platform-supabase-service-client.ts";
-import { sameOrigin } from "./student-payment-receipts-route-handlers.ts";
+import { cleanReceiptFilename, sameOrigin } from "./student-payment-receipts-route-handlers.ts";
 
 /**
  * Чеки «Отчёта продаж» (миграция 497): загрузка и открытие файла. Тот же путь, что у чеков дела: база под сессией сотрудника решает,
@@ -60,7 +60,7 @@ export function createSalesReceiptUploadHandler() {
       if (stored.error) return errorResponse(503, "storage_unavailable");
       const saved = await service.schema("platform").rpc("record_sales_receipt_file_v1", {
         p_organization_id: organizationId, p_record_id: recordId, p_extra_payment_id: paymentId,
-        p_uploaded_by_membership_id: session.actor.membershipId, p_original_filename: upload.originalFilename.slice(0, 255),
+        p_uploaded_by_membership_id: session.actor.membershipId, p_original_filename: cleanReceiptFilename(upload.originalFilename),
         p_declared_mime_type: upload.declaredMimeType, p_byte_size: upload.bytes.byteLength, p_sha256_hex: upload.sha256Hex,
         p_storage_object_name: objectName, p_request_id: randomUUID(),
       });

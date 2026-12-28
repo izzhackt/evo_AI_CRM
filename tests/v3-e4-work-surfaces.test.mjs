@@ -16,7 +16,8 @@ import {
 import { profileTabAccess, resolveTab, tabsFor } from "../src/components/staff/profile/types.ts";
 import {
   SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, groupSalesLabels, managersWord, recordsDative, recordsWord, salesImportFlagText, salesLabelGroupOf, salesManualReview,
-  salesDay, salesDayParts, salesMoneySummary, salesPeriodSteps, salesRowContractPaid, salesRowNoRemainder, salesRowRemainder, salesRowReview, salesSummaryBasis, salesWord,
+  salesDay, salesDayParts, salesMoneySummary, salesPeriodSteps, salesRowContractPaid, salesRowNoRemainder, salesRowPaidTotal, salesRowRemainder, salesRowReview,
+  salesSummaryBasis, salesWord,
 } from "../src/lib/sales-register-view.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -239,6 +240,17 @@ test("«Отчёт продаж»: «Уточнить» names the server's reaso
   assert.deepEqual(salesSummaryBasis(rows, { year: 2026, month: 9 }), { total: 4, undated: 1, otherSaleDate: 1 });
   assert.deepEqual(salesSummaryBasis(rows, { year: 2026, month: undefined }), { total: 4, undated: 1, otherSaleDate: 0 });
   assert.deepEqual([1, 2, 9, 11, 21, 111].map(recordsDative), ["записи", "записям", "записям", "записям", "записи", "записям"]);
+});
+
+test("«Отчёт продаж»: extra payments lower the remainder, but they do not stand in for a first payment that was not read", () => {
+  const extra = { id: "x", paidOn: "2026-09-12", amountMinor: 10000, currency: "USD", note: "" };
+  assert.equal(salesRowRemainder(row({ extraPayments: [extra] })), 80000);
+  assert.equal(salesRowRemainder(row({ paidMinor: null, paidCurrency: null, paidRaw: "", extraPayments: [extra] })), 140000,
+    "no first payment at all: the extra payment is what was paid");
+  const unread = row({ paidMinor: null, paidCurrency: null, paidRaw: "половина", extraPayments: [extra] });
+  assert.equal(salesRowNoRemainder(unread), "paid_unclear");
+  assert.equal(salesRowRemainder(unread), null);
+  assert.equal(salesRowPaidTotal(unread), null);
 });
 
 test("«Отчёт продаж»: the month stepper crosses years, «весь год» steps by year; words agree with numbers", () => {

@@ -149,7 +149,8 @@ function parseExtraInput(json: string): Record<string, unknown>[] | null {
     const note = detailValue(rawNote, 200);
     if (!id || seen.has(id) || note === null || (paid_on !== "" && !parseSalesDate(paid_on)) || (amount_minor !== "" && !amount)
       || (amount === null) !== (code === "") || (code !== "" && !SALES_CURRENCIES.includes(code as SalesCurrency))
-      || (paid_on === "" && amount === null && note === "")) return null;
+      // Деньги без даты не попали бы ни в один «Получено за месяц».
+      || (paid_on === "" && (amount !== null || note === ""))) return null;
     seen.add(id);
     result.push({ id, paid_on: paid_on || null, amount_minor: amount === null ? null : String(amount), currency: code || null, note });
   }

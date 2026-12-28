@@ -2,7 +2,7 @@ import type { SalesRegisterRow } from "@/lib/platform-sales-register-contract";
 import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import {
   SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder,
-  salesRowReview, salesWithdrawalTone,
+  salesRowExtras, salesRowPaidTotal, salesRowReview, salesWithdrawalTone,
 } from "@/lib/sales-register-view";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
 
@@ -45,6 +45,10 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
   const remainderMinor = salesRowRemainder(row, ctx.rates);
   const remainder = remainderMinor === null ? null : salesMoney(remainderMinor, row.serviceCostCurrency);
   const noRemainder = salesRowNoRemainder(row, ctx.rates);
+  // С доплатами остаток — это стоимость минус всё оплаченное, а не только первая оплата.
+  const total = salesRowExtras(row).length ? salesRowPaidTotal(row, ctx.rates) : null;
+  const allPaid = total && salesMoney(total.minor, row.serviceCostCurrency);
+  const allPaidWord = total?.byRate ? "оплачено с доплатами по\u00a0курсу\u00a0EVO" : "оплачено с доплатами";
   const why = noRemainder === null ? null : SALES_NO_REMAINDER_TEXT[noRemainder];
   const word = row.withdrawal ? salesWithdrawalWord(row.withdrawal.kind) : null;
   return {
@@ -82,7 +86,8 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
     paidContract: contract ? `${contract} ${contractWord}` : null,
     paidMinor: row.paidMinor,
     remainder,
-    remainderTitle: why ?? (remainder && contract ? `${remainder}: стоимость ${cost} − оплачено ${contractWord} ${contract}` : remainder),
+    remainderTitle: why ?? (remainder && allPaid ? `${remainder}: стоимость ${cost} − ${allPaidWord} ${allPaid}`
+      : remainder && contract ? `${remainder}: стоимость ${cost} − оплачено ${contractWord} ${contract}` : remainder),
     noRemainder: why,
     reviewText: review.state === "review" ? review.reasons.join(", ") : review.state === "checked" ? "Сверено" : review.state === "status_missing" ? SALES_STATUS_MISSING_TEXT : "В архиве",
     reviewTone: review.state === "review" ? "review" : "quiet",

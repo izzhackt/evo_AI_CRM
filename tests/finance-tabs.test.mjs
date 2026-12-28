@@ -264,6 +264,11 @@ test("the sales table carries the owner's columns as stored, the debt is cost - 
   const plain = (value) => value.replace(/\u00a0/gu, " ");
   assert.deepEqual([sheet.phone, sheet.direction, plain(sheet.costAmount), sheet.costCurrency, plain(sheet.paidAmount), sheet.paidCurrency, sheet.dateFull],
     ["+996 000 000 001", "Тестовое направление", "1 900,00", "USD", "400,00", "KGS", "10.09.2026"]);
+  // С доплатами подсказка остатка называет всё оплаченное: 1 000 − (400 + 150) = 450.
+  const extra = { id: "78000000-0000-4000-8000-0000000000e1", paidOn: "2026-09-20", amountMinor: 15000, currency: "USD", note: "" };
+  const added = salesRowData(saleRow({ extraPayments: [extra] }), ctx);
+  assert.equal(added.debtMinor, 45000);
+  for (const part of ["450 USD", "1 000 USD", "550 USD"]) assert.ok(plain(added.remainderTitle).includes(part), `${part} in ${added.remainderTitle}`);
   const blank = salesRowData(saleRow({ serviceCostMinor: null, serviceCostCurrency: null, paidMinor: null, paidCurrency: null, signingDate: null }), ctx);
   assert.deepEqual([blank.costAmount, blank.costCurrency, blank.paidAmount, blank.paidCurrency, blank.dateFull], [null, null, null, null, null], "no data - no invented number");
 

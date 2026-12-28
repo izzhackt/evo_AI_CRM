@@ -119,6 +119,8 @@ test("«Исправить запись» sends every payment field and the whol
 test("a payment field that cannot be saved stops before the database", async () => {
   const bad = [{ paid_date: "3 декабря" }, { parent_name: "x".repeat(501) }, { extra_payments: "[" },
     { extra_payments: JSON.stringify([{ id: id(9), paid_on: "", amount_minor: "700", currency: "", note: "" }]) },
+    // Money without a date would never reach «Получено за месяц».
+    { extra_payments: JSON.stringify([{ id: id(9), paid_on: "", amount_minor: "700", currency: "KGS", note: "" }]) },
     { extra_payments: JSON.stringify([{ id: id(9), paid_on: "", amount_minor: "", currency: "", note: "" }]) },
     { extra_payments: JSON.stringify([{ id: id(9), paid_on: "", amount_minor: "invalid", currency: "USD", note: "" }]) },
     { extra_payments: JSON.stringify([{ id: id(9), paid_on: "", amount_minor: "1", currency: "CNY", note: "" }]) }];

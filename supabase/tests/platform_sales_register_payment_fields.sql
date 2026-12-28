@@ -196,7 +196,8 @@ UPDATE platform.leads SET current_owner_membership_id = pg_temp.srpf_id(303) WHE
 INSERT INTO platform_private.lead_sale_conditions(organization_id, lead_id, fields, revision, updated_by_membership_id)
 VALUES (pg_temp.srpf_id(1), :'srpf_lead_1', platform_private.lead_sale_condition_fields(jsonb_build_object(
     'signing_date', '2026-11-07', 'service_cost_minor', 100000, 'service_cost_currency', 'USD', 'service_cost_raw', '1000 USD',
-    'paid_minor', 20000, 'paid_currency', 'USD', 'paid_raw', '200 USD', 'student_parents', 'SRPF Мама Первого',
+    -- The lead card allows line breaks and tabs in «Родители»; the report field does not.
+    'paid_minor', 20000, 'paid_currency', 'USD', 'paid_raw', '200 USD', 'student_parents', E'SRPF Мама\r\n\tПервого',
     'student_phones', '+996 000 000 111')), 1, pg_temp.srpf_id(301)),
   (pg_temp.srpf_id(1), :'srpf_lead_2', platform_private.lead_sale_condition_fields(jsonb_build_object(
     'signing_date', '2026-11-09', 'service_cost_minor', 10000000, 'service_cost_currency', 'RUB', 'service_cost_raw', '100000 RUB',
@@ -264,6 +265,7 @@ FROM (VALUES
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, '2030-01-01', '100', 'USD')))),
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, '2026-12-01', '100', 'CNY')))),
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, '2026-12-01', '100', NULL)))),
+  (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, NULL, '100', 'USD', 'нал')))),
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, '2026-12-01', '0', 'USD')))),
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, NULL, NULL, NULL)))),
   (jsonb_build_object('extra_payments', jsonb_build_array(pg_temp.srpf_payment(3001, '2026-02-30', NULL, NULL)))),
@@ -283,6 +285,9 @@ SELECT pg_temp.srpf_assert((SELECT version = 2 AND parent_phone = '+996 000 000 
   'absent keys keep their values');
 SELECT pg_temp.srpf_assert((SELECT count(*) = 3 FROM platform_private.sales_register_extra_payments WHERE record_id = :'srpf_record_1' AND removed_at IS NULL),
   'three extra payments');
+SELECT pg_temp.srpf_assert(pg_temp.srpf_edit(102, 906, :'srpf_record_1', (SELECT jsonb_build_object('parent_name', parent_name)
+    FROM platform_private.sales_register WHERE id = :'srpf_record_1')) ? 'ok',
+  'a name taken from a card with line breaks can be saved again');
 
 -- ---------------------------------------------------------------------------
 -- 4. Money everywhere.
@@ -338,6 +343,43 @@ SELECT pg_temp.srpf_assert((SELECT count(*) FILTER (WHERE removed_at IS NULL) = 
 SELECT pg_temp.srpf_assert(pg_temp.srpf_edit(102, 905, :'srpf_record_2', jsonb_build_object('extra_payments', jsonb_build_array(
     pg_temp.srpf_payment(3001, '2026-12-05', '100', 'USD')))) ->> 'message' = 'sales_register_invalid_details',
   'another record''s payment id is not taken over');
+
+-- ---------------------------------------------------------------------------
+-- 4a. Debts of a lead with two cases, and of sales without a case. Undone afterwards.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.srpf_debt_rows(p_sale UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT coalesce((SELECT jsonb_agg(jsonb_build_object('paid', r -> 'paid_minor', 'debt', r -> 'debt_minor'))
+    FROM jsonb_array_elements(pg_temp.srpf_call(101, format('platform.student_debts_v2(%L::UUID)', pg_temp.srpf_id(1))) #> '{ok,rows}') AS r
+    WHERE r ->> 'sale_id' = p_sale::TEXT), '[]'::JSONB)
+$$;
+SAVEPOINT srpf_debt_cases;
+-- A closed earlier case of the same lead (one open and one closed case is allowed).
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases
+  SELECT (jsonb_populate_record(NULL::platform.student_cases, to_jsonb(c) || jsonb_build_object('id', pg_temp.srpf_id(7001),
+    'source_key', 'srpf-earlier-case', 'public_application_id', NULL, 'pilot_change_request_id', NULL,
+    'state', 'closed', 'closed_at', clock_timestamp()))).*
+  FROM platform.student_cases c WHERE c.id = :'srpf_case_1';
+SET LOCAL session_replication_role = origin;
+-- 1000 USD − (200 first + 100 extra) on each case, the extra payment counted once.
+SELECT pg_temp.srpf_assert(pg_temp.srpf_debt_rows(:'srpf_record_1')
+  = '[{"paid": 30000, "debt": 70000}, {"paid": 30000, "debt": 70000}]'::JSONB,
+  'two cases do not double the extra payments: ' || pg_temp.srpf_debt_rows(:'srpf_record_1')::TEXT);
+-- Two report rows without a case: a first payment that was not read, and none at all.
+INSERT INTO platform_private.sales_register(id, organization_id, report_month, fields) VALUES
+  (pg_temp.srpf_id(6101), pg_temp.srpf_id(1), DATE '2026-11-01', '{"applicant_name":"SRPF Без Дела Один",
+    "service_cost_minor":50000,"service_cost_currency":"USD","paid_raw":"двести нал"}'),
+  (pg_temp.srpf_id(6102), pg_temp.srpf_id(1), DATE '2026-11-01', '{"applicant_name":"SRPF Без Дела Два",
+    "service_cost_minor":50000,"service_cost_currency":"USD"}');
+INSERT INTO platform_private.sales_register_extra_payments(id, organization_id, record_id, paid_on, amount_minor, currency,
+  created_by_membership_id)
+SELECT pg_temp.srpf_id(6200 + n), pg_temp.srpf_id(1), pg_temp.srpf_id(6100 + n), DATE '2026-12-01', 10000, 'USD', pg_temp.srpf_id(302)
+FROM unnest(ARRAY[1, 2]) AS n;
+SELECT pg_temp.srpf_assert(pg_temp.srpf_debt_rows(pg_temp.srpf_id(6101)) = '[]'::JSONB,
+  'an unread first payment stays unread, the extra payment does not replace it: ' || pg_temp.srpf_debt_rows(pg_temp.srpf_id(6101))::TEXT);
+SELECT pg_temp.srpf_assert(pg_temp.srpf_debt_rows(pg_temp.srpf_id(6102)) = '[{"paid": 10000, "debt": 40000}]'::JSONB,
+  'with no first payment the extra payment is what was paid: ' || pg_temp.srpf_debt_rows(pg_temp.srpf_id(6102))::TEXT);
+ROLLBACK TO SAVEPOINT srpf_debt_cases;
 
 -- ---------------------------------------------------------------------------
 -- 5. Receipts.

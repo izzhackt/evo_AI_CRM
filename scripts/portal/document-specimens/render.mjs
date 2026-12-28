@@ -12,12 +12,18 @@ import sharp from "sharp";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, "../../../public/portal/document-samples");
-const NAMES = ["bank-statement", "ielts", "hsk", "csca", "birth-certificate"];
+const NAMES = ["bank-statement", "ielts", "hsk", "csca", "birth-certificate", "cz-bank-statement", "cz-consent", "cz-payment"];
+/** Тексты, которые студент скачивает и печатает: тот же лист без водяного знака, PDF рядом с картинкой. */
+const PRINTABLE = new Set(["cz-consent"]);
+/** Без имён - все листы; с именами (`render.mjs cz-consent`) - только названные. */
+const selected = process.argv.slice(2);
+const unknown = selected.filter((name) => !NAMES.includes(name));
+if (unknown.length > 0) throw new Error(`Нет такого образца: ${unknown.join(", ")}`);
 
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 });
-  for (const name of NAMES) {
+  for (const name of selected.length > 0 ? selected : NAMES) {
     await page.goto(pathToFileURL(path.join(here, `${name}.html`)).href, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
@@ -30,6 +36,10 @@ try {
     const thumb = path.join(out, `${name}-1-t.jpg`);
     await sharp(png).resize({ width: 1300, height: 1300, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 64 }).toFile(full);
     await sharp(png).resize({ width: 240, height: 240, fit: "inside" }).jpeg({ quality: 60 }).toFile(thumb);
+    if (PRINTABLE.has(name)) {
+      await page.evaluate(() => document.body.classList.add("print"));
+      await page.pdf({ path: path.join(out, `${name}.pdf`), format: "A4", printBackground: true });
+    }
     console.log(`${name}-1.jpg и миниатюра записаны`);
   }
 } finally {

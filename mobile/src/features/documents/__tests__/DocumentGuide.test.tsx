@@ -615,6 +615,18 @@ describe("Пример: страна дела (миграция 373)", () => {
     expect(screen.getByTestId("guide-sample", { includeHiddenElements: true })).toBeTruthy();
   });
 
+  it("дело Европы (EUROPE) и страна студента Чехия: чешские примеры и размер фото", async () => {
+    const consent = row(slot(73), "Нотариальное согласие родителей на выезд");
+    await renderDocs([consent, PHOTO], { student_portal_case_directions_v1: directions([CASE_ID, "EUROPE"]), student_country_choice_v1: choice("CZ") });
+    await openGuide(slot(73));
+    expect(await screen.findByTestId(`guide-${slot(73)}-blank`)).toHaveTextContent("Скачать текст");
+    expect(uriOf(`guide-${slot(73)}-hero-image`)).toBe(`${SAMPLES}/cz-consent-1.jpg`);
+    await fireEvent.press(screen.getByTestId(`guide-${slot(73)}-close`));
+    await waitFor(() => expect(screen.queryByTestId(`guide-${slot(73)}-sheet`)).toBeNull());
+    await openGuide(S_PHOTO);
+    expect(await screen.findByTestId(`guide-${S_PHOTO}-photo-spec`)).toHaveTextContent(ru.guidePhotoSpecCZ);
+  });
+
   it("два дела: каждая строка берёт страну своего дела", async () => {
     const rows = [{ ...PHOTO, case_id: CASE_ID }, { ...row(slot(72), "Фото"), case_id: CASE_B }];
     await renderDocs(rows, { student_portal_case_directions_v1: directions([CASE_ID, "CN"], [CASE_B, "MY"]), student_country_choice_v1: choice("MY") });

@@ -1,6 +1,6 @@
 import type { KnowledgeArea, KnowledgeItem } from "@/lib/knowledge-library-contract";
 
-import { command, knowledgeSourceKey, uploadKnowledgeFile } from "../client";
+import { createFromSource, knowledgeSourceKey, uploadKnowledgeFile } from "../client";
 
 /**
  * Загрузка выбранных файлов или целой папки в открытую папку базы: вложенные папки берутся готовые или создаются, файл уходит частями.
@@ -23,7 +23,7 @@ export async function uploadIntoFolder({ files, area, parentId, caseId, folders,
       relative += `/${part}`;
       if (!made.has(relative)) {
         const existing = folders.find((item) => item.area === area && item.parent_id === destination && item.title === part);
-        const folder = existing ?? await command<KnowledgeItem>({ op: "create", kind: "folder", area, parentId: destination, title: part, sourceKey: knowledgeSourceKey(["folder", area, destination, part]), caseId });
+        const folder = existing ?? await createFromSource({ op: "create", kind: "folder", area, parentId: destination, title: part, sourceKey: knowledgeSourceKey(["folder", area, destination, part]), caseId });
         made.set(relative, folder.id);
       }
       destination = made.get(relative)!;

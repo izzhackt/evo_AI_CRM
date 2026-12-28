@@ -91,6 +91,32 @@ test("что можно сделать с материалом: корзина �
     ["сегодня, 09:05", "вчера", "сегодня, 00:01", "20.12", "20.12.25", null]);
 });
 
+test("тот же файл загрузили ещё раз: копии нет, но если прежний в корзине или в другой папке, здесь появляется новый", async (t) => {
+  const { configureKnowledgeCommands, createFromSource } = await load('export { configureKnowledgeCommands, createFromSource } from "@/components/staff/knowledge/client";');
+  const stored = [];
+  const fetched = globalThis.fetch;
+  t.after(() => { globalThis.fetch = fetched; });
+  // Как база: запись с тем же ключом источника не создаётся второй раз, а возвращается как есть — даже из корзины.
+  globalThis.fetch = async (_path, init) => {
+    const { command } = JSON.parse(init.body);
+    const item = stored.find((one) => one.source_key === command.sourceKey) ?? node(100 + stored.length, command.title, { kind: "file", parent_id: command.parentId, source_key: command.sourceKey });
+    if (!stored.includes(item)) stored.push(item);
+    return new Response(JSON.stringify(item));
+  };
+  configureKnowledgeCommands("test");
+  const upload = () => createFromSource({ op: "create", kind: "file", area: "internal", parentId: ID(2), title: "Прайс.pdf", sourceKey: "file" });
+  const first = await upload();
+  assert.equal((await upload()).id, first.id, "повтор прерванной загрузки копию не создаёт");
+  stored[0].deleted_at = "2026-12-28T09:00:00Z";
+  const second = await upload();
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual([second.parent_id, second.deleted_at], [ID(2), null], "файл виден там, куда его загрузили");
+  assert.equal((await upload()).id, second.id);
+  stored[1].parent_id = ID(1);
+  assert.equal((await upload()).parent_id, ID(2));
+  assert.deepEqual(stored.map((item) => item.parent_id), [ID(2), ID(1), ID(2)], "прежние записи остались, где лежали");
+});
+
 /* ---------------------------------------------------------------------------------------------- страница в браузере */
 
 const NODES = [

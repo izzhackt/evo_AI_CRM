@@ -634,6 +634,18 @@ test("«Воронка продаж» (28.12.2026): на доске только
   assert.match(other, /На отмеченных этапах по запросу «Айжан» лидов нет Показать все этапы/u);
 });
 
+test("«Воронка продаж»: поиск несёт с собой фильтры — ответственного, срок и отмеченные этапы, — а разделы панели названы", () => {
+  const form = nextBoards.get("next-sales-search-keeps").match(/<form[^>]*role="search"[\s\S]*?<\/form>/u)[0];
+  const hidden = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/gu)].map((match) => [match[1], match[2]]));
+  assert.deepEqual(Object.keys(hidden).sort(), ["due", "owner", "stage"]);
+  assert.deepEqual([hidden.due, hidden.stage], ["overdue", "new.qualified"]);
+  assert.match(form, /<span class="sr-only">Поиск<\/span>/u);
+  assert.match(form, /type="search"[^>]*name="q"[^>]*value="Тимур"/u);
+  const menus = boardSurfaces.find((surface) => surface.name === "next-sales-search-keeps").menus;
+  assert.deepEqual(menus.slice(1).map((menu) => menu.label), ["Ответственный", "Срок"]);
+  assert.ok(menus.find((menu) => menu.key === "owner").options.some((option) => new URL(option.href, "https://x").searchParams.get("stage") === "new.qualified"), "смена ответственного не снимает галочки");
+});
+
 test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {
   const model = read("src/components/staff/pipeline-next/pipeline-next-model.ts");
   assert.match(model, /export const COLUMN_STEP = 20;/u);

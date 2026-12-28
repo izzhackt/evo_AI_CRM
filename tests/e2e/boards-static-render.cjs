@@ -240,6 +240,7 @@ const NEXT_SCENARIOS = {
   "next-sales-ticks-closed": { page: "sales", search: "stage=all.closed", unsorted: true },
   "next-sales-ticks-closed-search": { page: "sales", search: `stage=all.closed&q=${encodeURIComponent("Тимур")}` },
   "next-sales-ticks-search-other": { page: "sales", search: `stage=region.partnership&q=${encodeURIComponent("Айжан")}` },
+  "next-sales-search-keeps": { page: "sales", search: `stage=new.qualified&due=overdue&owner=eeeeeeee-1111-4111-8111-000000000001&q=${encodeURIComponent("Тимур")}` },
   "next-sales-unsorted-mine": { page: "sales", search: "assignment=mine", unsorted: true },
   // «Успешно завершённые» на доске Малайзии (26.12.2026): обычная, этап телефона из адреса и сотрудник без права завершать дело.
   "next-admissions-my": { page: "admissions", search: "country=MY" },

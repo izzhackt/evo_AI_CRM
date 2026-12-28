@@ -259,10 +259,12 @@ SELECT pg_temp.a496_assert(pg_temp.a496_cron() = '-|-', 'the runtime sees no sch
 SELECT pg_temp.a496_assert(pg_temp.a496_reserve('website_lead', NULL) ->> 'reason' = 'agents_off'
   AND pg_temp.a496_reserve('whatsapp_inbound', NULL) ->> 'reason' = 'agents_off'
   AND pg_temp.a496_reserve('command', 3) ->> 'reason' = 'agents_off', 'no run for an event or for a command of another person');
-SELECT pg_temp.a496_assert(pg_temp.a496_reserve('command', 1) ->> 'reserved' = 'true'
-  AND pg_temp.a496_reserve('schedule', NULL) ->> 'reserved' = 'true'
-  AND (SELECT count(*) = 2 FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a496_id(1)),
-  'the admin still orders it and a schedule already fired is recorded');
+SELECT pg_temp.a496_reserve('command', 1) AS a496_r1, pg_temp.a496_reserve('schedule', NULL) AS a496_r2 \gset
+SELECT pg_temp.a496_assert((:'a496_r1'::JSONB ->> 'reserved') = 'true' AND (:'a496_r2'::JSONB ->> 'reserved') = 'true',
+  'the admin still orders it and a schedule already fired is recorded: ' || :'a496_r1' || ' ' || :'a496_r2');
+-- A separate statement: a query does not see the rows written by the functions it calls itself.
+SELECT pg_temp.a496_assert(count(*) = 2, 'only those two runs are recorded, not the refused ones: ' || count(*))
+FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a496_id(1);
 SELECT pg_temp.a496_send('Первое выдуманное сообщение') AS a496_s1 \gset
 SELECT pg_temp.a496_assert((:'a496_s1'::JSONB ->> 'mode') = 'draft' AND (:'a496_s1'::JSONB ->> 'status') = 'draft_created'
   AND NOT EXISTS (SELECT 1 FROM platform.case_chat_messages m WHERE m.organization_id = pg_temp.a496_id(1)),

@@ -257,7 +257,7 @@ export type MarketingOverviewRead =
 
 export const MARKETING_STAGES = [...PLATFORM_SALES_STAGES, "handed_off", "closed"] as const;
 export type MarketingStage = (typeof MARKETING_STAGES)[number];
-/** Значения фильтра «Этап»: «unsorted» — первый этап без ответственного («Неразобранное», 496), в строках списка такого этапа нет. */
+/** Значения фильтра «Этап»: «unsorted» — первый этап без ответственного («Неразобранное», 497), в строках списка такого этапа нет. */
 export const MARKETING_STAGE_FILTERS = ["unsorted", ...MARKETING_STAGES] as const;
 export type MarketingStageFilter = (typeof MARKETING_STAGE_FILTERS)[number];
 const LIFECYCLES = ["open", "converted", "disqualified", "archived"] as const;

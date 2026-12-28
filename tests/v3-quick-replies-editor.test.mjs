@@ -172,6 +172,34 @@ test("просмотр отдаёт только то, что отдала ба�
   assert.equal((await createQuickReplyFileViewHandler(harness(CURATOR).dependencies)(request, context)).status, 403);
 });
 
+test("база без своих версий (миграция ещё не применена) — работаем с общей; сбой за «своей нет» не выдаём", async () => {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL("../src/lib/v3/quick-replies-editor-source.ts", import.meta.url))],
+    bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent",
+    plugins: [{
+      name: "supabase",
+      setup(b) {
+        b.onResolve({ filter: /^(server-only|@\/lib\/supabase\/server)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+          contents: "export const createSupabaseServerClient = async () => ({ schema: () => ({ rpc: async () => globalThis.quickRepliesAnswer }) });",
+        }));
+      },
+    }],
+  });
+  const { readOwnQuickReplies } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
+  const read = (data, code) => {
+    globalThis.quickRepliesAnswer = { data, error: code ? { code } : null };
+    return readOwnQuickReplies({ organizationId: ID(1) });
+  };
+  try {
+    assert.equal(await read(null, "PGRST202"), "none");
+    assert.equal(await read(null), "none", "администратор");
+    assert.equal(await read(null, "57014"), "failed");
+    assert.equal(await read({ started: true }), "failed");
+    assert.deepEqual(await read({ started: true, items: [] }), { started: true, entries: [] });
+  } finally { delete globalThis.quickRepliesAnswer; }
+});
+
 // --- панель редактора в Chromium: настоящий экран, действие сервера и навигация подменены ------------------------------------
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const SCREEN = `

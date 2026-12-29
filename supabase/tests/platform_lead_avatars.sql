@@ -7,8 +7,8 @@
 --  1. posture: a stable definer in private behind an invoker wrapper, EXECUTE for authenticated only; bad arguments 22023;
 --  2. what comes back: one row per lead that has a chat with a stored copy (the newest such chat), only for requested leads,
 --     only when the chat belongs to the lead's client; a chat without a copy gives nothing; Instagram counts;
---  3. access: a member sees only photos of chats they read in full (own scope < organization scope); a member without the
---     right, another organization, anon and service_role get nothing.
+--  3. access: as in Inbox — a sales employee reads every chat of the sales queue (492), even with the own scope; a member
+--     who does not work in sales sees only the own chat; no chat right, another organization, anon and service_role: nothing.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -56,10 +56,10 @@ CREATE FUNCTION pg_temp.a507_err(p_result JSONB) RETURNS TEXT LANGUAGE SQL IMMUT
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.a507_id(INTEGER), pg_temp.a507_assert(BOOLEAN, TEXT) TO authenticated, anon, service_role;
 
--- Fixture: org 1 - actor 1 system admin (intake), 2 sales with own scope, 3 sales with the whole organization,
--- 4 staff who reads leads but no chats. Org 2 - actor 5 system admin.
+-- Fixture: org 1 - actor 1 system admin (intake), 2 staff outside sales who reads the own chats, 3 sales with the whole
+-- organization, 4 staff who reads leads but no chats, 6 sales with own scope. Org 2 - actor 5 system admin.
 CREATE TEMP TABLE a507_actors(n INTEGER, org INTEGER, coarse platform.business_role, claims TEXT);
-INSERT INTO a507_actors(n, org, coarse) VALUES (1, 1, 'admin'), (2, 1, NULL), (3, 1, NULL), (4, 1, NULL), (5, 2, 'admin');
+INSERT INTO a507_actors(n, org, coarse) VALUES (1, 1, 'admin'), (2, 1, NULL), (3, 1, NULL), (4, 1, NULL), (5, 2, 'admin'), (6, 1, NULL);
 INSERT INTO platform.organizations(id, name, status) VALUES
   (pg_temp.a507_id(1), 'A507 Fictional organization', 'active'),
   (pg_temp.a507_id(2), 'A507 Other fictional organization', 'active');
@@ -84,10 +84,12 @@ INSERT INTO platform.membership_scope_assignments(organization_id, membership_id
 CREATE TEMP TABLE a507_roles(role_id UUID, label TEXT, keys JSONB, request_base INTEGER);
 INSERT INTO a507_roles VALUES
   (pg_temp.a507_id(1101), 'Sales', '["client.read","communication.read.full","communication.read.summary","lead.read","lead.sales.workflow.manage","staff.task.read"]', 1110),
+  (pg_temp.a507_id(1102), 'Own chats', '["client.read","communication.read.full","communication.read.summary","lead.read","staff.task.read"]', 1120),
   (pg_temp.a507_id(1103), 'No chats', '["client.read","lead.read","staff.task.read"]', 1130);
 CREATE TEMP TABLE a507_grants(membership INTEGER, role_id UUID, scope JSONB);
 INSERT INTO a507_grants VALUES
-  (302, pg_temp.a507_id(1101), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
+  (302, pg_temp.a507_id(1102), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
+  (306, pg_temp.a507_id(1101), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
   (303, pg_temp.a507_id(1101), jsonb_build_object('kind', 'organization', 'key', pg_temp.a507_id(1), 'resourceKind', NULL)),
   (304, pg_temp.a507_id(1103), jsonb_build_object('kind', 'organization', 'key', pg_temp.a507_id(1), 'resourceKind', NULL));
 CREATE TEMP TABLE a507_versions AS SELECT m.id AS membership_id, p.access_version
@@ -240,7 +242,10 @@ SELECT pg_temp.a507_assert(:'a507_all'::JSONB = pg_temp.a507_expected(ARRAY['a-1
   'organization scope: every chat with a photo, Instagram too, none for the chat without a copy or an unknown lead: ' || :'a507_all');
 SELECT pg_temp.a507_as(2, pg_temp.a507_reader(pg_temp.a507_id(1), (SELECT ids FROM a507_ids))) AS a507_own \gset
 SELECT pg_temp.a507_assert(:'a507_own'::JSONB = pg_temp.a507_expected(ARRAY['a-1']),
-  'own scope: only the photo of the own chat: ' || :'a507_own');
+  'outside sales, own scope: only the photo of the own chat: ' || :'a507_own');
+SELECT pg_temp.a507_as(6, pg_temp.a507_reader(pg_temp.a507_id(1), (SELECT ids FROM a507_ids))) AS a507_seller \gset
+SELECT pg_temp.a507_assert(:'a507_seller'::JSONB = pg_temp.a507_expected(ARRAY['a-1', 'b-1', 'd-1', 'e-1']),
+  'sales, own scope: every chat of the sales queue, as in Inbox (492): ' || :'a507_seller');
 SELECT pg_temp.a507_as(3, pg_temp.a507_reader(pg_temp.a507_id(1), ARRAY[pg_temp.a507_lead('b-1')])) AS a507_one \gset
 SELECT pg_temp.a507_assert(:'a507_one'::JSONB = pg_temp.a507_expected(ARRAY['b-1']),
   'only the leads that were asked for: ' || :'a507_one');

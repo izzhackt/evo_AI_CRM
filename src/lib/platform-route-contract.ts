@@ -402,6 +402,12 @@ const TELEPHONY_RECORDING_PATH =
 // refusal and telephony.call.dial; the database decides flags, lead, number, prefixes,
 // mapping, limits and idempotency.
 const TELEPHONY_DIAL_PATH = "/api/v3/telephony/dial";
+// Телефон сотрудника (29.12.2026): the live state of the employee's own calls and the last own calls (GET), attaching an
+// own call to the lead created from it (POST). The handlers repeat the staff session, telephony.call.dial and the
+// preview / «Смотреть как» refusal; the database decides whose calls and names are visible.
+const TELEPHONY_PHONE_PATHS: readonly string[] = ["/api/v3/telephony/phone", "/api/v3/telephony/calls"];
+const TELEPHONY_CALL_LINK_PATH =
+  /^\/api\/v3\/telephony\/calls\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/link$/;
 // «Продажи → WhatsApp» chat (#1157): the read-only auto-refresh pulse and the
 // «Показать ранее» older page. Both handlers repeat staff Auth, messaging.read
 // and /inbox access; the database readers decide conversation scope.
@@ -468,6 +474,8 @@ export function isConnectedPlatformApi(path: string): boolean {
     TELEPHONY_CALL_RESULT_PATH.test(path) ||
     TELEPHONY_RECORDING_PATH.test(path) ||
     path === TELEPHONY_DIAL_PATH ||
+    TELEPHONY_PHONE_PATHS.includes(path) ||
+    TELEPHONY_CALL_LINK_PATH.test(path) ||
     COMMUNICATION_MEDIA_PATH.test(path) ||
     path === TEAM_CHAT_ATTACHMENT_UPLOAD_PATH ||
     TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH.test(path) ||

@@ -69,9 +69,13 @@ export type IconName =
   // «Открыть в новой вкладке» у встроенного отчёта Looker Studio (миграция 323): ссылка уводит из CRM.
   | "external-link"
   // «Смотреть как» (28.12): просмотр CRM глазами сотрудника.
-  | "eye";
+  | "eye"
+  // Клавиатура телефона (29.12): стереть последнюю цифру.
+  | "delete";
 
 const PATHS: Record<IconName, string> = {
+  // lucide «delete» (ISC).
+  delete: '<path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/>',
   eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   funnel: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',

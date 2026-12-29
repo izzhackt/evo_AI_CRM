@@ -25,6 +25,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { cn } from "@/components/ui";
 import { ChatFocusProvider, useChatFocusController } from "@/components/staff/ChatFocus";
 import { StaffNotifications } from "@/components/staff/StaffNotifications";
+import { PhoneButton } from "@/components/staff/phone/PhoneButton";
 import { StaleDeploymentNotice } from "@/components/staff/StaleDeploymentNotice";
 import { TopLayerMenu } from "@/components/staff/board/TopLayerMenu";
 import { isAiAgentChatRoute, isBoardRoute, isFillRoute } from "@/lib/v3/board-layout";
@@ -796,6 +797,12 @@ export function AppShell({
               className={cn(SEARCH_ROW, rail && "md:justify-center md:px-0")}
               labelClassName={cn("min-w-0 flex-1 text-start", rail && "md:sr-only")}
               hint={hint("Поиск")}
+            />
+            <PhoneButton
+              className={cn(SEARCH_ROW, "relative", rail && "md:justify-center md:px-0")}
+              labelClassName={cn("min-w-0 flex-1 truncate text-start", rail && "md:sr-only")}
+              badgeClassName={cn("t-caption min-w-5 rounded-full bg-fg px-1 text-center tabular-nums text-surface", rail && "md:absolute md:end-0 md:top-0")}
+              hint={hint("Телефон")}
             />
           </div>
 

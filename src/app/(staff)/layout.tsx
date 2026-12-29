@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { isStaffPreview } from "@/lib/platform-access";
+import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 
 import { ServerReleaseMark } from "@/components/ServerReleaseMark";
 import { AppShell } from "@/components/staff/AppShell";
+import { PhoneProvider } from "@/components/staff/phone/PhoneProvider";
+import { PhoneWindow } from "@/components/staff/phone/PhoneWindow";
 import { MENU_COLLAPSED_COOKIE } from "@/lib/v3/shell-tabs";
 import { requirePlatformStaffActor } from "@/lib/platform-guards";
 import { readReleaseMetadata } from "@/lib/release-metadata";
 import { readViewAsMenu } from "@/lib/server/view-as-menu";
 import { readOpenAccountDeletionCount } from "@/lib/v3/account-deletion-source";
+import { readPhoneState } from "@/lib/v3/phone-source";
 import { readFinanceSectionAccess } from "@/lib/v3/report-links-source";
 import { readStaffNotificationsForActor } from "@/lib/v3/staff-notification-source";
 
@@ -50,19 +53,24 @@ export default async function V3Layout({ children }: { children: ReactNode }) {
   // просмотра роли (иначе `null`), любой сбой чтения — «нет счётчика», а не ошибка страницы. «Финансы» — точная
   // проверка права на всю организацию (план внешних отчётов §6.2): просмотр роли, настоящий Admin и сотрудник без
   // finance.read.full решаются без чтения, держатель права — одним лёгким чтением; ошибка — пункта нет.
-  const [notifications, deletionRequests, financeSection, viewAs] = await Promise.all([
+  const [notifications, deletionRequests, financeSection, viewAs, phone] = await Promise.all([
     !isStaffPreview(actor) ? readStaffNotificationsForActor(actor).catch(() => null) : Promise.resolve(null),
     readOpenAccountDeletionCount(actor),
     readFinanceSectionAccess(actor).catch(() => false),
     readViewAsMenu(actor),
+    // Телефон сотрудника (29.12.2026): null — флаг выключен, нет права, просмотр роли или «Смотреть как».
+    readPhoneState(actor),
   ]);
 
   return (
+    <PhoneProvider initial={phone} canCreateLead={staffHasPermission(actor, "lead.sales.workflow.manage")} ownMembershipId={actor.membershipId}>
     <div className="v3-world" data-surface="staff" data-ui="next">
       <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
         {children}
       </AppShell>
+      <PhoneWindow />
       <ServerReleaseMark release={release.status === "available" ? release.revision : null} />
     </div>
+    </PhoneProvider>
   );
 }

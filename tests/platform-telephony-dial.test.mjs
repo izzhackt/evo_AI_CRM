@@ -127,6 +127,38 @@ function assertNoSecrets(value, label) {
   assert.doesNotMatch(dump, new RegExp(`${PHONE_DIGITS}|${LOGIN}|${CALL_ID}|${DIAL}|${LEAD}|${REQUEST}|${"k".repeat(24)}|${HOST.replace(/\./gu, "\\.")}|7000000`, "u"), label);
 }
 
+// ------------------------------------------------------------ a number typed by the employee (29.12.2026)
+
+test("route: a typed number takes the same road as a card, and never comes back or into the log", async () => {
+  const { handler, calls } = harness();
+  const response = await handler(postRequest({ phone: " 0700 000 001 ", requestId: REQUEST }));
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.deepEqual(calls.begin[0].input, { phone: "0700 000 001", requestId: REQUEST });
+  assert.deepEqual(calls.order, ["begin", "target", "getUser", "makeCall", "finish"]);
+  assertNoSecrets(body, "answer");
+  assertNoSecrets(calls.log, "log");
+  assert.doesNotMatch(body + JSON.stringify(calls.log), /0700/u);
+});
+
+test("route: a body names one target only", async () => {
+  for (const body of [
+    { leadId: LEAD, phone: "0700000001", requestId: REQUEST }, { phone: "", requestId: REQUEST }, { phone: "0".repeat(41), requestId: REQUEST },
+    { phone: 996700000001, requestId: REQUEST }, { phone: "0700\u0000000001", requestId: REQUEST }, { phone: "0700000001" },
+  ]) {
+    const { handler, calls } = harness();
+    assert.equal((await handler(postRequest(body))).status, 400, JSON.stringify(body));
+    assert.deepEqual(calls.order, []);
+  }
+});
+
+test("a typed number with a mistake is corrected in the field, a card number in the card", () => {
+  const body = { error: { code: "dial_refused", reason: "number_invalid" } };
+  assert.notEqual(dialRouteAnswer(false, body, true).note, dialRouteAnswer(false, body).note);
+  const limit = { error: { code: "dial_refused", reason: "limit_user_day" } };
+  assert.equal(dialRouteAnswer(false, limit, true).note, dialRouteAnswer(false, limit).note);
+});
+
 // ------------------------------------------------------------ the happy path
 
 test("route: one call to the PBX — begin, target, live status, makecall, finish — and the browser only learns «sent»", async () => {

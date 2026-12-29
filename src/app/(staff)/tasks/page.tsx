@@ -14,7 +14,7 @@ import { isTeamChatChannel, staffCanAccessChatChannel, type TeamChatMessage } fr
 import { readTeamChatPage, TeamChatReadError } from "@/lib/server/platform-team-chat-repository";
 import { readStaffTaskChatSource, readStaffTaskContext, readStaffTaskLeadContext, readLeadTaskLinks, type StaffTaskContext } from "@/lib/server/platform-staff-task-repository";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
-import { readLeadRef, readQueueTaskLeads } from "@/lib/v3/telephony-task-leads-source";
+import { callClientRef, readLeadRef, readQueueTaskLeads } from "@/lib/v3/telephony-task-leads-source";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Задачи" };
@@ -111,7 +111,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const [{ clients, complete: clientsRead }, dial, panelLead] = await Promise.all([
     readQueueTaskLeads(actor, [...board.open, ...(board.finished ?? [])]),
     workspace.canReadStaffTasks && !sourceLead ? readDialOptions(actor) : null,
-    selected && taskContext?.leadId ? readLeadRef(actor, taskContext.leadId) : null,
+    selected && taskContext?.leadId ? readLeadRef(actor, taskContext.leadId) : taskContext?.client ? callClientRef(taskContext.client) : null,
   ]);
   const taskLead = panelLead ? { ...panelLead, mapped: dial?.status === "ready" ? dial.mapped : null } : null;
   const staffAllowed = !preview && staffHasPermission(actor, "staff.task.create") && !sourceLeadId;
@@ -131,7 +131,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     caseManage: staffHasPermission(actor, "task.manage"), caseAssign: staffHasPermission(actor, "task.assign"),
   };
   const sheet = selected ? staffSheetData({
-    task: selected, participants: workspace.assignees, day, nowIso: now.toISOString(), leadId: taskContext?.leadId ?? null, lead: taskLead,
+    task: selected, participants: workspace.assignees, day, nowIso: now.toISOString(), leadId: taskContext?.leadLinked === false ? null : taskContext?.leadId ?? null, lead: taskLead,
     sourceHref: selectedSourceHref, sourceUnavailable, outcomes: contextUnavailable ? null : taskContext?.outcomes ?? [],
   }) : caseTaskTarget ? caseSheetData({
     task: caseTaskTarget.task, caseId: selectedCaseId!, assignees: caseTaskTarget.assignees, capabilities: caseTaskTarget.capabilities,

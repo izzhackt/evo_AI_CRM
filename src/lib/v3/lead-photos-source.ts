@@ -9,7 +9,7 @@ import {
   type PlatformCommunicationsDependencies,
 } from "../platform-communications.ts";
 
-/** Адреса фото на карточках воронки: у лидов (507) и у чатов «Неразобранного» (482). Чего нет в карте, то без фото. */
+/** Адреса фото на карточках воронки: у лидов (508) и у чатов «Неразобранного» (482). Чего нет в карте, то без фото. */
 export type FunnelPhotos = Readonly<{ byLead: ReadonlyMap<string, string>; byConversation: ReadonlyMap<string, string> }>;
 
 /** Сколько чатов спрашивает база за один раз (482). */

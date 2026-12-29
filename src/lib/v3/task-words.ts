@@ -93,7 +93,8 @@ export function callReason(description: string | null, today: string): string | 
 /** Чем занята строка — значок и его цвет. */
 export type TaskSign = "call" | "lead" | "case" | "agent" | "task";
 
-export type TaskPerson = Readonly<{ name: string; href: string }>;
+/** `href: null` — у клиента звонка нет открытого лида, карточки нет. */
+export type TaskPerson = Readonly<{ name: string; href: string | null }>;
 
 export type TaskWords = Readonly<{
   sign: TaskSign;

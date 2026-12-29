@@ -48,12 +48,15 @@ export function TaskSheetBody({ data, moveOpen, readOnly }: Readonly<{ data: Tas
         <section className={SECTION} aria-label="Клиент" data-testid="v3-task-lead">
           <div className="flex items-center gap-2">
             <h3 className={H3}>Клиент: <span className="break-words">{lead.name}</span></h3>
-            {!isDone && lead.mapped ? <HelpTip label="Пояснение: Позвонить">{DIAL_TOUCH_HINT}</HelpTip> : null}
+            {!isDone && lead.leadId && lead.mapped ? <HelpTip label="Пояснение: Позвонить">{DIAL_TOUCH_HINT}</HelpTip> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isDone && lead.mapped !== null ? <DialButton leadId={lead.leadId} mapped={lead.mapped} subject={lead.name} /> : null}
-            <Button variant="link" asChild><Link href={lead.href}>Открыть карточку лида</Link></Button>
-          </div>
+          {lead.phone ? <p className="t-body tabular-nums text-fg">{lead.phone}</p> : null}
+          {lead.leadId && lead.href ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {!isDone && lead.mapped !== null ? <DialButton leadId={lead.leadId} mapped={lead.mapped} subject={lead.name} /> : null}
+              <Button variant="link" asChild><Link href={lead.href}>Открыть карточку лида</Link></Button>
+            </div>
+          ) : null}
         </section>
       ) : null}
       {!isDone && !readOnly ? <TaskSheetComplete data={data} commands={commands} /> : null}

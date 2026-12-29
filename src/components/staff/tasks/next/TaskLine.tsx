@@ -64,10 +64,11 @@ export function TaskLine({ task, client, pile, showAssignee }: Readonly<{
         {selectable && selection?.revealed ? null : <span aria-hidden="true" className="v3-folder v3-task-sign grid size-9 place-items-center rounded-full" data-tone={SIGN_TONE[words.sign]}><Sign className="size-[17px]" /></span>}
       </span>
       <span className={cn("col-start-2 row-start-1 flex min-w-0 items-center gap-3 pr-4", !words.who && "@3xl:col-end-4")}>
-        <IntentPrefetchLink href={table.panelHref(task)} scroll={false} data-queue-open="" title={words.who ? words.who.name : [words.what, words.note].filter(Boolean).join(" — ")}
+        <IntentPrefetchLink href={table.panelHref(task)} scroll={false} data-queue-open="" title={words.who ? [words.who.name, words.sign === "call" ? client?.phone : null].filter(Boolean).join(", ") : [words.what, words.note].filter(Boolean).join(" — ")}
           className="flex min-h-11 min-w-0 items-center">
           <span className={cn("block min-w-0 truncate", done && "line-through")}>
             <span className={cn("t-item", done ? "text-fg-3" : "text-fg")}>{words.who?.name ?? words.what}</span>
+            {words.sign === "call" && client?.phone ? <>{" "}<span className={cn("ml-1.5 t-body-compact tabular-nums", done ? "text-fg-3" : "text-fg-2")}>{client.phone}</span></> : null}
             {words.note ? <span className={cn("ml-2.5 t-body-compact", done ? "text-fg-3" : "text-fg-2")}>{words.note}</span> : null}
           </span>
         </IntentPrefetchLink>

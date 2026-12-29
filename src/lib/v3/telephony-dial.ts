@@ -78,6 +78,11 @@ export function isCallbackTaskTitle(title: string): boolean {
   return /^Перезвонить клиенту(?::|$)/u.test(title);
 }
 
+/** Задача «позвони клиенту»: перезвон телефонии или «Позвонить клиенту», которое ставит автоответчик (миграция 276). */
+export function isCallTaskTitle(title: string): boolean {
+  return isCallbackTaskTitle(title) || /^Позвонить клиенту(?::|$)/u.test(title);
+}
+
 /** Та же подсказка видимой строкой для сенсорного экрана, где нет `title` при наведении: короче, под рядом действий лида. */
 export const DIAL_TOUCH_HINT = "Сначала звонит ваш телефон.";
 

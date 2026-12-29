@@ -1,4 +1,4 @@
-import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
+import { isStaffPreview, staffCanAccessRoute, staffHasPermission } from "@/lib/platform-access";
 import { notFound } from "next/navigation";
 import { queueHref } from "@/components/staff/queue/queue-url";
 import { TasksNextFailureLazy, TasksNextLazy } from "@/components/staff/tasks/next/TasksNextLazy";
@@ -7,13 +7,14 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import { staffTaskUuid } from "@/lib/platform-staff-task-contract";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { readStaffTaskWorkspace, taskQueueAccess } from "@/lib/v3/staff-task-source";
-import { buildTaskQueue, parseTaskQueueFilters, taskQueueParams } from "@/lib/v3/task-queue";
+import { buildTaskBoard, pileFromAddress } from "@/lib/v3/task-piles";
+import { parseTaskQueueFilters, taskQueueParams } from "@/lib/v3/task-queue";
 import { readCalendarTaskTarget } from "@/lib/v3/calendar-source";
 import { isTeamChatChannel, staffCanAccessChatChannel, type TeamChatMessage } from "@/lib/platform-team-chat";
 import { readTeamChatPage, TeamChatReadError } from "@/lib/server/platform-team-chat-repository";
 import { readStaffTaskChatSource, readStaffTaskContext, readStaffTaskLeadContext, readLeadTaskLinks, type StaffTaskContext } from "@/lib/server/platform-staff-task-repository";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
-import { readLeadRef, readQueueTaskLeads, type TaskLeadRef } from "@/lib/v3/telephony-task-leads-source";
+import { readLeadRef, readQueueTaskLeads } from "@/lib/v3/telephony-task-leads-source";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Задачи" };
@@ -29,6 +30,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const preview = isStaffPreview(actor);
   const canUseStaffTasks = staffHasPermission(actor, "staff.task.read") || staffHasPermission(actor, "staff.task.create");
   const filters = parseTaskQueueFilters((key) => single(params, key), { teamView: access.teamView });
+  const initialPile = pileFromAddress((key) => single(params, key));
   const taskId = optionalUuid(params, "task");
   const taskKind = single(params, "kind") === "case" ? "case" : "staff";
   const selectedCaseId = optionalUuid(params, "case");
@@ -66,16 +68,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   const now = new Date();
   const day = dayInOrganizationTimezone(now);
-  const listParams = taskQueueParams(filters);
-  const listHref = (overrides: Record<string, string | null> = {}) => queueHref("/tasks", listParams, overrides);
+  const retryHref = queueHref("/tasks", taskQueueParams(filters));
   let workspace;
   try {
     workspace = await readStaffTaskWorkspace(actor, {
-      view: filters.view, state: filters.state, type: filters.type, due: filters.due, today: day, window: filters.window,
+      view: filters.view, list: !sourceLead, finished: initialPile === "done", today: day, window: filters.window,
       taskId: taskKind === "staff" ? taskId : null, selectedCaseId,
     });
   } catch {
-    return failure("Не удалось загрузить задачи и доступных сотрудников.", listHref());
+    return failure("Не удалось загрузить задачи и доступных сотрудников.", retryHref);
   }
   if (taskId && taskKind === "staff" && !workspace.selectedTask) notFound();
   if (selectedCaseId && !taskId && !workspace.selectedCase) notFound();
@@ -91,18 +92,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     try { taskContext = await readStaffTaskContext(actor, selected.id); }
     catch { contextUnavailable = true; }
   }
-  // Набор читается один раз: от него зависит, называют ли панель и список клиента («Сегодня» называет и без набора).
-  let dialRead: ReturnType<typeof readDialOptions> | null = null;
-  const dialOptions = () => (dialRead ??= readDialOptions(actor));
-  // Задача «Перезвонить клиенту» несёт лид: пока набор открыт этому сотруднику, панель называет клиента и звонит.
-  let taskLead: (TaskLeadRef & { mapped: boolean }) | null = null;
-  if (selected && taskContext?.leadId) {
-    const dial = await dialOptions();
-    if (dial.status === "ready") {
-      const ref = await readLeadRef(actor, taskContext.leadId);
-      if (ref) taskLead = { ...ref, mapped: dial.mapped };
-    }
-  }
   let selectedSourceHref: string | null = null;
   let sourceUnavailable = false;
   if (selected?.sourceMessageId) {
@@ -110,26 +99,21 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     catch { sourceUnavailable = true; }
   }
 
-  let queue;
+  let board: ReturnType<typeof buildTaskBoard>;
   try {
-    queue = buildTaskQueue({
-      staff: workspace.queue.staff, cases: workspace.queue.cases, filters,
-      actorMembershipId: actor.membershipId, now, complete: workspace.queue.complete,
-    });
+    board = buildTaskBoard({ ...workspace.queue, view: filters.view, actorMembershipId: actor.membershipId });
   } catch {
     // Повтор одной задачи в двух страницах чтения — данные не сходятся: не показываем их.
-    return failure("Список задач прочитан с расхождением. Повторите загрузку.", listHref());
+    return failure("Список задач прочитан с расхождением. Повторите загрузку.", retryHref);
   }
-  // Панель — часть адреса списка: закрытие возвращает те же вид, фильтры и поиск.
-  const closeHref = listHref();
-  const canReadTaskQueue = workspace.canReadStaffTasks || workspace.canReadCaseTasks;
-  // Задачи-перезвоны называют клиента в строке — только пока набор открыт этому сотруднику
-  // (иначе список называл бы клиентов там, где панель не называет); у страницы «Задачи по лиду» списка нет.
-  // Чтение не удалось — строка остаётся без клиента.
-  const taskLeads = !sourceLead && canReadTaskQueue && workspace.canReadStaffTasks && (await dialOptions()).status === "ready"
-    ? await readQueueTaskLeads(actor, queue.bands.flatMap((band) => band.rows)) : {};
-  // Тот же набор, что назвал клиентов: «Позвонить» в строках — только при `ready` и только у строк с клиентом.
-  const listDial = Object.keys(taskLeads).length > 0 ? await dialOptions() : null;
+  // Строка и панель называют клиента всегда, когда его даёт база; «Позвонить» — только пока база открыла набор этому сотруднику.
+  // Чтение не удалось — задача остаётся без клиента.
+  const [{ clients, complete: clientsRead }, dial, panelLead] = await Promise.all([
+    readQueueTaskLeads(actor, [...board.open, ...(board.finished ?? [])]),
+    workspace.canReadStaffTasks && !sourceLead ? readDialOptions(actor) : null,
+    selected && taskContext?.leadId ? readLeadRef(actor, taskContext.leadId) : null,
+  ]);
+  const taskLead = panelLead ? { ...panelLead, mapped: dial?.status === "ready" ? dial.mapped : null } : null;
   const staffAllowed = !preview && staffHasPermission(actor, "staff.task.create") && !sourceLeadId;
   const composerProps = {
     participants: workspace.assignees, actorMembershipId: actor.membershipId, actor, day, staffAllowed,
@@ -146,7 +130,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     staffComplete: staffHasPermission(actor, "staff.task.complete"), staffEdit: staffHasPermission(actor, "staff.task.edit"),
     caseManage: staffHasPermission(actor, "task.manage"), caseAssign: staffHasPermission(actor, "task.assign"),
   };
-  const headerCount = canReadTaskQueue && queue.complete && !sourceLead && !workspace.canReadStaffTasks && !access.teamView ? queue.rows.length : null;
   const sheet = selected ? staffSheetData({
     task: selected, participants: workspace.assignees, day, nowIso: now.toISOString(), leadId: taskContext?.leadId ?? null, lead: taskLead,
     sourceHref: selectedSourceHref, sourceUnavailable, outcomes: contextUnavailable ? null : taskContext?.outcomes ?? [],
@@ -155,11 +138,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     day, nowIso: now.toISOString(),
   }) : null;
   return <TasksNextLazy
-    filters={filters} queue={queue} cutOff={workspace.queue.cutOff} day={day} nowIso={now.toISOString()}
-    canReadStaffTasks={workspace.canReadStaffTasks} canReadCaseTasks={workspace.canReadCaseTasks} teamView={access.teamView}
-    createdExcludesCases={workspace.createdExcludesCases} composer={composerProps} composerKey={sourceMessage?.id ?? "standalone"}
+    board={board} clients={clients} clientsRead={clientsRead} dial={dial} teamView={access.teamView} day={day} nowIso={now.toISOString()}
+    access={{ staffTasks: workspace.canReadStaffTasks, caseTasks: workspace.canReadCaseTasks, sales: staffCanAccessRoute(actor, "/pipeline") }}
+    initialPile={initialPile} initialQuery={filters.query} window={filters.window} composer={composerProps} composerKey={sourceMessage?.id ?? "standalone"}
     canCreate={canCreate} urlIntent={openIntent ?? single(params, "create") ?? null} permissions={permissions}
-    taskLeads={taskLeads} dial={listDial} count={headerCount} sheet={sheet} closeHref={closeHref} moveOpen={moveOpen}
+    sheet={sheet} moveOpen={moveOpen}
     sourceMessage={sourceMessage ? { id: sourceMessage.id, channelKey: sourceMessage.channelKey, authorName: sourceMessage.authorName, body: sourceMessage.body } : null}
     sourceLead={sourceLead} leadTasks={leadTasks}
   />;

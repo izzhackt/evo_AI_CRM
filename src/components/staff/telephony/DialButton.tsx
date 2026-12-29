@@ -5,12 +5,16 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icons";
 import { DIAL_ABOUT, DIAL_COPY, DIAL_LIST_HINT_ID, dialAccessibleName, dialRouteAnswer } from "@/lib/v3/telephony-dial";
 
+import { singleClick } from "../queue/single-click";
+
 /** Как у соседних вторичных действий заголовка карточки лида и чата: 44 px, рамка контрола, без красного. */
 const ACTION_CLASS = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-ctl border border-control-edge bg-surface px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:bg-surface aria-disabled:hover:text-fg-3";
 /** Тихий вид шапки чата: без рамки и подложки, подпись только в широкой области (контейнер), иначе значок. */
 const GHOST_CLASS = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-ctl border border-transparent bg-transparent px-3 t-label text-fg-2 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-3 @max-2xl:px-0";
 /** Строка «Сегодня»: значок 44 px над ссылкой, покрывающей строку (`z-10`), без рамки. */
 const ROW_CLASS = "relative z-10 grid min-h-11 min-w-11 place-items-center rounded-nav text-fg-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-3 aria-disabled:text-fg-3 aria-disabled:hover:text-fg-3";
+/** Кнопка словом: `line` — в строке «Задач» (рядом «Готово»), `call` — главная зелёная в «Обзвоне». */
+const LOOK_CLASS = { line: "v3-row-button t-label", call: "v3-call-button t-item" } as const;
 /** Сколько кнопка стоит после принятого звонка: столько же, сколько ВАТС держит паузу между наборами у сотрудника. */
 const COOLDOWN_MS = 6_000;
 /** Сколько сообщение остаётся на экране, пока его не закрыли: фраза длинная, её нужно успеть прочесть. */
@@ -44,7 +48,8 @@ export function DialListHint() {
  * завершает попытку, следующее нажатие — новый звонок. После принятого звонка кнопка ненадолго замирает,
  * чтобы не упереться в паузу между наборами. Сообщение — строка в верхнем слое у верхнего края
  * под самой кнопкой (якорь `anchor-name`/`position-area`, без якоря — считает место эффект ниже): ни действия
- * заголовка, ни только что нажатая кнопка не закрыты; нижний край занят «Отменить» и полями ответа чата.
+ * заголовка, ни только что нажатая кнопка не закрыты; нижний край занят «Отменить» и полями ответа чата. В «Обзвоне» прямо под кнопкой
+ * стоит «Готово, дальше», поэтому там сообщение идёт у верхнего края окна.
  * Решает база и сервер; кнопка показывает их слова. Не сопоставленному сотруднику кнопка отвечает, что делать,
  * и ничего не отправляет.
  */
@@ -57,6 +62,7 @@ export function DialButton({
   sharedHint = false,
   ghost = false,
   display = null,
+  look = null,
 }: Readonly<{
   leadId: string;
   /** Сотрудник сопоставлен с пользователем ВАТС (иначе набор всё равно откажет). */
@@ -72,6 +78,8 @@ export function DialButton({
   ghost?: boolean;
   /** Номер вместо слова «Позвонить» на кнопке во всю ширину (карточка лида): нажатие по номеру звонит. */
   display?: string | null;
+  /** Кнопка с видимым словом на любой ширине — см. `LOOK_CLASS`. */
+  look?: keyof typeof LOOK_CLASS | null;
 }>) {
   const ownHintId = useId();
   const hintId = sharedHint ? DIAL_LIST_HINT_ID : ownHintId;
@@ -96,7 +104,7 @@ export function DialButton({
     if (typeof element.showPopover === "function" && !element.matches(":popover-open")) element.showPopover();
     // Без CSS anchor positioning (старые Safari и Firefox) окно ставим под кнопку здесь, с переворотом вверх у края экрана.
     const trigger = button.current;
-    if (trigger && !(typeof CSS !== "undefined" && CSS.supports("anchor-name: --dial-probe"))) {
+    if (trigger && look !== "call" && !(typeof CSS !== "undefined" && CSS.supports("anchor-name: --dial-probe"))) {
       const rect = trigger.getBoundingClientRect();
       const width = element.offsetWidth;
       const height = element.offsetHeight;
@@ -109,7 +117,7 @@ export function DialButton({
     }
     const timer = setTimeout(() => setNote(null), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [note]);
+  }, [note, look]);
 
   useEffect(() => {
     if (!cooling) return;
@@ -160,22 +168,22 @@ export function DialButton({
         ref={button}
         type="button"
         style={{ anchorName } as CSSProperties}
-        className={variant === "row" ? ROW_CLASS : ghost ? GHOST_CLASS : display ? `${ACTION_CLASS} w-full tabular-nums` : ACTION_CLASS}
+        className={look ? LOOK_CLASS[look] : variant === "row" ? ROW_CLASS : ghost ? GHOST_CLASS : display ? `${ACTION_CLASS} w-full tabular-nums` : ACTION_CLASS}
         disabled={busy}
         aria-disabled={!mapped ? true : undefined}
         aria-describedby={hintId}
         aria-label={accessibleName}
         title={DIAL_ABOUT}
         data-testid="v3-dial-button"
-        onClick={() => void press()}
+        onClick={(event) => singleClick(() => void press())(event)}
       >
-        <Icon name="phone" size={variant === "row" ? 20 : 18} className="shrink-0" />
-        {variant === "action" ? <span className={display ? undefined : iconOnly ? "sr-only" : ghost ? "sr-only @2xl:not-sr-only" : "sr-only sm:not-sr-only"}>{display && !pending ? display : label}</span> : null}
+        {look === "line" ? null : <Icon name="phone" size={variant === "row" ? 20 : 18} className="shrink-0" />}
+        {variant === "action" ? <span className={display || look ? undefined : iconOnly ? "sr-only" : ghost ? "sr-only @2xl:not-sr-only" : "sr-only sm:not-sr-only"}>{display && !pending ? display : label}</span> : null}
       </button>
       {sharedHint ? null : <span id={hintId} className="sr-only">{DIAL_ABOUT}</span>}
       <span role="status" aria-live="polite" className="sr-only">{note}</span>
       {note !== null ? (
-        <div ref={toast} popover="manual" className="v3-toasts" data-edge="anchor" data-testid="v3-dial-toast"
+        <div ref={toast} popover="manual" className="v3-toasts" data-edge={look === "call" ? "top" : "anchor"} data-testid="v3-dial-toast"
           style={{ positionAnchor: anchorName } as CSSProperties}>
           <div className="v3-toast">
             <p className="min-w-0 flex-1 break-words py-2 t-body-compact">{note}</p>

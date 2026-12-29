@@ -6,7 +6,8 @@
 import { platformTaskDeadlineSortTime } from "../../../../lib/platform-task-deadline.ts";
 import type { QueueTask } from "../../../../lib/v3/task-queue.ts";
 
-export type TaskLead = Readonly<{ leadId: string; name: string; href: string }>;
+/** Клиент задачи. `phone` — номер рядом с именем в «Обзвоне»; его нет, когда номер уже стоит вместо имени. */
+export type TaskLead = Readonly<{ leadId: string; name: string; href: string; phone?: string | null }>;
 
 /** Группа очереди с задачами: та же форма, что у `TaskQueueList` (`useRecentCompletions` держит завершённую строку на месте). */
 export type TaskBand = Readonly<{ key: string; label: string; count: number | null; danger: boolean; rows: readonly QueueTask[] }>;

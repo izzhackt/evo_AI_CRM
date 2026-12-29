@@ -1,18 +1,11 @@
 "use client";
 
-import Link from "next/link";
-
-import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-
 import { DueWord } from "../../blocks/DueWord";
 import { dueWordOf, queueDue } from "../../queue/due-bucket";
 import { DialButton } from "../../telephony/DialButton";
-import { taskRowAbilities } from "../TaskQueueRow";
+import { TaskMenu } from "./TaskMenu";
 import { useTaskTable } from "./TaskTableContext";
 import type { TaskRow } from "./task-table-model";
-import { useTaskQuickCommands } from "./useTaskQuickCommands";
 
 /** Срок: моноширинная дата и слово рядом в одной строке («прошёл 3 дн» красным, «сегодня»); у завершённых — только дата (подпись «Срок» даёт колонка). Без срока — так и сказано. */
 export function TaskDueCell({ row }: Readonly<{ row: TaskRow }>) {
@@ -36,39 +29,16 @@ export function TaskAssigneeCell({ row }: Readonly<{ row: TaskRow }>) {
   );
 }
 
-/**
- * «Позвонить» (только пока база открыла набор этому сотруднику и у задачи есть клиент) и «⋯»: «Перенести на
- * завтра» рабочей задачи — сразу, как раньше; «Передать…» и перенос задачи по студенту (нужна причина) — в панели
- * задачи с раскрытым разделом.
- */
+/** «Позвонить» (только пока база открыла набор этому сотруднику и у задачи есть клиент) и «⋯» (`TaskMenu`). */
 export function TaskActionsCell({ row }: Readonly<{ row: TaskRow }>) {
   const table = useTaskTable();
   const { task, lead } = row;
-  const commands = useTaskQuickCommands(task);
   const done = Boolean(table.recent[task.key]);
-  const can = taskRowAbilities(task, table.permissions, table.open, new Date(table.nowIso));
   const dial = lead && table.dial?.status === "ready" && table.open && !done ? { leadId: lead.leadId, mapped: table.dial.mapped, name: lead.name } : null;
-  const staff = task.kind === "staff";
   return (
     <div className="relative z-0 flex justify-end">
       {dial ? <DialButton leadId={dial.leadId} mapped={dial.mapped} variant="row" subject={dial.name} sharedHint /> : null}
-      {!done && (can.postpone || can.transfer) ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`Действия: ${task.title}`}><Icon name="more-horizontal" size={20} /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            {staff && can.postpone ? (
-              <DropdownMenuItem disabled={commands.pending} onSelect={() => void commands.postponeToTomorrow()}>Перенести на завтра</DropdownMenuItem>
-            ) : null}
-            {(staff ? can.transfer : can.postpone || can.transfer) ? (
-              <DropdownMenuItem asChild>
-                <Link href={table.panelHref(task, true)} scroll={false}>{staff ? "Передать…" : "Перенести или передать…"}</Link>
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      {done ? null : <TaskMenu task={task} />}
     </div>
   );
 }

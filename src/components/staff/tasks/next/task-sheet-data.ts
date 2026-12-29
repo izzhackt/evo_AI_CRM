@@ -10,8 +10,8 @@ export type TaskSheetOutcome = Readonly<{ requestId: string; note: string; autho
 
 export type TaskSheetStaffExtra = Readonly<{
   leadHref: string | null;
-  /** Клиент задачи, когда набор открыт сотруднику (телефония): имя, «Позвонить» и карточка лида; иначе null. */
-  lead: Readonly<{ leadId: string; name: string; href: string; mapped: boolean }> | null;
+  /** Клиент задачи: имя и карточка лида. `mapped` — «Позвонить»: сопоставлен ли сотрудник с телефонией; null — набор закрыт, кнопки нет. */
+  lead: Readonly<{ leadId: string; name: string; href: string; mapped: boolean | null }> | null;
   sourceHref: string | null;
   sourceUnavailable: boolean;
   outcomes: readonly TaskSheetOutcome[];

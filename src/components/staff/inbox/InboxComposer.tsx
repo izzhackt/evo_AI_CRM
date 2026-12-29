@@ -12,11 +12,13 @@ import {
   WHATSAPP_CHAT_COUNTER_FROM,
   WHATSAPP_CHAT_TEXT_LIMIT,
   chatTextLength,
+  withAttachments,
   type ChatAttachment,
 } from "@/lib/v3/whatsapp-chat";
 
 /** Восемь строк поля: дальше оно прокручивается само. */
 const MAX_LINES = 8;
+const NO_FILES: readonly ChatAttachment[] = [];
 
 /**
  * Поле ответа чата WhatsApp (решение владельца 06.10.2026). Как у
@@ -28,14 +30,14 @@ const MAX_LINES = 8;
  * кнопкой). Набор через IME (`isComposing`, 229) не отправляет. Подсказок о клавишах
  * нет (тихий интерфейс, 18.09.2026).
  *
- * PDF из «/» (26.12.2026) только прикладывается над полем: уходит отдельным нажатием «Отправить» или вторым Enter.
+ * Файлы из «/» только прикладываются над полем: уходят по нажатию «Отправить» или вторым Enter, по одному сообщению на файл.
  */
 export function InboxComposer({
   fieldId,
   value,
   onChange,
-  file = null,
-  onFileChange,
+  files = NO_FILES,
+  onFilesChange,
   onSend,
   blocked,
   textareaRef,
@@ -50,9 +52,9 @@ export function InboxComposer({
   fieldId: string;
   value: string;
   onChange: (value: string) => void;
-  /** Приложенный PDF из быстрых ответов. */
-  file?: ChatAttachment | null;
-  onFileChange?: (file: ChatAttachment | null) => void;
+  /** Приложенные файлы из быстрых ответов. */
+  files?: readonly ChatAttachment[];
+  onFilesChange?: (files: readonly ChatAttachment[]) => void;
   onSend: () => void;
   /** Три сообщения уже в пути: новое ждёт, текст остаётся в поле. */
   blocked: boolean;
@@ -76,14 +78,14 @@ export function InboxComposer({
   // «/» открывает быстрые ответы из «Базы знаний» (решение владельца 11.12.2026); текст только вставляется в поле.
   const quick = useQuickReplies({
     value, onChange, textareaRef, disabled, textOnly: instagram,
-    onPickFile: (reply) => onFileChange?.({ nodeId: reply.id, title: reply.title }),
+    onPickFiles: (picked, pack) => onFilesChange?.(withAttachments(files, picked.map((file) => ({ nodeId: file.id, title: file.name, pack })))),
   });
   const length = chatTextLength(value);
   const limit = instagram ? INSTAGRAM_CHAT_TEXT_LIMIT : WHATSAPP_CHAT_TEXT_LIMIT;
   const counterFrom = instagram ? INSTAGRAM_CHAT_COUNTER_FROM : WHATSAPP_CHAT_COUNTER_FROM;
   const tooLong = length > limit;
   const empty = value.trim().length === 0;
-  const canSend = !disabled && (!empty || file !== null) && !tooLong && !blocked;
+  const canSend = !disabled && (!empty || files.length > 0) && !tooLong && !blocked;
 
   // Поле растёт с текстом до восьми строк.
   useLayoutEffect(() => {
@@ -110,7 +112,14 @@ export function InboxComposer({
     >
       {children}
       {quick.open ? <QuickReplyMenu listId={quick.listId} items={quick.items} activeIndex={quick.activeIndex} message={quick.message} onPick={quick.pick} onHover={quick.hover} /> : null}
-      {file ? <AttachmentChip title={file.title} onRemove={() => { onFileChange?.(null); textareaRef.current?.focus(); }} /> : null}
+      {files.length > 0 ? (
+        <div className="max-h-[min(12rem,30dvh)] overflow-y-auto">
+          {files.map((file) => (
+            <AttachmentChip key={file.nodeId} title={file.title}
+              onRemove={() => { onFilesChange?.(files.filter((other) => other.nodeId !== file.nodeId)); textareaRef.current?.focus(); }} />
+          ))}
+        </div>
+      ) : null}
       {/* Фокус поля рисует рамка (одна полоса фокуса мира вокруг всего поля), а не сам textarea внутри неё. */}
       {/* Контейнер только с `stackNarrow`: иначе `@`-запросы кнопок внутри (окно ИИ) сменили бы опору. */}
       <div className={stackNarrow ? "@container/composer" : undefined}>
@@ -143,8 +152,8 @@ export function InboxComposer({
             if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
             const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             if (coarse && !event.ctrlKey && !event.metaKey) return;
-            // Удержанный Enter не отправляет; при приложенном PDF и открытом «/» без строк («Ничего не найдено», загрузка) — тоже.
-            const blocked = event.repeat || (file !== null && quick.open && quick.items.length === 0);
+            // Удержанный Enter не отправляет; при приложенных файлах и открытом «/» без строк («Ничего не найдено», загрузка) — тоже.
+            const blocked = event.repeat || (files.length > 0 && quick.open && quick.items.length === 0);
             event.preventDefault();
             if (canSend && !blocked) onSend();
           }}

@@ -120,6 +120,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase
     "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "quick-reply-chat.ts", // пакеты быстрых ответов в чате WhatsApp (29.12.2026): чистая логика, без Supabase
     "quick-reply-packages-actions.ts", // «Быстрые ответы»: сохранение пакета и команды (506, 29.12.2026)
     "quick-reply-packages-source.ts", // «Быстрые ответы»: чтение пакетов (506, 29.12.2026)
     "quick-reply-packages.ts", // пакеты быстрых ответов (506): пределы, типы файлов, разбор ответа, без Supabase

@@ -178,13 +178,51 @@ test("повторяющиеся id задач не доходят до базы
   assert.deepEqual(Object.keys(result), [task.key, other.key]);
 });
 
-test("список «Задач»: задачи-перезвоны одним чтением, не больше предела", async () => {
+const queueTask = (n, title = CALLBACK) => ({ kind: "staff", key: `staff:${id(n)}`, id: id(n), title });
+
+test("список «Задач»: клиента называет каждая рабочая задача, сколько бы их ни было; чтения по 50, рядом не больше двенадцати", async () => {
   const { readQueueTaskLeads, calls } = leadsSource(refsFor);
-  const tasks = Array.from({ length: 18 }, (_, index) => ({ kind: "staff", key: `staff:${id(index + 1)}`, id: id(index + 1), title: CALLBACK }));
+  const tasks = [queueTask(1, "Отправить договор"), queueTask(2), queueTask(3, "Позвонить клиенту")];
   const result = await readQueueTaskLeads(admin, [{ kind: "case", key: "case:x", id: id(99), title: CALLBACK }, ...tasks]);
-  assert.equal(calls.refs.length, 1);
-  assert.equal(calls.refs[0].length, 15);
-  assert.equal(Object.keys(result).length, 15);
+  assert.deepEqual(calls.refs, [[id(1), id(2), id(3)]], "задача по студенту о лиде не спрашивает");
+  assert.deepEqual([Object.keys(result.clients), result.complete], [tasks.map((task) => task.key), true]);
+
+  let [now, most] = [0, 0];
+  const { readQueueTaskLeads: readMany, calls: many } = leadsSource(async (ids) => {
+    most = Math.max(most, now += 1);
+    await new Promise((done) => setImmediate(done));
+    now -= 1;
+    return refsFor(ids);
+  });
+  const named = await readMany(admin, Array.from({ length: 1230 }, (_, index) => queueTask(index + 1, index % 2 ? "Отправить договор" : CALLBACK)));
+  assert.equal(Object.keys(named.clients).length, 1230, "без клиента задачи нет ни в «По лидам», ни в поиске по имени");
+  assert.deepEqual([many.refs.length, Math.max(...many.refs.map((ids) => ids.length)), most], [25, 50, 12]);
+});
+
+test("список «Задач»: не удалась часть чтений — остальные клиенты названы, и страница знает, что прочитано не у всех", async () => {
+  const tasks = Array.from({ length: 120 }, (_, index) => queueTask(index + 1));
+  const { readQueueTaskLeads } = leadsSource((ids) => { if (ids.includes(id(60))) throw new Error("rpc failed"); return refsFor(ids); });
+  const { clients, complete } = await readQueueTaskLeads(admin, tasks);
+  assert.deepEqual([Object.keys(clients).length, complete], [70, false]);
+  const { readQueueTaskLeads: closed } = leadsSource(() => []);
+  assert.deepEqual({ ...(await closed(admin, tasks)) }, { clients: {}, complete: true }, "лида нет или он закрыт от сотрудника — это ответ, а не сбой");
+});
+
+test("список «Задач»: номер клиента стоит рядом с именем для обзвона; если номер и есть имя — второй раз не повторяется", async () => {
+  const people = {
+    [id(1)]: ["Айдар Условный", "+996700124664"], [id(2)]: ["Звонок +996 ••• 12 46 64", "+996700124664"], [id(3)]: ["Дина Пробная", null],
+    // Как номер записали в форме лида: Кыргызстан и без кода страны — это тот же номер, чужая страна без «+» не угадывается.
+    [id(4)]: ["Без кода с нулём", "0700124664"], [id(5)]: ["Без кода и нуля", "700 12-46-64"], [id(6)]: ["С лишним нулём", "9960700124664"],
+    [id(7)]: ["Код без плюса", "996700124664"], [id(8)]: ["Другая страна", "+77010124664"], [id(9)]: ["Другая страна без плюса", "8 701 012 46 64"],
+  };
+  const { readQueueTaskLeads } = leadsSource((ids) => ids.map((taskId) => ({ taskId, leadId: id(5000), clientDisplayName: people[taskId][0], clientPhone: people[taskId][1] })));
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const { clients: leads } = await readQueueTaskLeads(admin, numbers.map((n) => queueTask(n)));
+  assert.deepEqual(numbers.map((n) => { const { name, phone } = leads[`staff:${id(n)}`]; return [name, phone]; }), [
+    ["Айдар Условный", "+996 700 12 46 64"], ["Номер +996 700 12 46 64", null], ["Дина Пробная", null],
+    ["Без кода с нулём", "+996 700 12 46 64"], ["Без кода и нуля", "+996 700 12 46 64"], ["С лишним нулём", "+996 700 12 46 64"],
+    ["Код без плюса", "+996 700 12 46 64"], ["Другая страна", "+7 7010 12 46 64"], ["Другая страна без плюса", "8 701 012 46 64"],
+  ]);
 });
 
 /* ------------------------------------------------------------------ страница «Сегодня»: чтения и разбор настоящие, подменена база */

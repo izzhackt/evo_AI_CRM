@@ -169,6 +169,54 @@
 .v3-world .v3-folder-line { fill: none; stroke: color-mix(in oklab, var(--folder) 40%, var(--surface)); stroke-width: 2; stroke-linecap: round; }
 .v3-world .v3-folder-sign { color: var(--surface); }
 
+/*
+ * Стопки «Задач» (28.12.2026): тона папок, рядом всегда название. Пустая стопка бледнеет, число в ней — обычным серым текстом.
+ * Белое число на карточке ≥3:1 (крупный текст); у оранжевой и серой карточка темнее папки, чтобы держать 3:1 и на «выбранном».
+ */
+.v3-world .v3-folder[data-tone="danger"] { --folder: var(--danger); }
+.v3-world .v3-pile[data-tone="orange"] { --folder: color-mix(in oklab, var(--folder-orange) 88%, var(--text)); }
+.v3-world .v3-pile[data-tone="grey"] { --folder: var(--control-edge); }
+.v3-world .v3-pile-back { fill: color-mix(in oklab, var(--folder) 30%, var(--surface)); }
+.v3-world .v3-pile-middle { fill: color-mix(in oklab, var(--folder) 54%, var(--surface)); }
+.v3-world .v3-pile-front { fill: var(--folder); }
+.v3-world .v3-pile-sheen { fill: color-mix(in oklab, var(--folder) 86%, var(--surface)); }
+.v3-world .v3-pile-check { fill: none; stroke: var(--surface); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.v3-world .v3-pile-number { fill: var(--surface); font-size: 36px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.v3-world .v3-pile-number[data-long] { font-size: 28px; }
+.v3-world .v3-pile[data-empty] .v3-pile-front { fill: color-mix(in oklab, var(--folder) 16%, var(--surface)); }
+.v3-world .v3-pile[data-empty] .v3-pile-sheen { fill: none; }
+.v3-world .v3-pile[data-empty] .v3-pile-number { fill: var(--text-3); }
+.v3-world .v3-task-sign { background: color-mix(in oklab, var(--folder) 13%, var(--surface)); color: color-mix(in oklab, var(--folder) 88%, var(--text)); }
+
+/* Кнопка словом в строке «Задач»: видна высотой 34 px, нажимается 44 px — прозрачная рамка сверху и снизу краску не берёт. */
+.v3-world .v3-row-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 13px;
+  border: 5px solid transparent;
+  border-inline-width: 0;
+  border-radius: 9px / 14px;
+  background: var(--surface) padding-box;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text);
+  white-space: nowrap;
+}
+.v3-world .v3-row-button:hover:not(:disabled) { background-color: var(--surface-2); }
+.v3-world .v3-row-button:is(:disabled, [aria-disabled="true"]) { color: var(--text-3); }
+/* Зелёный — только звонок: «Начать обзвон» и «Позвонить» в нём. Белый на нём 4.68:1. */
+.v3-world .v3-row-button[data-tone="call"], .v3-world .v3-call-button { background-color: var(--folder-green); box-shadow: none; color: var(--surface); }
+.v3-world .v3-row-button[data-tone="call"]:hover, .v3-world .v3-call-button:hover:not(:disabled) { background-color: color-mix(in oklab, var(--folder-green) 88%, var(--text)); }
+.v3-world .v3-call-button { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; gap: 10px; padding-inline: 28px; border-radius: 12px; }
+.v3-world .v3-call-button:is(:disabled, [aria-disabled="true"]) { background-color: var(--surface-2); color: var(--text-3); }
+.v3-world .v3-call-name { font-size: 28px; line-height: 36px; font-weight: 700; outline: none; }
+.v3-world .v3-call-progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: 99px; background: var(--accent-weak); overflow: hidden; }
+.v3-world .v3-call-progress::-webkit-progress-bar { background: var(--accent-weak); }
+.v3-world .v3-call-progress::-webkit-progress-value { background: var(--folder-green); border-radius: 99px; }
+.v3-world .v3-call-progress::-moz-progress-bar { background: var(--folder-green); border-radius: 99px; }
+
 /* Вкладки плашкой у заголовка («База знаний», 28.12.2026): выбранная — белая на тёплой подложке. Нажимается вся высота плашки (44 px), а
    закрашена середина: прозрачная рамка краску не берёт. */
 .v3-world .v3-segments { background: color-mix(in oklab, var(--accent-weak) 62%, var(--bg)); }
@@ -176,6 +224,7 @@
 .v3-world .v3-segments [data-tab-ring] { gap: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .v3-world .v3-call-progress::-webkit-progress-value { transition: width 200ms ease-out; }
   .v3-world .v3-folder-papers { transition: transform 160ms ease-out; }
   .v3-world a:is(:hover, :focus-visible) .v3-folder-papers { transform: translateY(-2px); }
 }

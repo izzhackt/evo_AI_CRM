@@ -1,18 +1,18 @@
-// «Новый вид», экран «Задачи» (решение владельца 27.10.2026): таблица задач и панель задачи из набора виджетов.
-// Данные — синтетические. Вёрстку, адаптив, фокус, «Отменить», панель и доступность на деле меряет
-// tests/e2e/tasks-next-static-render.cjs (Chromium); здесь — правила, которые не зависят от браузера: чистые модели строк,
-// меню фильтров, данные панели, СТРАНИЦА `/tasks` целиком (настоящий файл, границы сервера подменены) в четырёх режимах
-// переключателя и границы файлов. Прежний вид проверяют tests/v3-tasks-queue.test.mjs и tests/v3-tasks-unified.test.mjs
-// (разметка списка и панели байт в байт) и сравнение страницы с её прежним файлом (см. отчёт).
+// Экран «Задачи»: цветные стопки и список открытой стопки (вид выбран 28.12.2026), обзвон, панель задачи.
+// Данные — синтетические. Как стопки раскладывают задачи и какие слова говорит строка — чистые модели в tests/v3-task-piles.test.mjs;
+// здесь — СТРАНИЦА `/tasks` целиком (настоящий файл и компоненты, подменены границы сервера и браузера): что видно, что открывается и
+// какие чтения страница просит. Клавиатуру, фокус и доступность в настоящем Chromium меряет tests/e2e/tasks-next-static-render.cjs.
+// Правила таблицы (строки, меню фильтров, колонки) — для её виджетов: страница их больше не рисует, они уйдут отдельной чисткой.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join } from "node:path/posix";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
+import { buildTaskBoard } from "../src/lib/v3/task-piles.ts";
 import { buildTaskQueue, parseTaskQueueFilters } from "../src/lib/v3/task-queue.ts";
 import { isRendered } from "../src/components/staff/queue/queue-navigation.ts";
 import { caseSheetData, staffSheetData } from "../src/components/staff/tasks/next/task-sheet-data.ts";
@@ -60,6 +60,8 @@ const navigation = { useRouter: () => router, usePathname: () => "/tasks", useSe
 const serverActions = new Proxy({}, { get: (_target, name) => (name === "__esModule" ? false : async () => ({ status: "unavailable" })) });
 // `next/dynamic` вне сборки Next — версия для pages router (рисует пустоту); сборка подставляет версию для App Router, её и берём.
 const browserStubs = { "next/link": link, "next/navigation": navigation, "next/image": { __esModule: true, default: () => null }, "next/dynamic": require("next/dist/shared/lib/app-dynamic") };
+const ACTIONS = { "src/lib/platform-staff-task-actions.ts": serverActions, "src/lib/platform-admissions-task-actions.ts": serverActions,
+  "src/lib/v3/task-case-actions.ts": serverActions, "src/lib/v3/task-composer-actions.ts": serverActions };
 const { renderSettled } = require("./e2e/render-settled.cjs");
 const { assertFlightProps } = require("./e2e/flight-props.cjs");
 
@@ -77,7 +79,7 @@ const cid = (n) => `cccccccc-6666-4666-8666-${String(n).padStart(12, "0")}`;
 const staffTask = (n, fields = {}) => ({
   id: sid(n), organizationId: ORG, creatorMembershipId: fields.creator ?? ME, creatorDisplayName: NAMES[fields.creator ?? ME],
   assigneeMembershipId: fields.assignee ?? ME, assigneeDisplayName: NAMES[fields.assignee ?? ME], title: fields.title ?? `Рабочая задача ${n}`,
-  description: null, status: fields.status ?? "open", priority: "normal", dueOn: fields.dueOn ?? null, dueAt: fields.dueAt ?? null, version: "3",
+  description: fields.description ?? null, status: fields.status ?? "open", priority: fields.priority ?? "normal", dueOn: fields.dueOn ?? null, dueAt: fields.dueAt ?? null, version: "3",
   sourceMessageId: fields.fromChat ? sid(90 + n) : null, createdAt: "2026-09-20T05:00:00.000Z", updatedAt: "2026-09-23T05:00:00.000Z",
 });
 const caseRow = (n, fields = {}) => ({
@@ -216,7 +218,21 @@ test("данные панели задачи: ключ как у прежней 
   assert.equal(forCase.caseId, row.studentCaseId);
 });
 
-/* ---------------------------------------------------------------- вид: список, лид, сообщение, пустота, право */
+/** Хук без браузера: состояние хранится между кадрами, каждый вызов — новый кадр; эффект срабатывает сразу. */
+function hookFrames(path, name) {
+  const slots = [];
+  let index = 0;
+  const useState = (initial) => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = typeof initial === "function" ? initial() : initial;
+    return [slots[slot], (next) => { slots[slot] = typeof next === "function" ? next(slots[slot]) : next; }];
+  };
+  const react = { ...require("react"), useState, useRef: (initial) => useState(() => ({ current: initial }))[0], useEffect: (run) => { run(); } };
+  const hook = loader({ ...browserStubs, ...ACTIONS, react })(path)[name];
+  return (...frame) => { index = 0; return hook(...frame); };
+}
+
+/* ---------------------------------------------------------------- вид: стопки, строки, лид, сообщение, право */
 
 const actorOf = (over = {}) => ({
   authUserId: "bbbbbbbb-7777-4777-8777-000000000001", profileId: "bbbbbbbb-7777-4777-8777-000000000002", membershipId: ME, organizationId: ORG,
@@ -225,74 +241,216 @@ const actorOf = (over = {}) => ({
 const PERMISSIONS = { actorMembershipId: ME, admin: true, preview: false, staffComplete: true, staffEdit: true, caseManage: true, caseAssign: true };
 const composer = { participants: [], actorMembershipId: ME, actor: actorOf(), day: DAY, staffAllowed: true, caseAllowed: true, initialCase: null, initialCaseAssignees: [] };
 
-function nextProps(search, over = {}) {
-  const { filters, queue } = queueFor(search, { complete: over.complete ?? true });
+const MISSED = "Пропущенный входящий звонок 24.09 в 09:20. Откройте карточку клиента и перезвоните. Пропущено звонков: 1.";
+const CALLS = [
+  staffTask(31, { title: "Перезвонить клиенту", description: MISSED, dueAt: "2026-09-24T03:50:00.000Z" }),
+  staffTask(32, { title: "Перезвонить клиенту: недозвон", dueOn: "2026-09-20" }),
+];
+/** Необычное: без срока, далёкий год, срочно, отложено, с длинным названием, от коллеги, от ИИ-агента, закрытое дело, в работе. */
+const UNUSUAL = [
+  staffTask(41, { title: "Ни срока, ни клиента" }), staffTask(42, { title: "Через два года", dueOn: "2028-02-01" }),
+  staffTask(43, { title: "Срочная", priority: "urgent", dueOn: "2026-09-24" }), staffTask(44, { title: "Ждём ответа", status: "blocked", dueOn: "2026-09-10" }),
+  staffTask(45, { title: `Очень длинное название ${"слово ".repeat(60)}конец`, dueOn: "2026-09-25" }),
+  staffTask(46, { title: "Подготовить список", creator: OTHER, dueAt: "2026-09-24T12:00:00.000Z" }),
+  staffTask(47, { title: "[ИИ «Закрыватель»] Клиент готов к договору", dueOn: "2026-09-24" }), staffTask(48, { title: "Проверить звонок", dueOn: "2026-09-23" }),
+];
+const LEAD = { leadId: "ffffffff-7777-4777-8777-000000000001", name: "Айдар Условный", href: "/profile?id=ffffffff-7777-4777-8777-000000000001", phone: "+996 700 12 46 64" };
+const ACCESS = { staffTasks: true, caseTasks: true, sales: true };
+const DIAL = { status: "ready", mapped: true };
+const OPEN_STAFF = STAFF.filter((task) => task.status !== "done");
+
+const boardOf = (over = {}) => buildTaskBoard({ view: "mine", staff: [...CALLS, ...OPEN_STAFF, ...UNUSUAL], cases: CASES, finishedStaff: null, finishedComplete: true, cutOff: [], actorMembershipId: ME, ...over });
+function nextProps(over = {}) {
   return {
-    filters, queue, cutOff: [], day: DAY, nowIso: NOW.toISOString(), canReadStaffTasks: true, canReadCaseTasks: true, teamView: true, createdExcludesCases: false,
-    composer, composerKey: "standalone", canCreate: true, urlIntent: null, permissions: PERMISSIONS, taskLeads: null, dial: null, count: null,
-    sheet: null, closeHref: "/tasks", moveOpen: false, sourceMessage: null, sourceLead: null, leadTasks: null, ...over,
+    board: boardOf(), clients: { [`staff:${sid(31)}`]: LEAD }, clientsRead: true, dial: null, access: ACCESS, teamView: true, initialPile: null, initialQuery: "", window: 1,
+    day: DAY, nowIso: NOW.toISOString(), composer, composerKey: "standalone", canCreate: true, urlIntent: null, permissions: PERMISSIONS,
+    sheet: null, moveOpen: false, sourceMessage: null, sourceLead: null, leadTasks: null, ...over,
   };
 }
-const renderNext = (props) => {
-  const { TasksNext } = loader({ ...browserStubs, "src/lib/platform-staff-task-actions.ts": serverActions, "src/lib/platform-admissions-task-actions.ts": serverActions,
-    "src/lib/v3/task-case-actions.ts": serverActions, "src/lib/v3/task-composer-actions.ts": serverActions })("src/components/staff/tasks/next/TasksNext.tsx");
-  return renderToStaticMarkup(createElement(TasksNext, props));
-};
+const nextLoad = loader({ ...browserStubs, ...ACTIONS });
+const renderNext = (props) => renderToStaticMarkup(createElement(nextLoad("src/components/staff/tasks/next/TasksNext.tsx").TasksNext, props));
 
-test("список: заголовок «Задачи» с «?» и красной «Новая задача», вкладки-ссылки видов, таблица с прежним порядком и три колонки; никаких пояснений на экране", () => {
-  const html = renderNext(nextProps("view=all"));
+/* Страница глазами человека: стопки с числами, заголовок списка и его строки. */
+const words = (html) => html.replace(/<[^>]+>/gu, " ").replace(/&amp;/gu, "&").replace(/\s+/gu, " ").trim();
+const pilesOf = (html) => Object.fromEntries([...html.matchAll(/data-task-pile="(\w+)">([\s\S]*?)<\/svg>/gu)].map(([, pile, picture]) => [pile, /<text[^>]*>([^<]*)<\/text>/u.exec(picture)?.[1] ?? "✓"]));
+const titleOf = (html) => /<h2 id="task-pile-title"[^>]*>([^<]*)</u.exec(html)?.[1];
+const rowsOf = (html) => new Map([...html.matchAll(/<li data-queue-row="([^"]+)"[\s\S]*?<\/li>/gu)].map(([markup, key]) => [key, markup]));
+const rowText = (html, key) => words(rowsOf(html).get(key) ?? assert.fail(`строки ${key} нет`));
+const pileLink = (html, pile) => new RegExp(`<a[^>]*href="([^"]*)"[^>]*><span[^>]*data-task-pile="${pile}"`, "u").exec(html)?.[1];
+
+test("стопки: названия, подсказки и числа; открыта ближайшая, её задачи стоят ниже; вкладки и «Новая задача» на месте", () => {
+  const html = renderNext(nextProps());
   assert.match(html, /data-testid="v3-tasks-next"/);
   assert.match(html, /<h1 class="t-page-title text-fg">Задачи/);
   assert.match(html, /aria-label="Пояснение: Задачи"/);
-  assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*>Новая задача<\/button>/);
-  assert.match(html, /aria-label="Чьи задачи"/);
-  assert.match(html, /<a[^>]*href="\/tasks\?view=all"[^>]*aria-current="page"[^>]*>Вся команда/);
-  assert.match(html, /href="\/tasks"[^>]*>Мои/);
+  assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Новая задача<\/button>/);
+  assert.match(html, /<a[^>]*href="\/tasks"[^>]*aria-current="page"[^>]*>Мои/);
   assert.match(html, /href="\/tasks\?view=created"[^>]*>Поставил я/);
-  assert.match(html, /role="region" aria-label="Задачи"/);
-  for (const header of ["Задача", "Срок", "Исполнитель"]) assert.match(html, new RegExp(`>${header}<`));
-  // строки — в порядке очереди: просроченные, сегодняшние, дальше
-  const titles = [...html.matchAll(/data-queue-open="" title="([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(titles.slice(0, 3), ["Подтвердить подачу", "Проверить договор", "Отправить пакет партнёру"], "первыми — просроченные по сроку");
-  assert.equal(new Set(titles).size, queueFor("view=all").queue.rows.length, "каждая открытая задача очереди — одна строка (таблица и карточки телефона рисуют одно и то же)");
-  assert.equal(titles.length, 2 * queueFor("view=all").queue.rows.length, "таблица и список карточек");
-  // право завершать: рабочая — круг на месте, по студенту — «с результатом»
-  assert.match(html, /aria-label="Завершить: Согласовать шаблон письма"/);
-  assert.match(html, /aria-label="Завершить с результатом: Перевести паспорт"/);
-  assert.match(html, /aria-label="Действия: Согласовать шаблон письма"/);
-  // сроки словами, слово-исключение чипом, закрытое дело
-  assert.match(html, /прошёл 4 дн/);
-  assert.match(html, /заблокирована/);
-  assert.match(html, /дело закрыто/);
-  assert.match(html, /из чата/);
-  assert.match(html, /<a href="\/profile\?case=/, "имя студента — ссылка на дело");
-  // пояснения прежнего экрана уехали за «?»: на экране их нет
-  for (const gone of ["Здесь только рабочие задачи", "Рабочие задачи и задачи по студентам — одним списком", "Новая задача…"]) assert.ok(!html.includes(gone), gone);
+  assert.match(html, /href="\/tasks\?view=all"[^>]*>Вся команда/);
+  const piles = pilesOf(html);
+  assert.deepEqual(Object.keys(piles), ["calls", "overdue", "today", "later", "leads", "cases", "assigned", "done"]);
+  assert.equal(["calls", "overdue", "today", "later"].reduce((sum, pile) => sum + Number(piles[pile]), 0), boardOf().open.length, "числа по времени складываются в число открытых задач");
+  assert.equal(piles.done, "✓", "«Сделано» ещё не прочитано: числа нет, а не ноль");
+  const nav = words(/<nav aria-label="Стопки задач"[\s\S]*?<\/nav>/u.exec(html)[0]);
+  for (const text of ["Перезвонить ждут звонка", "Просрочено срок прошёл", "На сегодня остальные дела", "Позже завтра и дальше", "По лидам продажи", "По студентам поступление", "Поручили мне от коллег", "Сделано закрытые задачи"]) assert.ok(nav.includes(text), text);
+  assert.equal(titleOf(html), "Перезвонить");
+  assert.deepEqual([...rowsOf(html).keys()], CALLS.map((task) => `staff:${task.id}`), "свежий звонок первым");
+  assert.match(html, /<a[^>]*aria-current="page"[^>]*><span[^>]*data-task-pile="calls"/u, "открытая стопка названа читалке");
 });
 
-test("честные числа: неполное чтение скрывает числа вкладок и говорит об этом; полное — числа; число в заголовке — только когда его дали", () => {
-  const complete = renderNext(nextProps("", { count: null }));
-  assert.match(complete, />Мои<\/a>|>Мои<span[^>]*>\d+<\/span>/);
-  assert.match(complete, /tabular-nums[^>]*>\d+</, "число вкладки «Мои» по данным");
-  const partial = renderNext(nextProps("", { complete: false }));
-  assert.match(partial, /Показаны не все задачи, числа скрыты\./);
-  assert.doesNotMatch(partial, /tabular-nums text-fg-3">\d+<\/span><\/a>/, "у вкладок чисел нет");
-  assert.match(partial, /Показать больше задач/);
-  assert.match(renderNext(nextProps("", { count: 7 })), /<h1[^>]*>Задачи<span[^>]*>7<\/span>/);
-  assert.doesNotMatch(renderNext(nextProps("", { count: null })), /<h1[^>]*>Задачи<span/);
+test("ни одна открытая задача не теряется, какой бы необычной она ни была: четыре стопки по времени показывают каждую ровно один раз", () => {
+  const seen = ["calls", "overdue", "today", "later"].flatMap((pile) => {
+    const html = renderNext(nextProps({ initialPile: pile }));
+    const rows = [...rowsOf(html).keys()];
+    assert.equal(String(rows.length), pilesOf(html)[pile], `${pile}: строк столько, сколько написано на стопке`);
+    return rows;
+  });
+  assert.equal(new Set(seen).size, seen.length, "ни одна не стоит в двух стопках по времени");
+  assert.deepEqual([...seen].sort(), boardOf().open.map((task) => task.key).sort());
 });
 
-test("неполное чтение: страницы таблицы без общего числа («1–10»), полное — «1–10 из 27»", () => {
-  const { DataTable } = loader(browserStubs)("src/components/kit/DataTable.tsx");
-  const rows = Array.from({ length: 27 }, (_, index) => ({ id: `r${index + 1}`, name: `Тест ${index + 1}` }));
-  const columns = [{ accessorKey: "name", header: "Имя" }];
-  const props = { label: "Тест", data: rows, columns, getRowId: (row) => row.id };
-  assert.match(renderToStaticMarkup(createElement(DataTable, props)), /1–10 из 27/);
-  const partial = renderToStaticMarkup(createElement(DataTable, { ...props, partial: true }));
-  assert.match(partial, /data-slot="data-table-pagination"[^>]*><p[^>]*>1–10<\/p>/, "номера строк есть, общего числа нет");
-  assert.doesNotMatch(partial, /из 27/);
-  const incomplete = renderNext(nextProps("", { complete: false }));
-  assert.doesNotMatch(incomplete, /1–\d+ из \d+/, "страница с неполным чтением числа не печатает");
+test("строка необычной задачи говорит, что в ней необычного и кто её поставил", () => {
+  const overdue = renderNext(nextProps({ initialPile: "overdue" }));
+  assert.match(rowText(overdue, `staff:${sid(44)}`), /Ждём ответа заблокирована прошёл 14 дн/u);
+  assert.match(rowText(overdue, `staff:${sid(1)}`), /Отправить пакет партнёру из чата прошёл 2 дн/u);
+  const today = renderNext(nextProps({ initialPile: "today" }));
+  assert.match(rowText(today, `staff:${sid(43)}`), /Срочная срочно/u);
+  assert.match(rowText(today, `staff:${sid(46)}`), /Подготовить список 18:00 От: Эрмек Т\./u);
+  assert.match(rowText(today, `staff:${sid(47)}`), /Клиент готов к договору ИИ-агент «Закрыватель»/u, "служебной приставки в названии нет");
+  assert.match(rowText(today, `case:${cid(2)}`), /Санжар Алиев Перевести паспорт/u);
+  assert.match(today, /<a[^>]*title="Санжар Алиев"/u);
+  const later = renderNext(nextProps({ initialPile: "later" }));
+  assert.match(rowText(later, `case:${cid(3)}`), /Алина Ким Дело закрыто дело закрыто/u);
+  assert.match(rowText(later, `staff:${sid(42)}`), /Через два года 01\.02\.28/u);
+  assert.deepEqual([...later.matchAll(/<h3[^>]*>([^<]+)</gu)].map((match) => match[1]), ["Завтра · пт 25.09", "На этой неделе", "Дальше", "Без срока"], "группы «Позже» по порядку");
+  const long = UNUSUAL[4].title;
+  assert.ok(later.includes(`title="${long}"`), "длинное название обрезано на экране, целиком — в подсказке");
+  assert.ok(rowText(later, `staff:${sid(41)}`).startsWith("Ни срока, ни клиента"), "без срока и без клиента — обычная строка");
+});
+
+test("клиент назван всегда, когда его даёт база; «Позвонить» — только пока набор открыт сотруднику", () => {
+  const key = `staff:${sid(31)}`;
+  const closed = renderNext(nextProps());
+  assert.match(rowText(closed, key), /^Айдар Условный пропущенный звонок, сегодня 09:20 Готово/u, "кто и почему — без «Перезвонить клиенту» у каждой строки");
+  assert.doesNotMatch(closed, />Позвонить</u);
+  assert.match(rowText(renderNext(nextProps({ dial: DIAL })), key), /Позвонить/u);
+  assert.match(renderNext(nextProps({ dial: DIAL })), /aria-label="Готово: Айдар Условный, Перезвонить клиенту"/u);
+  assert.match(rowText(closed, `staff:${sid(32)}`), /^Перезвонить клиенту: недозвон/u, "клиента база не дала — строка остаётся задачей");
+  assert.doesNotMatch(rowText(renderNext(nextProps({ dial: DIAL })), `staff:${sid(32)}`), /Позвонить/u, "звонить некуда");
+  // «По лидам» — те же задачи с клиентом, но не звонки: звонки уже стоят в «Перезвонить».
+  const withLead = nextProps({ clients: { [key]: LEAD, [`staff:${sid(2)}`]: LEAD }, initialPile: "leads" });
+  assert.deepEqual([...rowsOf(renderNext(withLead)).keys()], [`staff:${sid(2)}`]);
+});
+
+test("«Начать обзвон» — только в своей стопке звонков: не в чужих, не у пустой и не в просмотре роли", () => {
+  const can = (over) => renderNext(nextProps(over)).includes("Начать обзвон");
+  assert.equal(can({}), true);
+  assert.equal(can({ initialPile: "today" }), false);
+  assert.equal(can({ board: boardOf({ view: "all" }) }), false, "«Вся команда» — чужие звонки");
+  assert.equal(can({ board: boardOf({ staff: OPEN_STAFF }), initialPile: "calls" }), false, "звонить некому");
+  assert.equal(can({ permissions: { ...PERMISSIONS, preview: true } }), false);
+  assert.match(renderNext(nextProps({ board: boardOf({ staff: OPEN_STAFF }), initialPile: "calls" })), /Звонить некому: пропущенных и недозвонов нет\./u);
+});
+
+test("вкладки: в чужих задачах видно, чья она; автора задач по студентам список не знает и не обещает", () => {
+  const team = renderNext(nextProps({ board: boardOf({ view: "all" }), initialPile: "overdue" }));
+  assert.match(team, /<a[^>]*href="\/tasks\?view=all#overdue"[^>]*aria-current="page"[^>]*>Вся команда/, "стопка из прежнего адреса остаётся и на другой вкладке");
+  assert.match(rowText(team, `staff:${sid(3)}`), /Проверить договор прошёл 3 дн Эрмек Т\./u);
+  assert.equal(pilesOf(team).assigned, undefined, "«Поручили мне» — только у своих задач");
+  const created = renderNext(nextProps({ board: boardOf({ view: "created", cases: [] }) }));
+  assert.equal(pilesOf(created).cases, undefined);
+  const curator = renderNext(nextProps({ board: boardOf({ staff: OPEN_STAFF }), access: { ...ACCESS, sales: false }, teamView: false }));
+  assert.deepEqual(Object.keys(pilesOf(curator)), ["overdue", "today", "later", "cases", "assigned", "done"], "без продаж стопок звонков и лидов нет");
+});
+
+test("неполное чтение честно: «12+» вместо числа, «…» вместо нуля, фраза и ссылка «Показать больше задач»", () => {
+  const partial = renderNext(nextProps({ board: boardOf({ cutOff: ["staff"] }) }));
+  const piles = pilesOf(partial);
+  assert.equal(piles.calls, "2+");
+  assert.equal(piles.leads, "…", "ноль не доказан");
+  assert.equal(piles.cases, "3", "задачи по студентам прочитаны целиком");
+  assert.match(partial, /Показаны не все задачи\./u);
+  assert.match(partial, /<a[^>]*href="\/tasks\?window=2"[^>]*>Показать больше задач/u);
+  assert.match(renderNext(nextProps({ board: boardOf({ cutOff: ["staff"] }), initialPile: "leads" })), /В прочитанной части таких задач нет\./u);
+  const widest = renderNext(nextProps({ board: boardOf({ cutOff: ["staff"] }), window: 4 }));
+  assert.match(widest, /Показаны не все задачи\./u);
+  assert.doesNotMatch(widest, /Показать больше задач/u, "дальше читать нечем — и ссылки нет");
+  assert.doesNotMatch(renderNext(nextProps()), /Показаны не все задачи/u);
+});
+
+test("«Сделано»: закрытые задачи, когда закрыты, и «Вернуть» у рабочей; открытые стопки — ссылки обратно", () => {
+  const done = STAFF[5];
+  const html = renderNext(nextProps({ board: boardOf({ finishedStaff: [done, staffTask(9, { title: "Отменённая", status: "cancelled" })], cases: [...CASES, caseRow(8, { title: "Выдать документы", student: "Дина Пробная", status: "done" })] }) }));
+  assert.equal(titleOf(html), "Сделано");
+  assert.match(rowText(html, `staff:${done.id}`), /Закрытая задача вчера Вернуть/u);
+  assert.match(html, /aria-label="Вернуть: Закрытая задача"/u);
+  assert.match(rowText(html, `staff:${sid(9)}`), /Отменённая отменена/u);
+  assert.doesNotMatch(rowText(html, `case:${cid(8)}`), /Вернуть|Готово/u, "закрытую задачу по студенту список обратно не открывает");
+  assert.equal(pileLink(html, "overdue"), "/tasks#overdue");
+  assert.equal(pileLink(html, "done"), "/tasks?status=done");
+  assert.match(renderNext(nextProps({ board: boardOf({ finishedStaff: [], cases: [] }) })), /Закрытых задач пока нет\./u);
+});
+
+test("поиск из адреса ищет по всем стопкам сразу: клиент, студент, название, исполнитель; ничего нет — предлагает закрытые", () => {
+  const byClient = renderNext(nextProps({ initialQuery: "айдар" }));
+  assert.equal(titleOf(byClient), "Найдено: 1");
+  assert.deepEqual([...rowsOf(byClient).keys()], [`staff:${sid(31)}`]);
+  assert.doesNotMatch(byClient, /aria-current="page"[^>]*><span[^>]*data-task-pile/u, "ни одна стопка не выглядит открытой");
+  assert.deepEqual([...rowsOf(renderNext(nextProps({ initialQuery: "Тимур" }))).keys()], [`case:${cid(1)}`]);
+  const none = renderNext(nextProps({ initialQuery: "небывалое" }));
+  assert.match(none, /Ничего не нашлось\./u);
+  assert.match(none, /<a[^>]*href="\/tasks\?status=done&amp;q=[^"]+"[^>]*>Искать в сделанных/u);
+  // В «Сделано» прочитаны только последние закрытые: «ничего не нашлось» было бы неправдой.
+  const finishedPart = renderNext(nextProps({ initialQuery: "небывалое", board: boardOf({ finishedStaff: [STAFF[5]], finishedComplete: false }) }));
+  assert.match(finishedPart, /В прочитанной части таких задач нет\./u);
+  assert.match(finishedPart, /Показаны не все задачи\./u);
+  assert.doesNotMatch(finishedPart, /Ничего не нашлось/u);
+});
+
+test("клиентов удалось прочитать не у всех: число «По лидам» неполное, вместо «нет» — правда и «Обновить»; других стопок это не касается", () => {
+  const broken = (over = {}) => renderNext(nextProps({ clientsRead: false, ...over }));
+  assert.deepEqual([pilesOf(broken()).leads, pilesOf(broken()).calls], ["…", "2"]);
+  assert.equal(pilesOf(broken({ clients: { [`staff:${sid(2)}`]: LEAD } })).leads, "1+");
+  const leads = broken({ initialPile: "leads" });
+  assert.match(leads, /В прочитанной части таких задач нет\./u);
+  assert.match(leads, /Клиентов удалось прочитать не у всех задач\.<button[^>]*>Обновить</u);
+  assert.match(broken({ initialQuery: "небывалое" }), /Клиентов удалось прочитать не у всех задач\./u, "по имени клиента могло не найтись");
+  assert.doesNotMatch(broken({ initialPile: "today" }), /Клиентов удалось/u);
+  assert.doesNotMatch(renderNext(nextProps({ initialPile: "leads" })), /Клиентов удалось/u);
+});
+
+test("длинная стопка не вырастает в простыню: первые двадцать строк и «Показать ещё» с остатком", () => {
+  const many = Array.from({ length: 47 }, (_, index) => staffTask(200 + index, { title: `Дело ${index + 1}`, dueOn: "2026-09-24" }));
+  const html = renderNext(nextProps({ board: boardOf({ staff: many, cases: [] }) }));
+  assert.equal(rowsOf(html).size, 20);
+  assert.equal(pilesOf(html).today, "47");
+  assert.match(html, /<button[^>]*data-task-more=""[^>]*>Показать ещё 27<\/button>/u);
+});
+
+test("ссылка на задачу: под панелью открыта стопка, где эта задача лежит", () => {
+  const sheet = (key) => ({ sheet: { key, kind: "staff", task: STAFF[1], extra: {} } });
+  const { TasksNext } = loader({ ...browserStubs, ...ACTIONS, "src/components/staff/tasks/next/TaskSheetHost.tsx": { TaskSheetHost: () => null } })("src/components/staff/tasks/next/TasksNext.tsx");
+  const under = (key) => titleOf(renderToStaticMarkup(createElement(TasksNext, nextProps(sheet(key)))));
+  assert.equal(under(`staff:${sid(2)}`), "На сегодня");
+  assert.equal(under(`staff:${sid(42)}`), "Позже");
+  assert.equal(under(`staff:${sid(6)}`), "Перезвонить", "закрытой задачи среди открытых нет — ближайшее дело");
+});
+
+test("права: без права смотреть задачи — так и сказано; без права менять — ни «Готово», ни «Выбрать»; ошибка чтения остаётся на виду", () => {
+  const none = renderNext(nextProps({ access: { staffTasks: false, caseTasks: false, sales: false }, teamView: false }));
+  assert.match(none, /В вашей роли нет права на просмотр задач\./);
+  assert.match(none, /Новую задачу можно создать кнопкой выше\./);
+  assert.doesNotMatch(none, /data-task-pile|aria-label="Чьи задачи"/, "стопок и вкладок нет");
+  const noCreate = renderNext(nextProps({ access: { staffTasks: false, caseTasks: false, sales: false }, teamView: false, canCreate: false }));
+  assert.doesNotMatch(noCreate, /Новая задача<|Новую задачу можно/);
+  const viewer = renderNext(nextProps({ permissions: { ...PERMISSIONS, admin: false, preview: true, staffComplete: false, staffEdit: false, caseManage: false, caseAssign: false } }));
+  assert.equal(rowsOf(viewer).size, CALLS.length, "задачи видны");
+  assert.doesNotMatch(viewer, /data-task-complete|data-testid="queue-bulk-pick"/u);
+  const { TasksNextFailure } = loader(browserStubs)("src/components/staff/tasks/next/TasksNextFailure.tsx");
+  const failure = renderToStaticMarkup(createElement(TasksNextFailure, { text: "Не удалось загрузить задачи и доступных сотрудников.", retryHref: "/tasks?view=all" }));
+  assert.match(failure, /role="alert"[^>]*data-testid="queue-error"/);
+  assert.match(failure, /text-danger[^>]*>Не удалось загрузить задачи/);
+  assert.match(failure, /<a[^>]*href="\/tasks\?view=all"[^>]*>Повторить/);
 });
 
 test("выбор для массовых действий: «все на странице» и выбор считают только строки, которые таблица показывает; «Выбрать» остаётся, пока есть что выбирать", () => {
@@ -318,45 +476,44 @@ test("клавиши очереди и фокус работают с видим
   assert.equal(isRendered({ getClientRects: () => [{}] }), true);
   const keyboard = read("src/components/staff/queue/useQueueKeyboard.ts");
   assert.match(keyboard, /\.filter\(isRendered\)/, "j/k идут только по видимым ссылкам");
-  assert.match(read("src/components/staff/tasks/useRecentCompletions.ts"), /find\(isRendered\)\?\.focus\(\)/, "после «Отменить» фокус — на круг видимой копии");
 });
 
-test("срок: дата и слово в одной строке, подпись «срок» после даты не повторяется; подтверждение в панели — тёмная нейтральная кнопка", () => {
-  const done = renderNext(nextProps("status=done"));
-  assert.match(done, /<time[^>]*>\d\d\.\d\d<\/time>/, "у завершённой задачи есть дата");
-  assert.doesNotMatch(done, />срок</, "колонка уже называется «Срок»");
-  assert.match(renderNext(nextProps("view=all")), /whitespace-nowrap[^"]*"><time/, "дата и слово не переносятся друг от друга");
-  const forms = read(`${NEXT_DIR}/TaskSheetForms.tsx`);
-  assert.match(forms, /<button type="submit"[^>]*className=\{`\$\{QUEUE_CONFIRM\} justify-self-start`\}>/, "«Завершить» — QUEUE_CONFIRM, как в окне массовых действий");
-  assert.doesNotMatch(forms, /<Button type="submit" disabled=\{commands\.pending\} className="justify-self-start">/, "красной кнопки в панели нет");
-});
+test("после «Отменить» фокус ждёт, пока задача вернётся в список: встаёт на кнопку видимой копии и не отбирается у того, кто ушёл дальше", async () => {
+  const task = { key: `staff:${sid(1)}`, id: sid(1), title: "Согласовать договор" };
+  const entry = { task, version: "4", previousStatus: "open", expired: false, completedAt: 1 };
+  const [body, field] = [{}, {}];
+  const page = { body, activeElement: body, copies: [], querySelectorAll() { return this.copies; } };
+  const copy = (visible) => ({ focused: 0, getClientRects: () => (visible ? [{}] : []), focus() { this.focused += 1; } });
+  const saved = { document: globalThis.document, CSS: globalThis.CSS };
+  Object.assign(globalThis, { document: page, CSS: { escape: (value) => value } });
+  try {
+    const undo = async (frame) => {
+      frame({ [task.key]: entry }, async () => null)[0].onUndo();
+      await new Promise((done) => setImmediate(done));
+      frame({}, null);
+    };
+    const frame = hookFrames("src/components/staff/tasks/useRecentCompletions.ts", "useUndoToasts");
+    await undo(frame);
+    const [hidden, visible] = page.copies = [copy(false), copy(true)];
+    frame({}, null);
+    assert.deepEqual([hidden.focused, visible.focused], [0, 1], "строка вернулась — фокус на её видимой кнопке");
+    frame({}, null);
+    assert.equal(visible.focused, 1, "и только один раз");
 
-test("пустота и права: пустой список называет, что пусто, и даёт одно действие; без права читать — так и сказано; ошибка чтения остаётся на виду", () => {
-  const { filters } = queueFor("due=today&type=staff");
-  const empty = renderNext(nextProps("due=today&type=staff", { queue: buildTaskQueue({ staff: [], cases: [], filters, actorMembershipId: ME, now: NOW, complete: true }) }));
-  assert.match(empty, /На сегодня задач нет/);
-  assert.match(empty, /<a[^>]*href="\/tasks\?type=staff"[^>]*>Показать все открытые/);
-  // «Сбросить» — внутри панели «Фильтры» (14.11.2026); на странице — точка на кнопке и чип с крестиком на каждый выбранный фильтр.
-  assert.match(empty, /aria-label="Фильтры: есть выбранные"/u, "выбран срок и тип — точка на «Фильтры»");
-  assert.match(empty, /aria-label="Убрать фильтр: Срок: [^"]+"/u, "чип срока");
-  assert.match(empty, /aria-label="Убрать фильтр: Тип: [^"]+"/u, "чип типа");
-  const none = renderNext(nextProps("", { canReadStaffTasks: false, canReadCaseTasks: false, teamView: false }));
-  assert.match(none, /В вашей роли нет права на просмотр задач\./);
-  assert.match(none, /Новую задачу можно создать кнопкой выше\./);
-  assert.doesNotMatch(none, /role="region" aria-label="Задачи"|aria-label="Чьи задачи"/, "таблицы и вкладок нет");
-  const noCreate = renderNext(nextProps("", { canReadStaffTasks: false, canReadCaseTasks: false, teamView: false, canCreate: false }));
-  assert.doesNotMatch(noCreate, /Новая задача<|Новую задачу можно/);
-  const { TasksNextFailure } = loader(browserStubs)("src/components/staff/tasks/next/TasksNextFailure.tsx");
-  const failure = renderToStaticMarkup(createElement(TasksNextFailure, { text: "Не удалось загрузить задачи и доступных сотрудников.", retryHref: "/tasks?view=all" }));
-  assert.match(failure, /role="alert"[^>]*data-testid="queue-error"/);
-  assert.match(failure, /text-danger[^>]*>Не удалось загрузить задачи/);
-  assert.match(failure, /<a[^>]*href="\/tasks\?view=all"[^>]*>Повторить/);
+    page.copies = [];
+    const other = hookFrames("src/components/staff/tasks/useRecentCompletions.ts", "useUndoToasts");
+    await undo(other);
+    page.activeElement = field;
+    page.copies = [copy(true)];
+    other({}, null);
+    assert.equal(page.copies[0].focused, 0, "человек уже пишет в поле — фокус остаётся там");
+  } finally { Object.assign(globalThis, saved); }
 });
 
 test("«Задачи по лиду» и «Задача из сообщения»: те же данные, что у прежних блоков; кнопка «Новая задача по лиду» — только если диалог может открыться", () => {
   const lead = { leadId: "ffffffff-7777-4777-8777-000000000001", clientDisplayName: "Айдар Условный", nextActionText: null, nextActionDueDate: "2026-09-28", canOpenPipeline: true };
   const leadTasks = { rows: [{ id: sid(21), title: "Перезвонить клиенту", status: "open" }, { id: sid(22), title: "Перезвонить клиенту: недозвон", status: "blocked" }], truncated: true };
-  const html = renderNext(nextProps("lead=x", { sourceLead: lead, leadTasks }));
+  const html = renderNext(nextProps({ sourceLead: lead, leadTasks }));
   assert.match(html, /<h2[^>]*>Айдар Условный<\/h2>/);
   assert.match(html, /Следующее действие воронки[\s\S]*Не назначено/);
   assert.match(html, /2026-09-28/);
@@ -366,101 +523,231 @@ test("«Задачи по лиду» и «Задача из сообщения»
   assert.match(html, /Показаны последние 50\./);
   assert.match(html, /href="\/tasks"[^>]*>Все мои задачи/);
   assert.match(html, />Новая задача по лиду<\/button>/);
-  assert.doesNotMatch(html, /role="region" aria-label="Задачи"/, "на странице лида списка нет");
-  const unknown = renderNext(nextProps("lead=x", { sourceLead: { ...lead, clientDisplayName: "Имя клиента не указано", canOpenPipeline: false }, leadTasks: { rows: [], truncated: false } }));
+  assert.doesNotMatch(html, /data-task-pile|data-queue-row/, "на странице лида списка нет");
+  const unknown = renderNext(nextProps({ sourceLead: { ...lead, clientDisplayName: "Имя клиента не указано", canOpenPipeline: false }, leadTasks: { rows: [], truncated: false } }));
   assert.match(unknown, /Связанных задач нет\./);
   assert.doesNotMatch(unknown, /Открыть в воронке/);
-  const closedComposer = renderNext(nextProps("lead=x", { sourceLead: lead, leadTasks, composer: { ...composer, staffAllowed: false, caseAllowed: false } }));
+  const closedComposer = renderNext(nextProps({ sourceLead: lead, leadTasks, composer: { ...composer, staffAllowed: false, caseAllowed: false } }));
   assert.doesNotMatch(closedComposer, /Новая задача по лиду/, "диалог молчит без права — и кнопки нет");
-  const preview = renderNext(nextProps("lead=x", { sourceLead: lead, leadTasks, composer: { ...composer, actor: actorOf({ presentationRole: "sales" }) } }));
+  const preview = renderNext(nextProps({ sourceLead: lead, leadTasks, composer: { ...composer, actor: actorOf({ presentationRole: "sales" }) } }));
   assert.doesNotMatch(preview, /Новая задача по лиду/, "в просмотре роли создавать нельзя");
 
-  const message = renderNext(nextProps("", { sourceMessage: { id: "11111111-2222-4222-8222-000000000001", channelKey: "sales", authorName: "Эрмек Токтосунов", body: "Нужно собрать копии аттестата." } }));
+  const message = renderNext(nextProps({ sourceMessage: { id: "11111111-2222-4222-8222-000000000001", channelKey: "sales", authorName: "Эрмек Токтосунов", body: "Нужно собрать копии аттестата." } }));
   assert.match(message, /<h2[^>]*>Задача из сообщения · Эрмек Токтосунов<\/h2>/);
   assert.match(message, /Нужно собрать копии аттестата\./);
   assert.match(message, /href="\/team-chat\?channel=sales&amp;message=11111111-2222-4222-8222-000000000001"[^>]*>Вернуться к сообщению/);
   assert.ok(!message.includes("Доступ к каналу не меняется"), "пояснение — за «?»");
 });
 
-/* ---------------------------------------------------------------- страница целиком: переключатель */
+/* ---------------------------------------------------------------- обзвон */
 
-const page = (cookie, who, params = {}, overrides = {}) => {
-  const seen = { guards: [], reads: 0 };
-  const workspace = {
-    canReadStaffTasks: true, canReadCaseTasks: true, canReadCases: true, createdExcludesCases: false, assignees: [{ membershipId: ME, displayName: NAMES[ME], role: "admissions" }],
-    caseAssignees: [], selectedTask: null, selectedCase: null, queue: { staff: STAFF, cases: CASES, cutOff: [], complete: true },
+const callRow = (n, version = "3") => ({ key: `staff:${sid(n)}`, id: sid(n), title: `Звонок ${n}`, version });
+const finished = (task, over = {}) => ({ task, version: "4", previousStatus: "open", expired: false, ...over });
+
+test("обзвон: клиенты по одному, счёт идёт от начала; «Готово», «На завтра» и «Пропустить» ведут к следующему, итог их называет", () => {
+  const calls = [callRow(1), callRow(2), callRow(3)];
+  const frame = hookFrames(`${NEXT_DIR}/useCallRun.ts`, "useCallRun");
+  const props = { calls, open: calls, recent: {}, undo: async () => null };
+  let run = frame(props);
+  assert.deepEqual([run.total, run.position, run.task.key], [3, 0, calls[0].key]);
+  run.next(calls[0].key, "done");
+  // Страница обновилась: завершённой нет, у второй сменилась версия, порядок другой — обзвон идёт по своему списку со свежими строками.
+  const open = [callRow(3), callRow(2, "9")];
+  run = frame({ ...props, calls: open, open });
+  assert.deepEqual([run.total, run.position, run.task], [3, 1, open[1]]);
+  run.next(calls[1].key, "moved");
+  run = frame({ ...props, open });
+  run.next(run.task.key, "skipped");
+  run = frame({ ...props, open });
+  assert.equal(run.task, null);
+  assert.equal(run.position, 3, "полоса дошла до конца");
+  assert.deepEqual(["done", "moved", "skipped"].map(run.count), [1, 1, 1]);
+});
+
+test("обзвон пропускает клиента, чью задачу закрыли без нас", () => {
+  const calls = [callRow(1), callRow(2), callRow(3)];
+  const frame = hookFrames(`${NEXT_DIR}/useCallRun.ts`, "useCallRun");
+  const run = frame({ calls, open: [calls[2]], recent: {}, undo: async () => null });
+  assert.deepEqual([run.position, run.task.key], [2, calls[2].key]);
+  assert.equal(frame({ calls, open: [], recent: {}, undo: async () => null }).task, null);
+});
+
+test("обзвон: «Отменить» возвращает к клиенту; отказ сервера остаётся словами и никуда не ведёт; после срока отмены кнопки нет", async () => {
+  const calls = [callRow(1), callRow(2)];
+  const frame = hookFrames(`${NEXT_DIR}/useCallRun.ts`, "useCallRun");
+  const recent = { [calls[0].key]: finished(calls[0]) };
+  let answer = "Задачу уже изменили.";
+  const undo = async () => answer;
+  let run = frame({ calls, open: calls, recent: {}, undo });
+  assert.equal(run.last, null, "отменять ещё нечего");
+  run.next(calls[0].key, "done");
+  run = frame({ calls, open: calls, recent, undo });
+  assert.equal(run.task.key, calls[1].key);
+  assert.deepEqual([run.last.task, run.last.pending, run.last.error], [calls[0], false, null]);
+  run.last.onUndo();
+  assert.equal(frame({ calls, open: calls, recent, undo }).last.pending, true, "повторно не нажать");
+  await new Promise((done) => setImmediate(done));
+  run = frame({ calls, open: calls, recent, undo });
+  assert.deepEqual([run.last.error, run.last.pending, run.task.key], [answer, false, calls[1].key]);
+  answer = null;
+  run.last.onUndo();
+  await new Promise((done) => setImmediate(done));
+  run = frame({ calls, open: calls, recent: {}, undo });
+  assert.deepEqual([run.task.key, run.count("done"), run.last], [calls[0].key, 0, null], "снова первый клиент");
+  run.next(calls[0].key, "done");
+  assert.equal(frame({ calls, open: calls, recent: { [calls[0].key]: finished(calls[0], { expired: true }) }, undo }).last, null);
+});
+
+/* ---------------------------------------------------------------- панель задачи */
+
+test("панель: клиент с «Позвонить», описание, результаты и ссылки; чего не удалось прочитать — сказано словами", () => {
+  const { TaskSheetBody } = nextLoad(`${NEXT_DIR}/TaskSheetBody.tsx`);
+  const participants = [{ membershipId: ME, displayName: NAMES[ME], role: "admissions" }];
+  const data = (over = {}) => staffSheetData({ task: CALLS[0], participants, day: DAY, nowIso: NOW.toISOString(), leadId: LEAD.leadId, lead: { ...LEAD, mapped: true }, sourceHref: null, sourceUnavailable: false, outcomes: [], ...over });
+  const body = (sheet, over = {}) => renderToStaticMarkup(createElement(TaskSheetBody, { data: sheet, moveOpen: false, readOnly: false, ...over }));
+  const open = body(data());
+  assert.match(words(open), /Клиент: Айдар Условный/u);
+  assert.match(open, /Позвонить/u);
+  assert.match(open, /aria-label="Пояснение: Позвонить"/u, "почему сначала звонит свой телефон — за «?»");
+  assert.match(open, /<a[^>]*href="\/profile\?id=ffffffff[^"]*"[^>]*>Открыть карточку лида/u);
+  assert.match(open, /<a[^>]*href="\/tasks\?lead=ffffffff[^"]*"[^>]*>Все задачи по лиду/u);
+  assert.ok(words(open).includes(MISSED), "описание целиком");
+  const closedDial = body(data({ lead: { ...LEAD, mapped: null } }));
+  assert.match(words(closedDial), /Клиент: Айдар Условный/u, "набор закрыт — клиент всё равно назван");
+  assert.doesNotMatch(closedDial, />Позвонить</u);
+  assert.match(body(data({ outcomes: null })), /Не удалось загрузить связь с лидом и результаты\. Обновите страницу\./u);
+  assert.match(body(data({ outcomes: [{ requestId: "r", note: "Дозвонились", author: "Эрмек", createdAt: "2026-09-22T09:15:00.000Z" }] })), /Дозвонились/u);
+  assert.match(body(data({ task: STAFF[0], leadId: null, lead: null, sourceUnavailable: true })), /Обсуждение недоступно\./u);
+  const agent = body(data({ task: UNUSUAL[6], leadId: null, lead: null }));
+  assert.match(words(agent), /Кто поставил ИИ-агент «Закрыватель»/u);
+  assert.doesNotMatch(body(data(), { readOnly: true }), /<form|Позвонить/u, "в просмотре роли команд нет");
+});
+
+/* ---------------------------------------------------------------- страница целиком */
+
+/** `/tasks` настоящим файлом: подменены сессия, чтения и действия. `seen` — что страница у них попросила и что отдала панели. */
+function page(who, params = {}, { workspace = {}, overrides = {} } = {}) {
+  const seen = { guards: [], reads: [], named: null, panel: null };
+  const value = {
+    canReadStaffTasks: true, canReadCaseTasks: true, canReadCases: true, assignees: [{ membershipId: ME, displayName: NAMES[ME], role: "admissions" }],
+    caseAssignees: [], selectedTask: null, selectedCase: null,
+    queue: { staff: [...CALLS, ...OPEN_STAFF], cases: CASES, cutOff: [], finishedStaff: params.status === "done" ? [STAFF[5]] : null, finishedComplete: true }, ...workspace,
   };
   const stubs = {
-    ...browserStubs,
-    "next/headers": { cookies: async () => ({ get: (name) => (name === "evo_ui" && cookie !== undefined ? { name, value: cookie } : undefined) }) },
+    ...browserStubs, ...ACTIONS,
     "src/lib/platform-guards.ts": { requireV3PageActor: async (route) => { seen.guards.push(route); return who; } },
-    "src/lib/v3/staff-task-source.ts": { taskQueueAccess: () => ({ teamView: true }), readStaffTaskWorkspace: async () => { seen.reads += 1; return workspace; } },
+    "src/lib/v3/staff-task-source.ts": { taskQueueAccess: () => ({ teamView: true }), readStaffTaskWorkspace: async (_actor, options) => { seen.reads.push(options); return value; } },
     "src/lib/v3/calendar-source.ts": { readCalendarTaskTarget: async () => { throw new Error("not used"); } },
     "src/lib/server/platform-team-chat-repository.ts": { readTeamChatPage: async () => { throw new Error("not used"); }, TeamChatReadError: class extends Error {} },
-    "src/lib/server/platform-staff-task-repository.ts": { readStaffTaskContext: async () => { throw new Error("not used"); }, readStaffTaskLeadContext: async () => null, readLeadTaskLinks: async () => ({ rows: [], truncated: false }), readStaffTaskChatSource: async () => null },
-    "src/lib/v3/telephony-dial-source.ts": { readDialOptions: async () => ({ status: "off" }) },
-    "src/lib/v3/telephony-task-leads-source.ts": { readLeadRef: async () => null, readQueueTaskLeads: async () => ({}) },
-    "src/lib/platform-staff-task-actions.ts": serverActions, "src/lib/platform-admissions-task-actions.ts": serverActions,
-    "src/lib/v3/task-case-actions.ts": serverActions, "src/lib/v3/task-composer-actions.ts": serverActions, ...overrides,
+    "src/lib/server/platform-staff-task-repository.ts": {
+      readStaffTaskContext: async () => ({ leadId: LEAD.leadId, outcomes: [{ requestId: "r1", note: "Готов черновик", author: "Эрмек", createdAt: "2026-09-22T09:15:00.000Z" }] }),
+      readStaffTaskLeadContext: async (_actor, leadId) => ({ leadId, workflowVersion: "1", clientDisplayName: "Айдар Условный", clientPhone: null, nextActionText: null, nextActionDueDate: null, canOpenPipeline: true }),
+      readLeadTaskLinks: async () => ({ rows: [{ id: sid(31), title: "Перезвонить клиенту", status: "open" }], truncated: false }), readStaffTaskChatSource: async () => null,
+    },
+    "src/lib/v3/telephony-dial-source.ts": { readDialOptions: async () => DIAL },
+    "src/lib/v3/telephony-task-leads-source.ts": { readLeadRef: async () => LEAD, readQueueTaskLeads: async (_actor, tasks) => { seen.named = tasks.map((task) => task.key); return { clients: { [`staff:${sid(31)}`]: LEAD }, complete: true }; } },
+    "src/components/staff/tasks/next/TaskSheetHost.tsx": { TaskSheetHost: (props) => { seen.panel = props; return null; } }, ...overrides,
   };
-  const load = loader(stubs);
-  const element = () => load("src/app/(staff)/tasks/page.tsx").default({ searchParams: Promise.resolve(params) });
-  // Новый вид страница подгружает лениво (`TasksNextLazy`): рисуем, пока разметка не устоится.
-  const run = async () => renderSettled(await element());
-  return { run, seen, element };
-};
+  const element = () => loader(stubs)("src/app/(staff)/tasks/page.tsx").default({ searchParams: Promise.resolve(params) });
+  // Вид подгружается лениво (`TasksNextLazy`): рисуем, пока разметка не устоится.
+  return { seen, element, run: async () => renderSettled(await element()) };
+}
+/** Страница сама берёт «сейчас»: часы стоят на полудне 24.09.2026 по Бишкеку. */
+const stopClock = (t) => t.mock.timers.enable({ apis: ["Date"], now: NOW });
 
 const ADMIN = actorOf();
 const STAFF_ACTOR = actorOf({ systemRole: "staff", permissionKeys: ["staff.task.read", "staff.task.create"] });
 const PREVIEW_ACTOR = actorOf({ presentationRole: "sales" });
 
-test("страница «Задачи»: «Новый вид» — единственный вид любой роли (#1327): администратор, сотрудник, просмотр роли", async () => {
-  const on = await page("next", ADMIN).run();
-  assert.match(on, /data-testid="v3-tasks-next"/);
-  assert.match(on, /data-slot="data-table"/);
-  // Свойства, которые страница отдаёт ленивому входу, проходят границу сервер → клиент: данные, не функции и не объекты классов.
-  assertFlightProps((await page("next", ADMIN).element()).props, "TasksNextLazy");
-  assert.doesNotMatch(on, /data-testid="task-queue"/, "прежней очереди нет");
-
-  for (const [label, who] of [["администратор", ADMIN], ["сотрудник", STAFF_ACTOR], ["администратор в просмотре роли", PREVIEW_ACTOR]]) {
-    for (const cookie of ["next", undefined]) {
-      const html = await page(cookie, who).run();
-      assert.match(html, /data-testid="v3-tasks-next"/, `${label}, cookie=${cookie}: новый вид`);
-      assert.doesNotMatch(html, /data-testid="task-queue"/, `${label}, cookie=${cookie}: прежней очереди нет`);
-    }
+test("страница: любой роли — стопки; клиентов называет база; свойства проходят границу сервер → клиент", async (t) => {
+  stopClock(t);
+  for (const [label, who] of [["администратор", ADMIN], ["сотрудник", STAFF_ACTOR], ["просмотр роли", PREVIEW_ACTOR]]) {
+    const { run, seen } = page(who);
+    const html = await run();
+    assert.equal(titleOf(html), "Перезвонить", label);
+    assert.match(rowText(html, `staff:${sid(31)}`), /^Айдар Условный пропущенный звонок, сегодня 09:20/u, label);
+    assert.deepEqual(seen.guards, ["/tasks"], label);
+    assert.deepEqual(seen.reads, [{ view: "mine", list: true, finished: false, today: DAY, window: 1, taskId: null, selectedCaseId: null }], `${label}: одно чтение`);
+    assert.ok(seen.named.includes(`staff:${sid(5)}`), "о клиенте спрашивают у каждой задачи, а не только у звонков");
   }
+  assertFlightProps((await page(ADMIN).element()).props, "TasksNextLazy");
+  assertFlightProps((await page(ADMIN, { task: sid(2) }, { workspace: { selectedTask: STAFF[1] } }).element()).props, "TasksNextLazy с панелью");
 });
 
-test("страница: данные читаются одним путём (маршрут, чтение очереди), а ошибка чтения называется", async () => {
-  for (const cookie of ["next", undefined]) {
-    const run = page(cookie, ADMIN);
-    await run.run();
-    assert.deepEqual(run.seen.guards, ["/tasks"], `cookie=${cookie}: тот же маршрут`);
-    assert.equal(run.seen.reads, 1, `cookie=${cookie}: одно чтение очереди`);
-  }
-  for (const cookie of ["next", undefined]) {
-    const broken = page(cookie, ADMIN, {}, { "src/lib/v3/staff-task-source.ts": { taskQueueAccess: () => ({ teamView: true }), readStaffTaskWorkspace: async () => { throw new Error("db"); } } });
-    const html = await broken.run();
-    assert.match(html, /data-testid="queue-error"/, `cookie=${cookie}`);
-    assert.match(html, /Не удалось загрузить задачи и доступных сотрудников\./);
-    assert.match(html, /href="\/tasks"[^>]*>Повторить/);
-    assert.match(html, /v3-tasks-next/, `cookie=${cookie}: рамка ошибки — нового вида`);
-  }
-});
-
-test("страница: панель выбранной задачи читается теми же чтениями и попадает в новый вид", async () => {
-  const task = STAFF[1];
-  const workspace = { canReadStaffTasks: true, canReadCaseTasks: true, canReadCases: true, createdExcludesCases: false, assignees: [{ membershipId: ME, displayName: NAMES[ME], role: "admissions" }], caseAssignees: [],
-    selectedTask: task, selectedCase: null, queue: { staff: STAFF, cases: CASES, cutOff: [], complete: true } };
-  const overrides = {
-    "src/lib/v3/staff-task-source.ts": { taskQueueAccess: () => ({ teamView: true }), readStaffTaskWorkspace: async () => workspace },
-    "src/lib/server/platform-staff-task-repository.ts": {
-      readStaffTaskContext: async () => ({ leadId: null, outcomes: [{ requestId: "r1", note: "Готов черновик", author: "Эрмек", createdAt: "2026-09-22T09:15:00.000Z" }] }),
-      readStaffTaskLeadContext: async () => null, readLeadTaskLinks: async () => ({ rows: [], truncated: false }), readStaffTaskChatSource: async () => null,
-    },
+test("страница: задачу ставит тот, у кого есть право, — рабочую и по студенту порознь; без права и в просмотре роли кнопки нет", async (t) => {
+  stopClock(t);
+  const who = (...permissionKeys) => actorOf({ systemRole: "staff", permissionKeys });
+  const rights = async (actor, params, workspace) => {
+    const { canCreate, composer: { staffAllowed, caseAllowed } } = (await page(actor, params, { workspace }).element()).props;
+    return { canCreate, staffAllowed, caseAllowed };
   };
-  const on = await page("next", ADMIN, { task: task.id }, overrides).run();
-  assert.match(on, /data-testid="v3-tasks-next"/);
+  const none = { canCreate: false, staffAllowed: false, caseAllowed: false };
+  assert.deepEqual(await rights(ADMIN), { canCreate: true, staffAllowed: true, caseAllowed: true });
+  assert.deepEqual(await rights(who("staff.task.read", "staff.task.create")), { canCreate: true, staffAllowed: true, caseAllowed: false });
+  assert.deepEqual(await rights(who("task.read", "task.create")), { canCreate: true, staffAllowed: false, caseAllowed: true });
+  assert.deepEqual(await rights(who("task.read", "task.create"), {}, { canReadCases: false }), none, "дел не видит — и задачу по студенту не поставит");
+  assert.deepEqual(await rights(who("staff.task.read", "task.read")), none);
+  assert.deepEqual(await rights(PREVIEW_ACTOR), none, "просмотр роли ничего не создаёт");
+  for (const [actor, shown] of [[ADMIN, true], [who("staff.task.read", "staff.task.create"), true], [who("staff.task.read"), false], [PREVIEW_ACTOR, false]]) {
+    assert.equal(/Новая задача</u.test(await page(actor).run()), shown);
+  }
+});
+
+test("страница: прежние адреса открывают ту стопку, где эти задачи лежат теперь, и просят у чтения то, что нужно", async (t) => {
+  stopClock(t);
+  const open = async (params) => { const { run, seen } = page(ADMIN, params); const html = await run(); return { title: titleOf(html), options: seen.reads[0], html }; };
+  assert.equal((await open({ due: "overdue" })).title, "Просрочено");
+  assert.equal((await open({ due: "today" })).title, "На сегодня");
+  assert.equal((await open({ due: "week" })).title, "Позже");
+  assert.equal((await open({ status: "overdue" })).title, "Просрочено");
+  assert.equal((await open({ type: "case" })).title, "По студентам");
+  assert.equal((await open({ q: "Санжар" })).title, "Найдено: 1");
+  const done = await open({ view: "all", status: "done", window: "2" });
+  assert.equal(done.title, "Сделано");
+  assert.deepEqual(done.options, { view: "all", list: true, finished: true, today: DAY, window: 2, taskId: null, selectedCaseId: null });
+  assert.match(rowText(done.html, `staff:${sid(6)}`), /Вернуть/u);
+  const byLead = await open({ lead: LEAD.leadId, create: "staff" });
+  assert.equal(byLead.options.list, false, "на странице лида общего списка нет — и он не читается");
+  assert.match(byLead.html, /<h2[^>]*>Айдар Условный<\/h2>/u);
+});
+
+test("страница: панель задачи открывается по ссылке, а закрытие возвращает на тот же вид", async (t) => {
+  stopClock(t);
+  const opened = async (params, workspace) => { const { run, seen } = page(ADMIN, params, { workspace }); const html = await run(); return { panel: seen.panel, options: seen.reads[0], html }; };
+  const plain = await opened({ task: sid(31) }, { selectedTask: CALLS[0] });
+  assert.equal(plain.options.taskId, sid(31));
+  assert.equal(plain.panel.sheet.key, `staff:${sid(31)}`);
+  assert.deepEqual(plain.panel.sheet.extra.lead, { ...LEAD, mapped: true });
+  assert.equal(plain.panel.sheet.extra.outcomes[0].note, "Готов черновик");
+  assert.equal(plain.panel.closeHref, "/tasks");
+  assert.equal(plain.panel.moveOpen, false);
+  assert.match(plain.html, new RegExp(`href="/tasks\\?task=${sid(31)}"`, "u"), "строка ведёт на панель");
+  const team = await opened({ view: "all", status: "done", window: "2", task: sid(6), move: "1" }, { selectedTask: STAFF[5] });
+  assert.equal(team.panel.closeHref, "/tasks?view=all&status=done&window=2");
+  assert.equal(team.panel.moveOpen, true);
+  assert.equal((await opened({}, {})).panel.sheet, null);
+});
+
+test("страница: ошибка чтения называется и предлагает повторить; связь с лидом не прочитана — панель всё равно открыта", async (t) => {
+  stopClock(t);
+  const broken = page(ADMIN, { view: "all" }, { overrides: { "src/lib/v3/staff-task-source.ts": { taskQueueAccess: () => ({ teamView: true }), readStaffTaskWorkspace: async () => { throw new Error("db"); } } } });
+  const html = await broken.run();
+  assert.match(html, /data-testid="queue-error"/);
+  assert.match(html, /Не удалось загрузить задачи и доступных сотрудников\./);
+  assert.match(html, /href="\/tasks\?view=all"[^>]*>Повторить/);
+  const twice = page(ADMIN, {}, { workspace: { queue: { staff: [STAFF[0], STAFF[0]], cases: [], cutOff: [], finishedStaff: null, finishedComplete: true } } });
+  assert.match(await twice.run(), /Список задач прочитан с расхождением\. Повторите загрузку\./u);
+  const { run, seen } = page(ADMIN, { task: sid(31) }, { workspace: { selectedTask: CALLS[0] }, overrides: { "src/lib/server/platform-staff-task-repository.ts": {
+    readStaffTaskContext: async () => { throw new Error("db"); }, readStaffTaskLeadContext: async () => null, readLeadTaskLinks: async () => null, readStaffTaskChatSource: async () => null } } });
+  await run();
+  assert.equal(seen.panel.sheet.extra.outcomesUnavailable, true);
+});
+
+test("загрузка: заголовок страницы и слово читалке, пока данные идут", () => {
+  const { default: TasksLoading } = loader(browserStubs)("src/app/(staff)/tasks/loading.tsx");
+  const html = renderToStaticMarkup(createElement(TasksLoading));
+  assert.match(html, /<h1[^>]*>Задачи/u);
+  assert.match(words(html), /Загружаем задачи…/u);
 });
 
 /* ---------------------------------------------------------------- границы файлов */
@@ -482,41 +769,9 @@ test("файлы нового вида «Задач»: каждый до 150 с�
   for (const file of ["tests/e2e/tasks-next-static-render.cjs"]) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)));
 });
 
-test("в странице прежнего вида нет (#1327); чтения, права и данные нового вида те же", () => {
-  const source = read("src/app/(staff)/tasks/page.tsx");
-  assert.doesNotMatch(source, /isNextUi|<TasksWorkspace|<TaskDetailPanel|<PartShell/);
-  assert.match(source, /readCalendarTaskTarget\(actor, selectedCaseId, taskId\)/);
-  // новый вид получает те же данные: те же права строки и то же число в заголовке
-  assert.match(source, /permissions=\{permissions\}/);
-  assert.match(source, /count=\{headerCount\}/);
-  assert.match(source, /staffAllowed = !preview && staffHasPermission\(actor, "staff\.task\.create"\) && !sourceLeadId;/);
-  // Новый вид — ленивый вход: в первую загрузку страницы у остальных сотрудников его таблица, панель и Radix не входят.
-  assert.match(source, /import \{ TasksNextFailureLazy, TasksNextLazy \} from "@\/components\/staff\/tasks\/next\/TasksNextLazy";/);
-  assert.match(source, /return <TasksNextLazy\s/);
-  assert.doesNotMatch(source, /from "@\/components\/staff\/tasks\/next\/TasksNext(Failure)?"/, "новый вид не импортируется статически");
-  assert.doesNotMatch(source, /from "@\/components\/kit/, "и набор виджетов тоже");
-  const lazy = read(`${NEXT_DIR}/TasksNextLazy.tsx`);
-  assert.match(lazy, /^"use client";/);
-  assert.match(lazy, /dynamic\(\(\) => import\("\.\/TasksNext"\)\.then\(\(module\) => module\.TasksNext\)\.catch\(onScreenLoadFailed\)\)/);
-  assert.match(lazy, /dynamic\(\(\) => import\("\.\/TasksNextFailure"\)\.then\(\(module\) => module\.TasksNextFailure\)\.catch\(onScreenLoadFailed\)\)/);
-});
-
 test("таблица «Задач»: открывает панель ссылка-название (opensRow), строка не остановка клавиатуры; карточка называет кнопку «Открыть: <задача>»", () => {
   assert.match(read(`${NEXT_DIR}/task-columns.tsx`), /meta: \{ label: "Задача", mobile: "title", opensRow: true \}/);
   assert.match(read(`${NEXT_DIR}/TasksTable.tsx`), /getRowLabel=\{\(row\) => row\.task\.title\}/);
   const columns = loader(browserStubs)(`${NEXT_DIR}/task-columns.tsx`).taskColumns(true);
   assert.equal(columns.find((column) => column.id === "task").meta.opensRow, true);
-});
-
-test("новые копирайты: на экране только заголовки, данные и кнопки; пояснения собраны в «?», предупреждения остаются на виду", () => {
-  const view = read(`${NEXT_DIR}/TasksNext.tsx`);
-  assert.match(view, /help=\{<>/, "пояснение страницы — в «?» шапки");
-  assert.match(view, /Показаны не все задачи, числа скрыты\./, "предупреждение о неполных числах на виду");
-  assert.match(view, /В вашей роли нет права на просмотр задач\./);
-  assert.match(read(`${NEXT_DIR}/TaskSourceCards.tsx`), /help="Проверьте название и исполнителя\. Доступ к каналу не меняется\."/);
-  assert.match(read(`${NEXT_DIR}/TaskSheetBody.tsx`), /<HelpTip label="Пояснение: Позвонить">\{DIAL_TOUCH_HINT\}<\/HelpTip>/, "подсказка про набор — за «?»");
-  assert.match(read(`${NEXT_DIR}/TaskSheetBody.tsx`), /Не удалось загрузить связь с лидом и результаты\. Обновите страницу\./, "ошибка чтения остаётся на виду");
-  assert.match(read(`${NEXT_DIR}/TaskSheetBody.tsx`), /Обсуждение недоступно\./);
-  assert.match(read(`${NEXT_DIR}/useTaskSheetCommands.ts`), /Напишите результат: без него задача по студенту не завершается\./);
-  assert.match(read(`${NEXT_DIR}/useTaskQuickCommands.ts`), /Не удалось сохранить\. Повторите\./);
 });

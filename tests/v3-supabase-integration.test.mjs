@@ -120,6 +120,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase
     "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "quick-reply-packages-actions.ts", // «Быстрые ответы»: сохранение пакета и команды (506, 29.12.2026)
+    "quick-reply-packages-source.ts", // «Быстрые ответы»: чтение пакетов (506, 29.12.2026)
+    "quick-reply-packages.ts", // пакеты быстрых ответов (506): пределы, типы файлов, разбор ответа, без Supabase
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "reports-overview.ts", // «Отчёты → Главное» (14.12.2026): чистая модель без Supabase
     "requests-queue-source.ts",
@@ -164,7 +167,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "students-queue-source.ts",
     "task-case-actions.ts",
     "task-composer-actions.ts", // #1085 (27.09.2026)
+    "task-piles.ts", // «Задачи» цветными стопками (28.12.2026): чистый разбор прочитанных задач, без Supabase
     "task-queue.ts",
+    "task-words.ts", // «Задачи» цветными стопками (28.12.2026): слова строки, без Supabase
     "team-chat-source.ts",
     "telephony-dial-source.ts", // «Позвонить» T7 (17.10.2026): whether the button is shown (platform.telephony_dial_options_v1, session)
     "telephony-dial.ts", // «Позвонить» T7 (17.10.2026): pure contract and words of the button, no Supabase
@@ -252,6 +257,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-source.ts",
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
+    "quick-reply-packages-source.ts", // 506 (29.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",

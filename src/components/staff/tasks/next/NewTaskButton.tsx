@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useRef, useState, type ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ export function NewTaskButton({ composer, urlIntent, showButton, label = "Нов
   const available = (composer.staffAllowed || composer.caseAllowed) && !isStaffPreview(composer.actor);
   return (
     <>
-      {showButton && available ? <Button ref={button} variant={variant} aria-haspopup="dialog" onClick={() => setLocal(crypto.randomUUID())}>{label}</Button> : null}
+      {showButton && available ? <Button ref={button} variant={variant} aria-haspopup="dialog" onClick={() => setLocal(crypto.randomUUID())}><PlusIcon aria-hidden="true" />{label}</Button> : null}
       <TaskComposerDialog {...composer} hideTrigger openIntent={local ?? urlIntent} onClosed={() => button.current?.focus()} />
     </>
   );

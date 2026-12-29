@@ -42,6 +42,7 @@ import {
   dialRouteAnswer,
   dialSuccessCopy,
   isCallbackTaskTitle,
+  isCallTaskTitle,
   todayDialLeadId,
 } from "../src/lib/v3/telephony-dial.ts";
 import { callerDisplayName, leadDisplayName } from "../src/lib/v3/wording.ts";
@@ -826,7 +827,8 @@ test("wiring: the client holds a lead id and a request id, posts to one route an
   assert.match(button, /fetch\("\/api\/v3\/telephony\/dial"/u);
   assert.match(button, /body: JSON\.stringify\(\{ leadId, requestId: id \}\)/u);
   assert.doesNotMatch(button, /\bphone[:=]|\+996|tel:/u, "the button knows no number and makes no tel: link");
-  assert.match(button, /popover="manual"[^>]*className="v3-toasts" data-edge="anchor"/u, "the message is a top-layer line anchored under its own button, clear of the header actions and the chat field");
+  assert.match(button, /popover="manual"[^>]*className="v3-toasts" data-edge=\{look === "call" \? "top" : "anchor"\}/u,
+    "the message is a top-layer line anchored under its own button, clear of the header actions and the chat field; in the call run the next buttons stand there, so it goes to the top edge");
   assert.match(button, /style=\{\{ anchorName \} as CSSProperties\}/u, "the button is the anchor of its message");
   assert.match(button, /CSS\.supports\("anchor-name: --dial-probe"\)/u, "no anchor positioning in an old browser: the button places the message itself");
   const css = read("src/app/(staff)/staff.css");
@@ -990,8 +992,9 @@ test("a lead made by an unknown number is «Номер …» on the lead card, t
 // ------------------------------------------------------------ the task of a missed call names the client
 
 // «Сегодня» — which rows are read, how many, whose client is named and that a failed read breaks nothing — is behaviour through the real
-// page and modules: tests/v3-today-speed.test.mjs. Since 27.12.2026 its rows name the client with dial closed too; here is «Задачи».
-test("callback task: the task row and the task panel name the client, and only for an employee whose dial is open", () => {
+// page and modules: tests/v3-today-speed.test.mjs. Since 27.12.2026 its rows name the client with dial closed too, since 28.12.2026 so do
+// the rows and the panel of «Задачи» (tests/ui-next-tasks.test.mjs renders them): «Позвонить» alone still waits for an open dial.
+test("callback task: telephony and the screens know it by the same titles; a row dials only while the base opened dial", () => {
   // Only the call-back tasks telephony itself creates (migration 298) name a client: both sides know them by the same titles.
   for (const title of ["Перезвонить клиенту", "Перезвонить клиенту: недозвон"]) {
     assert.ok(read("supabase/migrations/298_platform_telephony_missed_tasks.sql").includes(`'${title}'`), `migration 298 writes «${title}»`);
@@ -1000,21 +1003,14 @@ test("callback task: the task row and the task panel name the client, and only f
   for (const title of ["Перезвонить родителям", "Перезвонить клиенту завтра", "Подготовить документы", "перезвонить клиенту", ""]) {
     assert.equal(isCallbackTaskTitle(title), false, `«${title}» is not a telephony call-back task`);
   }
+  // «Перезвонить» of «Задачи» also takes the call the AI auto-reply promised the client (migration 276); «Проверить звонок» has no client to call.
+  for (const title of ["Перезвонить клиенту", "Перезвонить клиенту: недозвон", "Позвонить клиенту"]) assert.equal(isCallTaskTitle(title), true, title);
+  for (const title of ["Проверить звонок", "Клиент не отвечает", "Перезвонить родителям", "Позвонить клиенту завтра", ""]) assert.equal(isCallTaskTitle(title), false, title);
   const row = read("src/components/staff/tasks/TaskQueueRow.tsx");
   assert.match(row, /leadRef \? <>/u);
   assert.doesNotMatch(row, /Рабочая/u, "an ordinary work task no longer carries a «Рабочая» kind word: its row says nothing the list does not already say");
   assert.match(row, /dialLeadId = leadRef && dial\?\.status === "ready" && open && !done \? leadRef\.leadId : null;/u, "a call-back row dials its lead only while the base opened dial to this employee");
   assert.match(row, /<DialButton leadId=\{dialLeadId\} mapped=\{dial\.mapped\} variant="row" subject=\{leadRef\?\.name \?\? null\} sharedHint \/>/u);
-  const tasks = read("src/app/(staff)/tasks/page.tsx");
-  assert.match(tasks, /if \(selected && taskContext\?\.leadId\) \{\s*const dial = await dialOptions\(\);\s*if \(dial\.status === "ready"\)/u);
-  assert.match(tasks, /const dialOptions = \(\) => \(dialRead \?\?= readDialOptions\(actor\)\);/u, "the dial is read once for the panel and the list");
-  assert.match(tasks, /const taskLeads = !sourceLead && canReadTaskQueue && workspace\.canReadStaffTasks && \(await dialOptions\(\)\)\.status === "ready"\s*\? await readQueueTaskLeads\(actor, /u, "the list names clients only while dial is open to this employee, and never on the lead page");
-  const panel = read("src/components/staff/tasks/next/TaskSheetBody.tsx");
-  assert.match(panel, /Клиент: <span className="break-words">\{lead\.name\}<\/span>/u);
-  assert.match(panel, /<DialButton leadId=\{lead\.leadId\} mapped=\{lead\.mapped\} subject=\{lead\.name\} \/>/u);
-  assert.match(panel, /"Все задачи по лиду" : "Открыть связанного лида"/u, "the two links to a lead say different things");
-  // A phone has no hover title: the sheet says in a help tip, for a mapped employee only, that the PBX rings his phone first.
-  assert.match(panel, /!isDone && lead\.mapped \? <HelpTip label="Пояснение: Позвонить">\{DIAL_TOUCH_HINT\}<\/HelpTip> : null/u);
 });
 
 test("«Заявки → Звонки»: the outcome and «Позвонить» are read for the phone rows only, after the queue, and never break it", () => {

@@ -96,7 +96,7 @@ export function caseQueueTask(
     kind: "case", key: `case:${task.caseTaskId}`, id: task.caseTaskId, title: task.title, description: null,
     status: task.status, priority: task.priority, dueOn: task.dueOn, dueAt: task.dueAt, version: task.version,
     assigneeMembershipId: task.assigneeMembershipId, assigneeDisplayName: task.assigneeDisplayName,
-    creatorMembershipId: null, studentCaseId: task.studentCaseId, studentDisplayName,
+    creatorMembershipId: null, creatorDisplayName: null, studentCaseId: task.studentCaseId, studentDisplayName,
     caseState: caseState === "pending" ? null : caseState, studentVisible: task.studentVisible,
     fromChat: false, updatedAt: task.updatedAt,
   });

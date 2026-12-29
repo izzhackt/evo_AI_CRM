@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icons";
 import { taskStatus } from "@/lib/v3/wording";
 
+import { singleClick } from "../../queue/single-click";
 import { taskRowAbilities } from "../TaskQueueRow";
 import { useTaskTable } from "./TaskTableContext";
 import type { TaskRow } from "./task-table-model";
@@ -32,7 +33,7 @@ export function TaskCompleteControl({ row }: Readonly<{ row: TaskRow }>) {
   }
   if (can.complete && task.kind === "staff") {
     return (
-      <button type="button" onClick={() => void commands.complete()} disabled={commands.pending} aria-label={`Завершить: ${task.title}`}
+      <button type="button" onClick={singleClick(() => void commands.complete())} disabled={commands.pending} aria-label={`Завершить: ${task.title}`}
         className={`group ${CIRCLE} text-fg-3 hover:text-ok focus-visible:text-ok disabled:text-fg-3`}>
         {HOVER_ICONS}
       </button>

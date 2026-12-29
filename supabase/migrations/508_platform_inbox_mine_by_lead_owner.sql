@@ -1,5 +1,5 @@
 -- ============================================================
--- 507: «Мои» в Inbox — чаты по лидам, которые ведёт сотрудник (владелец 29.12.2026: вкладка была пустой)
+-- 508: «Мои» в Inbox — чаты по лидам, которые ведёт сотрудник (владелец 29.12.2026: вкладка была пустой)
 --
 -- 440 считала «своим» чат, где responsible_sales_membership_id равен сотруднику. У чата WhatsApp и Instagram это не продавец, а
 -- служебный ответственный приёма: одна учётная запись на все чаты (325). Назначение лида («Взять себе», «Ведёт», перенос из
@@ -16,23 +16,23 @@
 
 BEGIN;
 
-DO $a507_anchor$
+DO $a508_anchor$
 DECLARE
   v_body TEXT;
 BEGIN
   IF to_regprocedure('private.staff_communication_mine_page(uuid,integer,timestamp with time zone,uuid,platform.communication_queue,text,boolean,boolean,boolean)') IS NULL THEN
-    RAISE EXCEPTION 'a507_anchor_drift: private.staff_communication_mine_page (440) is missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a508_anchor_drift: private.staff_communication_mine_page (440) is missing' USING ERRCODE = '55000';
   END IF;
   v_body := pg_catalog.pg_get_functiondef(
     'private.staff_communication_mine_page(uuid,integer,timestamp with time zone,uuid,platform.communication_queue,text,boolean,boolean,boolean)'::regprocedure);
   IF pg_catalog.strpos(v_body, 'current_owner_membership_id') > 0 THEN
-    RAISE EXCEPTION 'a507_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a508_already_applied' USING ERRCODE = '55000';
   END IF;
   IF pg_catalog.strpos(v_body, 'conversation.responsible_sales_membership_id = actor_membership') = 0 THEN
-    RAISE EXCEPTION 'a507_anchor_drift: the body of 440 changed' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a508_anchor_drift: the body of 440 changed' USING ERRCODE = '55000';
   END IF;
 END
-$a507_anchor$;
+$a508_anchor$;
 
 CREATE OR REPLACE FUNCTION private.staff_communication_mine_page(
   p_organization_id UUID,
@@ -185,7 +185,7 @@ $$;
 COMMENT ON FUNCTION platform.staff_communication_mine_page(
   UUID, INTEGER, TIMESTAMPTZ, UUID, platform.communication_queue, TEXT, BOOLEAN, BOOLEAN, BOOLEAN
 ) IS
-  'Communication queue page limited to conversations whose lead the caller leads (507; 440 used the chat''s intake owner); delegates to staff_communication_page for search, order, cursor and access, filters before LIMIT.';
+  'Communication queue page limited to conversations whose lead the caller leads (508; 440 used the chat''s intake owner); delegates to staff_communication_page for search, order, cursor and access, filters before LIMIT.';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

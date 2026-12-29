@@ -18,7 +18,7 @@ export type V3InboxSort = "newest" | "unanswered";
  */
 export type V3InboxTab = "all" | "mine";
 
-/** Вкладка очереди -> параметры чтения списка: «Мои» - чаты лидов сотрудника (440, правило ответственного - 507). */
+/** Вкладка очереди -> параметры чтения списка: «Мои» - чаты лидов сотрудника (440, правило ответственного - 508). */
 export function inboxTabListOptions(tab: V3InboxTab): Readonly<{ mineOnly?: true }> {
   return tab === "mine" ? { mineOnly: true } : {};
 }

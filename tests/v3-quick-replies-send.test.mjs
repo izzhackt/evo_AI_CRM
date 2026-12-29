@@ -1,5 +1,5 @@
-// PDF из быстрых ответов клиенту в WhatsApp (26.12.2026, миграция 462): «/» находит файл по названию, выбор только
-// прикладывает его, уходит он отдельным нажатием и один раз. Подменённые клиенты и действия: в сеть ничего не идёт,
+// Файлы из быстрых ответов клиенту в WhatsApp (миграции 462 и 506): «/» находит пакет по названию, выбор только
+// прикладывает файлы, уходят они отдельным нажатием, по одному сообщению на файл и каждый один раз. Подменённые клиенты и действия: в сеть ничего не идёт,
 // никому ничего не отправляется. Названия выдуманные.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/v3-quick-replies-send.test.mjs
@@ -17,10 +17,12 @@ import { executePlatformManualWhatsAppSend } from "../src/lib/server/platform-pr
 import { WAZZUP_MESSAGE_PATH, createWazzupClient } from "../src/lib/server/platform-wazzup-client.ts";
 import { quickReplyObjectName, resolveQuickReplyFileUrl } from "../src/lib/server/quick-replies-outbound.ts";
 import { prepareQuickReplyFileSend } from "../src/lib/server/quick-replies-send.ts";
-import { filterQuickReplies, parseQuickReplyFiles } from "../src/lib/v3/quick-replies.ts";
+import { applyQuickReply, filterQuickReplies, findSlashTrigger, quickReplyFileCaption, quickReplyText } from "../src/lib/v3/quick-replies.ts";
+import { chatQuickReplies } from "../src/lib/v3/quick-reply-chat.ts";
 
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 const ORG = id(1), CONV = id(2), SRC = id(3), REQUEST = id(4), NODE = id(5), BLOB = id(6), AUTH = id(7), WORK = id(8);
+const FILES = ["a0000000-0000-4000-8000-000000000001", "b0000000-0000-4000-8000-000000000001", "c0000000-0000-4000-8000-000000000001"];
 const CHANNEL = "77500000-0000-4000-8000-0000000000c1";
 const NOW = "2026-12-26T09:00:00+00:00";
 const SHA = "a".repeat(64);
@@ -32,11 +34,27 @@ const rpcClient = (responder) => {
   return { calls, client: { schema: () => ({ rpc: (fn, args) => { calls.push({ fn, args }); return Promise.resolve(responder(fn, args)); } }) } };
 };
 
-test("«/малай» находит PDF по названию; у файла нет текста для вставки", () => {
-  const files = parseQuickReplyFiles([{ id: "a", title: "Малайзия — Пример университет" }, { id: "b", title: "Китай" }, { id: 1 }, { id: "c", title: " " }]);
-  assert.equal(files.length, 2);
-  assert.deepEqual(filterQuickReplies(files, "малай"), [{ id: "a", title: "Малайзия — Пример университет", body: "", pdf: true }]);
-  assert.deepEqual(filterQuickReplies(files, "пример").map((file) => file.id), ["a"]);
+const packageFile = (n, extra) => ({ id: id(n), name: `file_${n}.jpeg`, mime: "image/jpeg", byteSize: 1_000, sendable: true, link: null, ...extra });
+const pack = (extra) => ({ id: "p1", source: "shared", title: "Малайзия — Пример университет", body: "Привет!", version: 1, files: [], ...extra });
+
+test("пакет в «/»: файлы до 10 МБ прикладываются, большие уходят ссылками, недоступное не берётся", () => {
+  const video = (n, code) => packageFile(n, { mime: "video/mp4", byteSize: 15_000_000, link: code.repeat(32) });
+  const [first, onlyText] = chatQuickReplies([
+    pack({ files: [packageFile(1), video(2, "a"), video(3, "b"), packageFile(4, { sendable: false })] }),
+    pack({ id: "p2", title: "Только текст" }),
+    pack({ id: "p3", title: "Отправить нечего", body: "", files: [packageFile(5, { sendable: false })] }),
+  ], "https://app.example.invalid");
+  assert.deepEqual(first.files, [{ id: id(1), name: "file_1.jpeg" }]);
+  assert.deepEqual(first.links, [
+    `Видео 1: https://app.example.invalid/f/${"a".repeat(32)}`,
+    `Видео 2: https://app.example.invalid/f/${"b".repeat(32)}`,
+  ]);
+  assert.equal(first.summary, "1 фото · 2 видео");
+  assert.equal(quickReplyText(first), ["Привет!", ...first.links].join("\n"));
+  assert.deepEqual(onlyText, { id: "p2", title: "Только текст", body: "Привет!" });
+  assert.equal(filterQuickReplies([first, onlyText], "малай").length, 1, "пакет находится по названию");
+  const text = "Смотрите: /ма";
+  assert.equal(applyQuickReply(text, findSlashTrigger(text, text.length), first).value, `Смотрите: ${quickReplyText(first)}`);
 });
 
 test("браузер называет только чат, сообщение клиента, свой ключ и файл", () => {
@@ -80,7 +98,7 @@ function outbound({ row, uploadError = null } = {}) {
   const service = rpcClient(() => ({ data: row === undefined ? { fileName: FILE_NAME, blob: { id: BLOB, organization_id: ORG } } : row, error: null }));
   const stored = [];
   const storage = () => ({
-    upload: async (path, bytes) => { stored.push({ path, size: bytes.length }); return { error: uploadError }; },
+    upload: async (path, bytes, mime) => { stored.push({ path, size: bytes.length, mime }); return { error: uploadError }; },
     createSignedUrl: async (path, seconds) => ({ data: { signedUrl: `https://storage.example.invalid/sign/${path}?token=t&ttl=${seconds}` }, error: null }),
   });
   const run = () => resolveQuickReplyFileUrl(service.client, ORG, AUTH, { storage, blobBytes: async () => new Uint8Array(5) });
@@ -90,7 +108,7 @@ function outbound({ row, uploadError = null } = {}) {
 test("ссылка на файл: короткая, подписанная, имя файла кириллицей; «уже лежит» — не ошибка", async () => {
   const first = outbound();
   const url = new URL(await first.run());
-  assert.deepEqual(first.stored, [{ path: `${ORG}/${BLOB}/malayziya-primer-universitet.pdf`, size: 5 }]);
+  assert.deepEqual(first.stored, [{ path: `${ORG}/${BLOB}/malayziya-primer-universitet.pdf`, size: 5, mime: "application/pdf" }]);
   assert.equal(url.searchParams.get("download"), FILE_NAME);
   assert.equal(url.searchParams.get("ttl"), "600");
   assert.equal(url.searchParams.get("token"), "t");
@@ -102,6 +120,16 @@ test("ссылка на файл: короткая, подписанная, им
   assert.equal(await text.run(), null);
   assert.deepEqual(text.stored, [], "обычный текст корзину не трогает");
   assert.equal(quickReplyObjectName("«».pdf"), "document.pdf");
+});
+
+test("фото и видео пакета уходят со своим типом и расширением; непонятный тип не уходит", async () => {
+  const video = outbound({ row: { fileName: "Ролик.mp4", mime: "video/mp4", blob: { id: BLOB, organization_id: ORG } } });
+  assert.ok(await video.run());
+  assert.deepEqual(video.stored, [{ path: `${ORG}/${BLOB}/rolik.mp4`, size: 5, mime: "video/mp4" }]);
+  const photo = outbound({ row: { fileName: "Фото 1.JPEG", mime: "image/jpeg", blob: { id: BLOB, organization_id: ORG } } });
+  assert.ok(await photo.run());
+  assert.equal(photo.stored[0].path, `${ORG}/${BLOB}/foto-1.jpeg`);
+  await assert.rejects(outbound({ row: { fileName: "a.zip", mime: "application/zip", blob: { id: BLOB, organization_id: ORG } } }).run());
 });
 
 async function sendClaimed({ finalText, transport = "wazzup", resolveFile }) {
@@ -195,7 +223,8 @@ const STUBS = {
     export const reconcilePlatformWhatsAppSendAction = async () => ({ status: "unavailable" });`,
   "replies": `export async function loadQuickRepliesAction() { return [
       { id: "t1", title: "Цены", body: "От 3000 долларов в год." },
-      { id: "${NODE}", title: "Малайзия Пример университет", body: "", pdf: true } ]; }
+      { id: "${NODE}", title: "Малайзия Пример университет", body: "", files: [{ id: "${NODE}", name: "${FILE_NAME}" }] },
+      { id: "pack", title: "Ханчжоу Пример", body: "", files: ${JSON.stringify(FILES.map((file, n) => ({ id: file, name: `photo_0${n + 1}.jpeg` })))} } ]; }
     export async function loadCaseChatQuickRepliesAction() { return []; }`,
   "notes": `export async function createCaseNoteAction(previous) { return previous; }`,
   "navigation": `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} });
@@ -312,6 +341,72 @@ test("первый Enter только прикладывает PDF, второй
   await view.field.press("Enter");
   await view.page.waitForTimeout(200);
   assert.equal((await view.sent()).length, 1);
+});
+
+/** Прикладывает пакет из трёх файлов. */
+async function attachPackage(view, text = "") {
+  await view.field.click();
+  await view.field.pressSequentially(`${text}/ханч`);
+  await view.page.getByRole("option").first().waitFor();
+  await view.field.press("Enter");
+  await view.chip.first().waitFor();
+}
+const answerKeepWaiting = (view, value) => view.page.evaluate((next) => window.__answer(next), value);
+const shape = (calls) => calls.map((call) => [call.kind, call.text ?? call.nodeId]);
+
+test("пакет: текст и каждый файл уходят по одному, по порядку", async (t) => {
+  const view = await openChat(t);
+  if (!view) return;
+  await attachPackage(view, "Посмотрите: ");
+  assert.equal(await view.chip.count(), 3);
+  assert.deepEqual(await view.sent(), [], "выбор пакета ничего не отправляет");
+  await view.field.press("Enter");
+  const calls = await view.calls(4);
+  assert.deepEqual(shape(calls), [["text", "Посмотрите:"], ...FILES.map((file) => ["file", file])]);
+  assert.equal(new Set(calls.map((call) => call.requestId)).size, 4);
+  assert.equal(await view.chip.count(), 0);
+});
+
+test("пакет: следующий файл ждёт подтверждения, а после отказа остаток возвращается под поле", async (t) => {
+  const view = await openChat(t, "wait");
+  if (!view) return;
+  await attachPackage(view);
+  await view.field.press("Enter");
+  assert.deepEqual(shape(await view.calls(1)), [["file", FILES[0]]], "второй файл не идёт, пока не подтверждён первый");
+  await answerKeepWaiting(view, "sent");
+  assert.deepEqual(shape(await view.calls(2)).at(-1), ["file", FILES[1]]);
+  await answerKeepWaiting(view, "stale_source");
+  await view.page.getByRole("alert").first().waitFor();
+  assert.deepEqual(await view.page.getByTestId("v3-inbox-attachment").locator("span.truncate").allTextContents(), ["photo_02.jpeg", "photo_03.jpeg"]);
+  assert.equal((await view.sent()).length, 2);
+  await view.status("sent");
+  await view.page.getByRole("button", { name: "Отправить" }).click();
+  assert.deepEqual(shape(await view.calls(4)).slice(2), [["file", FILES[1]], ["file", FILES[2]]]);
+});
+
+test("пакет: ушёл из чата посреди отправки — остальные файлы ждут нажатия", async (t) => {
+  const view = await openChat(t, "wait");
+  if (!view) return;
+  await attachPackage(view);
+  await view.field.press("Enter");
+  await view.calls(1);
+  await answerKeepWaiting(view, "sent");
+  await view.calls(2);
+  await view.leave();
+  await view.answer("sent");
+  await view.comeBack();
+  await view.chip.waitFor();
+  assert.equal(await view.chip.count(), 1);
+  assert.deepEqual(shape(await view.calls(2)), [["file", FILES[0]], ["file", FILES[1]]]);
+});
+
+test("черновик прежнего вида с одним файлом не теряется", async (t) => {
+  const view = await openChat(t);
+  if (!view) return;
+  await stored(view, { draft: "Добрый день", file: { nodeId: NODE, title: FILE_NAME }, local: [] });
+  await view.reload();
+  await view.chip.waitFor();
+  assert.equal(await view.field.inputValue(), "Добрый день");
 });
 
 test("написанный текст уходит первым, файл — отдельным сообщением; крестик убирает файл", async (t) => {
@@ -623,4 +718,13 @@ test("чат Instagram: в «/» нет PDF, ответ не длиннее 1000
   await view.field.fill("а".repeat(1000));
   await view.page.getByRole("button", { name: "Отправить" }).click();
   await view.page.waitForFunction(() => window.__sent.length === 1);
+});
+
+// Подпись файла считает база (506), чат показывает её же, пока сервер не ответил. Примеры — те же, что в наборе 506.
+test("подпись файла называет пакет, если имя файла с него не начинается", () => {
+  assert.equal(quickReplyFileCaption("План.png", "Студенты в Китае"), "📎 Студенты в Китае · План.png");
+  assert.equal(quickReplyFileCaption("Презентация.pdf", "Презентация"), "📎 Презентация.pdf");
+  assert.equal(quickReplyFileCaption("фото_2.jpg", "ФОТО"), "📎 фото_2.jpg");
+  assert.equal(quickReplyFileCaption("x.jpg", "Д".repeat(100)), `📎 ${"Д".repeat(80)} · x.jpg`);
+  assert.equal(quickReplyFileCaption("photo_01.jpg"), "📎 photo_01.jpg", "приложенное без названия пакета — как есть");
 });

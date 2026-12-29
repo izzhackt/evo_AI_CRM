@@ -7465,6 +7465,24 @@ SQL
     fi
     rm -f "$t502_again_log"
   fi
+  # «Список документов Чехии: остальное из путеводителя» (migration 503, 29.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a503_already_applied). The migration checks its own result; equality with the catalog is checked
+  # at the end of the chain.
+  if [[ "$(basename "$migration")" == *_platform_czech_document_checklist_rest.sql ]]; then
+    t503_again_log="$(mktemp -t evo-t503-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t503_again_log" 2>&1; then
+      echo "migration 503 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a503_already_applied" "$t503_again_log"; then
+      echo "a second apply of migration 503 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t503_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t503_again_log"
+  fi
   # «Австрия и Германия в списке стран» (migration 452, 17.12.2026). Matched by name, not number. Right after it a second apply
   # refuses (a452_already_applied), then the suite, insisting on its marker: the DB list equals src/lib/study-countries.json,
   # the legacy site values drop Austria and Germany, free text knows both, the literals and the CHECK carry AT and DE.

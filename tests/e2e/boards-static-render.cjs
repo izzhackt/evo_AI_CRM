@@ -242,6 +242,11 @@ const NEXT_SCENARIOS = {
   "next-sales-ticks-search-other": { page: "sales", search: `stage=region.partnership&q=${encodeURIComponent("Айжан")}` },
   "next-sales-search-keeps": { page: "sales", search: `stage=new.qualified&due=overdue&owner=eeeeeeee-1111-4111-8111-000000000001&q=${encodeURIComponent("Тимур")}` },
   "next-sales-unsorted-mine": { page: "sales", search: "assignment=mine", unsorted: true },
+  // Поиск нашёл чат только в «Неразобранном», а этап не отмечен; чатов в базе больше, чем отдано строк.
+  "next-sales-ticks-search-unsorted": { page: "sales", search: `stage=new.qualified&q=${encodeURIComponent("стоит Малайзия")}`, unsorted: true },
+  "next-sales-unsorted-capped": { page: "sales", search: "", unsorted: "capped" },
+  "next-sales-ticks-capped-only": { page: "sales", search: "stage=unsorted", unsorted: "capped" },
+  "next-sales-unsorted-beyond": { page: "sales", search: "", unsorted: "beyond" },
   // «Успешно завершённые» на доске Малайзии (26.12.2026): обычная, этап телефона из адреса и сотрудник без права завершать дело.
   "next-admissions-my": { page: "admissions", search: "country=MY" },
   "next-admissions-my-completed": { page: "admissions", search: "country=MY&stage=completed" },

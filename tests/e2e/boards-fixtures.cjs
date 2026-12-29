@@ -385,6 +385,10 @@ const UNSORTED = {
     { leadId: leadId(901), name: "Без карточки у менеджера", conversationId: "99999999-5555-4555-8555-000000000002", lastText: null, lastAt: ago(1) },
   ],
 };
-const setUnsorted = (on) => { state.unsorted = on ? UNSORTED : null; };
+// База отдаёт не больше 200 строк, а в `total` считает все. «capped»: второй чат не в строках, но его лид виден среди лидов.
+// «beyond»: непоказанного чата среди лидов нет (сотруднику он не виден).
+const UNSORTED_CAPPED = { total: 2, rows: [UNSORTED.rows[1]] };
+const UNSORTED_BEYOND = { total: 3, rows: UNSORTED.rows };
+const setUnsorted = (on) => { state.unsorted = on === "capped" ? UNSORTED_CAPPED : on === "beyond" ? UNSORTED_BEYOND : on ? UNSORTED : null; };
 
 module.exports = { ACTOR, ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, setUnsorted, syntheticUuids };

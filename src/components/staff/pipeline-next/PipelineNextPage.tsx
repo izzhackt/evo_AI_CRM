@@ -85,7 +85,7 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
         <BroadcastStrip />
         {board.stages.length === 0 && !board.unsorted && !board.closed ? (board.nothingTicked || !board.closedNarrowed ? <PipelineNoColumns nothingTicked={board.nothingTicked} query={query} /> : null)
         : <PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
-            handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
+            hiddenUnsorted={board.hiddenUnsorted} handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
             trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} />}
         <BroadcastBar />
         <BroadcastPanel />

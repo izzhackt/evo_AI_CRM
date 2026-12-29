@@ -30,7 +30,7 @@ const CLOSED_HREF = "/pipeline?view=closed";
  * нет); «← Воронка продаж» и «Назад» возвращают с теми же фильтрами и `?lead=` — доска отмечает этого лида и листается к нему. Один этап
  * выбирают в «Фильтрах» (`?stage=`). Этап меняют в карточке, перетаскиванием или «⋯» на доске (владелец 28.12.2026), следующее действие — в карточке.
  */
-export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted: readUnsorted = null, canMove, trailing }: Readonly<{
+export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, handedExpanded, filteredStage, showOwner, today, unsorted: readUnsorted = null, hiddenUnsorted = 0, canMove, trailing }: Readonly<{
   stages: readonly PipelineStage[];
   leads: readonly PipelineLead[];
   ownerOptions: readonly PlatformSalesOwnerOption[];
@@ -38,8 +38,10 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
   filteredStage: PipelineStageKey | "all";
   showOwner: boolean;
   today: string;
-  /** «Неразобранное»: колонка перед этапами; `null` — роли не положена или фильтры её убрали. */
+  /** «Неразобранное»: колонка перед этапами; `null` — роли не положена, фильтры её убрали или этап не отмечен. */
   unsorted?: (SalesUnsorted & Readonly<{ requestIds: Readonly<Record<string, string>> }>) | null;
+  /** Сколько неразобранных нашлось, но не показано: этап не отмечен. Нужно пустому поиску. */
+  hiddenUnsorted?: number;
   /** Право менять этапы и настоящий вход, а не просмотр чужими глазами. Каждого лида ещё раз проверяет база. Обязательное: забытое выключило бы перенос молча. */
   canMove: boolean;
   /** Колонка после последнего этапа («Проваленные», 28.12.2026); карточек она не принимает. */
@@ -121,7 +123,7 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
           <Link href={readFiltered ? resetHref : CLOSED_HREF} className="inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg">{readFiltered ? pipelineWords.showAll : pipelineWords.closedLink}</Link>
         </p>
       ) : null}
-      {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} handedFound={handedFound} href={href} resetHref={resetHref} />
+      {noResults ? <PipelineNoResults query={query} filtered={filtered} stage={filteredStage} leads={leads} hiddenUnsorted={hiddenUnsorted} handedFound={handedFound} href={href} resetHref={resetHref} />
       : <OwnerToneProvider order={toneOrder}><LeadDragContext value={{ enabled: dragging, stages, busy, moveFromMenu }}>
       <LeadBoardDnd boardRef={rootRef} onDrop={(item, stage) => void (item.kind === "lead" ? moveLead(item.lead, stage) : takeLead(item.lead, stage))}>
       <PipelineBoardGrid focus={filteredStage} columns={columns.length + (unsorted ? 1 : 0) + (trailing ? 1 : 0)} chips={readFiltered || Boolean(search?.get("stage"))}>

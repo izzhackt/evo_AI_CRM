@@ -144,6 +144,8 @@ const PAGES = {
   many: ["", fixture({}, { staff: MANY, cases: [] })],
   incomplete: ["", fixture({ cutOff: ["staff"] })],
   unnamed: ["", fixture({ clientsRead: false })],
+  // Клиент звонка без открытого лида: имя и номер есть, набрать и открыть карточку нечем.
+  caller: ["", fixture({ leads: { ...LEADS, [`staff:${staffId(23)}`]: { leadId: null, name: "Чолпон Тестова", href: null, phone: "+996 000 10 07 23" } } })],
   phone: ["", fixture({ phone: { mapped: true, canDial: true, missed: 0, dial: null, calls: [] } })],
   none: ["", fixture({ access: { staffTasks: false, caseTasks: false, sales: false }, teamView: false })],
   lead: [`?lead=${leadId(21)}`, fixture({
@@ -1085,6 +1087,38 @@ async function main() {
     await close();
   };
 
+  // 12б. Клиент звонка без открытого лида: имя и номер в строке, в обзвоне и в панели; звонить и открывать карточку нечем.
+  const caller = async () => {
+    const { page, errors, close } = await open("caller", "d1280");
+    const row = rowOf(page, "Чолпон Тестова");
+    const text = (await row.innerText()).replace(/\s+/gu, " ");
+    report("caller: the row names the client and the number", /Чолпон Тестова \+996 000 10 07 23/u.test(text), text);
+    report("caller: the row has no «Позвонить»", (await row.getByText("Позвонить", { exact: true }).count()) === 0 && (await row.getByRole("button", { name: /^Готово/u }).count()) === 1, text);
+    await axe(page, "caller");
+    await shot(page, "caller");
+    await page.getByRole("button", { name: "Начать обзвон" }).click();
+    const run = page.getByTestId("call-run");
+    await run.waitFor();
+    const last = (await page.evaluate(() => document.querySelector("[data-testid=call-run] [data-slot=dialog-description]").textContent)).split(" из ")[1];
+    for (let step = 1; step < Number(last); step += 1) {
+      await run.getByRole("button", { name: "Пропустить" }).click();
+      await page.waitForFunction((want) => document.querySelector("[data-testid=call-run] [data-slot=dialog-description]")?.textContent === want, `${step + 1} из ${last}`);
+    }
+    const seen = (await run.innerText()).replace(/\s+/gu, " ");
+    report("caller: the call run shows the number and opens the task", /Чолпон Тестова \+996 000 10 07 23/u.test(seen) && !/Позвонить/u.test(seen) && /Открыть задачу/u.test(seen), seen);
+    await shot(page, "caller-run");
+    await page.keyboard.press("Escape");
+    await run.waitFor({ state: "detached" });
+    await row.getByText("пропущенный звонок").click();
+    const panel = page.getByRole("dialog");
+    await panel.waitFor();
+    const facts = (await panel.innerText()).replace(/\s+/gu, " ");
+    report("caller: the panel shows the number and no lead card", /Клиент: Чолпон Тестова \+996 000 10 07 23/u.test(facts) && !/карточку лида|Позвонить/u.test(facts), facts);
+    await shot(page, "caller-panel");
+    clean("caller", errors);
+    await close();
+  };
+
   // 13. Закрытие панели: заголовок и данные не мигают пустыми (200 мс на анимацию).
   const closing = async () => {
     const { page, close } = await open("list", "d1280", { hash: "#today", reducedMotion: "no-preference" });
@@ -1114,7 +1148,7 @@ async function main() {
   };
 
   const jobs = [["list d1440", look("list", "d1440")], ["list d1280", look("list", "d1280")], ["team d1280", look("team", "d1280")], ["list piles", piles("list")], ["team piles", piles("team")],
-    ...Object.entries({ panel, keyboard, student, menu, menuTwice, undo, twice, late, typing, doneOnce, places, search, bulk, run, runEdges, runUndo, note }), ...states, ...Object.entries({ reopen, unnamed, closing, phone })];
+    ...Object.entries({ panel, keyboard, student, menu, menuTwice, undo, twice, late, typing, doneOnce, places, search, bulk, run, runEdges, runUndo, note }), ...states, ...Object.entries({ reopen, unnamed, caller, closing, phone })];
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const [name, check] = job;

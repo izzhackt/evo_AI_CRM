@@ -75,7 +75,7 @@ export default async function MainPart({
   const { queue, board } = buildTodayBoard(read, now);
   // Задача «Перезвонить клиенту» несёт лид: строка называет клиента и его этап. Нет права на лид — строка остаётся без клиента.
   const refs = await readTodayTaskLeads(actor, todayItemsByView(board, today, TODAY_WINDOW), early.taskLeads);
-  const taskLeads = Object.fromEntries(Object.entries(refs).map(([key, lead]) => [key, { ...lead, stage: read.stages.get(lead.leadId) ?? null }]));
+  const taskLeads = Object.fromEntries(Object.entries(refs).map(([key, lead]) => [key, { ...lead, stage: (lead.leadId && read.stages.get(lead.leadId)) || null }]));
   const preview = isStaffPreview(actor);
   const { mainAction } = todayLinks(actor, read.access, { canReadReport });
   const permissions = {

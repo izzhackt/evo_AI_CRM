@@ -116,7 +116,8 @@ test("«Оплата»: «⋯» строки — меню из `ui/dropdown-menu
   const list = rows.slice(rows.indexOf("<ul"), rows.indexOf("</ul>"));
   assert.doesNotMatch(list, /<details|<summary/u);
   const triggers = [...list.matchAll(/<button[^>]*aria-label="Действия со строкой: [^"]+"[^>]*>/gu)].map((match) => match[0]);
-  assert.equal(triggers.length, 2, "«⋯» у ещё не оплаченного платежа и у закрытого (его «Изменить» - в меню первой оплаты)");
+  assert.equal(triggers.length, 3, "«⋯» у ещё не оплаченного платежа и у каждой из двух оплат закрытого («Удалить» у каждой строки)");
+  assert.equal(new Set(triggers.map((trigger) => trigger.match(/aria-label="([^"]+)"/u)[1])).size, 3, "имена не повторяются");
   assert.ok(triggers.some((trigger) => /Действия со строкой: Первый платёж/u.test(trigger)) && triggers.some((trigger) => /Действия со строкой: Второй платёж/u.test(trigger)));
   for (const trigger of triggers) assert.match(trigger, /aria-haspopup="menu"/u);
   const table = read("src/components/staff/profile/PaymentTable.tsx");
@@ -456,6 +457,8 @@ test("файлы нового вида: каждый до 150 строк, без
   assert.deepEqual([...reads].sort(), [
     "AnketaOtherFacts.tsx:../../LeadInterestFact",
     "MoneyAgreementNext.tsx:@/lib/v3/case-agreement-source",
+    // 29.12.2026: «Удалённые» той же карточки «Оплата» (505).
+    "MoneyAgreementNext.tsx:@/lib/v3/case-removals-source",
     "MoneyAgreementNext.tsx:@/lib/v3/pending-receipts-source",
     "MoneyAgreementNext.tsx:@/lib/v3/student-receipts-source",
   ]);

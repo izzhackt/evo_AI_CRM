@@ -4,6 +4,7 @@ import {
   type CaseAgreementPayment,
   type CaseAgreementTranche,
 } from "../../../lib/platform-case-agreement-contract.ts";
+import type { CaseRowKind } from "../../../lib/platform-case-removal-contract.ts";
 import type { PlatformCaseContractWorkspace } from "../../../lib/platform-contract-workflow.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
 import { caseMoneyWords } from "../../../lib/v3/wording.ts";
@@ -243,8 +244,6 @@ export type CaseMoneyPlanLine = Readonly<{
   tranche: CaseAgreementTranche;
   /** Сумма всего платежа («1 500 USD»), если строка — остаток частично оплаченного: «остаток из 1 500 USD». Иначе null. */
   remainderOf: string | null;
-  /** Архивировать можно только платёж, по которому ещё ничего не оплачено. */
-  canArchive: boolean;
 }>;
 
 export type CaseMoneyLine = CaseMoneyPaymentLine | CaseMoneyPlanLine;
@@ -276,7 +275,6 @@ export function casePaymentLines(agreement: CaseAgreement, today: string): Reado
         // Остаток — только когда что-то оплачено за вычетом возвратов: `totalPaidMinor` без возвратов, а полностью
         // возвращённая оплата оставляет весь платёж, и «остаток из» его же суммы ничего не говорит (как paidPart «Обязательств»).
         remainderOf: outstanding > BigInt(0) && outstanding < BigInt(tranche.amountMinor) ? moneyAmount(tranche.amountMinor, tranche.currency) : null,
-        canArchive: paid === BigInt(0),
       });
     } else if (payments.length === 0) {
       lines.push({
@@ -287,7 +285,6 @@ export function casePaymentLines(agreement: CaseAgreement, today: string): Reado
         status: "paid",
         tranche,
         remainderOf: null,
-        canArchive: false,
       });
     }
     for (const [index, payment] of payments.entries()) {
@@ -311,6 +308,32 @@ export function casePaymentLines(agreement: CaseAgreement, today: string): Reado
     return (left.kind === "payment" ? 0 : 1) - (right.kind === "payment" ? 0 : 1);
   });
   return { lines, archived: other };
+}
+
+/** Что уходит в «Удалить»: вид строки, её id, сумма и (для остатка) уже оплаченное. */
+export type CaseRowRemoval = Readonly<{ kind: CaseRowKind; rowId: string; amountMinor: string; currency: string; paidMinor: string | null; refund?: true }>;
+
+/**
+ * «Удалить» есть у каждой строки (решение владельца 29.12.2026): платёж графика целиком, остаток частично оплаченного,
+ * оплата и возврат. Нет его только у строк, которые база убрать не даст: платёж с оплатой и возвратом, где ничего не
+ * осталось оплаченным, и закрытый платёж без своих оплат.
+ */
+export function caseRowRemoval(line: CaseMoneyLine): CaseRowRemoval | null {
+  if (line.kind === "payment") return casePaymentRemoval(line.payment);
+  const { id, amountMinor, totalPaidMinor, outstandingMinor, currency } = line.tranche;
+  const amount = BigInt(amountMinor);
+  const outstanding = BigInt(outstandingMinor);
+  if (outstanding <= BigInt(0)) return null;
+  if (outstanding < amount) {
+    return { kind: "remainder", rowId: id, amountMinor: outstandingMinor, currency, paidMinor: (amount - outstanding).toString() };
+  }
+  // База убирает из графика только платёж без единой оплаты и возврата (505).
+  return BigInt(totalPaidMinor) === BigInt(0) ? { kind: "unpaid_plan", rowId: id, amountMinor, currency, paidMinor: null } : null;
+}
+
+function casePaymentRemoval(payment: CaseAgreementPayment): CaseRowRemoval {
+  return { kind: "payment", rowId: payment.id, amountMinor: payment.amountMinor, currency: payment.currency, paidMinor: null,
+    ...(payment.eventType === "refund" ? { refund: true as const } : {}) };
 }
 
 export type CaseContractTemplateNote = Readonly<{

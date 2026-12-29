@@ -133,7 +133,7 @@ export type ProfileEvent = Readonly<{
    * неизвестен; подпись со словами строит `journalEventText`.
    */
   directionChange?: CaseDirectionChange;
-  /** Сумма и название записанного платежа (376) — только у `finance.payment.record`; подпись строит `journalEventText`. */
+  /** Сумма и название у записанного платежа (376) и у удаления и возврата строки оплаты (505); подпись строит `journalEventText`. */
   paymentDetail?: CasePaymentDetail;
   /**
    * Кто сделал (388): сотрудник с именем, студент или автоматика; null — неизвестно. Нет поля — сервер автора не отдал

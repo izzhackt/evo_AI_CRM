@@ -47,8 +47,21 @@ function scenarios(fx) {
   const pending = [{ id: fx.uuid("82828282", 1), originalFilename: "scan-chek-iz-dokumentov.pdf", queuedAt: "2026-09-22T09:00:00.000Z" }];
   const LONG = "IMG_20260912_143312_123456789_original_scan_color_final.jpeg";
   const longNames = { ...same, payments: same.payments.map((payment, index) => ({ ...payment, receipts: [{ id: fx.uuid("73737373", 50 + index), originalFilename: LONG, uploadedAt: "2026-09-12T06:00:00.000Z" }] })) };
-  return { same: view(), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+  const part = { ...same, tranches: [{ ...unpaid(1, "Первый платёж", "90000", "2026-09-20"), totalPaidMinor: "40000", outstandingMinor: "50000" }],
+    payments: [{ ...many[0], obligationId: fx.uuid("71717171", 1), amountMinor: "40000" }], paidMinor: "40000", remainingMinor: "110000", trancheSumMinor: "90000" };
+  return { part: view({ agreement: part, costEditable: true }), same: view(), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+    removed: view({ removals: removals(fx) }),
     receipts: view({ studentReceipts: [receipt], pendingReceipts: pending }), longnames: view({ agreement: longNames, studentReceipts: [receipt], pendingReceipts: pending }) };
+}
+
+/** Три вида удалённого и убранный возврат, который пока не вернуть. */
+function removals(fx) {
+  const row = (n, kind, label, amountMinor, dateOn, over = {}) => ({ id: fx.uuid("83838383", n), kind, label, amountMinor, currency: "USD", dateOn, refund: false,
+    deletedAt: "2026-09-22T08:00:00.000Z", deletedBy: "Айгүл Осмонова", receiptCount: 0, canRestore: true, blockedReason: null, ...over });
+  return { canWrite: true, removals: [row(1, "payment", "Первый платёж", "20000", "2026-09-12", { receiptCount: 1 }),
+    row(2, "remainder", "Услуги EVO — вторая часть", "30000", "2026-09-20"),
+    row(3, "unpaid_plan", "Третий платёж", "26000", null),
+    row(4, "payment", "Первый платёж", "5000", "2026-09-15", { refund: true, canRestore: false, blockedReason: "payment_deleted" })] };
 }
 
 const NARROW = { w320: { viewport: { width: 320, height: 700 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true } };
@@ -136,6 +149,51 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       await context.close();
     }
 
+    // Частично оплаченный платёж: «Удалить» называет остаток и оплаченное и отправляет остаток, который человек видел.
+    {
+      const { context, page, errors } = await open("part", key);
+      await showMenu(page, "last");
+      await page.getByRole("menuitem", { name: "Удалить" }).click();
+      await settled(page);
+      const asked = (await page.getByText(/Убрать остаток/u).innerText()).replace(/\s+/gu, " ");
+      await page.screenshot({ path: join(outDir, `money-remainder-${key}.png`), fullPage: true });
+      await page.getByRole("button", { name: "Удалить", exact: true }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: the remainder is confirmed with amounts and sent as seen`, asked === "Убрать остаток 500 USD? Оплаченные 400 USD останутся."
+        && call.action === "deleteCasePaymentRowAction" && field(call, "row_kind") === "remainder" && field(call, "expected_amount_minor") === "50000" && errors.length === 0, { asked, call, errors });
+      await context.close();
+    }
+    // «Изменить» у стоимости открывает «Данные студента» с фокусом на сумме; отправляется только стоимость.
+    {
+      const { context, page, errors } = await open("part", key);
+      await page.evaluate((caseId) => {
+        window.__actionResult = (name) => {
+          if (name === "readPersonContactAction") return { status: "ready", contact: { name: "Студент Тестовый", phone: "+996555000111", email: null, direction: null, hasContact: true, otherPhone: false, otherEmail: false } };
+          if (name === "readCaseServiceCostAction") return { status: "ready", cost: { studentCaseId: caseId, available: true, costMinor: "150000", currency: "USD", revision: "1", paid: { USD: "40000" } } };
+          return { status: "currency_locked" };
+        };
+      }, fx.CASE_ID);
+      await page.getByTestId("v3-case-cost-edit").click();
+      const dialog = page.getByTestId("v3-person-edit-dialog");
+      await dialog.getByTestId("v3-case-cost-fields").waitFor();
+      const start = await focused(page);
+      const currencies = await dialog.locator("select[name=cost_currency] option").allTextContents();
+      await page.screenshot({ path: join(outDir, `money-cost-dialog-${key}.png`) });
+      await dialog.locator("input[name=cost]").fill("399");
+      await dialog.getByRole("button", { name: "Сохранить" }).click();
+      const below = await dialog.getByRole("alert").innerText();
+      await dialog.locator("input[name=cost]").fill("1800");
+      await dialog.getByRole("button", { name: "Сохранить" }).click();
+      await page.waitForFunction(() => window.__calls.some((entry) => entry.action === "saveCaseServiceCostAction"));
+      await dialog.getByText("Валюту нельзя изменить после оплаты.").waitFor();
+      const sent = (await calls(page)).filter((entry) => !entry.action.startsWith("read"));
+      report(`${label}: the cost dialog focuses the amount, locks the paid currency and sends only the cost`, start.name === "cost" && start.value === "1500"
+        && currencies.join() === "USD" && below === "Стоимость меньше уже оплаченного." && sent.length === 1 && field(sent[0], "cost_minor") === "180000"
+        && field(sent[0], "expected_revision") === "1" && errors.length === 0, { start, currencies, below, sent, errors });
+      await context.close();
+    }
+
     // Меню строки («⋯», Radix): Esc и щелчок мимо закрывают, открыто одно меню; фокус после Esc - на «⋯».
     {
       const { context, page, errors } = await open("open2", key);
@@ -207,7 +265,8 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
     // Полностью оплаченный платёж: «⋯» у его оплаты, в нём одно «Изменить название и срок»; сумма и валюта закрыты, сохранение идёт по этому платежу.
     {
       const { context, page } = await open("same", key);
-      const closedMenu = page.getByRole("button", { name: "Действия со строкой: Первый платёж" });
+      // Первая оплата закрытого платежа называется его именем; у остальных оплат своё имя («…, оплата 200 USD 12.09»).
+      const closedMenu = page.getByRole("button", { name: "Действия со строкой: Первый платёж", exact: true });
       const count = await closedMenu.count();
       await closedMenu.click();
       const items = await page.getByRole("menuitem").allTextContents();
@@ -222,8 +281,61 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       const [call] = await calls(page);
       const paidTranche = fx.AGREEMENTS.same.tranches[0];
       report(`${label}: a fully paid payment keeps «Изменить название и срок» in the «⋯» of its payment row`,
-        count === 1 && JSON.stringify(items) === JSON.stringify(["Изменить название и срок"]) && editor.readOnly.join() === "amount:true,currency:true" && editor.archive === 0 && focus?.name === "label"
+        count === 1 && JSON.stringify(items) === JSON.stringify(["Изменить название и срок", "Удалить"]) && editor.readOnly.join() === "amount:true,currency:true" && editor.archive === 0 && focus?.name === "label"
         && call.action === "saveCaseTrancheAction" && field(call, "payment_obligation_id") === paidTranche.id && field(call, "archive") === "false" && field(call, "amount") === "600", { count, items, editor, focus, call });
+      await context.close();
+    }
+    // «Удалить»: оплата и платёж графика - подтверждение на месте с суммой, повтор с тем же номером запроса, слова об итоге.
+    {
+      const { context, page, errors } = await open("same", key);
+      await rowMenus(page).first().click();
+      await page.getByRole("menuitem", { name: "Удалить" }).click();
+      const confirm = page.getByTestId("v3-case-payment-remove");
+      const asked = (await confirm.innerText()).replace(/\s+/gu, " ");
+      const cancelFocused = await confirm.getByRole("button", { name: "Отмена" }).evaluate((element) => element === document.activeElement);
+      await confirm.getByRole("button", { name: "Отмена" }).click();
+      const back = await focused(page);
+      report(`${label}: «Удалить» asks in place with the amount; «Отмена» returns the focus to «⋯»`, /Убрать оплату 400 USD\? Платёж снова станет «Ожидается», долг вырастет\. Вернуть можно в «Удалённых»\./u.test(asked)
+        && cancelFocused && /^Действия со строкой/u.test(back?.label ?? "") && (await calls(page)).length === 0, { asked, cancelFocused, back });
+      await rowMenus(page).last().click();
+      await page.getByRole("menuitem", { name: "Удалить" }).click();
+      await confirm.getByRole("button", { name: "Удалить" }).click();
+      await waitCalls(page, 1);
+      await confirm.getByRole("alert").waitFor();
+      await confirm.getByRole("button", { name: "Удалить" }).click();
+      await waitCalls(page, 2);
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await confirm.getByRole("button", { name: "Удалить" }).click();
+      await waitCalls(page, 3);
+      await confirm.waitFor({ state: "detached" });
+      const sent = await calls(page);
+      const notice = await page.getByTestId("v3-case-payment-notice").evaluate((element) => ({ text: element.textContent.replace(/\s+/gu, " "), focused: element === document.activeElement }));
+      report(`${label}: an unknown result keeps the confirmation and retries with the same request id; only «saved» says what happened`,
+        sent.every((call) => call.action === "deleteCasePaymentRowAction" && field(call, "row_kind") === "unpaid_plan" && field(call, "expected_amount_minor") === "90000")
+        && new Set(sent.map((call) => field(call, "request_id"))).size === 1 && notice.text === "Платёж 900 USD убран из графика." && notice.focused, { sent, notice });
+      report(`${label}: removal has no browser errors`, errors.length === 0, errors);
+      await context.close();
+    }
+    // «Удалённые»: пункт «⋯» карточки, панель, «Вернуть», Esc возвращает фокус на «⋯».
+    {
+      const { context, page, errors } = await open("removed", key);
+      await page.getByTestId("v3-case-money-more").click();
+      await page.getByTestId("v3-case-money-removed-open").click();
+      const sheet = page.getByRole("dialog", { name: "Удалённые" });
+      await sheet.waitFor();
+      const restore = sheet.getByRole("button", { name: /^Вернуть/u });
+      const buttons = await restore.count();
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await restore.first().click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      await sheet.getByRole("status").filter({ hasText: "возвращ" }).waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      await page.waitForTimeout(80);
+      const back = await page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+      report(`${label}: «Удалённые» restores from the sheet; Esc returns the focus to «⋯»`, buttons === 3 && call.action === "restoreCasePaymentRowAction"
+        && call.entries.map(([name]) => name).sort().join() === "removal_id,request_id,student_case_id" && back === "v3-case-money-more" && errors.length === 0, { buttons, call, back, errors });
       await context.close();
     }
     // «Изменить» из меню: правка открывается в строке, фокус - в её первом поле.
@@ -240,4 +352,4 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
   }
 }
 
-module.exports = { runPayment };
+module.exports = { runPayment, installStubs, ENTRY, removals };

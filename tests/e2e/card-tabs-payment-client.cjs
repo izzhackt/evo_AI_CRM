@@ -152,7 +152,7 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
     // Частично оплаченный платёж: «Удалить» называет остаток и оплаченное и отправляет остаток, который человек видел.
     {
       const { context, page, errors } = await open("part", key);
-      await showMenu(page, "first");
+      await showMenu(page, "last");
       await page.getByRole("menuitem", { name: "Удалить" }).click();
       await settled(page);
       const asked = (await page.getByText(/Убрать остаток/u).innerText()).replace(/\s+/gu, " ");

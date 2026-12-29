@@ -261,7 +261,7 @@ SELECT pg_temp.a505_assert(pg_temp.a505_del(1, 702, 'payment', :'a505_full', 500
 SELECT pg_temp.a505_refused(format('SELECT pg_temp.a505_del(1, 703, ''payment'', %L, 500)', :'a505_full'), 'PT409', 'case_payment_row_changed', 'double delete');
 SELECT (:'a505_del1'::JSONB ->> 'removal_id') AS a505_removal1 \gset
 SELECT pg_temp.a505_assert(jsonb_array_length(pg_temp.a505_list(1)) = 1
-  AND (pg_temp.a505_list(1) -> 0) - 'deleted_at' = jsonb_build_object('removal_id', :'a505_removal1', 'row_kind', 'payment',
+  AND (pg_temp.a505_list(1) -> 0) - 'deleted_at' = jsonb_build_object('removal_id', :'a505_removal1', 'row_kind', 'payment', 'event_type', 'payment',
     'label', 'Row 1', 'amount_minor', '500', 'currency', 'EUR', 'date_on', '2026-12-01', 'deleted_by_display_name', 'A505 Curator',
     'receipt_count', 1, 'can_restore', TRUE, 'blocked_reason', NULL), 'list item: ' || pg_temp.a505_list(1)::TEXT);
 -- A signed-in person reading the table directly goes through the view: the deleted payment is not there.
@@ -306,6 +306,8 @@ SELECT pg_temp.a505_refused('SELECT pg_temp.a505_del(1, 717, ''unpaid_plan'', pg
 SELECT pg_temp.a505_assert(jsonb_array_length(pg_temp.a505_list(1)) = 2
   AND pg_temp.a505_list(1) -> 0 ->> 'removal_id' = :'a505_removal3'
   AND pg_temp.a505_list(1) -> 0 ->> 'date_on' = '2026-03-01' AND pg_temp.a505_list(1) -> 1 ->> 'amount_minor' = '400', 'newest first');
+SELECT pg_temp.a505_assert((SELECT bool_and(x -> 'event_type' = 'null'::JSONB) FROM jsonb_array_elements(pg_temp.a505_list(1)) x),
+  'a plan row and a remainder have no event type');
 RESET ROLE;
 SELECT pg_temp.a505_assert(pg_temp.a505_plan(1) = '500/500 300/300 600/0x', 'plan: ' || pg_temp.a505_plan(1));
 SELECT pg_temp.a505_money(:'a505_admin_claims', :'a505_student_claims')::TEXT AS a505_gone \gset
@@ -430,6 +432,8 @@ UPDATE platform.payment_obligations SET total_refunded_minor = 200 WHERE id = pg
 SET ROLE authenticated;
 SELECT pg_temp.a505_blocked(format('SELECT pg_temp.a505_del(4, 752, ''payment'', %L, 800)', :'a505_p4'), 'case_payment_delete_blocked', 'has_refund');
 SELECT pg_temp.a505_del(4, 753, 'payment', pg_temp.a505_id(901), 200) ->> 'removal_id' AS a505_r_refund \gset
+SELECT pg_temp.a505_assert((SELECT x ->> 'row_kind' = 'payment' AND x ->> 'event_type' = 'refund'
+  FROM jsonb_array_elements(pg_temp.a505_list(4)) x WHERE x ->> 'removal_id' = :'a505_r_refund'), 'a deleted refund says it is a refund');
 RESET ROLE;
 SELECT pg_temp.a505_assert(pg_temp.a505_plan(4) = '800/800', 'without the refund');
 SET ROLE authenticated;

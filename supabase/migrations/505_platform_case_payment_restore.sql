@@ -555,6 +555,9 @@ DECLARE
 BEGIN
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'removal_id', r.id, 'row_kind', r.row_kind, 'label', r.label, 'amount_minor', r.amount_minor::TEXT,
+    -- Оплата или возврат: у платежа из графика и остатка записи денег нет.
+    'event_type', (SELECT e.event_type FROM platform.payment_event_records AS e
+      WHERE e.organization_id = r.organization_id AND e.id = r.payment_event_id),
     'currency', r.currency, 'date_on', r.date_on, 'deleted_at', r.deleted_at,
     'deleted_by_display_name', identity.display_name,
     'receipt_count', (SELECT count(*) FROM platform.payment_receipt_file_records AS f

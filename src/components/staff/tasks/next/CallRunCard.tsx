@@ -40,9 +40,9 @@ export function CallRunCard({ task, client, onNext }: Readonly<{ task: QueueTask
         {words.who ? null : <p className="t-body-compact text-fg-2">Клиент не записан: откройте задачу, номер может быть в описании.</p>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {dial && client ? <DialButton leadId={client.leadId} mapped={dial.mapped} look="call" subject={client.name} /> : null}
+        {dial && client?.leadId ? <DialButton leadId={client.leadId} mapped={dial.mapped} look="call" subject={client.name} /> : null}
         <Button variant="link" asChild>
-          <Link href={client?.href ?? table.panelHref(task)} target="_blank">{client ? "Карточка клиента" : "Открыть задачу"}<Icon name="external-link" size={16} aria-hidden="true" /></Link>
+          <Link href={client?.href ?? table.panelHref(task)} target="_blank">{client?.href ? "Карточка клиента" : "Открыть задачу"}<Icon name="external-link" size={16} aria-hidden="true" /></Link>
         </Button>
       </div>
       <div className="flex flex-wrap gap-2 border-t border-border pt-4">

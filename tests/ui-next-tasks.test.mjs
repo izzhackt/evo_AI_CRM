@@ -331,7 +331,7 @@ test("строка необычной задачи говорит, что в н�
 test("клиент назван всегда, когда его даёт база; «Позвонить» — только пока набор открыт сотруднику", () => {
   const key = `staff:${sid(31)}`;
   const closed = renderNext(nextProps());
-  assert.match(rowText(closed, key), /^Айдар Условный пропущенный звонок, сегодня 09:20 Готово/u, "кто и почему — без «Перезвонить клиенту» у каждой строки");
+  assert.match(rowText(closed, key), /^Айдар Условный \+996 700 12 46 64 пропущенный звонок, сегодня 09:20 Готово/u, "кто, номер и почему — без «Перезвонить клиенту» у каждой строки");
   assert.doesNotMatch(closed, />Позвонить</u);
   assert.match(rowText(renderNext(nextProps({ dial: DIAL })), key), /Позвонить/u);
   assert.match(renderNext(nextProps({ dial: DIAL })), /aria-label="Готово: Айдар Условный, Перезвонить клиенту"/u);
@@ -340,6 +340,22 @@ test("клиент назван всегда, когда его даёт баз�
   // «По лидам» — те же задачи с клиентом, но не звонки: звонки уже стоят в «Перезвонить».
   const withLead = nextProps({ clients: { [key]: LEAD, [`staff:${sid(2)}`]: LEAD }, initialPile: "leads" });
   assert.deepEqual([...rowsOf(renderNext(withLead)).keys()], [`staff:${sid(2)}`]);
+});
+
+const CALLER = { leadId: null, name: "Дина Пробная", href: null, phone: "+996 700 12 46 65" };
+test("клиент звонка без открытого лида: имя и номер видны, набрать и открыть карточку нечем; в «По лидам» его нет", () => {
+  const key = `staff:${sid(31)}`;
+  const html = renderNext(nextProps({ clients: { [key]: CALLER }, dial: DIAL }));
+  assert.match(rowText(html, key), /^Дина Пробная \+996 700 12 46 65 пропущенный звонок, сегодня 09:20 Готово/u);
+  assert.doesNotMatch(rowsOf(html).get(key), /Позвонить|\/profile/u);
+  const other = `staff:${sid(2)}`;
+  const leads = renderNext(nextProps({ clients: { [other]: CALLER }, initialPile: "leads" }));
+  assert.deepEqual([[...rowsOf(leads).keys()], pilesOf(leads).leads], [[], "0"], "лида нет — это не задача по лиду");
+  const { TaskSheetBody } = nextLoad(`${NEXT_DIR}/TaskSheetBody.tsx`);
+  const data = staffSheetData({ task: CALLS[0], participants: [], day: DAY, nowIso: NOW.toISOString(), leadId: null, lead: { ...CALLER, mapped: true }, sourceHref: null, sourceUnavailable: false, outcomes: [] });
+  const panel = renderToStaticMarkup(createElement(TaskSheetBody, { data, moveOpen: false, readOnly: false }));
+  assert.match(words(panel), /Клиент: Дина Пробная \+996 700 12 46 65/u);
+  assert.doesNotMatch(panel, /Позвонить|Открыть карточку лида|Все задачи по лиду/u);
 });
 
 test("«Начать обзвон» — только в своей стопке звонков: не в чужих, не у пустой и не в просмотре роли", () => {
@@ -665,13 +681,25 @@ test("страница: любой роли — стопки; клиентов �
     const { run, seen } = page(who);
     const html = await run();
     assert.equal(titleOf(html), "Перезвонить", label);
-    assert.match(rowText(html, `staff:${sid(31)}`), /^Айдар Условный пропущенный звонок, сегодня 09:20/u, label);
+    assert.match(rowText(html, `staff:${sid(31)}`), /^Айдар Условный \+996 700 12 46 64 пропущенный звонок, сегодня 09:20/u, label);
     assert.deepEqual(seen.guards, ["/tasks"], label);
     assert.deepEqual(seen.reads, [{ view: "mine", list: true, finished: false, today: DAY, window: 1, taskId: null, selectedCaseId: null }], `${label}: одно чтение`);
     assert.ok(seen.named.includes(`staff:${sid(5)}`), "о клиенте спрашивают у каждой задачи, а не только у звонков");
   }
   assertFlightProps((await page(ADMIN).element()).props, "TasksNextLazy");
   assertFlightProps((await page(ADMIN, { task: sid(2) }, { workspace: { selectedTask: STAFF[1] } }).element()).props, "TasksNextLazy с панелью");
+});
+
+test("страница: лида назвала запись звонка — клиент и карточка в панели есть, «Все задачи по лиду» нет: этой задачи в том списке не будет", async (t) => {
+  stopClock(t);
+  const extra = async (leadLinked) => {
+    const readers = { readStaffTaskContext: async () => ({ leadId: LEAD.leadId, leadLinked, client: null, outcomes: [] }), readStaffTaskChatSource: async () => null };
+    const element = await page(ADMIN, { task: sid(31) }, { workspace: { selectedTask: CALLS[0] }, overrides: { "src/lib/server/platform-staff-task-repository.ts": readers } }).element();
+    return element.props.sheet.extra;
+  };
+  const [linked, called] = [await extra(true), await extra(false)];
+  assert.deepEqual([linked.lead.leadId, linked.leadHref], [LEAD.leadId, `/tasks?lead=${LEAD.leadId}`]);
+  assert.deepEqual([called.lead.leadId, called.leadHref], [LEAD.leadId, null]);
 });
 
 test("страница: задачу ставит тот, у кого есть право, — рабочую и по студенту порознь; без права и в просмотре роли кнопки нет", async (t) => {

@@ -11,8 +11,8 @@ import { useTaskTable } from "./TaskTableContext";
 import { exceptionWord, type TaskRow } from "./task-table-model";
 
 /** Имя студента или клиента: ссылка на карточку только при мыши на широком экране (24 px высоты), на сенсорном — текст: нажатие открывает панель. Длинное имя переносится, а не обрезается: ячейка таблицы и карточка телефона не расширяются под него. */
-function PersonName({ href, name }: Readonly<{ href: string; name: string }>) {
-  return (
+function PersonName({ href, name }: Readonly<{ href: string | null; name: string }>) {
+  return href === null ? <span className="min-w-0 break-words">{name}</span> : (
     <>
       <Link href={href} className="relative z-10 hidden min-h-6 min-w-0 items-center break-words underline-offset-2 hover:text-fg hover:underline md:pointer-fine:flex">
         {name}

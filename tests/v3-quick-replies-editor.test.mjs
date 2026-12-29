@@ -200,17 +200,23 @@ test("база без своих версий (миграция ещё не пр
   } finally { delete globalThis.quickRepliesAnswer; }
 });
 
-// --- панель редактора в Chromium: настоящий экран, действие сервера и навигация подменены ------------------------------------
+// --- экран и панель пакета в Chromium: настоящий экран, действия сервера, маршрут загрузки и навигация подменены ---------------
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const SCREEN = `
 import { createRoot } from "react-dom/client";
 import { QuickRepliesScreen } from "./src/components/staff/quick-replies/QuickRepliesScreen.tsx";
 const root = createRoot(document.getElementById("root"));
-window.show = (props) => root.render(
-  <QuickRepliesScreen canEdit key={props.version} entries={[{ kind: "text", id: "t1", version: 1, title: "Цены", body: "Выдуманный текст." }]} {...props} />);
-window.show({ version: "own", hasOwn: true, started: true });`;
+const PACKAGE = { id: "p1", source: "shared", title: "Цены", body: "Выдуманный текст.", version: 3,
+  files: [{ id: "f1", name: "Пример.jpg", mime: "image/jpeg", byteSize: 1000, sendable: true, link: null }] };
+window.show = (canEditShared, hidden = [], source = "shared") => root.render(
+  <QuickRepliesScreen key={String(canEditShared) + source} readOnly={false} data={{ canEdit: true, canEditShared, packages: [{ ...PACKAGE, source }], hidden }} />);
+window.show(true);`;
 const STUBS = {
-  actions: `export async function saveQuickReplyAction(requestId, command, version) { (window.saved ??= []).push([command.op, version]); return null; }`,
+  actions: `export async function saveQuickReplyPackageAction(requestId, command) {
+      (window.saved ??= []).push(command);
+      if (window.holdSave) await new Promise((resolve) => { window.releaseSave = resolve; });
+      return null; }
+    export async function quickReplyPackageCommandAction(requestId, command) { (window.commands ??= []).push(command); return null; }`,
   navigation: `export const useRouter = () => ({ refresh() {}, push() {} }); export const usePathname = () => "/quick-replies";
     export const useSearchParams = () => new URLSearchParams();`,
 };
@@ -232,7 +238,7 @@ async function openScreen(t) {
       name: "stubs",
       setup(b) {
         const stub = (filter, name) => b.onResolve({ filter }, () => ({ path: name, namespace: "stub" }));
-        stub(/quick-replies-editor-actions(\.ts)?$/, "actions");
+        stub(/quick-reply-packages-actions(\.ts)?$/, "actions");
         stub(/^next\/navigation$/, "navigation");
         b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
       },
@@ -241,39 +247,40 @@ async function openScreen(t) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   // Адрес https (отвечает сам тест): без него в браузере нет crypto.randomUUID, и «Сохранить» не дошло бы до действия.
   await page.route("https://crm.example.test/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
+  await page.route("https://crm.example.test/api/v3/quick-replies/uploads", (route) => route.fulfill({
+    json: { uploaded: { blobId: "b2", name: "Ролик.mp4", mime: "video/mp4", byteSize: 12_000_000 } },
+  }));
   await page.goto("https://crm.example.test/");
   await page.addScriptTag({ content: readFileSync(out, "utf8") });
   return page;
 }
 
-test("экран называет версию, а правка уходит именно в неё", async (t) => {
+test("пакет: новый файл загружается, сохранение уходит с прежними и новыми файлами; чужой общий продажи сохраняют у себя", async (t) => {
   const page = await openScreen(t);
   if (!page) return;
-  const tabs = page.getByRole("navigation", { name: "Версия ответов" });
   const sheet = page.getByRole("dialog");
-  const save = async () => {
-    await page.getByRole("button", { name: /Цены/ }).click();
-    await sheet.getByRole("textbox", { name: "Текст" }).fill("Другой выдуманный текст");
-    const heading = await sheet.getByRole("heading").innerText();
-    await sheet.getByRole("button", { name: "Сохранить" }).click();
-    await sheet.waitFor({ state: "detached" });
-    return heading;
-  };
-  const note = () => page.getByTestId("quick-replies-version-note").innerText();
+  await page.getByRole("button", { name: /Цены/ }).click();
+  await sheet.locator('input[type="file"]').setInputFiles({ name: "Ролик.mp4", mimeType: "video/mp4", buffer: Buffer.from("0000") });
+  await sheet.getByText("клиент получит ссылку").waitFor();
+  await sheet.getByRole("textbox", { name: "Текст" }).fill("Другой выдуманный текст");
+  await sheet.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await sheet.waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => window.saved), [{
+    id: "p1", expectedVersion: 3, title: "Цены", body: "Другой выдуманный текст",
+    files: [{ id: "f1" }, { blobId: "b2", name: "Ролик.mp4", mime: "video/mp4" }],
+  }]);
 
-  await tabs.locator("[aria-current]", { hasText: "Моя версия" }).waitFor();
-  const own = [await note(), await save()];
-  await page.evaluate(() => window.show({ version: "common", hasOwn: true, started: true }));
-  await tabs.locator("[aria-current]", { hasText: "Общая" }).waitFor();
-  const common = [await note(), await save()];
-  assert.notEqual(own[0], common[0]);
-  assert.notEqual(own[1], common[1]);
-  assert.deepEqual(await page.evaluate(() => window.saved), [["update", "own"], ["update", "common"]]);
-
-  // Администратор: своей версии нет, вкладок тоже.
-  await page.evaluate(() => window.show({ version: "common", hasOwn: false, started: false }));
-  await tabs.waitFor({ state: "detached" });
-  assert.equal(await note(), common[0]);
+  await page.evaluate(() => window.show(false, [{ id: "h1", title: "Убранный пример", version: 1 }]));
+  await page.getByRole("button", { name: /Цены/ }).click();
+  await sheet.getByRole("button", { name: "Сохранить у себя" }).waitFor();
+  await sheet.getByRole("button", { name: "Убрать файл Пример.jpg" }).click();
+  await sheet.getByRole("button", { name: "Убрать у меня" }).click();
+  await sheet.getByRole("button", { name: "Точно убрать?" }).click();
+  await sheet.waitFor({ state: "detached" });
+  await page.getByText("Убранные: 1").click();
+  await page.getByRole("button", { name: "Вернуть", exact: true }).click();
+  await page.waitForFunction(() => window.commands?.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.commands), [{ op: "remove", id: "p1", expectedVersion: 3 }, { op: "restore", id: "h1", expectedVersion: 1 }]);
 });
 
 test("несохранённую правку панель не выбрасывает: Esc, щелчок мимо и крестик спрашивают", async (t) => {
@@ -307,4 +314,84 @@ test("несохранённую правку панель не выбрасыв
   await sheet.getByRole("button", { name: "Закрыть" }).click();
   await sheet.waitFor({ state: "detached" });
   assert.equal(asked, 4);
+});
+
+const file = (name, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.from("0000") });
+
+test("файл под чужим расширением сохраняется под именем сервера; ошибочный файл не даёт сохранить и говорит об этом", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  await page.route("https://crm.example.test/api/v3/quick-replies/uploads", (route) => route.fulfill({
+    json: { uploaded: { blobId: "b3", name: "Снимок.jpg.png", mime: "image/png", byteSize: 2000 } },
+  }));
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: /Цены/ }).click();
+  const input = sheet.locator('input[type="file"]');
+  await input.setInputFiles(file("Ролик.mov", "video/quicktime"));
+  await sheet.getByText("Сначала уберите файлы с ошибкой.").waitFor();
+  assert.ok(await sheet.getByRole("button", { name: "Сохранить", exact: true }).isDisabled());
+  await sheet.getByRole("button", { name: "Убрать файл Ролик.mov" }).click();
+  await input.setInputFiles(file("Снимок.jpg"));
+  await sheet.getByText("Снимок.jpg.png").waitFor();
+  await sheet.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await sheet.waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => window.saved[0].files), [{ id: "f1" }, { blobId: "b3", name: "Снимок.jpg.png", mime: "image/png" }]);
+});
+
+test("перетащенный или убранный файл — тоже правка; мимо зоны файл не открывается; пока идёт сохранение, поля выключены", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  let asked = 0;
+  page.on("dialog", async (dialog) => { asked += 1; await dialog.dismiss(); });
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: /Цены/ }).click();
+  await sheet.getByRole("button", { name: "Убрать файл Пример.jpg" }).click();
+  await sheet.getByRole("button", { name: "Закрыть" }).click();
+  assert.equal(asked, 1, "убранный файл — правка");
+  const prevented = await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    const event = new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true });
+    document.querySelector('[role="dialog"]').dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.ok(prevented, "мимо зоны браузер файл не открывает");
+  await page.evaluate(() => { window.holdSave = true; });
+  await sheet.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await sheet.getByRole("button", { name: "Сохраняем…" }).waitFor();
+  assert.ok(await sheet.getByRole("textbox", { name: "Текст" }).isDisabled());
+  await page.evaluate(() => window.releaseSave());
+  await sheet.waitFor({ state: "detached" });
+});
+
+test("вернуть общий спрашивает второй раз", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  await page.evaluate(() => window.show(false, [], "changed"));
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: /Цены/ }).click();
+  await sheet.getByRole("button", { name: "Вернуть общий" }).click();
+  assert.equal(await page.evaluate(() => window.commands), undefined);
+  await sheet.getByRole("button", { name: "Удалить мою версию?" }).click();
+  await sheet.waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => window.commands), [{ op: "restore", id: "p1", expectedVersion: 3 }]);
+});
+
+test("без правки сохранять нечего: Enter и кнопка не делают из общего пакета личную копию", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  await page.evaluate(() => window.show(false));
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: /Цены/ }).click();
+  const save = sheet.getByRole("button", { name: "Сохранить у себя" });
+  await save.waitFor();
+  assert.ok(await save.isDisabled());
+  await sheet.getByRole("textbox", { name: "Название" }).press("Enter");
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.saved), undefined, "копия не создаётся");
+  const text = sheet.getByRole("textbox", { name: "Текст" });
+  await text.fill("Другой выдуманный текст");
+  assert.ok(await save.isEnabled());
+  await text.fill("Выдуманный текст.");
+  assert.ok(await save.isDisabled(), "вернули как было");
 });

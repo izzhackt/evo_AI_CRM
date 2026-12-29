@@ -2,67 +2,43 @@
 
 import { useState } from "react";
 
-import { SectionTabs } from "@/components/kit";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, PageShell } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import {
-  QUICK_REPLY_VERSION_LABELS, quickRepliesHref, quickReplySizeLabel, quickReplyVersionNote, type QuickReplyEntry, type QuickReplyVersion,
-} from "@/lib/v3/quick-replies-editor";
-import { previewLine } from "@/lib/v3/quick-replies";
-import { QuickReplyEditor, type QuickReplyDraft } from "./QuickReplyEditor";
-
-const VERSIONS: readonly QuickReplyVersion[] = ["own", "common"];
+import { Input } from "@/components/ui/input";
+import { filterBySearch } from "@/lib/search-match";
+import type { QuickReplyPackage, QuickReplyPackages } from "@/lib/v3/quick-reply-packages";
+import { HiddenPackages } from "./HiddenPackages";
+import { PackageEditor } from "./PackageEditor";
+import { PackageRow } from "./PackageRow";
 
 /**
- * Список ответов и панель редактора. В WhatsApp эти ответы находит «/» по названию. У отдела продаж две вкладки: своя версия и
- * общая (владелец 28.12.2026); у кого своей нет, видит только общую.
+ * «Быстрые ответы»: один список пакетов. В WhatsApp их находит «/» по названию. Администратор правит общие; у сотрудника
+ * продаж правка общего сохраняется как его копия (владелец 29.12.2026).
  */
-export function QuickRepliesScreen({ entries, canEdit, version, hasOwn, started }: Readonly<{
-  entries: readonly QuickReplyEntry[] | null;
-  canEdit: boolean;
-  /** Чьи ответы на экране — их и меняют все кнопки. */
-  version: QuickReplyVersion;
-  hasOwn: boolean;
-  /** Своя версия уже отделилась от общей. */
-  started: boolean;
-}>) {
-  const [draft, setDraft] = useState<QuickReplyDraft | null>(null);
-  if (!entries) return <p role="alert" className="t-body text-danger">Не удалось загрузить ответы. Обновите страницу.</p>;
+export function QuickRepliesScreen({ data, readOnly }: Readonly<{ data: QuickReplyPackages | null; readOnly: boolean }>) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<{ pack: QuickReplyPackage | null } | null>(null);
+  const canEdit = Boolean(data?.canEdit) && !readOnly;
+  const shown = data ? filterBySearch(data.packages, query, (pack) => [pack.title, pack.body]) : [];
   return (
-    <>
-      {hasOwn ? (
-        <SectionTabs label="Версия ответов" className="mb-3" value={version}
-          tabs={VERSIONS.map((key) => ({ key, label: QUICK_REPLY_VERSION_LABELS[key], href: quickRepliesHref(key) }))} />
-      ) : null}
-      <p className="mb-4 t-body-compact text-fg-2" data-testid="quick-replies-version-note">{quickReplyVersionNote(version, started)}</p>
-      {canEdit ? (
-        <div className="mb-4 flex flex-wrap gap-2">
-          <Button type="button" onClick={() => setDraft({ kind: "text", entry: null })}>Добавить текст</Button>
-          <Button type="button" variant="outline" onClick={() => setDraft({ kind: "pdf", entry: null })}>Загрузить PDF</Button>
-        </div>
-      ) : null}
-      {entries.length === 0 ? (
-        <p className="t-body text-fg-3">Пока пусто. Добавьте текст или PDF — в WhatsApp их найдёт «/».</p>
-      ) : (
+    <PageShell
+      title="Быстрые ответы" width="narrow" testId="v3-quick-replies" count={data?.packages.length ?? null}
+      help="В чате наберите «/» и название: текст встанет в поле, файлы приложатся."
+      actions={canEdit ? <Button type="button" onClick={() => setOpen({ pack: null })}>Новый пакет</Button> : null}
+      toolbar={data && data.packages.length > 0
+        ? <Input type="search" aria-label="Поиск по пакетам" placeholder="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} />
+        : null}
+    >
+      {!data ? <p role="alert" className="t-body text-danger">Не удалось загрузить ответы. Обновите страницу.</p> : null}
+      {data && data.packages.length === 0 ? <EmptyState title="Пока нет пакетов" /> : null}
+      {data && data.packages.length > 0 && shown.length === 0 ? <EmptyState title="Ничего не нашлось" /> : null}
+      {shown.length > 0 ? (
         <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <button type="button" disabled={!canEdit} onClick={() => setDraft({ kind: entry.kind, entry } as QuickReplyDraft)}
-                className="flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2 disabled:hover:bg-transparent">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate t-label text-fg">{entry.title}</span>
-                  <span className="block truncate t-meta text-fg-3">
-                    {entry.kind === "text" ? previewLine(entry.body) : quickReplySizeLabel(entry.byteSize)}
-                  </span>
-                </span>
-                {entry.kind === "pdf" && !entry.sendable ? <span className="t-meta text-danger">Не отправится</span> : null}
-                {entry.kind === "pdf" ? <Badge variant="outline">PDF</Badge> : null}
-              </button>
-            </li>
-          ))}
+          {shown.map((pack) => <PackageRow key={pack.id} pack={pack} disabled={!canEdit} onOpen={() => setOpen({ pack })} />)}
         </ul>
-      )}
-      {draft ? <QuickReplyEditor key={draft.entry?.id ?? draft.kind} draft={draft} version={version} onClose={() => setDraft(null)} /> : null}
-    </>
+      ) : null}
+      {canEdit && data ? <HiddenPackages hidden={data.hidden} /> : null}
+      {open ? <PackageEditor key={open.pack?.id ?? "new"} pack={open.pack} canEditShared={Boolean(data?.canEditShared)} onClose={() => setOpen(null)} /> : null}
+    </PageShell>
   );
 }

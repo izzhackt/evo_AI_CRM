@@ -335,6 +335,8 @@ INSERT INTO p7aj_pairs(action, resource_type) VALUES
     ('case.handoff.decline', 'student_case'),
     ('case.next.action.change', 'student_case'),
     ('case.payment.receipt.upload', 'payment_receipt_file'),
+    ('case.payment.row.delete', 'payment_event'),
+    ('case.payment.row.restore', 'payment_obligation'),
     ('case.tranche.close', 'payment_obligation'),
     ('case.tranche.rebalance', 'payment_obligation'),
     ('case.tranche.save', 'payment_obligation'),

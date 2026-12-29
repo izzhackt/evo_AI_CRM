@@ -121,6 +121,8 @@ const P7A_WRAPPER_MIGRATIONS = [
   ["449_platform_ai_notify_staff_notification.sql", "ai_notify"],
   // «Деньги» дела: стоимость договора, пересчёт строки договора и «Удалить» остатка.
   ["504_platform_case_cost_in_money.sql", "case_cost_in_money"],
+  // «Удалить» и «Вернуть» строки «Оплаты».
+  ["505_platform_case_payment_restore.sql", "case_payment_restore"],
 ].map(([file, slug]) => ({
   slug,
   source: readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"),
@@ -270,6 +272,8 @@ test("browser-safe allowlists match the SQL authority plus bounded extensions", 
     "case.handoff.decline",
     "case.next.action.change",
     "case.payment.receipt.upload",
+    "case.payment.row.delete",
+    "case.payment.row.restore",
     "case.pipeline.move",
     "case.sales.owner.sync",
     "case.tag.change",

@@ -222,6 +222,8 @@ export const PLATFORM_AUDIT_ACTIONS = [
   "case.lifecycle.change",
   "case.next.action.change",
   "case.payment.receipt.upload",
+  "case.payment.row.delete",
+  "case.payment.row.restore",
   "case.pipeline.move",
   "case.route.change",
   "case.sales.owner.sync",

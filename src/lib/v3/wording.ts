@@ -34,7 +34,7 @@ import { hasVisibleText } from "../visible-text.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
-import { casePaymentLine, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
+import { casePaymentLine, isCasePaymentAction, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
 import type { CaseDocumentDetail, CaseEventAuthor } from "../platform-case-history-detail.ts";
 import { staffDirectionNote, studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
 import { COMPANY_FACT_LIMITS } from "../ai-agents/company-facts.ts";
@@ -1006,6 +1006,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "case.handoff.decline": "Куратор отклонил назначение",
   "docs.student.create": "Дело заведено в EVO Docs",
   "case.payment.receipt.upload": "Чек об оплате загружен",
+  "case.payment.row.delete": "Строка оплаты удалена",
+  "case.payment.row.restore": "Строка оплаты возвращена",
   "case.tranche.save": "Транш сохранён",
   "case.cost.set": "Стоимость договора изменена",
   "case.tranche.close": "Остаток платежа убран",
@@ -1319,7 +1321,7 @@ export function journalEventText(
 ): string | null {
   const base = journalEvent(action);
   if (base === null) return null;
-  if (action === "finance.payment.record" && paymentDetail) return casePaymentLine(paymentDetail);
+  if (action && paymentDetail && isCasePaymentAction(action)) return casePaymentLine(paymentDetail, action);
   const documentLine = caseDocumentEventLine(action, documentDetail);
   if (documentLine) return documentLine;
   return action === "case.direction.set"

@@ -115,7 +115,6 @@ test("376: only the recorded payment gains `payment_detail`, read from its own p
   assert.match(gate, /finance_summary_ok := private\.platform_has_permission\(actor\.organization_id, 'finance\.read\.summary'\)/u);
   assert.match(gate, /AND finance_summary_ok/u);
 
-  assert.match(source, /if \(carriesPayment && \(row\.action !== PAYMENT_ACTION \|\| kind !== "money"\)\) return fail\(\);/u);
   assert.match(source, /\.\.\.\(paymentDetail \? \{ paymentDetail \} : \{\}\)/u);
   const { parseCasePaymentDetail, casePaymentLine } = await import("../src/lib/platform-case-payment-detail.ts");
   const { journalEventText } = await import("../src/lib/v3/wording.ts");
@@ -135,6 +134,26 @@ test("376: only the recorded payment gains `payment_detail`, read from its own p
   }
   // Название может быть длиной до 500 знаков: оба вида строки «Истории» переносят длинное слово, а не вылезают из карточки.
   assert.equal((read("src/components/staff/profile/next/tabs/HistoryNext.tsx").match(/\bbreak-words\b/gu) ?? []).length, 2);
+});
+
+test("505: a deleted and a returned payment row carry the amount into the history and say what was done", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { journalEventText } = await import("../src/lib/v3/wording.ts");
+  const org = "132e0000-0000-4000-8000-000000000001";
+  const caseId = "132e0000-0000-4000-8000-000000004001";
+  const event = (action, kind, extra = {}) => ({ id: "132e0000-0000-4000-8000-000000009901", action, target_kind: "money",
+    target_id: "132e0000-0000-4000-8000-000000007001", occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [],
+    payment_detail: { amount_minor: "50000", currency: "USD", kind, label: "Транш 1" }, ...extra });
+  const read = (row) => parseProfileActivityPage({ organization_id: org, student_case_id: caseId, events: [row], next_cursor: null }, org, caseId).events[0];
+  const words = (action, kind) => {
+    const row = read(event(action, kind));
+    return journalEventText(row.transition, undefined, row.paymentDetail);
+  };
+  assert.equal(words("case.payment.row.delete", "payment"), "Удалена оплата 500 USD · Транш 1");
+  assert.equal(words("case.payment.row.delete", "remainder"), "Удалён остаток 500 USD · Транш 1");
+  assert.equal(words("case.payment.row.restore", "unpaid_plan"), "Возвращён платёж в график 500 USD · Транш 1");
+  assert.equal(words("case.payment.row.restore", "refund"), "Возвращена запись о возврате 500 USD · Транш 1");
+  assert.throws(() => read(event("task.create", "payment", { target_kind: "task" })), /История дела сейчас недоступна/u, "сумма только у денежных событий");
 });
 
 // Решение владельца 27.11.2026: выгрузка в базу знаний остаётся ровно такой, какой была до 376 (без суммы и названия платежей).

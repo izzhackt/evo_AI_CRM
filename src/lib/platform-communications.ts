@@ -148,7 +148,7 @@ export type PlatformConversationPageOptions = Readonly<{
   waitingOnly?: boolean;
   /** «Неотвеченные» (279): chats awaiting our answer first, then the rest. */
   unansweredFirst?: boolean;
-  /** «Мои» (440): only conversations whose responsible sales member is the caller; `status` does not apply. */
+  /** «Мои» (440, 508): only conversations linked to a lead the caller leads; `status` does not apply. */
   mineOnly?: boolean;
 }>;
 

@@ -588,7 +588,7 @@ export async function readInbox(
         }),
       }),
       // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются. У куратора вкладок нет: в списке и так
-      // только чаты его студентов, а «Мои» — это чаты, где он ответственный продажник.
+      // только чаты его студентов, а «Мои» — это чаты лидов, которые ведёт сотрудник.
       tabHrefs: staffWorksSales(actor) ? Object.freeze({
         all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
         mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),

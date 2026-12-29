@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { parseCountryCurators, parseCountryCuratorSaved } from "../src/lib/country-curator-contract.ts";
 import { parseSalesRegisterIntakeOptions } from "../src/lib/platform-sales-register-contract.ts";
 import { salesCountryCurator, salesCountryDirection } from "../src/lib/sales-country-curator.ts";
 
-// «Кураторы стран» (миграция 335): разбор ответов базы, страна → направление, подстановка в форме продажи.
+// «Кураторы стран» (миграция 335): разбор ответов базы, страна → направление. Подстановка в форме продажи —
+// tests/sales-register-form-ui.test.mjs.
 const ORG = "33500000-0000-4000-8000-000000000001";
 const CURATOR_CN = "33500000-0000-4000-8000-000000000301";
 const CURATOR_MY = "33500000-0000-4000-8000-000000000302";
 const LEAD = "33500000-0000-4000-8000-000000003001";
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const curatorsRead = (overrides = {}) => ({
   schemaVersion: 1, organizationId: ORG,
@@ -65,18 +64,4 @@ test("the sales form read accepts the 174 and the v2 shape; a country curator ou
   assert.equal(ownerless.leads[0].ownerId, null);
   assert.equal(old.leads[0].ownerId, CURATOR_CN);
   assert.throws(() => parseSalesRegisterIntakeOptions({ ...base, leads: [{ ...base.leads[0], owner_id: "not-a-uuid" }] }, ORG), "a broken owner is refused");
-});
-
-test("the form prefills the country from the анкета and the curator from the setting, never over a manual choice", () => {
-  const form = read("src/components/staff/SalesRegisterForms.tsx");
-  assert.match(form, /if \(recordId \|\| \(curatorId && !curatorAuto\)\) return;/u, "a manual choice stays");
-  assert.match(form, /salesCountryCurator\(intakeOptions\?\.countryCurators \?\? \{\}, salesCountryDirection\(country\)\)/u);
-  assert.match(form, /isStudyCountryCode\(applicationCountry\) \? studyCountryName\(applicationCountry, "ru"\)/u);
-  assert.match(form, /else if \(!draft\.country\.trim\(\) \|\| countryAuto\) setAutoCountry\(applicationCountryName\);/u,
-    "another lead replaces a country the form filled, a typed one stays");
-  assert.match(form, /if \(key === "country"\) \{ setCountryAuto\(false\); autoCurator\(value\); \}/u, "typing makes the country manual");
-  assert.match(form, /onChange=\{e => \{ setCuratorId\(e\.target\.value\); setCuratorAuto\(false\); \}\}/u);
-  const source = read("src/lib/v3/sales-register-source.ts");
-  assert.match(source, /rpc\("sales_register_intake_options_v2", args\)/u);
-  assert.match(source, /error\.code === "PGRST202" \|\| error\.code === "42883"/u, "a database without 335 falls back to 174");
 });

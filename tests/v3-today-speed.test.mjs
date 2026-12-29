@@ -225,6 +225,36 @@ test("список «Задач»: номер клиента стоит рядо
   ]);
 });
 
+test("клиент звонка без открытого лида: имя и номер есть, карточки нет — в списке, на «Сегодня» и в панели", async () => {
+  const { readQueueTaskLeads, readTodayTaskLeads, callClientRef } = leadsSource((ids) => ids.map((taskId) => ({ taskId, leadId: null, clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" })));
+  const person = { leadId: null, name: "Дина Пробная", href: null, phone: "+996 700 12 46 65" };
+  assert.deepEqual({ ...(await readQueueTaskLeads(admin, [queueTask(1)])).clients[`staff:${id(1)}`] }, person);
+  assert.deepEqual({ ...(await readTodayTaskLeads(admin, [taskItem(1)]))[taskItem(1).key] }, { leadId: null, name: "Дина Пробная", href: null });
+  assert.deepEqual({ ...callClientRef({ clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" }) }, person);
+});
+
+/** Настоящий разбор ответа базы: подменён только вызов функции. */
+const repository = (data) => loader({ "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => ({ data, error: null }) }) }) } })("src/lib/server/platform-staff-task-repository.ts");
+
+test("ответ базы: клиенты без лида читаются из своего списка; прежняя база без него и лишняя строка страницу не ломают", async () => {
+  const refs = [{ task_id: id(1), lead_id: id(5001), client_name: "Клиент 1", client_phone: null }];
+  const named = { taskId: id(1), leadId: id(5001), clientDisplayName: "Клиент 1", clientPhone: null };
+  const readRefs = (data) => repository(data).readStaffTaskLeadRefs(admin, [id(1), id(2)]);
+  assert.deepEqual(await readRefs({ refs }), [named], "ответ прежней базы");
+  assert.deepEqual(await readRefs({ refs, clients: [
+    { task_id: id(2), client_name: "Дина Пробная", client_phone: "+996700124665", extra: 1 },
+    { task_id: id(1), client_name: "Второй раз", client_phone: null }, { task_id: id(9), client_name: "Не спрашивали", client_phone: null }, null,
+  ] }), [named, { taskId: id(2), leadId: null, clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" }]);
+  await assert.rejects(readRefs({ refs: [{ ...refs[0], lead_id: null }] }), "в refs лид обязателен, как и раньше");
+
+  const context = async (over) => (await repository({ lead_id: null, outcomes: [], outcomes_truncated: false, ...over }).readStaffTaskContext(admin, id(1))).client;
+  assert.equal(await context({}), null, "ответ прежней базы");
+  assert.deepEqual(await context({ client: { name: "Дина Пробная", phone: null } }), { clientDisplayName: "Дина Пробная", clientPhone: null });
+  const linked = async (over) => (await repository({ lead_id: id(5001), outcomes: [], outcomes_truncated: false, ...over }).readStaffTaskContext(admin, id(1))).leadLinked;
+  assert.deepEqual([await linked({}), await linked({ lead_linked: true }), await linked({ lead_linked: false })], [true, true, false]);
+  assert.equal(await context({ client: "Дина Пробная" }), null, "форма не та — имени нет, задача открывается");
+});
+
 /* ------------------------------------------------------------------ страница «Сегодня»: чтения и разбор настоящие, подменена база */
 
 const NOW = new Date(`${TODAY}T06:00:00.000Z`);

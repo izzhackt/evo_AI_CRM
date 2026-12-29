@@ -34,7 +34,7 @@ export function TaskActionsCell({ row }: Readonly<{ row: TaskRow }>) {
   const table = useTaskTable();
   const { task, lead } = row;
   const done = Boolean(table.recent[task.key]);
-  const dial = lead && table.dial?.status === "ready" && table.open && !done ? { leadId: lead.leadId, mapped: table.dial.mapped, name: lead.name } : null;
+  const dial = lead?.leadId && table.dial?.status === "ready" && table.open && !done ? { leadId: lead.leadId, mapped: table.dial.mapped, name: lead.name } : null;
   return (
     <div className="relative z-0 flex justify-end">
       {dial ? <DialButton leadId={dial.leadId} mapped={dial.mapped} variant="row" subject={dial.name} sharedHint /> : null}

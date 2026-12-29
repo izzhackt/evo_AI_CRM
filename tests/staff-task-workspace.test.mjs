@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { readStaffTaskWorkspace } from "../src/lib/v3/staff-task-source.ts";
 
@@ -14,18 +13,26 @@ const actor = Object.freeze({
   systemRole: "staff", presentationRole: null,
   platformAccessVersion: 1, assignments: [], permissionKeys: [],
 });
-// One queue since 25.09.2026: both kinds are read unless `type` narrows it.
+// Стопки (28.12.2026): вкладка читает оба вида открытых задач целиком, «Сделано» — ещё и закрытые; по стопкам их раскладывает страница.
 const options = Object.freeze({
-  view: "mine", state: "open", type: null, due: null, today: "2026-09-24", window: 1, taskId: null, selectedCaseId: null,
+  view: "mine", list: true, finished: false, today: "2026-09-24", window: 1, taskId: null, selectedCaseId: null,
 });
 const emptyPage = Object.freeze({ rows: [], nextCursor: null });
+const emptyQueue = Object.freeze({ staff: [], cases: [], cutOff: [], finishedStaff: null, finishedComplete: true });
+// Очередь по студентам на 24.09.2026 читается четырьмя частями: давние, последний месяц, с сегодняшнего дня, без срока.
+const CASE_PARTS = Object.freeze([
+  { pageSize: 100, cursor: null, dueTo: "2026-08-24" },
+  { pageSize: 100, cursor: null, dueFrom: "2026-08-25", dueTo: "2026-09-23" },
+  { pageSize: 100, cursor: null, dueFrom: "2026-09-24" },
+  { pageSize: 100, cursor: { sortAt: "9999-12-30T00:00:00.000Z", caseTaskId: "00000000-0000-4000-8000-000000000000" } },
+]);
 
 // These readers replace repository I/O, not the production coordinator or its
 // permission decisions. No Auth, SQL or browser authority is claimed here.
 function recordingReaders(overrides = {}) {
   const calls = [];
   const results = {
-    listStaffParticipants: [], listStaffTaskAssignees: [], listStaffTasks: emptyPage,
+    listStaffParticipants: [], listStaffTaskAssignees: [], listStaffTasks: emptyPage, listStaffTaskPages: { rows: [], complete: true },
     listPlatformAdmissionsTaskQueue: emptyPage, listPlatformStudentCases: emptyPage,
     getPlatformAdmissionsTaskWorkspace: { assignees: [] }, ...overrides,
   };
@@ -53,7 +60,7 @@ test("case-create-only workspace preserves exact selected-case composer without 
   assert.equal(workspace.canReadCases, true);
   assert.equal(workspace.canReadCaseTasks, false);
   assert.equal(workspace.canReadStaffTasks, false);
-  assert.deepEqual(workspace.queue, { staff: [], cases: [], complete: true, cutOff: [] });
+  assert.deepEqual(workspace.queue, emptyQueue);
   assert.deepEqual(workspace.selectedCase, { id: CASE_ID, name: "Test student" });
   assert.deepEqual(workspace.caseAssignees, [{ membershipId: MEMBER_ID, displayName: "Test assignee" }]);
 });
@@ -73,18 +80,18 @@ test("task.manage alone lists case tasks without requiring case or profile read"
   const row = { caseTaskId: "65000000-0000-4000-8000-000000000006", title: "Test task" };
   const recorded = recordingReaders({ listPlatformAdmissionsTaskQueue: { rows: [row], nextCursor: null } });
   const workspace = await readStaffTaskWorkspace(manager, options, recorded);
-  assert.deepEqual(recorded.calls, [{ name: "listPlatformAdmissionsTaskQueue", args: [manager, { pageSize: 100, cursor: null }] }]);
+  assert.deepEqual(recorded.calls, CASE_PARTS.map((part) => ({ name: "listPlatformAdmissionsTaskQueue", args: [manager, part] })));
   assert.equal(workspace.canReadCaseTasks, true);
   assert.equal(workspace.canReadCases, false);
-  assert.deepEqual(workspace.queue, { staff: [], cases: [row], complete: true, cutOff: [] });
+  assert.deepEqual(workspace.queue, { ...emptyQueue, cases: [row] }, "задача, которую отдали две части, — одна строка");
 });
 
 test("a permitted empty case queue remains distinct from an unpermitted queue", async () => {
   const recorded = recordingReaders();
   const workspace = await readStaffTaskWorkspace({ ...actor, permissionKeys: ["task.manage"] }, options, recorded);
   assert.equal(workspace.canReadCaseTasks, true);
-  assert.deepEqual(workspace.queue, { staff: [], cases: [], complete: true, cutOff: [] });
-  assert.equal(recorded.calls.length, 1);
+  assert.deepEqual(workspace.queue, emptyQueue);
+  assert.equal(recorded.calls.length, CASE_PARTS.length);
 });
 
 test("staff-create-only workspace loads composer recipients but not the staff list", async () => {
@@ -97,7 +104,7 @@ test("staff-create-only workspace loads composer recipients but not the staff li
     { name: "listStaffTaskAssignees", args: [creator, null] },
   ]);
   assert.equal(workspace.canReadStaffTasks, false);
-  assert.deepEqual(workspace.queue, { staff: [], cases: [], complete: true, cutOff: [] });
+  assert.deepEqual(workspace.queue, emptyQueue);
   assert.deepEqual(workspace.assignees, recipients);
 });
 
@@ -106,8 +113,8 @@ test("staff.task.read lists staff tasks without loading mutation recipients", as
   const recorded = recordingReaders();
   const workspace = await readStaffTaskWorkspace(reader, options, recorded);
   assert.equal(workspace.canReadStaffTasks, true);
-  assert.deepEqual(recorded.calls.map(({ name }) => name), ["listStaffParticipants", "listStaffTasks"]);
-  assert.deepEqual(recorded.calls[1].args, [reader, { view: "mine", status: "active", cursor: null }]);
+  assert.deepEqual(recorded.calls.map(({ name }) => name), ["listStaffParticipants", "listStaffTaskPages"]);
+  assert.deepEqual(recorded.calls[1].args, [reader, { view: "mine", status: "active", maxPages: 10 }], "до 500 открытых задач одним обращением");
 });
 
 test("reading a selected staff task does not require edit-only assignee lookup", async () => {
@@ -129,7 +136,7 @@ test("an allowed queue reader error propagates instead of becoming an empty queu
 
 test("an allowed staff list error also remains unavailable, not empty", async () => {
   const error = new Error("Staff task list unavailable");
-  const recorded = recordingReaders({ listStaffTasks: error });
+  const recorded = recordingReaders({ listStaffTaskPages: error });
   await assert.rejects(readStaffTaskWorkspace({ ...actor, permissionKeys: ["staff.task.read"] }, options, recorded), error);
 });
 
@@ -142,22 +149,10 @@ test("Admin actual and admissions preview retain case queue; Sales preview does 
   }
 });
 
-test("tasks page wires explicit queue availability separately from the case composer", () => {
-  const page = readFileSync(new URL("../src/app/(staff)/tasks/page.tsx", import.meta.url), "utf8");
-  const workspace = readFileSync(new URL("../src/components/staff/tasks/TasksWorkspace.tsx", import.meta.url), "utf8");
-  // One queue (25.09.2026): either readable kind opens it; no read, no list.
-  assert.match(workspace, /const canReadTaskQueue = canReadStaffTasks \|\| canReadCaseTasks;/);
-  assert.match(workspace, /!canReadTaskQueue \? <p role="status"/);
-  assert.match(workspace, /В вашей роли нет права на просмотр задач\./);
-  // The case path of the unified composer keeps the exact gate (explicit
-  // about isStaffPreview the way the sibling staffAllowed already was).
-  assert.match(page, /caseAllowed: !isStaffPreview\(actor\) && workspace\.canReadCases && staffHasPermission\(actor, "task\.create"\),/);
-  assert.match(page, /const staffAllowed = !preview && staffHasPermission\(actor, "staff\.task\.create"\) && !sourceLeadId;/);
-});
-
-const page = (rows, nextCursor) => ({ rows, nextCursor });
 const caseQueuePage = (rows, nextCursor) => ({ rows, nextCursor, hasNext: nextCursor !== null });
+const callsOf = (recorded, name) => recorded.calls.filter((call) => call.name === name);
 
+/** Чтения с ответами по порядку: последний ответ повторяется. */
 function sequenceReaders(overrides) {
   const calls = [];
   const readers = recordingReaders().readers;
@@ -168,55 +163,83 @@ function sequenceReaders(overrides) {
   return { calls, readers };
 }
 
-test("the staff list is read page by page until its cursor ends, then the queue is complete", async () => {
-  const reader = { ...actor, permissionKeys: ["staff.task.read"] };
-  const cursor = { updatedAt: "2026-09-24T04:00:00Z", id: "65000000-0000-4000-8000-000000000010" };
-  const recorded = sequenceReaders({ listStaffTasks: [page([{ id: "a" }], cursor), page([{ id: "b" }], null)] });
-  const workspace = await readStaffTaskWorkspace(reader, { ...options, state: "done" }, recorded);
-  assert.deepEqual(recorded.calls.filter(({ name }) => name === "listStaffTasks").map(({ args }) => args[1]), [
-    { view: "mine", status: "completed", cursor: null },
-    { view: "mine", status: "completed", cursor },
-  ]);
-  assert.deepEqual(workspace.queue, { staff: [{ id: "a" }, { id: "b" }], cases: [], complete: true, cutOff: [] });
-});
+const STAFF_READER = { ...actor, permissionKeys: ["staff.task.read"] };
+const BOTH_READER = { ...actor, permissionKeys: ["staff.task.read", "task.manage"] };
+const staffRow = (n) => ({ id: `65000000-0000-4000-8000-${String(n).padStart(12, "0")}`, updatedAt: `2026-09-2${n}T04:00:00Z` });
+const caseCursor = { sortAt: "2026-09-24T04:00:00Z", caseTaskId: "65000000-0000-4000-8000-000000000012" };
 
-test("a read that hits its page limit is reported incomplete instead of pretending to be whole", async () => {
-  const reader = { ...actor, permissionKeys: ["staff.task.read", "task.manage"] };
-  const staffCursor = { updatedAt: "2026-09-24T04:00:00Z", id: "65000000-0000-4000-8000-000000000011" };
-  const caseCursor = { sortAt: "2026-09-24T04:00:00Z", caseTaskId: "65000000-0000-4000-8000-000000000012" };
-  const recorded = sequenceReaders({
-    listStaffTasks: [page([{ id: "s" }], staffCursor)],
-    listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c" }], caseCursor)],
-  });
-  const workspace = await readStaffTaskWorkspace(reader, options, recorded);
-  assert.equal(recorded.calls.filter(({ name }) => name === "listStaffTasks").length, 4);
-  assert.equal(recorded.calls.filter(({ name }) => name === "listPlatformAdmissionsTaskQueue").length, 3);
-  assert.equal(workspace.queue.complete, false);
-  // The screen offers only what shrinks the read that was actually cut off.
-  assert.deepEqual(workspace.queue.cutOff, ["staff", "case"]);
-  // «Показать больше задач» widens the same read, it does not change its order.
+test("открытые рабочие задачи читаются одним обращением; «Показать больше задач» продолжает с последней строки, пока список не кончится", async () => {
+  const single = sequenceReaders({ listStaffTaskPages: [{ rows: [staffRow(1)], complete: true }], listStaffTasks: [emptyPage] });
+  assert.deepEqual((await readStaffTaskWorkspace(STAFF_READER, options, single)).queue, { ...emptyQueue, staff: [staffRow(1)] });
+  assert.equal(callsOf(single, "listStaffTasks").length, 0, "дочитывать нечего");
+
+  const cut = sequenceReaders({ listStaffTaskPages: [{ rows: [staffRow(1), staffRow(2)], complete: false }] });
+  const partial = await readStaffTaskWorkspace(STAFF_READER, options, cut);
+  assert.deepEqual(partial.queue, { ...emptyQueue, staff: [staffRow(1), staffRow(2)], cutOff: ["staff"] }, "предел назван, а не выдан за весь список");
+
   const wider = sequenceReaders({
-    listStaffTasks: [page([{ id: "s" }], staffCursor)],
-    listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c" }], caseCursor)],
+    listStaffTaskPages: [{ rows: [staffRow(1), staffRow(2)], complete: false }],
+    listStaffTasks: [{ rows: [staffRow(3)], nextCursor: staffRow(3) }, { rows: [staffRow(4)], nextCursor: null }],
   });
-  await readStaffTaskWorkspace(reader, { ...options, window: 2 }, wider);
-  assert.equal(wider.calls.filter(({ name }) => name === "listStaffTasks").length, 8);
-  assert.equal(wider.calls.filter(({ name }) => name === "listPlatformAdmissionsTaskQueue").length, 6);
+  const whole = await readStaffTaskWorkspace(STAFF_READER, { ...options, window: 2 }, wider);
+  assert.deepEqual(callsOf(wider, "listStaffTasks").map(({ args }) => args[1]), [
+    { view: "mine", status: "active", cursor: staffRow(2) },
+    { view: "mine", status: "active", cursor: staffRow(3) },
+  ]);
+  assert.deepEqual(whole.queue, { ...emptyQueue, staff: [1, 2, 3, 4].map(staffRow) });
 });
 
-test("the type filter skips the other read; «Поставил я» never reads case tasks and says so", async () => {
-  const reader = { ...actor, permissionKeys: ["staff.task.read", "task.manage"] };
-  const onlyCase = recordingReaders();
-  await readStaffTaskWorkspace(reader, { ...options, type: "case" }, onlyCase);
-  assert.deepEqual(onlyCase.calls.map(({ name }) => name), ["listStaffParticipants", "listPlatformAdmissionsTaskQueue"]);
-  const onlyStaff = recordingReaders();
-  await readStaffTaskWorkspace(reader, { ...options, type: "staff" }, onlyStaff);
-  assert.deepEqual(onlyStaff.calls.map(({ name }) => name), ["listStaffParticipants", "listStaffTasks"]);
-  const created = recordingReaders();
-  const workspace = await readStaffTaskWorkspace(reader, { ...options, view: "created" }, created);
-  assert.deepEqual(created.calls.map(({ name }) => name), ["listStaffParticipants", "listStaffTasks"]);
-  assert.equal(workspace.createdExcludesCases, true);
-  assert.equal((await readStaffTaskWorkspace({ ...actor, permissionKeys: ["staff.task.read"] }, { ...options, view: "created" }, recordingReaders())).createdExcludesCases, false);
+test("предел чтения честный: названы только упёршиеся виды, «Показать больше задач» удваивает оба чтения", async () => {
+  const endless = () => sequenceReaders({
+    listStaffTaskPages: [{ rows: [staffRow(1)], complete: false }], listStaffTasks: [{ rows: [], nextCursor: staffRow(1) }],
+    listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c" }], caseCursor)],
+  });
+  const both = endless();
+  assert.deepEqual((await readStaffTaskWorkspace(BOTH_READER, options, both)).queue.cutOff, ["staff", "case"]);
+  assert.equal(callsOf(both, "listPlatformAdmissionsTaskQueue").length, 12, "по три страницы на каждую из четырёх частей");
+  assert.equal(callsOf(both, "listStaffTasks").length, 0);
+  const wider = endless();
+  assert.deepEqual((await readStaffTaskWorkspace(BOTH_READER, { ...options, window: 2 }, wider)).queue.cutOff, ["staff", "case"]);
+  assert.equal(callsOf(wider, "listPlatformAdmissionsTaskQueue").length, 24);
+  assert.equal(callsOf(wider, "listStaffTasks").length, 10, "ещё десять страниц после первых десяти");
+
+  const onlyCase = sequenceReaders({ listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c" }], caseCursor)] });
+  assert.deepEqual((await readStaffTaskWorkspace(BOTH_READER, options, onlyCase)).queue.cutOff, ["case"]);
+});
+
+test("давно закрытые задачи по студентам не вытесняют сегодняшние: предел у каждой части свой, границы дней идут с каждой страницей", async () => {
+  const calls = [];
+  const readers = { ...recordingReaders().readers, listPlatformAdmissionsTaskQueue: async (_actor, page) => {
+    calls.push(page);
+    // Давних — без конца; всё остальное — по одной странице.
+    if (page.dueTo === "2026-08-24") return caseQueuePage([{ caseTaskId: `old-${calls.length}` }], caseCursor);
+    return caseQueuePage([{ caseTaskId: page.dueFrom ?? "no-due" }], null);
+  } };
+  const { queue } = await readStaffTaskWorkspace(BOTH_READER, options, { readers });
+  const ids = queue.cases.map((row) => row.caseTaskId);
+  for (const id of ["2026-08-25", "2026-09-24", "no-due"]) assert.ok(ids.includes(id), `${id}: прочитана, хотя давние не кончились`);
+  assert.deepEqual(queue.cutOff, ["case"]);
+  const old = calls.filter((page) => page.dueTo === "2026-08-24");
+  assert.deepEqual(old, [CASE_PARTS[0], { ...CASE_PARTS[0], cursor: caseCursor }, { ...CASE_PARTS[0], cursor: caseCursor }]);
+});
+
+test("читается только нужное: «Поставил я» — без задач по студентам, страница лида — без списка, закрытые — только на «Сделано»", async () => {
+  const names = async (patch, readers = recordingReaders()) => {
+    await readStaffTaskWorkspace(BOTH_READER, { ...options, ...patch }, readers);
+    return readers.calls.map(({ name }) => name);
+  };
+  assert.deepEqual(await names({ view: "created" }), ["listStaffParticipants", "listStaffTaskPages"], "автора у задач по студентам очередь не отдаёт");
+  assert.deepEqual(await names({ list: false }), ["listStaffParticipants"]);
+  assert.deepEqual(await names({ list: false, finished: true }), ["listStaffParticipants"]);
+
+  const readers = { ...recordingReaders().readers, listStaffTaskPages: async (_actor, page) => (page.status === "completed"
+    ? { rows: [staffRow(page.maxPages)], complete: false } : { rows: [staffRow(1)], complete: true }) };
+  const done = await readStaffTaskWorkspace(STAFF_READER, { ...options, finished: true }, { readers });
+  assert.deepEqual(done.queue, { ...emptyQueue, staff: [staffRow(1)], finishedStaff: [staffRow(2)], finishedComplete: false }, "две страницы закрытых; неполнота названа отдельно от открытых");
+  const more = await readStaffTaskWorkspace(STAFF_READER, { ...options, finished: true, window: 2 }, { readers });
+  assert.deepEqual(more.queue.finishedStaff, [staffRow(4)], "«Показать больше задач» — вдвое больше закрытых");
+  const noStaff = await readStaffTaskWorkspace({ ...actor, permissionKeys: ["task.manage"] }, { ...options, finished: true }, recordingReaders());
+  assert.deepEqual(noStaff.queue.finishedStaff, [], "без права на рабочие задачи «Сделано» показывает закрытые по студентам");
 });
 
 const scoped = (kind) => ({ id: "a", roleId: "r", label: "Роль", bundleId: "b", bundleVersion: 1, scope: { kind, key: null, resourceKind: null } });
@@ -236,53 +259,4 @@ test("«Вся команда» is offered to Admin, task.manage holders and dep
     const workspace = await readStaffTaskWorkspace({ ...actor, ...override }, options, recordingReaders());
     assert.equal(workspace.teamView, expected, JSON.stringify(override));
   }
-});
-
-test("«Срок» bounds the case read by the Bishkek day; the staff read and «Без срока» stay unbounded", async () => {
-  const reader = { ...actor, permissionKeys: ["staff.task.read", "task.manage"] };
-  const caseArgs = async (patch) => {
-    const recorded = recordingReaders();
-    await readStaffTaskWorkspace(reader, { ...options, ...patch }, recorded);
-    return {
-      cases: recorded.calls.filter(({ name }) => name === "listPlatformAdmissionsTaskQueue").map(({ args }) => args[1]),
-      staff: recorded.calls.filter(({ name }) => name === "listStaffTasks").map(({ args }) => args[1]),
-    };
-  };
-  // Thursday 24.09.2026: past and closed case tasks no longer fill the limit before today's.
-  const today = await caseArgs({ due: "today" });
-  assert.deepEqual(today.cases, [{ pageSize: 100, cursor: null, dueFrom: "2026-09-24", dueTo: "2026-09-24" }]);
-  assert.deepEqual(today.staff, [{ view: "mine", status: "active", cursor: null }], "the staff list has no day bounds");
-  assert.deepEqual((await caseArgs({ due: "overdue" })).cases, [{ pageSize: 100, cursor: null, dueTo: "2026-09-24" }]);
-  assert.deepEqual((await caseArgs({ due: "tomorrow" })).cases, [{ pageSize: 100, cursor: null, dueFrom: "2026-09-25", dueTo: "2026-09-25" }]);
-  assert.deepEqual((await caseArgs({ due: "week" })).cases, [{ pageSize: 100, cursor: null, dueFrom: "2026-09-24", dueTo: "2026-09-27" }]);
-  assert.deepEqual((await caseArgs({ due: "later" })).cases, [{ pageSize: 100, cursor: null, dueFrom: "2026-09-28" }]);
-  assert.deepEqual((await caseArgs({ due: "none" })).cases, [{ pageSize: 100, cursor: null }]);
-  assert.deepEqual((await caseArgs({ due: null })).cases, [{ pageSize: 100, cursor: null }]);
-  // Closed tasks have no due filter, whatever the options say.
-  assert.deepEqual((await caseArgs({ state: "done", due: "today" })).cases, [{ pageSize: 100, cursor: null }]);
-  // The bounds travel with every page of the same read.
-  const caseCursor = { sortAt: "2026-09-24T04:00:00Z", caseTaskId: "65000000-0000-4000-8000-000000000013" };
-  const paged = sequenceReaders({ listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c1" }], caseCursor), caseQueuePage([{ caseTaskId: "c2" }], null)] });
-  const workspace = await readStaffTaskWorkspace(reader, { ...options, type: "case", due: "today" }, paged);
-  assert.deepEqual(paged.calls.map(({ args }) => args[1]), [
-    { pageSize: 100, cursor: null, dueFrom: "2026-09-24", dueTo: "2026-09-24" },
-    { pageSize: 100, cursor: caseCursor, dueFrom: "2026-09-24", dueTo: "2026-09-24" },
-  ]);
-  assert.deepEqual(workspace.queue, { staff: [], cases: [{ caseTaskId: "c1" }, { caseTaskId: "c2" }], complete: true, cutOff: [] });
-});
-
-test("only the read that hit its limit is reported as cut off", async () => {
-  const reader = { ...actor, permissionKeys: ["staff.task.read", "task.manage"] };
-  const caseCursor = { sortAt: "2026-09-24T04:00:00Z", caseTaskId: "65000000-0000-4000-8000-000000000014" };
-  const recorded = sequenceReaders({ listPlatformAdmissionsTaskQueue: [caseQueuePage([{ caseTaskId: "c" }], caseCursor)] });
-  const workspace = await readStaffTaskWorkspace(reader, options, recorded);
-  assert.equal(workspace.queue.complete, false);
-  assert.deepEqual(workspace.queue.cutOff, ["case"]);
-});
-
-test("the tasks page sends «Срок» and today's Bishkek day to the read and passes the cut-off to the screen", () => {
-  const page = readFileSync(new URL("../src/app/(staff)/tasks/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /type: filters\.type, due: filters\.due, today: day, window: filters\.window,/u);
-  assert.match(page, /const day = dayInOrganizationTimezone\(now\);/u);
-  assert.match(page, /cutOff=\{workspace\.queue\.cutOff\}/u);
 });

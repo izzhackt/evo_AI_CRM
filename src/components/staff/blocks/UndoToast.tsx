@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { typingTarget } from "../queue/useQueueKeyboard";
+
 export type UndoToastItem = Readonly<{
   /** Ключ строки, которую можно вернуть (`data-queue-row`): по нему работает возврат фокуса. */
   key: string;
@@ -51,11 +53,11 @@ export function UndoToast({
     const open = region.matches(":popover-open");
     if (items.length > 0 && !open) region.showPopover();
     if (items.length === 0 && open) region.hidePopover();
-    // Новая строка, которой положен фокус, получает его на «Отменить».
+    // Новая строка, которой положен фокус, получает его на «Отменить». Человек уже печатает другое — нет: пробел в его тексте нажал бы «Отменить».
     const fresh = items.filter((item) => item.focus && !seen.current.has(item.key));
     seen.current = new Set(items.map((item) => item.key));
     const target = fresh.at(-1);
-    if (target) region.querySelector<HTMLElement>(`[data-undo-row="${CSS.escape(target.key)}"]`)?.focus();
+    if (target && !typingTarget(document.activeElement)) region.querySelector<HTMLElement>(`[data-undo-row="${CSS.escape(target.key)}"]`)?.focus();
     // Строки ушли вместе с фокусом или под указателем — пауза снимается:
     // скрытая строка событий ухода не присылает.
     inside.current = items.length === 0

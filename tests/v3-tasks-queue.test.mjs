@@ -471,7 +471,6 @@ test("empty, restricted and «Поставил я» states are honest", () => {
   assert.match(surfaces.get("created-view"), /Здесь только рабочие задачи/u);
   assert.match(surfaces.get("done-view"), />Завершённые и отменённые</u);
   assert.match(surfaces.get("done-view"), /<span class="sr-only">выполнена<\/span>/u, "the check mark is announced, not only drawn");
-  assert.match(read("src/app/(staff)/tasks/loading.tsx"), /<QueueSkeleton \/>/u);
 });
 
 test("the calendar loses only «Сводка на Главной» and its second red button", () => {

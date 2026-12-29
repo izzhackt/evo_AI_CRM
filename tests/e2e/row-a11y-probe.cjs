@@ -3,11 +3,11 @@
 /**
  * Дерево доступности Chromium (CDP `Accessibility.getFullAXTree`) для строк таблицы «Нового вида». Проверяется то,
  * что axe в этой связке не ловит:
- *  - строка (`role=row`) не принимает фокус: с клавиатуры запись открывает кнопка или ссылка внутри строки;
+ *  - строка (`role=row`; у списков без таблицы — `listitem`) не принимает фокус: с клавиатуры запись открывает кнопка или ссылка внутри строки;
  *  - каждый фокусируемый элемент внутри строки имеет роль и непустое имя (WCAG 4.1.2).
  * Возвращает список нарушений (пустой — всё в порядке). Скрытые копии (карточки телефона при таблице) в дерево не попадают.
  */
-async function rowA11yProblems(page) {
+async function rowA11yProblems(page, rowRole = "row") {
   const client = await page.context().newCDPSession(page);
   try {
     const { nodes } = await client.send("Accessibility.getFullAXTree");
@@ -16,7 +16,7 @@ async function rowA11yProblems(page) {
     for (const node of nodes) for (const child of node.childIds ?? []) parent.set(child, node.nodeId);
     const prop = (node, name) => node.properties?.find((entry) => entry.name === name)?.value?.value;
     const insideRow = (node) => {
-      for (let id = parent.get(node.nodeId); id; id = parent.get(id)) if (byId.get(id)?.role?.value === "row") return true;
+      for (let id = parent.get(node.nodeId); id; id = parent.get(id)) if (byId.get(id)?.role?.value === rowRole) return true;
       return false;
     };
     const problems = [];
@@ -26,7 +26,7 @@ async function rowA11yProblems(page) {
       if (node.ignored) continue;
       const role = node.role?.value;
       const name = (node.name?.value ?? "").trim();
-      if (role === "row") {
+      if (role === rowRole) {
         rows += 1;
         if (prop(node, "focusable")) problems.push({ problem: "row takes focus", name });
       } else if (prop(node, "focusable") && insideRow(node)) {

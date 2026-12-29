@@ -164,7 +164,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "students-queue-source.ts",
     "task-case-actions.ts",
     "task-composer-actions.ts", // #1085 (27.09.2026)
+    "task-piles.ts", // «Задачи» цветными стопками (28.12.2026): чистый разбор прочитанных задач, без Supabase
     "task-queue.ts",
+    "task-words.ts", // «Задачи» цветными стопками (28.12.2026): слова строки, без Supabase
     "team-chat-source.ts",
     "telephony-dial-source.ts", // «Позвонить» T7 (17.10.2026): whether the button is shown (platform.telephony_dial_options_v1, session)
     "telephony-dial.ts", // «Позвонить» T7 (17.10.2026): pure contract and words of the button, no Supabase

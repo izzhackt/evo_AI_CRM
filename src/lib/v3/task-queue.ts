@@ -88,6 +88,7 @@ export type QueueTask = Readonly<{
   assigneeDisplayName: string;
   /** Автор есть только у рабочей задачи: очередь по студентам его не читает. */
   creatorMembershipId: string | null;
+  creatorDisplayName: string | null;
   studentCaseId: string | null;
   studentDisplayName: string | null;
   caseState: "active" | "closed" | null;
@@ -101,7 +102,7 @@ export function queueTaskFromStaff(task: StaffTask): QueueTask {
     kind: "staff", key: `staff:${task.id}`, id: task.id, title: task.title, description: task.description,
     status: task.status, priority: task.priority, dueOn: task.dueOn, dueAt: task.dueAt, version: task.version,
     assigneeMembershipId: task.assigneeMembershipId, assigneeDisplayName: task.assigneeDisplayName,
-    creatorMembershipId: task.creatorMembershipId, studentCaseId: null, studentDisplayName: null,
+    creatorMembershipId: task.creatorMembershipId, creatorDisplayName: task.creatorDisplayName, studentCaseId: null, studentDisplayName: null,
     caseState: null, studentVisible: null, fromChat: task.sourceMessageId !== null, updatedAt: task.updatedAt,
   });
 }
@@ -111,7 +112,7 @@ export function queueTaskFromCase(row: PlatformAdmissionsTaskQueueRow): QueueTas
     kind: "case", key: `case:${row.caseTaskId}`, id: row.caseTaskId, title: row.title, description: null,
     status: row.status, priority: row.priority, dueOn: row.dueOn, dueAt: row.dueAt, version: row.version,
     assigneeMembershipId: row.assigneeMembershipId, assigneeDisplayName: row.assigneeDisplayName,
-    creatorMembershipId: null, studentCaseId: row.studentCaseId, studentDisplayName: row.studentDisplayName,
+    creatorMembershipId: null, creatorDisplayName: null, studentCaseId: row.studentCaseId, studentDisplayName: row.studentDisplayName,
     caseState: row.caseState, studentVisible: row.studentVisible, fromChat: false, updatedAt: row.updatedAt,
   });
 }

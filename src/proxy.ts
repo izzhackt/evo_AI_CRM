@@ -8,6 +8,7 @@ import {
   isAppLinksAssociationFile,
   isDocumentSampleFile,
   isPublicStudentApplicationPage,
+  isPublicQuickReplyFileLink,
   isPublicTimelineVideoPage,
   isConnectedPlatformPrivateApi,
   isConnectedPlatformPage,
@@ -311,7 +312,8 @@ export async function proxy(request: NextRequest) {
         event: "http_request",
         request_id: id,
         method: request.method,
-        path,
+        // Код ссылки на файл открывает файл без входа: в журнал он не идёт.
+        path: path.startsWith("/f/") ? "/f/[code]" : path,
         service: "evo-crm",
       }),
     );
@@ -354,6 +356,11 @@ export async function proxy(request: NextRequest) {
     const response = setResponseHeaders(nextResponse(requestHeaders), id);
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return response;
+  }
+  // Ссылка клиента на большой файл из быстрых ответов (506): без сессии и перенаправлений.
+  if (path === "/f" || path.startsWith("/f/")) {
+    if (!isPublicQuickReplyFileLink(path) || (request.method !== "GET" && request.method !== "HEAD")) return hiddenNotFound(id);
+    return setResponseHeaders(nextResponse(requestHeaders), id);
   }
   if (isConnectedPlatformPrivateApi(path)) {
     return setResponseHeaders(nextResponse(requestHeaders), id);

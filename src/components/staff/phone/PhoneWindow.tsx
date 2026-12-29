@@ -34,6 +34,26 @@ export function PhoneWindow() {
     element.addEventListener("pointerdown", keep);
     return () => element.removeEventListener("pointerdown", keep);
   }, [visible]);
+  // Открытое окно или панель держат фокус внутри себя и отбирали бы его у заметки: текст пропадал, а пробел нажимал кнопку под ними. Слушатели
+  // стоят с загрузки страницы, раньше любого из них: React о фокусе узнаёт, они — нет. Esc в заметке — только выйти из поля: иначе закрылось бы
+  // окно под ней, а панель (`sheetEscape`) спрятала бы и сам звонок вместе с набранным.
+  useEffect(() => {
+    const inside = (target: EventTarget | null) => target instanceof Node && Boolean(layer.current?.contains(target));
+    const keep = (event: FocusEvent) => { if (inside(event.type === "focusin" ? event.target : event.relatedTarget)) event.stopImmediatePropagation(); };
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !inside(event.target)) return;
+      event.stopImmediatePropagation();
+      (event.target as HTMLElement).blur();
+    };
+    document.addEventListener("focusin", keep);
+    document.addEventListener("focusout", keep);
+    document.addEventListener("keydown", leave, true);
+    return () => {
+      document.removeEventListener("focusin", keep);
+      document.removeEventListener("focusout", keep);
+      document.removeEventListener("keydown", leave, true);
+    };
+  }, []);
   if (!context || !visible) return null;
   const announced = calls.find((call) => call.phase === "ringing");
   return (

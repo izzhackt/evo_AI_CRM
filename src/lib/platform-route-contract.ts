@@ -427,7 +427,8 @@ const COMMUNICATION_MEDIA_PATH = /^\/api\/v3\/communication-media\/[0-9a-f]{8}-[
 // confirms) and GET download (the database checks channel access; a 60 s signed link). Both repeat the staff session.
 const TEAM_CHAT_ATTACHMENT_UPLOAD_PATH = "/api/v3/team-chat-attachments";
 const TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH = /^\/api\/v3\/team-chat-attachments\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// «Быстрые ответы» (миграция 461): PDF папки — загрузка и просмотр. Право проверяют маршрут и база.
+// «Быстрые ответы» (миграции 461 и 506): загрузка файлов пакета и презентации, просмотр. Право проверяют маршрут и база.
+const QUICK_REPLY_UPLOAD_PATH = "/api/v3/quick-replies/uploads";
 const QUICK_REPLY_FILE_UPLOAD_PATH = "/api/v3/quick-replies/files";
 const QUICK_REPLY_FILE_VIEW_PATH = /^\/api\/v3\/quick-replies\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // «Договор» из данных лида (миграция 464): POST заполняет Word-шаблон. Право проверяют маршрут и база.
@@ -479,6 +480,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     COMMUNICATION_MEDIA_PATH.test(path) ||
     path === TEAM_CHAT_ATTACHMENT_UPLOAD_PATH ||
     TEAM_CHAT_ATTACHMENT_DOWNLOAD_PATH.test(path) ||
+    path === QUICK_REPLY_UPLOAD_PATH ||
     path === QUICK_REPLY_FILE_UPLOAD_PATH ||
     QUICK_REPLY_FILE_VIEW_PATH.test(path) ||
     path === CONTRACT_PATH ||
@@ -535,4 +537,14 @@ const PUBLIC_TIMELINE_VIDEO_PAGE_PATH = /^\/videos\/[a-z][a-z0-9-]{0,31}$/;
  */
 export function isPublicTimelineVideoPage(path: string): boolean {
   return PUBLIC_TIMELINE_VIDEO_PAGE_PATH.test(path);
+}
+
+const PUBLIC_QUICK_REPLY_FILE_PATH = /^\/f\/[0-9a-f]{32}$/;
+
+/**
+ * Ссылка клиента на большой файл из быстрых ответов (миграция 506, владелец 29.12.2026): без входа, только GET/HEAD и
+ * только код из 32 знаков; файл, частоту и срок ссылки проверяет сам маршрут.
+ */
+export function isPublicQuickReplyFileLink(path: string): boolean {
+  return PUBLIC_QUICK_REPLY_FILE_PATH.test(path);
 }

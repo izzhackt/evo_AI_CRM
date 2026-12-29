@@ -85,11 +85,7 @@ test("the task-list page renders a right-side/full-screen panel instead of navig
 });
 
 test("closing the panel returns to the same list URL with its filters and scroll position preserved", () => {
-  // The close/list href is built from the SAME view/type/state/due/search
-  // params the list itself renders with, not a bare /tasks.
-  assert.match(panelPage, /const listParams = taskQueueParams\(filters\);/u);
-  assert.match(panelPage, /const listHref = \(overrides: Record<string, string \| null> = \{\}\) => queueHref\("\/tasks", listParams, overrides\);/u);
-  assert.match(panelPage, /const closeHref = listHref\(\);/u);
+  // Where the panel of «Задачи» closes to (the same tab, «Сделано» and reading window) is behaviour of the page: tests/ui-next-tasks.test.mjs.
   assert.match(taskList, /export function taskPanelHref\(listParams: QueueParams, task: QueueTask, move = false\): string \{/u);
   // scroll={false} on the row links: opening/closing the panel must not
   // reset the list's scroll position via Next.js's default scroll-to-top.

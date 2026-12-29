@@ -168,13 +168,27 @@ export function useRecentCompletions<Row extends Readonly<{ key: string }>>(band
  * Э1.3) — одна у «Задач» и «Сегодня». Ответ сервера ждут и ошибку показывают
  * в строке UndoToast. Состояние принадлежит одному завершению
  * (`completedAt`): при новом завершении той же задачи прежняя ошибка не
- * всплывает. После отмены фокус — на круг выполнения снова открытой задачи.
+ * всплывает. После отмены фокус — на кнопку завершения снова открытой задачи:
+ * она возвращается в список с ответом сервера, а не сразу, поэтому её ждут.
  */
 export function useUndoToasts<Row>(
   recent: Readonly<Record<string, RecentEntry<Row>>>,
   undo: (completion: RecentCompletion) => Promise<string | null>,
 ): UndoToastItem[] {
   const [undoState, setUndoState] = useState<Readonly<Record<string, Readonly<{ completedAt: number; pending: boolean; error: string | null }>>>>({});
+  // Каждая удавшаяся отмена — новая запись: её кнопку ждут, пока строка не вернётся.
+  const [returned, setReturned] = useState<Readonly<{ key: string }> | null>(null);
+  const focused = useRef<typeof returned>(null);
+  useEffect(() => {
+    if (!returned || focused.current === returned) return;
+    // Круг выполнения («Сегодня») или «Готово» («Задачи») — той копии строки, которую видно.
+    const button = [...document.querySelectorAll<HTMLElement>(
+      `[data-queue-row="${CSS.escape(returned.key)}"] :is(button[aria-label^="Завершить"], [data-task-complete])`)].find(isRendered);
+    if (!button) return;
+    focused.current = returned;
+    // Человек уже занялся другим — фокус у него не отбираем.
+    if (document.activeElement === document.body) button.focus();
+  });
   return Object.values(recent).filter((entry) => !entry.expired).map((entry) => {
     const key = entry.task.key;
     const { completedAt } = entry;
@@ -189,12 +203,8 @@ export function useUndoToasts<Row>(
         if (state?.pending) return;
         setUndoState((current) => ({ ...current, [key]: { completedAt, pending: true, error: null } }));
         void undo(entry).then((failure) => {
+          if (!failure) setReturned({ key });
           setUndoState((current) => ({ ...current, [key]: { completedAt, pending: false, error: failure } }));
-          // Задача снова открыта: фокус — на её круг выполнения.
-          if (!failure) {
-            requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(
-              `[data-queue-row="${CSS.escape(key)}"] button[aria-label^="Завершить"]`)].find(isRendered)?.focus());
-          }
         });
       },
     };

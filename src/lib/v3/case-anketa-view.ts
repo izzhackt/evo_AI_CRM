@@ -55,7 +55,7 @@ const SHORT: Partial<Record<ProfileFieldKey, string>> = {
   english_level: "Английский", current_study_status: "Сейчас учится", expected_graduation_year: "Год выпуска",
   extracurricular_achievements: "Достижения", desired_country_of_study: "Страна", desired_university: "Университет",
   field_major: "Специальность", program_level: "Программа", desired_start_date: "Начало", budget_per_year: "Бюджет на год",
-  scholarship_interest: "Нужна стипендия", why_this_field: "Почему это", emergency_contact_name: "Кто", emergency_contact_relationship: "Кем приходится",
+  scholarship_interest: "Нужна стипендия", why_this_field: "Почему эта специальность", emergency_contact_name: "Кто", emergency_contact_relationship: "Кем приходится",
   emergency_contact_phone_email: "Телефон / почта", previous_visa_refusals: "Отказы в визе", visa_refusal_country: "Страна отказа",
   chronic_conditions_allergies: "Болезни, аллергии", conditions_details: "О здоровье", lead_source: "Узнали об EVO",
   father_first_name: "Имя", father_last_name: "Фамилия", father_employer: "Место работы", father_job_title: "Должность",

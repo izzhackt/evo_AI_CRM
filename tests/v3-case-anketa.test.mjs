@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { anketaChanges, saveAnketaChanges } from "../src/lib/v3/case-anketa-save.ts";
+import { anketaChanges, anketaControl, anketaInputValue, saveAnketaChanges } from "../src/lib/v3/case-anketa-save.ts";
 import { anketaDisplay, anketaSame, buildAnketaView } from "../src/lib/v3/case-anketa-view.ts";
 import { PROFILE_FIELDS } from "../src/lib/student-profile-fields.ts";
 
@@ -113,4 +113,28 @@ test("отказ на середине не выдаётся за успех: ч
     const outcome = await saveAnketaChanges(changes, 1, send);
     assert.deepEqual(outcome, { saved: ["student_first_name"], failed: { key: "student_last_name", status }, unsent: ["english_level"], revision: 2 });
   }
+});
+
+test("«да/нет» правится выбором: без изменения ничего не уходит, выбор «Да» отправляет Yes, пустой выбор - очистку", () => {
+  const key = "scholarship_interest";
+  assert.equal(anketaControl(key, ""), "yesno");
+  for (const stored of ["Yes", "да", "No", "", "пока думает"]) {
+    assert.deepEqual(anketaChanges([{ key, value: stored }], { [key]: anketaInputValue(key, stored) }), [], stored);
+  }
+  assert.equal(anketaInputValue(key, "да"), "Yes");
+  assert.equal(anketaInputValue(key, "пока думает"), "пока думает", "свободный текст виден как записан");
+  assert.deepEqual(anketaChanges([{ key, value: "" }], { [key]: "Yes" }), [{ key, decision: "confirm", value: "Yes" }]);
+  assert.deepEqual(anketaChanges([{ key, value: "Yes" }], { [key]: "" }), [{ key, decision: "clear", value: "" }]);
+});
+
+test("дата в редакторе - ДД.ММ.ГГГГ, уходит ISO; свободный текст на месте даты не трогается", () => {
+  const key = "desired_start_date";
+  assert.equal(anketaInputValue(key, "2027-09-01"), "01.09.2027");
+  assert.equal(anketaInputValue(key, "осень"), "осень");
+  for (const stored of ["2027-09-01", "2027-9-1", "осень"]) {
+    assert.deepEqual(anketaChanges([{ key, value: stored }], { [key]: anketaInputValue(key, stored) }), [], stored);
+  }
+  assert.deepEqual(anketaChanges([{ key, value: "2027-09-01" }], { [key]: "15.02.2028" }), [{ key, decision: "confirm", value: "2028-02-15" }]);
+  assert.equal(anketaControl(key, "2027-09-01"), "line");
+  assert.equal(anketaControl("english_level", "B1\nIELTS весной"), "long", "перенос строки не теряется");
 });

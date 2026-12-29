@@ -111,7 +111,7 @@ export function CaseAnketa({ profile, draft, fieldsRequestId, fieldsReadOnly, do
                       revision={snapshot.profile!.revision}
                       title={PROFILE_GROUP_LABELS[group]}
                       fields={PROFILE_FIELDS.filter((field) => field.group === group).map((field) => ({
-                        key: field.key, label: anketaFieldLabel(field.key), value: stored.get(field.key) ?? "", long: field.maxLength > 150,
+                        key: field.key, label: anketaFieldLabel(field.key), value: stored.get(field.key) ?? "",
                       }))}
                     />
                   ) : undefined} />

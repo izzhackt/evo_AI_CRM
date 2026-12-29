@@ -5,17 +5,19 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { reviewPlatformStudentProfileFieldAction } from "@/lib/platform-student-profile-field-actions";
 import { fieldFormatIssue, PROFILE_FIELD_INPUT_MAX_LENGTH, type ProfileFieldKey } from "@/lib/student-profile-fields";
-import { anketaChanges, saveAnketaChanges, type AnketaChange, type AnketaSaveOutcome, type AnketaSendResult } from "@/lib/v3/case-anketa-save";
+import { anketaChanges, anketaControl, anketaInputValue, anketaStored, saveAnketaChanges, type AnketaChange, type AnketaSaveOutcome, type AnketaSendResult } from "@/lib/v3/case-anketa-save";
 import { studentProfileFieldActionMessage } from "@/lib/v3/wording";
 
 import { profileFieldCommandValues } from "../../StudentProfileFields";
 
-export type AnketaEditField = Readonly<{ key: ProfileFieldKey; label: string; value: string; long: boolean }>;
+export type AnketaEditField = Readonly<{ key: ProfileFieldKey; label: string; value: string }>;
 type Props = Readonly<{ caseId: string; revision: number; title: string; fields: readonly AnketaEditField[] }>;
 
 /**
@@ -70,7 +72,7 @@ export function AnketaEditSheet({ caseId, revision, title, fields }: Props) {
     // Сохранённое становится исходным: повторное «Сохранить» отправит только остальное.
     setOpened((current) => ({
       revision: result.revision,
-      fields: current.fields.map((field) => result.saved.includes(field.key) ? { ...field, value: typed[field.key]!.trim() } : field),
+      fields: current.fields.map((field) => result.saved.includes(field.key) ? { ...field, value: anketaStored(field.key, typed[field.key]!) } : field),
     }));
     setOutcome(result);
     router.refresh();
@@ -92,16 +94,32 @@ export function AnketaEditSheet({ caseId, revision, title, fields }: Props) {
           <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-5 py-4">
             {opened.fields.map((field) => {
               const id = `${prefix}-${field.key}`;
-              const current = typed[field.key] ?? field.value;
-              const changed = current.trim() !== field.value.trim();
-              const issue = changed && current.trim() ? fieldFormatIssue(field.key, current) : null;
-              const hint = changed && !current.trim() ? "Значение будет очищено." : issue;
+              const initial = anketaInputValue(field.key, field.value);
+              const current = typed[field.key] ?? initial;
+              const change = changes.find((item) => item.key === field.key);
+              const issue = change?.value ? fieldFormatIssue(field.key, change.value) : null;
+              const hint = change?.decision === "clear" ? "Значение будет очищено." : issue;
+              const control = anketaControl(field.key, field.value);
+              const shared = {
+                id, name: field.key, value: current, disabled: pending, "aria-describedby": hint ? `${id}-hint` : undefined,
+                onChange: (event: { target: { value: string } }) => setTyped((values) => ({ ...values, [field.key]: event.target.value })),
+              };
               return (
                 <div key={field.key} className="grid gap-1">
                   <Label htmlFor={id}>{field.label}</Label>
-                  <Textarea id={id} name={field.key} rows={field.long ? 3 : 1} value={current} disabled={pending} maxLength={PROFILE_FIELD_INPUT_MAX_LENGTH}
-                    autoComplete="off" className="min-h-10" aria-describedby={hint ? `${id}-hint` : undefined}
-                    onChange={(event) => setTyped((values) => ({ ...values, [field.key]: event.target.value }))} />
+                  {control === "yesno" ? (
+                    <NativeSelect {...shared}>
+                      <option value="">Не указано</option>
+                      <option value="Yes">Да</option>
+                      <option value="No">Нет</option>
+                      {/* Записанный прежде свободный текст виден и остаётся, пока человек не выберет другое. */}
+                      {["", "Yes", "No"].includes(initial) ? null : <option value={initial}>{initial}</option>}
+                    </NativeSelect>
+                  ) : control === "long" ? (
+                    <Textarea {...shared} rows={3} maxLength={PROFILE_FIELD_INPUT_MAX_LENGTH} autoComplete="off" />
+                  ) : (
+                    <Input {...shared} maxLength={PROFILE_FIELD_INPUT_MAX_LENGTH} autoComplete="off" />
+                  )}
                   {hint ? <p id={`${id}-hint`} className="t-meta text-fg-2">{hint}</p> : null}
                 </div>
               );

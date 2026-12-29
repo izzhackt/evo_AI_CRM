@@ -4,9 +4,39 @@
  * что нет и что не отправлялось, называется отдельно - «всё сохранено» здесь не выдумывается.
  */
 import type { PlatformStudentProfileFieldOutcome } from "../platform-student-profile-fields.ts";
-import type { ProfileFieldKey } from "../student-profile-fields.ts";
+import { normalizeDate, normalizeProfileField, PROFILE_FIELD_BY_KEY, type ProfileFieldKey } from "../student-profile-fields.ts";
 
 export type AnketaChange = Readonly<{ key: ProfileFieldKey; decision: "confirm" | "clear"; value: string }>;
+
+const DATES: ReadonlySet<ProfileFieldKey> = new Set(["date_of_birth", "passport_expiry_date", "desired_start_date"]);
+const YES_NO: ReadonlySet<ProfileFieldKey> = new Set(["scholarship_interest", "previous_visa_refusals", "chronic_conditions_allergies"]);
+
+/** Значение в том виде, в каком оно хранится: дата - ISO, «да»/«нет» - Yes/No; прочий текст остаётся как есть. */
+export function anketaStored(key: ProfileFieldKey, typed: string): string {
+  const text = typed.trim();
+  return DATES.has(key) || YES_NO.has(key) ? normalizeProfileField(key, text).value : text;
+}
+
+export type AnketaControl = "yesno" | "line" | "long";
+
+/** Чем править поле: три «да/нет» - выбором, длинное и многострочное - большим полем, остальное - строкой. */
+export function anketaControl(key: ProfileFieldKey, stored: string): AnketaControl {
+  if (YES_NO.has(key)) return "yesno";
+  return PROFILE_FIELD_BY_KEY.get(key)!.maxLength > 150 || /[\r\n]/u.test(stored) ? "long" : "line";
+}
+
+/** Что стоит в поле при открытии: дата «ДД.ММ.ГГГГ», «Yes»/«No» для выбора; не дата и не «да/нет» - как записано. */
+export function anketaInputValue(key: ProfileFieldKey, stored: string): string {
+  if (DATES.has(key)) {
+    const iso = normalizeDate(stored);
+    return iso ? iso.split("-").reverse().join(".") : stored;
+  }
+  if (YES_NO.has(key)) {
+    const answer = anketaStored(key, stored);
+    return answer === "Yes" || answer === "No" ? answer : stored;
+  }
+  return stored;
+}
 
 /** Что изменил человек: пустое вместо заполненного - прежняя команда «подтвердить пустое», остальное - «подтвердить значение». */
 export function anketaChanges(
@@ -15,9 +45,10 @@ export function anketaChanges(
 ): readonly AnketaChange[] {
   return opened.flatMap(({ key, value }): AnketaChange[] => {
     const next = typed[key];
-    if (next === undefined || next.trim() === value.trim()) return [];
-    const trimmed = next.trim();
-    return [trimmed ? { key, decision: "confirm", value: trimmed } : { key, decision: "clear", value: "" }];
+    if (next === undefined) return [];
+    const after = anketaStored(key, next);
+    if (after === anketaStored(key, value)) return [];
+    return [after ? { key, decision: "confirm", value: after } : { key, decision: "clear", value: "" }];
   });
 }
 

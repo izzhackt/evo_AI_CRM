@@ -6,6 +6,16 @@
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 
+-- «История» (132) calls auth.role(), which managed Supabase Auth owns. The same transaction-local stand-in as in 241's suite.
+DO $a505_auth_role$
+BEGIN
+  IF to_regprocedure('auth.role()') IS NULL THEN
+    EXECUTE $fn$CREATE FUNCTION auth.role() RETURNS TEXT LANGUAGE SQL STABLE SET search_path = '' AS
+      'SELECT NULLIF(current_setting(''request.jwt.claims'', TRUE), '''')::JSONB ->> ''role'''$fn$;
+  END IF;
+END
+$a505_auth_role$;
+
 CREATE FUNCTION pg_temp.a505_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
   SELECT ('50500000-0000-4000-8000-'||lpad(n::TEXT, 12, '0'))::UUID
 $$;

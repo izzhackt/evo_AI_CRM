@@ -35,7 +35,12 @@ export function PhoneButton({ className, labelClassName, badgeClassName, hint }:
           {phone.missed ? <span aria-hidden="true" className={badgeClassName}>{phone.missed > 99 ? "99+" : phone.missed}</span> : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent side="right" align="start" sideOffset={12} aria-label="Телефон" className="w-80 gap-3" data-testid="v3-phone-panel">
+      <PopoverContent side="right" align="start" sideOffset={12} aria-label="Телефон" className="w-80 gap-3" data-testid="v3-phone-panel"
+        onOpenAutoFocus={(event) => {
+          // Курсор сразу в поле номера: номер или имя печатают без лишнего нажатия. Поля нет (логин ВАТС не связан) — фокус обычный.
+          const field = (event.currentTarget as HTMLElement).querySelector("input");
+          if (field) { event.preventDefault(); field.focus({ preventScroll: true }); }
+        }}>
         <PhoneLive onShow={() => setOpen(false)} />
         {!phone.mapped ? <p className="text-fg-2">{DIAL_COPY.notMapped}</p> : (
           <Tabs defaultValue="pad">

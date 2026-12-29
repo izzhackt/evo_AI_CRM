@@ -9675,28 +9675,28 @@ SQL
       exit 1
     fi
   fi
-  # Фото лида на карточке воронки (migration 508, 29.12.2026). Matched by name, not number. Right after the migration: it
-  # applies once (a508_already_applied), then the suite, insisting on its marker: only photos of chats the member reads in
+  # Фото лида на карточке воронки (migration 509, 29.12.2026). Matched by name, not number. Right after the migration: it
+  # applies once (a509_already_applied), then the suite, insisting on its marker: only photos of chats the member reads in
   # full, only for the lead's own client, newest chat first, nothing for anyone without the right.
   if [[ "$(basename "$migration")" == *_platform_lead_avatars.sql ]]; then
-    t508_again_log="$(mktemp -t evo-t508-again.XXXXXX)"
+    t509_again_log="$(mktemp -t evo-t509-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$t508_again_log" 2>&1; then
-      echo "migration 508 applied twice" >&2
+      -f "/workspace/$migration" >"$t509_again_log" 2>&1; then
+      echo "migration 509 applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "a508_already_applied" "$t508_again_log"; then
-      echo "a second apply of migration 508 failed for the wrong reason" >&2
-      sed -n '1,60p' "$t508_again_log" >&2
+    if ! grep -Fq "a509_already_applied" "$t509_again_log"; then
+      echo "a second apply of migration 509 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t509_again_log" >&2
       exit 1
     fi
-    rm -f "$t508_again_log"
+    rm -f "$t509_again_log"
     lead_avatars_log="$(docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_lead_avatars.sql </dev/null)"
     printf '%s\n' "$lead_avatars_log"
-    if ! grep -q 'A508_LEAD_AVATARS_SUITE_PASSED' <<<"$lead_avatars_log"; then
+    if ! grep -q 'A509_LEAD_AVATARS_SUITE_PASSED' <<<"$lead_avatars_log"; then
       echo "platform_lead_avatars.sql did not reach its PASSED marker" >&2
       exit 1
     fi

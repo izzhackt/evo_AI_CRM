@@ -1,5 +1,5 @@
 -- ============================================================
--- 508_platform_lead_avatars.sql
+-- 509_platform_lead_avatars.sql
 --
 -- Фото лида на карточке воронки продаж (владелец 29.12.2026: «чтобы аватарки лидов стояли в воронке ОП»).
 --
@@ -13,26 +13,26 @@
 -- staff_visible_ids_for_actor_v1 по чату. Байты по-прежнему отдаёт только маршрут
 -- /api/v3/inbox/conversations/<id>/avatar, который перепроверяет то же самое.
 --
--- Forward-only: повтор - a508_already_applied. Набор supabase/tests/platform_lead_avatars.sql привязан к имени файла
+-- Forward-only: повтор - a509_already_applied. Набор supabase/tests/platform_lead_avatars.sql привязан к имени файла
 -- в scripts/test-runners/test-postgres-authorization.sh.
 -- ============================================================
 
 BEGIN;
 
-DO $a508_guard$
+DO $a509_guard$
 BEGIN
   IF to_regprocedure('platform.staff_lead_avatars_v1(uuid,uuid[])') IS NOT NULL THEN
-    RAISE EXCEPTION 'a508_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a509_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.wazzup_contact_avatars') IS NULL
     OR to_regprocedure('platform_private.require_domain_actor_read(uuid,text)') IS NULL
     OR to_regprocedure('platform_private.staff_visible_ids_for_actor_v1(uuid,text,text,uuid[])') IS NULL
   THEN
-    RAISE EXCEPTION 'a508_anchor_drift: the 310 / 482 objects this migration builds on are missing'
+    RAISE EXCEPTION 'a509_anchor_drift: the 310 / 482 objects this migration builds on are missing'
       USING ERRCODE = '55000';
   END IF;
 END
-$a508_guard$;
+$a509_guard$;
 
 -- Приём 438/482: закрытый definer и invoker-обёртка.
 CREATE FUNCTION private.staff_lead_avatars_v1(p_organization_id UUID, p_lead_ids UUID[])
@@ -96,7 +96,7 @@ GRANT EXECUTE ON FUNCTION
 TO authenticated;
 
 COMMENT ON FUNCTION platform.staff_lead_avatars_v1(UUID, UUID[]) IS
-  '508: for up to 500 leads, the chat of each lead that the member reads in full and has a stored profile photo (482): lead, conversation, version.';
+  '509: for up to 500 leads, the chat of each lead that the member reads in full and has a stored profile photo (482): lead, conversation, version.';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

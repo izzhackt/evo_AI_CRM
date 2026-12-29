@@ -33,7 +33,7 @@ export function TaskLineActions({ task, client, call, person }: Readonly<{
   ];
   return (
     <>
-      {dial && client ? <DialButton leadId={client.leadId} mapped={dial.mapped} variant={call ? "action" : "row"} look={call ? "line" : null} subject={client.name} sharedHint /> : null}
+      {dial && client?.leadId ? <DialButton leadId={client.leadId} mapped={dial.mapped} variant={call ? "action" : "row"} look={call ? "line" : null} subject={client.name} sharedHint /> : null}
       {!can.complete ? null : task.kind === "case" ? (open ? <CaseComplete task={task} word="Готово" /> : null) : (
         <button type="button" data-task-complete="" aria-disabled={commands.pending || undefined} onClick={singleClick(() => void (open ? commands.complete() : commands.reopen()))}
           aria-label={`${open ? "Готово" : "Вернуть"}: ${client ? `${client.name}, ` : ""}${task.title}`} className="v3-row-button t-label">

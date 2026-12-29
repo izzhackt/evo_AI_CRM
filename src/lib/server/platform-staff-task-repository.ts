@@ -8,8 +8,13 @@ import { isTeamChatChannel, staffCanAccessChatChannel } from "../platform-team-c
 import { staffTaskUuid } from "../platform-staff-task-contract";
 import { staffTaskTimestamp, staffTaskVersion } from "../platform-staff-task-contract";
 
+/** Клиент звонка, у которого нет открытого лида: имя и номер, карточки нет. */
+export type StaffTaskCallClient = Readonly<{ clientDisplayName: string; clientPhone: string | null }>;
 export type StaffTaskContext = Readonly<{
   leadId: string | null;
+  /** false — лида назвала запись звонка, в списке задач лида этой задачи нет. */
+  leadLinked: boolean;
+  client: StaffTaskCallClient | null;
   outcomes: readonly Readonly<{ requestId: string; version: string; note: string; createdAt: string; author: string }>[];
   truncated: boolean;
 }>;
@@ -27,11 +32,17 @@ export async function readStaffTaskContext(actor: ActivePlatformActor, taskId: s
       || typeof value.author !== "string" || value.author.length > 1000) throw new Error("Task context is unavailable.");
     return { requestId, version, createdAt, note: value.note, author: value.author };
   });
-  return { leadId: data.lead_id, outcomes, truncated: data.outcomes_truncated };
+  return { leadId: data.lead_id, leadLinked: data.lead_linked !== false, client: data.lead_id === null ? staffTaskCallClient(data.client) : null, outcomes, truncated: data.outcomes_truncated };
 }
 /** Номер клиента лида (418): терпимое чтение — нет поля, не строка или слишком длинная строка значат «номера нет». */
 function staffTaskClientPhone(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 && value.length <= 64 ? value : null;
+}
+/** Терпимое чтение: поля нет (прежняя база) или форма не та — клиент просто не назван, задача открывается. */
+function staffTaskCallClient(value: unknown): StaffTaskCallClient | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { name, phone } = value as Record<string, unknown>;
+  return typeof name === "string" && name.length > 0 && name.length <= 1000 ? { clientDisplayName: name, clientPhone: staffTaskClientPhone(phone) } : null;
 }
 export async function readStaffTaskLeadContext(actor: ActivePlatformActor, leadId: string) {
   assertStaff(actor);
@@ -48,8 +59,8 @@ export async function readStaffTaskLeadContext(actor: ActivePlatformActor, leadI
     // База отвечает, читает ли сотрудник лид; воронка открыта ещё и не всем, кто его читает (куратор — нет, 28.12.2026).
     canOpenPipeline: data.can_open_pipeline === true && staffCanAccessRoute(actor, "/pipeline") };
 }
-/** Лид, имя и номер клиента задачи (`staff_task_lead_refs_v1`, миграции 367, 418). */
-export type StaffTaskLeadRef = Readonly<{ taskId: string; leadId: string; clientDisplayName: string; clientPhone: string | null }>;
+/** Лид, имя и номер клиента задачи (`staff_task_lead_refs_v1`, миграции 367, 418 и task_call_client). `leadId: null` — клиент звонка без открытого лида. */
+export type StaffTaskLeadRef = Readonly<{ taskId: string; leadId: string | null; clientDisplayName: string; clientPhone: string | null }>;
 
 /** Не больше, чем принимает функция базы за одно чтение. */
 export const STAFF_TASK_LEAD_REFS_LIMIT = 50;
@@ -75,7 +86,14 @@ export async function readStaffTaskLeadRefs(actor: ActivePlatformActor, taskIds:
     if (!taskId || !leadId || !asked.delete(taskId) || typeof value.client_name !== "string" || value.client_name.length > 1000) throw new Error("Task lead refs are unavailable.");
     return { taskId, leadId, clientDisplayName: value.client_name, clientPhone: staffTaskClientPhone(value.client_phone) };
   });
-  return refs;
+  // Клиенты без лида лежат отдельным списком: до миграции его нет, и это не ошибка.
+  const clients = (Array.isArray(data.clients) ? data.clients : []).flatMap((row: unknown): StaffTaskLeadRef[] => {
+    const value = (row && typeof row === "object" ? row : {}) as Record<string, unknown>;
+    const taskId = staffTaskUuid(value.task_id);
+    const found = staffTaskCallClient({ name: value.client_name, phone: value.client_phone });
+    return taskId && found && asked.delete(taskId) ? [{ taskId, leadId: null, ...found }] : [];
+  });
+  return [...refs, ...clients];
 }
 export async function readLeadTaskLinks(actor: ActivePlatformActor, leadId: string) {
   assertStaff(actor);

@@ -52,7 +52,7 @@ export function useTaskBoard({ board, clients: read, clientsRead, access, initia
   // Завершённая из поиска ещё стоит среди открытых с «Отменить», а перечитанный список уже принёс её в «Сделано»: строка одна.
   const opened = new Set(open.map((task) => task.key));
   const finished = (board.finished ?? []).filter((task) => !opened.has(task.key));
-  const piles = taskPiles(open, finished, { view: board.view, actorMembershipId: permissions.actorMembershipId, now, hasLead: (key) => key in clients });
+  const piles = taskPiles(open, finished, { view: board.view, actorMembershipId: permissions.actorMembershipId, now, hasLead: (key) => Boolean(clients[key]?.leadId) });
   const shown = shownPiles(piles, board.view, access);
   // Ближайшее дело вкладки выбирается один раз: опустевшая стопка остаётся открытой, список под рукой не меняется сам.
   const nearest = () => {

@@ -230,10 +230,14 @@ SELECT pg_temp.sdc_assert((SELECT target_country = 'CZ' AND admissions_version =
   'neither the replay nor the refusal changed the case');
 
 -- ---------------------------------------------------------------------------
--- 4. A case the student already had in the Portal (China in the form) takes the country of the contract.
+-- 4. A case the student already had in the Portal takes the country of the contract, over one chosen before.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.sdc_assert((SELECT state = 'pending' AND target_country = 'CN' FROM platform.student_cases
-    WHERE id = :'sdc_portal_case'), 'the Portal case waits in China');
+-- Approval leaves the case without a country (180): China is then chosen as in the student card.
+SELECT pg_temp.sdc_assert((SELECT state = 'pending' AND target_country IS NULL FROM platform.student_cases
+    WHERE id = :'sdc_portal_case'), 'the Portal case waits without a country');
+SET LOCAL session_replication_role = replica;
+UPDATE platform.student_cases SET target_country = 'CN', admissions_direction = 'CN' WHERE id = :'sdc_portal_case';
+SET LOCAL session_replication_role = origin;
 SELECT pg_temp.sdc_sale(102, 913, :'sdc_portal_lead', 'MY') AS sdc_portal_sale \gset
 SELECT pg_temp.sdc_assert(:'sdc_portal_sale'::JSONB #>> '{ok,student_case_id}' = :'sdc_portal_case',
   'the sale opens the same case: ' || :'sdc_portal_sale');

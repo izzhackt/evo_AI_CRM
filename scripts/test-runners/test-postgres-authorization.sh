@@ -8734,6 +8734,32 @@ SQL
       exit 1
     fi
   fi
+  # Телефон сотрудника в CRM (владелец 29.12.2026). Matched by name, not number. A second apply refuses
+  # (telephony_phone_already_applied), then the suite: live calls of the employee only, a typed number under the same checks and
+  # limits as the card dial, missed callers, attaching a call to a new lead.
+  if [[ "$(basename "$migration")" == *_platform_telephony_call_panel.sql ]]; then
+    telephony_phone_again_log="$(mktemp -t evo-telephony-phone-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$telephony_phone_again_log" 2>&1; then
+      echo "the telephony call panel migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "telephony_phone_already_applied" "$telephony_phone_again_log"; then
+      echo "a second apply of the telephony call panel migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$telephony_phone_again_log" >&2
+      exit 1
+    fi
+    rm -f "$telephony_phone_again_log"
+    telephony_phone_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_telephony_call_panel.sql </dev/null)"
+    printf '%s\n' "$telephony_phone_log"
+    if ! grep -q 'TELEPHONY_PHONE_SUITE_PASSED' <<<"$telephony_phone_log"; then
+      echo "platform_telephony_call_panel.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Успешно завершённые» в воронке поступления (migration 463, владелец 26.12.2026). Matched by name. A second apply
   # refuses (a463_already_applied), then the suite: only «Поступил», not hidden, within the reader's access, newest first.
   if [[ "$(basename "$migration")" == *_platform_admissions_completed_cases.sql ]]; then

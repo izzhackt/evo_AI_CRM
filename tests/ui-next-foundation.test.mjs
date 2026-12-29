@@ -70,6 +70,8 @@ function renderLayout(who, cookieValue = undefined) {
     "@/lib/v3/account-deletion-source": { readOpenAccountDeletionCount: async () => null },
     "@/lib/v3/staff-notification-source": { readStaffNotificationsForActor: async () => null },
     "@/lib/v3/report-links-source": { readFinanceSectionAccess: async () => false },
+    "@/lib/v3/phone-source": { readPhoneState: async () => null },
+    "@/components/staff/phone/PhoneWindow": { PhoneWindow: () => null },
     "@/lib/server/view-as-menu": { readViewAsMenu: async () => undefined },
     "@/components/ServerReleaseMark": { ServerReleaseMark: () => null },
     "@/components/staff/AppShell": { AppShell: (props) => { seen.props = props; return createElement("div", { "data-shell": "" }, props.children); } },
@@ -131,6 +133,21 @@ test("страница набора: гвард маршрута и сам на�
 });
 
 /* ---------------------------------------------------------------- виджеты набора */
+
+test("«Добавить лида»: источник пустой и обязательный; со звонка подставлены номер и источник «Звонок»", () => {
+  const { ManualLeadEditor } = loader({ "@/lib/platform-manual-lead-actions": { createManualLeadAction: async (state) => state } })("src/components/staff/ManualLeadForm.tsx");
+  const render = (props) => renderToStaticMarkup(createElement(ManualLeadEditor, {
+    requestId: "r", ownerId: "o", owners: [{ id: "o", displayName: "Менеджер Тестов" }], onClose: () => {}, ...props,
+  }));
+  const source = (html) => /<select name="source"[^>]*>.*?<\/select>/su.exec(html)[0];
+  const empty = render({});
+  assert.match(source(empty), /^<select name="source" required=""/u);
+  assert.match(source(empty), /<option value="" selected="">/u);
+  assert.doesNotMatch(empty, /name="phone"[^>]* value="\+/u);
+  const called = render({ prefill: { phone: "+996 700 00 00 01", source: "phone_call" } });
+  assert.match(source(called), /<option value="phone_call" selected="">/u);
+  assert.match(/<input[^>]*name="phone"[^>]*>/u.exec(called)[0], /value="\+996 700 00 00 01"/u);
+});
 
 const kit = () => loader({
   "next/link": { __esModule: true, default: ({ href, children, ...props }) => {

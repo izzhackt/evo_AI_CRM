@@ -110,7 +110,12 @@ function focusFirstInvalid(field: HTMLSelectElement) {
   if (field.form?.querySelector("input:invalid, select:invalid, textarea:invalid") === field) field.focus();
 }
 
-function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose }: Readonly<{ requestId: string; ownerId: string; owners: readonly Readonly<{ id: string; displayName: string }>[]; onAnother: () => void; onClose: () => void }>) {
+/** `prefill` — лид по звонку (телефон сотрудника): номер и источник известны, «Добавить ещё одного» там не нужно (`onAnother` нет). */
+export function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose, onSaved, prefill }: Readonly<{
+  requestId: string; ownerId: string; owners: readonly Readonly<{ id: string; displayName: string }>[];
+  onAnother?: () => void; onClose: () => void; onSaved?: (leadId: string | null) => void;
+  prefill?: Readonly<{ phone: string; source: keyof typeof MANUAL_LEAD_SOURCES }>;
+}>) {
   const frozen = useRef<FormData | null>(null);
   const [currentRequestId, setCurrentRequestId] = useState(requestId);
   // Источник не выбран — браузер не отправляет форму и говорит «Выберите
@@ -128,6 +133,7 @@ function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose }: Re
     try {
       const result = await createManualLeadAction(previous, submitted);
       if (result.status !== "unavailable") frozen.current = null;
+      if (result.status === "saved" || result.status === "duplicate") onSaved?.(result.leadId);
       return result;
     } catch { return { ...previous, status: "unavailable" }; }
   }, { status: "idle", requestId, leadId: null } as ManualLeadState);
@@ -145,9 +151,9 @@ function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose }: Re
     <fieldset disabled={locked} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label><span className={fieldLabelCls}>Имя</span><input name="name" required maxLength={300} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Телефон</span><input name="phone" type="tel" maxLength={50} className={inputCls} /></label>
+        <label><span className={fieldLabelCls}>Телефон</span><input name="phone" type="tel" defaultValue={prefill?.phone} maxLength={50} className={inputCls} /></label>
         <label><span className={fieldLabelCls}>Email, если телефона нет</span><input name="email" type="email" maxLength={320} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Источник</span><select name="source" required defaultValue=""
+        <label><span className={fieldLabelCls}>Источник</span><select name="source" required defaultValue={prefill?.source ?? ""}
           aria-invalid={sourceMissing || undefined} aria-describedby={sourceMissing ? sourceErrorId : undefined}
           onInvalid={(event) => {
             // Одно сообщение — строка под полем, без всплывающей подсказки браузера поверх неё.
@@ -189,7 +195,7 @@ function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose }: Re
     {state.status !== "idle" ? <p role={state.status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{messages[state.status]}{state.step === "failed" ? " Следующее действие не записано — задайте его в карточке лида." : ""}{touchNote(state)}</p> : null}
     {state.leadId ? <Link className="inline-flex min-h-11 items-center t-label text-fg underline underline-offset-4" href={`/profile?id=${state.leadId}`}>Открыть лида</Link> : null}
     {state.status === "unavailable" ? <button type="submit" className={QUEUE_CONFIRM} disabled={pending}>Повторить тот же запрос</button> : null}
-    {state.status === "saved" ? <button type="button" className="t-label inline-flex min-h-11 items-center underline underline-offset-4" onClick={onAnother}>Добавить ещё одного</button> : null}
+    {state.status === "saved" && onAnother ? <button type="button" className="t-label inline-flex min-h-11 items-center underline underline-offset-4" onClick={onAnother}>Добавить ещё одного</button> : null}
     {state.status === "request_conflict" ? <div className="flex flex-wrap gap-3"><Link href="/pipeline" target="_blank" rel="noopener noreferrer" className="t-label inline-flex min-h-11 items-center underline underline-offset-4">Проверить воронку в новой вкладке</Link>
       {currentRequestId === state.requestId ? <button type="button" className="t-label inline-flex min-h-11 items-center underline underline-offset-4" onClick={() => setCurrentRequestId(crypto.randomUUID())}>Проверил, продолжить с моим вводом</button> : null}</div> : null}
   </form>;

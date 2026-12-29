@@ -99,6 +99,7 @@ export const DIAL_COPY = Object.freeze({
   inProgress: "Этот звонок уже набирается. Подождите.",
   notMapped:
     "Ваш логин ВАТС не связан с вашей учётной записью. Попросите руководителя сопоставить вас в «Настройки → Телефония».",
+  typedInvalid: "Проверьте номер: нужен код страны, например +996…, или номер Кыргызстана с нуля.",
   fallback: "Не удалось позвонить. Клиенту не звонили. Повторите.",
   network: "Не удалось связаться с CRM. Проверьте, пошёл ли звонок, прежде чем нажимать снова.",
 });
@@ -182,9 +183,9 @@ export function dialSuccessCopy(status: unknown): string | null {
  * звонок. Всё прочее (страница шлюза 502/504, пустой или чужой ответ) о звонке ничего не говорит:
  * он мог уйти, поэтому `requestId` остаётся (повтор не удвоит звонок), а слова — «проверьте, пошёл
  * ли звонок», а не «клиенту не звонили». Повтор уже набранного звонка (`replayed`) говорит, что
- * звонок был, а не «Звоним».
+ * звонок был, а не «Звоним». `typed` — номер ввёл сотрудник: чинить его надо в поле, а не в карточке.
  */
-export function dialRouteAnswer(ok: boolean, body: unknown): Readonly<{ answered: boolean; note: string }> {
+export function dialRouteAnswer(ok: boolean, body: unknown, typed = false): Readonly<{ answered: boolean; note: string }> {
   const object: Record<string, unknown> = typeof body === "object" && body !== null && !Array.isArray(body)
     ? (body as Record<string, unknown>) : {};
   if (ok) {
@@ -194,5 +195,6 @@ export function dialRouteAnswer(ok: boolean, body: unknown): Readonly<{ answered
   const error = typeof object.error === "object" && object.error !== null && !Array.isArray(object.error)
     ? (object.error as Record<string, unknown>) : undefined;
   if (typeof error?.code !== "string") return { answered: false, note: DIAL_COPY.network };
+  if (typed && error.code === "dial_refused" && error.reason === "number_invalid") return { answered: true, note: DIAL_COPY.typedInvalid };
   return { answered: true, note: dialErrorCopy(error) };
 }

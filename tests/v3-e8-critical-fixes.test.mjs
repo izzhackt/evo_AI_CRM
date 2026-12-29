@@ -76,7 +76,7 @@ test("«Добавить лида»: the source opens on «Не выбрано»
   assert.equal(Object.hasOwn(MANUAL_LEAD_SOURCES, "whatsapp"), false);
   assert.equal(MANUAL_LEAD_SOURCE_REQUIRED, "Выберите источник");
   const form = read("src/components/staff/ManualLeadForm.tsx");
-  assert.match(form, /<select name="source" required defaultValue=""/u);
+  // Пустой источник по умолчанию и номер со звонка проверяет отрисовка формы: tests/ui-next-foundation.test.mjs.
   assert.match(form, /<option value="">Не выбрано<\/option>\{Object\.entries\(MANUAL_LEAD_SOURCES\)\.map/u);
   assert.match(form, /event\.currentTarget\.setCustomValidity\(MANUAL_LEAD_SOURCE_REQUIRED\);/u);
   assert.match(form, /onChange=\{\(event\) => \{ event\.currentTarget\.setCustomValidity\(""\); setSourceMissing\(false\); \}\}/u);

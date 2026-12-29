@@ -31,9 +31,12 @@ const STATUS_COPY: Readonly<
 export function LeadNoteComposer({
   subject,
   requestId,
+  fieldId = "lead-note-body",
 }: Readonly<{
   subject: ProfileNotesSnapshot["subject"];
   requestId: string;
+  /** Окно звонка открыто поверх карточки лида: у второй формы на странице свой id поля. */
+  fieldId?: string;
 }>) {
   const formRef = useRef<HTMLFormElement>(null);
   const acceptedBodyRef = useRef("");
@@ -58,9 +61,9 @@ export function LeadNoteComposer({
       <input type="hidden" name="student_case_id" value={subject.studentCaseId ?? ""} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <div className="flex items-start gap-2">
-        <label htmlFor="lead-note-body" className="sr-only">Новая заметка</label>
+        <label htmlFor={fieldId} className="sr-only">Новая заметка</label>
         <textarea
-          id="lead-note-body"
+          id={fieldId}
           name="body"
           required
           rows={1}
@@ -82,7 +85,7 @@ export function LeadNoteComposer({
               formRef.current?.requestSubmit();
             }
           }}
-          aria-describedby={lengthRejected ? "lead-note-body-length-error" : undefined}
+          aria-describedby={lengthRejected ? `${fieldId}-length-error` : undefined}
           className="min-h-11 min-w-0 flex-1 resize-y supports-[field-sizing:content]:max-h-60 supports-[field-sizing:content]:resize-none supports-[field-sizing:content]:field-sizing-content rounded-ctl border border-control-edge bg-surface px-3 py-2.5 t-body text-fg placeholder:text-fg-3 focus-visible:border-accent disabled:bg-surface-2 disabled:text-fg-3"
         />
         <button type="submit" disabled={pending || lengthRejected} className={QUEUE_SECONDARY}>
@@ -90,7 +93,7 @@ export function LeadNoteComposer({
         </button>
       </div>
       {lengthRejected ? (
-        <p id="lead-note-body-length-error" role="alert" className="t-body-compact text-danger">
+        <p id={`${fieldId}-length-error`} role="alert" className="t-body-compact text-danger">
           Изменение не применено: заметка не может превышать 4000 символов.
         </p>
       ) : null}

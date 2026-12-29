@@ -7,13 +7,14 @@ import { Icon } from "@/components/icons";
 import { StatusBadge } from "@/components/kit/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { saveCaseTrancheAction } from "@/lib/platform-case-agreement-actions";
+import { closeCaseTrancheRemainderAction, saveCaseTrancheAction } from "@/lib/platform-case-agreement-actions";
 import type { CaseAgreementState, CaseAgreementTranche } from "@/lib/platform-case-agreement-contract";
+import type { CaseRemainderState } from "@/lib/platform-case-cost-contract";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { CaseAgreementTrancheEditor } from "./CaseAgreementForms";
 import { CasePaymentReceiptUpload } from "./CasePaymentReceiptUpload";
-import { CASE_MONEY_ROW_ACTION, casePaymentLines, moneyAmount, moneyDay, type CaseMoneyLine, type CaseMoneyPlanLine } from "./case-money-view";
+import { CASE_MONEY_ROW_ACTION, caseLineRemoval, casePaymentLines, moneyAmount, moneyDay, type CaseMoneyLine, type CaseMoneyPlanLine } from "./case-money-view";
 import { usePaymentDesk } from "./PaymentDesk";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 
@@ -98,7 +99,11 @@ function PaymentRow({ line, several }: Readonly<{ line: CaseMoneyLine; several: 
       {menu && desk.editingId === line.tranche.id ? (
         <CaseAgreementTrancheEditor studentCaseId={desk.agreement.studentCaseId} tranche={line.tranche} canArchive={line.kind === "plan" && line.canArchive} embedded onClose={() => desk.edit(null)} />
       ) : null}
-      {line.kind === "plan" && desk.archivingId === line.id ? <ArchiveConfirm tranche={line.tranche} onClose={() => desk.archive(null)} /> : null}
+      {line.kind === "plan" && desk.archivingId === line.id ? (
+        caseLineRemoval(line) === "archive"
+          ? <ArchiveConfirm tranche={line.tranche} onClose={() => desk.archive(null)} />
+          : <RemainderConfirm tranche={line.tranche} onClose={() => desk.archive(null)} />
+      ) : null}
     </li>
   );
 }
@@ -158,7 +163,7 @@ function RowMenu({ line }: Readonly<{ line: CaseMoneyLine }>) {
       <DropdownMenuContent align="end" className="w-60" onCloseAutoFocus={handOverFocus}>
         {canPay ? <DropdownMenuItem onSelect={() => { focusAfter.current = "form"; desk.openForm({ mode: "paid", obligationId: line.tranche.id }); }}>{words.markPaidMenu}</DropdownMenuItem> : null}
         <DropdownMenuItem onSelect={() => { focusAfter.current = "editor"; desk.edit(line.tranche.id); }}>{plan ? words.edit : words.editPaid}</DropdownMenuItem>
-        {plan && line.canArchive ? <DropdownMenuItem onSelect={() => desk.archive(line.tranche.id)}>{words.remove}</DropdownMenuItem> : null}
+        {caseLineRemoval(line) ? <DropdownMenuItem onSelect={() => desk.archive(line.tranche.id)}>{words.remove}</DropdownMenuItem> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -192,6 +197,35 @@ function ArchiveConfirm({ tranche, onClose }: Readonly<{ tranche: CaseAgreementT
       <button className={QUEUE_CONFIRM} disabled={pending}>{pending ? words.saving : words.remove}</button>
       <button type="button" className={QUEUE_SECONDARY} onClick={onClose}>{words.cancel}</button>
       {state.status !== "idle" && state.status !== "saved" ? <p role="alert" className="t-body-compact text-danger">Не удалось убрать платёж. Обновите страницу и повторите.</p> : null}
+    </form>
+  );
+}
+
+/** Остаток частично оплаченного платежа: сумма строки становится равной оплаченному; оплата и чек на месте. */
+function RemainderConfirm({ tranche, onClose }: Readonly<{ tranche: CaseAgreementTranche; onClose: () => void }>) {
+  const desk = usePaymentDesk();
+  const router = useRouter();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const paid = BigInt(tranche.amountMinor) - BigInt(tranche.outstandingMinor);
+  const [state, action, pending] = useActionState(async (previous: CaseRemainderState, form: FormData): Promise<CaseRemainderState> => {
+    try {
+      const result = await closeCaseTrancheRemainderAction(previous, form);
+      if (result.status === "saved") router.refresh();
+      return result;
+    } catch {
+      return { ...previous, status: "unavailable" };
+    }
+  }, { status: "idle", requestId } as CaseRemainderState);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2 py-2">
+      <input type="hidden" name="request_id" value={requestId} />
+      <input type="hidden" name="student_case_id" value={desk.agreement.studentCaseId} />
+      <input type="hidden" name="payment_obligation_id" value={tranche.id} />
+      <input type="hidden" name="outstanding_minor" value={tranche.outstandingMinor} />
+      <p className="t-body-compact text-fg">{words.removeRemainderConfirm(moneyAmount(tranche.outstandingMinor, tranche.currency), moneyAmount(paid.toString(), tranche.currency))}</p>
+      <button className={QUEUE_CONFIRM} disabled={pending}>{pending ? words.saving : words.remove}</button>
+      <button type="button" className={QUEUE_SECONDARY} onClick={onClose}>{words.cancel}</button>
+      {state.status !== "idle" && state.status !== "saved" ? <p role="alert" className="t-body-compact text-danger">{words.remainderRefusals[state.status]}</p> : null}
     </form>
   );
 }

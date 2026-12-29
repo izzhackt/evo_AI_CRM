@@ -51,7 +51,7 @@ agreementModule.CaseAgreementBlock = (props) => h(agreementModule.CaseAgreementV
   saleConditionsHref: props.saleConditionsHref, financeStop: props.financeStop, stopsPanel: props.stopsPanel });
 const nextAgreement = optional("components/staff/profile/next/tabs/MoneyAgreementNext.tsx");
 if (nextAgreement) {
-  nextAgreement.CaseAgreementNext = (props) => h(nextAgreement.AgreementNextView, { agreement: current.agreement, canWrite: true, today: TODAY,
+  nextAgreement.CaseAgreementNext = (props) => h(nextAgreement.AgreementNextView, { agreement: current.agreement, canWrite: true, costEditable: true, today: TODAY,
     saleConditionsHref: props.saleConditionsHref, financeStop: props.financeStop, stopsPanel: props.stopsPanel });
 }
 const note = (text) => () => h("p", { className: "py-2 t-body-compact text-fg-2" }, text);

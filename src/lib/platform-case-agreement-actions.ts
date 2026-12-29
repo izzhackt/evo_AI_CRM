@@ -4,9 +4,21 @@ import { requirePlatformStaffActor } from "./platform-guards";
 import { isStaffPreview } from "./platform-access.ts";
 import { decimalToMinor, financeLocalDate } from "./platform-finance-entry-contract";
 import type { CaseAgreementState } from "./platform-case-agreement-contract";
+import {
+  CASE_COST_CURRENCIES,
+  type CaseCostReadResult,
+  type CaseCostSaveStatus,
+  type CaseRemainderState,
+} from "./platform-case-cost-contract";
 import { parseSalesDate, parseSalesUuid } from "./platform-sales-register-contract";
 import { exactActionStringFields } from "./server/action-form-fields";
-import { recordCasePayment, saveCaseTranche } from "./v3/case-agreement-source";
+import {
+  closeCaseTrancheRemainder,
+  readCaseServiceCost,
+  recordCasePayment,
+  saveCaseServiceCost,
+  saveCaseTranche,
+} from "./v3/case-agreement-source";
 
 // Same useActionState + requestId + frozen-retry pattern
 // FinanceEntryForms.tsx/platform-finance-entry-actions.ts already use (pinned
@@ -138,5 +150,72 @@ export async function recordCasePaymentAction(
     return state;
   } catch {
     return fail("unavailable");
+  }
+}
+
+/** Что показать в окне «Данные студента». Отказ базы — поля стоимости нет. */
+export async function readCaseServiceCostAction(studentCaseId: string): Promise<CaseCostReadResult> {
+  const actor = await requirePlatformStaffActor();
+  if (isStaffPreview(actor)) return { status: "forbidden" };
+  try {
+    return await readCaseServiceCost(actor, studentCaseId);
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function saveCaseServiceCostAction(form: FormData): Promise<Readonly<{ status: CaseCostSaveStatus }>> {
+  const actor = await requirePlatformStaffActor();
+  const fields = exactActionStringFields(form, ["request_id", "student_case_id", "expected_revision", "cost_minor", "currency"]);
+  const requestId = fields && parseSalesUuid(fields.get("request_id"));
+  const studentCaseId = fields && parseSalesUuid(fields.get("student_case_id"));
+  if (!fields || !requestId || !studentCaseId) return { status: "invalid" };
+  if (isStaffPreview(actor)) return { status: "forbidden" };
+  const revision = fields.get("expected_revision")!;
+  const cost = fields.get("cost_minor")!;
+  const currency = fields.get("currency")!;
+  if (!/^\d{1,18}$/.test(revision) || !/^\d{1,13}$/.test(cost) || !(CASE_COST_CURRENCIES as readonly string[]).includes(currency)) {
+    return { status: "invalid" };
+  }
+  try {
+    const status = await saveCaseServiceCost(actor, requestId, {
+      p_student_case_id: studentCaseId, p_expected_revision: revision, p_cost_minor: cost, p_currency: currency,
+    });
+    if (status === "saved") {
+      revalidatePath("/profile");
+      revalidatePath("/main");
+    }
+    return { status };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** «Удалить» остаток частично оплаченного платежа: оплата и чек остаются. */
+export async function closeCaseTrancheRemainderAction(
+  previous: CaseRemainderState,
+  form: FormData,
+): Promise<CaseRemainderState> {
+  const actor = await requirePlatformStaffActor();
+  const fields = exactActionStringFields(form, ["request_id", "student_case_id", "payment_obligation_id", "outstanding_minor"]);
+  const requestId = fields && parseSalesUuid(fields.get("request_id"));
+  const studentCaseId = fields && parseSalesUuid(fields.get("student_case_id"));
+  const obligationId = fields && parseSalesUuid(fields.get("payment_obligation_id"));
+  const outstanding = fields?.get("outstanding_minor") ?? "";
+  if (!requestId || !studentCaseId || !obligationId || !/^[1-9]\d{0,13}$/.test(outstanding)) {
+    return { status: "unavailable", requestId: requestId ?? previous.requestId };
+  }
+  if (isStaffPreview(actor)) return { status: "forbidden", requestId };
+  try {
+    const status = await closeCaseTrancheRemainder(actor, requestId, {
+      p_student_case_id: studentCaseId, p_payment_obligation_id: obligationId, p_expected_outstanding_minor: outstanding,
+    });
+    if (status === "saved") {
+      revalidatePath("/profile");
+      revalidatePath("/main");
+    }
+    return { status, requestId };
+  } catch {
+    return { status: "unavailable", requestId };
   }
 }

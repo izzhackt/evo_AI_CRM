@@ -9577,6 +9577,30 @@ SQL
       exit 1
     fi
   fi
+  # 504: the contract cost in «Деньги», the contract row that follows it and the removed remainder. A second apply is refused.
+  if [[ "$(basename "$migration")" == *_platform_case_cost_in_money.sql ]]; then
+    case_cost_again_log="$(mktemp -t evo-case-cost-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_cost_again_log" 2>&1; then
+      echo "the case cost in money migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a504_already_applied" "$case_cost_again_log"; then
+      echo "a second apply of the case cost in money migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_cost_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_cost_again_log"
+    case_cost_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_cost_in_money.sql </dev/null)"
+    printf '%s\n' "$case_cost_log"
+    if ! grep -q 'A504_CASE_COST_IN_MONEY_SUITE_PASSED' <<<"$case_cost_log"; then
+      echo "platform_case_cost_in_money.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

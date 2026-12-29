@@ -1007,6 +1007,9 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "docs.student.create": "Дело заведено в EVO Docs",
   "case.payment.receipt.upload": "Чек об оплате загружен",
   "case.tranche.save": "Транш сохранён",
+  "case.cost.set": "Стоимость договора изменена",
+  "case.tranche.close": "Остаток платежа убран",
+  "case.tranche.rebalance": "Строка договора пересчитана",
   "lead.lifecycle.change": "Состояние лида изменено",
   "lead.sale.conditions.save": "Условия сделки по лиду сохранены",
   "lead.sales.workflow.changed": "Этап работы с лидом изменён",
@@ -1935,6 +1938,32 @@ export function leadTestOutcome(value: string, isTest: boolean | null): string |
   return labels[value] ?? null;
 }
 
+/** «Стоимость договора» в окне «Данные студента» и действие рядом с суммой в «Оплате» (владелец 29.12.2026). */
+export const caseCostWords = {
+  amount: "Стоимость договора",
+  currency: "Валюта",
+  edit: "Изменить",
+  set: "Указать стоимость",
+  notLoaded: "Стоимость сейчас не загрузилась. Закройте окно и откройте снова.",
+  contactSaved: "Имя и контакты сохранены.",
+  costSaved: "Стоимость сохранена.",
+  contactNotSaved: "Имя и контакты не сохранены.",
+  costNotSaved: "Стоимость не сохранена.",
+  invalid: {
+    amount: "Стоимость — число, например 1800 или 1800,50.",
+    empty: "Укажите стоимость: стереть её нельзя.",
+    below_paid: "Стоимость меньше уже оплаченного.",
+  },
+  refusals: {
+    forbidden: "Нет доступа для этого действия.",
+    invalid: "Проверьте сумму и валюту.",
+    stale: "Стоимость уже изменил кто-то другой. Проверьте новую и сохраните ещё раз.",
+    below_paid: "Стоимость меньше уже оплаченного.",
+    currency_locked: "Валюту нельзя изменить после оплаты.",
+    unavailable: "Результат неизвестен. Повторите сохранение.",
+  },
+} as const;
+
 /**
  * Вкладка «Договор и оплата» (Э8.3, PLAN_CHANGES 28.09): сводка строками,
  * редкое — через «⋯» заголовка. Подписи пунктов «⋯» — они же заголовки
@@ -1995,6 +2024,14 @@ export const caseMoneyWords = {
     editPaid: "Изменить название и срок",
     remove: "Удалить",
     removeConfirm: "Убрать этот платёж из графика?",
+    removeRemainderConfirm: (left: string, paid: string) => `Убрать остаток ${left}? Оплаченные ${paid} останутся.`,
+    remainderRefusals: {
+      forbidden: "Нет доступа для этого действия.",
+      stale: "Платёж уже изменили. Обновите страницу и проверьте сумму.",
+      nothing: "Остатка уже нет. Обновите страницу.",
+      no_paid: "Всё оплаченное по этому платежу возвращено: убрать остаток нельзя.",
+      unavailable: "Не удалось убрать остаток. Обновите страницу и повторите.",
+    },
     rowActions: "Действия со строкой",
     terms: "Условия продажи",
     editCost: "Изменить стоимость",

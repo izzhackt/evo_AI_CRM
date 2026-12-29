@@ -5,7 +5,8 @@ import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { CaseAgreementUploadContract } from "../../CaseAgreementForms";
 import { CaseMoneyOpen } from "../../CaseMoney";
-import { CASE_MONEY_PANEL, caseMoneySummary, casePaidPercent, caseScheduleAgainstCost, caseScheduleRemaining, moneyMomentDay, moneyShort } from "../../case-money-view";
+import { CASE_MONEY_PANEL, CASE_MONEY_ROW_ACTION, caseMoneySummary, casePaidPercent, caseScheduleAgainstCost, caseScheduleRemaining, moneyMomentDay, moneyShort } from "../../case-money-view";
+import { PersonDetailsEdit } from "../../PersonDetailsEdit";
 import { MoreSheet } from "../MoreSheet";
 
 const MUTED = "text-fg-3";
@@ -29,9 +30,11 @@ export function MoneyStop({ reason, stopsPanel }: Readonly<{ reason: string; sto
  * Одна строка: стоимость, оплачено, остаток и тонкая полоса. Договор — следующей строкой.
  * Суммы разных валют не пересчитываются; без стоимости полосы нет.
  */
-export function MoneySummary({ agreement, canWrite, today, financeStop, stopsPanel }: Readonly<{
+export function MoneySummary({ agreement, canWrite, costEditable = false, today, financeStop, stopsPanel }: Readonly<{
   agreement: CaseAgreement;
   canWrite: boolean;
+  /** Стоимость можно изменить: есть право записи и место, где её хранить. */
+  costEditable?: boolean;
   today: string;
   financeStop: string | null;
   stopsPanel: boolean;
@@ -58,6 +61,10 @@ export function MoneySummary({ agreement, canWrite, today, financeStop, stopsPan
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {summary.cost ? <span className="t-record-title tabular-nums text-fg">{moneyShort(summary.cost)}</span> : null}
           <span className={`t-meta ${MUTED}`}>{costLabel}</span>
+          {costEditable ? (
+            <PersonDetailsEdit subject="case" id={agreement.studentCaseId} className={CASE_MONEY_ROW_ACTION}
+              cost={agreement.costMinor === null ? "set" : "edit"} />
+          ) : null}
           <Sep />
           <span className="t-body-compact text-fg">{words.paid}{" "}<b className="font-semibold tabular-nums">{paid.length > 0 ? paid.join(" · ") : "—"}</b></span>
           {summary.refunds ? <span className="t-meta text-fg-3">с учётом возвратов</span> : null}

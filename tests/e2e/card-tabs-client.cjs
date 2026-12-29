@@ -38,10 +38,12 @@ function make(key) {
 }
 `;
 const RECORDED = {
-  "platform-case-agreement-actions": ["saveCaseTrancheAction", "recordCasePaymentAction"],
+  "platform-case-agreement-actions": ["saveCaseTrancheAction", "recordCasePaymentAction", "closeCaseTrancheRemainderAction",
+    "readCaseServiceCostAction", "saveCaseServiceCostAction"],
+  "platform-person-contact-actions": ["readPersonContactAction", "updatePersonContactAction"],
   "platform-student-receipts-actions": ["acceptStudentReceiptAction", "rejectStudentReceiptAction"],
   "platform-pending-receipt-actions": ["allocatePendingReceiptAction"],
-  "case-agreement-source": ["readCaseAgreement"],
+  "case-agreement-source": ["readCaseAgreement", "readCaseServiceCost"],
   "pending-receipts-source": ["readPendingReceipts"],
   "student-receipts-source": ["readStudentReceiptQueue"],
   "platform-access": ["isStaffPreview"],

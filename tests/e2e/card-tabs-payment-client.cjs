@@ -47,7 +47,9 @@ function scenarios(fx) {
   const pending = [{ id: fx.uuid("82828282", 1), originalFilename: "scan-chek-iz-dokumentov.pdf", queuedAt: "2026-09-22T09:00:00.000Z" }];
   const LONG = "IMG_20260912_143312_123456789_original_scan_color_final.jpeg";
   const longNames = { ...same, payments: same.payments.map((payment, index) => ({ ...payment, receipts: [{ id: fx.uuid("73737373", 50 + index), originalFilename: LONG, uploadedAt: "2026-09-12T06:00:00.000Z" }] })) };
-  return { same: view(), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+  const part = { ...same, tranches: [{ ...unpaid(1, "Первый платёж", "90000", "2026-09-20"), totalPaidMinor: "40000", outstandingMinor: "50000" }],
+    payments: [{ ...many[0], obligationId: fx.uuid("71717171", 1), amountMinor: "40000" }], paidMinor: "40000", remainingMinor: "110000", trancheSumMinor: "90000" };
+  return { part: view({ agreement: part, costEditable: true }), same: view(), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
     receipts: view({ studentReceipts: [receipt], pendingReceipts: pending }), longnames: view({ agreement: longNames, studentReceipts: [receipt], pendingReceipts: pending }) };
 }
 
@@ -133,6 +135,51 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       await page.getByRole("button", { name: "Отметить оплату" }).click();
       const fromRow = await remaining();
       report(`${label}: «Осталось: X» is shown for the chosen payment (default, fully paid, and from a row)`, byDefault === "900 USD" && paidUp === "0 USD" && fromRow === "900 USD", { byDefault, paidUp, fromRow });
+      await context.close();
+    }
+
+    // Частично оплаченный платёж: «Удалить» называет остаток и оплаченное и отправляет остаток, который человек видел.
+    {
+      const { context, page, errors } = await open("part", key);
+      await showMenu(page, "first");
+      await page.getByRole("menuitem", { name: "Удалить" }).click();
+      await settled(page);
+      const asked = (await page.getByText(/Убрать остаток/u).innerText()).replace(/\s+/gu, " ");
+      await page.screenshot({ path: join(outDir, `money-remainder-${key}.png`), fullPage: true });
+      await page.getByRole("button", { name: "Удалить", exact: true }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: the remainder is confirmed with amounts and sent as seen`, asked === "Убрать остаток 500 USD? Оплаченные 400 USD останутся."
+        && call.action === "closeCaseTrancheRemainderAction" && field(call, "outstanding_minor") === "50000" && errors.length === 0, { asked, call, errors });
+      await context.close();
+    }
+    // «Изменить» у стоимости открывает «Данные студента» с фокусом на сумме; отправляется только стоимость.
+    {
+      const { context, page, errors } = await open("part", key);
+      await page.evaluate((caseId) => {
+        window.__actionResult = (name) => {
+          if (name === "readPersonContactAction") return { status: "ready", contact: { name: "Студент Тестовый", phone: "+996555000111", email: null, direction: null, hasContact: true, otherPhone: false, otherEmail: false } };
+          if (name === "readCaseServiceCostAction") return { status: "ready", cost: { studentCaseId: caseId, available: true, costMinor: "150000", currency: "USD", revision: "1", paid: { USD: "40000" } } };
+          return { status: "currency_locked" };
+        };
+      }, fx.CASE_ID);
+      await page.getByTestId("v3-case-cost-edit").click();
+      const dialog = page.getByTestId("v3-person-edit-dialog");
+      await dialog.getByTestId("v3-case-cost-fields").waitFor();
+      const start = await focused(page);
+      const currencies = await dialog.locator("select[name=cost_currency] option").allTextContents();
+      await page.screenshot({ path: join(outDir, `money-cost-dialog-${key}.png`) });
+      await dialog.locator("input[name=cost]").fill("399");
+      await dialog.getByRole("button", { name: "Сохранить" }).click();
+      const below = await dialog.getByRole("alert").innerText();
+      await dialog.locator("input[name=cost]").fill("1800");
+      await dialog.getByRole("button", { name: "Сохранить" }).click();
+      await page.waitForFunction(() => window.__calls.some((entry) => entry.action === "saveCaseServiceCostAction"));
+      await dialog.getByText("Валюту нельзя изменить после оплаты.").waitFor();
+      const sent = (await calls(page)).filter((entry) => !entry.action.startsWith("read"));
+      report(`${label}: the cost dialog focuses the amount, locks the paid currency and sends only the cost`, start.name === "cost" && start.value === "1500"
+        && currencies.join() === "USD" && below === "Стоимость меньше уже оплаченного." && sent.length === 1 && field(sent[0], "cost_minor") === "180000"
+        && field(sent[0], "expected_revision") === "1" && errors.length === 0, { start, currencies, below, sent, errors });
       await context.close();
     }
 

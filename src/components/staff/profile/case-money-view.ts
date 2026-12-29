@@ -313,6 +313,12 @@ export function casePaymentLines(agreement: CaseAgreement, today: string): Reado
   return { lines, archived: other };
 }
 
+/** «Удалить» строки графика: неоплаченная уходит в архив, у частично оплаченной убирается только остаток. */
+export function caseLineRemoval(line: CaseMoneyLine): "archive" | "remainder" | null {
+  if (line.kind !== "plan") return null;
+  return line.canArchive ? "archive" : line.remainderOf ? "remainder" : null;
+}
+
 export type CaseContractTemplateNote = Readonly<{
   text: string;
   link: Readonly<{ href: string; label: string }> | null;

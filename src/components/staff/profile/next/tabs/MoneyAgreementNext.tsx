@@ -4,7 +4,7 @@ import type { CaseAgreement } from "@/lib/platform-case-agreement-contract";
 import type { PendingReceipt } from "@/lib/platform-pending-receipts-contract";
 import type { StudentReceipt } from "@/lib/platform-student-receipts-contract";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
-import { readCaseAgreement } from "@/lib/v3/case-agreement-source";
+import { readCaseAgreement, readCaseServiceCost } from "@/lib/v3/case-agreement-source";
 import { readPendingReceipts } from "@/lib/v3/pending-receipts-source";
 import { readStudentReceiptQueue } from "@/lib/v3/student-receipts-source";
 import { caseMoneyWords } from "@/lib/v3/wording";
@@ -22,14 +22,14 @@ type Shared = Readonly<{ saleConditionsHref: string | null; financeStop: string 
  * Одна карточка «Оплата» из чтения 189. Чеки студента без оплаты и чеки из разбора документов
  * остаются в ней: куратор видит их и привязывает к платежу.
  */
-export function AgreementNextView({ agreement, canWrite, today, pendingReceipts, pendingUnavailable = false, studentReceipts = [], financeStop, stopsPanel }: Shared & Readonly<{
-  agreement: CaseAgreement; canWrite: boolean; today: string; pendingReceipts?: readonly PendingReceipt[]; pendingUnavailable?: boolean;
+export function AgreementNextView({ agreement, canWrite, costEditable, today, pendingReceipts, pendingUnavailable = false, studentReceipts = [], financeStop, stopsPanel }: Shared & Readonly<{
+  agreement: CaseAgreement; canWrite: boolean; costEditable?: boolean; today: string; pendingReceipts?: readonly PendingReceipt[]; pendingUnavailable?: boolean;
   studentReceipts?: readonly StudentReceipt[];
 }>) {
   return (
     <PaymentDesk agreement={agreement} canWrite={canWrite} today={today}>
       <MoneyCard actions={<PaymentAddButton />}>
-        <MoneySummary agreement={agreement} canWrite={canWrite} today={today} financeStop={financeStop} stopsPanel={stopsPanel} />
+        <MoneySummary agreement={agreement} canWrite={canWrite} costEditable={costEditable} today={today} financeStop={financeStop} stopsPanel={stopsPanel} />
         {studentReceipts.length > 0 ? (
           <section id="case-receipts" data-testid="v3-case-student-receipts" className="grid gap-2 border-t border-border pt-3">
             <h3 className="t-item text-fg">{caseMoneyWords.pay.studentReceipts} <span className="font-normal tabular-nums text-fg-3">{studentReceipts.length}</span></h3>
@@ -68,12 +68,15 @@ export async function CaseAgreementNext({ actor, studentCaseId, ...shared }: Sha
     const unavailable = result.status === "unavailable";
     return <MoneyNotice role={unavailable ? "alert" : undefined} text={unavailable ? caseMoneyWords.financeUnavailable : caseMoneyWords.financeHidden} {...shared} />;
   }
-  const [pending, studentQueue] = await Promise.all([
+  const canWrite = result.agreement.canWrite && !isStaffPreview(actor);
+  const [pending, studentQueue, cost] = await Promise.all([
     readPendingReceipts(actor.organizationId, studentCaseId),
     readStudentReceiptQueue(actor, { studentCaseId }),
+    canWrite ? readCaseServiceCost(actor, studentCaseId) : null,
   ]);
   return (
-    <AgreementNextView agreement={result.agreement} canWrite={result.agreement.canWrite && !isStaffPreview(actor)}
+    <AgreementNextView agreement={result.agreement} canWrite={canWrite}
+      costEditable={cost?.status === "ready" && cost.cost.available}
       today={dayInOrganizationTimezone(new Date())} pendingReceipts={pending.status === "ok" ? pending.receipts : []}
       pendingUnavailable={pending.status !== "ok"} studentReceipts={studentQueue.status === "ok" ? studentQueue.queue.receipts : []} {...shared} />
   );

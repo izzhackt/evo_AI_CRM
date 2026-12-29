@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
+import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { CLOSED_STAGE_TITLE } from "@/components/staff/pipeline-next/pipeline-stage-view";
@@ -54,16 +55,19 @@ export function ClosedLeadsColumn({ today }: Readonly<{ today: string }>) {
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.map((lead) => (
             <li key={lead.leadId}>
-              <article className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5`} data-testid="v3-pipeline-closed-card">
-                <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-                  <Link href={withPipelineReturn(`/profile?id=${lead.leadId}`, pipelineReturnHref(search))} prefetch={false}
-                    className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
-                    {lead.name ?? "Лид без имени"}
-                  </Link>
-                  {lead.closedAt ? <time dateTime={lead.closedAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.closedAt, today)}</time> : null}
-                </p>
-                {lead.ownerName ? <p className="min-w-0 truncate t-label text-fg-2"><span className="sr-only">Ответственный: </span>{shortPersonName(lead.ownerName)}</p> : null}
-                <p className="min-w-0 truncate t-meta text-fg-2">{(lead.reason === "other" ? lead.note : null) ?? leadCloseReason(lead.reason)}</p>
+              <article className={`${BOARD_CARD_CLASS} flex min-h-11 items-start gap-2`} data-testid="v3-pipeline-closed-card">
+                <LeadPhoto url={lead.photoUrl} className="mt-0.5" />
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                    <Link href={withPipelineReturn(`/profile?id=${lead.leadId}`, pipelineReturnHref(search))} prefetch={false}
+                      className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
+                      {lead.name ?? "Лид без имени"}
+                    </Link>
+                    {lead.closedAt ? <time dateTime={lead.closedAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.closedAt, today)}</time> : null}
+                  </p>
+                  {lead.ownerName ? <p className="min-w-0 truncate t-label text-fg-2"><span className="sr-only">Ответственный: </span>{shortPersonName(lead.ownerName)}</p> : null}
+                  <p className="min-w-0 truncate t-meta text-fg-2">{(lead.reason === "other" ? lead.note : null) ?? leadCloseReason(lead.reason)}</p>
+                </div>
               </article>
             </li>
           ))}

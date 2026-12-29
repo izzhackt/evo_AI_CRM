@@ -7,6 +7,7 @@ import { DueWord } from "@/components/staff/blocks/DueWord";
 import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import { BroadcastCardMark, BroadcastPick } from "@/components/staff/pipeline-next/broadcast/BroadcastCardParts";
 import { leadDueWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
+import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
@@ -61,6 +62,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
             <li key={lead.id} data-testid="v3-pipeline-row" data-lead-id={lead.id} aria-current={lead.id === selectedId ? "true" : undefined}
               className={`relative grid min-h-12 gap-0.5 px-3 py-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2 has-[[data-slot=checkbox][data-state=checked]]:bg-surface-2 ${grid}`}>
               <BroadcastPick lead={lead} className="flex min-w-0 items-center gap-2">
+                <LeadPhoto url={lead.photoUrl} />
                 <Link href={hrefFor(lead)} prefetch={false} onClick={openLead(lead)} data-lead-link={lead.id}
                   className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
                   <UnbrokenPhone text={leadLabel(lead)} />

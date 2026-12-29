@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
 import { DragCard } from "@/components/staff/pipeline-next/drag/DragCard";
 import { useLeadDrag } from "@/components/staff/pipeline-next/drag/lead-drag-context";
+import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { COLUMN_STEP, leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
@@ -67,23 +68,26 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
             return (
               <li key={lead.leadId}>
                 <DragCard id={lead.leadId} source={{ kind: "unsorted", lead }} name={lead.name} enabled={Boolean(drag?.enabled) && !pending}>
-                  <article className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5`} data-testid="v3-pipeline-unsorted-card" data-lead-id={lead.leadId}>
-                    <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-                      {lead.channel === "instagram" ? <span className="self-center"><LeadSourceIcon source="instagram" /></span> : null}
-                      <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} draggable={false} title={lead.name}
-                        className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
-                        {lead.name}
-                      </Link>
-                      <time dateTime={lead.lastAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.lastAt, today)}</time>
-                    </p>
-                    <p className="min-w-0 truncate t-meta text-fg-2">{lead.lastText ?? "Вложение"}</p>
-                    <form action={action} onSubmit={() => setSent({ leadId: lead.leadId, name: lead.name })} className="mt-1.5 flex justify-end">
-                      <input type="hidden" name="lead_id" value={lead.leadId} />
-                      <input type="hidden" name="request_id" value={requestIds[lead.leadId] ?? ""} />
-                      <button type="submit" disabled={pending} aria-label={`${busy ? "Берём…" : "Взять себе"}: ${lead.name}`} className={TAKE}>
-                        {busy ? "Берём…" : "Взять себе"}
-                      </button>
-                    </form>
+                  <article className={`${BOARD_CARD_CLASS} flex min-h-11 items-start gap-2`} data-testid="v3-pipeline-unsorted-card" data-lead-id={lead.leadId}>
+                    <LeadPhoto url={lead.photoUrl} className="mt-0.5" />
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                      <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                        {lead.channel === "instagram" ? <span className="self-center"><LeadSourceIcon source="instagram" /></span> : null}
+                        <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} draggable={false} title={lead.name}
+                          className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
+                          {lead.name}
+                        </Link>
+                        <time dateTime={lead.lastAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.lastAt, today)}</time>
+                      </p>
+                      <p className="min-w-0 truncate t-meta text-fg-2">{lead.lastText ?? "Вложение"}</p>
+                      <form action={action} onSubmit={() => setSent({ leadId: lead.leadId, name: lead.name })} className="mt-1.5 flex justify-end">
+                        <input type="hidden" name="lead_id" value={lead.leadId} />
+                        <input type="hidden" name="request_id" value={requestIds[lead.leadId] ?? ""} />
+                        <button type="submit" disabled={pending} aria-label={`${busy ? "Берём…" : "Взять себе"}: ${lead.name}`} className={TAKE}>
+                          {busy ? "Берём…" : "Взять себе"}
+                        </button>
+                      </form>
+                    </div>
                   </article>
                 </DragCard>
               </li>

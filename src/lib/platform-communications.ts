@@ -1728,6 +1728,11 @@ export async function getPlatformConversationLastMessages(
 
 const AVATAR_VERSION = /^[0-9a-f]{16}$/u;
 
+/** Адрес фото собеседника на своём сервере (482): маршрут отдаёт его только тому, кто читает сам чат. */
+export function conversationAvatarUrl(conversationId: string, version: string): string {
+  return `/api/v3/inbox/conversations/${conversationId}/avatar?v=${version}`;
+}
+
 /**
  * У каких из этих чатов (до 101) есть сохранённое фото профиля и какая у него версия (482). Чужой чат и чат без копии
  * строки не получают. Чтение украшает список: вызывающий ловит сбой и рисует чат без фото.
@@ -1758,6 +1763,49 @@ export async function getPlatformConversationAvatars(
       if (typeof raw.version === "string" && AVATAR_VERSION.test(raw.version)) versions.set(rowId, raw.version);
     }
     return versions;
+  } catch (error) {
+    return failClosed(error);
+  }
+}
+
+/** Сколько лидов спрашивает база за один раз (507). */
+const LEAD_AVATAR_BATCH = 500;
+
+/**
+ * У каких из этих лидов есть чат с сохранённым фото, который сотрудник читает целиком: лид → чат и версия копии (507).
+ * Лид без такого чата строки не получает. Чтение украшает доску: вызывающий ловит сбой и рисует карточки без фото.
+ */
+export async function getPlatformLeadAvatars(
+  actor: PlatformActor,
+  leadIds: readonly string[],
+  dependencies: PlatformCommunicationsDependencies = {},
+): Promise<ReadonlyMap<string, Readonly<{ conversationId: string; version: string }>>> {
+  try {
+    const organizationId = requireMessagingOrganization(actor);
+    const requested = [...new Set(leadIds.map((id) => parsePlatformRouteUuid(id)))];
+    if (requested.some((id) => id === null)) return invalidShape();
+    const avatars = new Map<string, Readonly<{ conversationId: string; version: string }>>();
+    if (requested.length === 0) return avatars;
+    const client = await getPlatformClient(dependencies.client);
+    const batches = Array.from({ length: Math.ceil(requested.length / LEAD_AVATAR_BATCH) },
+      (_, index) => requested.slice(index * LEAD_AVATAR_BATCH, (index + 1) * LEAD_AVATAR_BATCH));
+    const responses = await Promise.all(batches.map((batch) => client.schema("platform").rpc(
+      "staff_lead_avatars_v1", { p_organization_id: organizationId, p_lead_ids: batch },
+    )));
+    for (const [index, response] of responses.entries()) {
+      if (response.error || !Array.isArray(response.data)) return invalidShape();
+      for (const raw of response.data) {
+        // Строка не запрошенного лида — отказ целиком; негодный чат или версия гасят только свою строку.
+        const leadId = isRecord(raw) ? parsePlatformRouteUuid(raw.lead_id) : null;
+        if (leadId === null || !batches[index].includes(leadId)) return invalidShape();
+        const conversationId = parsePlatformRouteUuid((raw as Record<string, unknown>).conversation_id);
+        const version = (raw as Record<string, unknown>).version;
+        if (conversationId !== null && typeof version === "string" && AVATAR_VERSION.test(version)) {
+          avatars.set(leadId, { conversationId, version });
+        }
+      }
+    }
+    return avatars;
   } catch (error) {
     return failClosed(error);
   }

@@ -10,6 +10,7 @@ import { shortPersonName } from "@/components/staff/queue/person-name";
 import { LeadStageMenu } from "@/components/staff/pipeline-next/drag/LeadStageMenu";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
+import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { leadCreatedWord, leadLabel } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
@@ -40,49 +41,52 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
       data-testid="v3-pipeline-card"
       data-lead-id={lead.id}
       aria-current={selected ? "true" : undefined}
-      className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2 ${PICKED_CARD}`}
+      className={`${BOARD_CARD_CLASS} flex min-h-11 items-start gap-2 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2 ${PICKED_CARD}`}
     >
-      {/* Имя переносится рядом с днём создания; номер телефона не режется: если ему там тесно, день встаёт под ним. */}
-      <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-        <BroadcastPick lead={lead} className="flex min-w-min max-w-max flex-1 items-center gap-2">
-          <Link
-            href={href}
-            prefetch={false}
-            draggable={false}
-            onClick={onOpen}
-            title={leadLabel(lead)}
-            data-lead-link={lead.id}
-            className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl group-has-[[data-broadcast-blocked]]:text-fg-3"
-          >
-            <UnbrokenPhone text={leadLabel(lead)} />
-            {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
-          </Link>
-        </BroadcastPick>
-        <span className="ms-auto flex shrink-0 items-center gap-1.5">
-          <LeadSourceIcon source={lead.source} />
-          <time dateTime={lead.createdAt} className="whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
-        </span>
-      </p>
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <p className="min-w-0 truncate t-label text-fg-2">
-          <span className="sr-only">Ответственный: </span>
-          {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
+      <LeadPhoto url={lead.photoUrl} className="mt-0.5" />
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        {/* Имя переносится рядом с днём создания; номер телефона не режется: если ему там тесно, день встаёт под ним. */}
+        <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+          <BroadcastPick lead={lead} className="flex min-w-min max-w-max flex-1 items-center gap-2">
+            <Link
+              href={href}
+              prefetch={false}
+              draggable={false}
+              onClick={onOpen}
+              title={leadLabel(lead)}
+              data-lead-link={lead.id}
+              className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl group-has-[[data-broadcast-blocked]]:text-fg-3"
+            >
+              <UnbrokenPhone text={leadLabel(lead)} />
+              {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
+            </Link>
+          </BroadcastPick>
+          <span className="ms-auto flex shrink-0 items-center gap-1.5">
+            <LeadSourceIcon source={lead.source} />
+            <time dateTime={lead.createdAt} className="whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.createdAt, today)}</time>
+          </span>
         </p>
-        <LeadStageMenu lead={lead} />
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <p className="min-w-0 truncate t-label text-fg-2">
+            <span className="sr-only">Ответственный: </span>
+            {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
+          </p>
+          <LeadStageMenu lead={lead} />
+        </div>
+        {terminal ? null : (
+          <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
+            {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}
+            {dueWord ? <DueWord view={dueWord} className="shrink-0" /> : null}
+            {lead.nextAction ? null : (
+              <span className="flex shrink-0 items-center gap-1.5 text-fg-3">
+                Без действия
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
+              </span>
+            )}
+          </p>
+        )}
+        <BroadcastCardMark leadId={lead.id} />
       </div>
-      {terminal ? null : (
-        <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
-          {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}
-          {dueWord ? <DueWord view={dueWord} className="shrink-0" /> : null}
-          {lead.nextAction ? null : (
-            <span className="flex shrink-0 items-center gap-1.5 text-fg-3">
-              Без действия
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
-            </span>
-          )}
-        </p>
-      )}
-      <BroadcastCardMark leadId={lead.id} />
     </article>
   );
 }

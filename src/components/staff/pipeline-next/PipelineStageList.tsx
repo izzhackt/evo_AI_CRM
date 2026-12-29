@@ -61,15 +61,18 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
           return (
             <li key={lead.id} data-testid="v3-pipeline-row" data-lead-id={lead.id} aria-current={lead.id === selectedId ? "true" : undefined}
               className={`relative grid min-h-12 gap-0.5 px-3 py-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2 has-[[data-slot=checkbox][data-state=checked]]:bg-surface-2 ${grid}`}>
-              <BroadcastPick lead={lead} className="flex min-w-0 items-center gap-2">
+              {/* Одна ячейка сетки: фото и имя вместе, иначе фото сдвинуло бы столбцы (вне режима выбора галочки нет). */}
+              <span className="flex min-w-0 items-center gap-2">
                 <LeadPhoto url={lead.photoUrl} />
-                <Link href={hrefFor(lead)} prefetch={false} onClick={openLead(lead)} data-lead-link={lead.id}
-                  className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
-                  <UnbrokenPhone text={leadLabel(lead)} />
-                  {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
-                  <span className="ml-1.5 inline-flex align-middle"><LeadSourceIcon source={lead.source} /></span>
-                </Link>
-              </BroadcastPick>
+                <BroadcastPick lead={lead} className="flex min-w-0 items-center gap-2">
+                  <Link href={hrefFor(lead)} prefetch={false} onClick={openLead(lead)} data-lead-link={lead.id}
+                    className="t-item line-clamp-2 min-w-0 break-words text-fg after:absolute after:inset-0" title={leadLabel(lead)}>
+                    <UnbrokenPhone text={leadLabel(lead)} />
+                    {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
+                    <span className="ml-1.5 inline-flex align-middle"><LeadSourceIcon source={lead.source} /></span>
+                  </Link>
+                </BroadcastPick>
+              </span>
               <span className="flex min-w-0 items-baseline gap-2 t-body-compact">
                 {/* Без действия — пустая ячейка: одинаковое «Без действия» в каждой строке ничего не сообщает. */}
                 {lead.nextAction ? (

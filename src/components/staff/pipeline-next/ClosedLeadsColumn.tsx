@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
+import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import { leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { CLOSED_STAGE_TITLE } from "@/components/staff/pipeline-next/pipeline-stage-view";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
@@ -60,8 +61,8 @@ export function ClosedLeadsColumn({ today }: Readonly<{ today: string }>) {
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
                     <Link href={withPipelineReturn(`/profile?id=${lead.leadId}`, pipelineReturnHref(search))} prefetch={false}
-                      className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
-                      {lead.name ?? "Лид без имени"}
+                      className="t-item line-clamp-2 min-w-min max-w-max flex-auto [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
+                      <UnbrokenPhone text={lead.name ?? "Лид без имени"} />
                     </Link>
                     {lead.closedAt ? <time dateTime={lead.closedAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.closedAt, today)}</time> : null}
                   </p>

@@ -45,9 +45,10 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
     >
       <LeadPhoto url={lead.photoUrl} className="mt-0.5" />
       <div className="grid min-w-0 flex-1 gap-0.5">
-        {/* Имя переносится рядом с днём создания; номер телефона не режется: если ему там тесно, день встаёт под ним. */}
+        {/* День создания стоит рядом с именем, только если имя помещается в одну строку; иначе встаёт под ним, а имя и номер
+            телефона не режутся (29.12.2026: с фото им стало теснее). */}
         <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-          <BroadcastPick lead={lead} className="flex min-w-min max-w-max flex-1 items-center gap-2">
+          <BroadcastPick lead={lead} className="flex min-w-min max-w-max flex-auto items-center gap-2">
             <Link
               href={href}
               prefetch={false}
@@ -55,7 +56,7 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
               onClick={onOpen}
               title={leadLabel(lead)}
               data-lead-link={lead.id}
-              className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl group-has-[[data-broadcast-blocked]]:text-fg-3"
+              className="t-item line-clamp-2 min-w-min max-w-max flex-auto [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl group-has-[[data-broadcast-blocked]]:text-fg-3"
             >
               <UnbrokenPhone text={leadLabel(lead)} />
               {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}

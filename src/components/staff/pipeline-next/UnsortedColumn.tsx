@@ -8,6 +8,7 @@ import { DragCard } from "@/components/staff/pipeline-next/drag/DragCard";
 import { useLeadDrag } from "@/components/staff/pipeline-next/drag/lead-drag-context";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
+import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { COLUMN_STEP, leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-model";
 import { QUEUE_QUIET_LINK } from "@/components/staff/queue/QueueStates";
@@ -74,8 +75,8 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
                       <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
                         {lead.channel === "instagram" ? <span className="self-center"><LeadSourceIcon source="instagram" /></span> : null}
                         <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} draggable={false} title={lead.name}
-                          className="t-item line-clamp-2 min-w-min max-w-max flex-1 [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
-                          {lead.name}
+                          className="t-item line-clamp-2 min-w-min max-w-max flex-auto [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
+                          <UnbrokenPhone text={lead.name} />
                         </Link>
                         <time dateTime={lead.lastAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.lastAt, today)}</time>
                       </p>

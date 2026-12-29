@@ -160,6 +160,25 @@ test("«WhatsApp»: когда канал требует проверки, по�
   assert.match(text(off), /WhatsApp требует проверки/u, "the warning stays");
 });
 
+const VOID_TAGS = new Set(["br", "hr", "img", "input"]);
+/** Сколько прямых детей у элемента с этим data-testid в статической разметке: у строки списка это ячейки сетки. */
+function cellsOf(html, testId) {
+  let depth = 0;
+  let cells = 0;
+  for (const [, closing, name, selfClosing] of html.slice(html.lastIndexOf("<", html.indexOf(`data-testid="${testId}"`))).matchAll(/<(\/?)([a-z0-9-]+)[^>]*?(\/?)>/gu)) {
+    if (closing) { depth -= 1; if (depth === 0) break; continue; }
+    if (depth === 1) cells += 1;
+    if (!VOID_TAGS.has(name) && !selfClosing) depth += 1;
+  }
+  return cells;
+}
+
+test("список одного этапа: фото не добавляет ячейку сетки — «Лид», «Следующее действие» и «Ответственный» на своих местах", async () => {
+  const { rowBare, rowFace } = await load();
+  assert.equal(cellsOf(rowBare, "v3-pipeline-row"), 3);
+  assert.equal(cellsOf(rowFace, "v3-pipeline-row"), 3);
+});
+
 test("воронка: фото лида (29.12.2026) — только когда прочитано; без фото значок человека без букв; текст карточки прежний", async () => {
   const { cardBare, cardFace, cardNoFace, rowBare, rowFace } = await load();
   const faces = (html) => html.match(/data-testid="v3-contact-avatar"/gu)?.length ?? 0;

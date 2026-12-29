@@ -27,9 +27,6 @@ export type CaseCostReadResult =
 export type CaseCostSaveStatus =
   | "saved" | "forbidden" | "invalid" | "stale" | "below_paid" | "currency_locked" | "unavailable";
 
-export type CaseRemainderStatus = "idle" | "saved" | "forbidden" | "stale" | "nothing" | "no_paid" | "unavailable";
-export type CaseRemainderState = Readonly<{ status: CaseRemainderStatus; requestId: string }>;
-
 const isCurrency = (value: unknown): value is CaseCostCurrency =>
   typeof value === "string" && (CASE_COST_CURRENCIES as readonly string[]).includes(value);
 const isMinor = (value: unknown): value is string => typeof value === "string" && /^\d{1,13}$/.test(value);
@@ -96,13 +93,4 @@ export function caseCostErrorStatus(error: Readonly<{ code?: string; message?: s
   if (message.includes("case_service_cost_below_paid")) return "below_paid";
   if (message.includes("case_service_cost_currency_locked")) return "currency_locked";
   return error.code === "22023" || error.code === "23505" ? "invalid" : "unavailable";
-}
-
-export function caseRemainderErrorStatus(error: Readonly<{ code?: string; message?: string }>): CaseRemainderStatus {
-  if (error.code === "42501") return "forbidden";
-  const message = error.message ?? "";
-  if (error.code === "PT409" || message.includes("case_agreement_stale")) return "stale";
-  if (message.includes("case_agreement_nothing_outstanding")) return "nothing";
-  if (message.includes("case_agreement_no_net_paid")) return "no_paid";
-  return "unavailable";
 }

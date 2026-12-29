@@ -154,9 +154,12 @@ export function CaseMoneySection({
  * «⋯» листа «Договор и оплата»: меню панелей (одна за раз под сводкой). Читает состояние листа (`CaseMoneySection`): в прежнем
  * виде стоит в шапке листа, в «Новом виде» - в шапке карточки сводки. Панелей нет - кнопки нет.
  */
-export function CaseMoneyMenu() {
+export function CaseMoneyMenu({ extra = [] }: Readonly<{
+  /** Пункты самой карточки («Удалённые»): открывают своё, а не панель листа. */
+  extra?: readonly Readonly<{ label: string; onSelect: () => void; testId?: string }>[];
+}>) {
   const money = useContext(CaseMoneyContext);
-  if (money === null || (money.panels.length === 0 && money.links.length === 0)) return null;
+  if (money === null || (money.panels.length === 0 && money.links.length === 0 && extra.length === 0)) return null;
   const { menu, panels, links, show } = money;
   const closeMenu = () => document.getElementById(menu.popoverId)?.hidePopover();
   return (
@@ -192,6 +195,13 @@ export function CaseMoneyMenu() {
             onClick={() => { closeMenu(); show(panel.id, null); }}
           >
             {panel.label}
+          </button>
+        ))}
+        {extra.map((item) => (
+          // Фокус сначала на «⋯»: открытое вернёт его туда при закрытии.
+          <button key={item.label} type="button" data-testid={item.testId} className={MENU_ITEM}
+            onClick={() => { closeMenu(); document.getElementById(menu.triggerId)?.focus(); item.onSelect(); }}>
+            {item.label}
           </button>
         ))}
       </div>

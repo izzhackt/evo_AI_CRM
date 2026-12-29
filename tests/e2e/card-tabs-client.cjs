@@ -38,8 +38,10 @@ function make(key) {
 }
 `;
 const RECORDED = {
-  "platform-case-agreement-actions": ["saveCaseTrancheAction", "recordCasePaymentAction", "closeCaseTrancheRemainderAction",
+  "platform-case-agreement-actions": ["saveCaseTrancheAction", "recordCasePaymentAction",
     "readCaseServiceCostAction", "saveCaseServiceCostAction"],
+  "platform-case-removal-actions": ["deleteCasePaymentRowAction", "restoreCasePaymentRowAction"],
+  "case-removals-source": ["readCasePaymentRemovals"],
   "platform-person-contact-actions": ["readPersonContactAction", "updatePersonContactAction"],
   "platform-student-receipts-actions": ["acceptStudentReceiptAction", "rejectStudentReceiptAction"],
   "platform-pending-receipt-actions": ["allocatePendingReceiptAction"],
@@ -107,7 +109,7 @@ async function buildBundle(entry, outFile, root, join, { stubReaders = false } =
       build.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "link" }));
       build.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: root, loader: "js" }));
       build.onResolve({ filter: /(^|\/)[\w-]*actions(\.ts)?$/ }, (args) => ({ path: args.path, namespace: "actions" }));
-      if (stubReaders) build.onResolve({ filter: /(^|\/)(case-agreement-source|pending-receipts-source|student-receipts-source|platform-access)(\.ts)?$/ }, (args) => ({ path: args.path, namespace: "actions" }));
+      if (stubReaders) build.onResolve({ filter: /(^|\/)(case-agreement-source|case-removals-source|pending-receipts-source|student-receipts-source|platform-access)(\.ts)?$/ }, (args) => ({ path: args.path, namespace: "actions" }));
       build.onLoad({ filter: /.*/, namespace: "actions" }, (args) => ({ contents: stubFor(args.path), loader: "js" }));
       build.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
     },

@@ -5,6 +5,8 @@ import type { PendingReceipt } from "@/lib/platform-pending-receipts-contract";
 import type { StudentReceipt } from "@/lib/platform-student-receipts-contract";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { readCaseAgreement, readCaseServiceCost } from "@/lib/v3/case-agreement-source";
+import type { CasePaymentRemovals } from "@/lib/platform-case-removal-contract";
+import { readCasePaymentRemovals } from "@/lib/v3/case-removals-source";
 import { readPendingReceipts } from "@/lib/v3/pending-receipts-source";
 import { readStudentReceiptQueue } from "@/lib/v3/student-receipts-source";
 import { caseMoneyWords } from "@/lib/v3/wording";
@@ -12,6 +14,7 @@ import { caseMoneyWords } from "@/lib/v3/wording";
 import { PaymentAddButton, PaymentDesk, PaymentFormSlot } from "../../PaymentDesk";
 import { PaymentTable } from "../../PaymentTable";
 import { PendingReceiptsCard } from "../../PendingReceiptsCard";
+import { RemovedPaymentsMenu } from "../../RemovedPayments";
 import { StudentReceiptsReview } from "../../StudentReceiptsReview";
 import { MoneyCard } from "./MoneyCard";
 import { MoneyStop, MoneySummary } from "./MoneySummary";
@@ -22,13 +25,15 @@ type Shared = Readonly<{ saleConditionsHref: string | null; financeStop: string 
  * Одна карточка «Оплата» из чтения 189. Чеки студента без оплаты и чеки из разбора документов
  * остаются в ней: куратор видит их и привязывает к платежу.
  */
-export function AgreementNextView({ agreement, canWrite, costEditable, today, pendingReceipts, pendingUnavailable = false, studentReceipts = [], financeStop, stopsPanel }: Shared & Readonly<{
+export function AgreementNextView({ agreement, canWrite, costEditable, today, pendingReceipts, pendingUnavailable = false, studentReceipts = [], removals = null, financeStop, stopsPanel }: Shared & Readonly<{
   agreement: CaseAgreement; canWrite: boolean; costEditable?: boolean; today: string; pendingReceipts?: readonly PendingReceipt[]; pendingUnavailable?: boolean;
   studentReceipts?: readonly StudentReceipt[];
+  /** null — «Удалённые» прочитать не удалось или нельзя: карточка живёт без них. */
+  removals?: CasePaymentRemovals | null;
 }>) {
   return (
     <PaymentDesk agreement={agreement} canWrite={canWrite} today={today}>
-      <MoneyCard actions={<PaymentAddButton />}>
+      <MoneyCard actions={<PaymentAddButton />} menu={removals ? <RemovedPaymentsMenu data={removals} /> : undefined}>
         <MoneySummary agreement={agreement} canWrite={canWrite} costEditable={costEditable} today={today} financeStop={financeStop} stopsPanel={stopsPanel} />
         {studentReceipts.length > 0 ? (
           <section id="case-receipts" data-testid="v3-case-student-receipts" className="grid gap-2 border-t border-border pt-3">
@@ -69,15 +74,16 @@ export async function CaseAgreementNext({ actor, studentCaseId, ...shared }: Sha
     return <MoneyNotice role={unavailable ? "alert" : undefined} text={unavailable ? caseMoneyWords.financeUnavailable : caseMoneyWords.financeHidden} {...shared} />;
   }
   const canWrite = result.agreement.canWrite && !isStaffPreview(actor);
-  const [pending, studentQueue, cost] = await Promise.all([
+  const [pending, studentQueue, cost, removals] = await Promise.all([
     readPendingReceipts(actor.organizationId, studentCaseId),
     readStudentReceiptQueue(actor, { studentCaseId }),
     canWrite ? readCaseServiceCost(actor, studentCaseId) : null,
+    readCasePaymentRemovals(actor, studentCaseId),
   ]);
   return (
     <AgreementNextView agreement={result.agreement} canWrite={canWrite}
       costEditable={cost?.status === "ready" && cost.cost.available}
       today={dayInOrganizationTimezone(new Date())} pendingReceipts={pending.status === "ok" ? pending.receipts : []}
-      pendingUnavailable={pending.status !== "ok"} studentReceipts={studentQueue.status === "ok" ? studentQueue.queue.receipts : []} {...shared} />
+      pendingUnavailable={pending.status !== "ok"} studentReceipts={studentQueue.status === "ok" ? studentQueue.queue.receipts : []} removals={removals} {...shared} />
   );
 }

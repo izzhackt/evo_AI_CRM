@@ -1,4 +1,4 @@
-// Стоимость договора в «Оплате» и «Удалить» остатка (миграция 504): правила окна, действия и строки графика
+// Стоимость договора в «Оплате» (миграция 504): правила окна, действия и строки графика
 // исполняются на подставленных границах. Правила базы проверяет supabase/tests/platform_case_cost_in_money.sql.
 // Данные — выдуманные.
 import assert from "node:assert/strict";
@@ -7,7 +7,6 @@ import test from "node:test";
 import ts from "typescript";
 
 import * as contract from "../src/lib/platform-case-cost-contract.ts";
-import { caseLineRemoval, casePaymentLines } from "../src/components/staff/profile/case-money-view.ts";
 import { contactChange, personDetailsOutcome } from "../src/components/staff/profile/person-details-save.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -76,15 +75,6 @@ test("contacts are sent only when changed, and a refused part is never reported 
   assert.equal(personDetailsOutcome(null, "below_paid").saved, false);
 });
 
-test("«Удалить» is offered for an unpaid payment and for the remainder of a partly paid one only", () => {
-  const tranche = (id, amount, paid, outstanding) => ({ id, label: id, amountMinor: amount, currency: "EUR", dueOn: null,
-    totalPaidMinor: paid, outstandingMinor: outstanding });
-  const agreement = { tranches: [tranche("unpaid", "100", "0", "100"), tranche("part", "100", "40", "60"),
-    tranche("refunded", "100", "40", "100"), tranche("closed", "40", "40", "0")], payments: [] };
-  const removal = Object.fromEntries(casePaymentLines(agreement, "2026-12-29").lines.map((line) => [line.id, caseLineRemoval(line)]));
-  assert.deepEqual(removal, { unpaid: "archive", part: "remainder", refunded: null, closed: null });
-});
-
 function actions({ preview = false, outcome = "saved", error = null } = {}) {
   const calls = { rpc: [], revalidated: [] };
   const client = { schema: () => ({ rpc: async (name, args) => {
@@ -97,7 +87,7 @@ function actions({ preview = false, outcome = "saved", error = null } = {}) {
     "../platform-sales-register-contract": { parseSalesUuid: (value) => value },
     "../supabase/server": { createSupabaseServerClient: async () => client },
   });
-  const actionsModule = compile("src/lib/platform-case-agreement-actions.ts", {
+  const compiledActions = compile("src/lib/platform-case-agreement-actions.ts", {
     "next/cache": { revalidatePath: (path) => calls.revalidated.push(path) },
     "./platform-guards": { requirePlatformStaffActor: async () => ({ organizationId: ORG }) },
     "./platform-access.ts": { isStaffPreview: () => preview },
@@ -107,12 +97,10 @@ function actions({ preview = false, outcome = "saved", error = null } = {}) {
     "./server/action-form-fields": compile("src/lib/server/action-form-fields.ts", {}),
     "./v3/case-agreement-source": source,
   });
-  return { calls, ...actionsModule };
+  return { calls, ...compiledActions };
 }
 const form = (fields) => { const data = new FormData(); for (const [key, value] of Object.entries(fields)) data.append(key, value); return data; };
 const costForm = { request_id: REQUEST, student_case_id: CASE, expected_revision: "3", cost_minor: "200000", currency: "EUR" };
-const closeForm = { request_id: REQUEST, student_case_id: CASE, payment_obligation_id: ROW, outstanding_minor: "90000" };
-const idle = { status: "idle", requestId: REQUEST };
 
 test("the cost action sends exact arguments; preview and malformed forms never reach the database", async () => {
   const ok = actions();
@@ -127,28 +115,21 @@ test("the cost action sends exact arguments; preview and malformed forms never r
   }
   const preview = actions({ preview: true });
   assert.deepEqual(await preview.saveCaseServiceCostAction(form(costForm)), { status: "forbidden" });
-  assert.equal((await preview.closeCaseTrancheRemainderAction(idle, form(closeForm))).status, "forbidden");
   assert.deepEqual(await preview.readCaseServiceCostAction(CASE), { status: "forbidden" });
   assert.deepEqual(preview.calls.rpc, []);
 });
 
 test("database refusals keep their meaning and do not refresh the screens", async () => {
   const cases = [
-    [{ code: "42501", message: "case_agreement_forbidden" }, "forbidden", "forbidden"],
-    [{ code: "PT409", message: "case_service_cost_stale" }, "stale", "stale"],
-    [{ code: "22023", message: "case_service_cost_below_paid" }, "below_paid", "unavailable"],
-    [{ code: "22023", message: "case_service_cost_currency_locked" }, "currency_locked", "unavailable"],
-    [{ code: "22023", message: "case_agreement_nothing_outstanding" }, "invalid", "nothing"],
-    [{ code: "22023", message: "case_agreement_no_net_paid" }, "invalid", "no_paid"],
+    [{ code: "42501", message: "case_agreement_forbidden" }, "forbidden"],
+    [{ code: "PT409", message: "case_service_cost_stale" }, "stale"],
+    [{ code: "22023", message: "case_service_cost_below_paid" }, "below_paid"],
+    [{ code: "22023", message: "case_service_cost_currency_locked" }, "currency_locked"],
+    [{ code: "22023", message: "case_service_cost_invalid" }, "invalid"],
   ];
-  for (const [error, costStatus, remainderStatus] of cases) {
+  for (const [error, costStatus] of cases) {
     const run = actions({ error });
     assert.equal((await run.saveCaseServiceCostAction(form(costForm))).status, costStatus, error.message);
-    assert.equal((await run.closeCaseTrancheRemainderAction(idle, form(closeForm))).status, remainderStatus, error.message);
     assert.deepEqual(run.calls.revalidated, []);
   }
-  const closed = actions();
-  assert.equal((await closed.closeCaseTrancheRemainderAction(idle, form(closeForm))).status, "saved");
-  assert.deepEqual(closed.calls.rpc, [["close_case_tranche_remainder_v1", { p_student_case_id: CASE,
-    p_payment_obligation_id: ROW, p_expected_outstanding_minor: "90000", p_organization_id: ORG, p_request_id: REQUEST }]]);
 });

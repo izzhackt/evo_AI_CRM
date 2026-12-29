@@ -53,12 +53,17 @@ type DeskApi = Readonly<{
   today: string;
   form: PaymentFormRequest | null;
   editingId: string | null;
-  archivingId: string | null;
+  removingId: string | null;
   openForm: (form: PaymentFormRequest) => void;
   edit: (id: string | null) => void;
-  archive: (id: string | null) => void;
+  remove: (id: string | null) => void;
   close: () => void;
+  /** Что только что произошло («Удалить», «Вернуть»); `focus` — увести фокус на эти слова (строка, где он был, исчезла). */
+  notice: PaymentNotice | null;
+  announce: (text: string, focus: boolean) => void;
 }>;
+
+export type PaymentNotice = Readonly<{ text: string; focus: boolean; at: number }>;
 
 const DeskContext = createContext<DeskApi | null>(null);
 
@@ -77,13 +82,16 @@ export function PaymentDesk({ agreement, canWrite, today, children }: Readonly<{
 }>) {
   const [form, setForm] = useState<PaymentFormRequest | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [archivingId, setArchivingId] = useState<string | null>(null);
-  const close = () => { setForm(null); setEditingId(null); setArchivingId(null); };
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<PaymentNotice | null>(null);
+  const close = () => { setForm(null); setEditingId(null); setRemovingId(null); };
   const api: DeskApi = {
-    agreement, canWrite, today, form, editingId, archivingId, close,
-    openForm: (next) => { setEditingId(null); setArchivingId(null); setForm(next); },
-    edit: (id) => { setForm(null); setArchivingId(null); setEditingId(id); },
-    archive: (id) => { setForm(null); setEditingId(null); setArchivingId(id); },
+    agreement, canWrite, today, form, editingId, removingId, close,
+    openForm: (next) => { setEditingId(null); setRemovingId(null); setNotice(null); setForm(next); },
+    edit: (id) => { setForm(null); setRemovingId(null); setNotice(null); setEditingId(id); },
+    remove: (id) => { setForm(null); setEditingId(null); if (id !== null) setNotice(null); setRemovingId(id); },
+    notice,
+    announce: (text, focus) => setNotice({ text, focus, at: Date.now() }),
   };
   return <DeskContext.Provider value={api}>{children}</DeskContext.Provider>;
 }

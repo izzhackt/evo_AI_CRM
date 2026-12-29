@@ -8,12 +8,10 @@ import {
   CASE_COST_CURRENCIES,
   type CaseCostReadResult,
   type CaseCostSaveStatus,
-  type CaseRemainderState,
 } from "./platform-case-cost-contract";
 import { parseSalesDate, parseSalesUuid } from "./platform-sales-register-contract";
 import { exactActionStringFields } from "./server/action-form-fields";
 import {
-  closeCaseTrancheRemainder,
   readCaseServiceCost,
   recordCasePayment,
   saveCaseServiceCost,
@@ -188,34 +186,5 @@ export async function saveCaseServiceCostAction(form: FormData): Promise<Readonl
     return { status };
   } catch {
     return { status: "unavailable" };
-  }
-}
-
-/** «Удалить» остаток частично оплаченного платежа: оплата и чек остаются. */
-export async function closeCaseTrancheRemainderAction(
-  previous: CaseRemainderState,
-  form: FormData,
-): Promise<CaseRemainderState> {
-  const actor = await requirePlatformStaffActor();
-  const fields = exactActionStringFields(form, ["request_id", "student_case_id", "payment_obligation_id", "outstanding_minor"]);
-  const requestId = fields && parseSalesUuid(fields.get("request_id"));
-  const studentCaseId = fields && parseSalesUuid(fields.get("student_case_id"));
-  const obligationId = fields && parseSalesUuid(fields.get("payment_obligation_id"));
-  const outstanding = fields?.get("outstanding_minor") ?? "";
-  if (!requestId || !studentCaseId || !obligationId || !/^[1-9]\d{0,13}$/.test(outstanding)) {
-    return { status: "unavailable", requestId: requestId ?? previous.requestId };
-  }
-  if (isStaffPreview(actor)) return { status: "forbidden", requestId };
-  try {
-    const status = await closeCaseTrancheRemainder(actor, requestId, {
-      p_student_case_id: studentCaseId, p_payment_obligation_id: obligationId, p_expected_outstanding_minor: outstanding,
-    });
-    if (status === "saved") {
-      revalidatePath("/profile");
-      revalidatePath("/main");
-    }
-    return { status, requestId };
-  } catch {
-    return { status: "unavailable", requestId };
   }
 }

@@ -7,11 +7,9 @@ import {
 } from "../platform-case-agreement-contract";
 import {
   caseCostErrorStatus,
-  caseRemainderErrorStatus,
   parseCaseServiceCost,
   type CaseCostReadResult,
   type CaseCostSaveStatus,
-  type CaseRemainderStatus,
 } from "../platform-case-cost-contract";
 import { parseSalesUuid } from "../platform-sales-register-contract";
 import { createSupabaseServerClient } from "../supabase/server";
@@ -160,19 +158,5 @@ export async function saveCaseServiceCost(
     { ...args, p_organization_id: actor.organizationId, p_request_id: requestId },
   );
   if (error) return caseCostErrorStatus(error);
-  return data?.organization_id === actor.organizationId ? "saved" : "unavailable";
-}
-
-export async function closeCaseTrancheRemainder(
-  actor: PlatformActor,
-  requestId: string,
-  args: Record<string, unknown>,
-): Promise<CaseRemainderStatus> {
-  const client = await createSupabaseServerClient();
-  const { data, error } = await client.schema("platform").rpc(
-    "close_case_tranche_remainder_v1",
-    { ...args, p_organization_id: actor.organizationId, p_request_id: requestId },
-  );
-  if (error) return caseRemainderErrorStatus(error);
   return data?.organization_id === actor.organizationId ? "saved" : "unavailable";
 }

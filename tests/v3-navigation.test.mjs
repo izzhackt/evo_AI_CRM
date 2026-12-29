@@ -457,7 +457,7 @@ test("each sidebar destination opens under a heading with the same words", () =>
     ["home", `${V3}/main/page.tsx`, true], ["home", `${V3}/main/loading.tsx`, true],
     ["requests", `${V3}/requests/page.tsx`, true], ["requests", `${V3}/requests/loading.tsx`, true],
     ["inbox", `${V3}/inbox/page.tsx`, true], ["inbox", `${V3}/inbox/loading.tsx`, true],
-    ["quick-replies", `${V3}/quick-replies/page.tsx`, true],
+    ["quick-replies", "src/components/staff/quick-replies/QuickRepliesScreen.tsx", false],
     ["pipeline", `${V3}/pipeline/page.tsx`, true], ["pipeline", `${V3}/pipeline/loading.tsx`, true],
     ["sales-dynamics", "src/components/staff/sales-next/SalesFramesNext.tsx", false],
     ["admissions-pipeline", `${V3}/admissions-pipeline/page.tsx`, true],

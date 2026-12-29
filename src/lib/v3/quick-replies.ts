@@ -9,11 +9,31 @@ export const QUICK_REPLIES_FOLDER_CODE = "inbox.quick_replies";
 /** Предел текста одного сообщения WhatsApp (как `WHATSAPP_CHAT_TEXT_LIMIT`). */
 export const QUICK_REPLY_BODY_LIMIT = 3000;
 export const QUICK_REPLY_MENU_LIMIT = 50;
-/** Начало подписи отправленного PDF: «📎 имя.pdf» (миграция 462). Так сервер узнаёт, что за отправкой стоит файл. */
+/** Начало подписи отправленного файла (миграции 462, 506). Так сервер узнаёт, что за отправкой стоит файл. */
 export const QUICK_REPLY_FILE_PREFIX = "📎 ";
+/**
+ * Подпись файла в переписке, как её считает база (506): название пакета и имя файла. Имя, начинающееся с названия, идёт одно.
+ */
+export function quickReplyFileCaption(name: string, pack?: string): string {
+  if (!pack || name.toLowerCase().startsWith(pack.toLowerCase())) return `${QUICK_REPLY_FILE_PREFIX}${name}`;
+  return `${QUICK_REPLY_FILE_PREFIX}${Array.from(pack).slice(0, 80).join("")} · ${name}`;
+}
 
-/** `pdf` — презентация из той же папки: текста у неё нет, она прикладывается к сообщению. */
-export type QuickReply = Readonly<{ id: string; title: string; body: string; pdf?: true }>;
+/** Файл пакета, который прикладывается к сообщению. */
+export type QuickReplyAttachment = Readonly<{ id: string; name: string }>;
+/**
+ * Ответ в «/». `files` прикладываются, `links` (файлы больше 10 МБ) встают в текст строками, `summary` говорит, что в пакете
+ * («5 фото · 2 видео»).
+ */
+export type QuickReply = Readonly<{
+  id: string; title: string; body: string;
+  files?: readonly QuickReplyAttachment[]; links?: readonly string[]; summary?: string;
+}>;
+
+/** Что встаёт в поле: текст пакета и ссылки на большие файлы. */
+export function quickReplyText(reply: QuickReply): string {
+  return [reply.body, ...(reply.links ?? [])].filter((part) => part.trim() !== "").join("\n");
+}
 export type SlashTrigger = Readonly<{ start: number; end: number; query: string }>;
 
 /** Терпимое чтение: чужие поля и битые строки пропускаются, не ломая список. */
@@ -25,17 +45,6 @@ export function parseQuickReplies(raw: unknown): QuickReply[] {
     if (typeof id !== "string" || typeof title !== "string" || typeof body !== "string") return [];
     if (!title.trim() || !body.trim() || body.length > QUICK_REPLY_BODY_LIMIT) return [];
     return [{ id, title: title.trim(), body }];
-  });
-}
-
-export function parseQuickReplyFiles(raw: unknown): QuickReply[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((item): QuickReply[] => {
-    if (!item || typeof item !== "object") return [];
-    const { id, title } = item as Record<string, unknown>;
-    return typeof id === "string" && typeof title === "string" && title.trim()
-      ? [{ id, title: title.trim(), body: "", pdf: true }]
-      : [];
   });
 }
 
@@ -78,8 +87,9 @@ export function filterQuickReplies(replies: readonly QuickReply[], query: string
 
 /** «/запрос» заменяется текстом ответа; курсор встаёт после вставки. */
 export function applyQuickReply(text: string, trigger: SlashTrigger, reply: QuickReply): { value: string; caret: number } {
-  const value = text.slice(0, trigger.start) + reply.body + text.slice(trigger.end);
-  return { value, caret: trigger.start + reply.body.length };
+  const inserted = quickReplyText(reply);
+  const value = text.slice(0, trigger.start) + inserted + text.slice(trigger.end);
+  return { value, caret: trigger.start + inserted.length };
 }
 
 /** Одна строка предпросмотра: переводы строк и повторные пробелы сворачиваются. */

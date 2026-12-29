@@ -26,7 +26,7 @@ import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
-import { QUICK_REPLY_FILE_PREFIX } from "@/lib/v3/quick-replies";
+import { quickReplyFileCaption } from "@/lib/v3/quick-replies";
 import type { SalesStageChip } from "@/lib/v3/stages";
 import {
   AUTOREPLY_LABEL,
@@ -42,6 +42,7 @@ import {
   chatTextLength,
   chatTime,
   holdFileSend,
+  withAttachments,
   isRefusal,
   normalizeChatText,
   originWord,
@@ -517,9 +518,9 @@ export function InboxChat({
         const local = previous.local.filter((entry) => entry.requestId !== requestId);
         // Отказ повтору: запись с сервера остаётся в ленте со своими кнопками, в поле ничего не подставляется.
         if (item.resent) return { ...previous, inFlight: inFlightNext, local };
-        // На сервере записи нет: PDF снова прикладывается к полю (кроме убранного из быстрых ответов).
-        if (item.file && !previous.file && outcome.status !== "file_gone") {
-          return { ...previous, inFlight: inFlightNext, file: item.file, local };
+        // На сервере записи нет: файл снова прикладывается к полю (кроме убранного из быстрых ответов) — перед теми, что шли за ним.
+        if (item.file && outcome.status !== "file_gone") {
+          return { ...previous, inFlight: inFlightNext, attachments: withAttachments([item.file], previous.attachments ?? []), local };
         }
         // Пустое поле получает текст обратно; подпись файла в поле не попадает никогда.
         if (!item.file && previous.draft.trim() === "") {
@@ -621,9 +622,9 @@ export function InboxChat({
 
   function send() {
     const text = normalizeChatText(store.draft);
-    const file = store.file ?? null;
+    const attachments = store.attachments ?? [];
     const sourceMessageId = chat.latestInboundMessageId;
-    if ((!text && !file) || chatTextLength(text) > textLimit || sourceMessageId === null) return;
+    if ((!text && attachments.length === 0) || chatTextLength(text) > textLimit || sourceMessageId === null) return;
     if (unresolvedLocalCount(store.local) >= WHATSAPP_CHAT_PENDING_LIMIT) return;
     const item = (body: string, attachment: LocalChatSend["file"]): LocalChatSend => ({
       requestId: crypto.randomUUID(),
@@ -637,19 +638,23 @@ export function InboxChat({
       refusal: null,
       queuedAnswers: 0,
     });
-    // Текст и PDF — два сообщения WhatsApp: сначала написанное, файл — только когда оно подтверждённо ушло.
-    const written = text ? item(text, null) : null;
-    const attached = file ? { ...item(`${QUICK_REPLY_FILE_PREFIX}${file.title}`, file), after: written?.requestId ?? null } : null;
-    if (attached) pressed.current.add(attached.requestId);
-    const items = [...(written ? [written] : []), ...(attached ? [attached] : [])];
+    // Текст и каждый файл — отдельные сообщения WhatsApp: сначала написанное, каждый следующий файл — только когда
+    // предыдущее сообщение подтверждённо ушло.
+    const items: LocalChatSend[] = text ? [item(text, null)] : [];
+    for (const file of attachments) {
+      const attached = { ...item(quickReplyFileCaption(file.title, file.pack), file), after: items.at(-1)?.requestId ?? null };
+      pressed.current.add(attached.requestId);
+      items.push(attached);
+    }
+    const sentFiles = items.flatMap((entry) => (entry.file ? [entry.requestId] : []));
     setNotice(null);
     nearBottom.current = true;
     writeChatStore(storeKey, (previous) => ({
       ...previous,
       draft: "",
-      file: null,
+      attachments: [],
       local: [...previous.local, ...items],
-      files: attached ? [...(previous.files ?? []), attached.requestId].slice(-20) : previous.files,
+      files: sentFiles.length ? [...(previous.files ?? []), ...sentFiles].slice(-60) : previous.files,
     }));
     textarea.current?.focus();
   }
@@ -803,6 +808,7 @@ export function InboxChat({
 
   const unresolved = unresolvedLocalCount(store.local);
   const blocked = unresolved >= WHATSAPP_CHAT_PENDING_LIMIT;
+  const filesInTransit = store.local.some((item) => item.file && (item.state === "sending" || item.state === "queued"));
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="v3-inbox-chat">
@@ -919,10 +925,10 @@ export function InboxChat({
             signalComposerInput(conversationId, value.trim() !== "");
             writeChatStore(storeKey, (previous) => ({ ...previous, draft: value }));
           }}
-          file={store.file ?? null}
-          onFileChange={(file) => {
+          files={store.attachments}
+          onFilesChange={(attachments) => {
             if (notice) setNotice(null);
-            writeChatStore(storeKey, (previous) => ({ ...previous, file }));
+            writeChatStore(storeKey, (previous) => ({ ...previous, attachments }));
           }}
           onSend={send}
           blocked={blocked}
@@ -946,7 +952,9 @@ export function InboxChat({
           {notice && SEND_REFUSAL_COPY[notice] ? (
             <p className="mb-2 t-body-compact text-danger" role="alert">{channelCopy(SEND_REFUSAL_COPY[notice], instagram)}</p>
           ) : null}
-          {blocked ? (
+          {filesInTransit ? (
+            <p className="mb-2 t-body-compact text-fg-2" role="status">Файлы ещё уходят — не переключайте чат, пока не уйдут.</p>
+          ) : blocked ? (
             <p className="mb-2 t-body-compact text-fg-2" role="status">
               Три сообщения ещё в пути — следующее можно отправить, когда уйдёт первое.
             </p>

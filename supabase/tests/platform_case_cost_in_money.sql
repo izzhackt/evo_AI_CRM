@@ -166,7 +166,8 @@ GRANT EXECUTE ON FUNCTION pg_temp.a504_pay(INTEGER, INTEGER, INTEGER, BIGINT), p
 
 SELECT pg_temp.a504_case(1, 1800), pg_temp.a504_case(2, 1900), pg_temp.a504_case(3, 1500), pg_temp.a504_case(4, 1800),
   pg_temp.a504_case(5, 1800), pg_temp.a504_case(6, 1800), pg_temp.a504_case(7, 1800), pg_temp.a504_case(8, 1800),
-  pg_temp.a504_case(9, 1800), pg_temp.a504_case(10, 1800), pg_temp.a504_case(11, NULL), pg_temp.a504_case(12, 1800);
+  pg_temp.a504_case(9, 1800), pg_temp.a504_case(10, 1800), pg_temp.a504_case(11, NULL), pg_temp.a504_case(12, 1800),
+  pg_temp.a504_case(13, 1800), pg_temp.a504_case(14, 1800), pg_temp.a504_case(15, 1800);
 SELECT pg_temp.a504_row(1, 1, 1800), pg_temp.a504_row(2, 1, 1900), pg_temp.a504_row(3, 1, 1500), pg_temp.a504_row(4, 1, 1800),
   pg_temp.a504_row(5, 1, 1800), pg_temp.a504_row(6, 1, 1800), pg_temp.a504_row(7, 1, 1800, DATE '2027-01-10'),
   pg_temp.a504_row(8, 1, 1800), pg_temp.a504_row(10, 1, 1800), pg_temp.a504_row(12, 1, 1800);
@@ -337,7 +338,6 @@ RESET request.jwt.claims;
 -- ---------------------------------------------------------------------------
 -- Only a schedule that covered the cost before the change is adjusted.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a504_case(13, 1800), pg_temp.a504_case(14, 1800), pg_temp.a504_case(15, 1800);
 -- 13: a deposit typed by hand, no contract row.
 SELECT pg_temp.a504_row(13, 1, 500), pg_temp.a504_row(14, 1, 1800), pg_temp.a504_row(15, 1, 1800);
 SET request.jwt.claims TO :'a504_curator_claims';

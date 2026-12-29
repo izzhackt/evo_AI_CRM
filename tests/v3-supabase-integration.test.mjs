@@ -120,6 +120,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase
     "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "quick-reply-packages-actions.ts", // «Быстрые ответы»: сохранение пакета и команды (506, 29.12.2026)
+    "quick-reply-packages-source.ts", // «Быстрые ответы»: чтение пакетов (506, 29.12.2026)
+    "quick-reply-packages.ts", // пакеты быстрых ответов (506): пределы, типы файлов, разбор ответа, без Supabase
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "reports-overview.ts", // «Отчёты → Главное» (14.12.2026): чистая модель без Supabase
     "requests-queue-source.ts",
@@ -254,6 +257,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-source.ts",
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
+    "quick-reply-packages-source.ts", // 506 (29.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",

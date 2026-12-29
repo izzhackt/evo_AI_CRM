@@ -72,7 +72,7 @@ export function quickReplySizeLabel(bytes: number): string {
 }
 
 export type QuickReplyFailure =
-  | "forbidden" | "conflict" | "not_found" | "invalid" | "not_pdf" | "limit" | "folder" | "infected" | "too_large" | "unavailable";
+  | "forbidden" | "conflict" | "not_found" | "invalid" | "not_pdf" | "bad_type" | "limit" | "folder" | "infected" | "too_large" | "unavailable";
 
 export const QUICK_REPLY_FAILURE_COPY: Readonly<Record<QuickReplyFailure, string>> = {
   forbidden: "Нет права менять быстрые ответы.",
@@ -80,10 +80,11 @@ export const QUICK_REPLY_FAILURE_COPY: Readonly<Record<QuickReplyFailure, string
   not_found: "Ответ не найден. Обновите страницу.",
   invalid: "Проверьте название и текст.",
   not_pdf: "Это не PDF. Выберите файл PDF.",
-  limit: "Список полон: «/» показывает до 100 текстов и 200 ответов всего. Уберите лишний.",
+  bad_type: "Подходят фото JPEG и PNG, видео MP4 и PDF.",
+  limit: "Список полон: не больше 200 ответов. Уберите лишний.",
   folder: "Папки «Быстрые ответы» нет — напишите администратору.",
   infected: "Файл не прошёл проверку на вирусы.",
-  too_large: "Файл больше 10 МБ.",
+  too_large: "Файл слишком большой.",
   unavailable: "Не получилось сохранить. Повторите.",
 };
 

@@ -67,6 +67,8 @@
 			request>headers>Referer regexp (token_hash=)[^&#\s]+ ${1}REDACTED
 			resp_headers>Location query {
 				replace token_hash REDACTED
+				# Подписанные ссылки хранилища, на которые переадресует приложение (?token=…).
+				replace token REDACTED
 			}
 			request>headers>Cookie delete
 			request>headers>Authorization delete
@@ -112,6 +114,8 @@
 crm.evoadmissions.com, app.evoadmissions.com {
 	import evo_app
 	import evo_canonical_api_paths
+	# Ссылка клиента на файл (/f/<код>) открывает его без входа: ни код, ни подписанный адрес хранилища в журнал не идут.
+	log_skip /f/*
 	request_body {
 		max_size 105MB
 	}

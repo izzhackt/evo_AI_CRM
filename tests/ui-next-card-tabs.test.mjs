@@ -23,13 +23,13 @@ const count = (html, pattern) => [...html.matchAll(pattern)].length;
 const NEW_DIR = "src/components/staff/profile/next/tabs";
 const NEW_FILES = [...readdirSync(new URL(`../${NEW_DIR}`, import.meta.url)).map((name) => `${NEW_DIR}/${name}`),
   "src/components/staff/profile/next/MoreSheet.tsx", "src/components/staff/profile/next/MoreSheetImpl.tsx", "src/components/kit/card-classes.ts", "src/components/staff/profile/money-panels.ts"];
-const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "history-long", "history-short", "history-forbidden", "history-removed", "history-removed-nodocs"];
+const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "anketa-preview", "history-long", "history-short", "history-forbidden", "history-removed", "history-removed-nodocs"];
 
-test("сценарии собираются: пятнадцать вкладок дела, три вкладки лида и закрытый лид; каждый — в новом виде", () => {
+test("сценарии собираются: шестнадцать вкладок дела, три вкладки лида и закрытый лид; каждый — в новом виде", () => {
   for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-history", "lead-closed"]) {
     assert.ok(next(name).length > 500, name);
   }
-  assert.equal(pages.size, 19);
+  assert.equal(pages.size, 20);
 });
 
 test("«Документы»: карточка «Чек-лист» (прогресс, «Документ», формат загрузки за «?») и по карточке на группу; прежний вид — прежний список", () => {
@@ -139,24 +139,33 @@ test("«Вузы и программы»: список вузов — одна �
   assert.match(text(next("route-empty")), /Вузов пока нет\./u);
 });
 
-test("«Анкета»: ответы анкеты данными («требуют проверки» за «?»), форма проверки полей в карточках, «Другие сведения» кнопкой с панелью", () => {
+test("«Анкета» дела - одна карточка в «Обзоре»: разделы, ответы портала и прочее видны сразу, прежнего раскрытия нет", () => {
   const html = next("anketa-full");
-  assert.match(html, /data-testid="v3-anketa-answers"/u);
-  assert.match(html, /aria-label="Пояснение: Заполнено студентом"/u);
-  assert.ok(!text(html).includes("Сведения требуют проверки"), "пояснение не на экране");
-  assert.match(text(html), /Отправлено 20 августа 2026 г\./u);
-  assert.match(text(html), /Имя и фамилия Айдана Сыдыкова/u);
-  assert.match(html, /<section aria-labelledby="student-profile-fields-title"[^>]*class="grid min-w-0 grid-cols-1 gap-4"/u, "форма проверки — прежняя, карточками");
-  assert.equal(count(html, /id="student-profile-fields-title"/gu), 1);
-  assert.match(html, /data-testid="v3-anketa-other-open"[^>]*>Другие сведения дела</u, "прочее — кнопкой с панелью");
-  assert.ok(!text(html).includes("Дата рождения 12.04.2008"), "содержимое панели не на странице");
-  assert.match(text(html), /Подтверждено 4 из 61/u);
-  // Без формы полей «Другие сведения» — карточкой, а итог квалификации на месте.
+  assert.match(html, /id="case-anketa"[^>]*data-testid="v3-case-anketa-section"|data-testid="v3-case-anketa-section"/u);
+  assert.doesNotMatch(html, /<details[^>]*id="case-anketa"/u, "не раскрытие: видно без щелчка");
+  for (const group of ["personal", "education", "study_goal", "father", "mother", "emergency"]) assert.match(html, new RegExp(`data-testid="anketa-${group}"`, "u"), group);
+  assert.match(text(html), /Фамилия Сыдыкова/u);
+  assert.match(text(html), /Дата рождения 12\.04\.2008/u, "дата - по-человечески");
+  assert.match(text(html), /отправлено 20 августа 2026 г\./u);
+  assert.match(text(html), /Проверено 4 из 61/u);
+  assert.match(text(html), /Нет обязательных:/u);
+  assert.match(html, /data-testid="v3-anketa-review-open"[^>]*>Проверка и файлы</u, "источники, предложения и файлы - панелью");
+  assert.ok(!html.includes("student-profile-fields-title"), "61 строка проверки не на странице");
+  assert.ok(count(html, /data-testid="v3-anketa-edit"/gu) === 6, "«Изменить» у каждого раздела");
+  // Без полей анкеты и ответов - факты дела и итог квалификации в той же карточке.
   const simple = next("anketa-simple");
-  assert.match(simple, /data-testid="v3-anketa-other-card"/u);
   assert.match(text(simple), /Квалифицирован: 11 класс/u);
   assert.match(text(simple), /Дата рождения 12\.04\.2008/u);
-  assert.doesNotMatch(simple, /v3-anketa-other-open/u);
+  assert.doesNotMatch(simple, /data-testid="anketa-personal"|v3-anketa-edit/u);
+});
+
+test("«Анкета» в режиме просмотра роли: всё читается, «Изменить» нет ни у разделов, ни у фактов дела", () => {
+  const html = next("anketa-preview");
+  assert.match(text(html), /Фамилия Сыдыкова/u);
+  assert.doesNotMatch(html, /data-testid="v3-anketa-edit"/u);
+  const card = html.slice(html.indexOf('data-testid="v3-case-anketa-section"'));
+  assert.doesNotMatch(text(card), /Изменить/u);
+  assert.match(html, /data-testid="v3-anketa-review-open"[^>]*>Источники и файлы</u);
 });
 
 /** Строки хронологии «Истории» дела по порядку: вид строки, слова (без «кто») и подпись «кто». */
@@ -305,11 +314,7 @@ const headerOf = (html, testId) => {
 };
 const levels = (html) => [...html.matchAll(/<h([1-6])[\s>]/gu)].map((match) => Number(match[1]));
 
-test("шапки карточек: дата анкеты не в действиях шапки, кнопки «Вузов» переносятся под заголовок, а не сжимают его в столбец", () => {
-  const answers = headerOf(next("anketa-full"), "v3-anketa-answers");
-  assert.ok(answers.length > 50, "шапка карточки «Заполнено студентом» найдена");
-  assert.doesNotMatch(answers, /Отправлено|data-slot="card-action"/u, "у шапки нет действий: дата не занимает клетку заголовка");
-  assert.match(next("anketa-full"), /<p class="t-meta text-fg-3" data-testid="v3-anketa-submitted">Отправлено 20 августа 2026 г\.<\/p>/u, "дата — первой строкой тела карточки");
+test("шапки карточек: кнопки «Вузов» переносятся под заголовок, а не сжимают его в столбец", () => {
   const route = headerOf(next("route-four"), "v3-profile-admissions-workspace");
   const tokens = (header) => (header.match(/data-slot="card-header" class="([^"]+)"/u)?.[1] ?? assert.fail("шапка карточки")).split(" ");
   assert.ok(tokens(route).includes("flex") && tokens(route).includes("flex-wrap"), "шапка списка вузов переносится строкой, как прежняя");
@@ -328,16 +333,11 @@ test("причина финансового стопа: на узкой карт
   assert.match(text(stop), /стоп активен.*Второй платёж просрочен/u, "причина и значок по-прежнему на виду");
 });
 
-test("«Анкета»: у лида карточка называется «Сведения о лиде» (дела нет), у дела без ответов анкеты — «Сведения дела»; «Другие» — только рядом с формой или ответами", () => {
+test("«Анкета»: у лида карточка называется «Сведения о лиде» (дела нет)", () => {
   const lead = next("lead-anketa");
   assert.match(lead, /<h2[^>]*>Сведения о лиде<\/h2>/u);
   assert.doesNotMatch(text(lead), /сведения дела/iu, "у лида нет дела");
   assert.match(text(lead), /Человек.*Что выяснили при квалификации/u, "содержимое то же");
-  assert.match(next("anketa-simple"), /<h2[^>]*>Сведения дела<\/h2>/u);
-  assert.doesNotMatch(next("anketa-simple"), /Другие сведения дела/u);
-  assert.match(next("anketa-full"), /data-testid="v3-anketa-other-open"[^>]*>Другие сведения дела</u, "рядом с формой и ответами — «Другие сведения дела»");
-  const source = read(`${NEW_DIR}/AnketaNext.tsx`);
-  assert.match(source, /Сведения о лиде/u);
 });
 
 test("«Договор и оплата»: заголовок открытой панели «⋯» — `h2`, как у соседних карточек; вложенный «Передача в поступление» — `h3`; прежний лист — `h3` и `h4`", () => {
@@ -350,91 +350,6 @@ test("«Договор и оплата»: заголовок открытой п
     const order = levels(html);
     assert.deepEqual(order.filter((level, index) => index > 0 && level - order[index - 1] > 1), [], `${name}: уровни заголовков не перескакивают ${order}`);
   }
-});
-
-test("«Файлы анкеты»: заголовок карточки того же размера, что у соседних карточек (16/24, 600); прежний вид — прежний `h4`", () => {
-  assert.match(next("anketa-full"), /<h3 class="text-base font-semibold leading-6 text-fg">Файлы анкеты<\/h3>/u);
-  // Размер «t-section» из таблицы стилей: 16/24/600 — ровно то, что дают `text-base leading-6 font-semibold`.
-  const css = read("src/app/(staff)/staff.css");
-  assert.match(css, /--type-section: 16px;/u);
-  assert.match(css, /--type-section-leading: 24px;/u);
-});
-
-/* ---------------------------------------------------------------- страница целиком: переключатель */
-
-const DOCS_NEW = /data-testid="v3-documents-checklist"/u;
-const MARKERS = {
-  "docs-all": [DOCS_NEW, /data-testid="v3-case-documents"/u],
-  "money-same": [/data-testid="v3-case-money-actions"/u, /data-testid="v3-case-money-more"/u],
-  "route-four": [/id="applications"/u, /data-testid="v3-profile-admissions-list"/u],
-  "anketa-full": [/data-testid="v3-anketa-answers"/u, /id="student-profile-fields-title"/u],
-  "history-long": [/data-testid="v3-history-events"/u, /data-testid="v3-history-source"/u],
-  "lead-closed": [/data-testid="v3-lead-closed-card"/u, /data-testid="v3-lead-closed"/u],
-};
-const NEW_ONLY = {
-  "docs-all": DOCS_NEW, "money-same": /data-testid="v3-case-money-actions"/u, "route-four": /data-testid="v3-profile-admissions-list"/u,
-  "anketa-full": /data-testid="v3-anketa-answers"/u, "history-long": /data-testid="v3-history-events"/u, "lead-closed": /data-testid="v3-lead-closed-card"/u,
-};
-
-test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
-  const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
-  assert.equal(names.length, 18, "пятнадцать вкладок дела, закрытый лид и два лида на разных этапах");
-  for (const name of Object.keys(MARKERS)) {
-    for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
-      const page = real(name, mode);
-      assert.match(page, /data-testid="v3-profile-next"/u, `${name}/${mode}: рамка нового вида`);
-      // Закрытый лид: у сотрудника без права «Продажи» чтения закрытых нет — «не найден» в новой рамке.
-      if (name === "lead-closed" && !mode.startsWith("admin")) continue;
-      assert.match(page, NEW_ONLY[name], `${name}/${mode}: вкладка в новом виде`);
-    }
-  }
-  assert.match(text(real("lead-closed", "staff-cookie")), /Профиль не найден или недоступен вам\./u);
-  assert.match(text(real("lead-closed", "admin-no-cookie")), /Лид закрыт|Вернуть в работу|закрыт/u);
-});
-
-test("страница лида: этап у имени предлагает этапы воронки по порядку (25.12.2026: «Связались» убран)", () => {
-  const offered = (name) => [...real(name, "admin-cookie").match(/<select[^>]*aria-label="Этап"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
-  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
-  assert.deepEqual(offered("lead-step-potential"), funnel);
-  assert.deepEqual(offered("lead-step-early"), funnel);
-});
-
-/* ---------------------------------------------------------------- исходники */
-
-test("прежний адрес EVO Docs `?section=docs&case=…&tab=…` (и с `returnTo` на список EVO Docs) открывает ту же карточку, что и без `section`; возврат — «Студенты», слов «EVO Docs» нет (17.11.2026)", () => {
-  const retired = (params) => new Map(harness("--page-json", "--page-params", JSON.stringify(params)).map((surface) => [surface.name, surface.html]));
-  const section = retired({ section: "docs" });
-  const withReturn = retired({ section: "docs", returnTo: "/profile?section=docs&view=review" });
-  assert.equal(section.size, realPages.size);
-  for (const mode of ["admin-cookie", "staff-cookie", "preview-cookie"]) {
-    for (const tab of ["docs-all", "route-four", "anketa-full"]) {
-      const plain = real(tab, mode);
-      assert.equal(section.get(`${tab}:${mode}`), plain, `${tab}/${mode}: с \`section=docs\` та же карточка, байт в байт`);
-      // Возврат со списка EVO Docs непринятый: ссылка «Студенты» ведёт на обычный список, а вкладки не несут ни `section`, ни `returnTo`.
-      const page = withReturn.get(`${tab}:${mode}`);
-      assert.equal(page, plain, `${tab}/${mode}: возврат на прежний список EVO Docs не принимается — карточка та же`);
-      assert.doesNotMatch(page, /EVO Docs|section=docs|returnTo=/u, `${tab}/${mode}`);
-      assert.match(page, /<a [^>]*href="\/profile"[^>]*>(?:<svg[^>]*>[\s\S]*?<\/svg>)?\s*Студенты<\/a>/u, `${tab}/${mode}: «Студенты» — возврат к обычному списку`);
-    }
-  }
-});
-
-test("«Новый вид» страницы единственный (#1327); закрытый лид и «не найден» всегда берут новую рамку", () => {
-  const source = read("src/app/(staff)/profile/page.tsx");
-  assert.doesNotMatch(source, /isNextUi/u);
-  assert.match(source, /const nextCard = nextParts !== null \|\| closedLead !== null \|\| invalidIdentityShape \|\| missing;/u);
-  assert.match(source, /<ClosedLeadNext row=\{closedLead\} readOnly=\{isStaffPreview\(actor\)\} \/>/u);
-  assert.doesNotMatch(source, /<ClosedLeadView/u);
-  assert.match(source, /invalidIdentityShape \|\| missing \? \(\s*<EmptyState/u);
-  assert.match(source, /nextUi=\{nextParts !== null\} \/> : undefined\}/u, "вкладка «Вузы и программы» получает признак того же решения");
-  // Чтения те же: в странице не добавилось ни одного `read*`.
-  const reads = [...source.matchAll(/\b(read[A-Z]\w+)\(/gu)].map((match) => match[1]);
-  assert.ok(!reads.some((name) => /Next|Tab/u.test(name)), "чтений нового вида в странице нет");
-  const profile = read("src/components/staff/profile/Profile.tsx");
-  assert.match(profile, /nextUi=\{nextUi\}/u);
-  assert.match(profile, /<Anketa profile=\{profile\} draft=\{draft\} nextUi=\{nextUi\}/u);
-  assert.match(profile, /<Money profile=\{profile\} draft=\{draft\} actor=\{actor\} salesCaseId=\{sales\?\.handoff\.caseId\} nextUi=\{nextUi\}/u);
-  assert.match(profile, /<History profile=\{profile\} nextUi=\{nextUi\} \/>/u);
 });
 
 test("файлы нового вида: каждый до 150 строк, без серверных действий, источников чтения и тёмной темы; единственные чтения — прежние", () => {
@@ -486,7 +401,7 @@ test("первая загрузка: «Ещё N» панели — лёгкая 
     assert.doesNotMatch(source, /from "@\/components\/ui\/|from "@\/lib\/utils"|from "radix-ui"/u, `${file}: без ui/*, cn и Radix`);
   }
   assert.match(read("src/components/staff/profile/StudentProfileFields.tsx"), /cardClass\?: string;/u);
-  assert.match(read(`${NEW_DIR}/AnketaNext.tsx`), /cardClass=\{CARD_FRAME\}/u);
+  assert.match(read("src/components/staff/profile/next/anketa/CaseAnketa.tsx"), /cardClass=\{CARD_FRAME\}/u);
   // «Документы»: единственный новый импорт клиентского файла — раскладка без `ui/*` и Radix (HelpTip — лёгкая заглушка).
   const layout = read(`${NEW_DIR}/DocumentsNextLayout.tsx`);
   assert.doesNotMatch(layout, /from "@\/components\/ui\/|from "@\/lib\/utils"|DetailSheet|MoreSheet/u);

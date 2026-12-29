@@ -174,8 +174,8 @@ function waitWord({ since, waitingDays }: TodayItem, now: Date, group: TodayBand
   return { ...plain(days > 0 ? `ждёт ${days} дн` : "пришло сегодня"), title: day ? formatQueueDay(day, today) : null, dateTime: day ? since : null };
 }
 
-/** Клиент задачи-перезвона: задача его не называет, имя и этап читает страница (`readTodayTaskLeads`). */
-export type TodayTaskLead = Readonly<{ leadId: string; name: string; href: string; stage: string | null }>;
+/** Клиент задачи-перезвона: задача его не называет, имя и этап читает страница (`readTodayTaskLeads`). Без открытого лида — только имя. */
+export type TodayTaskLead = Readonly<{ leadId: string | null; name: string; href: string | null; stage: string | null }>;
 
 export type TodayRowWords = Readonly<{ name: string; note: string | null; stage: string | null; word: TodayWord | null }>;
 

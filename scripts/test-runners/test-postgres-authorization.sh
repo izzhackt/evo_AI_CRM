@@ -8300,6 +8300,31 @@ SQL
       exit 1
     fi
   fi
+  # 508: «Мои» is the chats of the caller's leads, not the chat's intake owner. A second apply refuses (a508_already_applied),
+  # then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_inbox_mine_by_lead_owner.sql ]]; then
+    t508_again_log="$(mktemp -t evo-t508-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t508_again_log" 2>&1; then
+      echo "migration 508 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a508_already_applied" "$t508_again_log"; then
+      echo "a second apply of migration 508 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t508_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t508_again_log"
+    inbox_mine_by_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_mine_by_lead_owner.sql </dev/null)"
+    printf '%s\n' "$inbox_mine_by_lead_log"
+    if ! grep -q 'A508_INBOX_MINE_BY_LEAD_SUITE_PASSED' <<<"$inbox_mine_by_lead_log"; then
+      echo "platform_inbox_mine_by_lead_owner.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Быстрые ответы» для «/» в поле ответа «Переписки» (migration 442, владелец 11.12.2026). Matched by name, not number. A second
   # apply refuses (a442_already_applied), then the suite: the same folder as 433, readable with case.read.full or
   # communication.read.full, refusals (no right, student, other organization, anon, service_role).
@@ -9647,6 +9672,31 @@ SQL
     printf '%s\n' "$quick_reply_packages_log"
     if ! grep -q 'A506_QUICK_REPLY_PACKAGES_SUITE_PASSED' <<<"$quick_reply_packages_log"; then
       echo "platform_quick_reply_packages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # The client of a call task without a lead. Matched by name. A second apply refuses, then the suite: names and phones
+  # appear for those who may read the client, and nobody else learns them.
+  if [[ "$(basename "$migration")" == *_platform_task_call_client.sql ]]; then
+    task_call_client_again_log="$(mktemp -t evo-task-call-client-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$task_call_client_again_log" 2>&1; then
+      echo "the task call client migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "task_call_client_already_applied" "$task_call_client_again_log"; then
+      echo "a second apply of the task call client migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$task_call_client_again_log" >&2
+      exit 1
+    fi
+    rm -f "$task_call_client_again_log"
+    task_call_client_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_task_call_client.sql </dev/null)"
+    printf '%s\n' "$task_call_client_log"
+    if ! grep -q 'TASK_CALL_CLIENT_SUITE_PASSED' <<<"$task_call_client_log"; then
+      echo "platform_task_call_client.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

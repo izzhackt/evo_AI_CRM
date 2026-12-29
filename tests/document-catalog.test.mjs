@@ -69,7 +69,7 @@ test("lists: China and Malaysia by direction, Europe by target country (Italy, C
   for (const [direction, country] of [["EUROPE", "DE"], ["EUROPE", null], ["IT", "IT"], ["AE", "AE"], ["TR", null], [null, "IT"], ["", ""]]) {
     assert.equal(documentChecklistKey(direction, country), null, `${direction}/${country}`);
   }
-  assert.deepEqual([["CN", 17], [" my ", 8], ["IT", 13], ["cz", 10], ["PL", 8]].map(([key]) => countryDocumentChecklist(key).length), [17, 8, 13, 10, 8]);
+  assert.deepEqual([["CN", 17], [" my ", 8], ["IT", 13], ["cz", 15], ["PL", 8]].map(([key]) => countryDocumentChecklist(key).length), [17, 8, 13, 15, 8]);
   for (const key of ["EUROPE", "DE", "AE", "TR", "", null, undefined]) assert.deepEqual(countryDocumentChecklist(key), []);
   for (const list of Object.values(COUNTRY_DOCUMENT_CHECKLISTS)) {
     assert.equal(new Set(list.map((item) => item.label)).size, list.length, "each item label once in a list");
@@ -87,7 +87,8 @@ test("the Europe lists are the owner's packages: no apostille item, and visa ite
   assert.deepEqual(kinds("IT"), ["passport", "attestat", "attestat", "transcript", "certified_translation", "language_certificate", "motivation_letter",
     "recommendation_letter", "recommendation_letter", "cv", "birth_certificate", "photo", "cent_result"]);
   assert.deepEqual(kinds("CZ"), ["passport", "attestat", "attestat", "transcript", "recommendation_letter", "recommendation_letter",
-    "application_form", "university_payment_receipt", "bank_statement", "parental_consent"]);
+    "application_form", "university_payment_receipt", "bank_statement", "parental_consent", "photo", "birth_certificate",
+    "language_certificate", "study_certificate", "police_certificate"]);
   assert.deepEqual(kinds("PL"), ["passport", "attestat", "attestat", "language_certificate", "recommendation_letter", "recommendation_letter",
     "university_contract", "university_payment_receipt"]);
   for (const key of ["IT", "CZ", "PL"]) {
@@ -96,9 +97,9 @@ test("the Europe lists are the owner's packages: no apostille item, and visa ite
       assert.doesNotMatch(item.label, /виз|апостиль/iu, `${key}: ${item.label}`);
     }
   }
-  // The two visa papers of Czechia (502, the owner 29.12.2026); in China the same kinds are admission papers.
+  // The visa papers of Czechia (502 and 503, the owner 29.12.2026); in China the same kinds are admission papers.
   const visa = (key) => countryDocumentChecklist(key).filter((item) => item.group === "visa").map((item) => item.kind);
-  assert.deepEqual(visa("CZ"), ["bank_statement", "parental_consent"]);
+  assert.deepEqual(visa("CZ"), ["bank_statement", "parental_consent", "police_certificate"]);
   assert.deepEqual(visa("CN"), []);
   assert.notEqual(documentKindForLabel("Чек об оплате депозита за учёбу"), "payment_receipt");
   // The university's contract and receipt are not EVO's: «Договор» and «Чек об оплате» go to «Деньги» in the import review.
@@ -113,6 +114,9 @@ test("every item added to the Czech list opens its Czech example (502)", () => {
   };
   assert.deepEqual(["application_form", "university_payment_receipt", "bank_statement", "parental_consent"].map(example),
     ["school-form-cz", "payment-cz", "bank-cz", "consent-cz"]);
+  // The rest of the guide (503) has the examples shared by every country.
+  assert.deepEqual(["birth_certificate", "language_certificate", "study_certificate", "police_certificate"].map(example),
+    ["birth", "ielts", "study", "police"]);
 });
 
 test("an old item gets a kind only by its exact label or an explicit synonym", () => {

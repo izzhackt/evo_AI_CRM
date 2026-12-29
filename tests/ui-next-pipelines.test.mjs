@@ -638,6 +638,22 @@ test("«Воронка продаж» (28.12.2026): на доске только
   assert.match(other, /На отмеченных этапах по запросу «Айжан» лидов нет Показать все этапы/u);
 });
 
+test("«Воронка продаж»: совпало только в неотмеченном «Неразобранном» — пустой поиск не говорит «лидов нет» и ведёт ко всем этапам", () => {
+  const board = mainOf(nextBoards.get("next-sales-ticks-search-unsorted"));
+  assert.match(text(board), /На отмеченных этапах по запросу «стоит Малайзия» лидов нет Показать все этапы Сбросить поиск/u);
+  const all = new URL(board.match(/<a[^>]*href="([^"]*)"[^>]*>Показать все этапы<\/a>/u)[1].replaceAll("&amp;", "&"), "https://x");
+  assert.deepEqual([all.pathname, all.searchParams.get("q"), all.searchParams.has("stage")], ["/pipeline", "стоит Малайзия", false]);
+});
+
+test("«Воронка продаж»: число в шапке считает каждого лида один раз, когда чатов «Неразобранного» больше отданных строк", () => {
+  const heading = (name) => text(nextBoards.get(name).match(/<h1[^>]*>[\s\S]*?<\/h1>/u)[0]);
+  assert.equal(heading("next-sales"), "Воронка продаж 12");
+  assert.equal(heading("next-sales-unsorted"), "Воронка продаж 13", "двое в колонке, один из них был среди лидов");
+  assert.equal(heading("next-sales-unsorted-capped"), "Воронка продаж 13", "непоказанный чат стоит и среди лидов — в числе один раз");
+  assert.equal(heading("next-sales-ticks-capped-only"), "Воронка продаж 2", "«Лид распределён» не отмечен — вычитать нечего");
+  assert.equal(heading("next-sales-unsorted-beyond"), "Воронка продаж 14", "непоказанного чата среди лидов нет — он только в `total`");
+});
+
 test("«Воронка продаж»: поиск несёт с собой фильтры — ответственного, срок и отмеченные этапы, — а разделы панели названы", () => {
   const form = nextBoards.get("next-sales-search-keeps").match(/<form[^>]*role="search"[\s\S]*?<\/form>/u)[0];
   const hidden = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/gu)].map((match) => [match[1], match[2]]));

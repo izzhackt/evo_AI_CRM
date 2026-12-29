@@ -1,6 +1,6 @@
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
-import { SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
+import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
 import { pipelineHref, pipelineNarrowed, type PipelineQuery } from "@/lib/v3/pipeline-query";
 import { stageViewParam, WORKING_TICKS, type StageTick, type StageView } from "@/lib/v3/pipeline-stage-ticks";
@@ -29,6 +29,10 @@ export function pipelineStageView<Unsorted extends SalesUnsorted>({ stages, lead
   const shownStages = stages.filter((stage) => ticked.has(stage.key));
   const shownUnsorted = ticked.has("unsorted") ? unsorted : null;
   const onScreen = own.filter((lead) => ticked.has(lead.stageKey));
+  // База отдаёт не больше 200 неразобранных строк, а `total` считает все. Остальных администратор видит и среди лидов, на «Лид
+  // распределён», поэтому в числе шапки каждый входит один раз. Кто не видит лидов без ответственного, у того вычитать нечего.
+  const unlisted = shownUnsorted ? shownUnsorted.total - shownUnsorted.rows.length : 0;
+  const twice = unlisted > 0 ? Math.min(unlisted, onScreen.filter((lead) => isSalesUnsorted(lead.stageKey, lead.workflow.currentOwnerMembershipId)).length) : 0;
   // Со сроком «Неразобранного» на доске нет, и его лиды возвращаются в свой этап: число у «Срока» — то, что откроется по нажатию.
   const dated = leads.filter((lead) => ticked.has(lead.stageKey));
   const closed = ticked.has("closed");
@@ -40,7 +44,9 @@ export function pipelineStageView<Unsorted extends SalesUnsorted>({ stages, lead
     closed: closed && !pipelineNarrowed(query),
     closedNarrowed: closed && pipelineNarrowed(query),
     /** Лидов в работе на экране. Прочитаны не все или отмечены одни «Проваленные» (их читают страницами) — числа нет. */
-    count: truncated || (closed && ticked.size === 1) ? null : onScreen.length + (shownUnsorted?.total ?? 0),
+    count: truncated || (closed && ticked.size === 1) ? null : onScreen.length + (shownUnsorted?.total ?? 0) - twice,
+    /** Найдены в «Неразобранном», а этап не отмечен: пустой поиск не говорит, что лидов нет. */
+    hiddenUnsorted: shownUnsorted ? 0 : unsorted?.total ?? 0,
     nothingTicked: ticked.size === 0,
   };
 }

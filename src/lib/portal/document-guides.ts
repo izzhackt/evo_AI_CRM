@@ -1,4 +1,5 @@
 import type { Locale } from "../i18n-data.ts";
+import { studyCountryDirection } from "../study-countries.ts";
 
 import type { DocumentKindCode } from "./document-catalog.ts";
 import { CN_DOCUMENT_GUIDES, type CountryDocumentGuide } from "./document-guides-cn.ts";
@@ -720,7 +721,7 @@ export type DocumentGuideView = Readonly<{
   photoRules: Readonly<{ country: GuideCountry | null }> | null;
 }>;
 
-export type GuideCountry = "CN" | "MY";
+export type GuideCountry = "CN" | "MY" | "CZ";
 
 /** Без «Как сфотографировать»: само фото, договор EVO (скачивают) и отчёты тестов (скачивают PDF из кабинета теста). */
 const NO_PHOTO_TIPS: ReadonlySet<DocumentGuideType> = new Set(["photo", "contract", "csca_result", "language_certificate"]);
@@ -728,11 +729,14 @@ const NO_PHOTO_TIPS: ReadonlySet<DocumentGuideType> = new Set(["photo", "contrac
 const COUNTRY_GUIDES: Readonly<Record<GuideCountry, Readonly<Partial<Record<DocumentKindCode, CountryDocumentGuide>>>>> = {
   CN: CN_DOCUMENT_GUIDES,
   MY: {},
+  CZ: {},
 };
+
+const GUIDE_COUNTRIES = Object.keys(COUNTRY_GUIDES) as readonly GuideCountry[];
 
 function guideCountry(country: string | null | undefined): GuideCountry | null {
   const code = country?.trim().toUpperCase();
-  return code === "CN" || code === "MY" ? code : null;
+  return GUIDE_COUNTRIES.find((known) => known === code) ?? null;
 }
 
 /**
@@ -761,7 +765,8 @@ function viewOf(guide: DocumentGuide, locale: Locale, country: GuideCountry | nu
   const sections = (local?.sections ?? []).map((section) => ({ title: pick(section.title), items: pick(section.items) }));
   const named = namedLanguageTests(guide, label);
   const sampleSets = (DOCUMENT_SAMPLE_SETS[guide.typeKey] ?? [])
-    .filter((set) => (named.length > 0 ? named.includes(set.id) : !set.country || set.country === country))
+    .filter((set) => (named.length > 0 ? named.includes(set.id)
+      : (!set.country || set.country === country) && !(country && set.exceptCountries?.includes(country))))
     .map((set) => ({
       id: set.id,
       label: pick(set.label),
@@ -797,13 +802,19 @@ function viewOf(guide: DocumentGuide, locale: Locale, country: GuideCountry | nu
  * Страна справки для документа (373): страна его дела — то же правило, по которому поставлен список; если она неизвестна
  * (чтение не удалось или дело без страны) — запасная страна, выбор студента. У студента с делами в двух странах каждая
  * строка берёт страну своего дела.
+ *
+ * Дела Европы база отдаёт одним направлением «EUROPE», без страны: её называет выбор студента (он же берётся из анкеты и
+ * дела), но только страна Европы. Выбрал в портале Китай, а дело в Европе — справка общая, а не китайская.
  */
 export function documentGuideCountry(
   caseId: string,
   caseCountries: ReadonlyMap<string, string>,
   fallback: string | null,
 ): string | null {
-  return caseCountries.get(caseId) ?? fallback;
+  const place = caseCountries.get(caseId);
+  if (place === undefined) return fallback;
+  if (studyCountryDirection(place) !== null || fallback === null) return place;
+  return studyCountryDirection(fallback) === place ? fallback : place;
 }
 
 /**

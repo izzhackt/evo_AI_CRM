@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+  .bank b { display: block; font-size: 22px; letter-spacing: 0.04em; }
+  h1 { margin: 34px 0 4px; font-size: 21px; }
+  td { border-bottom: 1px solid #d9dce1; padding: 11px 6px; font-size: 15px; vertical-align: top; }
+  td:first-child { width: 38%; color: #5c616b; }
+  .total td { font-size: 19px; font-weight: bold; color: #1d1d1f; }
+  .sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 60px; }
+  .stamp { width: 120px; height: 120px; border-radius: 50%; }
+</style></head>
+<body><div class="sheet sans">
+  <div class="watermark"><span>ОБРАЗЕЦ</span></div>
+  <div class="bank"><b>BANK NAME (EXAMPLE)</b><span class="small muted">Bishkek, Kyrgyz Republic</span></div>
+  <div class="rule"></div>
+  <h1>International transfer (SWIFT)</h1>
+  <div class="muted">Payment confirmation No. 0000000 · 05.03.2027 · 11:20</div>
+  <table style="margin-top:26px">
+    <tr><td>Payer</td><td>OBRAZTSOVA ALINA</td></tr>
+    <tr><td>Payer's account</td><td>0000 0000 0000 0000</td></tr>
+    <tr><td>Beneficiary</td><td>LANGUAGE SCHOOL (EXAMPLE), Czech Republic</td></tr>
+    <tr><td>Beneficiary's IBAN</td><td>CZ00 0000 0000 0000 0000 0000</td></tr>
+    <tr><td>Details of payment</td><td>Payment for education 2027-2028, deposit bill No. 0000000, student OBRAZTSOVA ALINA</td></tr>
+    <tr class="total"><td>Amount</td><td>500.00 EUR</td></tr>
+    <tr><td>Bank fee</td><td>30.00 EUR</td></tr>
+    <tr><td>Status</td><td>Executed</td></tr>
+  </table>
+  <div class="sign"><div class="muted small">Invented payment, not a bank document</div><div class="placeholder stamp">BANK<br>STAMP</div></div>
+</div></body></html>

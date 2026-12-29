@@ -17,7 +17,9 @@
 --   * platform.staff_case_service_cost_v1: что показать в окне (стоимость, версия, можно ли менять валюту).
 --   * platform_private.rebalance_case_contract_row: строка договора (самая ранняя живая строка дела, если у неё нет срока)
 --     = стоимость минус остальные живые платежи, не меньше уже оплаченного за вычетом возвратов. Трогается только открытая
---     строка (есть остаток) или совсем неоплаченная; закрытая (сумма = оплачено) — история и не растёт. Когда остальные
+--     строка (есть остаток) или совсем неоплаченная; закрытая (сумма = оплачено) — история и не растёт. И только если
+--     до изменения график покрывал всю прежнюю стоимость (case_schedule_covers_cost): иначе первая строка без срока —
+--     не «Оплата по договору», а, например, задаток, набранный вручную, и менять её нельзя. Когда остальные
 --     платежи покрывают стоимость, неоплаченная строка архивируется. Вызывается из save_case_tranche_v1 и из команды
 --     стоимости. Даты, оплаты и чеки не меняются.
 --   * platform.close_case_tranche_remainder_v1: «Удалить» остаток частично оплаченного платежа: сумма строки = оплачено.
@@ -68,6 +70,24 @@ RETURNS BOOLEAN LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
         AND sales_window_case.responsible_sales_membership_id = p_membership_id)
 $$;
 
+-- Покрывает ли живой график стоимость сейчас. Спрашивают ДО изменения. Нет стоимости или есть платёж в другой
+-- валюте — нет.
+CREATE FUNCTION platform_private.case_schedule_covers_cost(p_organization_id UUID, p_student_case_id UUID)
+RETURNS BOOLEAN LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((
+    SELECT COALESCE(SUM(o.amount_minor), 0) >= NULLIF(s.fields ->> 'service_cost_minor', '')::BIGINT
+      AND COALESCE(bool_and(o.currency = NULLIF(s.fields ->> 'service_cost_currency', '')), TRUE)
+    FROM platform.student_cases AS c
+    JOIN platform_private.lead_sale_conditions AS s
+      ON s.organization_id = c.organization_id AND s.lead_id = c.canonical_lead_id
+    LEFT JOIN platform.payment_obligations AS o
+      ON o.organization_id = c.organization_id AND o.student_case_id = c.id
+      AND o.category = 'evo_service_fee' AND o.archived_at IS NULL
+    WHERE c.organization_id = p_organization_id AND c.id = p_student_case_id
+    GROUP BY s.fields
+  ), FALSE)
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 2. Строка договора подстраивается под стоимость.
 --    p_skip_obligation_id — строка, которую сам человек меняет в этом же вызове: если она и есть строка договора, ничего
@@ -75,7 +95,9 @@ $$;
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION platform_private.rebalance_case_contract_row(
   p_organization_id UUID, p_student_case_id UUID, p_skip_obligation_id UUID,
-  p_actor_profile_id UUID, p_actor_principal TEXT, p_request_id UUID
+  p_actor_profile_id UUID, p_actor_principal TEXT, p_request_id UUID,
+  -- case_schedule_covers_cost до изменения (для служебной правки — прямо перед вызовом).
+  p_schedule_covered BOOLEAN
 ) RETURNS VOID
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -89,6 +111,7 @@ DECLARE
   target BIGINT;
   archiving BOOLEAN := FALSE;
 BEGIN
+  IF p_schedule_covered IS NOT TRUE THEN RETURN; END IF;
   -- Порядок замков как у оплаты: дело, потом обязательства.
   SELECT c.canonical_lead_id INTO lead_id_value FROM platform.student_cases AS c
     WHERE c.organization_id = p_organization_id AND c.id = p_student_case_id
@@ -231,10 +254,28 @@ BEGIN
   FOR patch IN SELECT * FROM (VALUES
     (
       'platform.save_case_tranche_v1(uuid,uuid,uuid,uuid,bigint,text,date,text,boolean)'::TEXT,
+      $was$  tranche_seq BIGINT;
+$was$::TEXT,
+      $new$  tranche_seq BIGINT;
+  schedule_covered BOOLEAN;
+$new$::TEXT
+    ),
+    (
+      'platform.save_case_tranche_v1(uuid,uuid,uuid,uuid,bigint,text,date,text,boolean)'::TEXT,
+      -- После замка дела и до записи строки.
+      $was$  effective_due_at := CASE WHEN p_due_on IS NULL THEN NULL
+$was$::TEXT,
+      $new$  schedule_covered := platform_private.case_schedule_covers_cost(p_organization_id, p_student_case_id);
+
+  effective_due_at := CASE WHEN p_due_on IS NULL THEN NULL
+$new$::TEXT
+    ),
+    (
+      'platform.save_case_tranche_v1(uuid,uuid,uuid,uuid,bigint,text,date,text,boolean)'::TEXT,
       $was$  result := replay_shape || jsonb_build_object('payment_obligation_id', created_id);
 $was$::TEXT,
       $new$  PERFORM platform_private.rebalance_case_contract_row(p_organization_id, p_student_case_id, created_id,
-    actor.profile_id, 'auth:' || actor.auth_user_id::TEXT, p_request_id);
+    actor.profile_id, 'auth:' || actor.auth_user_id::TEXT, p_request_id, schedule_covered);
 
   result := replay_shape || jsonb_build_object('payment_obligation_id', created_id);
 $new$::TEXT
@@ -317,6 +358,7 @@ DECLARE
   replayed JSONB;
   result JSONB;
   new_revision BIGINT;
+  schedule_covered BOOLEAN;
   fixed_reason CONSTANT TEXT := 'Договор и оплата: стоимость договора изменена';
 BEGIN
   PERFORM platform_private.lock_p2e_request(p_request_id);
@@ -383,6 +425,8 @@ BEGIN
     RAISE EXCEPTION 'case_service_cost_below_paid' USING ERRCODE = '22023';
   END IF;
 
+  -- До записи: стоимость ещё прежняя.
+  schedule_covered := platform_private.case_schedule_covers_cost(p_organization_id, p_student_case_id);
   normalized := platform_private.lead_sale_condition_fields(COALESCE(old.fields, '{}'::JSONB) || jsonb_build_object(
     'service_cost_minor', p_cost_minor::TEXT, 'service_cost_currency', new_currency,
     'service_cost_raw', btrim(to_char(p_cost_minor / 100.0, 'FM9999999999990.00'))));
@@ -408,7 +452,7 @@ BEGIN
     result, fixed_reason, p_request_id
   );
   PERFORM platform_private.rebalance_case_contract_row(p_organization_id, p_student_case_id, NULL,
-    actor.profile_id, 'auth:' || actor.auth_user_id::TEXT, p_request_id);
+    actor.profile_id, 'auth:' || actor.auth_user_id::TEXT, p_request_id, schedule_covered);
   RETURN result;
 END
 $$;
@@ -516,7 +560,8 @@ $$;
 
 REVOKE ALL ON FUNCTION
   platform_private.case_money_can_write(UUID, UUID, UUID),
-  platform_private.rebalance_case_contract_row(UUID, UUID, UUID, UUID, TEXT, UUID),
+  platform_private.case_schedule_covers_cost(UUID, UUID),
+  platform_private.rebalance_case_contract_row(UUID, UUID, UUID, UUID, TEXT, UUID, BOOLEAN),
   platform_private.guard_payment_obligation_update(),
   platform_private.p7a_safe_audit_actions_pre_case_cost_in_money(),
   platform_private.p7a_safe_audit_actions()
@@ -550,7 +595,7 @@ BEGIN
     END IF;
   END LOOP;
   IF has_function_privilege('authenticated',
-      'platform_private.rebalance_case_contract_row(uuid,uuid,uuid,uuid,text,uuid)', 'EXECUTE')
+      'platform_private.rebalance_case_contract_row(uuid,uuid,uuid,uuid,text,uuid,boolean)', 'EXECUTE')
     OR NOT has_function_privilege('authenticated',
       'platform.save_case_tranche_v1(uuid,uuid,uuid,uuid,bigint,text,date,text,boolean)', 'EXECUTE')
     OR strpos(pg_catalog.pg_get_functiondef(

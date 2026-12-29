@@ -188,12 +188,14 @@ RESET request.jwt.claims;
 SELECT pg_temp.a504_row(1, 2, 600, DATE '2027-01-01'), pg_temp.a504_row(1, 3, 700, DATE '2027-02-01'),
   pg_temp.a504_row(2, 2, 1700, DATE '2027-01-01'), pg_temp.a504_row(3, 2, 1250, DATE '2027-01-01');
 SELECT platform_private.rebalance_case_contract_row(pg_temp.a504_id(1), pg_temp.a504_id(2000 + k), NULL, NULL,
-  'service:case-cost-correction', pg_temp.a504_id(700 + k)) FROM generate_series(1, 3) AS k;
+  'service:case-cost-correction', pg_temp.a504_id(700 + k),
+  platform_private.case_schedule_covers_cost(pg_temp.a504_id(1), pg_temp.a504_id(2000 + k))) FROM generate_series(1, 3) AS k;
 SELECT pg_temp.a504_assert(pg_temp.a504_plan(1) = '500/500 600/0 700/0', '1800: the row becomes 500, got ' || pg_temp.a504_plan(1));
 SELECT pg_temp.a504_assert(pg_temp.a504_plan(2) = '500/500 1700/0', '1900: the row stops at the paid 500, got ' || pg_temp.a504_plan(2));
 SELECT pg_temp.a504_assert(pg_temp.a504_plan(3) = '250/150 1250/0', '1500: the row becomes 250, got ' || pg_temp.a504_plan(3));
 SELECT platform_private.rebalance_case_contract_row(pg_temp.a504_id(1), pg_temp.a504_id(2001), NULL, NULL,
-  'service:case-cost-correction', pg_temp.a504_id(711));
+  'service:case-cost-correction', pg_temp.a504_id(711),
+  platform_private.case_schedule_covers_cost(pg_temp.a504_id(1), pg_temp.a504_id(2001)));
 SELECT pg_temp.a504_assert((SELECT count(*) FROM platform.audit_events WHERE action = 'case.tranche.rebalance'
   AND actor_kind = 'system' AND after_state ->> 'student_case_id' = pg_temp.a504_id(2001)::TEXT
   AND (before_state ->> 'amount_minor') = '1800' AND (after_state ->> 'amount_minor') = '500') = 1,
@@ -331,6 +333,32 @@ SELECT pg_temp.a504_part(12, 662, 1800);
 RESET ROLE;
 SELECT pg_temp.a504_assert(pg_temp.a504_plan(12) = '1800/0 1800/0', 'fully refunded row is left as it is, got ' || pg_temp.a504_plan(12));
 RESET request.jwt.claims;
+
+-- ---------------------------------------------------------------------------
+-- Only a schedule that covered the cost before the change is adjusted.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.a504_case(13, 1800), pg_temp.a504_case(14, 1800), pg_temp.a504_case(15, 1800);
+-- 13: a deposit typed by hand, no contract row.
+SELECT pg_temp.a504_row(13, 1, 500), pg_temp.a504_row(14, 1, 1800), pg_temp.a504_row(15, 1, 1800);
+SET request.jwt.claims TO :'a504_curator_claims';
+SET ROLE authenticated;
+SELECT pg_temp.a504_part(13, 691, 300);
+SELECT pg_temp.a504_cost(13, 692, 1, 2000);
+SELECT pg_temp.a504_part(14, 693, 300);
+RESET ROLE;
+SELECT pg_temp.a504_assert(pg_temp.a504_plan(13) = '500/0 300/0', 'a hand-typed deposit is never rewritten, got ' || pg_temp.a504_plan(13));
+SELECT pg_temp.a504_assert(pg_temp.a504_plan(14) = '1500/0 300/0', 'the contract row follows, got ' || pg_temp.a504_plan(14));
+SET ROLE authenticated;
+SELECT pg_temp.a504_cost(14, 694, 1, 2000);
+-- 15: an undated part stays after the unpaid contract row is deleted.
+SELECT platform.save_case_tranche_v1(pg_temp.a504_id(1), pg_temp.a504_id(695), pg_temp.a504_id(2015), NULL,
+  500, 'EUR', NULL, 'Undated part', FALSE);
+SELECT pg_temp.a504_archive(15, 696, pg_temp.a504_id(11501));
+SELECT pg_temp.a504_part(15, 697, 300);
+RESET ROLE;
+RESET request.jwt.claims;
+SELECT pg_temp.a504_assert(pg_temp.a504_plan(14) = '1700/0 300/0', 'cost up on a covered schedule, got ' || pg_temp.a504_plan(14));
+SELECT pg_temp.a504_assert(pg_temp.a504_plan(15) = '1300/0x 500/0 300/0', 'the undated part is not touched, got ' || pg_temp.a504_plan(15));
 
 -- ---------------------------------------------------------------------------
 -- No rights: another sales manager, the student, and a curator who is not on the case.

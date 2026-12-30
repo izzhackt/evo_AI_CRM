@@ -242,6 +242,35 @@ SELECT pg_temp.a_assert((pg_temp.a_reserve('schedule') ->> 'reserved')::BOOLEAN,
   'a schedule run Claude already made is recorded');
 DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
 
+-- Два поручения разом: бюджет второго — из остатка под замком, а не из того, что видела проверка права.
+SELECT pg_temp.a_run('completed', 100);
+SELECT pg_temp.a_assert((pg_temp.a_reserve('command') ->> 'budgetUsd')::NUMERIC = 1.50, 'the first order takes a full budget');
+SELECT pg_temp.a_assert((pg_temp.a_reserve('command') ->> 'budgetUsd')::NUMERIC = 0.50, 'the second only what is left');
+SELECT pg_temp.a_assert(pg_temp.a_reserve('command') ->> 'reason' = 'daily_limit', 'the third is refused');
+DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
+
+-- Продолжить разговор: только сегодняшний и только пока остаток покрывает весь бюджет его сессии.
+CREATE FUNCTION pg_temp.a_follow(p_run UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a_svc(format('SELECT platform.ai_agent_runtime_b2b_follow_up_v1(%L, %L)', pg_temp.a_org(), p_run))
+$$;
+INSERT INTO platform_private.ai_agent_runs (id, organization_id, agent_key, trigger_kind, status, cost_cents, started_at)
+VALUES (pg_temp.a_id(900), pg_temp.a_org(), 'b2b', 'command', 'completed', 10, clock_timestamp()),
+  (pg_temp.a_id(901), pg_temp.a_org(), 'b2b', 'command', 'completed', 10, clock_timestamp() - INTERVAL '2 days');
+SELECT pg_temp.a_assert(pg_temp.a_as(1, format('SELECT platform.ai_agent_runtime_b2b_follow_up_v1(%L, %L)',
+  pg_temp.a_org(), pg_temp.a_id(900))) ->> 'error' = '42501', 'only the server holds a follow-up');
+SELECT pg_temp.a_assert(pg_temp.a_follow(pg_temp.a_id(901)) ->> 'reason' = 'daily_limit', 'an older talk is not resumed');
+SELECT pg_temp.a_assert(pg_temp.a_follow(pg_temp.a_id(900)) = '{"reserved":true,"previousStatus":"completed"}'::JSONB,
+  'today''s talk resumes');
+SELECT pg_temp.a_assert((SELECT status = 'running' FROM platform_private.ai_agent_runs WHERE id = pg_temp.a_id(900))
+  AND platform_private.b2b_agent_budget_left_cents(pg_temp.a_org()) = 150, 'and counts at the full budget at once');
+INSERT INTO platform_private.ai_agent_runs (id, organization_id, agent_key, trigger_kind, status, cost_cents)
+VALUES (pg_temp.a_id(902), pg_temp.a_org(), 'b2b', 'command', 'completed', 10),
+  (pg_temp.a_id(903), pg_temp.a_org(), 'b2b', 'command', 'completed', 20);
+SELECT pg_temp.a_assert(pg_temp.a_follow(pg_temp.a_id(902)) ->> 'reason' = 'daily_limit'
+  AND (SELECT status = 'completed' FROM platform_private.ai_agent_runs WHERE id = pg_temp.a_id(902)),
+  'no follow-up beyond what is left today');
+DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
+
 -- Расписание держит место под сегодняшний запуск, пока он не записан.
 SELECT pg_temp.a_assert(pg_temp.a_set('{"scheduleCron":"0 9 * * *"}', pg_temp.a_version()) ->> 'key' = 'b2b', 'daily schedule');
 SELECT pg_temp.a_assert(platform_private.b2b_agent_budget_left_cents(pg_temp.a_org()) = 150, 'the schedule keeps its share');

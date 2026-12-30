@@ -772,6 +772,35 @@ test("продолжение разговора: сессия idle получа�
   assert.equal((await followUpAiAgentRun(denied.ctx, { runId: RUN_ID, text: "Ещё", requestId: REQ_ID }, denied.deps)).code, "forbidden");
 });
 
+test("«Партнёры»: бюджет сессии — из остатка под замком; продолжают только с разрешения базы, сбой возвращает состояние", async () => {
+  const admin = (setup) => ({ ...setup.ctx, actor: actor({ membershipId: STAFF_ID, systemRole: "admin" }) });
+  const start = runSetup({ service: { ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN_ID, budgetUsd: 0.5 } }) } });
+  assert.deepEqual(await startAiAgentRun(admin(start), { key: "b2b", text: "Найди школы", sendAuthority: false, requestId: REQ_ID }, start.deps),
+    { ok: true, runId: RUN_ID });
+  assert.deepEqual(start.claude.callsFor("POST", "/v1/sessions")[0].body.budget,
+    { type: "limit", max_list_cost: { amount: "50", currency: "USD" } });
+
+  const talk = (held, post = { data: [] }) => runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ agentKey: "b2b", status: "completed" }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_b2b_follow_up_v1: () => ({ data: held }) },
+    routes: { "GET /v1/sessions/sesn_1": { id: "sesn_1", status: "idle" }, "POST /v1/sessions/sesn_1/events": post },
+  });
+  const say = (setup) => followUpAiAgentRun(admin(setup), { runId: RUN_ID, text: "Ещё", requestId: REQ_ID }, setup.deps);
+
+  const full = talk({ reserved: false, reason: "daily_limit" });
+  const refused = await say(full);
+  assert.deepEqual([refused.ok, refused.code], [false, "daily_limit"]);
+  assert.equal(full.claude.callsFor("POST", "/v1/sessions/sesn_1/events").length, 0, "над лимитом ничего не уходит в Claude");
+
+  const held = talk({ reserved: true, previousStatus: "completed" });
+  assert.deepEqual(await say(held), { ok: true });
+  assert.deepEqual(held.serviceRpc.called("ai_agent_runtime_b2b_follow_up_v1")[0].args, { p_organization_id: ORG, p_run_id: RUN_ID });
+
+  const broken = talk({ reserved: true, previousStatus: "completed" }, claudeError(400, "invalid_request_error", "boom"));
+  assert.equal((await say(broken)).ok, false);
+  assert.deepEqual(broken.serviceRpc.called("ai_agent_runtime_run_update_v1").at(-1).args.p_patch, { status: "completed" });
+});
+
 /** Открытый чат: сессия помнит правила на момент создания и присланные позже; в CRM лежит `saved`. */
 function talkWithRules({ started = "Старые правила.", saved, sent = null, post = { data: [] }, rulesRead } = {}) {
   const setup = runSetup({

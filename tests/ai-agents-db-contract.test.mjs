@@ -140,7 +140,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   const createdApproveSend = new Set([...SOURCE_APPROVE_SEND.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdApproveSend], [AI_AGENT_STAFF_RPC.draftApproveSend], "it adds exactly the approval that authorizes the send");
   const createdB2b = new Set([...SOURCE_B2B.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
-  assert.deepEqual([...createdB2b].sort(), PARTNER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`).sort(), "the B2B migration adds exactly the partner tools");
+  assert.deepEqual([...createdB2b].sort(), [...PARTNER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), AI_AGENT_RUNTIME_RPC.b2bFollowUp].sort(),
+    "the B2B migration adds exactly the partner tools and the follow-up hold");
   for (const name of [
     ...Object.values(AI_AGENT_STAFF_RPC),
     ...Object.values(AI_AGENT_RUNTIME_RPC),

@@ -138,18 +138,60 @@ SELECT pg_temp.a514_replace('platform.ai_agents_run_authorize_v1(uuid,text,boole
   $new$'runBudgetUsd', CASE WHEN a.key = 'b2b' THEN round(LEAST(NULLIF(a.run_budget_usd, 0),
       platform_private.b2b_agent_budget_left_cents(p_organization_id) / 100.0), 2) ELSE a.run_budget_usd END, $new$);
 
--- Резерв: строка агента здесь уже заблокирована, поэтому два поручения разом лимит не обойдут. Запуск по расписанию
--- Claude уже выполнил — он только записывается.
+-- Резерв: строка агента здесь уже заблокирована. Бюджет сессии берётся из остатка, посчитанного под этим замком (проверка
+-- права раньше замок не держит), поэтому два поручения разом лимит не обойдут. Запуск по расписанию Claude уже выполнил —
+-- он только записывается.
+SELECT pg_temp.a514_replace(
+  'platform.ai_agent_runtime_run_reserve_v1(uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid)',
+  $old$DECLARE a platform_private.ai_agents; v_id UUID; v_existing UUID;$old$,
+  $new$DECLARE a platform_private.ai_agents; v_id UUID; v_existing UUID; v_left INTEGER;$new$);
 SELECT pg_temp.a514_replace(
   'platform.ai_agent_runtime_run_reserve_v1(uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid)',
   $old$  INSERT INTO platform_private.ai_agent_runs (organization_id, agent_key, trigger_kind, dedupe_key, started_by_membership_id,
 $old$,
-  $new$  IF p_key = 'b2b' AND p_trigger_kind <> 'schedule'
-    AND platform_private.b2b_agent_budget_left_cents(p_organization_id) < 10 THEN
-    RETURN jsonb_build_object('reserved', FALSE, 'reason', 'daily_limit');
+  $new$  IF p_key = 'b2b' AND p_trigger_kind <> 'schedule' THEN
+    v_left := platform_private.b2b_agent_budget_left_cents(p_organization_id);
+    IF v_left < 10 THEN
+      RETURN jsonb_build_object('reserved', FALSE, 'reason', 'daily_limit');
+    END IF;
   END IF;
   INSERT INTO platform_private.ai_agent_runs (organization_id, agent_key, trigger_kind, dedupe_key, started_by_membership_id,
 $new$);
+SELECT pg_temp.a514_replace(
+  'platform.ai_agent_runtime_run_reserve_v1(uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid)',
+  $old$  RETURN jsonb_build_object('reserved', TRUE, 'runId', v_id);$old$,
+  $new$  RETURN jsonb_build_object('reserved', TRUE, 'runId', v_id) || CASE WHEN v_left IS NULL THEN '{}'::JSONB
+    ELSE jsonb_build_object('budgetUsd', round(LEAST(NULLIF(a.run_budget_usd, 0), v_left / 100.0), 2)) END;$new$);
+
+-- Продолжение разговора. Сессия может тратить до своего бюджета и после конца запуска, поэтому продолжают только
+-- сегодняшний запуск и только пока остаток суток покрывает всё, что эта сессия ещё может потратить. Запуск помечается
+-- работающим под замком агента: следующее поручение уже считает его по полному бюджету.
+CREATE FUNCTION platform.ai_agent_runtime_b2b_follow_up_v1(p_organization_id UUID, p_run_id UUID)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  a platform_private.ai_agents;
+  r platform_private.ai_agent_runs;
+BEGIN
+  PERFORM platform_private.require_p2g_service();
+  SELECT * INTO a FROM platform_private.ai_agents AS x
+  WHERE x.organization_id = p_organization_id AND x.key = 'b2b' FOR UPDATE;
+  SELECT * INTO r FROM platform_private.ai_agent_runs AS x
+  WHERE x.organization_id = p_organization_id AND x.id = p_run_id AND x.agent_key = 'b2b' FOR UPDATE;
+  IF a.key IS NULL OR r.id IS NULL THEN
+    RAISE EXCEPTION 'ai_agent_run_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  IF r.status = 'budget_reached'
+    OR (r.started_at AT TIME ZONE 'Asia/Bishkek')::DATE <> (statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE
+    OR (r.status NOT IN ('starting', 'running') AND platform_private.b2b_agent_budget_left_cents(p_organization_id)
+      < greatest(round(a.run_budget_usd * 100) - r.cost_cents, 10)) THEN
+    RETURN jsonb_build_object('reserved', FALSE, 'reason', 'daily_limit');
+  END IF;
+  IF r.status <> 'running' THEN
+    PERFORM platform.ai_agent_runtime_run_update_v1(p_organization_id, p_run_id, '{"status":"running"}'::JSONB);
+  END IF;
+  RETURN jsonb_build_object('reserved', TRUE, 'previousStatus', r.status);
+END
+$$;
 
 -- Настройки: «Авто» и события у «Партнёров» не включаются, расписание не чаще раза в сутки, бюджет запуска в пределах
 -- суточного лимита. Проверяются только изменения: выключить агента можно всегда.
@@ -396,7 +438,8 @@ BEGIN
   IF v_other IS NOT NULL THEN
     RETURN jsonb_build_object('status', 'duplicate', 'partner_id', v_other);
   END IF;
-  PERFORM platform_private.b2b_link_existing_chats(p_organization_id, partner.id);
+  -- Старые чаты агент не открывает: номер мог быть подброшен на странице. Совпавший чат человек видит на карточке и
+  -- относит к партнёру сам («Это партнёр»).
   PERFORM platform_private.b2b_agent_audit(p_organization_id, 'b2b.agent.contact.add', partner.id, NULL);
   RETURN jsonb_build_object('status', 'saved', 'partner_id', partner.id);
 END
@@ -507,7 +550,8 @@ REVOKE ALL ON FUNCTION
   platform.ai_agent_tool_update_partner_v1(UUID, TEXT, JSONB),
   platform.ai_agent_tool_draft_partner_message_v1(UUID, TEXT, JSONB),
   platform.ai_agent_tool_add_partner_note_v1(UUID, TEXT, JSONB),
-  platform.ai_agent_tool_stop_partner_v1(UUID, TEXT, JSONB)
+  platform.ai_agent_tool_stop_partner_v1(UUID, TEXT, JSONB),
+  platform.ai_agent_runtime_b2b_follow_up_v1(UUID, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION
   platform.ai_agent_tool_list_partners_v1(UUID, TEXT, JSONB),
@@ -517,7 +561,8 @@ GRANT EXECUTE ON FUNCTION
   platform.ai_agent_tool_update_partner_v1(UUID, TEXT, JSONB),
   platform.ai_agent_tool_draft_partner_message_v1(UUID, TEXT, JSONB),
   platform.ai_agent_tool_add_partner_note_v1(UUID, TEXT, JSONB),
-  platform.ai_agent_tool_stop_partner_v1(UUID, TEXT, JSONB)
+  platform.ai_agent_tool_stop_partner_v1(UUID, TEXT, JSONB),
+  platform.ai_agent_runtime_b2b_follow_up_v1(UUID, UUID)
   TO service_role;
 
 DO $a514_verify$
@@ -531,7 +576,8 @@ BEGIN
     'platform.ai_agent_tool_update_partner_v1(uuid,text,jsonb)',
     'platform.ai_agent_tool_draft_partner_message_v1(uuid,text,jsonb)',
     'platform.ai_agent_tool_add_partner_note_v1(uuid,text,jsonb)',
-    'platform.ai_agent_tool_stop_partner_v1(uuid,text,jsonb)'
+    'platform.ai_agent_tool_stop_partner_v1(uuid,text,jsonb)',
+    'platform.ai_agent_runtime_b2b_follow_up_v1(uuid,uuid)'
   ] LOOP
     IF has_function_privilege('anon', signature, 'EXECUTE') OR has_function_privilege('authenticated', signature, 'EXECUTE')
       OR NOT has_function_privilege('service_role', signature, 'EXECUTE')

@@ -339,6 +339,8 @@ export const AI_AGENT_RUNTIME_RPC = {
   syncRecord: "ai_agent_runtime_sync_record_v1",
   tokenSet: "ai_agent_runtime_token_set_v1",
   runReserve: "ai_agent_runtime_run_reserve_v1",
+  /** Миграция 514: можно ли продолжить разговор с «Партнёрами» в суточном лимите; разрешённый запуск помечается работающим. */
+  b2bFollowUp: "ai_agent_runtime_b2b_follow_up_v1",
   runUpdate: "ai_agent_runtime_run_update_v1",
   runGet: "ai_agent_runtime_run_get_v1",
   runsOpen: "ai_agent_runtime_runs_open_v1",

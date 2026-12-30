@@ -1,5 +1,5 @@
 import {
-  SALES_NEW_SOURCES, SALES_SOURCES, SALES_SOURCE_WORDS, salesCounts, salesShare,
+  SALES_SOURCES, SALES_TOTAL_SOURCES, SALES_SOURCE_WORDS, salesCounts, salesShare,
   type SalesOwner, type SalesPeriod, type SalesRow, type SalesSourceFilter,
 } from "@/lib/v3/today-sales";
 
@@ -10,7 +10,7 @@ const CHIP = "v3-choice flex min-h-11 flex-col items-start justify-center rounde
 
 /**
  * Воронки — источники лидов: у каждого сразу лиды и конверсия в передачу, нажатие открывает его шаги ниже. «Вне итога» —
- * карточки телефонии и перенос из amoCRM. Источник без лидов за период не показывается, пока не выбран.
+ * карточки, заведённые телефонией. Источник без лидов за период не показывается, пока не выбран.
  */
 export function TodaySalesSources({ rows, period, owner, selected, onSelect }: Readonly<{
   rows: readonly SalesRow[];
@@ -21,7 +21,7 @@ export function TodaySalesSources({ rows, period, owner, selected, onSelect }: R
 }>) {
   const chip = (source: SalesSourceFilter) => {
     const counts = salesCounts(rows, period, owner, source);
-    if (source !== "new" && source !== selected && counts.leads === 0) return null;
+    if (source !== "total" && source !== selected && counts.leads === 0) return null;
     const conversion = salesShare(counts.handed, counts.leads);
     return (
       <button key={source} type="button" aria-pressed={source === selected} onClick={() => onSelect(source)} className={CHIP} data-sales-source={source}>
@@ -30,13 +30,17 @@ export function TodaySalesSources({ rows, period, owner, selected, onSelect }: R
       </button>
     );
   };
-  const outside = SALES_SOURCES.filter((source) => !SALES_NEW_SOURCES.includes(source)).map(chip).filter(Boolean);
+  const outside = SALES_SOURCES.filter((source) => !SALES_TOTAL_SOURCES.includes(source)).map(chip).filter(Boolean);
   return (
     <div role="group" aria-label="Воронки по источникам" className="flex min-w-0 flex-wrap items-center gap-1">
-      {chip("new")}
-      {SALES_NEW_SOURCES.map(chip)}
-      {outside.length ? <span className="ml-2 t-meta text-fg-3">вне итога:</span> : null}
-      {outside}
+      {chip("total")}
+      {SALES_TOTAL_SOURCES.map(chip)}
+      {outside.length ? (
+        <div className="flex items-center gap-1">
+          <span className="ml-2 t-meta text-fg-3">вне итога:</span>
+          {outside}
+        </div>
+      ) : null}
     </div>
   );
 }

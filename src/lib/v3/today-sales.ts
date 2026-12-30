@@ -18,14 +18,14 @@ export const SALES_PERIOD_WORDS: Readonly<Record<SalesPeriod, Readonly<{ label: 
   month: { label: "Месяц", previous: "прошлые 30 дней" },
 };
 
-export const SALES_SOURCES = ["whatsapp", "instagram", "website", "other", "calls", "amocrm"] as const;
+export const SALES_SOURCES = ["whatsapp", "instagram", "website", "other", "amocrm", "calls"] as const;
 export type SalesSource = (typeof SALES_SOURCES)[number];
-/** Общий итог — обращения клиентов. Карточки, заведённые телефонией, и перенос из amoCRM искажают конверсию и стоят отдельно. */
-export const SALES_NEW_SOURCES: readonly SalesSource[] = ["whatsapp", "instagram", "website", "other"];
-export type SalesSourceFilter = SalesSource | "new";
+/** Общий итог — обращения периода, и перенесённые из amoCRM. Карточки, заведённые телефонией, искажают конверсию и стоят отдельно. */
+export const SALES_TOTAL_SOURCES: readonly SalesSource[] = ["whatsapp", "instagram", "website", "other", "amocrm"];
+export type SalesSourceFilter = SalesSource | "total";
 export const SALES_SOURCE_WORDS: Readonly<Record<SalesSourceFilter, string>> = {
-  new: "Итого", whatsapp: "WhatsApp", instagram: "Instagram", website: "Сайт", other: "Прочее",
-  calls: "Звонки (авто)", amocrm: "Перенос из amoCRM",
+  total: "Итого", whatsapp: "WhatsApp", instagram: "Instagram", website: "Сайт", other: "Прочее",
+  amocrm: "Перенос из amoCRM", calls: "Звонки (авто)",
 };
 
 export const SALES_STEPS = ["leads", "qualified", "meeting", "met", "handed"] as const;
@@ -97,7 +97,7 @@ export function salesCounts(rows: readonly SalesRow[], period: SalesPeriod, owne
   for (const row of rows) {
     if (row.period !== period) continue;
     if (owner.unowned ? row.owner !== null : owner.membershipId !== null && row.owner !== owner.membershipId) continue;
-    if (source === "new" ? !SALES_NEW_SOURCES.includes(row.source) : row.source !== source) continue;
+    if (source === "total" ? !SALES_TOTAL_SOURCES.includes(row.source) : row.source !== source) continue;
     for (const key of COUNT_KEYS) total[key] += row[key];
   }
   return total;

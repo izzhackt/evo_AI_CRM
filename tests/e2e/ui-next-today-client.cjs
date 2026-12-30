@@ -597,6 +597,7 @@ async function main() {
     const { context, page, errors } = await open(todayPages["sales-conversion-head"], "d1440", "");
     const card = page.locator("[data-today-sales]");
     const conversion = () => card.locator("[data-sales-conversion]").innerText();
+    report("d1440: sales total holds the amoCRM deals and not the auto call cards", (await conversion()).includes("из 62"), await conversion());
     await page.getByRole("button", { name: "7 дней" }).click();
     report("d1440: sales period changes the numbers", (await conversion()).includes("меньше 10"), await conversion());
     await page.getByRole("button", { name: "Месяц" }).click();

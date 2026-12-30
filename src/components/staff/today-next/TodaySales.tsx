@@ -25,7 +25,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
   const router = useRouter();
   const { selection } = useTodayView(board);
   const [period, setPeriod] = useState<SalesPeriod>("month");
-  const [source, setSource] = useState<SalesSourceFilter>("new");
+  const [source, setSource] = useState<SalesSourceFilter>("total");
   const [opened, setOpened] = useState<SalesStep | null>(null);
   if (read.status === "unavailable") {
     if (selection.department && selection.department.section !== "sales") return null;
@@ -49,7 +49,8 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
             <p>Лиды, созданные за период по Бишкеку, без прямых заявок на поступление и строк «Отчёта продаж». Месяц — 30 дней.</p>
             <p>Проценты — доля от этих лидов; меньше 10 — только число. Конверсия — переданы в поступление; у свежих лидов она ещё растёт.</p>
             <p>«Квалифицированы» и «Переданы» считаются как в «Маркетинге», встреча — только отмеченная в CRM.</p>
-            <p>Вне итога: «Звонки (авто)» — карточки с незнакомых номеров, «Перенос из amoCRM» — старые сделки.</p>
+            <p>У перенесённых из amoCRM нет истории этапов: квалификация и встречи у них занижены. Сделки, закрытые до переноса, здесь не все, поэтому с теми днями не сравниваем.</p>
+            <p>Вне итога только «Звонки (авто)» — карточки, заведённые телефонией с незнакомых номеров.</p>
           </HelpTip>
         </div>
         <div role="group" aria-label="Период" className="v3-segments flex w-fit items-center rounded-ctl px-0.5">
@@ -65,7 +66,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
           key={`${period}:${source}:${opened}:${owner.membershipId}:${owner.unowned}`}
           query={{ period, source, step: opened, owner: owner.membershipId, unowned: owner.unowned, offset: 0 }}
           title={SALES_STEP_WORDS[opened]}
-          description={[SALES_PERIOD_WORDS[period].label, source === "new" ? "без звонков и amoCRM" : SALES_SOURCE_WORDS[source], who].filter(Boolean).join(" · ")}
+          description={[SALES_PERIOD_WORDS[period].label, source === "total" ? "без авто-звонков" : SALES_SOURCE_WORDS[source], who].filter(Boolean).join(" · ")}
           today={read.data.today}
           onClose={() => setOpened(null)}
         />

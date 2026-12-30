@@ -47,7 +47,7 @@ export type SalesLeadsQuery = Readonly<{
 export type SalesLeadsRead = Readonly<{ status: "ok"; total: number; rows: readonly SalesLead[] }> | Readonly<{ status: "error" }>;
 
 const validQuery = ({ period, source, step, owner, unowned, offset }: SalesLeadsQuery) =>
-  SALES_PERIODS.includes(period) && (source === "new" || SALES_SOURCES.includes(source)) && SALES_STEPS.includes(step)
+  SALES_PERIODS.includes(period) && (source === "total" || SALES_SOURCES.includes(source)) && SALES_STEPS.includes(step)
   && (owner === null || isUuid(owner)) && typeof unowned === "boolean" && Number.isSafeInteger(offset) && offset >= 0 && offset <= 10_000;
 
 /** Лиды за числом дашборда: тот же отбор делает база, здесь только слова — имя, этап, ссылка на карточку. */

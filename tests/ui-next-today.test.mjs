@@ -388,17 +388,17 @@ function readSales(name) {
   };
 }
 
-test("«Лиды и конверсия»: у руководителя — отдел без звонков и amoCRM, на вкладке человека — его числа, доли от лидов", () => {
+test("«Лиды и конверсия»: у руководителя — отдел вместе с amoCRM без авто-звонков, на вкладке человека — его числа, доли от лидов", () => {
   const head = readSales("sales-conversion-head");
   assert.equal(head.title, "Лиды и конверсия");
-  assert.match(head.conversion, /5 % переданы 1 из 22$/u);
-  assert.match(head.steps.leads.words, /^Лиды 22 прошлые 30 дней: 9/u);
-  assert.match(head.steps.qualified.words, /^Квалифицированы 7 32 %/u);
-  assert.deepEqual(head.sources.map(([source]) => source), ["new", "whatsapp", "instagram", "other", "calls", "amocrm"], "источник без лидов не показан");
-  assert.deepEqual(head.sources.filter(([, pressed]) => pressed).map(([source]) => source), ["new"]);
+  assert.match(head.conversion, /8 % переданы 5 из 62$/u);
+  assert.match(head.steps.leads.words, /^Лиды 62 прошлые 30 дней: 9/u);
+  assert.match(head.steps.qualified.words, /^Квалифицированы 7 11 %/u);
+  assert.deepEqual(head.sources.map(([source]) => source), ["total", "whatsapp", "instagram", "other", "amocrm", "calls"], "источник без лидов не показан");
+  assert.deepEqual(head.sources.filter(([, pressed]) => pressed).map(([source]) => source), ["total"]);
   const person = readSales("sales-conversion-person");
   assert.match(person.conversion, /7 % переданы 1 из 14$/u);
-  assert.deepEqual(person.sources.map(([source]) => source), ["new", "whatsapp", "calls"]);
+  assert.deepEqual(person.sources.map(([source]) => source), ["total", "whatsapp", "calls"]);
   assert.deepEqual([person.steps.leads.button, person.steps.handed.button], [true, true]);
 });
 

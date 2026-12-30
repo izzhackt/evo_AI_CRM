@@ -1,5 +1,5 @@
 // «Лиды и конверсия» на «Сегодня» отдела продаж (31.12.2026). Проверяется то, что обещано экрану: цифры складываются по периоду,
-// человеку и источнику; звонки телефонии и перенос из amoCRM не входят в общий итог; на малой базе нет процента; вкладка не про
+// человеку и источнику; перенос из amoCRM входит в общий итог, а звонки телефонии — нет; на малой базе нет процента; вкладка не про
 // продажи карточки не показывает; кто продаж не ведёт, до базы не доходит. Счёт и права в самой базе доказывает
 // supabase/tests/platform_sales_conversion_dashboard.sql. Данные синтетические.
 import assert from "node:assert/strict";
@@ -49,19 +49,20 @@ const ROWS = [
   row("month", B, "instagram", 6, { qualified: 1 }),
   row("month", null, "other", 4, { previous: 2 }),
   row("month", A, "calls", 30, { qualified: 3, handed: 1 }),
-  row("month", B, "amocrm", 40, { qualified: 9, handed: 4 }),
+  row("month", B, "amocrm", 40, { qualified: 9, handed: 4, previous: 9 }),
   row("week", A, "whatsapp", 7, { qualified: 2 }),
 ];
 const everyone = { membershipId: null, unowned: false };
 
-test("числа складываются по периоду, человеку и источнику; звонки и amoCRM в общий итог не входят", () => {
-  assert.deepEqual(salesCounts(ROWS, "month", everyone, "new"), { leads: 30, qualified: 9, meeting: 3, met: 2, handed: 1, previous: 7 });
-  assert.deepEqual(salesCounts(ROWS, "month", { membershipId: A, unowned: false }, "new"), { leads: 20, qualified: 8, meeting: 3, met: 2, handed: 1, previous: 5 });
-  assert.equal(salesCounts(ROWS, "month", { membershipId: null, unowned: true }, "new").leads, 4);
+test("числа складываются по периоду, человеку и источнику; amoCRM в общем итоге, а звонки телефонии — нет", () => {
+  assert.deepEqual(salesCounts(ROWS, "month", everyone, "total"), { leads: 70, qualified: 18, meeting: 3, met: 2, handed: 5, previous: 16 });
+  assert.deepEqual(salesCounts(ROWS, "month", { membershipId: A, unowned: false }, "total"), { leads: 20, qualified: 8, meeting: 3, met: 2, handed: 1, previous: 5 });
+  assert.equal(salesCounts(ROWS, "month", { membershipId: B, unowned: false }, "total").leads, 46);
+  assert.equal(salesCounts(ROWS, "month", { membershipId: null, unowned: true }, "total").leads, 4);
   assert.equal(salesCounts(ROWS, "month", everyone, "calls").leads, 30);
   assert.equal(salesCounts(ROWS, "month", everyone, "amocrm").handed, 4);
-  assert.equal(salesCounts(ROWS, "week", everyone, "new").leads, 7);
-  assert.equal(salesCounts(ROWS, "today", everyone, "new").leads, 0);
+  assert.equal(salesCounts(ROWS, "week", everyone, "total").leads, 7);
+  assert.equal(salesCounts(ROWS, "today", everyone, "total").leads, 0);
 });
 
 test("процент — доля от лидов: меньше десяти без процента, ноль из многих — число, «100 %» только когда все", () => {
@@ -142,7 +143,7 @@ test("отказ базы прячет карточку, сбой и чужой 
 test("лиды за числом: отбор уходит в базу как есть, имя, этап, день по Бишкеку и ссылка — словами экрана", async () => {
   const lead = (n, fields) => ({ lead_id: id(n), name: "Нурай Образцова", phone: "+996700000011", source: "whatsapp", stage: "qualified", owner: "Бурулай Примерова", created_at: "2026-12-30T20:30:00+00:00", ...fields });
   const db = database({ data: { total: 3, rows: [lead(1, {}), lead(2, { name: "Неизвестный номер ••••0011", source: "phone_call", stage: "handed_off", owner: null }), lead(3, { stage: "closed" })] }, error: null });
-  const query = { period: "week", source: "new", step: "qualified", owner: B, unowned: false, offset: 50 };
+  const query = { period: "week", source: "total", step: "qualified", owner: B, unowned: false, offset: 50 };
   const read = await readSalesLeads(seller, query, db.open);
   assert.equal(read.status, "ok");
   assert.equal(read.total, 3);
@@ -150,15 +151,15 @@ test("лиды за числом: отбор уходит в базу как е�
   assert.deepEqual([read.rows[1].stage, read.rows[1].owner, read.rows[2].stage], ["Переданы", null, "Закрыт"]);
   assert.ok(read.rows[1].name.includes("0011"), read.rows[1].name);
   assert.deepEqual(db.calls, [{ schema: "platform", name: "staff_sales_conversion_leads_v1", args: {
-    p_organization_id: ORG, p_period: "week", p_source: "new", p_step: "qualified", p_owner_membership_id: B, p_unowned: false, p_limit: 50, p_offset: 50,
+    p_organization_id: ORG, p_period: "week", p_source: "total", p_step: "qualified", p_owner_membership_id: B, p_unowned: false, p_limit: 50, p_offset: 50,
   } }]);
 });
 
 test("кривой отбор и чужая роль — отказ до базы; отказ базы — ошибка, а не пустой список", async () => {
   const db = database({ data: { total: 0, rows: [] }, error: null });
-  const good = { period: "month", source: "new", step: "leads", owner: null, unowned: false, offset: 0 };
+  const good = { period: "month", source: "total", step: "leads", owner: null, unowned: false, offset: 0 };
   for (const query of [
-    { ...good, period: "year" }, { ...good, source: "sales_report" }, { ...good, step: "won" }, { ...good, owner: "nobody" },
+    { ...good, period: "year" }, { ...good, source: "sales_report" }, { ...good, source: "new" }, { ...good, step: "won" }, { ...good, owner: "nobody" },
     { ...good, unowned: "yes" }, { ...good, offset: -1 }, { ...good, offset: 1.5 },
   ]) assert.deepEqual(await readSalesLeads(seller, query, db.open), { status: "error" }, JSON.stringify(query));
   assert.deepEqual(await readSalesLeads(curator, good, db.open), { status: "error" });

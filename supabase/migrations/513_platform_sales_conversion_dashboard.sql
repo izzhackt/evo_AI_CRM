@@ -2,14 +2,17 @@
 -- воронкам/конверсия овералл/лиды»). Только чтение.
 --
 -- Определения «квалифицирован» и «передан» не заводятся заново: берутся из когорты «Маркетинга»
--- (platform_private.marketing_cohort, миграция 485). Здесь только то, чего у неё нет: встречи, две группы лидов, которые
--- искажают конверсию (перенос из amoCRM и лиды, заведённые самой телефонией), и права дашборда.
+-- (platform_private.marketing_cohort, миграция 485). Здесь только то, чего у неё нет: встречи, источники для разбивки,
+-- сравнение с прошлым периодом и права дашборда.
 --
 --  * Когорта — лиды, созданные за период по Бишкеку, без «admissions_direct» и «sales_report», как в «Маркетинге».
 --  * «Назначена встреча» — стоит на шаге встречи («Назначена», «Проведена», «Не пришёл») или переход в такой шаг был записан.
 --    «Встреча проведена» — то же для «Встреча проведена». Передача без отметки встречи встречей не считается.
 --  * Перенесён из amoCRM — карточку создал перенос (дата карточки равна дате сделки в amoCRM); сделка, дописанная в уже
---    существующую карточку, сюда не относится. Лид телефонии — карточку завёл звонок с незнакомого номера.
+--    существующую карточку, сюда не относится. Это обращения своего периода, в общий итог они входят. Лид телефонии —
+--    карточку завёл звонок с незнакомого номера: отдельная группа вне итога.
+--  * Прошлый период сравнивается, только если он начинается не раньше дня переноса из amoCRM: из сделок, закрытых до
+--    переноса, в CRM есть не все, и сравнение с тем временем показывало бы рост, которого не было.
 --  * Права: системный админ и тот, кому «назначать ответственных» выдано на всю организацию (руководитель продаж), видят весь
 --    отдел; кто ведёт свои лиды продаж — только свои; кураторы и все прочие получают 42501. Проверка внутри функций.
 
@@ -107,7 +110,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 
 -- Цифры трёх периодов разом (сегодня, 7 дней, 30 дней) по ответственным и источникам: переключение периода и вкладки
--- человека не ходит на сервер. «previous» — лиды того же периода перед этим, к этому же часу.
+-- человека не ходит на сервер. «previous» — лиды того же периода перед этим, к этому же часу; 0, если сравнивать не с чем.
 CREATE FUNCTION platform.staff_sales_conversion_v1(p_organization_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -115,9 +118,15 @@ DECLARE
   actor RECORD;
   v_now TIMESTAMPTZ := statement_timestamp();
   v_today DATE := (statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
+  v_transfer DATE;
   v_rows JSONB;
 BEGIN
   SELECT * INTO actor FROM platform_private.sales_conversion_actor(p_organization_id);
+  -- День переноса из amoCRM — первый, когда перенос сам завёл карточку; NULL — переноса не было.
+  SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE INTO v_transfer
+  FROM platform.external_identifiers AS e
+  JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
+  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead';
   WITH facts AS MATERIALIZED (
     SELECT f.* FROM platform_private.sales_conversion_facts(p_organization_id, v_today - 59, v_today) AS f
     WHERE actor.team OR f.owner_membership_id = actor.membership_id
@@ -133,7 +142,7 @@ BEGIN
     UNION ALL
     SELECT p.period, f.owner_membership_id, f.source_group, 0, 0, 0, 0, 0, 1
     FROM periods AS p JOIN facts AS f ON f.day BETWEEN p.previous_from AND p.previous_to
-      AND f.created_at <= v_now - p.length
+      AND f.created_at <= v_now - p.length AND (v_transfer IS NULL OR p.previous_from >= v_transfer)
   ), grouped AS (
     SELECT period, owner, source, sum(leads) AS leads, sum(qualified) AS qualified, sum(meeting) AS meeting,
       sum(met) AS met, sum(handed) AS handed, sum(previous) AS previous
@@ -162,7 +171,7 @@ BEGIN
   SELECT * INTO actor FROM platform_private.sales_conversion_actor(p_organization_id);
   v_from := CASE p_period WHEN 'today' THEN v_today WHEN 'week' THEN v_today - 6 WHEN 'month' THEN v_today - 29 END;
   IF v_from IS NULL
-     OR p_source IS NULL OR p_source NOT IN ('new', 'whatsapp', 'instagram', 'website', 'other', 'calls', 'amocrm')
+     OR p_source IS NULL OR p_source NOT IN ('total', 'whatsapp', 'instagram', 'website', 'other', 'amocrm', 'calls')
      OR p_step IS NULL OR p_step NOT IN ('leads', 'qualified', 'meeting', 'met', 'handed')
      OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100
      OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 10000 THEN
@@ -178,7 +187,7 @@ BEGIN
     WHERE (actor.team OR f.owner_membership_id = actor.membership_id)
       AND (p_owner_membership_id IS NULL OR f.owner_membership_id = p_owner_membership_id)
       AND (p_unowned IS NOT TRUE OR f.owner_membership_id IS NULL)
-      AND (f.source_group = p_source OR (p_source = 'new' AND f.source_group NOT IN ('calls', 'amocrm')))
+      AND (f.source_group = p_source OR (p_source = 'total' AND f.source_group <> 'calls'))
       AND CASE p_step WHEN 'leads' THEN TRUE WHEN 'qualified' THEN f.qualified WHEN 'meeting' THEN f.meeting
         WHEN 'met' THEN f.met WHEN 'handed' THEN f.handed_off END
   ), page AS (

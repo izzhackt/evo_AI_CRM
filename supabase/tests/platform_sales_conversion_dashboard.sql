@@ -4,7 +4,8 @@
 -- triggers off: only the two reads are under test.
 --
 -- Proves: periods are Bishkek days and the previous period stops at this hour; sources are split (WhatsApp, Instagram, сайт,
--- другое, auto call leads, amoCRM transfer) and a deal merely linked to an existing card is not a transfer; «квалифицирован»
+-- другое, amoCRM transfer, auto call leads), the total holds all but the auto call leads, and a deal merely linked to an
+-- existing card is not a transfer; no previous period that starts before the transfer day is compared; «квалифицирован»
 -- and «передан» are the «Маркетинг» answers; a meeting counts only when marked (stage or a recorded move that changed the
 -- stage); the head (organization-wide «назначать ответственных») and the admin see the department, a salesperson only own
 -- leads, a department-scoped head too; a curator and anon get nothing; the private helpers stay closed.
@@ -148,7 +149,7 @@ INSERT INTO a513_leads VALUES
   (11, 3,    'instagram',       'new',               'open',         1,  TRUE,  NULL,      NULL,                FALSE),
   (12, 4,    'whatsapp',        'no_answer',         'open',         10, FALSE, NULL,      'met_then_back',     FALSE),
   (13, 3,    'website',         'meeting_scheduled', 'disqualified', 20, FALSE, NULL,      NULL,                FALSE),
-  (14, 4,    'instagram',       'new',               'open',         40, FALSE, NULL,      NULL,                FALSE),
+  (14, 4,    'instagram',       'new',               'open',         40, FALSE, 'amo_new', NULL,                FALSE),
   (15, 3,    'whatsapp',        'new',               'open',         60, FALSE, NULL,      NULL,                FALSE),
   (16, 3,    'sales_report',    'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
   (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE);
@@ -171,7 +172,8 @@ SELECT pg_temp.a513_id(1),
   CASE WHEN ident = 'call' THEN 'call_lead' ELSE 'lead' END,
   'a513-' || k, pg_temp.a513_id(1000 + k),
   pg_temp.a513_ts(age, late) - CASE WHEN ident = 'amo_old' THEN INTERVAL '3 days' ELSE INTERVAL '0' END,
-  now(), 'a513-suite'
+  -- The transfer ran 70 days ago; the older link of a deal to an existing card (lead 9) is not that day.
+  now() - CASE WHEN ident = 'amo_old' THEN INTERVAL '100 days' ELSE INTERVAL '70 days' END, 'a513-suite'
 FROM a513_leads WHERE ident IS NOT NULL;
 -- A recorded move: 1 — «meeting_scheduled» chosen but the stage did not change (must not count);
 -- 12 — moved to «qualified», then to «meeting_completed», then back to «no_answer».
@@ -224,8 +226,8 @@ RETURNS BIGINT LANGUAGE SQL STABLE AS $$
   WHERE a.who = p_who AND r ->> 'period' = p_period AND r ->> 'source' = ANY (p_sources)
     AND (p_owner IS NULL OR (r ->> 'owner')::UUID = pg_temp.a513_id(300 + p_owner))
 $$;
-CREATE FUNCTION pg_temp.a513_new() RETURNS TEXT[] LANGUAGE SQL IMMUTABLE AS $$
-  SELECT ARRAY['whatsapp', 'instagram', 'website', 'other']
+CREATE FUNCTION pg_temp.a513_total() RETURNS TEXT[] LANGUAGE SQL IMMUTABLE AS $$
+  SELECT ARRAY['whatsapp', 'instagram', 'website', 'other', 'amocrm']
 $$;
 
 SELECT pg_temp.a513_assert(body ->> 'scope' = 'team', who || ' must see the department: ' || body::TEXT)
@@ -235,23 +237,24 @@ FROM a513_answers WHERE who IN ('a', 'b', 'dept');
 SELECT pg_temp.a513_assert((SELECT body FROM a513_answers WHERE who = 'curator') ->> 'error' = '42501',
   'a curator must be refused');
 
--- leads, qualified, meeting, met, handed, previous for «new» leads of the department. «Qualified» is the «Маркетинг» answer
--- (485), so a «potential» lead (9) counts too.
+-- leads, qualified, meeting, met, handed, previous of the department total. «Qualified» is the «Маркетинг» answer (485), so
+-- a «potential» lead (9) counts too; lead 8 is a transferred deal and lead 14 a transferred one in the previous 30 days.
 SELECT pg_temp.a513_assert(
-  ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'leads'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'qualified'),
-    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'meeting'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'met'),
-    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'handed'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'previous')]
+  ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'leads'), pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'qualified'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'meeting'), pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'met'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'handed'), pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'previous')]
   = want,
-  format('department %s: got %s', p, ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'leads'),
-    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'qualified'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'meeting'),
-    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'met'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'handed'),
-    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'previous')]::TEXT))
+  format('department %s: got %s', p, ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'leads'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'qualified'), pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'meeting'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'met'), pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'handed'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_total(), 'previous')]::TEXT))
 FROM (VALUES
   ('today', ARRAY[2, 1, 0, 0, 0, 1]::BIGINT[]),
-  ('week',  ARRAY[9, 5, 2, 1, 1, 1]::BIGINT[]),
-  ('month', ARRAY[11, 7, 4, 2, 1, 1]::BIGINT[])
+  ('week',  ARRAY[10, 6, 3, 2, 1, 1]::BIGINT[]),
+  ('month', ARRAY[12, 8, 5, 3, 1, 1]::BIGINT[])
 ) AS v(p, want);
--- The two distorting groups are apart; a deal only linked to a card is not a transfer (lead 9 is WhatsApp).
+-- Auto call leads are apart and the transfer has its own row; a deal only linked to a card is not a transfer (lead 9 is
+-- WhatsApp).
 SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', ARRAY['calls'], 'leads') = 1
   AND pg_temp.a513_sum('head', 'month', ARRAY['amocrm'], 'leads') = 1
   AND pg_temp.a513_sum('head', 'month', ARRAY['amocrm'], 'met') = 1
@@ -260,19 +263,19 @@ SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', ARRAY['calls'], 'le
   AND pg_temp.a513_sum('head', 'month', ARRAY['website'], 'leads') = 2
   AND pg_temp.a513_sum('head', 'month', ARRAY['other'], 'leads') = 1, 'wrong split by source');
 -- Rows carry the owner: the head can look at one person, and the ownerless lead stays ownerless.
-SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 3) = 5
-  AND pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 4) = 5
+SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', pg_temp.a513_total(), 'leads', 3) = 6
+  AND pg_temp.a513_sum('head', 'month', pg_temp.a513_total(), 'leads', 4) = 5
   AND EXISTS (SELECT 1 FROM a513_answers a, jsonb_array_elements(a.body -> 'rows') r
     WHERE a.who = 'head' AND r ->> 'period' = 'month' AND r -> 'owner' = 'null'::JSONB AND r ->> 'leads' = '1'),
   'the head must see each owner and the ownerless lead');
 -- A salesperson gets exactly their own numbers — the same ones the head sees for them.
 SELECT pg_temp.a513_assert(
-  pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'leads') = pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 3)
-  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'qualified') = 3
-  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'meeting') = 1
-  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'handed') = 1
-  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_new(), 'meeting') = 3
-  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_new(), 'met') = 2
+  pg_temp.a513_sum('a', 'month', pg_temp.a513_total(), 'leads') = pg_temp.a513_sum('head', 'month', pg_temp.a513_total(), 'leads', 3)
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_total(), 'qualified') = 4
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_total(), 'meeting') = 2
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_total(), 'handed') = 1
+  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_total(), 'meeting') = 3
+  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_total(), 'met') = 2
   AND NOT EXISTS (SELECT 1 FROM a513_answers a, jsonb_array_elements(a.body -> 'rows') r
     WHERE a.who = 'a' AND (r ->> 'owner')::UUID IS DISTINCT FROM pg_temp.a513_id(303)),
   'a salesperson must see own leads only');
@@ -292,6 +295,22 @@ SELECT pg_temp.a513_assert((m.totals ->> 'leads')::BIGINT = pg_temp.a513_sum('he
 FROM a513_marketing AS m,
   (SELECT ARRAY['whatsapp', 'instagram', 'website', 'other', 'calls', 'amocrm'] AS every) AS s;
 
+-- До переноса из amoCRM в CRM есть не всё: прошлый период, начавшийся раньше дня переноса, не сравнивается. Перенос
+-- «10 дней назад» оставляет только сравнение со вчера, числа самих периодов не меняются.
+SET LOCAL session_replication_role = replica;
+UPDATE platform.external_identifiers SET imported_at = now() - INTERVAL '10 days'
+WHERE organization_id = pg_temp.a513_id(1) AND source_system = 'amocrm' AND lead_id <> pg_temp.a513_id(1009);
+SET LOCAL session_replication_role = origin;
+INSERT INTO a513_answers
+SELECT 'recent', pg_temp.a513_call('authenticated', :'a513_head',
+  format('SELECT platform.staff_sales_conversion_v1(%L)', pg_temp.a513_id(1)));
+SELECT pg_temp.a513_assert(
+  ARRAY[pg_temp.a513_sum('recent', 'today', pg_temp.a513_total(), 'previous'),
+    pg_temp.a513_sum('recent', 'week', pg_temp.a513_total(), 'previous'),
+    pg_temp.a513_sum('recent', 'month', pg_temp.a513_total(), 'previous')] = ARRAY[1, 0, 0]::BIGINT[]
+  AND pg_temp.a513_sum('recent', 'month', pg_temp.a513_total(), 'leads') = 12,
+  'comparison before the transfer day');
+
 -- ---------------------------------------------------------------------------
 -- 2. The leads behind a number.
 -- ---------------------------------------------------------------------------
@@ -303,33 +322,40 @@ SELECT pg_temp.a513_assert(r ->> 'total' = '1' AND r #>> '{rows,0,lead_id}' = pg
   AND r #>> '{rows,0,stage}' = 'handed_off' AND r #>> '{rows,0,owner}' = 'A513 Actor 3'
   AND r #>> '{rows,0,name}' = 'A513 Client 5' AND r #>> '{rows,0,source}' = 'whatsapp'
   AND r #>> '{rows,0,phone}' LIKE '%0005', 'the handed lead: ' || r::TEXT)
-FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''handed''') AS r) AS x;
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''handed''') AS r) AS x;
 SELECT pg_temp.a513_assert(r ->> 'total' = '1' AND r #>> '{rows,0,lead_id}' = pg_temp.a513_id(1010)::TEXT
   AND r #> '{rows,0,owner}' = 'null'::JSONB, 'the ownerless leads: ' || r::TEXT)
-FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''leads'', NULL, TRUE') AS r) AS x;
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''leads'', NULL, TRUE') AS r) AS x;
 SELECT pg_temp.a513_assert(r ->> 'total' = '3'
   AND (SELECT count(*) FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'stage' = 'closed') = 0,
   'WhatsApp leads of one person: ' || r::TEXT)
 FROM (SELECT pg_temp.a513_list(:'a513_head', format('''month'', ''whatsapp'', ''leads'', %L', pg_temp.a513_id(304))) AS r) AS x;
+-- The list behind «Итого» holds exactly the leads of the number: the transferred deal is in it, the auto call card is not.
+SELECT pg_temp.a513_assert(r ->> 'total' = pg_temp.a513_sum('head', 'month', pg_temp.a513_total(), 'leads')::TEXT
+  AND jsonb_array_length(r -> 'rows') = 12
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'lead_id' = pg_temp.a513_id(1008)::TEXT)
+  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'lead_id' = pg_temp.a513_id(1006)::TEXT),
+  'the total list: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''leads''') AS r) AS x;
 -- A dropped lead keeps the steps it reached and says «closed»; newest first.
-SELECT pg_temp.a513_assert(r ->> 'total' = '4' AND r #>> '{rows,3,lead_id}' = pg_temp.a513_id(1013)::TEXT
-  AND r #>> '{rows,3,stage}' = 'closed', 'the meeting leads: ' || r::TEXT)
-FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''meeting''') AS r) AS x;
-SELECT pg_temp.a513_assert(r ->> 'total' = '11' AND jsonb_array_length(r -> 'rows') = 2, 'paging: ' || r::TEXT)
-FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''leads'', NULL, FALSE, 2, 2') AS r) AS x;
-SELECT pg_temp.a513_assert(r ->> 'total' = '4' AND (SELECT count(*) FROM jsonb_array_elements(r -> 'rows') e
+SELECT pg_temp.a513_assert(r ->> 'total' = '5' AND r #>> '{rows,4,lead_id}' = pg_temp.a513_id(1013)::TEXT
+  AND r #>> '{rows,4,stage}' = 'closed', 'the meeting leads: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''meeting''') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '12' AND jsonb_array_length(r -> 'rows') = 2, 'paging: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''leads'', NULL, FALSE, 2, 2') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '5' AND (SELECT count(*) FROM jsonb_array_elements(r -> 'rows') e
     WHERE e ->> 'owner' IS DISTINCT FROM 'A513 Actor 3') = 0, 'a salesperson lists own leads: ' || r::TEXT)
-FROM (SELECT pg_temp.a513_list(:'a513_seller_a', '''week'', ''new'', ''leads''') AS r) AS x;
+FROM (SELECT pg_temp.a513_list(:'a513_seller_a', '''week'', ''total'', ''leads''') AS r) AS x;
 SELECT pg_temp.a513_assert(pg_temp.a513_list(claims, args) ->> 'error' = code, label)
 FROM (VALUES
-  (:'a513_seller_a', format('''month'', ''new'', ''leads'', %L', pg_temp.a513_id(304)), '42501', 'another salesperson'),
-  (:'a513_seller_a', '''month'', ''new'', ''leads'', NULL, TRUE', '42501', 'ownerless leads for a salesperson'),
-  (:'a513_dept_head', format('''month'', ''new'', ''leads'', %L', pg_temp.a513_id(303)), '42501', 'a department-scoped head'),
-  (:'a513_curator', '''month'', ''new'', ''leads''', '42501', 'a curator'),
-  (:'a513_head', '''year'', ''new'', ''leads''', '22023', 'unknown period'),
+  (:'a513_seller_a', format('''month'', ''total'', ''leads'', %L', pg_temp.a513_id(304)), '42501', 'another salesperson'),
+  (:'a513_seller_a', '''month'', ''total'', ''leads'', NULL, TRUE', '42501', 'ownerless leads for a salesperson'),
+  (:'a513_dept_head', format('''month'', ''total'', ''leads'', %L', pg_temp.a513_id(303)), '42501', 'a department-scoped head'),
+  (:'a513_curator', '''month'', ''total'', ''leads''', '42501', 'a curator'),
+  (:'a513_head', '''year'', ''total'', ''leads''', '22023', 'unknown period'),
   (:'a513_head', '''month'', ''sales_report'', ''leads''', '22023', 'unknown source'),
-  (:'a513_head', '''month'', ''new'', ''won''', '22023', 'unknown step'),
-  (:'a513_head', '''month'', ''new'', ''leads'', NULL, FALSE, 101', '22023', 'page too big')
+  (:'a513_head', '''month'', ''total'', ''won''', '22023', 'unknown step'),
+  (:'a513_head', '''month'', ''total'', ''leads'', NULL, FALSE, 101', '22023', 'page too big')
 ) AS v(claims, args, code, label);
 
 -- ---------------------------------------------------------------------------

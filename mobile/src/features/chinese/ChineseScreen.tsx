@@ -1,6 +1,6 @@
-// «Китайский» в приложении (09.12.2026): карточка следующего бесплатного урока («Записаться», затем «Вы записаны», «Перейти к уроку»,
-// строка ссылки с «Скопировать», «Отменить запись») и «Записи уроков» (список ссылок от администратора; пусто - раздела нет). Правила и тексты общие с вебом
-// (`@web/lib/portal/chinese-lesson`, словарь «chinese»); экран только рисует. Без урока - «Следующий урок скоро».
+// «Китайский» в приложении (09.12.2026, курсы 31.12.2026): карточка следующего бесплатного урока («Записаться», затем «Вы записаны»,
+// «Перейти к уроку», ссылка, «Отменить запись»), курсы с записью и «Записи уроков». Правила и тексты общие с вебом
+// (`@web/lib/portal/chinese-lesson` и `chinese-course`, словарь «chinese»); экран только рисует. Нет ни урока, ни курсов — одно пустое состояние.
 import * as Clipboard from "expo-clipboard";
 import { CirclePlay, Copy } from "lucide-react-native";
 import { ChineseIcon } from "@/features/hub/language-icons";
@@ -17,6 +17,8 @@ import {
 } from "@web/lib/portal/chinese-lesson";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
+import { CourseList } from "@/features/chinese/CourseList";
+import { useChineseCourses } from "@/features/chinese/course-queries";
 import { useChineseLesson, useChineseLessonWrite } from "@/features/chinese/queries";
 import { PrimaryButton, SecondaryButton, StatusChip } from "@/features/hub/controls";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
@@ -36,13 +38,8 @@ function LessonCard({ card }: { card: ChineseLessonCard }) {
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   const state = chineseLessonState(card);
   const lesson = card.lesson;
-  if (state === "empty" || lesson === null) {
-    return (
-      <Card>
-        <EmptyBlock icon={ChineseIcon} title={c.emptyTitle} body={c.emptyBody} />
-      </Card>
-    );
-  }
+  // Без урока карточки нет: пустое состояние раздела одно и живёт в самом экране.
+  if (state === "empty" || lesson === null) return null;
   const run = (kind: "sign_up" | "cancel") => {
     setCopied(null);
     write.mutate({ kind, lessonId: lesson.id }, {
@@ -136,21 +133,35 @@ export function ChineseScreen() {
   const c = t("chinese");
   useRefetchOnFocus();
   const lesson = useChineseLesson();
+  const courses = useChineseCourses();
+  const card = lesson.data;
+  const list = courses.data;
+  const hasLesson = Boolean(card?.lesson);
+  const hasCourses = Boolean(list && list.courses.length > 0);
+  const error = lesson.status === "error" ? lesson.error : courses.status === "error" ? courses.error : null;
+  const refetch = () => { void lesson.refetch(); void courses.refetch(); };
   return (
-    <Screen topInset={false} tabBar onRefresh={() => void lesson.refetch()} refreshing={lesson.isRefetching}>
+    <Screen topInset={false} tabBar onRefresh={refetch} refreshing={lesson.isRefetching || courses.isRefetching}>
       <View style={{ gap: 16 }} testID="chinese-screen">
         <View>
           <SectionBackRow section="chinese" />
           <HubTitle testID="title-chinese">{c.title}</HubTitle>
         </View>
-        {lesson.data ? (
-          <LessonCard card={lesson.data} />
-        ) : lesson.status === "error" ? (
-          <InlineAlert message={m(loadErrorKey(lesson.error))} retryLabel={m("gate.retry")} onRetry={() => void lesson.refetch()} testID="chinese-load-error" />
-        ) : (
+        {error ? (
+          <InlineAlert message={m(loadErrorKey(error))} retryLabel={m("gate.retry")} onRetry={refetch} testID="chinese-load-error" />
+        ) : !card || !list ? (
           <CardSkeleton label={m("state.loading")} lines={3} />
-        )}
-        {lesson.data ? <Recordings items={lesson.data.recordings} /> : null}
+        ) : null}
+        {card && hasLesson ? <LessonCard card={card} /> : null}
+        {list ? <CourseList list={list} /> : null}
+        {card && list && !hasLesson && !hasCourses ? (
+          <View testID="chinese-empty">
+            <Card>
+              <EmptyBlock icon={ChineseIcon} title={c.emptyAllTitle} body={c.emptyAllBody} />
+            </Card>
+          </View>
+        ) : null}
+        {card ? <Recordings items={card.recordings} /> : null}
       </View>
     </Screen>
   );

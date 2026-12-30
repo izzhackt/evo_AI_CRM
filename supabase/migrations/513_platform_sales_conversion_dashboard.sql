@@ -6,7 +6,8 @@
 -- сравнение с прошлым периодом и права дашборда.
 --
 --  * Когорта — лиды, созданные за период по Бишкеку, без «admissions_direct» и «sales_report», как в «Маркетинге».
---  * «Назначена встреча» — стоит на шаге встречи («Назначена», «Проведена», «Не пришёл») или переход в такой шаг был записан.
+--  * «Назначена встреча» — стоит на шаге встречи («Назначена», «Проведена», «Не пришёл») или записан переход в такой шаг
+--    или из него («из» нужно перенесённым: на каком этапе карточка пришла, перенос не записывал).
 --    «Встреча проведена» — то же для «Встреча проведена». Передача без отметки встречи встречей не считается.
 --  * Перенесён из amoCRM — карточку создал перенос (дата карточки равна дате сделки в amoCRM); сделка, дописанная в уже
 --    существующую карточку, сюда не относится. Это обращения своего периода, в общий итог они входят. Лид телефонии —
@@ -92,13 +93,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     JOIN platform.external_identifiers AS e ON e.organization_id = p_organization_id AND e.lead_id = c.lead_id
     GROUP BY e.lead_id
   ), meetings AS MATERIALIZED (
-    -- Записанные переходы в шаги встречи: та же проверка «этап действительно сменился», что у квалификации в 485.
-    SELECT r.lead_id, bool_or(r.desired_stage_key = 'meeting_completed') AS completed
+    -- Записанные переходы в шаги встречи и из них: та же проверка «этап действительно сменился», что у квалификации в 485.
+    SELECT r.lead_id,
+      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state->>'stage_key' = 'meeting_completed') AS completed
     FROM platform_private.sales_lead_workflow_receipts AS r
     JOIN platform.audit_events AS ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
       AND ae.resource_id = r.lead_id
     WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT cc.lead_id FROM cohort AS cc)
-      AND r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+      AND (r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+        OR ae.before_state->>'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'))
       AND ae.before_state->>'stage_key' IS DISTINCT FROM ae.after_state->>'stage_key'
     GROUP BY r.lead_id
   )

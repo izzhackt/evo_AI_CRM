@@ -1,0 +1,341 @@
+\set ON_ERROR_STOP on
+-- Boundary suite for the sales dashboard of «Сегодня» (31.12.2026). Runs right after its migration, matched by name, in one
+-- transaction that is rolled back; synthetic organization, staff, leads and numbers only. Fixture rows are written with
+-- triggers off: only the two reads are under test.
+--
+-- Proves: periods are Bishkek days and the previous period stops at this hour; sources are split (WhatsApp, Instagram, сайт,
+-- другое, auto call leads, amoCRM transfer) and a deal merely linked to an existing card is not a transfer; «квалифицирован»
+-- and «передан» are the «Маркетинг» answers; a meeting counts only when marked (stage or a recorded move that changed the
+-- stage); the head (organization-wide «назначать ответственных») and the admin see the department, a salesperson only own
+-- leads, a department-scoped head too; a curator and anon get nothing; the private helpers stay closed.
+BEGIN;
+SET LOCAL TIME ZONE 'UTC';
+\echo A513_SALES_CONVERSION_SUITE_START
+
+CREATE FUNCTION pg_temp.a513_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
+  SELECT ('51300000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
+$$;
+CREATE FUNCTION pg_temp.a513_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'A513: %', message; END IF;
+END
+$$;
+CREATE FUNCTION pg_temp.a513_call(p_role TEXT, p_claims TEXT, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
+DECLARE result JSONB; saved TEXT := current_setting('request.jwt.claims', TRUE); v_state TEXT; v_message TEXT;
+BEGIN
+  PERFORM set_config('request.jwt.claims', COALESCE(p_claims, ''), TRUE);
+  EXECUTE format('SET LOCAL ROLE %I', p_role);
+  BEGIN
+    EXECUTE p_sql INTO result;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
+    result := jsonb_build_object('error', v_state, 'message', v_message);
+  END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', COALESCE(saved, ''), TRUE);
+  RETURN COALESCE(result, 'null'::JSONB);
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.a513_id(INTEGER), pg_temp.a513_assert(BOOLEAN, TEXT) TO authenticated, anon;
+
+-- ---------------------------------------------------------------------------
+-- Staff: 1 system admin, 2 head of sales (organization), 3 and 4 salespeople (own), 5 curator, 6 head scoped to a department.
+-- ---------------------------------------------------------------------------
+CREATE TEMP TABLE a513_actors(n INTEGER, coarse platform.business_role, claims TEXT);
+INSERT INTO a513_actors(n, coarse) VALUES (1, 'admin'), (2, NULL), (3, NULL), (4, NULL), (5, NULL), (6, NULL);
+INSERT INTO platform.organizations(id, name, status) VALUES (pg_temp.a513_id(1), 'A513 Fictional organization', 'active');
+INSERT INTO auth.users(id, email, raw_user_meta_data)
+  SELECT pg_temp.a513_id(100 + n), 'a513-' || n || '@example.invalid', '{}'::JSONB FROM a513_actors;
+INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
+  SELECT pg_temp.a513_id(200 + n), pg_temp.a513_id(100 + n), 'A513 Actor ' || n, 'active', 1 FROM a513_actors;
+INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id)
+  SELECT pg_temp.a513_id(300 + a.n), pg_temp.a513_id(1), pg_temp.a513_id(200 + a.n), 'active', a.coarse,
+    CASE WHEN a.coarse IS NULL THEN NULL ELSE (SELECT id FROM platform.role_bundle_versions
+      WHERE role = a.coarse AND status = 'published' ORDER BY version DESC LIMIT 1) END
+  FROM a513_actors a;
+UPDATE platform.organization_memberships SET is_system_admin = TRUE WHERE id = pg_temp.a513_id(301);
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.a513_id(401), pg_temp.a513_id(1), 'organization', pg_temp.a513_id(1), 1);
+INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
+  assignment_version, granted, actor_kind, reason, request_id)
+  VALUES (pg_temp.a513_id(1), pg_temp.a513_id(301), pg_temp.a513_id(401), 1, 1, TRUE, 'system', 'A513 synthetic scope',
+    pg_temp.a513_id(601));
+INSERT INTO platform.staff_departments(id, organization_id, name) VALUES (pg_temp.a513_id(901), pg_temp.a513_id(1), 'A513 Sales');
+INSERT INTO platform.staff_organizational_details(organization_id, membership_id, department_id)
+  SELECT pg_temp.a513_id(1), pg_temp.a513_id(300 + n), pg_temp.a513_id(901) FROM a513_actors WHERE n IN (2, 3, 4, 6);
+
+CREATE TEMP TABLE a513_roles(role_id UUID, label TEXT, keys JSONB, request_base INTEGER);
+INSERT INTO a513_roles VALUES
+ (pg_temp.a513_id(1101), 'Sales Manager', '["client.read","lead.read","lead.sales.owner.assign","lead.sales.workflow.manage","sales.register.read","staff.task.read"]', 1110),
+ (pg_temp.a513_id(1102), 'Sales', '["client.read","lead.read","lead.sales.workflow.manage","sales.register.read","staff.task.read"]', 1120),
+ (pg_temp.a513_id(1103), 'Admissions', '["client.read","lead.read","case.read.full","staff.task.read"]', 1130);
+CREATE TEMP TABLE a513_grants(membership INTEGER, role_id UUID, scope JSONB);
+INSERT INTO a513_grants VALUES
+ (302, pg_temp.a513_id(1101), jsonb_build_object('kind', 'organization', 'key', pg_temp.a513_id(1), 'resourceKind', NULL)),
+ (303, pg_temp.a513_id(1102), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
+ (304, pg_temp.a513_id(1102), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
+ (305, pg_temp.a513_id(1103), jsonb_build_object('kind', 'own', 'key', NULL, 'resourceKind', NULL)),
+ (306, pg_temp.a513_id(1101), jsonb_build_object('kind', 'department', 'key', pg_temp.a513_id(901), 'resourceKind', NULL));
+CREATE TEMP TABLE a513_versions AS SELECT m.id AS membership_id, p.access_version
+  FROM platform.organization_memberships m JOIN platform.profiles p ON p.id = m.profile_id
+  WHERE m.organization_id = pg_temp.a513_id(1);
+GRANT SELECT ON a513_roles, a513_grants, a513_versions TO authenticated;
+
+SELECT (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.a513_id(101),
+  'claims', jsonb_build_object('sub', pg_temp.a513_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT AS a513_setup \gset
+SET LOCAL request.jwt.claims TO :'a513_setup';
+SET LOCAL ROLE authenticated;
+DO $a513_roles_setup$
+DECLARE r RECORD; published JSONB; m INTEGER; items JSONB; bindings JSONB; bundles JSONB := '{}'::JSONB;
+BEGIN
+  FOR r IN SELECT * FROM a513_roles ORDER BY request_base LOOP
+    PERFORM platform.staff_role_command(pg_temp.a513_id(1), r.role_id, 0, 'create',
+      jsonb_build_object('label', 'A513 ' || r.label, 'description', 'Synthetic role of the dashboard suite',
+        'permissionKeys', r.keys), 'A513 create role', pg_temp.a513_id(r.request_base + 1));
+    published := platform.staff_role_publish(pg_temp.a513_id(1), r.role_id, 1,
+      platform.staff_role_impact(pg_temp.a513_id(1), r.role_id, 1) ->> 'impactFingerprint',
+      'A513 publish role', pg_temp.a513_id(r.request_base + 2));
+    bundles := bundles || jsonb_build_object(r.role_id::TEXT, published ->> 'bundleId');
+  END LOOP;
+  FOR m IN SELECT DISTINCT membership FROM a513_grants ORDER BY 1 LOOP
+    SELECT jsonb_agg(jsonb_build_object('roleId', g.role_id, 'scope', g.scope) ORDER BY g.role_id),
+      jsonb_agg(jsonb_build_object('roleId', g.role_id, 'roleVersion', 2,
+        'bundleId', (bundles ->> g.role_id::TEXT)::UUID, 'bundleVersion', 1) ORDER BY g.role_id)
+      INTO items, bindings FROM a513_grants g WHERE g.membership = m;
+    PERFORM platform.staff_role_assignments_save(pg_temp.a513_id(1), pg_temp.a513_id(m),
+      (SELECT access_version FROM a513_versions WHERE membership_id = pg_temp.a513_id(m)), items, bindings,
+      'A513 grant roles', pg_temp.a513_id(2000 + m));
+  END LOOP;
+END
+$a513_roles_setup$;
+RESET ROLE;
+UPDATE a513_actors a SET claims = (platform_private.custom_access_token_hook(jsonb_build_object(
+  'user_id', pg_temp.a513_id(100 + a.n),
+  'claims', jsonb_build_object('sub', pg_temp.a513_id(100 + a.n), 'role', 'authenticated'))) -> 'claims')::TEXT;
+SELECT claims AS a513_admin FROM a513_actors WHERE n = 1 \gset
+SELECT claims AS a513_head FROM a513_actors WHERE n = 2 \gset
+SELECT claims AS a513_seller_a FROM a513_actors WHERE n = 3 \gset
+SELECT claims AS a513_seller_b FROM a513_actors WHERE n = 4 \gset
+SELECT claims AS a513_curator FROM a513_actors WHERE n = 5 \gset
+SELECT claims AS a513_dept_head FROM a513_actors WHERE n = 6 \gset
+
+-- ---------------------------------------------------------------------------
+-- Leads. «late» is after this hour of that day (the previous period must not count it).
+-- ---------------------------------------------------------------------------
+CREATE TEMP TABLE a513_clock AS
+  SELECT now() AS at, date_trunc('day', now() AT TIME ZONE 'Asia/Bishkek') AT TIME ZONE 'Asia/Bishkek' AS day_start;
+CREATE FUNCTION pg_temp.a513_ts(days_ago INTEGER, late BOOLEAN) RETURNS TIMESTAMPTZ LANGUAGE SQL STABLE AS $$
+  SELECT c.day_start - days_ago * INTERVAL '1 day' + CASE
+      WHEN late THEN (c.at - c.day_start) + (INTERVAL '1 day' - (c.at - c.day_start)) / 2
+      ELSE (c.at - c.day_start) / 2 END
+  FROM a513_clock c
+$$;
+
+-- k, owner (3 = A, 4 = B, NULL = ничей), source, stage, lifecycle, days ago, late, identifier, moved (recorded stage move)
+CREATE TEMP TABLE a513_leads(k INTEGER, owner INTEGER, source TEXT, stage TEXT, lifecycle TEXT, age INTEGER, late BOOLEAN,
+  ident TEXT, moved TEXT, handed BOOLEAN);
+INSERT INTO a513_leads VALUES
+  (1,  3,    'whatsapp',        'new',               'open',         0,  FALSE, NULL,      'unchanged_meeting', FALSE),
+  (2,  3,    'instagram',       'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
+  (3,  4,    'website',         'meeting_scheduled', 'open',         3,  FALSE, NULL,      NULL,                FALSE),
+  (4,  4,    'whatsapp_manual', 'meeting_completed', 'open',         6,  FALSE, NULL,      NULL,                FALSE),
+  (5,  3,    'whatsapp',        'qualified',         'open',         3,  FALSE, NULL,      NULL,                TRUE),
+  (6,  3,    'phone_call',      'new',               'open',         2,  FALSE, 'call',    NULL,                FALSE),
+  (7,  4,    'phone_call',      'no_answer',         'open',         2,  FALSE, NULL,      NULL,                FALSE),
+  (8,  3,    'other',           'meeting_completed', 'open',         5,  FALSE, 'amo_new', NULL,                FALSE),
+  (9,  4,    'whatsapp',        'potential',         'open',         5,  FALSE, 'amo_old', NULL,                FALSE),
+  (10, NULL, 'whatsapp',        'new',               'open',         1,  FALSE, NULL,      NULL,                FALSE),
+  (11, 3,    'instagram',       'new',               'open',         1,  TRUE,  NULL,      NULL,                FALSE),
+  (12, 4,    'whatsapp',        'no_answer',         'open',         10, FALSE, NULL,      'met_then_back',     FALSE),
+  (13, 3,    'website',         'meeting_scheduled', 'disqualified', 20, FALSE, NULL,      NULL,                FALSE),
+  (14, 4,    'instagram',       'new',               'open',         40, FALSE, NULL,      NULL,                FALSE),
+  (15, 3,    'whatsapp',        'new',               'open',         60, FALSE, NULL,      NULL,                FALSE),
+  (16, 3,    'sales_report',    'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
+  (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE);
+
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone)
+SELECT pg_temp.a513_id(2000 + k), pg_temp.a513_id(1), 'A513 Client ' || k,
+  platform_private.normalize_person_name('A513 Client ' || k), '+99655530' || lpad(k::TEXT, 4, '0'),
+  platform_private.normalize_person_phone('+99655530' || lpad(k::TEXT, 4, '0'))
+FROM a513_leads;
+INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key,
+  lifecycle_state, created_at, updated_at)
+SELECT pg_temp.a513_id(1000 + k), pg_temp.a513_id(1), pg_temp.a513_id(2000 + k), pg_temp.a513_id(300 + owner), stage,
+  source, lifecycle::platform.lead_lifecycle_state, pg_temp.a513_ts(age, late), pg_temp.a513_ts(age, late)
+FROM a513_leads;
+INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier,
+  lead_id, observed_at, imported_at, source_ref)
+SELECT pg_temp.a513_id(1),
+  CASE WHEN ident = 'call' THEN 'beeline_pbx' ELSE 'amocrm' END,
+  CASE WHEN ident = 'call' THEN 'call_lead' ELSE 'lead' END,
+  'a513-' || k, pg_temp.a513_id(1000 + k),
+  pg_temp.a513_ts(age, late) - CASE WHEN ident = 'amo_old' THEN INTERVAL '3 days' ELSE INTERVAL '0' END,
+  now(), 'a513-suite'
+FROM a513_leads WHERE ident IS NOT NULL;
+-- A recorded move: 1 — «meeting_scheduled» chosen but the stage did not change (must not count);
+-- 12 — moved to «qualified», then to «meeting_completed», then back to «no_answer».
+CREATE TEMP TABLE a513_moves(n INTEGER, k INTEGER, desired TEXT, before_stage TEXT, after_stage TEXT);
+INSERT INTO a513_moves VALUES
+  (1, 1,  'meeting_scheduled', 'meeting_scheduled', 'meeting_scheduled'),
+  (2, 12, 'qualified',         'new',               'qualified'),
+  (3, 12, 'meeting_completed', 'meeting_scheduled', 'meeting_completed');
+INSERT INTO platform_private.sales_lead_workflow_receipts(request_id, organization_id, actor_membership_id,
+  actor_profile_id, lead_id, expected_workflow_version, desired_stage_key, clear_next_action,
+  resulting_workflow_version, result)
+SELECT pg_temp.a513_id(3000 + n), pg_temp.a513_id(1), pg_temp.a513_id(303), pg_temp.a513_id(203),
+  pg_temp.a513_id(1000 + k), 1, desired, TRUE, 2, '{}'::JSONB FROM a513_moves;
+INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, action, resource_type, resource_id,
+  before_state, after_state, reason, request_id)
+SELECT pg_temp.a513_id(1), 'system', 'a513-suite', 'lead.sales.workflow.changed', 'lead', pg_temp.a513_id(1000 + k),
+  jsonb_build_object('stage_key', before_stage), jsonb_build_object('stage_key', after_stage), 'A513 synthetic move',
+  pg_temp.a513_id(3000 + n)
+FROM a513_moves;
+-- Lead 5 was handed to admissions (a completed handoff, as the board shows it).
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
+  source_key, student_display_name, state, handoff_at, current_scope_id, current_scope_version, canonical_lead_id,
+  canonical_client_id)
+SELECT pg_temp.a513_id(4000 + k), pg_temp.a513_id(1), pg_temp.a513_id(303), pg_temp.a513_id(305),
+  'synthetic:a513:' || k, 'A513 Student ' || k, 'active', pg_temp.a513_ts(age, late) + INTERVAL '1 second',
+  pg_temp.a513_id(401), 1, pg_temp.a513_id(1000 + k), pg_temp.a513_id(2000 + k)
+FROM a513_leads WHERE handed;
+INSERT INTO platform.sales_admissions_handoffs(id, organization_id, lead_id, client_id, student_case_id, source_key,
+  handoff_mode, reason, actor_membership_id, actor_profile_id, admissions_owner_membership_id, gate_version,
+  gate_state, workflow_version, sales_context, client_context, provenance, conversation_links, handed_off_at)
+SELECT pg_temp.a513_id(5000 + k), pg_temp.a513_id(1), pg_temp.a513_id(1000 + k), pg_temp.a513_id(2000 + k),
+  pg_temp.a513_id(4000 + k), 'canonical-lead:' || pg_temp.a513_id(1000 + k)::TEXT, 'normal', 'A513 synthetic handoff',
+  pg_temp.a513_id(303), pg_temp.a513_id(203), pg_temp.a513_id(305), 1, 'satisfied', 1, '{}'::JSONB, '{}'::JSONB,
+  '[]'::JSONB, '[]'::JSONB, pg_temp.a513_ts(age, late) + INTERVAL '1 second'
+FROM a513_leads WHERE handed;
+SET LOCAL session_replication_role = origin;
+
+-- ---------------------------------------------------------------------------
+-- 1. The head sees the department; numbers per period, source and step.
+-- ---------------------------------------------------------------------------
+CREATE TEMP TABLE a513_answers(who TEXT, body JSONB);
+INSERT INTO a513_answers
+SELECT who, pg_temp.a513_call('authenticated', claims, format('SELECT platform.staff_sales_conversion_v1(%L)', pg_temp.a513_id(1)))
+FROM (VALUES ('admin', :'a513_admin'), ('head', :'a513_head'), ('a', :'a513_seller_a'), ('b', :'a513_seller_b'),
+  ('curator', :'a513_curator'), ('dept', :'a513_dept_head')) AS x(who, claims);
+
+CREATE FUNCTION pg_temp.a513_sum(p_who TEXT, p_period TEXT, p_sources TEXT[], p_field TEXT, p_owner INTEGER DEFAULT NULL)
+RETURNS BIGINT LANGUAGE SQL STABLE AS $$
+  SELECT coalesce(sum((r ->> p_field)::BIGINT), 0) FROM a513_answers a, jsonb_array_elements(a.body -> 'rows') AS r
+  WHERE a.who = p_who AND r ->> 'period' = p_period AND r ->> 'source' = ANY (p_sources)
+    AND (p_owner IS NULL OR (r ->> 'owner')::UUID = pg_temp.a513_id(300 + p_owner))
+$$;
+CREATE FUNCTION pg_temp.a513_new() RETURNS TEXT[] LANGUAGE SQL IMMUTABLE AS $$
+  SELECT ARRAY['whatsapp', 'instagram', 'website', 'other']
+$$;
+
+SELECT pg_temp.a513_assert(body ->> 'scope' = 'team', who || ' must see the department: ' || body::TEXT)
+FROM a513_answers WHERE who IN ('admin', 'head');
+SELECT pg_temp.a513_assert(body ->> 'scope' = 'own', who || ' must see only own leads: ' || body::TEXT)
+FROM a513_answers WHERE who IN ('a', 'b', 'dept');
+SELECT pg_temp.a513_assert((SELECT body FROM a513_answers WHERE who = 'curator') ->> 'error' = '42501',
+  'a curator must be refused');
+
+-- leads, qualified, meeting, met, handed, previous for «new» leads of the department. «Qualified» is the «Маркетинг» answer
+-- (485), so a «potential» lead (9) counts too.
+SELECT pg_temp.a513_assert(
+  ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'leads'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'qualified'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'meeting'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'met'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'handed'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'previous')]
+  = want,
+  format('department %s: got %s', p, ARRAY[pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'leads'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'qualified'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'meeting'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'met'), pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'handed'),
+    pg_temp.a513_sum('head', p, pg_temp.a513_new(), 'previous')]::TEXT))
+FROM (VALUES
+  ('today', ARRAY[2, 1, 0, 0, 0, 1]::BIGINT[]),
+  ('week',  ARRAY[9, 5, 2, 1, 1, 1]::BIGINT[]),
+  ('month', ARRAY[11, 7, 4, 2, 1, 1]::BIGINT[])
+) AS v(p, want);
+-- The two distorting groups are apart; a deal only linked to a card is not a transfer (lead 9 is WhatsApp).
+SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', ARRAY['calls'], 'leads') = 1
+  AND pg_temp.a513_sum('head', 'month', ARRAY['amocrm'], 'leads') = 1
+  AND pg_temp.a513_sum('head', 'month', ARRAY['amocrm'], 'met') = 1
+  AND pg_temp.a513_sum('head', 'month', ARRAY['whatsapp'], 'leads') = 6
+  AND pg_temp.a513_sum('head', 'month', ARRAY['instagram'], 'leads') = 2
+  AND pg_temp.a513_sum('head', 'month', ARRAY['website'], 'leads') = 2
+  AND pg_temp.a513_sum('head', 'month', ARRAY['other'], 'leads') = 1, 'wrong split by source');
+-- Rows carry the owner: the head can look at one person, and the ownerless lead stays ownerless.
+SELECT pg_temp.a513_assert(pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 3) = 5
+  AND pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 4) = 5
+  AND EXISTS (SELECT 1 FROM a513_answers a, jsonb_array_elements(a.body -> 'rows') r
+    WHERE a.who = 'head' AND r ->> 'period' = 'month' AND r -> 'owner' = 'null'::JSONB AND r ->> 'leads' = '1'),
+  'the head must see each owner and the ownerless lead');
+-- A salesperson gets exactly their own numbers — the same ones the head sees for them.
+SELECT pg_temp.a513_assert(
+  pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'leads') = pg_temp.a513_sum('head', 'month', pg_temp.a513_new(), 'leads', 3)
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'qualified') = 3
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'meeting') = 1
+  AND pg_temp.a513_sum('a', 'month', pg_temp.a513_new(), 'handed') = 1
+  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_new(), 'meeting') = 3
+  AND pg_temp.a513_sum('b', 'month', pg_temp.a513_new(), 'met') = 2
+  AND NOT EXISTS (SELECT 1 FROM a513_answers a, jsonb_array_elements(a.body -> 'rows') r
+    WHERE a.who = 'a' AND (r ->> 'owner')::UUID IS DISTINCT FROM pg_temp.a513_id(303)),
+  'a salesperson must see own leads only');
+SELECT pg_temp.a513_assert(jsonb_array_length(body -> 'rows') = 0, 'a department-scoped head has no leads of their own')
+FROM a513_answers WHERE who = 'dept';
+
+-- ---------------------------------------------------------------------------
+-- 2. The leads behind a number.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.a513_list(p_claims TEXT, p_args TEXT) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a513_call('authenticated', p_claims,
+    format('SELECT platform.staff_sales_conversion_leads_v1(%L, %s)', pg_temp.a513_id(1), p_args))
+$$;
+SELECT pg_temp.a513_assert(r ->> 'total' = '1' AND r #>> '{rows,0,lead_id}' = pg_temp.a513_id(1005)::TEXT
+  AND r #>> '{rows,0,stage}' = 'handed_off' AND r #>> '{rows,0,owner}' = 'A513 Actor 3'
+  AND r #>> '{rows,0,name}' = 'A513 Client 5' AND r #>> '{rows,0,source}' = 'whatsapp'
+  AND r #>> '{rows,0,phone}' LIKE '%0005', 'the handed lead: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''handed''') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '1' AND r #>> '{rows,0,lead_id}' = pg_temp.a513_id(1010)::TEXT
+  AND r #> '{rows,0,owner}' = 'null'::JSONB, 'the ownerless leads: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''leads'', NULL, TRUE') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '3'
+  AND (SELECT count(*) FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'stage' = 'closed') = 0,
+  'WhatsApp leads of one person: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', format('''month'', ''whatsapp'', ''leads'', %L', pg_temp.a513_id(304))) AS r) AS x;
+-- A dropped lead keeps the steps it reached and says «closed»; newest first.
+SELECT pg_temp.a513_assert(r ->> 'total' = '4' AND r #>> '{rows,3,lead_id}' = pg_temp.a513_id(1013)::TEXT
+  AND r #>> '{rows,3,stage}' = 'closed', 'the meeting leads: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''meeting''') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '11' AND jsonb_array_length(r -> 'rows') = 2, 'paging: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''new'', ''leads'', NULL, FALSE, 2, 2') AS r) AS x;
+SELECT pg_temp.a513_assert(r ->> 'total' = '4' AND (SELECT count(*) FROM jsonb_array_elements(r -> 'rows') e
+    WHERE e ->> 'owner' IS DISTINCT FROM 'A513 Actor 3') = 0, 'a salesperson lists own leads: ' || r::TEXT)
+FROM (SELECT pg_temp.a513_list(:'a513_seller_a', '''week'', ''new'', ''leads''') AS r) AS x;
+SELECT pg_temp.a513_assert(pg_temp.a513_list(claims, args) ->> 'error' = code, label)
+FROM (VALUES
+  (:'a513_seller_a', format('''month'', ''new'', ''leads'', %L', pg_temp.a513_id(304)), '42501', 'another salesperson'),
+  (:'a513_seller_a', '''month'', ''new'', ''leads'', NULL, TRUE', '42501', 'ownerless leads for a salesperson'),
+  (:'a513_dept_head', format('''month'', ''new'', ''leads'', %L', pg_temp.a513_id(303)), '42501', 'a department-scoped head'),
+  (:'a513_curator', '''month'', ''new'', ''leads''', '42501', 'a curator'),
+  (:'a513_head', '''year'', ''new'', ''leads''', '22023', 'unknown period'),
+  (:'a513_head', '''month'', ''sales_report'', ''leads''', '22023', 'unknown source'),
+  (:'a513_head', '''month'', ''new'', ''won''', '22023', 'unknown step'),
+  (:'a513_head', '''month'', ''new'', ''leads'', NULL, FALSE, 101', '22023', 'page too big')
+) AS v(claims, args, code, label);
+
+-- ---------------------------------------------------------------------------
+-- 3. Nobody else: another organization, anon, and the private helpers.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.a513_assert(pg_temp.a513_call('authenticated', :'a513_admin',
+  format('SELECT platform.staff_sales_conversion_v1(%L)', pg_temp.a513_id(999))) ->> 'error' = '42501', 'another organization');
+SELECT pg_temp.a513_assert(pg_temp.a513_call('anon', '{"role":"anon"}',
+  format('SELECT platform.staff_sales_conversion_v1(%L)', pg_temp.a513_id(1))) ->> 'error' = '42501', 'anon');
+SELECT pg_temp.a513_assert(pg_temp.a513_call('authenticated', :'a513_head',
+  format('SELECT to_jsonb(count(*)) FROM platform_private.sales_conversion_facts(%L, current_date, current_date)',
+    pg_temp.a513_id(1))) ->> 'error' = '42501', 'the facts stay private');
+SELECT pg_temp.a513_assert(bool_and(p.prosecdef AND p.proconfig = ARRAY['search_path=""']
+  AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')), 'definer functions with an empty search_path, closed to anon')
+FROM pg_catalog.pg_proc p
+WHERE p.oid IN ('platform.staff_sales_conversion_v1(uuid)'::regprocedure,
+  'platform.staff_sales_conversion_leads_v1(uuid,text,text,text,uuid,boolean,integer,integer)'::regprocedure,
+  'platform_private.sales_conversion_actor(uuid)'::regprocedure,
+  'platform_private.sales_conversion_facts(uuid,date,date)'::regprocedure);
+
+\echo A513_SALES_CONVERSION_SUITE_PASSED
+ROLLBACK;

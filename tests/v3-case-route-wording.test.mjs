@@ -98,10 +98,10 @@ test("«Долги студентов»: дело без страны не ро�
 
 test("экраны дела берут страну, ступень, программу и набор из wording.ts, а не из базы как есть", () => {
   const facts = source("src/lib/v3/profile-source.ts");
-  assert.match(facts, /\{ label: "Целевая страна", value: caseCountry\(studentCase\.targetCountry\) \}/u);
-  assert.match(facts, /\{ label: "Ступень", value: caseDegree\(studentCase\.targetDegree\) \}/u);
-  assert.match(facts, /\{ label: "Направление", value: caseProgram\(studentCase\.programDirection\) \}/u);
-  assert.match(facts, /\{ label: "Интейк", value: caseIntake\(studentCase\.intake\) \}/u);
+  assert.match(facts, /\{ label: "Целевая страна", field: "[a-z_]+", value: caseCountry\(studentCase\.targetCountry\) \}/u);
+  assert.match(facts, /\{ label: "Ступень", field: "[a-z_]+", value: caseDegree\(studentCase\.targetDegree\) \}/u);
+  assert.match(facts, /\{ label: "Направление", field: "[a-z_]+", value: caseProgram\(studentCase\.programDirection\) \}/u);
+  assert.match(facts, /\{ label: "Интейк", field: "[a-z_]+", value: caseIntake\(studentCase\.intake\) \}/u);
   assert.match(source("src/components/staff/knowledge/KnowledgeDossiers.tsx"),
     /\[caseCountry\(item\.targetCountry\), caseDegree\(item\.targetDegree\), caseIntake\(item\.intake\)\]/u);
   assert.match(source("src/components/staff/knowledge/KnowledgeAssignCase.tsx"),

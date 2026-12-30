@@ -14,10 +14,14 @@ export type CaseServiceCost = Readonly<{
   /** У дела есть лид, в «Условиях продажи» которого хранится стоимость. */
   available: boolean;
   costMinor: string | null;
-  currency: CaseCostCurrency | null;
+  /**
+   * Код валюты как записан. Продажа записывает и рубли (499), а это окно сохраняет только `CASE_COST_CURRENCIES`:
+   * чужую валюту оно показывает и не трогает, а не подменяет своей.
+   */
+  currency: string | null;
   revision: string;
   /** Оплачено за вычетом возвратов по валютам (копейки). */
-  paid: Readonly<Partial<Record<CaseCostCurrency, string>>>;
+  paid: Readonly<Partial<Record<string, string>>>;
 }>;
 
 export type CaseCostReadResult =
@@ -29,6 +33,7 @@ export type CaseCostSaveStatus =
 
 const isCurrency = (value: unknown): value is CaseCostCurrency =>
   typeof value === "string" && (CASE_COST_CURRENCIES as readonly string[]).includes(value);
+const isCode = (value: unknown): value is string => typeof value === "string" && /^[A-Z]{3}$/.test(value);
 const isMinor = (value: unknown): value is string => typeof value === "string" && /^\d{1,13}$/.test(value);
 
 /** Лишние ключи не мешают; неверные значения — ошибка. */
@@ -41,28 +46,30 @@ export function parseCaseServiceCost(data: unknown, organizationId: string, stud
     || !row.paid || typeof row.paid !== "object") {
     throw new Error("case_service_cost_invalid_payload");
   }
-  const paid: Partial<Record<CaseCostCurrency, string>> = {};
+  const paid: Partial<Record<string, string>> = {};
   for (const [currency, minor] of Object.entries(row.paid as Record<string, unknown>)) {
-    if (isCurrency(currency) && isMinor(minor) && BigInt(minor) > BigInt(0)) paid[currency] = minor;
+    if (isCode(currency) && isMinor(minor) && BigInt(minor) > BigInt(0)) paid[currency] = minor;
   }
   return {
     studentCaseId,
     available: row.available,
     costMinor: row.cost_minor as string | null,
-    currency: isCurrency(row.currency) ? row.currency : null,
+    currency: isCode(row.currency) ? row.currency : null,
     revision: row.revision,
     paid,
   };
 }
 
-/** Какие валюты можно выбрать: после оплаты — только ту, что уже есть. */
-export function caseCostCurrencyChoices(cost: CaseServiceCost): readonly CaseCostCurrency[] {
-  const paidIn = CASE_COST_CURRENCIES.filter((currency) => cost.paid[currency] !== undefined);
-  if (paidIn.length === 0) return CASE_COST_CURRENCIES;
+/** Какие валюты показать в списке: после оплаты — только ту, что уже есть. */
+export function caseCostCurrencyChoices(cost: CaseServiceCost): readonly string[] {
+  // Записанная и оплаченная валюты остаются в списке, даже если здесь их не сохранить: иначе поле молча выберет USD.
+  const known = [...new Set<string>([...CASE_COST_CURRENCIES, ...Object.keys(cost.paid), ...(cost.currency ? [cost.currency] : [])])];
+  const paidIn = known.filter((currency) => cost.paid[currency] !== undefined);
+  if (paidIn.length === 0) return known;
   return cost.currency ? [cost.currency] : paidIn;
 }
 
-export function caseCostFieldValues(cost: CaseServiceCost): Readonly<{ amount: string; currency: CaseCostCurrency }> {
+export function caseCostFieldValues(cost: CaseServiceCost): Readonly<{ amount: string; currency: string }> {
   return {
     amount: cost.costMinor === null ? "" : decimal(cost.costMinor).replace(/\.00$/, ""),
     currency: cost.currency ?? caseCostCurrencyChoices(cost)[0]!,
@@ -71,15 +78,17 @@ export function caseCostFieldValues(cost: CaseServiceCost): Readonly<{ amount: s
 
 export type CaseCostChange =
   | Readonly<{ kind: "none" }>
-  | Readonly<{ kind: "invalid"; reason: "amount" | "empty" | "below_paid" }>
+  | Readonly<{ kind: "invalid"; reason: "amount" | "empty" | "below_paid" | "currency" }>
   | Readonly<{ kind: "save"; costMinor: string; currency: CaseCostCurrency }>;
 
 /** Что из набранного отправлять. Пустое поле у дела без стоимости — не правка; стереть указанную стоимость нельзя. */
 export function caseCostChange(cost: CaseServiceCost, amount: string, currency: string): CaseCostChange {
   const minor = toMinor(amount);
   if (minor === "") return cost.costMinor === null ? { kind: "none" } : { kind: "invalid", reason: "empty" };
-  if (minor === "invalid" || !isCurrency(currency)) return { kind: "invalid", reason: "amount" };
+  if (minor === "invalid") return { kind: "invalid", reason: "amount" };
   if (minor === cost.costMinor && currency === cost.currency) return { kind: "none" };
+  // Это уже правка. Сохраняются только свои валюты: сумму в чужой (рубли) здесь не меняют.
+  if (!isCurrency(currency)) return { kind: "invalid", reason: "currency" };
   const paid = cost.paid[currency];
   if (paid !== undefined && BigInt(minor) < BigInt(paid)) return { kind: "invalid", reason: "below_paid" };
   return { kind: "save", costMinor: minor, currency };

@@ -4,6 +4,7 @@ import {
   type CaseAgreementPayment,
   type CaseAgreementTranche,
 } from "../../../lib/platform-case-agreement-contract.ts";
+import type { MoneySum } from "../../../lib/money-kgs.ts";
 import type { CaseRowKind } from "../../../lib/platform-case-removal-contract.ts";
 import type { PlatformCaseContractWorkspace } from "../../../lib/platform-contract-workflow.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
@@ -73,12 +74,16 @@ function byCurrency(entries: readonly Sum[], order: readonly string[]): readonly
   return [...sums].map(([currency, minor]) => ({ currency, minor }));
 }
 
-/** Оплачено по каждой валюте: оплаты минус возвраты — те же события, что сумма сервера. */
-export function casePaidByCurrency(payments: readonly CaseAgreementPayment[], order: readonly string[] = []): readonly string[] {
+function paidSums(payments: readonly CaseAgreementPayment[], order: readonly string[]): readonly Sum[] {
   return byCurrency(payments.map((payment) => ({
     currency: payment.currency,
     minor: payment.eventType === "refund" ? -BigInt(payment.amountMinor) : BigInt(payment.amountMinor),
-  })), order).map((sum) => financeMoney(sum.minor.toString(), sum.currency));
+  })), order);
+}
+
+/** Оплачено по каждой валюте: оплаты минус возвраты — те же события, что сумма сервера. */
+export function casePaidByCurrency(payments: readonly CaseAgreementPayment[], order: readonly string[] = []): readonly string[] {
+  return paidSums(payments, order).map((sum) => financeMoney(sum.minor.toString(), sum.currency));
 }
 
 /**
@@ -86,9 +91,13 @@ export function casePaidByCurrency(payments: readonly CaseAgreementPayment[], or
  * Валюта, где остатка нет, не называется; остатка нет нигде — один ноль.
  */
 export function caseOutstandingByCurrency(tranches: readonly CaseAgreementTranche[], order: readonly string[] = []): readonly string[] {
+  return openSums(tranches, order).map((sum) => financeMoney(sum.minor.toString(), sum.currency));
+}
+
+function openSums(tranches: readonly CaseAgreementTranche[], order: readonly string[]): readonly Sum[] {
   const sums = outstandingSums(tranches, order);
   const open = sums.filter((sum) => sum.minor !== BigInt(0));
-  return (open.length > 0 ? open : sums.slice(0, 1)).map((sum) => financeMoney(sum.minor.toString(), sum.currency));
+  return open.length > 0 ? open : sums.slice(0, 1);
 }
 
 /** Валюты, где остаток по траншам ниже нуля, — переплата; порядок тот же, что у остатка. */
@@ -153,6 +162,20 @@ export function caseMoneySummary(agreement: CaseAgreement): CaseMoneySummary {
     remaining,
     tranchesAgainstCost: !agreement.currencyMismatch && agreement.costMismatch && agreement.costCurrency && cost
       ? `Транши: ${financeMoney(agreement.trancheSumMinor, agreement.costCurrency)} из ${cost}` : null,
+  };
+}
+
+/** Те же стоимость, «оплачено» и остаток, что в сводке, но числами: из них считается подпись в сомах (`KgsHint`). */
+export function caseMoneySums(agreement: CaseAgreement): Readonly<Record<"cost" | "paid" | "remaining", readonly MoneySum[]>> {
+  const { costMinor, costCurrency, remainingMinor, tranches } = agreement;
+  const order = [...(costCurrency ? [costCurrency] : []), ...tranches.map((tranche) => tranche.currency)];
+  const plain = (sums: readonly Sum[]) => sums.map((sum) => ({ currency: sum.currency, minor: sum.minor.toString() }));
+  const bySchedule = agreement.currencyMismatch || costMinor === null;
+  return {
+    cost: costMinor !== null && costCurrency ? [{ currency: costCurrency, minor: costMinor }] : [],
+    paid: plain(paidSums(agreement.payments, order)),
+    remaining: bySchedule ? plain(openSums(tranches, order))
+      : remainingMinor !== null && costCurrency ? [{ currency: costCurrency, minor: remainingMinor }] : [],
   };
 }
 

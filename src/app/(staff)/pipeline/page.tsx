@@ -11,6 +11,7 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@/lib/platform-closure";
 import { closureWords } from "@/lib/v3/wording";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
+import { readFunnelPhotos } from "@/lib/v3/lead-photos-source";
 import {
   readPipelineWorkspace,
   readPipelineStages,
@@ -75,6 +76,10 @@ export default async function PipelinePart({
     readSalesUnsorted(),
   ]);
   const unsorted = unsortedForBoard(unsortedRead, { due: query.due, assignment: query.assignment, owner: query.owner, query: query.q });
+  // Фото лидов и чатов «Неразобранного»; `null` — фото не положены или не прочитались, тогда доска без места под них.
+  const photos = await readFunnelPhotos(actor, board.leads.map((lead) => lead.id), unsorted?.rows.map((row) => row.conversationId) ?? []);
+  const leads = photos ? board.leads.map((lead) => ({ ...lead, photoUrl: photos.byLead.get(lead.id) ?? null })) : board.leads;
+  const unsortedRows = unsorted && photos ? unsorted.rows.map((row) => ({ ...row, photoUrl: photos.byConversation.get(row.conversationId) ?? null })) : unsorted?.rows ?? [];
   const ownerRows = ownerOptions?.rows ?? [];
   // Пометки — отдельными узлами, а не одним фрагментом: прежняя разметка (в том числе `useId`) остаётся той же.
   const ownersNote = ownerRows.length > 0 && ownerOptions?.hasNext ? (
@@ -100,11 +105,11 @@ export default async function PipelinePart({
           owners={ownerRows.map(owner => ({ id: owner.membershipId, displayName: owner.displayLabel }))} /> : undefined}
         notes={<>{ownersNote}{truncatedNote}</>}
         stages={stages}
-        leads={board.leads}
+        leads={leads}
         canMove={canCreateLead && !actor.viewOnly}
         ownerOptions={ownerRows}
         today={dayInOrganizationTimezone(new Date())}
-        unsorted={unsorted && { ...unsorted, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
+        unsorted={unsorted && { ...unsorted, rows: unsortedRows, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
         hasUnsorted={unsortedRead !== null}
       />
     </ManualLeadDisclosure>

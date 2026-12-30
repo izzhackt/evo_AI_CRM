@@ -163,6 +163,7 @@ const CASE_DEFS = [
   { name: "route-empty", tab: "route", applications: [] },
   { name: "anketa-full", tab: "anketa" },
   { name: "anketa-simple", tab: "anketa", simple: true },
+  { name: "anketa-preview", tab: "anketa", actor: PREVIEW },
   { name: "history-long", tab: "history" },
   { name: "history-short", tab: "history", short: true, timeline: fx.TIMELINE.slice(0, 4) },
   { name: "history-forbidden", tab: "history", timeline: [], forbidden: true },

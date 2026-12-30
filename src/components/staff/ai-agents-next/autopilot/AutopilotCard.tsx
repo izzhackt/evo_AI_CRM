@@ -14,6 +14,7 @@ const NOTE = {
   dry_run: "Вхолостую: раз в день записывает, что сделал бы, и ничего не меняет.",
   on: "Включён: раз в день с 10:00 до 19:00, кроме воскресенья.",
 } as const;
+const NEXT_TITLE = { off: "Что сделал бы сейчас", dry_run: "Что сделал бы сейчас", on: "На очереди" } as const;
 const HELP = "Напоминает студентам о документах, ставит задачи кураторам и предлагает следующий этап. Подачу в вуз, оплату, визу и отмену делают только люди.";
 
 /** Карточка «Авторежим» на «Обзоре» куратора: что делает сам, что ждёт человека, что сделал за сутки и что сделает сейчас. */
@@ -30,7 +31,7 @@ export function AutopilotCard({ agentKey, view, canEdit, agentEnabled }: Readonl
       <WidgetCard title="Авторежим" help={HELP} actions={<AutopilotMode agentKey={agentKey} mode={view.mode} canEdit={canEdit} />}
         footer={sheets ? (
           <div className="flex flex-wrap gap-2">
-            {next.length > SHOWN ? <DetailSheet title="Что сделает сейчас" trigger={<Button variant="outline">Все дела <span className="tabular-nums text-fg-3">{next.length}</span></Button>}><AutopilotRows rows={next} /></DetailSheet> : null}
+            {next.length > SHOWN ? <DetailSheet title={NEXT_TITLE[view.mode]} trigger={<Button variant="outline">Все дела <span className="tabular-nums text-fg-3">{next.length}</span></Button>}><AutopilotRows rows={next} /></DetailSheet> : null}
             {log.length > 0 ? <DetailSheet title="Что сделано за сутки" trigger={<Button variant="outline">Журнал <span className="tabular-nums text-fg-3">{log.length}</span></Button>}><AutopilotRows rows={log} journal /></DetailSheet> : null}
           </div>
         ) : undefined}>
@@ -45,7 +46,7 @@ export function AutopilotCard({ agentKey, view, canEdit, agentEnabled }: Readonl
           ]} />
           {waits.length > 0 ? <p className="t-body-compact text-fg" data-testid="v3-aia-autopilot-waiting">Ждёт человека: {waits.map((item, index) => <span key={index}>{index > 0 ? " · " : ""}{item}</span>)}</p> : null}
           <div>
-            <h3 className="t-caption text-fg-3">Что сделает сейчас</h3>
+            <h3 className="t-caption text-fg-3">{NEXT_TITLE[view.mode]}</h3>
             {next.length > 0 ? <AutopilotRows rows={next.slice(0, SHOWN)} /> : <p className="t-body-compact text-fg-2">Сейчас делать нечего.</p>}
           </div>
         </div>

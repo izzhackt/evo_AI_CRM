@@ -7,14 +7,14 @@ import {
   type AutopilotRow,
 } from "@/lib/ai-agents/autopilot";
 
-/** Что агент сделал (`journal`) или сделает с делом: имя, причина, действие или почему пропустит. */
+/** Что агент сделал (`journal`) или сделал бы с делом: имя, причина, действие или почему пропуск. */
 function doing(row: AutopilotRow, journal: boolean): string {
   const action = AI_AGENT_AUTOPILOT_ACTION_LABELS[row.action];
   if (journal) {
     if (row.outcome === "skipped") return `Пропущено: ${row.skip ? autopilotSkipLabel(row.skip) : "причина не записана"}`;
     return row.outcome === "planned" ? `Вхолостую: ${action.toLowerCase()}` : action;
   }
-  return row.skip ? `Пропустит: ${autopilotSkipLabel(row.skip)}` : action;
+  return row.skip ? `Пропуск: ${autopilotSkipLabel(row.skip)}` : action;
 }
 
 export function AutopilotRows({ rows, journal = false }: Readonly<{ rows: readonly AutopilotRow[]; journal?: boolean }>) {

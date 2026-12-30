@@ -148,7 +148,7 @@ export type PlatformConversationPageOptions = Readonly<{
   waitingOnly?: boolean;
   /** «Неотвеченные» (279): chats awaiting our answer first, then the rest. */
   unansweredFirst?: boolean;
-  /** «Мои» (440): only conversations whose responsible sales member is the caller; `status` does not apply. */
+  /** «Мои» (440, 508): only conversations linked to a lead the caller leads; `status` does not apply. */
   mineOnly?: boolean;
 }>;
 
@@ -895,16 +895,17 @@ export async function listPlatformConversations(
     // ordering.
     if (!Array.isArray(response.data)) return invalidShape();
     const seenIds = new Set<string>();
-    // «Мои» (440): at its scan cap the database adds one row without a conversation that carries where to resume.
+    // «Мои» (440): every row carries three «resume» columns. They are filled only on the row without a conversation that
+    // the database adds at its scan cap to say where to resume, and are no part of a chat row.
     let resumeCursor: PlatformConversationQueueCursor | null = null;
-    const dataRows = response.data.filter((raw) => {
-      if (!mineOnly || !isRecord(raw) || raw.conversation_id !== null) return true;
-      const sortAt = raw.resume_sort_at;
-      const id = raw.resume_conversation_id;
+    const dataRows = response.data.flatMap((raw: unknown) => {
+      if (!mineOnly || !isRecord(raw)) return [raw];
+      const { resume_sort_at: sortAt, resume_conversation_id: id, resume_waiting: waiting, ...row } = raw;
+      if (row.conversation_id !== null) return [row];
       const parsed = typeof sortAt === "string" && typeof id === "string" ? parsePlatformConversationCursor(sortAt, id) : null;
-      if (parsed === null || (unansweredFirst && typeof raw.resume_waiting !== "boolean")) return invalidShape();
-      resumeCursor = unansweredFirst ? Object.freeze({ ...parsed, waiting: raw.resume_waiting === true }) : parsed;
-      return false;
+      if (parsed === null || (unansweredFirst && typeof waiting !== "boolean")) return invalidShape();
+      resumeCursor = unansweredFirst ? Object.freeze({ ...parsed, waiting: waiting === true }) : parsed;
+      return [];
     });
     const normalized = dataRows.map((raw) => {
       if (!isRecord(raw)) return invalidShape();

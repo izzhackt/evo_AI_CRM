@@ -32,6 +32,19 @@ export type EviTurn = Readonly<{ role: "user" | "assistant"; content: string }>;
 /** Направление из каталога «Профессии»: ключ карточки и объяснение, почему подходит. */
 export type EviPick = Readonly<{ cardKey: string; why: string }>;
 
+/** Ссылка, как её просит модель: id вуза из поиска, код страны или «куратору». Проверяет ядро хода по каталогу. */
+export type EviLinkRequest = Readonly<{ kind: "university" | "country" | "curator"; ref: string }>;
+
+/**
+ * Следующий шаг под репликой, уже проверенный сервером: вуз или вузы страны из каталога, чат с куратором (клиент с
+ * сопровождением) или консультация (без сопровождения). Подписи и адреса выбирает экран, а не модель.
+ */
+export type EviLink =
+  | Readonly<{ kind: "university"; id: string; label: string }>
+  | Readonly<{ kind: "country"; code: string; label: string }>
+  | Readonly<{ kind: "curator" }>
+  | Readonly<{ kind: "consultation" }>;
+
 export type EviReply = Readonly<{
   message: string;
   mood: EviMood;

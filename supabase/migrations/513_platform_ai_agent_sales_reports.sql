@@ -14,8 +14,8 @@
 --   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
 --      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
---      перенос из amoCRM и карточки телефонии отдельно, встречи по отметке этапа (как в #1941); движение по этапам по
---      журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги по ответственным.
+--      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа (как в #1941);
+--      движение по этапам по журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
 --      `student_debts` (итоги «Долгов студентов»).
 --   5. Отчёты по всей организации: только агенту `director` (проверка здесь и в tools.json) и не в запуске по событию (420).
@@ -406,13 +406,14 @@ BEGIN
   -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
   cohort AS MATERIALIZED (
     SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
-      l.stage_key AS lead_stage_key
+      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key
     FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
     JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
     WHERE (NOT p_args ? 'source' OR c.source_key = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
-  -- Перенос из amoCRM и карточки, что телефония завела по звонку, конверсию искажают: отдельными группами, как у
-  -- дашборда «Сегодня» (izzhackt/evo_AI_CRM#1941; после слияния обоих правило свести в одну функцию).
+  -- Перенесённые из amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге. Вне итога
+  -- только карточки, что телефония завела по звонку с незнакомого номера. То же правило у дашборда «Сегодня»
+  -- (izzhackt/evo_AI_CRM#1941; после слияния обоих свести в одну функцию).
   marks AS MATERIALIZED (
     SELECT e.lead_id,
       bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
@@ -420,48 +421,51 @@ BEGIN
     FROM cohort c
     JOIN platform.external_identifiers e ON e.organization_id = p_organization_id AND e.lead_id = c.id
     GROUP BY e.lead_id),
-  -- Встреча — по отметке этапа: стоит на шаге встречи или переход в него записан. Передача без отметки — не встреча.
-  meetings AS MATERIALIZED (
-    SELECT r.lead_id, bool_or(r.desired_stage_key = 'meeting_completed') AS completed
+  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или переход в него записан;
+  -- передача без отметки — не встреча.
+  history AS MATERIALIZED (
+    SELECT r.lead_id,
+      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
+      bool_or(r.desired_stage_key = 'meeting_completed') AS completed
     FROM platform_private.sales_lead_workflow_receipts r
     JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
       AND ae.resource_id = r.lead_id
     WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT c.id FROM cohort c)
-      AND r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
       AND ae.before_state ->> 'stage_key' IS DISTINCT FROM ae.after_state ->> 'stage_key'
     GROUP BY r.lead_id),
   facts AS MATERIALIZED (
     SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
       CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
-      CASE WHEN COALESCE(m.imported, FALSE) THEN 'amocrm'
-        WHEN c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) THEN 'calls'
-        ELSE 'new' END AS part,
+      COALESCE(m.imported, FALSE) AS imported,
+      NOT COALESCE(m.imported, FALSE) AND c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) AS from_calls,
       COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
-        OR t.lead_id IS NOT NULL AS meeting,
-      COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(t.completed, FALSE) AS met
+        OR COALESCE(h.meeting, FALSE) AS meeting,
+      COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
+      -- Перенесённый и закрытый без единой записанной смены этапа: что было с ним до переноса, CRM не знает.
+      COALESCE(m.imported, FALSE) AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AS closed_without_history
     FROM cohort c
     LEFT JOIN marks m ON m.lead_id = c.id
-    LEFT JOIN meetings t ON t.lead_id = c.id),
+    LEFT JOIN history h ON h.lead_id = c.id),
   parts AS (
-    SELECT v.part, count(f.id) AS leads, count(*) FILTER (WHERE f.qualified) AS qualified,
-      count(*) FILTER (WHERE f.meeting) AS meeting, count(*) FILTER (WHERE f.met) AS met,
-      count(*) FILTER (WHERE f.handed) AS handed
-    FROM (VALUES ('new'), ('amocrm'), ('calls')) AS v(part)
-    LEFT JOIN facts f ON f.part = v.part
-    GROUP BY v.part
-    UNION ALL
-    SELECT 'with_them', count(*), count(*) FILTER (WHERE f.qualified), count(*) FILTER (WHERE f.meeting),
-      count(*) FILTER (WHERE f.met), count(*) FILTER (WHERE f.handed)
-    FROM facts f),
+    SELECT v.part, jsonb_build_object('leads', count(f.id), 'qualified', count(*) FILTER (WHERE f.qualified),
+        'meeting', count(*) FILTER (WHERE f.meeting), 'met', count(*) FILTER (WHERE f.met),
+        'handed', count(*) FILTER (WHERE f.handed))
+      || CASE WHEN v.part = 'previous_crm'
+          THEN jsonb_build_object('closed_without_history', count(*) FILTER (WHERE f.closed_without_history))
+          ELSE '{}'::JSONB END AS counts
+    FROM (VALUES ('main'), ('previous_crm'), ('calls'), ('with_calls')) AS v(part)
+    LEFT JOIN facts f ON CASE v.part WHEN 'main' THEN NOT f.from_calls WHEN 'previous_crm' THEN f.imported
+      WHEN 'calls' THEN f.from_calls ELSE TRUE END
+    GROUP BY v.part),
   owner_keys AS (
-    SELECT owner_id FROM facts WHERE part = 'new' UNION SELECT owner_id FROM live
+    SELECT owner_id FROM facts WHERE NOT from_calls UNION SELECT owner_id FROM live
     UNION SELECT s.owner_id FROM moved m JOIN scope s ON s.id = m.lead_id),
   by_owner AS (
     SELECT COALESCE(platform_private.ai_agent_member_name(p_organization_id, k.owner_id), 'Без ответственного') AS owner,
       (SELECT jsonb_build_object('leads', count(*), 'qualified', count(*) FILTER (WHERE f.qualified),
           'meeting', count(*) FILTER (WHERE f.meeting), 'met', count(*) FILTER (WHERE f.met),
           'handed', count(*) FILTER (WHERE f.handed))
-        FROM facts f WHERE f.part = 'new' AND f.owner_id IS NOT DISTINCT FROM k.owner_id) AS cohort,
+        FROM facts f WHERE NOT f.from_calls AND f.owner_id IS NOT DISTINCT FROM k.owner_id) AS cohort,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id) AS open,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.stage_days > 7) AS stuck,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.due_on < v_today) AS overdue_step,
@@ -481,24 +485,27 @@ BEGIN
     'period', jsonb_build_object('from', v_from, 'to', v_to),
     'cohort', (SELECT jsonb_build_object('rule',
           'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
-          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Числа — без перенесённых из прежней системы '
-          || '(from_previous_crm) и без карточек, которые телефония завела по звонку (from_calls); with_them — вместе с ними. '
-          || 'qualified — стоит на этапе «Лид квалифицирован» или дальше, переходил в него или передан; meeting и met — '
-          || 'встреча назначена и проведена по отметке этапа; handed — передан куратору (передача завершена, куратор взял '
-          || 'дело или лид стал студентом). Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
-        || (to_jsonb(p) - 'part') FROM parts p WHERE p.part = 'new')
+          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Перенесённые из прежней системы входят '
+          || '(сколько их — of_them_from_previous_crm), не входят только карточки, что телефония завела по звонку '
+          || '(from_calls); with_calls — вместе с ними, это числа «Маркетинга». qualified — стоит на этапе «Лид '
+          || 'квалифицирован» или дальше, переходил в него или передан; meeting и met — встреча назначена и проведена по '
+          || 'отметке этапа; handed — передан куратору (передача завершена, куратор взял дело или лид стал студентом). '
+          || 'История этапов до переноса не переносилась: у перенесённых виден этап, на котором их перенесли, и смены '
+          || 'после, поэтому meeting и met по ним неполные, а у закрытых без записей (closed_without_history) неизвестно '
+          || 'и то, были ли они квалифицированы. Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
+        || p.counts FROM parts p WHERE p.part = 'main')
       || jsonb_build_object(
-        'from_previous_crm', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'amocrm'),
-        'from_calls', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'calls'),
-        'with_them', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'with_them')),
+        'of_them_from_previous_crm', (SELECT p.counts FROM parts p WHERE p.part = 'previous_crm'),
+        'from_calls', (SELECT p.counts FROM parts p WHERE p.part = 'calls'),
+        'with_calls', (SELECT p.counts FROM parts p WHERE p.part = 'with_calls')),
     'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'leads', g.leads,
         'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_key)
       FROM (SELECT source_key, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
           count(*) FILTER (WHERE meeting) AS meeting, count(*) FILTER (WHERE met) AS met,
           count(*) FILTER (WHERE handed) AS handed
-        FROM facts WHERE part = 'new' GROUP BY source_key) g), '[]'::JSONB),
+        FROM facts WHERE NOT from_calls GROUP BY source_key) g), '[]'::JSONB),
     'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage, 'count', g.n) ORDER BY g.n DESC, g.stage)
-      FROM (SELECT stage, count(*) AS n FROM facts WHERE part = 'new' GROUP BY stage) g), '[]'::JSONB),
+      FROM (SELECT stage, count(*) AS n FROM facts WHERE NOT from_calls GROUP BY stage) g), '[]'::JSONB),
     'stage_entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'leads', g.n) ORDER BY g.n DESC, g.stage_key)
       FROM (SELECT stage_key, count(*) AS n FROM moved GROUP BY stage_key) g), '[]'::JSONB),
     'closed', jsonb_build_object(

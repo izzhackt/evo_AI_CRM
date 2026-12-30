@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 
+import * as currencies from "../src/lib/money-currencies.ts";
 import * as contract from "../src/lib/platform-case-cost-contract.ts";
 import { contactChange, costRefusal, personDetailsOutcome } from "../src/components/staff/profile/person-details-save.ts";
 
@@ -136,8 +137,9 @@ function actions({ preview = false, outcome = "saved", error = null } = {}) {
     "next/cache": { revalidatePath: (path) => calls.revalidated.push(path) },
     "./platform-guards": { requirePlatformStaffActor: async () => ({ organizationId: ORG }) },
     "./platform-access.ts": { isStaffPreview: () => preview },
-    "./platform-finance-entry-contract": {},
+    "./platform-finance-entry-contract": { decimalToMinor: (value) => `${value}00` },
     "./platform-case-cost-contract": contract,
+    "./money-currencies": currencies,
     "./platform-sales-register-contract": { parseSalesUuid: (value) => value || null, parseSalesDate: (value) => value },
     "./server/action-form-fields": compile("src/lib/server/action-form-fields.ts", {}),
     "./v3/case-agreement-source": source,
@@ -177,4 +179,16 @@ test("database refusals keep their meaning and do not refresh the screens", asyn
     assert.equal((await run.saveCaseServiceCostAction(form(costForm))).status, costStatus, error.message);
     assert.deepEqual(run.calls.revalidated, []);
   }
+});
+
+test("a new planned payment is saved only in a listed currency; an old row keeps its own code", async () => {
+  const planned = { request_id: REQUEST, student_case_id: CASE, payment_obligation_id: "", amount: "200", currency: "KGS", due_on: "", label: "", archive: "false" };
+  const sent = async (over) => {
+    const run = actions();
+    const { status } = await run.saveCaseTrancheAction({ status: "idle", requestId: REQUEST, resourceId: null }, form({ ...planned, ...over }));
+    return { status, currencies: run.calls.rpc.map(([, args]) => args.p_currency) };
+  };
+  for (const currency of currencies.MONEY_CURRENCIES) assert.deepEqual((await sent({ currency })).currencies, [currency]);
+  for (const currency of ["SOM", "RUB", "US"]) assert.deepEqual(await sent({ currency }), { status: "invalid", currencies: [] }, currency);
+  assert.deepEqual((await sent({ payment_obligation_id: ROW, currency: "SOM" })).currencies, ["SOM"]);
 });

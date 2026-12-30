@@ -226,6 +226,11 @@ VALUES
   (pg_temp.sr_id(6002), pg_temp.sr_id(1), 'sr513-2', 'out', 'ended', 'answered', 'webhook', '2026-10-06 12:00+06',
     '2026-10-06 12:00:10+06', '2026-10-06 12:05+06', 290, '+996550513102', pg_temp.sr_id(3102), pg_temp.sr_id(3002),
     pg_temp.sr_id(302), 'matched', 'webhook');
+-- У исходящего есть нога сотрудника, у входящего — ни одной: он «без сотрудника».
+INSERT INTO platform_private.telephony_call_legs(organization_id, call_id, pbx_user, membership_id, state, leg_started_at,
+  leg_start_source, talk_seconds)
+VALUES (pg_temp.sr_id(1), pg_temp.sr_id(6002), 'sr513-seller', pg_temp.sr_id(302), 'completed', '2026-10-06 12:00+06',
+  'history', 290);
 
 -- Лид 3002 интересуется Европой; чат 7 — тестового лида.
 UPDATE platform.leads SET interest_direction = 'EU' WHERE id = pg_temp.sr_id(3002);
@@ -368,7 +373,8 @@ SELECT pg_temp.sr_assert(:'sr_activity'::JSONB #>> '{ok,first_reply,new_chats}' 
 SELECT pg_temp.sr_call('authenticated', :'sr_admin', format(
   'platform.telephony_report_v1(%L::UUID, ''2026-10-01'', ''2026-10-31'')', pg_temp.sr_id(1))) AS sr_calls \gset
 SELECT pg_temp.sr_assert((:'sr_calls'::JSONB -> 'ok') - 'missedList' - 'missedMore'
-    = (:'sr_activity'::JSONB #> '{ok,calls}') - 'missed_without_callback' - 'rule'
+    = (:'sr_activity'::JSONB #> '{ok,calls}') - 'missed_without_callback' - 'rule' - 'without_staff'
+  AND :'sr_activity'::JSONB #> '{ok,calls,without_staff}' = '{"in":1,"out":0}'::JSONB
   AND jsonb_array_length(:'sr_activity'::JSONB #> '{ok,calls,missed_without_callback}') = 1
   AND :'sr_activity'::JSONB #>> '{ok,calls,missed_without_callback,0,lead_id}' = pg_temp.sr_id(3001)::TEXT
   AND :'sr_activity' !~ '99655051' AND :'sr_activity' !~ 'secret', 'calls differ from «Звонки»: ' || :'sr_calls' || :'sr_activity');

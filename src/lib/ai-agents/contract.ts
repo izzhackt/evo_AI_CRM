@@ -499,7 +499,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "sales_activity", title: "Ответы и звонки", kind: "read", audit: "none", rpc: toolRpc("sales_activity"),
-    description: "Sales response: chats waiting for our reply right now (as on «Сегодня»), first-reply time in new chats of the period, calls and missed callbacks per person as in the call report. Ждущие чаты, скорость первого ответа и звонки по менеджерам.",
+    description: "Sales response: chats waiting for our reply right now (as on «Сегодня»), first-reply time in new chats of the period, calls and missed callbacks per person as in the call report, and calls linked to nobody. Ждущие чаты, скорость первого ответа и звонки по менеджерам.",
     inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
   {

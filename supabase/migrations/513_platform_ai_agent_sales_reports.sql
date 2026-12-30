@@ -601,10 +601,18 @@ BEGIN
       || 'входящий, reached — разговор состоялся, inTime и late — первый звонок в пределах slaMinutes рабочих минут или позже, '
       || 'pending — срок идёт; missed — входящие без ответа: inTime и late — перезвонили (в пределах slaMinutes или позже), '
       || 'pending — срок (конец следующего рабочего дня) идёт, without — не перезвонили; talk.seconds — разговор; '
-      || '*Seconds — рабочие секунды', 'missed_without_callback',
+      || '*Seconds — рабочие секунды; without_staff — звонки периода, не привязанные ни к одному сотруднику: в строках '
+      || 'менеджеров их нет', 'missed_without_callback',
       COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', x.value ->> 'leadId', 'owner', x.value ->> 'ownerName',
           'at', x.value ->> 'startedAt') ORDER BY x.n)
-        FROM jsonb_array_elements(v_calls -> 'missedList') WITH ORDINALITY AS x(value, n) WHERE x.n <= 20), '[]'::JSONB));
+        FROM jsonb_array_elements(v_calls -> 'missedList') WITH ORDINALITY AS x(value, n) WHERE x.n <= 20), '[]'::JSONB),
+      'without_staff', (SELECT jsonb_build_object('in', count(*) FILTER (WHERE c.direction = 'in'),
+          'out', count(*) FILTER (WHERE c.direction = 'out'))
+        FROM platform_private.telephony_calls c
+        WHERE c.organization_id = p_organization_id AND c.started_at >= v_from_ts AND c.started_at < v_to_ts
+          AND c.outcome IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM platform_private.telephony_call_legs g
+            WHERE g.organization_id = c.organization_id AND g.call_id = c.id AND g.membership_id IS NOT NULL)));
   END IF;
 
   RETURN jsonb_build_object('period', jsonb_build_object('from', v_from, 'to', v_to)) || v_chats

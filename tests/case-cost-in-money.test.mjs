@@ -3,11 +3,13 @@
 // Данные — выдуманные.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 
+import * as currencies from "../src/lib/money-currencies.ts";
 import * as contract from "../src/lib/platform-case-cost-contract.ts";
-import { contactChange, personDetailsOutcome } from "../src/components/staff/profile/person-details-save.ts";
+import { contactChange, costRefusal, personDetailsOutcome } from "../src/components/staff/profile/person-details-save.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORG = "50400000-0000-4000-8000-000000000001";
@@ -19,7 +21,8 @@ const payload = (over = {}) => ({ organization_id: ORG, student_case_id: CASE, a
 const cost = (over) => contract.parseCaseServiceCost(payload(over), ORG, CASE);
 
 function compile(path, dependencies) {
-  const output = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const output = ts.transpileModule(read(path), { fileName: path,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const compiled = { exports: {} };
   new Function("require", "module", "exports", output)((name) => {
     if (name === "server-only") return {};
@@ -52,6 +55,49 @@ test("after a payment the currency cannot be chosen freely", () => {
   assert.deepEqual(contract.caseCostCurrencyChoices(cost()), ["EUR"]);
   assert.deepEqual(contract.caseCostCurrencyChoices(cost({ currency: null, cost_minor: null })), ["EUR"]);
   assert.deepEqual(contract.caseCostCurrencyChoices(cost({ paid: {} })), ["USD", "EUR", "KGS"]);
+});
+
+// Настоящие поля окна разметкой (примитивы — обычные теги): что видно и что уйдёт без единой правки.
+const require = createRequire(import.meta.url);
+function shownFields(shownCost) {
+  const { createElement: h } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { CaseCostFields } = compile("src/components/staff/profile/CaseCostFields.tsx", {
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "@/components/ui/input": { Input: "input" },
+    "@/components/ui/label": { Label: "label" },
+    "@/components/ui/native-select": { NativeSelect: "select" },
+    "@/lib/platform-case-cost-contract": contract,
+    "@/lib/v3/wording": { caseCostWords: {} },
+  });
+  const markup = renderToStaticMarkup(h(CaseCostFields, { cost: shownCost, focus: false }));
+  const input = markup.match(/<input[^>]*name="cost"[^>]*>/u)[0];
+  return {
+    amount: input.match(/ value="([^"]*)"/u)[1],
+    currency: markup.match(/<option value="([^"]*)" selected=""/u)[1],
+    options: [...markup.matchAll(/<option value="([^"]*)"/gu)].map((match) => match[1]),
+  };
+}
+const rubles = (paid = {}) => cost({ cost_minor: "15000000", currency: "RUB", paid });
+
+test("a ruble cost is shown in rubles, and saving an untouched dialog sends no cost change", () => {
+  const shown = shownFields(rubles());
+  assert.deepEqual([shown.amount, shown.currency], ["150000", "RUB"]);
+  assert.deepEqual(contract.caseCostChange(rubles(), shown.amount, shown.currency), { kind: "none" });
+});
+
+test("a ruble amount is never edited or turned into dollars here; another currency is the person's own choice", () => {
+  const changed = contract.caseCostChange(rubles(), "160000", "RUB");
+  assert.deepEqual(changed, { kind: "invalid", reason: "currency" });
+  assert.ok(costRefusal(changed));
+  assert.deepEqual(contract.caseCostChange(rubles(), "1900", "USD"), { kind: "save", costMinor: "190000", currency: "USD" });
+});
+
+test("after a ruble payment only rubles are offered", () => {
+  const paid = rubles({ RUB: "5000000" });
+  const shown = shownFields(paid);
+  assert.deepEqual(shown.options, ["RUB"]);
+  assert.deepEqual(contract.caseCostChange(paid, shown.amount, shown.currency), { kind: "none" });
 });
 
 test("contacts are sent only when changed, and a refused part is never reported as saved", () => {
@@ -91,8 +137,9 @@ function actions({ preview = false, outcome = "saved", error = null } = {}) {
     "next/cache": { revalidatePath: (path) => calls.revalidated.push(path) },
     "./platform-guards": { requirePlatformStaffActor: async () => ({ organizationId: ORG }) },
     "./platform-access.ts": { isStaffPreview: () => preview },
-    "./platform-finance-entry-contract": {},
+    "./platform-finance-entry-contract": { decimalToMinor: (value) => `${value}00` },
     "./platform-case-cost-contract": contract,
+    "./money-currencies": currencies,
     "./platform-sales-register-contract": { parseSalesUuid: (value) => value || null, parseSalesDate: (value) => value },
     "./server/action-form-fields": compile("src/lib/server/action-form-fields.ts", {}),
     "./v3/case-agreement-source": source,
@@ -132,4 +179,16 @@ test("database refusals keep their meaning and do not refresh the screens", asyn
     assert.equal((await run.saveCaseServiceCostAction(form(costForm))).status, costStatus, error.message);
     assert.deepEqual(run.calls.revalidated, []);
   }
+});
+
+test("a new planned payment is saved only in a listed currency; an old row keeps its own code", async () => {
+  const planned = { request_id: REQUEST, student_case_id: CASE, payment_obligation_id: "", amount: "200", currency: "KGS", due_on: "", label: "", archive: "false" };
+  const sent = async (over) => {
+    const run = actions();
+    const { status } = await run.saveCaseTrancheAction({ status: "idle", requestId: REQUEST, resourceId: null }, form({ ...planned, ...over }));
+    return { status, currencies: run.calls.rpc.map(([, args]) => args.p_currency) };
+  };
+  for (const currency of currencies.MONEY_CURRENCIES) assert.deepEqual((await sent({ currency })).currencies, [currency]);
+  for (const currency of ["SOM", "RUB", "US"]) assert.deepEqual(await sent({ currency }), { status: "invalid", currencies: [] }, currency);
+  assert.deepEqual((await sent({ payment_obligation_id: ROW, currency: "SOM" })).currencies, ["SOM"]);
 });

@@ -1,6 +1,7 @@
 // «Добавить продажу»: настоящая форма отчёта в Chromium с подменёнными серверными действиями и загрузкой файла.
-// Проверяется поведение: файл чека и набранные родители живут только с тем лидом, при котором их ввели; пока чек загружается,
-// «Готово» нет; неудачная загрузка видна; с уже закрытой формы на отчёт не уводит. Данные выдуманные.
+// Проверяется поведение: страна договора подставляется из карточки лида или анкеты и ведёт за собой куратора страны, выбор
+// руками не перетирается; без страны не сохранить; файл чека и набранные родители живут только с тем лидом, при котором их
+// ввели; пока чек загружается, «Готово» нет; неудачная загрузка видна; с уже закрытой формы на отчёт не уводит. Данные выдуманные.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/sales-register-form-ui.test.mjs
 import assert from "node:assert/strict";
@@ -22,7 +23,8 @@ window.__unmount = () => view.unmount();
 view.render(<SalesRegisterForm record={null} recordId={null} reportMonth="2026-12-01" ownerOptions={[]} canChooseOwner={false}
   ownMembershipId="synthetic-manager" ownLabel="Тестовый менеджер" requestId="request-1" archiveRequestId="request-2"
   backHref="/finance?tab=sales" readUnavailable={false}
-  intakeOptions={{ leads: [], curators: [{ id: "curator-1", label: "Тестовый куратор" }], countryCurators: {} }} />);
+  intakeOptions={{ leads: [], curators: [{ id: "curator-1", label: "Тестовый куратор" }, { id: "curator-cn", label: "Куратор Китая" },
+    { id: "curator-my", label: "Куратор Малайзии" }], countryCurators: { CN: "curator-cn", MY: "curator-my" } }} />);
 document.documentElement.dataset.ready = "true";`;
 
 const ACTIONS_STUB = `export async function saveSalesRegisterAction(previous, form) {
@@ -30,13 +32,18 @@ const ACTIONS_STUB = `export async function saveSalesRegisterAction(previous, fo
   window.__sent.push(fields);
   return { status: "saved", requestId: previous.requestId, recordId: "record-1", leadId: fields.lead_id, reportMonth: "2026-12-01" };
 }
+// Страна в карточке лида (wishes) и в его анкете: у «a» выигрывает карточка, у «b» в карточке две страны — берётся анкета,
+// у «c» не из чего подставить.
+const LEADS = { a: ["MY", "Китай"], b: ["MY", "Китай, Малайзия"], c: [null, ""] };
 export async function searchSalesRegisterStudentsAction() {
-  return { status: "ready", leads: ["a", "b"].map((key) => ({ id: "lead-" + key, label: "Студент " + key.toUpperCase(), phone: "",
-    ownerId: "synthetic-manager", applicationCountry: null })) };
+  return { status: "ready", leads: Object.entries(LEADS).map(([key, [applicationCountry]]) => ({ id: "lead-" + key,
+    label: "Студент " + key.toUpperCase(), phone: "", ownerId: "synthetic-manager", applicationCountry })) };
 }
 export async function readSalesReportConditionsPreviewAction(leadId) {
+  if (window.__hold) await window.__hold;
   return { status: "ready", reportMonth: "2026-12-01", conditions: { leadId, serviceLabel: "", signingDate: "2026-12-01",
-    serviceCostMinor: 100000, serviceCostCurrency: "USD", paidMinor: 20000, paidCurrency: "USD", paymentNote: "" } };
+    serviceCostMinor: 100000, serviceCostCurrency: "USD", paidMinor: 20000, paidCurrency: "USD", paymentNote: "",
+    wishesCountries: LEADS[leadId.slice(5)][1] } };
 }
 export async function saveSalesTargetAction() {}
 export async function importSalesRegisterAction() {}
@@ -111,8 +118,13 @@ async function open(t) {
 
   const file = page.getByLabel("Файл чека");
   const parents = page.getByLabel("ФИО родителей");
+  const country = page.getByLabel("Страна");
+  const curator = page.getByLabel("Куратор");
+  const saveButton = page.getByRole("button", { name: "Сохранить" });
   return {
-    page, file, parents, uploads, release,
+    page, file, parents, country, curator, saveButton, uploads, release,
+    /** Выбранные сейчас страна и куратор. */
+    chosen: async () => [await country.inputValue(), await curator.inputValue()],
     async search() {
       await page.getByLabel("Имя или телефон").fill("Студент");
       await page.getByRole("button", { name: "Найти" }).click();
@@ -209,4 +221,63 @@ test("a form left while the receipt uploads does not pull the user back to the r
   await finished;
   await view.page.waitForTimeout(300);
   assert.deepEqual(await view.pushed(), []);
+});
+
+const countryCuratorNote = (view) => view.page.getByText(/Подставлен куратор страны/).count();
+
+test("the country comes from the lead card, else from the анкета, and the country's curator follows it", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.search();
+  await view.choose("a");
+  assert.deepEqual(await view.chosen(), ["CN", "curator-cn"], "the card says China, the анкета says Malaysia");
+  assert.equal(await countryCuratorNote(view), 1);
+  await view.choose("b");
+  assert.deepEqual(await view.chosen(), ["MY", "curator-my"], "two countries in the card: the анкета decides");
+  await view.choose("c");
+  assert.deepEqual(await view.chosen(), ["", ""], "nothing to fill from: not guessed");
+  await view.curator.selectOption("curator-1");
+  assert.equal(await view.saveButton.isDisabled(), true, "no country, no sale");
+});
+
+test("a country chosen by hand brings its curator and is what gets saved", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.search();
+  await view.choose("c");
+  await view.country.selectOption("MY");
+  assert.deepEqual(await view.chosen(), ["MY", "curator-my"]);
+  await view.country.selectOption("");
+  assert.deepEqual(await view.chosen(), ["", ""], "an emptied country is not filled back");
+  await view.country.selectOption("IT");
+  assert.deepEqual(await view.chosen(), ["IT", ""], "no curator is set for Italy");
+  assert.equal(await view.saveButton.isDisabled(), true);
+  await view.save();
+  const sent = await view.sent();
+  assert.deepEqual([sent.lead_id, sent.country, sent.curator_membership_id], ["lead-c", "IT", "curator-1"]);
+});
+
+test("a choice made before the card arrives stays; another lead starts from its own country", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.search();
+  await view.page.evaluate(() => { window.__hold = new Promise((resolve) => { window.__release = resolve; }); });
+  await view.page.getByLabel("Выберите студента").selectOption("lead-a");
+  await view.country.selectOption("DE");
+  await view.page.evaluate(() => { window.__release(); window.__hold = null; });
+  await view.page.getByTestId("v3-sales-conditions-preview").waitFor();
+  assert.equal(await view.country.inputValue(), "DE");
+  await view.choose("b");
+  assert.deepEqual(await view.chosen(), ["MY", "curator-my"]);
+});
+
+test("a curator chosen by hand stays when another lead brings another country", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.search();
+  await view.choose("a");
+  await view.curator.selectOption("curator-1");
+  assert.equal(await countryCuratorNote(view), 0);
+  await view.choose("b");
+  assert.deepEqual(await view.chosen(), ["MY", "curator-1"]);
 });

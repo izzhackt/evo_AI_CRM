@@ -13,6 +13,8 @@ export type UnsortedLead = Readonly<{
   /** Последнее сообщение клиента; у вложения без подписи текста нет. */
   lastText: string | null;
   lastAt: string;
+  /** Фото чата (#1866): не из ответа базы, его добавляет страница; смысл — как `PipelineLead.photoUrl`. */
+  photoUrl?: string | null;
 }>;
 
 export type SalesUnsorted = Readonly<{ total: number; rows: readonly UnsortedLead[] }>;

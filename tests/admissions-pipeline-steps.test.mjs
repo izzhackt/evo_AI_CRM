@@ -289,8 +289,31 @@ test("drift guard: the TypeScript keys equal the database lists (401 CHECK; 251 
   // move_case_pipeline_v2 и CHECK не переопределены позже (кроме 401): иначе этот тест сверял бы устаревшие списки.
   const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
     .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 251 && Number(name.slice(0, 3)) !== 401)
-    .filter((name) => /CREATE (?:OR REPLACE )?FUNCTION platform\.move_case_pipeline_v2|pipeline_stage_check|pipeline_stage IN \(/u.test(read(`supabase/migrations/${name}`)));
+    .filter((name) => /CREATE (?:OR REPLACE )?FUNCTION platform\.move_case_pipeline_v2|pipeline_stage_check|CHECK\s*\(\s*pipeline_stage IN \(/u.test(read(`supabase/migrations/${name}`)));
   assert.deepEqual(later, []);
+});
+
+test("drift guard: the database keeps China cases off the steps before the China board's first column (29.12)", () => {
+  // Правило живёт в триггере базы и в `cn.json`; действует последнее определение функции триггера.
+  const migrations = new URL("../supabase/migrations/", import.meta.url);
+  const trigger = readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()
+    .flatMap((name) => read(`supabase/migrations/${name}`)
+      .match(/CREATE (?:OR REPLACE )?FUNCTION platform_private\.student_case_china_entry_stage\([\s\S]*?\n\$\$;/gu) ?? [])
+    .at(-1);
+  assert.ok(trigger, "platform_private.student_case_china_entry_stage");
+  const rewritten = [...trigger.match(/NEW\.pipeline_stage IN \(([^)]*)\)/u)[1].matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key);
+  const country = trigger.match(/study_country_from_text\(NEW\.target_country\) = '([A-Z]{2})'/u)[1];
+  const stored = trigger.match(/NEW\.pipeline_stage := '([a-z_]+)'/u)[1];
+
+  assert.equal(country, "CN");
+  assert.equal(admissionsPipelineDirectionOfCountry(country), "CN", "the board of the country is the China board");
+  assert.equal(stored, entryStage(country), "the database stores the China board's entry step");
+  assert.deepEqual(rewritten, ADMISSIONS_PIPELINE_STAGES.slice(0, ADMISSIONS_PIPELINE_STAGES.indexOf(stored)),
+    "every step before the entry step is rewritten: «Новые» and «Подбор вузов»");
+  for (const stage of rewritten) {
+    assert.equal(isStageOnBoard(stage, country), false, `${stage} is not a column of the China board`);
+    assert.equal(columnFor(stage, country), stored, `a ${stage} case stands in the entry column`);
+  }
 });
 
 test("«Добавить студента»: the case starts on the entry step of its country and only on a step of its board", () => {

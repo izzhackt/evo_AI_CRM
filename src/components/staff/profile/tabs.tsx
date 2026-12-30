@@ -359,7 +359,7 @@ export function Anketa({ profile, draft, fieldsRequestId, fieldsReadOnly, docume
   /** «Новый вид»: те же данные в карточках набора (`AnketaNext`); без признака разметка прежняя. */
   nextUi?: boolean;
 }) {
-  if (nextUi) return <AnketaNext profile={profile} draft={draft} fieldsRequestId={fieldsRequestId} fieldsReadOnly={fieldsReadOnly} documentsHref={documentsHref} routeHref={routeHref} />;
+  if (nextUi) return <AnketaNext profile={profile} draft={draft} />;
   // Пустые карточки не рисуются: одна строка вместо двух «ничего не заполнено».
   // Интересующее направление лида без дела стоит в «Сведениях» Lead 360, не здесь.
   const personShown = [profile.phone, profile.email].some(Boolean) || draft.person.some((fact) => fact.value !== null);

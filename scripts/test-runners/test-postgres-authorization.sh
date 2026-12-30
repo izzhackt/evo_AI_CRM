@@ -1208,6 +1208,13 @@ SQL
     fi
     rm -f "$t375_tamper_log"
   fi
+  # China has no «Новые»/«Подбор вузов» step (platform_china_entry_stage, 29.12): the pre-seed commits China cases standing in
+  # those steps right before the migration; the suite after it proves only they moved.
+  if [[ "$(basename "$migration")" == *_platform_china_entry_stage.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_china_entry_stage_pre.sql </dev/null
+  fi
 
   docker exec "$container_name" \
     psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -9747,6 +9754,56 @@ SQL
     printf '%s\n' "$case_evo_rates_log"
     if ! grep -q 'A510_CASE_EVO_RATES_SUITE_PASSED' <<<"$case_evo_rates_log"; then
       echo "platform_case_evo_rates.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Страна» при оформлении продажи — дело встаёт в воронку этой страны. Matched by name. A second apply is refused,
+  # then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_sale_destination_country.sql ]]; then
+    sale_country_again_log="$(mktemp -t evo-sale-country-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$sale_country_again_log" 2>&1; then
+      echo "the sale destination country migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "sale_country_already_applied" "$sale_country_again_log"; then
+      echo "a second apply of the sale destination country migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$sale_country_again_log" >&2
+      exit 1
+    fi
+    rm -f "$sale_country_again_log"
+    sale_country_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sale_destination_country.sql </dev/null)"
+    printf '%s\n' "$sale_country_log"
+    if ! grep -q 'SDC_SUITE_PASSED' <<<"$sale_country_log"; then
+      echo "platform_sale_destination_country.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # China has no «Новые»/«Подбор вузов» step: new China cases start at «Сбор документов», existing ones moved there. A second
+  # apply refuses (china_entry_stage_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_china_entry_stage.sql ]]; then
+    china_entry_stage_again_log="$(mktemp -t evo-china-entry-stage-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$china_entry_stage_again_log" 2>&1; then
+      echo "the China entry stage migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "china_entry_stage_already_applied" "$china_entry_stage_again_log"; then
+      echo "a second apply of the China entry stage migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$china_entry_stage_again_log" >&2
+      exit 1
+    fi
+    rm -f "$china_entry_stage_again_log"
+    china_entry_stage_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_china_entry_stage.sql </dev/null)"
+    printf '%s\n' "$china_entry_stage_log"
+    if ! grep -q 'CHINA_ENTRY_STAGE_SUITE_PASSED' <<<"$china_entry_stage_log"; then
+      echo "platform_china_entry_stage.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

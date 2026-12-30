@@ -49,7 +49,9 @@ function scenarios(fx) {
   const longNames = { ...same, payments: same.payments.map((payment, index) => ({ ...payment, receipts: [{ id: fx.uuid("73737373", 50 + index), originalFilename: LONG, uploadedAt: "2026-09-12T06:00:00.000Z" }] })) };
   const part = { ...same, tranches: [{ ...unpaid(1, "Первый платёж", "90000", "2026-09-20"), totalPaidMinor: "40000", outstandingMinor: "50000" }],
     payments: [{ ...many[0], obligationId: fx.uuid("71717171", 1), amountMinor: "40000" }], paidMinor: "40000", remainingMinor: "110000", trancheSumMinor: "90000" };
-  return { part: view({ agreement: part, costEditable: true }), same: view(), kgs: view({ costEditable: true, rates: { USD: 87.5, EUR: 100 } }), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+  // Договор в рублях и старый платёж с кодом `SOM`, который когда-то набрали руками.
+  const oldCode = { ...open2, costCurrency: "RUB", currencyMismatch: true, tranches: [{ ...open2.tranches[0], currency: "SOM" }, open2.tranches[1]] };
+  return { oldcode: view({ agreement: oldCode }), part: view({ agreement: part, costEditable: true }), same: view(), kgs: view({ costEditable: true, rates: { USD: 87.5, EUR: 100 } }), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
     removed: view({ removals: removals(fx) }),
     receipts: view({ studentReceipts: [receipt], pendingReceipts: pending }), longnames: view({ agreement: longNames, studentReceipts: [receipt], pendingReceipts: pending }) };
 }
@@ -166,6 +168,53 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       const [call] = await calls(page);
       report(`${label}: soms follow the typed amount, the posted amount and currency do not change`, before.join() === "≈ 78 750 сом"
         && typed.join() === "≈ 78 750 сом,≈ 35 000 сом" && field(call, "amount") === "400" && field(call, "currency") === "USD" && errors.length === 0, { before, typed, call, errors });
+      await context.close();
+    }
+
+    // Валюта нового платежа - выбор из USD, EUR, KGS, начальная - валюта договора; чужая не подменяется, её выбирают.
+    {
+      const { context, page, errors } = await open("same", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      await slot.getByRole("radio", { name: "Запланирован" }).click();
+      const currency = slot.getByLabel("Валюта");
+      const start = await currency.inputValue();
+      const options = await currency.locator("option:not([disabled])").allTextContents();
+      await slot.locator("input[name=amount]").fill("20000");
+      await currency.selectOption("KGS");
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.screenshot({ path: join(outDir, `money-currency-form-${key}.png`), fullPage: true });
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: a planned payment picks its currency from USD, EUR, KGS`, start === "USD" && options.join() === "USD,EUR,KGS"
+        && field(call, "currency") === "KGS" && field(call, "amount") === "20000" && errors.length === 0, { start, options, call, errors });
+      await context.close();
+    }
+    {
+      const { context, page } = await open("oldcode", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      await slot.getByRole("radio", { name: "Запланирован" }).click();
+      const start = await slot.getByLabel("Валюта").inputValue();
+      await slot.locator("input[name=amount]").fill("100");
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await page.waitForTimeout(200);
+      const blocked = (await calls(page)).length;
+      report(`${label}: a contract in another currency leaves the choice to the person and does not post without it`, start === "" && blocked === 0, { start, blocked });
+      await slot.getByRole("button", { name: "Отмена" }).click();
+      // Правка названия старой записи не меняет её код.
+      await showMenu(page, "first");
+      await page.getByRole("menuitem", { name: /^Изменить/u }).click();
+      const row = page.locator("[data-testid=v3-case-agreement-tranches] li", { has: page.locator("form") });
+      const options = await row.getByLabel("Валюта").locator("option:not([disabled])").allTextContents();
+      await row.locator("input[name=label]").fill("Первый платёж, уточнён");
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await row.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: editing an old SOM payment keeps its code`, options.join() === "USD,EUR,KGS,SOM" && field(call, "currency") === "SOM", { options, call });
       await context.close();
     }
 

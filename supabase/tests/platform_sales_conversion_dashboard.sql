@@ -278,6 +278,19 @@ SELECT pg_temp.a513_assert(
   'a salesperson must see own leads only');
 SELECT pg_temp.a513_assert(jsonb_array_length(body -> 'rows') = 0, 'a department-scoped head has no leads of their own')
 FROM a513_answers WHERE who = 'dept';
+-- «Маркетинг» и «Сегодня» — одна когорта: за те же даты (его «Сегодня», «Неделя», «Месяц») все группы дашборда вместе, и
+-- звонки с amoCRM тоже, дают его итог.
+CREATE TEMP TABLE a513_marketing AS
+SELECT p.period, pg_temp.a513_call('authenticated', :'a513_admin', format(
+    'SELECT platform.marketing_overview_v1(%L::DATE, %L::DATE)', d.today - p.back, d.today)) #> '{cohort,totals}' AS totals
+FROM (VALUES ('today', 0), ('week', 6), ('month', 29)) AS p(period, back),
+  (SELECT (now() AT TIME ZONE 'Asia/Bishkek')::DATE AS today) AS d;
+SELECT pg_temp.a513_assert((m.totals ->> 'leads')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'leads')
+    AND (m.totals ->> 'qualified')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'qualified')
+    AND (m.totals ->> 'handed_off')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'handed'),
+  format('«Маркетинг» and «Сегодня» differ for %s: %s', m.period, m.totals))
+FROM a513_marketing AS m,
+  (SELECT ARRAY['whatsapp', 'instagram', 'website', 'other', 'calls', 'amocrm'] AS every) AS s;
 
 -- ---------------------------------------------------------------------------
 -- 2. The leads behind a number.

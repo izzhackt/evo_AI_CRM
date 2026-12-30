@@ -17,7 +17,8 @@ export function PartnerFeed({ items, nowIso }: Readonly<{ items: readonly B2bFee
       {items.map((item) => (
         <li key={item.id}
           className={cn("max-w-[72ch] rounded-card border border-border px-3 py-2",
-            item.direction === "out" ? "justify-self-end bg-surface-2" : item.direction === "internal" ? "bg-surface" : "bg-surface")}>
+            item.direction === "out" ? "justify-self-end bg-surface-2" : "bg-surface",
+            item.direction === "internal" && "border-dashed")}>
           <p className="t-caption text-fg-3">{who(item)} · {formatDateTimeRu(item.at, nowIso)}</p>
           {item.subject ? <p className="t-label text-fg">{item.subject}</p> : null}
           <p className="t-body-compact whitespace-pre-wrap break-words text-fg">{item.body || "Вложение"}</p>

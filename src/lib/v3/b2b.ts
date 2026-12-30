@@ -9,7 +9,7 @@ export const B2B_STAGE_LABELS: Readonly<Record<B2bStage, string>> = {
   found: "Нашли",
   qualified: "Подходит",
   contacted: "Написали",
-  replied: "Ответил",
+  replied: "Ответили",
   talks: "Переговоры",
   partner: "Партнёр",
   declined: "Не интересно",

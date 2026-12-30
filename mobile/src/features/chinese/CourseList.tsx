@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { InlineAlert, MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
-type Notice = "unavailable" | "closed" | null;
+type Notice = Readonly<{ courseId: string; reason: "unavailable" | "closed" }> | null;
 
 function Program({ steps }: { steps: readonly string[] }) {
   const { t } = useLang();
@@ -41,7 +41,13 @@ function Program({ steps }: { steps: readonly string[] }) {
   );
 }
 
-function CourseCard({ course, busy, onToggle }: { course: ChineseCourse; busy: boolean; onToggle: () => void }) {
+function NoticeAlert({ reason }: { reason: "unavailable" | "closed" }) {
+  const { t } = useLang();
+  const c = t("chinese");
+  return <InlineAlert message={reason === "closed" ? c.courseClosedNotice : c.errorUnavailable} testID="chinese-course-error" />;
+}
+
+function CourseCard({ course, busy, notice, onToggle }: { course: ChineseCourse; busy: boolean; notice: "unavailable" | "closed" | null; onToggle: () => void }) {
   const { t } = useLang();
   const c = t("chinese");
   return (
@@ -57,6 +63,7 @@ function CourseCard({ course, busy, onToggle }: { course: ChineseCourse; busy: b
       {course.forWhom ? <Text variant="secondary" tone="text2" style={font.sub}>{course.forWhom}</Text> : null}
       <Text variant="secondary" tone="text2" style={font.sub}>{course.schedule ?? c.scheduleLater}</Text>
       {course.program.length > 0 ? <Program steps={course.program} /> : null}
+      {notice ? <NoticeAlert reason={notice} /> : null}
       {course.signedUp ? (
         <>
           <StatusChip label={c.courseSigned} tone="ok" testID="chinese-course-signed" />
@@ -87,17 +94,24 @@ export function CourseList({ list }: { list: ChineseCourseList }) {
     write.mutate({ kind: course.signedUp ? "cancel" : "sign_up", courseId: course.id }, {
       onSuccess: () => setNotice(null),
       // Набор закрыли (409): список перечитывает запрос, экран говорит, почему курс пропал.
-      onError: (error) => setNotice((error as { kind?: string }).kind === "conflict" ? "closed" : "unavailable"),
+      onError: (error) => setNotice({ courseId: course.id, reason: (error as { kind?: string }).kind === "conflict" ? "closed" : "unavailable" }),
     });
   };
-  // Курс мог пропасть из списка из-за закрытого набора: сообщение об этом остаётся на экране и без карточек.
+  // Сообщение стоит на своей карточке. Курс мог пропасть из списка из-за закрытого набора: тогда оно остаётся сверху.
+  const orphan = notice !== null && !list.courses.some((course) => course.id === notice.courseId) ? notice.reason : null;
   if (list.courses.length === 0 && !notice) return null;
   return (
     <View style={{ gap: 12 }} testID="chinese-courses">
       {list.courses.length > 0 ? <Text variant="heading" accessibilityRole="header" style={font.cardTitle}>{c.coursesHeading}</Text> : null}
-      {notice ? <InlineAlert message={notice === "closed" ? c.courseClosedNotice : c.errorUnavailable} testID="chinese-course-error" /> : null}
+      {orphan ? <NoticeAlert reason={orphan} /> : null}
       {list.courses.map((course) => (
-        <CourseCard key={course.id} course={course} busy={write.isPending && write.variables?.courseId === course.id} onToggle={() => toggle(course)} />
+        <CourseCard
+          key={course.id}
+          course={course}
+          busy={write.isPending && write.variables?.courseId === course.id}
+          notice={notice?.courseId === course.id ? notice.reason : null}
+          onToggle={() => toggle(course)}
+        />
       ))}
     </View>
   );

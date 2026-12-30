@@ -12,8 +12,8 @@ function profileHref(item: ChineseLessonStaffSignup): string | null {
   return null;
 }
 
-/** Записавшиеся на урок или курс китайского: имя (ссылка на лида или дело), «клиент», когда записался. */
-export function ChineseSignups({ signups, label }: Readonly<{ signups: Readonly<{ count: number; items: readonly ChineseLessonStaffSignup[] }>; label: string }>) {
+/** Записавшиеся на урок или курс китайского: имя (ссылка на лида или дело), «клиент» или «лид закрыт», когда записался. */
+export function ChineseSignups({ signups, label }: Readonly<{ signups: Readonly<{ count: number; items: readonly (ChineseLessonStaffSignup & Readonly<{ leadClosed?: boolean }>)[] }>; label: string }>) {
   const { count, items } = signups;
   if (count === 0) return <EmptyState title="Пока никто не записался" />;
   return (
@@ -25,6 +25,7 @@ export function ChineseSignups({ signups, label }: Readonly<{ signups: Readonly<
             <span className="t-body-compact">
               {href ? <Link href={href} className="underline underline-offset-4">{item.name}</Link> : item.name}
               {item.isClient ? <span className="text-fg-3"> · клиент</span> : null}
+              {item.leadClosed ? <span className="text-fg-3"> · лид закрыт</span> : null}
             </span>
             <span className="t-meta text-fg-3 tabular-nums">{SIGNED_AT.format(new Date(item.signedUpAt))}</span>
           </li>

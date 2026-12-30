@@ -7,7 +7,7 @@ import { chineseCourseLevelLabel, type ChineseCourse, type ChineseCourseActionRe
 import { cancelChineseCourseSignUpAction, signUpForChineseCourseAction } from "@/lib/portal/chinese-course-actions";
 import { getPortalStrings } from "@/lib/portal/i18n";
 
-type Notice = "unavailable" | "closed" | null;
+type Notice = Readonly<{ courseId: string; reason: "unavailable" | "closed" }> | null;
 
 /** Курсы с записью: «Записаться», затем «Вы записаны, с вами свяжутся». Незаполненных полей нет, расписание честно «уточняется». */
 export function ChineseCourses({ initial, locale }: Readonly<{ initial: ChineseCourseList; locale: Locale }>) {
@@ -23,18 +23,20 @@ export function ChineseCourses({ initial, locale }: Readonly<{ initial: ChineseC
       const result = await action(course.id);
       if (result.ok) { setList(result.list); setNotice(null); return; }
       if (result.reason === "closed" && result.list) setList(result.list);
-      setNotice(result.reason);
+      setNotice({ courseId: course.id, reason: result.reason });
     });
   };
 
-  // Курс мог пропасть из списка из-за закрытого набора: сообщение об этом остаётся на странице и без карточек.
+  // Сообщение стоит на своей карточке. Курс мог пропасть из списка из-за закрытого набора: тогда оно остаётся сверху.
+  const message = (reason: "unavailable" | "closed") => (
+    <p role="alert" className="pt-chinese-note">{reason === "closed" ? strings.courseClosedNotice : strings.errorUnavailable}</p>
+  );
+  const orphan = notice !== null && !list.courses.some((course) => course.id === notice.courseId) ? notice.reason : null;
   if (list.courses.length === 0 && !notice) return null;
   return (
     <section className="pt-chinese-courses" aria-label={strings.coursesHeading}>
       {list.courses.length > 0 ? <h2 className="pt-section-title">{strings.coursesHeading}</h2> : null}
-      {notice ? (
-        <p role="alert" className="pt-chinese-note">{notice === "closed" ? strings.courseClosedNotice : strings.errorUnavailable}</p>
-      ) : null}
+      {orphan ? message(orphan) : null}
       <ul className="pt-chinese-course-list">
         {list.courses.map((course) => {
           const busy = pending && busyId === course.id;
@@ -55,6 +57,7 @@ export function ChineseCourses({ initial, locale }: Readonly<{ initial: ChineseC
                     <ol>{course.program.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol>
                   </details>
                 ) : null}
+                {notice?.courseId === course.id ? message(notice.reason) : null}
                 {course.signedUp ? (
                   <>
                     <p className="pt-chinese-signed-note" role="status">{strings.courseSigned}</p>

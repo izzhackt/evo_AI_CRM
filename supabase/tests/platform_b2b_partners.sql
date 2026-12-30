@@ -205,8 +205,8 @@ SELECT pg_temp.b_assert(:'b_first'::JSONB ->> 'status' = 'created', 'partner cre
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"Школа «Пример»","kind":"school","city":"Бишкек","website":"primer-school.kg",
   "contacts":[{"channel":"whatsapp","value":"+996000051301","personName":"Вымышленный Директор"},
   {"channel":"instagram","value":"@primer.school"},{"channel":"email","value":"info@primer-school.kg"}]}',
-  1, pg_temp.b_id(7001)) = :'b_first'::JSONB AND (SELECT count(*) FROM platform_private.b2b_partners) = 1,
-  'the same request replays its answer');
+  1, pg_temp.b_id(7001)) = :'b_first'::JSONB, 'the same request replays its answer');
+SELECT pg_temp.b_assert((SELECT count(*) FROM platform_private.b2b_partners) = 1, 'and makes no second partner');
 SELECT pg_temp.b_assert(pg_temp.b_do('stop.set', '{"partnerId":"5b2b0000-0000-4000-8000-000000000001"}', 1, pg_temp.b_id(7001))
   ->> 'message' = 'b2b_request_conflict', 'a request id cannot be reused for another command');
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"школа пример","kind":"other","city":"бишкек"}') ->> 'status' = 'duplicate',
@@ -283,6 +283,8 @@ SELECT pg_temp.b_assert((SELECT count(*) = 1 AND bool_and(item ->> 'conversation
     WHERE item ->> 'body' = 'Добрый день!'), 'an inbox send is read from the chat, not twice');
 SELECT pg_temp.b_assert((pg_temp.b_row('Школа «Пример»')).next_reminder_on IS NULL, 'a chat reply plans no reminder');
 
+SELECT pg_temp.b_assert(pg_temp.b_do('note.add', jsonb_build_object('partnerId', pg_temp.b_partner('Школа «Пример»'),
+  'body', 'Позвонить после каникул')) ->> 'status' = 'saved', 'a staff note');
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Школа «Пример»'),
   'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved', 'a second number');
 SELECT pg_temp.b_ingest(pg_temp.b_msg('b2b-wa-3', '996000051302', 'Это менеджер школы, ответьте мне')) AS b_wa3 \gset
@@ -312,17 +314,17 @@ SELECT pg_temp.b_assert(:'b_found'::JSONB ->> 'status' = 'created' AND NOT EXIST
     FROM platform_private.b2b_partner_conversations pc WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')),
   'a number found by the agent opens no old chat');
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
-  'channel', 'email', 'value', 'info@naydennye.example')) ->> 'status' = 'saved' AND NOT EXISTS (SELECT 1
-    FROM platform_private.b2b_partner_conversations pc WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')),
-  'nor does another contact a person adds');
+  'channel', 'email', 'value', 'info@naydennye.example')) ->> 'status' = 'saved', 'a person adds an address');
+SELECT pg_temp.b_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+    WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')), 'nor does another contact a person adds');
 -- One number on several client records: even a person's contact links nothing by itself.
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.wazzup_chat_bindings SET identity_state = 'ambiguous'
   WHERE organization_id = pg_temp.b_org() AND chat_digits = '996000051302';
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
-  'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved'
-    AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+  'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved', 'a person confirms an ambiguous number');
+SELECT pg_temp.b_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
       WHERE pc.conversation_id = pg_temp.b_conversation('996000051302'))
     AND NOT platform_private.b2b_auto_link_chat(pg_temp.b_org(), pg_temp.b_conversation('996000051302')),
   'an ambiguous chat is left to a person');
@@ -562,10 +564,11 @@ SELECT pg_temp.b_assert((SELECT l.lifecycle_state = 'disqualified' FROM platform
   'a lead reopened by sales counts again: ' || :'b_reopen' || ' ' || :'b_reclose');
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.remove', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
   'contactId', (SELECT c.id FROM platform_private.b2b_partner_contacts c WHERE c.partner_id = pg_temp.b_partner('Курсы «Раньше»'))))
-    ->> 'status' = 'removed' AND pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
-    'channel', 'whatsapp', 'value', '+' || pg_temp.b_digits(77))) ->> 'status' = 'saved'
-    AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
-      WHERE pc.conversation_id = pg_temp.b_conversation(pg_temp.b_digits(77))),
+    ->> 'status' = 'removed', 'the number is removed again');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+  'channel', 'whatsapp', 'value', '+' || pg_temp.b_digits(77))) ->> 'status' = 'saved', 'and added once more');
+SELECT pg_temp.b_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+    WHERE pc.conversation_id = pg_temp.b_conversation(pg_temp.b_digits(77))),
   'its chat does not come back to the partner by itself');
 -- Reopened once more and marked as a partner's again: a partner lead again.
 SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)', pg_temp.b_org(), l.id,

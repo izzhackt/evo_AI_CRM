@@ -95,10 +95,24 @@ test("hasInstructions: пять ролей с текстом, две загот�
   }
 });
 
+test("эталоны «Директора»: каждый называет вызовы только из его инструментов", () => {
+  const dir = path.join(ROOT, "src/content/ai-agents/director/examples");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".md") && name !== "README.md");
+  assert.ok(files.length >= 6, `эталонов ${files.length}`);
+  for (const file of files) {
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const section = text.slice(text.indexOf("**Вызовы:**"), text.indexOf("**Ответ агента:**"));
+    assert.ok(text.includes("**Просьба:**") && section.length > 0, `${file}: нет просьбы, вызовов или ответа`);
+    for (const [, tool] of section.matchAll(/^- `([a-z_]+)`/gmu)) {
+      assert.ok(tool === "get_my_settings" || AI_AGENT_TOOL_GRANTS.director.includes(tool), `${file}: у «Директора» нет ${tool}`);
+    }
+  }
+});
+
 test("расписание: поручение только у «Директора», остальные null", () => {
   const schedule = AI_AGENT_DEFAULTS.director.schedulePrompt;
   assert.ok(schedule && schedule.length > 200);
-  for (const tool of ["sales_report", "funnel_stats", "payments_summary", "list_student_cases", "recent_calls", "post_digest", "notify_staff"]) {
+  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "list_student_cases", "post_digest", "notify_staff"]) {
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
   for (const key of AI_AGENT_KEYS.filter((item) => item !== "director")) {
@@ -110,7 +124,8 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
-  const ranges = { director: [800, 1500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
+  // У «Директора» два отчёта — ОП и ОЗО, поэтому его предел выше прежних 1500 слов.
+  const ranges = { director: [800, 2500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
@@ -318,6 +333,9 @@ test("инструменты в промптах существуют в рее�
     "ai_consent_missing", "evo_crm", "auto_send", "now_utc", "can_reply", "staff_last_replied_at", "latest_version_id", "amount_by_currency",
     "source_note", "draft_created", "next_cursor", "nearest_deadline", "whatsapp_state", "connected", "receive_only", "body_md", "metrics",
     "kpis", "series", "pipeline_stage", "operational_stage", "agent_disabled", "send_authority", "student_has_portal", "no_student_portal",
+    // Поля отчётов ОП (513): sales_report, funnel_stats, sales_activity.
+    "created_from_previous_crm", "stage_entries", "by_owner", "largest_day", "without_recorded_movement", "minutes_are",
+    "undated_records", "debt_unknown", "missing_rates", "summary_table", "by_manager", "follow_up", "without_staff", "no_step",
   ]) known.add(extra);
   const unknown = new Set();
   for (const { text } of allTexts()) {

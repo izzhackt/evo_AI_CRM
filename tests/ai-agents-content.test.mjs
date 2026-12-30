@@ -335,7 +335,7 @@ test("инструменты в промптах существуют в рее�
     "kpis", "series", "pipeline_stage", "operational_stage", "agent_disabled", "send_authority", "student_has_portal", "no_student_portal",
     // Поля отчётов ОП (513): sales_report, funnel_stats, sales_activity.
     "of_them_from_previous_crm", "from_calls", "with_calls", "incomplete_history", "by_source", "by_owner", "qualified_entries", "meetings_done",
-    "stage_entries", "largest_day", "without_recorded_movement", "minutes_are",
+    "stage_entries", "bulk", "firstCall", "without_recorded_movement", "minutes_are",
     "undated_records", "debt_unknown", "missing_rates", "summary_table", "by_manager", "follow_up", "without_staff", "no_step",
   ]) known.add(extra);
   const unknown = new Set();

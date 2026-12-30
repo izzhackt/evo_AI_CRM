@@ -351,26 +351,26 @@ SELECT pg_temp.sr_assert((SELECT jsonb_agg(jsonb_build_array(x ->> 'lead_id', x 
     jsonb_build_array(pg_temp.sr_id(3003), 'SR513 Fictional client 3', 'SR513 Seller Two', 'meeting_scheduled'),
     jsonb_build_array(pg_temp.sr_id(3001), 'SR513 Fictional client 1', 'SR513 Seller One', 'qualified')),
   'follow up: ' || :'sr_funnel');
--- Двенадцать просроченных у одного не вытесняют чужих: у него остаются десять.
+-- Двадцать один просроченный у одного не вытесняет чужих: у него остаются двадцать.
 SAVEPOINT sr_many_overdue;
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
 SELECT pg_temp.sr_id(3100 + n), pg_temp.sr_id(1), 'SR513 Fictional client ' || n,
   platform_private.normalize_person_name('SR513 Fictional client ' || n), '+9965505131' || lpad(n::TEXT, 2, '0'),
   platform_private.normalize_person_phone('+9965505131' || lpad(n::TEXT, 2, '0')), 'active'
-FROM generate_series(21, 32) n;
+FROM generate_series(21, 40) n;
 INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key,
   lifecycle_state, created_at, updated_at, next_action_text, next_action_due_date, is_test)
 SELECT pg_temp.sr_id(3000 + n), pg_temp.sr_id(1), pg_temp.sr_id(3100 + n), pg_temp.sr_id(302), 'new', 'whatsapp', 'open',
   TIMESTAMPTZ '2026-10-11 10:00+06', TIMESTAMPTZ '2026-10-11 10:00+06', 'SR513 secret next step',
   (SELECT today FROM sr_clock) - 30, FALSE
-FROM generate_series(21, 32) n;
+FROM generate_series(21, 40) n;
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_many \gset
-SELECT pg_temp.sr_assert((SELECT count(*) = 11 AND count(*) FILTER (WHERE x ->> 'owner' = 'SR513 Seller One') = 10
+SELECT pg_temp.sr_assert((SELECT count(*) = 21 AND count(*) FILTER (WHERE x ->> 'owner' = 'SR513 Seller One') = 20
       AND count(*) FILTER (WHERE x ->> 'lead_id' = pg_temp.sr_id(3003)::TEXT) = 1
     FROM jsonb_array_elements(:'sr_many'::JSONB #> '{ok,open_now,follow_up}') x)
-  AND :'sr_many'::JSONB #>> '{ok,open_now,overdue_step}' = '13', 'follow-up per owner: ' || :'sr_many');
+  AND :'sr_many'::JSONB #>> '{ok,open_now,overdue_step}' = '21', 'follow-up per owner: ' || :'sr_many');
 ROLLBACK TO SAVEPOINT sr_many_overdue;
 SELECT pg_temp.sr_assert((SELECT jsonb_object_agg(x ->> 'owner', jsonb_build_array(x -> 'created', x -> 'open', x -> 'stuck',
       x -> 'overdue_step', x -> 'no_step', x -> 'moved_leads', x -> 'qualified_entries', x -> 'meetings_scheduled'))

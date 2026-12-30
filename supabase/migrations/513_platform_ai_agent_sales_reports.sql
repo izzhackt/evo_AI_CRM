@@ -466,7 +466,7 @@ BEGIN
         'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
           FROM (SELECT stage_key, count(*) AS n FROM live GROUP BY stage_key) g), '[]'::JSONB),
         -- Кого догонять: шаг на сегодня и просроченный; у каждого ответственного свои десять, чтобы никто не выпал.
-        'follow_up_rule', 'до 10 лидов на ответственного: сначала шаг на сегодня, потом просроченные с самых давних; всего '
+        'follow_up_rule', 'до 20 лидов на ответственного: сначала шаг на сегодня, потом просроченные с самых давних; всего '
           || 'таких лидов — overdue_step + due_today',
         'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_key,
             'due', f.due_on, 'owner', platform_private.ai_agent_member_name(p_organization_id, f.owner_id))
@@ -475,7 +475,7 @@ BEGIN
             FROM live q WHERE q.due_on <= v_today) f
           JOIN platform.leads x ON x.organization_id = p_organization_id AND x.id = f.id
           LEFT JOIN platform.clients c ON c.organization_id = x.organization_id AND c.id = x.client_id
-          WHERE f.place <= 10), '[]'::JSONB))
+          WHERE f.place <= 20), '[]'::JSONB))
       FROM live),
     'stuck', (SELECT jsonb_build_object('rule',
           'без движения по этапам больше 7 дней (со входа в текущий этап, без записи о входе — с создания лида)',

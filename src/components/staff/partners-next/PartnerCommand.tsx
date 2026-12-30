@@ -56,7 +56,7 @@ export function PartnerCommand({ agent, partner }: Readonly<{ agent: PartnerAgen
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 t-meta text-fg-3">
         {context ? (
           <span>
-            Про партнёра «{context.name}»{" "}
+            Про партнёра: {context.name}{" "}
             <Button type="button" variant="link" className="h-auto p-0 t-meta" onClick={() => setAbout(false)}>не про него</Button>
           </span>
         ) : null}

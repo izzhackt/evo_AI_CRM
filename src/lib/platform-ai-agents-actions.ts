@@ -185,7 +185,8 @@ async function applyUpdate(
   if (!row || row.key !== key || changed === null) return failed("unavailable", requestId);
   refresh(key);
 
-  const needsSync = changed.some((name) => SYNC_FIELDS.has(name));
+  // «Партнёры»: расписание в Claude держит бюджет запуска — новый бюджет уходит туда сразу.
+  const needsSync = changed.some((name) => SYNC_FIELDS.has(name) || (key === "b2b" && name === "runBudgetUsd"));
   if (!needsSync || !aiAgentsRuntimeAvailability().configured) return { status: "saved", code: null, message: "Сохранено.", requestId };
   const after = await readAiAgent(actor, key);
   const hasClaudeAgent = after.status === "available" && after.data.sync.claudeAgentId !== null;

@@ -155,8 +155,11 @@ SELECT pg_temp.a_assert(v.card ->> 'error' IS NULL AND position('info@school-514
     AND position('000051401' IN v.card::TEXT) = 0 AND position('i***@school-514.example.invalid' IN v.card::TEXT) > 0,
   'contacts are masked for the agent')
 FROM (SELECT pg_temp.a_tool('get_partner', jsonb_build_object('partner_id', school)) AS card FROM a_ids) AS v;
-SELECT pg_temp.a_assert(pg_temp.a_tool('add_partner_contact', jsonb_build_object('partner_id', school, 'channel', 'instagram',
-    'value', '@school514', 'source_url', 'https://school-514.example.invalid')) ->> 'status' = 'saved', 'contact added') FROM a_ids;
+SELECT pg_temp.a_assert(v.r ->> 'status' = 'saved', 'contact added: ' || v.r::TEXT)
+FROM (SELECT pg_temp.a_tool('add_partner_contact', jsonb_build_object('partner_id', school, 'channel', 'instagram',
+  'value', '@school514', 'source_url', 'https://school-514.example.invalid')) AS r FROM a_ids) AS v;
+SELECT pg_temp.a_assert((SELECT bool_and(c.added_by_agent) FROM platform_private.b2b_partner_contacts c WHERE c.partner_id = school),
+  'contacts the agent found wait for a person') FROM a_ids;
 
 -- Черновик: письмо можно, в WhatsApp первым нельзя, черновик сотрудника агент не трогает.
 SELECT pg_temp.a_assert(v.r ->> 'status' = 'draft_created' AND v.r -> 'refusal' = 'null'::JSONB, 'an e-mail offer is drafted')
@@ -249,6 +252,13 @@ SELECT pg_temp.a_assert((pg_temp.a_reserve('command') ->> 'budgetUsd')::NUMERIC 
 SELECT pg_temp.a_assert(pg_temp.a_reserve('command') ->> 'reason' = 'daily_limit', 'the third is refused');
 DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
 
+-- Тайм-аут при создании сессии: Claude мог её открыть, бюджет держится; обычный отказ не держит.
+INSERT INTO platform_private.ai_agent_runs (organization_id, agent_key, trigger_kind, status, error_code, cost_cents)
+VALUES (pg_temp.a_org(), 'b2b', 'command', 'failed', 'create_unconfirmed', 0),
+  (pg_temp.a_org(), 'b2b', 'command', 'failed', 'anthropic_error', 0);
+SELECT pg_temp.a_assert(platform_private.b2b_agent_budget_left_cents(pg_temp.a_org()) = 150, 'an unconfirmed session is held');
+DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
+
 -- Продолжить разговор: только сегодняшний и только пока остаток покрывает весь бюджет его сессии.
 CREATE FUNCTION pg_temp.a_follow(p_run UUID) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.a_svc(format('SELECT platform.ai_agent_runtime_b2b_follow_up_v1(%L, %L)', pg_temp.a_org(), p_run))
@@ -266,9 +276,9 @@ SELECT pg_temp.a_assert((SELECT status = 'running' FROM platform_private.ai_agen
 INSERT INTO platform_private.ai_agent_runs (id, organization_id, agent_key, trigger_kind, status, cost_cents)
 VALUES (pg_temp.a_id(902), pg_temp.a_org(), 'b2b', 'command', 'completed', 10),
   (pg_temp.a_id(903), pg_temp.a_org(), 'b2b', 'command', 'completed', 20);
-SELECT pg_temp.a_assert(pg_temp.a_follow(pg_temp.a_id(902)) ->> 'reason' = 'daily_limit'
-  AND (SELECT status = 'completed' FROM platform_private.ai_agent_runs WHERE id = pg_temp.a_id(902)),
-  'no follow-up beyond what is left today');
+SELECT pg_temp.a_assert(pg_temp.a_follow(pg_temp.a_id(902)) ->> 'reason' = 'daily_limit', 'no follow-up beyond what is left today');
+SELECT pg_temp.a_assert((SELECT status = 'completed' FROM platform_private.ai_agent_runs WHERE id = pg_temp.a_id(902)),
+  'the refused talk stays finished');
 DELETE FROM platform_private.ai_agent_runs WHERE organization_id = pg_temp.a_org() AND agent_key = 'b2b';
 
 -- Расписание держит место под сегодняшний запуск, пока он не записан.

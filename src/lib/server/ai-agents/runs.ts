@@ -545,7 +545,8 @@ export async function followUpAiAgentRunImpl(
     }
     await anthropic.sessions.sendEvents(run.sessionId, newRules ? [userMessageEvent(input.text), newRules] : [userMessageEvent(input.text)]);
   } catch (error) {
-    if (held?.ok) await held.undo();
+    // Тайм-аут или 5xx: Claude мог принять сообщение и тратить — запуск остаётся «работает», его уточнит сверка.
+    if (held?.ok && !isAmbiguousSessionCreateFailure(error)) await held.undo();
     const failure = anthropicFailure(error);
     // Claude не принял новые правила — по старым молча не продолжаем: в новом чате правила уже новые.
     const code = newRules && failure.status === 400 ? "rules_rejected" : failure.code;

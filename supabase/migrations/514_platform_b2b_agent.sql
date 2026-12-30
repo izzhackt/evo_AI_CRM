@@ -108,8 +108,10 @@ BEGIN
   SELECT * INTO a FROM platform_private.ai_agents AS x WHERE x.organization_id = p_organization_id AND x.key = 'b2b';
   IF NOT FOUND THEN RETURN 0; END IF;
   v_run := round(a.run_budget_usd * 100);
+  -- Запуск, чья сессия могла появиться в Claude без записи (тайм-аут, обрыв), держит свой бюджет до конца суток.
   SELECT round(platform_private.b2b_daily_spend_limit(p_organization_id) * 100)
-      - COALESCE(sum(CASE WHEN r.status IN ('starting', 'running') THEN greatest(r.cost_cents, v_run)
+      - COALESCE(sum(CASE WHEN r.status IN ('starting', 'running')
+          OR r.error_code IN ('create_unconfirmed', 'session_unlinked') THEN greatest(r.cost_cents, v_run)
         ELSE r.cost_cents END), 0)
     INTO v_left
   FROM platform_private.ai_agent_runs AS r
@@ -289,8 +291,8 @@ $$;
 -- Действие агента в журнале партнёра (виден на карточке), тот же тип ресурса, что у команд сотрудника.
 CREATE FUNCTION platform_private.b2b_agent_audit(p_organization_id UUID, p_action TEXT, p_partner_id UUID, p_after JSONB)
 RETURNS VOID LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
-  SELECT platform_private.b2b_audit(p_organization_id, NULL, 'ai-agent:b2b', NULL, p_action, p_partner_id, p_after,
-    gen_random_uuid())
+  SELECT platform_private.b2b_audit(p_organization_id, NULL, 'ai-agent:b2b', NULL, p_action, p_partner_id,
+    COALESCE(p_after, '{}'::JSONB), gen_random_uuid())
 $$;
 
 CREATE FUNCTION platform.ai_agent_tool_list_partners_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
@@ -434,13 +436,14 @@ BEGIN
   partner := platform_private.b2b_tool_partner(p_organization_id, (p_args ->> 'partner_id')::UUID);
   v_other := platform_private.b2b_add_contact(p_organization_id, partner.id, jsonb_strip_nulls(jsonb_build_object(
     'channel', p_args ->> 'channel', 'value', p_args ->> 'value', 'personName', p_args ->> 'person_name',
-    'roleTitle', p_args ->> 'role_title', 'sourceUrl', p_args ->> 'source_url')));
+    'roleTitle', p_args ->> 'role_title', 'sourceUrl', p_args ->> 'source_url')), TRUE);
   IF v_other IS NOT NULL THEN
     RETURN jsonb_build_object('status', 'duplicate', 'partner_id', v_other);
   END IF;
   -- Старые чаты агент не открывает: номер мог быть подброшен на странице. Совпавший чат человек видит на карточке и
   -- относит к партнёру сам («Это партнёр»).
-  PERFORM platform_private.b2b_agent_audit(p_organization_id, 'b2b.agent.contact.add', partner.id, NULL);
+  PERFORM platform_private.b2b_agent_audit(p_organization_id, 'b2b.agent.contact.add', partner.id,
+    jsonb_build_object('channel', p_args ->> 'channel', 'sourceUrl', p_args ->> 'source_url'));
   RETURN jsonb_build_object('status', 'saved', 'partner_id', partner.id);
 END
 $$;

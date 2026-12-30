@@ -799,6 +799,11 @@ test("«Партнёры»: бюджет сессии — из остатка п
   const broken = talk({ reserved: true, previousStatus: "completed" }, claudeError(400, "invalid_request_error", "boom"));
   assert.equal((await say(broken)).ok, false);
   assert.deepEqual(broken.serviceRpc.called("ai_agent_runtime_run_update_v1").at(-1).args.p_patch, { status: "completed" });
+
+  const lost = talk({ reserved: true, previousStatus: "completed" }, claudeError(500, "api_error", "boom"));
+  assert.equal((await say(lost)).ok, false);
+  assert.equal(lost.serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0,
+    "после 5xx сообщение могло дойти: запуск не считается законченным");
 });
 
 /** Открытый чат: сессия помнит правила на момент создания и присланные позже; в CRM лежит `saved`. */

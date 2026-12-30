@@ -1,4 +1,4 @@
-// Курсы китайского: правила контракта (чтение терпимое, запись строгая) и действия студента на синтетических портах.
+// Курсы китайского: правила контракта (чтение терпимое, запись строгая).
 // Офлайн-проверка поведения: права и лид держит база (supabase/tests/platform_chinese_courses.sql).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -45,6 +45,10 @@ test("у сотрудника список строгий: непонятная 
   const signups = { count: 1, items: [{ name: "Тестовый Студент", isClient: false, leadId: id(9), caseId: id(8), signedUpAt: "2026-12-31T05:00:00Z" }] };
   const courses = parseChineseStaffCourses({ courses: [{ ...course(), signups }] });
   assert.equal(courses[0].signups.items[0].leadId, id(9));
+  // Пометка «лид закрыт»: без ключа (старая база) читается как «открыт».
+  assert.equal(courses[0].signups.items[0].leadClosed, false);
+  const closed = parseChineseStaffCourses({ courses: [{ ...course(), signups: { count: 1, items: [{ ...signups.items[0], leadClosed: true }] } }] });
+  assert.equal(closed[0].signups.items[0].leadClosed, true);
   assert.equal(parseChineseStaffCourses({ courses: [{ ...course(), signups: { count: 1, items: [{ name: 1 }] } }] }), null);
   assert.equal(parseChineseStaffCourses({}), null);
 });

@@ -10,8 +10,9 @@
 --     лид дела, иначе лид прежней записи на урок или курс, иначе открытый лид того же клиента, иначе новый (общая функция
 --     chinese_signup_lead; запись на урок 417 теперь ищет лид так же). Источник и канал существующего лида не меняются,
 --     лид только «поднимается». Клиент (Китай) записывается без лида.
---  c) При первой записи на курс — заметка на карточке лида (у клиента — на деле), чтобы продажи видели, какой курс.
---     Повторная запись после отмены заметок не добавляет.
+--  c) При первой записи на курс — заметка от имени самого студента на карточке лида (у клиента — на деле), чтобы продажи
+--     видели, какой курс. Повторная запись после отмены заметок не добавляет. Закрытый лид остаётся закрытым: в списке
+--     записавшихся он помечен «лид закрыт».
 --  d) Закрытый набор виден только уже записавшимся, новая запись — PT409 chinese_course_closed.
 --  e) RPC сотрудника — только настоящий администратор (marketing_admin_actor). Открытых курсов не больше 20.
 --  f) Удаление аккаунта (280): записи на курсы — «свои» строки замыкания.
@@ -199,8 +200,10 @@ BEGIN
   END IF;
   -- Тот же замок, что у записи на урок: общий поиск лида не бежит параллельно у одного студента.
   PERFORM pg_advisory_xact_lock(hashtextextended('evo:chinese-lesson:' || s.v_org::TEXT || ':' || s.v_membership::TEXT, 0));
+  -- FOR SHARE: закрытие набора ждёт конца записи и наоборот, второй читает уже новое состояние курса.
   SELECT * INTO course FROM platform_private.chinese_courses c
-  WHERE c.organization_id = s.v_org AND c.id = p_course_id;
+  WHERE c.organization_id = s.v_org AND c.id = p_course_id
+  FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'chinese_course_closed' USING ERRCODE = 'PT409';
   END IF;
@@ -221,9 +224,10 @@ BEGIN
   ON CONFLICT (course_id, membership_id) DO UPDATE
     SET cancelled_at = NULL, signed_up_at = clock_timestamp(), lead_id = EXCLUDED.lead_id, as_client = EXCLUDED.as_client;
   IF existing.id IS NULL THEN
+    -- Автор заметки — сам студент: это его действие, сотрудник ничего не писал.
     INSERT INTO platform.case_notes (organization_id, lead_id, student_case_id, body, created_by_membership_id)
     VALUES (s.v_org, lead, CASE WHEN s.v_is_client THEN s.v_case END,
-      'Запись на курс китайского «' || course.title || '» через Портал.', course.created_by_membership_id);
+      'Запись на курс китайского «' || course.title || '» через Портал.', s.v_membership);
   END IF;
   RETURN platform_private.chinese_courses_payload(s.v_org, s.v_membership, s.v_is_client);
 END $$;
@@ -255,11 +259,14 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         'count', (SELECT count(*) FROM platform_private.chinese_course_signups x
           WHERE x.course_id = c.id AND x.cancelled_at IS NULL),
         'items', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-            'name', y.name, 'isClient', y.as_client, 'leadId', y.lead_id, 'caseId', y.case_id,
+            'name', y.name, 'isClient', y.as_client, 'leadId', y.lead_id, 'caseId', y.case_id, 'leadClosed', y.lead_closed,
             'signedUpAt', to_char(y.signed_up_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
             ORDER BY y.signed_up_at DESC, y.id)
           FROM (
             SELECT x.id, x.as_client, x.lead_id, x.signed_up_at, p.display_name AS name,
+              -- Лид уже не в работе: в воронке и «Заявках» его не видно, звонить по записи надо отсюда.
+              EXISTS (SELECT 1 FROM platform.leads l WHERE l.organization_id = x.organization_id AND l.id = x.lead_id
+                AND l.lifecycle_state <> 'open') AS lead_closed,
               (SELECT sc.id FROM platform.student_cases sc
                 WHERE sc.organization_id = x.organization_id AND sc.student_membership_id = x.membership_id
                 ORDER BY sc.created_at, sc.id LIMIT 1) AS case_id

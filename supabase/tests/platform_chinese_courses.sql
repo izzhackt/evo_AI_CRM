@@ -174,7 +174,8 @@ SELECT (SELECT count(*) FROM platform.leads WHERE organization_id = pg_temp.pcc_
 SELECT pg_temp.pcc_assert(pg_temp.pcc_read(111) = '{"ok": {"audience": "prospect", "courses": []}}'::JSONB
     AND pg_temp.pcc_read(113) = '{"ok": {"audience": "client", "courses": []}}'::JSONB,
   'a prospect or a client with China did not see the empty list: ' || pg_temp.pcc_read(111)::TEXT || pg_temp.pcc_read(113)::TEXT);
-SELECT pg_temp.pcc_assert(bool_and(r.result ->> 'error' = '42501'),
+-- IS NOT DISTINCT FROM: a successful call has no 'error' key, and bool_and would skip that NULL.
+SELECT pg_temp.pcc_assert(bool_and(r.result ->> 'error' IS NOT DISTINCT FROM '42501'),
   'a non-student or an ineligible client reached the student RPCs: ' || string_agg(r.who || ' ' || r.result::TEXT, '; ')
     FILTER (WHERE r.result ->> 'error' IS DISTINCT FROM '42501'))
 FROM (
@@ -187,7 +188,7 @@ FROM (
 ) r;
 SELECT pg_temp.pcc_assert(pg_temp.pcc_staff(101) = '{"ok": {"courses": []}}'::JSONB,
   'the Admin did not read the empty list: ' || pg_temp.pcc_staff(101)::TEXT);
-SELECT pg_temp.pcc_assert(bool_and(r.result ->> 'error' = '42501'),
+SELECT pg_temp.pcc_assert(bool_and(r.result ->> 'error' IS NOT DISTINCT FROM '42501'),
   'a non-Admin reached the staff RPCs: ' || string_agg(r.who || ' ' || r.result::TEXT, '; ')
     FILTER (WHERE r.result ->> 'error' IS DISTINCT FROM '42501'))
 FROM (
@@ -201,7 +202,7 @@ FROM (
 -- ---------------------------------------------------------------------------
 -- (c) Strict writes.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.pcc_assert(bool_and(v.result ->> 'error' = v.expected), 'a bad write passed: ' || string_agg(v.label || ' ' || v.result::TEXT, '; ')
+SELECT pg_temp.pcc_assert(bool_and(v.result ->> 'error' IS NOT DISTINCT FROM v.expected), 'a bad write passed: ' || string_agg(v.label || ' ' || v.result::TEXT, '; ')
   FILTER (WHERE v.result ->> 'error' IS DISTINCT FROM v.expected))
 FROM (VALUES
   ('empty title', '22023', pg_temp.pcc_save(101, NULL, '   ', 'hsk1', NULL, '{}')),
@@ -221,6 +222,24 @@ SELECT (:'pcc_saved'::JSONB #>> '{ok,courses,0,id}') AS pcc_course \gset
 SELECT pg_temp.pcc_assert(:'pcc_saved'::JSONB #> '{ok,courses,0,program}' = '["Пиньинь и тоны", "Приветствия"]'::JSONB
     AND :'pcc_saved'::JSONB #>> '{ok,courses,0,seats}' = '12',
   'the Admin did not get the saved course back: ' || :'pcc_saved');
+
+-- A course of another organization (fixture only, replica mode): no read, no sign-up, no staff write.
+INSERT INTO platform.organizations(id, name) VALUES (pg_temp.pcc_id(3), 'PCC Fictional second organization');
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.chinese_courses(id, organization_id, title, level, created_by_membership_id)
+  VALUES (pg_temp.pcc_id(901), pg_temp.pcc_id(3), 'Чужой курс', 'hsk2', pg_temp.pcc_id(999));
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.pcc_read(111) AS pcc_foreign_read, pg_temp.pcc_staff(101) AS pcc_foreign_list \gset
+SELECT pg_temp.pcc_sign(111, pg_temp.pcc_id(901)) AS pcc_foreign_sign \gset
+SELECT pg_temp.pcc_open(101, pg_temp.pcc_id(901), FALSE) AS pcc_foreign_open \gset
+SELECT pg_temp.pcc_save(101, pg_temp.pcc_id(901), 'Курс', 'hsk1', NULL, '{}') AS pcc_foreign_save \gset
+SELECT pg_temp.pcc_assert(
+    position('Чужой курс' IN :'pcc_foreign_read') = 0 AND position('Чужой курс' IN :'pcc_foreign_list') = 0
+    AND :'pcc_foreign_sign'::JSONB ->> 'error' = 'PT409'
+    AND :'pcc_foreign_open'::JSONB ->> 'error' = 'PT409'
+    AND :'pcc_foreign_save'::JSONB ->> 'error' = 'PT409'
+    AND (SELECT closed_at IS NULL AND title = 'Чужой курс' FROM platform_private.chinese_courses WHERE id = pg_temp.pcc_id(901)),
+  'another organization''s course leaked: ' || :'pcc_foreign_read' || :'pcc_foreign_sign' || :'pcc_foreign_open' || :'pcc_foreign_save');
 
 -- ---------------------------------------------------------------------------
 -- (d), (e): sign-ups and leads.
@@ -246,8 +265,9 @@ SELECT pg_temp.pcc_assert(
     AND (SELECT lead_id FROM platform_private.chinese_course_signups WHERE organization_id = pg_temp.pcc_id(1)) = :'pcc_lead_111'
     AND (SELECT source_key FROM platform.leads WHERE id = :'pcc_lead_111') <> 'chinese_course'
     AND (SELECT count(*) FROM platform.case_notes WHERE lead_id = :'pcc_lead_111'
-      AND body = 'Запись на курс китайского «Китайский с нуля» через Портал.') = 1,
-  'the case lead must be reused, keep its source, and get one note');
+      AND body = 'Запись на курс китайского «Китайский с нуля» через Портал.'
+      AND created_by_membership_id = (SELECT student_membership_id FROM platform.student_cases WHERE id = :'pcc_case_111')) = 1,
+  'the case lead must be reused, keep its source, and get one note from the student');
 
 SELECT pg_temp.pcc_assert(pg_temp.pcc_sign(112, :'pcc_course') ? 'ok', 'the second prospect did not sign up');
 SELECT lead_id AS pcc_lead_112 FROM platform_private.chinese_course_signups
@@ -289,6 +309,20 @@ SELECT pg_temp.pcc_assert(:'pcc_list'::JSONB #>> '{ok,courses,0,signups,count}' 
     AND (SELECT count(*) FROM jsonb_array_elements(:'pcc_list'::JSONB #> '{ok,courses,0,signups,items}') AS i
       WHERE i ->> 'isClient' = 'true' AND i ->> 'leadId' IS NULL AND i ->> 'caseId' = :'pcc_case_113') = 1,
   'the staff list is wrong: ' || :'pcc_list');
+
+-- A lead that is no longer open stays closed; the staff list says so (fixture only, replica mode).
+SET LOCAL session_replication_role = replica;
+UPDATE platform.leads SET lifecycle_state = 'converted' WHERE id = :'pcc_lead_111';
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.pcc_staff(101) AS pcc_closed_list \gset
+SELECT pg_temp.pcc_assert((SELECT count(*) FROM jsonb_array_elements(:'pcc_closed_list'::JSONB #> '{ok,courses,0,signups,items}') AS i
+      WHERE i ->> 'leadId' = :'pcc_lead_111' AND i ->> 'leadClosed' = 'true') = 1
+    AND (SELECT count(*) FROM jsonb_array_elements(:'pcc_closed_list'::JSONB #> '{ok,courses,0,signups,items}') AS i
+      WHERE i ->> 'leadClosed' = 'false') = 2,
+  'a closed lead is not marked: ' || :'pcc_closed_list');
+SET LOCAL session_replication_role = replica;
+UPDATE platform.leads SET lifecycle_state = 'open' WHERE id = :'pcc_lead_111';
+SET LOCAL session_replication_role = origin;
 
 -- The client's own open lead is reused: no second lead, the source stays.
 SELECT source_key AS pcc_source_117 FROM platform.leads WHERE id = :'pcc_lead_117' \gset
@@ -336,14 +370,29 @@ SELECT pg_temp.pcc_assert(
     AND (SELECT bool_and(c.relrowsecurity AND c.relforcerowsecurity) FROM pg_class c WHERE c.oid IN
       ('platform_private.chinese_courses'::regclass, 'platform_private.chinese_course_signups'::regclass))
     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'platform_private'
-      AND tablename IN ('chinese_courses', 'chinese_course_signups'))
-    AND position('platform_private.chinese_course_signups' IN
-      pg_get_functiondef('platform_private.account_deletion_closure(uuid,uuid)'::regprocedure)) > 0,
-  'the course tables are open or missing from account deletion');
+      AND tablename IN ('chinese_courses', 'chinese_course_signups')),
+  'the course tables are open');
+SELECT platform_private.account_deletion_closure(pg_temp.pcc_id(1), pg_temp.pcc_id(111)) AS pcc_closure \gset
+SELECT pg_temp.pcc_assert(
+    jsonb_array_length(:'pcc_closure'::JSONB #> '{rows,platform_private.chinese_course_signups}') = 1
+    AND NOT (:'pcc_closure'::JSONB -> 'other') ? 'platform_private.chinese_course_signups',
+  'account deletion must treat course sign-ups as the account''s own rows: ' || :'pcc_closure');
 SELECT pg_temp.pcc_assert(NOT has_function_privilege('authenticated',
     'platform_private.chinese_signup_lead(uuid,uuid,uuid,text,uuid,uuid,uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'platform.portal_chinese_course_sign_up_v1(uuid,uuid)', 'EXECUTE'),
   'the new functions are open too wide');
+
+-- ---------------------------------------------------------------------------
+-- (h) At most 20 open courses. Last: it adds courses.
+-- ---------------------------------------------------------------------------
+SELECT count(*) AS pcc_filler FROM generate_series(1, 20) AS g,
+  LATERAL pg_temp.pcc_save(101, NULL, 'Курс ' || g, 'hsk1', NULL, '{}') AS r WHERE r ? 'ok' \gset
+SELECT pg_temp.pcc_save(101, NULL, 'Лишний курс', 'hsk1', NULL, '{}') AS pcc_over \gset
+SELECT pg_temp.pcc_open(101, :'pcc_course', TRUE) AS pcc_reopen \gset
+SELECT pg_temp.pcc_assert(:pcc_filler = 20
+    AND :'pcc_over'::JSONB ->> 'error' = '22023' AND :'pcc_over'::JSONB ->> 'message' = 'chinese_course_limit'
+    AND :'pcc_reopen'::JSONB ->> 'message' = 'chinese_course_limit',
+  'the limit of open courses is wrong: ' || :pcc_filler || :'pcc_over' || :'pcc_reopen');
 
 SELECT 'PCC_CHINESE_COURSES_SUITE_PASSED' AS pcc_suite_marker;
 ROLLBACK;

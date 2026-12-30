@@ -91,6 +91,8 @@ export type ChineseCourseStaffSignup = Readonly<{
   isClient: boolean;
   leadId: string | null;
   caseId: string | null;
+  /** Лид этой записи уже не в работе (продажа или отказ): в воронке и «Заявках» его не видно. */
+  leadClosed: boolean;
   signedUpAt: string;
 }>;
 
@@ -109,7 +111,7 @@ function parseSignups(value: unknown): ChineseStaffCourse["signups"] | null {
     const leadId = item.leadId === null ? null : chineseLessonUuid(item.leadId);
     const caseId = item.caseId === null ? null : chineseLessonUuid(item.caseId);
     if ((item.leadId !== null && leadId === null) || (item.caseId !== null && caseId === null)) return null;
-    items.push({ name: item.name, isClient: item.isClient, leadId, caseId, signedUpAt: item.signedUpAt });
+    items.push({ name: item.name, isClient: item.isClient, leadId, caseId, leadClosed: item.leadClosed === true, signedUpAt: item.signedUpAt });
   }
   return { count: row.count, items };
 }

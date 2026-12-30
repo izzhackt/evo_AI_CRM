@@ -4,14 +4,15 @@
  * правами; здесь они только собираются в одну запись, которую панель показывает. Файл чистый (без React и сервера).
  */
 import type { StaffParticipant, StaffTask } from "../../../../lib/platform-staff-task-contract.ts";
+import type { TaskLead } from "./task-table-model.ts";
 import type { CalendarCaseTask, CalendarTaskCapabilities, Day } from "../../calendar/types.ts";
 
 export type TaskSheetOutcome = Readonly<{ requestId: string; note: string; author: string; createdAt: string }>;
 
 export type TaskSheetStaffExtra = Readonly<{
   leadHref: string | null;
-  /** Клиент задачи, когда набор открыт сотруднику (телефония): имя, «Позвонить» и карточка лида; иначе null. */
-  lead: Readonly<{ leadId: string; name: string; href: string; mapped: boolean }> | null;
+  /** Клиент задачи: имя, номер и карточка лида (у клиента звонка без открытого лида карточки нет). `mapped` — «Позвонить»: сопоставлен ли сотрудник с телефонией; null — набор закрыт, кнопки нет. */
+  lead: (TaskLead & Readonly<{ mapped: boolean | null }>) | null;
   sourceHref: string | null;
   sourceUnavailable: boolean;
   outcomes: readonly TaskSheetOutcome[];

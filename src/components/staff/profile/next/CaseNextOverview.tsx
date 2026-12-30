@@ -73,22 +73,22 @@ function FactsCard({ input, values }: Props) {
 }
 
 /**
- * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи», «Ход дела» (08.12.2026) и свёрнутая «Анкета» (`footer`,
- * её собирает `Profile`); справа карточка «Кабинет студента» (03.12.2026) и «Сведения». На телефоне - тем же порядком.
+ * «Обзор» дела в «Новом виде». От 1280 px слева работа - «Задачи» и «Ход дела» (08.12.2026), справа карточка «Кабинет студента» (03.12.2026) и «Сведения»;
+ * под обоими столбцами во всю ширину - «Анкета» (`footer`, её собирает `Profile`, 30.12.2026). На телефоне - тем же порядком.
  * Заметки и события дела - во вкладке «История» (решение владельца 03.12.2026: «Ленты» на «Обзоре» нет).
  */
 export function CaseNextOverview({ input, values, footer = null }: Props & Readonly<{ footer?: ReactNode }>) {
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]" data-testid="v3-case-overview">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start" data-testid="v3-case-overview">
       <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-1 xl:row-start-1">
         <TasksCard input={input} />
         <CaseProgressCard input={input} documents={values.documents} payment={values.payment} chat={values.chat} />
-        {footer}
       </div>
-      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-4 xl:col-start-2 xl:row-start-1">
         {input.cabinet ? <CaseCabinetCard view={input.cabinet.view} action={input.cabinet.action} /> : null}
         <FactsCard input={input} values={values} />
       </div>
+      {footer ? <div className="min-w-0 xl:col-span-2">{footer}</div> : null}
     </div>
   );
 }

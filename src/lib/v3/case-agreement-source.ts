@@ -5,6 +5,12 @@ import {
   type CaseAgreement,
   type CaseAgreementState,
 } from "../platform-case-agreement-contract";
+import {
+  caseCostErrorStatus,
+  parseCaseServiceCost,
+  type CaseCostReadResult,
+  type CaseCostSaveStatus,
+} from "../platform-case-cost-contract";
 import { parseSalesUuid } from "../platform-sales-register-contract";
 import { createSupabaseServerClient } from "../supabase/server";
 
@@ -125,4 +131,32 @@ export async function recordCasePayment(
   }
   const resourceId = parseSalesUuid(data.payment_event_id);
   return resourceId ? outcome("saved", resourceId) : outcome("unavailable");
+}
+
+/** platform.staff_case_service_cost_v1 (504): отвечает только тем, кто может писать в «Оплату» этого дела. */
+export async function readCaseServiceCost(actor: PlatformActor, studentCaseId: string): Promise<CaseCostReadResult> {
+  const normalizedCaseId = parseSalesUuid(studentCaseId);
+  if (!normalizedCaseId) return { status: "unavailable" };
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc("staff_case_service_cost_v1", { p_student_case_id: normalizedCaseId });
+  if (error) return { status: error.code === "42501" ? "forbidden" : "unavailable" };
+  try {
+    return { status: "ready", cost: parseCaseServiceCost(data, actor.organizationId, normalizedCaseId) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function saveCaseServiceCost(
+  actor: PlatformActor,
+  requestId: string,
+  args: Record<string, unknown>,
+): Promise<CaseCostSaveStatus> {
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.schema("platform").rpc(
+    "save_case_service_cost_v1",
+    { ...args, p_organization_id: actor.organizationId, p_request_id: requestId },
+  );
+  if (error) return caseCostErrorStatus(error);
+  return data?.organization_id === actor.organizationId ? "saved" : "unavailable";
 }

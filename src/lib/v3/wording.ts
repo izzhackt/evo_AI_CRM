@@ -34,7 +34,7 @@ import { hasVisibleText } from "../visible-text.ts";
 // Смена направления в «Журнале» и «Истории» (блок рядом с `journalActor`): названия направлений - тот же словарь, что у очереди, доски и дела.
 import { DIRECTION_LABELS } from "../../components/staff/profile/admissions-view.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
-import { casePaymentLine, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
+import { casePaymentLine, isCasePaymentAction, type CasePaymentDetail } from "../platform-case-payment-detail.ts";
 import type { CaseDocumentDetail, CaseEventAuthor } from "../platform-case-history-detail.ts";
 import { staffDirectionNote, studyCountryFromWebsiteValue, studyCountryName, studyCountryOptions } from "../study-countries.ts";
 import { COMPANY_FACT_LIMITS } from "../ai-agents/company-facts.ts";
@@ -1006,7 +1006,12 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "case.handoff.decline": "Куратор отклонил назначение",
   "docs.student.create": "Дело заведено в EVO Docs",
   "case.payment.receipt.upload": "Чек об оплате загружен",
+  "case.payment.row.delete": "Строка оплаты удалена",
+  "case.payment.row.restore": "Строка оплаты возвращена",
   "case.tranche.save": "Транш сохранён",
+  "case.cost.set": "Стоимость договора изменена",
+  "case.tranche.close": "Остаток платежа убран",
+  "case.tranche.rebalance": "Строка договора пересчитана",
   "lead.lifecycle.change": "Состояние лида изменено",
   "lead.sale.conditions.save": "Условия сделки по лиду сохранены",
   "lead.sales.workflow.changed": "Этап работы с лидом изменён",
@@ -1316,7 +1321,7 @@ export function journalEventText(
 ): string | null {
   const base = journalEvent(action);
   if (base === null) return null;
-  if (action === "finance.payment.record" && paymentDetail) return casePaymentLine(paymentDetail);
+  if (action && paymentDetail && isCasePaymentAction(action)) return casePaymentLine(paymentDetail, action);
   const documentLine = caseDocumentEventLine(action, documentDetail);
   if (documentLine) return documentLine;
   return action === "case.direction.set"
@@ -1935,6 +1940,33 @@ export function leadTestOutcome(value: string, isTest: boolean | null): string |
   return labels[value] ?? null;
 }
 
+/** «Стоимость договора» в окне «Данные студента» и действие рядом с суммой в «Оплате» (владелец 29.12.2026). */
+export const caseCostWords = {
+  amount: "Стоимость договора",
+  currency: "Валюта",
+  edit: "Изменить",
+  set: "Указать стоимость",
+  notLoaded: "Стоимость сейчас не загрузилась. Закройте окно и откройте снова.",
+  contactSaved: "Имя и контакты сохранены.",
+  costSaved: "Стоимость сохранена.",
+  contactNotSaved: "Имя и контакты не сохранены.",
+  costNotSaved: "Стоимость не сохранена.",
+  invalid: {
+    amount: "Стоимость — число, например 1800 или 1800,50.",
+    empty: "Укажите стоимость: стереть её нельзя.",
+    below_paid: "Стоимость меньше уже оплаченного.",
+    currency: "Стоимость в этой валюте здесь не меняется.",
+  },
+  refusals: {
+    forbidden: "Нет доступа для этого действия.",
+    invalid: "Проверьте сумму и валюту.",
+    stale: "Стоимость уже изменил кто-то другой. Проверьте новую и сохраните ещё раз.",
+    below_paid: "Стоимость меньше уже оплаченного.",
+    currency_locked: "Валюту нельзя изменить после оплаты.",
+    unavailable: "Результат неизвестен. Повторите сохранение.",
+  },
+} as const;
+
 /**
  * Вкладка «Договор и оплата» (Э8.3, PLAN_CHANGES 28.09): сводка строками,
  * редкое — через «⋯» заголовка. Подписи пунктов «⋯» — они же заголовки
@@ -1995,7 +2027,10 @@ export const caseMoneyWords = {
     editPaid: "Изменить название и срок",
     remove: "Удалить",
     removeConfirm: "Убрать этот платёж из графика?",
+    removeRemainderConfirm: (left: string, paid: string) => `Убрать остаток ${left}? Оплаченные ${paid} останутся.`,
     rowActions: "Действия со строкой",
+    rowPayment: (label: string, amount: string, day: string) => `${label}, оплата ${amount} ${day}`,
+    rowRefund: (label: string, amount: string, day: string) => `${label}, возврат ${amount} ${day}`,
     terms: "Условия продажи",
     editCost: "Изменить стоимость",
     alreadyPaid: "Уже оплачен",
@@ -2014,6 +2049,63 @@ export const caseMoneyWords = {
     whichPlan: "Платёж",
     studentReceipts: "Чеки на проверке",
     studentReceiptsNote: "Студент приложил чек. Пока вы его не приняли, деньги не засчитаны.",
+  },
+  /** «Удалить» любой строки «Оплаты» и «Удалённые» с «Вернуть» (владелец 29.12.2026). */
+  removal: {
+    confirmPayment: (amount: string) => `Убрать оплату ${amount}? Платёж снова станет «Ожидается», долг вырастет.`,
+    confirmRefund: (amount: string) => `Убрать возврат ${amount}? Оплаченная сумма снова вырастет.`,
+    returnNote: "Вернуть можно в «Удалённых».",
+    refresh: "Обновить страницу",
+    done: {
+      unpaid_plan: (amount: string) => `Платёж ${amount} убран из графика.`,
+      remainder: (amount: string) => `Остаток ${amount} убран.`,
+      payment: (amount: string) => `Оплата ${amount} убрана.`,
+      refund: (amount: string) => `Возврат ${amount} убран.`,
+    },
+    restored: {
+      unpaid_plan: (amount: string) => `Платёж ${amount} возвращён в график.`,
+      remainder: (amount: string) => `Остаток ${amount} возвращён.`,
+      payment: (amount: string) => `Оплата ${amount} возвращена.`,
+      refund: (amount: string) => `Возврат ${amount} снова в деле.`,
+    },
+    deleteRefusals: {
+      forbidden: "Нет доступа для этого действия.",
+      changed: "Строку уже изменил кто-то другой. Обновите страницу и проверьте сумму.",
+      blocked: "Эту строку убрать нельзя. Обновите страницу.",
+      invalid: "Удалить не получилось. Обновите страницу и проверьте строку.",
+      unavailable: "Результат неизвестен. Нажмите «Удалить» ещё раз: дважды строка не уберётся.",
+    },
+    restoreRefusals: {
+      forbidden: "Нет доступа для этого действия.",
+      changed: "Запись уже изменил кто-то другой. Обновите страницу.",
+      blocked: "Вернуть уже нельзя: платёж изменился. Обновите страницу.",
+      invalid: "Вернуть не получилось. Обновите страницу.",
+      unavailable: "Результат неизвестен. Нажмите «Вернуть» ещё раз: дважды строка не вернётся.",
+    },
+    menu: (count: number) => `Удалённые (${count})`,
+    title: "Удалённые",
+    empty: "Удалённых записей нет.",
+    kinds: { unpaid_plan: "Платёж из графика", remainder: "Остаток", payment: "Оплата", refund: "Возврат" },
+    deletedBy: "Удалено:",
+    receipts: (count: number) => (count === 1 ? "с чеком" : `чеков: ${count}`),
+    restore: "Вернуть",
+    restoring: "Возвращаем…",
+    /** Коды причин из базы (505); незнакомый код на экран не попадает. */
+    deleteBlocked: {
+      has_refund: "У этой оплаты есть возврат. Сначала уберите возврат, потом оплату.",
+      resolved_stop_factor: "Этой оплатой снят финансовый стоп, убрать её нельзя. Если она записана по ошибке, напишите администратору.",
+      active_stop_factor: "На этом платеже стоит финансовый стоп. Сначала снимите стоп, потом уберите платёж.",
+      over_row_amount: "Без этого возврата оплачено стало бы больше суммы платежа. Сначала уберите лишнюю оплату.",
+    } as Readonly<Record<string, string>>,
+    blocked: {
+      row_changed: "Платёж изменили после удаления, вернуть эту запись нельзя. Если сумма нужна, добавьте её заново.",
+      row_deleted: "Сначала верните из этого списка сам платёж из графика.",
+      over_row_amount: "Оплачено стало бы больше суммы платежа. Сначала уберите лишнюю оплату по этому платежу.",
+      currency_changed: "У платежа теперь другая валюта, вернуть эту запись нельзя. Запишите оплату заново.",
+      payment_deleted: "Сначала верните оплату, по которой сделан этот возврат.",
+      refund_exceeds_payment: "Возвраты стали бы больше самой оплаты. Сначала уберите другой возврат по ней.",
+    } as Readonly<Record<string, string>>,
+    blockedFallback: "Сейчас вернуть нельзя.",
   },
   financeHidden: "Суммы и оплаты по делу вашей роли не видны.",
   financeUnavailable: "Финансовые данные сейчас недоступны. Обновите страницу; новые финансовые операции пока остановлены.",

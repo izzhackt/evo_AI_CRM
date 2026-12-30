@@ -5,9 +5,11 @@ import Link from "next/link";
 import { HelpTip, KeyFacts, StatusBadge } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { DIAL_TOUCH_HINT } from "@/lib/v3/telephony-dial";
+import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
+import { agentTask } from "@/lib/v3/task-words";
 import { taskStatus } from "@/lib/v3/wording";
 
-import { queueDue } from "../../queue/due-bucket";
+import { formatQueueDay, queueDue } from "../../queue/due-bucket";
 import { DialButton } from "../../telephony/DialButton";
 import { TaskSheetComplete, TaskSheetMove } from "./TaskSheetForms";
 import type { TaskSheetData } from "./task-sheet-data";
@@ -30,6 +32,7 @@ export function TaskSheetBody({ data, moveOpen, readOnly }: Readonly<{ data: Tas
   const description = data.kind === "staff" ? data.task.description : data.task.details;
   const lead = data.kind === "staff" && !readOnly ? data.extra.lead : null;
   const extra = data.kind === "staff" ? data.extra : null;
+  const agent = data.kind === "staff" ? agentTask(data.task.title) : null;
   return (
     <div className="grid gap-5" data-testid="v3-task-detail-panel">
       <KeyFacts columns={2} facts={[
@@ -37,18 +40,23 @@ export function TaskSheetBody({ data, moveOpen, readOnly }: Readonly<{ data: Tas
           ? <><time dateTime={due.dateTime} className={`font-mono tabular-nums ${due.overdue ? "text-danger" : ""}`}>{due.text}</time>{due.word ? <span className={due.overdue ? "text-danger" : "text-fg-2"}> · {due.word}</span> : null}</>
           : <span className="text-fg-2">Без срока</span> },
         { label: "Исполнитель", value: data.task.assigneeDisplayName },
+        { label: "Кто поставил", value: data.kind === "staff" ? agent ? `ИИ-агент${agent.agent ? ` «${agent.agent}»` : ""}` : data.task.creatorDisplayName : null },
+        { label: "Создана", value: data.kind === "staff" ? formatQueueDay(dayInOrganizationTimezone(new Date(data.task.createdAt)), data.day) : null },
         { label: "Состояние", value: exception ? <StatusBadge label={exception} tone={status === "blocked" ? "warn" : "neutral"} /> : null },
       ]} />
       {lead ? (
         <section className={SECTION} aria-label="Клиент" data-testid="v3-task-lead">
           <div className="flex items-center gap-2">
             <h3 className={H3}>Клиент: <span className="break-words">{lead.name}</span></h3>
-            {!isDone && lead.mapped ? <HelpTip label="Пояснение: Позвонить">{DIAL_TOUCH_HINT}</HelpTip> : null}
+            {!isDone && lead.leadId && lead.mapped ? <HelpTip label="Пояснение: Позвонить">{DIAL_TOUCH_HINT}</HelpTip> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isDone ? <DialButton leadId={lead.leadId} mapped={lead.mapped} subject={lead.name} /> : null}
-            <Button variant="link" asChild><Link href={lead.href}>Открыть карточку лида</Link></Button>
-          </div>
+          {lead.phone ? <p className="t-body tabular-nums text-fg">{lead.phone}</p> : null}
+          {lead.leadId && lead.href ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {!isDone && lead.mapped !== null ? <DialButton leadId={lead.leadId} mapped={lead.mapped} subject={lead.name} /> : null}
+              <Button variant="link" asChild><Link href={lead.href}>Открыть карточку лида</Link></Button>
+            </div>
+          ) : null}
         </section>
       ) : null}
       {!isDone && !readOnly ? <TaskSheetComplete data={data} commands={commands} /> : null}

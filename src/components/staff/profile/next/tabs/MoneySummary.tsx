@@ -1,11 +1,16 @@
 import { Icon } from "@/components/icons";
+import { HelpTip } from "@/components/kit/HelpTip";
 import { StatusBadge } from "@/components/kit/StatusBadge";
 import type { CaseAgreement } from "@/lib/platform-case-agreement-contract";
+import { kgsHint } from "@/lib/money-kgs";
+import { salesRateText, type SalesEvoRates } from "@/lib/sales-evo-rate";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { CaseAgreementUploadContract } from "../../CaseAgreementForms";
 import { CaseMoneyOpen } from "../../CaseMoney";
-import { CASE_MONEY_PANEL, caseMoneySummary, casePaidPercent, caseScheduleAgainstCost, caseScheduleRemaining, moneyMomentDay, moneyShort } from "../../case-money-view";
+import { CASE_MONEY_PANEL, CASE_MONEY_ROW_ACTION, caseMoneySummary, caseMoneySums, casePaidPercent, caseScheduleAgainstCost, caseScheduleRemaining, moneyMomentDay, moneyShort } from "../../case-money-view";
+import { KgsHint } from "../../KgsHint";
+import { PersonDetailsEdit } from "../../PersonDetailsEdit";
 import { MoreSheet } from "../MoreSheet";
 
 const MUTED = "text-fg-3";
@@ -27,14 +32,17 @@ export function MoneyStop({ reason, stopsPanel }: Readonly<{ reason: string; sto
 
 /**
  * Одна строка: стоимость, оплачено, остаток и тонкая полоса. Договор — следующей строкой.
- * Суммы разных валют не пересчитываются; без стоимости полосы нет.
+ * Записанные суммы разных валют не пересчитываются; рядом — мелкая подпись в сомах по «Курсу EVO», если он есть. Без стоимости полосы нет.
  */
-export function MoneySummary({ agreement, canWrite, today, financeStop, stopsPanel }: Readonly<{
+export function MoneySummary({ agreement, canWrite, costEditable = false, today, financeStop, stopsPanel, rates = null }: Readonly<{
   agreement: CaseAgreement;
   canWrite: boolean;
+  /** Стоимость можно изменить: есть право записи и место, где её хранить. */
+  costEditable?: boolean;
   today: string;
   financeStop: string | null;
   stopsPanel: boolean;
+  rates?: SalesEvoRates | null;
 }>) {
   const words = caseMoneyWords.pay;
   const summary = caseMoneySummary(agreement);
@@ -48,6 +56,8 @@ export function MoneySummary({ agreement, canWrite, today, financeStop, stopsPan
     : summary.costWithoutCurrency
       ? "валюта стоимости не указана"
       : "стоимость не указана";
+  const sums = caseMoneySums(agreement);
+  const rateText = rates && Object.values(sums).some((group) => kgsHint(group, rates)) ? salesRateText(rates, true) : null;
   const percent = casePaidPercent(agreement);
   const against = caseScheduleAgainstCost(agreement);
   const current = agreement.contractCurrent;
@@ -57,15 +67,23 @@ export function MoneySummary({ agreement, canWrite, today, financeStop, stopsPan
       <div data-testid="v3-case-money-summary">
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {summary.cost ? <span className="t-record-title tabular-nums text-fg">{moneyShort(summary.cost)}</span> : null}
+          <KgsHint sums={sums.cost} rates={rates} />
           <span className={`t-meta ${MUTED}`}>{costLabel}</span>
+          {costEditable ? (
+            <PersonDetailsEdit subject="case" id={agreement.studentCaseId} className={CASE_MONEY_ROW_ACTION}
+              cost={agreement.costMinor === null ? "set" : "edit"} />
+          ) : null}
           <Sep />
           <span className="t-body-compact text-fg">{words.paid}{" "}<b className="font-semibold tabular-nums">{paid.length > 0 ? paid.join(" · ") : "—"}</b></span>
+          <KgsHint sums={sums.paid} rates={rates} />
           {summary.refunds ? <span className="t-meta text-fg-3">с учётом возвратов</span> : null}
           <Sep />
           <span className="t-body-compact text-fg">{costKnown ? words.left : caseMoneyWords.rows.remainingBySchedule}{" "}
             <b className="font-semibold tabular-nums">{remaining.length > 0 ? remaining.join(" · ") : "—"}</b>
           </span>
+          <KgsHint sums={sums.remaining} rates={rates} />
           {remaining.length > 0 && remainingNote ? <span className="t-meta text-fg-3">{remainingNote}</span> : null}
+          {rateText ? <HelpTip label="Пояснение: суммы в сомах">Суммы в сомах — примерные, по сегодняшнему курсу EVO. {rateText}.</HelpTip> : null}
         </p>
         {against ? <p className="pt-1 t-meta text-fg-3">{against}</p> : null}
         {percent !== null ? (

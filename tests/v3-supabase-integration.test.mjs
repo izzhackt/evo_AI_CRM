@@ -36,10 +36,13 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "calendar-source.ts",
     "case-access-contract.ts",
     "case-agreement-source.ts",
+    "case-anketa-save.ts", // «Анкета» в «Обзоре» (30.12.2026): порядок сохранения полей, чистый модуль без Supabase
+    "case-anketa-view.ts", // «Анкета» в «Обзоре» (30.12.2026): что показать из полей анкеты и ответов портала, без Supabase
     "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): RPC сотрудника от его имени
     "case-chat-search.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): чистая модель без Supabase
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-removals-source.ts", // «Удалить» и «Вернуть» строк «Оплаты» (505, 29.12.2026): RPC сотрудника от его имени
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
@@ -83,6 +86,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-contact-source.ts", // телефон и направление лида после создания (439, 11.12.2026): RPC сотрудника от его имени
+    "lead-photos-source.ts", // фото лидов на карточках воронки (29.12.2026)
     "lead-sale-conditions-source.ts",
     "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "lead-timeline.ts", // чат «WhatsApp» и командный чат (11.12.2026)
@@ -119,6 +123,10 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
     "quick-replies-editor.ts", // экран «Быстрые ответы»: чистые правила без Supabase
     "quick-replies.ts", // чат «WhatsApp» и командный чат (11.12.2026)
+    "quick-reply-chat.ts", // пакеты быстрых ответов в чате WhatsApp (29.12.2026): чистая логика, без Supabase
+    "quick-reply-packages-actions.ts", // «Быстрые ответы»: сохранение пакета и команды (506, 29.12.2026)
+    "quick-reply-packages-source.ts", // «Быстрые ответы»: чтение пакетов (506, 29.12.2026)
+    "quick-reply-packages.ts", // пакеты быстрых ответов (506): пределы, типы файлов, разбор ответа, без Supabase
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "reports-overview.ts", // «Отчёты → Главное» (14.12.2026): чистая модель без Supabase
     "requests-queue-source.ts",
@@ -163,7 +171,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "students-queue-source.ts",
     "task-case-actions.ts",
     "task-composer-actions.ts", // #1085 (27.09.2026)
+    "task-piles.ts", // «Задачи» цветными стопками (28.12.2026): чистый разбор прочитанных задач, без Supabase
     "task-queue.ts",
+    "task-words.ts", // «Задачи» цветными стопками (28.12.2026): слова строки, без Supabase
     "team-chat-source.ts",
     "telephony-dial-source.ts", // «Позвонить» T7 (17.10.2026): whether the button is shown (platform.telephony_dial_options_v1, session)
     "telephony-dial.ts", // «Позвонить» T7 (17.10.2026): pure contract and words of the button, no Supabase
@@ -212,6 +222,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026)
     "case-chat-source.ts",
     "case-operations-source.ts",
+    "case-removals-source.ts", // «Удалить» и «Вернуть» строк «Оплаты» (505, 29.12.2026): RPC сотрудника от его имени
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
@@ -233,6 +244,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-contact-source.ts", // телефон и направление лида после создания (439, 11.12.2026): RPC сотрудника от его имени
+    "lead-photos-source.ts", // фото лидов на карточках воронки (29.12.2026)
     "lead-sale-conditions-source.ts",
     "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",
@@ -250,6 +262,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "profile-activity-source.ts",
     "profile-source.ts",
     "quick-replies-editor-source.ts", // экран «Быстрые ответы» (461, 26.12.2026)
+    "quick-reply-packages-source.ts", // 506 (29.12.2026)
     "report-links-source.ts", // «Отчёты Looker Studio» (323, 27.10.2026): platform.organization_report_link_v1 / _save_v1, session
     "requests-queue-source.ts",
     "requests-source.ts",

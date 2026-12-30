@@ -51,7 +51,7 @@ agreementModule.CaseAgreementBlock = (props) => h(agreementModule.CaseAgreementV
   saleConditionsHref: props.saleConditionsHref, financeStop: props.financeStop, stopsPanel: props.stopsPanel });
 const nextAgreement = optional("components/staff/profile/next/tabs/MoneyAgreementNext.tsx");
 if (nextAgreement) {
-  nextAgreement.CaseAgreementNext = (props) => h(nextAgreement.AgreementNextView, { agreement: current.agreement, canWrite: true, today: TODAY,
+  nextAgreement.CaseAgreementNext = (props) => h(nextAgreement.AgreementNextView, { agreement: current.agreement, canWrite: true, costEditable: true, today: TODAY, rates: current.rates ?? null,
     saleConditionsHref: props.saleConditionsHref, financeStop: props.financeStop, stopsPanel: props.stopsPanel });
 }
 const note = (text) => () => h("p", { className: "py-2 t-body-compact text-fg-2" }, text);
@@ -156,12 +156,14 @@ const CASE_DEFS = [
   { name: "docs-empty", tab: "documents", docs: [], baseline: "options" },
   { name: "docs-preview", tab: "documents", actor: PREVIEW, docs: fx.docChecklist(false) },
   { name: "money-same", tab: "money", agreement: fx.AGREEMENTS.same },
+  { name: "money-kgs", tab: "money", agreement: fx.AGREEMENTS.same, rates: { USD: 87.5, EUR: 100 } },
   { name: "money-cross", tab: "money", agreement: fx.AGREEMENTS.cross, stop: true },
   { name: "money-empty", tab: "money", agreement: fx.AGREEMENTS.empty },
   { name: "route-four", tab: "route" },
   { name: "route-empty", tab: "route", applications: [] },
   { name: "anketa-full", tab: "anketa" },
   { name: "anketa-simple", tab: "anketa", simple: true },
+  { name: "anketa-preview", tab: "anketa", actor: PREVIEW },
   { name: "history-long", tab: "history" },
   { name: "history-short", tab: "history", short: true, timeline: fx.TIMELINE.slice(0, 4) },
   { name: "history-forbidden", tab: "history", timeline: [], forbidden: true },

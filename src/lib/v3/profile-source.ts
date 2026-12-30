@@ -462,9 +462,9 @@ function profileFacts(
   if (!studentProfile) return { person: [], study: [] };
   return {
     person: [
-      { label: "Дата рождения", value: studentProfile.dateOfBirth },
-      { label: "Гражданство", value: studentProfile.citizenshipCountry && countryWord(studentProfile.citizenshipCountry) },
-      { label: "Страна проживания", value: studentProfile.residencyCountry && countryWord(studentProfile.residencyCountry) },
+      { label: "Дата рождения", field: "date_of_birth", value: studentProfile.dateOfBirth },
+      { label: "Гражданство", field: "nationality", value: studentProfile.citizenshipCountry && countryWord(studentProfile.citizenshipCountry) },
+      { label: "Страна проживания", field: "country_of_residence", value: studentProfile.residencyCountry && countryWord(studentProfile.residencyCountry) },
       { label: "Язык общения", value: studentProfile.communicationLanguage && COMMUNICATION_LANGUAGES[studentProfile.communicationLanguage] },
       {
         label: "Участники решения",
@@ -472,14 +472,14 @@ function profileFacts(
       },
     ],
     study: [
-      { label: "Целевая страна", value: caseCountry(studentCase.targetCountry) },
-      { label: "Ступень", value: caseDegree(studentCase.targetDegree) },
-      { label: "Направление", value: caseProgram(studentCase.programDirection) },
-      { label: "Интейк", value: caseIntake(studentCase.intake) },
+      { label: "Целевая страна", field: "desired_country_of_study", value: caseCountry(studentCase.targetCountry) },
+      { label: "Ступень", field: "program_level", value: caseDegree(studentCase.targetDegree) },
+      { label: "Направление", field: "field_major", value: caseProgram(studentCase.programDirection) },
+      { label: "Интейк", field: "desired_start_date", value: caseIntake(studentCase.intake) },
       { label: "Текущее образование", value: studentProfile.currentEducationSummary },
       { label: "Академический профиль", value: studentProfile.academicSummary },
       { label: "Языковой профиль", value: studentProfile.languageSummary },
-      { label: "Бюджет", value: studentProfile.budgetBand },
+      { label: "Бюджет", field: "budget_per_year", value: studentProfile.budgetBand },
     ],
   };
 }

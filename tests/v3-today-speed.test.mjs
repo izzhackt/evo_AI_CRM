@@ -178,13 +178,81 @@ test("повторяющиеся id задач не доходят до базы
   assert.deepEqual(Object.keys(result), [task.key, other.key]);
 });
 
-test("список «Задач»: задачи-перезвоны одним чтением, не больше предела", async () => {
+const queueTask = (n, title = CALLBACK) => ({ kind: "staff", key: `staff:${id(n)}`, id: id(n), title });
+
+test("список «Задач»: клиента называет каждая рабочая задача, сколько бы их ни было; чтения по 50, рядом не больше двенадцати", async () => {
   const { readQueueTaskLeads, calls } = leadsSource(refsFor);
-  const tasks = Array.from({ length: 18 }, (_, index) => ({ kind: "staff", key: `staff:${id(index + 1)}`, id: id(index + 1), title: CALLBACK }));
+  const tasks = [queueTask(1, "Отправить договор"), queueTask(2), queueTask(3, "Позвонить клиенту")];
   const result = await readQueueTaskLeads(admin, [{ kind: "case", key: "case:x", id: id(99), title: CALLBACK }, ...tasks]);
-  assert.equal(calls.refs.length, 1);
-  assert.equal(calls.refs[0].length, 15);
-  assert.equal(Object.keys(result).length, 15);
+  assert.deepEqual(calls.refs, [[id(1), id(2), id(3)]], "задача по студенту о лиде не спрашивает");
+  assert.deepEqual([Object.keys(result.clients), result.complete], [tasks.map((task) => task.key), true]);
+
+  let [now, most] = [0, 0];
+  const { readQueueTaskLeads: readMany, calls: many } = leadsSource(async (ids) => {
+    most = Math.max(most, now += 1);
+    await new Promise((done) => setImmediate(done));
+    now -= 1;
+    return refsFor(ids);
+  });
+  const named = await readMany(admin, Array.from({ length: 1230 }, (_, index) => queueTask(index + 1, index % 2 ? "Отправить договор" : CALLBACK)));
+  assert.equal(Object.keys(named.clients).length, 1230, "без клиента задачи нет ни в «По лидам», ни в поиске по имени");
+  assert.deepEqual([many.refs.length, Math.max(...many.refs.map((ids) => ids.length)), most], [25, 50, 12]);
+});
+
+test("список «Задач»: не удалась часть чтений — остальные клиенты названы, и страница знает, что прочитано не у всех", async () => {
+  const tasks = Array.from({ length: 120 }, (_, index) => queueTask(index + 1));
+  const { readQueueTaskLeads } = leadsSource((ids) => { if (ids.includes(id(60))) throw new Error("rpc failed"); return refsFor(ids); });
+  const { clients, complete } = await readQueueTaskLeads(admin, tasks);
+  assert.deepEqual([Object.keys(clients).length, complete], [70, false]);
+  const { readQueueTaskLeads: closed } = leadsSource(() => []);
+  assert.deepEqual({ ...(await closed(admin, tasks)) }, { clients: {}, complete: true }, "лида нет или он закрыт от сотрудника — это ответ, а не сбой");
+});
+
+test("список «Задач»: номер клиента стоит рядом с именем для обзвона; если номер и есть имя — второй раз не повторяется", async () => {
+  const people = {
+    [id(1)]: ["Айдар Условный", "+996700124664"], [id(2)]: ["Звонок +996 ••• 12 46 64", "+996700124664"], [id(3)]: ["Дина Пробная", null],
+    // Как номер записали в форме лида: Кыргызстан и без кода страны — это тот же номер, чужая страна без «+» не угадывается.
+    [id(4)]: ["Без кода с нулём", "0700124664"], [id(5)]: ["Без кода и нуля", "700 12-46-64"], [id(6)]: ["С лишним нулём", "9960700124664"],
+    [id(7)]: ["Код без плюса", "996700124664"], [id(8)]: ["Другая страна", "+77010124664"], [id(9)]: ["Другая страна без плюса", "8 701 012 46 64"],
+  };
+  const { readQueueTaskLeads } = leadsSource((ids) => ids.map((taskId) => ({ taskId, leadId: id(5000), clientDisplayName: people[taskId][0], clientPhone: people[taskId][1] })));
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const { clients: leads } = await readQueueTaskLeads(admin, numbers.map((n) => queueTask(n)));
+  assert.deepEqual(numbers.map((n) => { const { name, phone } = leads[`staff:${id(n)}`]; return [name, phone]; }), [
+    ["Айдар Условный", "+996 700 12 46 64"], ["Номер +996 700 12 46 64", null], ["Дина Пробная", null],
+    ["Без кода с нулём", "+996 700 12 46 64"], ["Без кода и нуля", "+996 700 12 46 64"], ["С лишним нулём", "+996 700 12 46 64"],
+    ["Код без плюса", "+996 700 12 46 64"], ["Другая страна", "+7 7010 12 46 64"], ["Другая страна без плюса", "8 701 012 46 64"],
+  ]);
+});
+
+test("клиент звонка без открытого лида: имя и номер есть, карточки нет — в списке, на «Сегодня» и в панели", async () => {
+  const { readQueueTaskLeads, readTodayTaskLeads, callClientRef } = leadsSource((ids) => ids.map((taskId) => ({ taskId, leadId: null, clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" })));
+  const person = { leadId: null, name: "Дина Пробная", href: null, phone: "+996 700 12 46 65" };
+  assert.deepEqual({ ...(await readQueueTaskLeads(admin, [queueTask(1)])).clients[`staff:${id(1)}`] }, person);
+  assert.deepEqual({ ...(await readTodayTaskLeads(admin, [taskItem(1)]))[taskItem(1).key] }, { leadId: null, name: "Дина Пробная", href: null });
+  assert.deepEqual({ ...callClientRef({ clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" }) }, person);
+});
+
+/** Настоящий разбор ответа базы: подменён только вызов функции. */
+const repository = (data) => loader({ "../supabase/server": { createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async () => ({ data, error: null }) }) }) } })("src/lib/server/platform-staff-task-repository.ts");
+
+test("ответ базы: клиенты без лида читаются из своего списка; прежняя база без него и лишняя строка страницу не ломают", async () => {
+  const refs = [{ task_id: id(1), lead_id: id(5001), client_name: "Клиент 1", client_phone: null }];
+  const named = { taskId: id(1), leadId: id(5001), clientDisplayName: "Клиент 1", clientPhone: null };
+  const readRefs = (data) => repository(data).readStaffTaskLeadRefs(admin, [id(1), id(2)]);
+  assert.deepEqual(await readRefs({ refs }), [named], "ответ прежней базы");
+  assert.deepEqual(await readRefs({ refs, clients: [
+    { task_id: id(2), client_name: "Дина Пробная", client_phone: "+996700124665", extra: 1 },
+    { task_id: id(1), client_name: "Второй раз", client_phone: null }, { task_id: id(9), client_name: "Не спрашивали", client_phone: null }, null,
+  ] }), [named, { taskId: id(2), leadId: null, clientDisplayName: "Дина Пробная", clientPhone: "+996700124665" }]);
+  await assert.rejects(readRefs({ refs: [{ ...refs[0], lead_id: null }] }), "в refs лид обязателен, как и раньше");
+
+  const context = async (over) => (await repository({ lead_id: null, outcomes: [], outcomes_truncated: false, ...over }).readStaffTaskContext(admin, id(1))).client;
+  assert.equal(await context({}), null, "ответ прежней базы");
+  assert.deepEqual(await context({ client: { name: "Дина Пробная", phone: null } }), { clientDisplayName: "Дина Пробная", clientPhone: null });
+  const linked = async (over) => (await repository({ lead_id: id(5001), outcomes: [], outcomes_truncated: false, ...over }).readStaffTaskContext(admin, id(1))).leadLinked;
+  assert.deepEqual([await linked({}), await linked({ lead_linked: true }), await linked({ lead_linked: false })], [true, true, false]);
+  assert.equal(await context({ client: "Дина Пробная" }), null, "форма не та — имени нет, задача открывается");
 });
 
 /* ------------------------------------------------------------------ страница «Сегодня»: чтения и разбор настоящие, подменена база */

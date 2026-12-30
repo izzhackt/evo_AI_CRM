@@ -54,9 +54,9 @@ export function QuickReplyMenu({ listId, items, activeIndex, message, onPick, on
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`min-w-0 flex-1 truncate t-body text-fg ${index === activeIndex ? "font-semibold" : ""}`}>{reply.title}</span>
-                {reply.pdf ? <Badge variant="outline">PDF</Badge> : null}
+                {reply.summary ? <Badge variant="outline">{reply.summary}</Badge> : null}
               </span>
-              {reply.pdf ? null : <span className="block truncate t-meta text-fg-2">{previewLine(reply.body)}</span>}
+              {reply.body ? <span className="block truncate t-meta text-fg-2">{previewLine(reply.body)}</span> : null}
             </li>
           ))}
         </ul>

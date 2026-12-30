@@ -18,7 +18,7 @@ import { SalesReceipts, uploadSalesReceipt } from "./sales-next/SalesReceipts";
 import { decimal, extraDraftsOf, extraPaymentsText, extraPaymentsWire, minor } from "./sales-next/sales-payment-draft";
 import { salesManualReview, salesRowContractPaid } from "@/lib/sales-register-view";
 import { salesCountryCurator, salesCountryDirection } from "@/lib/sales-country-curator";
-import { isStudyCountryCode, studyCountryName } from "@/lib/study-countries";
+import { isStudyCountryCode, studyCountryFromText, studyCountryOptions } from "@/lib/study-countries";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 
 const MESSAGES: Record<Exclude<SalesRegisterActionState["status"], "idle">, string> = {
@@ -60,6 +60,11 @@ function fields(row: SalesRegisterRow | null, reportMonth: string, owner: string
     parent_name: row?.parentName ?? "", parent_phone: row?.parentPhone ?? "", paid_date: row?.paidDate ?? "",
     receipt_note: row?.receiptNote ?? "", extra_payments: extraDraftsOf(row),
   };
+}
+/** Страна договора из лида: одна страна списка в «Стране» карточки, иначе страна анкеты; иначе не угадываем. */
+function leadStudyCountry(wishes: string, application: string | null | undefined): string {
+  const wished = [...new Set(wishes.split(",").flatMap(part => studyCountryFromText(part) ?? []))];
+  return wished.length === 1 ? wished[0] : isStudyCountryCode(application) ? application : "";
 }
 type FormProps = Readonly<{
   record: SalesRegisterRow | null; recordId: string | null; reportMonth: string;
@@ -127,11 +132,9 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const [draft, setDraft] = useState(base.values);
   const [reason, setReason] = useState("");
   const [leadId, setLeadId] = useState("");
-  const [curatorId, setCuratorId] = useState("");
-  // Куратор страны подставлен формой (335): его можно сменить, ручной выбор форма больше не трогает.
-  const [curatorAuto, setCuratorAuto] = useState(false);
-  // Страна подставлена из анкеты лида: при выборе другого лида её можно заменить, набранную руками — нет.
-  const [countryAuto, setCountryAuto] = useState(false);
+  // Выбранное рукой (и пустое тоже); null — форма подставляет сама (страна из лида, куратор этой страны — 335).
+  const [chosenCurator, setChosenCurator] = useState<string | null>(null);
+  const [chosenCountry, setChosenCountry] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState("");
   const [studentResults, setStudentResults] = useState<SalesRegisterIntakeOptions["leads"]>([]);
   const [searchStatus, setSearchStatus] = useState<"idle" | "ready" | "invalid" | "unavailable">("idle");
@@ -177,37 +180,24 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   };
   const changed = Boolean(record && record.version !== base.version);
   const locked = pending || status === "saved";
+  const cardConditions = conditionsPreview?.status === "ready" && conditionsPreview.conditions.leadId === leadId ? conditionsPreview.conditions : null;
+  const country = chosenCountry ?? (cardConditions ? leadStudyCountry(cardConditions.wishesCountries, selectedLead?.applicationCountry) : "");
+  const countryCurator = salesCountryCurator(intakeOptions?.countryCurators ?? {}, salesCountryDirection(country));
+  const curatorId = chosenCurator ?? countryCurator ?? "";
+  const curatorAuto = chosenCurator === null && Boolean(countryCurator);
   const conditionsReady = !recordId ? conditionsPreview?.status === "ready" && conditionsPreview.conditions.serviceCostMinor !== null && Boolean(conditionsPreview.reportMonth) && conditionsPreview.conditions.leadId === leadId : true;
   const canSubmit = !locked && !readUnavailable && !changed && status !== "stale" && !record?.archived
-    && (Boolean(recordId) || (Boolean(intakeOptions) && Boolean(curatorId) && Boolean(leadId) && conditionsReady));
-  function autoCurator(country: string) {
-    if (recordId || (curatorId && !curatorAuto)) return;
-    const id = salesCountryCurator(intakeOptions?.countryCurators ?? {}, salesCountryDirection(country));
-    setCuratorId(id ?? ""); setCuratorAuto(Boolean(id));
-  }
-  const update = (key: string, value: string) => {
-    setDraft(previous => ({ ...previous, [key]: value }));
-    if (key === "country") { setCountryAuto(false); autoCurator(value); }
-  };
-  const setAutoCountry = (value: string) => {
-    setDraft(previous => ({ ...previous, country: value }));
-    setCountryAuto(Boolean(value)); autoCurator(value);
-  };
-  /** Файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
+    && (Boolean(recordId) || (Boolean(intakeOptions) && Boolean(curatorId) && Boolean(leadId) && Boolean(country) && conditionsReady));
+  const update = (key: string, value: string) => setDraft(previous => ({ ...previous, [key]: value }));
+  /** Страна договора, файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
   function forgetStudentDetails() {
-    setReceiptFile(null); setReceiptProblem(null);
+    setChosenCountry(null); setChosenCurator(previous => previous || null); setReceiptFile(null); setReceiptProblem(null);
     setDraft(previous => ({ ...previous, parent_name: "", parent_phone: "", paid_date: "", receipt_note: "" }));
   }
   function chooseLead(lead: SalesRegisterIntakeOptions["leads"][number] | null) {
     const generation = ++selectionGeneration.current;
     if ((lead?.id ?? "") !== leadId) forgetStudentDetails();
     setLeadId(lead?.id ?? ""); setSelectedLead(lead); setConditionsPreview(null);
-    // Страна из анкеты лида: в пустое поле «Страна» и куратор этой страны.
-    const applicationCountry = lead?.applicationCountry ?? null;
-    const applicationCountryName = applicationCountry && isStudyCountryCode(applicationCountry) ? studyCountryName(applicationCountry, "ru") ?? "" : "";
-    if (recordId) autoCurator(draft.country);
-    else if (!draft.country.trim() || countryAuto) setAutoCountry(applicationCountryName);
-    else autoCurator(draft.country);
     if (lead) startPreview(async () => {
       const result = await readSalesReportConditionsPreviewAction(lead.id).catch(() => ({ status: "unavailable" as const }));
       if (generation === selectionGeneration.current) setConditionsPreview(result);
@@ -274,6 +264,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       {!recordId ? <>
         <input type="hidden" name="lead_id" value={leadId} />
         <input type="hidden" name="curator_membership_id" value={curatorId} />
+        <input type="hidden" name="country" value={country} />
         {SALES_CREATE_DETAIL_KEYS.map(key => <input key={key} type="hidden" name={key} value={draft[key]} />)}
       </> : null}
       {recordId ? Object.entries(wire).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />) : null}
@@ -310,7 +301,10 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
           </div> : null}
           {/* 339: у лида без ответственного им становится тот, кто сохраняет продажу. */}
           {selectedLead && selectedLead.ownerId === null ? <p className="t-meta text-fg-2">Ответственного у лида нет: после сохранения им станете вы.</p> : null}
-          <label className="block max-w-md"><span className={fieldLabelCls}>Куратор</span><select value={curatorId} required onChange={e => { setCuratorId(e.target.value); setCuratorAuto(false); }} className={`${inputCls} min-h-11 w-full`}>
+          {leadId ? <label className="block max-w-md"><span className={fieldLabelCls}>Страна</span><select value={country} required onChange={e => setChosenCountry(e.target.value)} className={`${inputCls} min-h-11 w-full`}>
+            <option value="">Выберите страну</option>{studyCountryOptions("ru").map(option => <option value={option.code} key={option.code}>{option.label}</option>)}
+          </select></label> : null}
+          <label className="block max-w-md"><span className={fieldLabelCls}>Куратор</span><select value={curatorId} required onChange={e => setChosenCurator(e.target.value)} className={`${inputCls} min-h-11 w-full`}>
             <option value="">Выберите куратора</option>{intakeOptions?.curators.map(curator => <option value={curator.id} key={curator.id}>{curator.label}</option>)}
           </select></label>
           {curatorAuto && curatorId ? <p className="t-meta text-fg-2">Подставлен куратор страны. Можно выбрать другого.</p> : null}

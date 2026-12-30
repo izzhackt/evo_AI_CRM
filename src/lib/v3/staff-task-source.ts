@@ -5,33 +5,48 @@ import type { ActivePlatformActor } from "../platform-auth";
 import type { PlatformAdmissionsTaskQueueCursor, PlatformAdmissionsTaskQueueRow } from "../platform-admissions-task-contract";
 import type { getPlatformAdmissionsTaskWorkspace, listPlatformAdmissionsTaskQueue } from "../platform-admissions-workspace";
 import type { listPlatformStudentCases } from "../platform-admissions";
-import type { listStaffParticipants, listStaffTaskAssignees, listStaffTasks } from "../server/platform-staff-task-repository";
+import type { listStaffParticipants, listStaffTaskAssignees, listStaffTaskPages, listStaffTasks } from "../server/platform-staff-task-repository";
 import type { StaffTask, StaffTaskCursor } from "../platform-staff-task-contract";
-import { dueFilterDays, type DueFilter } from "../../components/staff/queue/due-bucket.ts";
-import type { TaskQueueKind, TaskQueueState, TaskQueueView, TaskQueueWindow } from "./task-queue.ts";
+import { shiftDay } from "../../components/staff/calendar/types.ts";
+import type { TaskQueueKind, TaskQueueView, TaskQueueWindow } from "./task-queue.ts";
 
 type StaffTaskWorkspaceReaders = Readonly<{
   listStaffParticipants: typeof listStaffParticipants;
   listStaffTaskAssignees: typeof listStaffTaskAssignees;
   listStaffTasks: typeof listStaffTasks;
+  listStaffTaskPages: typeof listStaffTaskPages;
   listPlatformAdmissionsTaskQueue: typeof listPlatformAdmissionsTaskQueue;
   listPlatformStudentCases: typeof listPlatformStudentCases;
   getPlatformAdmissionsTaskWorkspace: typeof getPlatformAdmissionsTaskWorkspace;
 }>;
 
 /**
- * Предел одного чтения очереди при окне 1: рабочие задачи — 4 страницы по 50
- * (`staff_task_list` отдаёт их по дате изменения, поэтому сортировка по сроку
- * возможна только после полного чтения), задачи по студентам — 3 страницы по
- * 100 (`staff_case_task_queue` уже упорядочена по сроку). Окно 2 и 4
- * («Показать больше задач») умножает предел. Неполное чтение не прячется:
- * `complete` становится false, `cutOff` называет упёршиеся виды, и экран
- * говорит это словами. Фильтр «Срок» уходит в чтение задач по студентам
- * границами дня (`dueFilterDays`): иначе прошедшие и закрытые задачи заняли
- * бы весь предел раньше сегодняшних.
+ * Предел одного чтения при окне 1: открытые рабочие задачи — 10 страниц по 50 одним обращением (`staff_task_list_pages_v1`),
+ * закрытые — 2 такие же, задачи по студентам — по 3 страницы по 100 на каждую часть очереди. Окно 2 и 4 («Показать больше задач»)
+ * умножает предел. Неполное чтение не прячется: `cutOff` называет упёршиеся виды, и экран говорит это словами.
  */
-export const TASK_QUEUE_READ_PAGES = Object.freeze({ staff: 4, case: 3 });
+export const TASK_READ_PAGES = Object.freeze({ staff: 10, finished: 2, case: 3 });
 export const CASE_QUEUE_PAGE_SIZE = 100;
+/** Сколько дней назад очередь по студентам читается отдельно от совсем старого. */
+const RECENT_DAYS = 30;
+/** Задачи без срока очередь ставит в самый конец (9999-12-31): чтение с этого места отдаёт только их. */
+const BEFORE_NO_DUE: PlatformAdmissionsTaskQueueCursor = Object.freeze({ sortAt: "9999-12-30T00:00:00.000Z", caseTaskId: "00000000-0000-4000-8000-000000000000" });
+
+type CaseQueuePart = Readonly<{ dueFrom?: string; dueTo?: string; cursor?: PlatformAdmissionsTaskQueueCursor }>;
+
+/**
+ * Очередь по студентам (`staff_case_task_queue`) идёт по сроку и отдаёт вместе с открытыми давно закрытые задачи: одним чтением они
+ * заняли бы предел раньше сегодняшних. Поэтому она читается рядом четырьмя частями — давние, последний месяц, с сегодняшнего дня
+ * и без срока, — и предел у каждой свой.
+ */
+function caseQueueParts(today: string): readonly CaseQueuePart[] {
+  return [
+    { dueTo: shiftDay(today, -RECENT_DAYS - 1) },
+    { dueFrom: shiftDay(today, -RECENT_DAYS), dueTo: shiftDay(today, -1) },
+    { dueFrom: today },
+    { cursor: BEFORE_NO_DUE },
+  ];
+}
 
 async function productionReaders(): Promise<StaffTaskWorkspaceReaders> {
   const [staff, admissions, workspace] = await Promise.all([
@@ -43,6 +58,7 @@ async function productionReaders(): Promise<StaffTaskWorkspaceReaders> {
     listStaffParticipants: staff.listStaffParticipants,
     listStaffTaskAssignees: staff.listStaffTaskAssignees,
     listStaffTasks: staff.listStaffTasks,
+    listStaffTaskPages: staff.listStaffTaskPages,
     listPlatformAdmissionsTaskQueue: workspace.listPlatformAdmissionsTaskQueue,
     listPlatformStudentCases: admissions.listPlatformStudentCases,
     getPlatformAdmissionsTaskWorkspace: workspace.getPlatformAdmissionsTaskWorkspace,
@@ -51,12 +67,11 @@ async function productionReaders(): Promise<StaffTaskWorkspaceReaders> {
 
 export type StaffTaskWorkspaceOptions = Readonly<{
   view: TaskQueueView;
-  state: TaskQueueState;
-  /** null — оба вида; иначе ненужное чтение не выполняется. */
-  type: TaskQueueKind | null;
-  /** Фильтр «Срок» открытой очереди; null — любой срок. */
-  due: DueFilter | null;
-  /** Сегодня в Бишкеке, YYYY-MM-DD: от него считаются границы дня срока. */
+  /** Нужны ли сами задачи: у страницы «Задачи по лиду» общего списка нет. */
+  list: boolean;
+  /** «Сделано»: рядом с открытыми читаются закрытые рабочие задачи. */
+  finished: boolean;
+  /** Сегодня в Бишкеке, YYYY-MM-DD: от него считаются части очереди по студентам. */
   today: string;
   window: TaskQueueWindow;
   taskId: string | null;
@@ -85,7 +100,7 @@ export async function readStaffTaskWorkspace(
   options: StaffTaskWorkspaceOptions,
   dependencies: Readonly<{ readers?: StaffTaskWorkspaceReaders }> = {},
 ) {
-  const { listStaffParticipants, listStaffTaskAssignees, listStaffTasks,
+  const { listStaffParticipants, listStaffTaskAssignees, listStaffTasks, listStaffTaskPages,
     listPlatformAdmissionsTaskQueue, listPlatformStudentCases,
     getPlatformAdmissionsTaskWorkspace } = dependencies.readers ?? await productionReaders();
   const { canReadCases, canReadCaseTasks, canReadStaffTasks, teamView } = taskQueueAccess(actor);
@@ -99,41 +114,48 @@ export async function readStaffTaskWorkspace(
   ]);
   directoryRead.catch(() => {});
 
-  // Каждое чтение идёт страницами по своему курсору до конца или до предела.
-  async function readStaffQueue(): Promise<Readonly<{ rows: readonly StaffTask[]; complete: boolean }>> {
-    const rows: StaffTask[] = [];
-    let cursor: StaffTaskCursor | null = null;
-    for (let page = 0; page < TASK_QUEUE_READ_PAGES.staff * options.window; page += 1) {
-      const result = await listStaffTasks(actor, { view: options.view, status: options.state === "done" ? "completed" : "active", cursor });
+  type Read<Row> = Readonly<{ rows: readonly Row[]; complete: boolean }>;
+  // Открытые рабочие задачи — одним обращением; больше его предела («Показать больше задач») — дальше страницами с последней строки.
+  async function readOpenStaff(): Promise<Read<StaffTask>> {
+    const first = await listStaffTaskPages(actor, { view: options.view, status: "active", maxPages: TASK_READ_PAGES.staff });
+    const rows = [...first.rows];
+    const last = rows.at(-1);
+    if (first.complete || !last) return { rows, complete: first.complete };
+    let cursor: StaffTaskCursor | null = { updatedAt: last.updatedAt, id: last.id };
+    for (let page = TASK_READ_PAGES.staff; page < TASK_READ_PAGES.staff * options.window; page += 1) {
+      const result = await listStaffTasks(actor, { view: options.view, status: "active", cursor });
       rows.push(...result.rows);
       cursor = result.nextCursor;
       if (!cursor) return { rows, complete: true };
     }
     return { rows, complete: false };
   }
-  // Сервер сравнивает день срока по Бишкеку, как `dueBucket`; границы шире
-  // группы, точный отбор делает `buildTaskQueue`. «Без срока» границами не выбрать.
-  const days = options.state === "open" && options.due ? dueFilterDays(options.due, options.today) : null;
-  const dueBounds = { ...(days?.from ? { dueFrom: days.from } : {}), ...(days?.to ? { dueTo: days.to } : {}) };
-  async function readCaseQueue(): Promise<Readonly<{ rows: readonly PlatformAdmissionsTaskQueueRow[]; complete: boolean }>> {
+  async function readCasePart({ cursor: from = undefined, ...bounds }: CaseQueuePart): Promise<Read<PlatformAdmissionsTaskQueueRow>> {
     const rows: PlatformAdmissionsTaskQueueRow[] = [];
-    let cursor: PlatformAdmissionsTaskQueueCursor | null = null;
-    for (let page = 0; page < TASK_QUEUE_READ_PAGES.case * options.window; page += 1) {
-      const result = await listPlatformAdmissionsTaskQueue(actor, { pageSize: CASE_QUEUE_PAGE_SIZE, cursor, ...dueBounds });
+    let cursor: PlatformAdmissionsTaskQueueCursor | null = from ?? null;
+    for (let page = 0; page < TASK_READ_PAGES.case * options.window; page += 1) {
+      const result = await listPlatformAdmissionsTaskQueue(actor, { pageSize: CASE_QUEUE_PAGE_SIZE, cursor, ...bounds });
       rows.push(...result.rows);
       cursor = result.nextCursor;
       if (!cursor) return { rows, complete: true };
     }
     return { rows, complete: false };
+  }
+  async function readCases(): Promise<Read<PlatformAdmissionsTaskQueueRow>> {
+    const parts = await Promise.all(caseQueueParts(options.today).map(readCasePart));
+    // Части читаются рядом: задача, чей срок сменили в этот миг, могла попасть в две.
+    const rows = new Map(parts.flatMap((part) => part.rows).map((row) => [row.caseTaskId, row]));
+    return { rows: [...rows.values()], complete: parts.every((part) => part.complete) };
   }
 
   // «Поставил я» у задач по студентам невозможен: строка очереди не несёт автора.
-  const readsStaff = canReadStaffTasks && options.type !== "case";
-  const readsCases = canReadCaseTasks && options.type !== "staff" && options.view !== "created";
-  const [[participants, assignees], staffQueue, caseQueue, selectedTaskPage, selectedCasePage] = await Promise.all([
+  const readsStaff = canReadStaffTasks && options.list;
+  const readsCases = canReadCaseTasks && options.list && options.view !== "created";
+  const [[participants, assignees], staffQueue, finishedStaff, caseQueue, selectedTaskPage, selectedCasePage] = await Promise.all([
     directoryRead,
-    readsStaff ? readStaffQueue() : null,
-    readsCases ? readCaseQueue() : null,
+    readsStaff ? readOpenStaff() : null,
+    readsStaff && options.finished ? listStaffTaskPages(actor, { view: options.view, status: "completed", maxPages: TASK_READ_PAGES.finished * options.window }) : null,
+    readsCases ? readCases() : null,
     options.taskId && canReadStaffTasks ? listStaffTasks(actor, { view: "all", status: "all", taskId: options.taskId }) : null,
     canReadCases && options.selectedCaseId ? listPlatformStudentCases(actor, { studentCaseId: options.selectedCaseId, state: "active", pageSize: 1 }) : null,
   ]);
@@ -146,11 +168,13 @@ export async function readStaffTaskWorkspace(
     ...(caseQueue && !caseQueue.complete ? ["case" as const] : []),
   ];
   return {
-    queue: { staff: staffQueue?.rows ?? [], cases: caseQueue?.rows ?? [], complete: cutOff.length === 0, cutOff },
+    queue: {
+      staff: staffQueue?.rows ?? [], cases: caseQueue?.rows ?? [], cutOff,
+      finishedStaff: options.finished ? finishedStaff?.rows ?? [] : null, finishedComplete: finishedStaff?.complete ?? true,
+    },
     selectedTask: selectedTaskPage?.rows[0] ?? null,
     selectedCase: caseRow?.access === "full" && caseRow.studentCase.state === "active" ? { id: caseRow.studentCase.studentCaseId, name: caseRow.studentCase.studentDisplayName } : null,
     participants, assignees, canReadCases, canReadCaseTasks, canReadStaffTasks, teamView,
-    createdExcludesCases: readsCases === false && canReadCaseTasks && options.view === "created" && options.type !== "staff",
     caseAssignees: caseWorkspace?.assignees.map(({ membershipId, displayName }) => ({ membershipId, displayName })) ?? [],
   };
 }

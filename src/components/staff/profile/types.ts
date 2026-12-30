@@ -1,5 +1,6 @@
 import type { FixedRole } from "@/lib/fixed-role-policy";
 import type { DocumentChecklistKey } from "@/lib/portal/document-catalog";
+import type { ProfileFieldKey } from "@/lib/student-profile-fields";
 import type { StudentApplication } from "@/lib/student-application-contract";
 import type { StudentInfoSections } from "@/lib/student-info-contract";
 import type {
@@ -133,7 +134,7 @@ export type ProfileEvent = Readonly<{
    * неизвестен; подпись со словами строит `journalEventText`.
    */
   directionChange?: CaseDirectionChange;
-  /** Сумма и название записанного платежа (376) — только у `finance.payment.record`; подпись строит `journalEventText`. */
+  /** Сумма и название у записанного платежа (376) и у удаления и возврата строки оплаты (505); подпись строит `journalEventText`. */
   paymentDetail?: CasePaymentDetail;
   /**
    * Кто сделал (388): сотрудник с именем, студент или автоматика; null — неизвестно. Нет поля — сервер автора не отдал
@@ -319,7 +320,12 @@ export type Payment = Readonly<{
   at: string | null;
 }>;
 
-export type Fact = Readonly<{ label: string; value: string | null }>;
+export type Fact = Readonly<{
+  label: string;
+  value: string | null;
+  /** Поле анкеты о том же самом: «Анкета» не повторяет одинаковое значение. Машинный код, а не подпись. */
+  field?: ProfileFieldKey;
+}>;
 
 /** Дополнительные реальные проекции профиля; отсутствующие данные пусты. */
 export type ProfileDraft = Readonly<{
@@ -403,7 +409,7 @@ export const TABS = [
   // The URL contract (?tab=route) is pinned by tests/v3-operational-parity.test.mjs
   // and CuratorDay's link — only the visible title changes (plan §8/§13; «Вузы», 06.11.2026).
   { key: "route", title: "Вузы" },
-  // У дела студента «Анкета» - раздел «Обзора» (06.11.2026), вкладки в ряду нет; адрес `?tab=anketa` открывает «Обзор» с раскрытой «Анкетой».
+  // У дела студента «Анкета» - раздел «Обзора» (06.11.2026), вкладки в ряду нет; адрес `?tab=anketa` открывает «Обзор» у «Анкеты».
   { key: "anketa", title: "Анкета" },
   // Адрес `?tab=money` не меняется; название - «Деньги» (06.11.2026).
   { key: "money", title: "Деньги" },

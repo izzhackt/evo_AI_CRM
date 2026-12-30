@@ -343,7 +343,7 @@ export type WhatsAppChatSendStatus =
   | "not_ready"
   | "receive_only"
   | "file_gone"
-  /** Решает браузер: PDF не отправлен — текст перед ним не подтверждён или чат покинули. */
+  /** Решает браузер: файл не отправлен — сообщение перед ним не подтверждено или чат покинули. */
   | "file_held"
   | "forbidden"
   | "invalid"
@@ -372,8 +372,8 @@ export const SEND_REFUSAL_COPY: Readonly<Partial<Record<WhatsAppChatSendStatus, 
   duplicate: "Такое же сообщение выше ещё не дошло до итога — дождитесь его или нажмите «Проверить» у него.",
   not_ready: "WhatsApp сейчас не принимает отправку из CRM. Текст сохранён — попробуйте позже.",
   receive_only: "WhatsApp подключён только на чтение: ответьте клиенту из amoCRM или Wazzup. Текст остался в поле.",
-  file_gone: "Этот PDF убрали или заменили в быстрых ответах. Проверьте в переписке, не ушёл ли он раньше, и только потом выберите файл заново через «/».",
-  file_held: "PDF не отправлен. Проверьте переписку и нажмите «Отправить», если он ещё нужен.",
+  file_gone: "Этот файл убрали или заменили в быстрых ответах. Проверьте переписку: если выбираете пакет заново через «/», уберите то, что клиент уже получил.",
+  file_held: "Не все файлы ушли. Проверьте переписку и нажмите «Отправить», если они ещё нужны.",
   forbidden: "Отправка недоступна: права на этот чат изменились. Обновите страницу.",
   invalid: "Сообщение не прошло проверку. Уберите лишние знаки и отправьте ещё раз.",
 });
@@ -410,9 +410,9 @@ export type LocalChatSend = Readonly<{
   refusal: WhatsAppChatSendStatus | null;
   /** Сколько раз сервер ответил «ждёт очереди» подряд. */
   queuedAnswers: number;
-  /** PDF из быстрых ответов (миграция 462): тогда `text` — только подпись пузыря, а на сервер идёт файл. */
+  /** Файл из быстрых ответов: тогда `text` — только подпись пузыря, а на сервер идёт файл. */
   file?: ChatAttachment | null;
-  /** requestId текста, написанного вместе с PDF: пока он не подтверждён, файл не идёт. */
+  /** requestId сообщения перед этим файлом (текст или предыдущий файл): пока оно не подтверждено, файл не идёт. */
   after?: string | null;
   /** Уже уходила на сервер: его итог может быть записан, повтор только тем же requestId. */
   dispatched?: boolean;
@@ -421,32 +421,47 @@ export type LocalChatSend = Readonly<{
 }>;
 
 /**
- * Уходит только по нажатию в открытом сейчас чате: приложенный PDF и повтор по кнопке. Узнаётся по пометкам, а не по тексту:
+ * Уходит только по нажатию в открытом сейчас чате: приложенный файл и повтор по кнопке. Узнаётся по пометкам, а не по тексту:
  * обычное сообщение может начинаться с любых знаков.
  */
 export function needsPress(item: Readonly<{ file?: ChatAttachment | null; resent?: boolean }>): boolean {
   return Boolean(item.file) || item.resent === true;
 }
 
-type ChatFiles = Readonly<{ file?: ChatAttachment | null; local: readonly LocalChatSend[] }>;
+type ChatFiles = Readonly<{ attachments?: readonly ChatAttachment[]; local: readonly LocalChatSend[] }>;
+
+/** К приложенным добавляются новые, уже приложенный файл второй раз не добавляется. */
+export function withAttachments(current: readonly ChatAttachment[], added: readonly ChatAttachment[]): readonly ChatAttachment[] {
+  return [...current, ...added.filter((file, index) => !current.some((known) => known.nodeId === file.nodeId)
+    && added.findIndex((other) => other.nodeId === file.nodeId) === index)];
+}
 
 /**
- * Не отправленный PDF возвращается к полю — решает человек. Если к полю уже приложен другой файл, этот остаётся в ленте
- * строкой «не отправлен».
+ * Не отправленный файл возвращается под поле вместе со всеми, что шли за ним, — решает человек. Отправка без файла
+ * (повтор по кнопке) остаётся в ленте строкой «не отправлен».
  */
 export function holdFileSend<State extends ChatFiles>(state: State, requestId: string): State {
   const item = state.local.find((entry) => entry.requestId === requestId);
   if (!item) return state;
-  if (item.file && !state.file) return { ...state, file: item.file, local: state.local.filter((entry) => entry !== item) };
+  if (!item.file) {
+    return {
+      ...state,
+      local: state.local.map((entry) => entry === item
+        ? { ...entry, state: "refused" as const, refusal: "file_held" as const, after: null } : entry),
+    };
+  }
+  const held: LocalChatSend[] = [];
+  for (let next: LocalChatSend | undefined = item; next && !held.includes(next);
+    next = state.local.find((entry) => entry.after === held[held.length - 1].requestId)) held.push(next);
   return {
     ...state,
-    local: state.local.map((entry) => entry === item
-      ? { ...entry, state: "refused" as const, refusal: "file_held" as const, after: null } : entry),
+    attachments: withAttachments(state.attachments ?? [], held.flatMap((entry) => entry.file ?? [])),
+    local: state.local.filter((entry) => !held.includes(entry)),
   };
 }
 
-/** PDF, приложенный к полю ответа: id файла в папке быстрых ответов и его название. */
-export type ChatAttachment = Readonly<{ nodeId: string; title: string }>;
+/** Файл, приложенный к полю ответа: его id в быстрых ответах, имя и название пакета (оно попадает в подпись). */
+export type ChatAttachment = Readonly<{ nodeId: string; title: string; pack?: string }>;
 
 export type OutgoingBubble = Readonly<{
   key: string;
@@ -468,7 +483,7 @@ export type OutgoingBubble = Readonly<{
   refusal: WhatsAppChatSendStatus | null;
   /** Почему сервер записал отказ (только у записанной попытки). */
   failureCode?: string | null;
-  /** Это PDF: его подпись не возвращается в поле. */
+  /** Это файл: его подпись не возвращается в поле. */
   isFile: boolean;
   /** Отправка этого браузера (её можно повторить тем же запросом или убрать). */
   localRequestId: string | null;

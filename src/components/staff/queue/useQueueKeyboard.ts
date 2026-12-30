@@ -43,8 +43,8 @@ function focusedRowIndex(links: readonly HTMLElement[]): number {
   const active = document.activeElement;
   const inRow = links.findIndex((link) => link.closest(QUEUE_ROW_SELECTOR)?.contains(active));
   if (inRow >= 0 || !(active instanceof HTMLElement)) return inRow;
-  // «Показать ещё» («Сегодня») стоит под последней строкой своей группы: j/k идут от этой строки, а не с начала страницы.
-  const more = active.closest<HTMLElement>("[data-today-more]");
+  // «Показать ещё» («Сегодня», «Задачи») стоит под последней строкой своей группы: j/k идут от этой строки, а не с начала страницы.
+  const more = active.closest<HTMLElement>("[data-today-more], [data-task-more]");
   if (more) {
     const rows = more.closest("section")?.querySelectorAll<HTMLElement>(QUEUE_ROW_SELECTOR);
     const last = rows?.length ? rows[rows.length - 1] : null;

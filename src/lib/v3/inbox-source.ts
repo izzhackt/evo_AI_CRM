@@ -10,6 +10,7 @@ import type {
 } from "@/components/staff/Inbox";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import {
+  conversationAvatarUrl,
   getPlatformConversationAvatars,
   getPlatformConversationCommandContext,
   getPlatformConversationLastMessages,
@@ -190,7 +191,7 @@ async function readAvatarUrls(
 ): Promise<ReadonlyMap<string, string>> {
   try {
     const versions = await getPlatformConversationAvatars(actor, ids);
-    return new Map([...versions].map(([id, version]) => [id, `/api/v3/inbox/conversations/${id}/avatar?v=${version}`]));
+    return new Map([...versions].map(([id, version]) => [id, conversationAvatarUrl(id, version)]));
   } catch {
     return new Map();
   }
@@ -587,7 +588,7 @@ export async function readInbox(
         }),
       }),
       // Другая вкладка — снова с первой страницы; поиск, порядок и открытый чат остаются. У куратора вкладок нет: в списке и так
-      // только чаты его студентов, а «Мои» — это чаты, где он ответственный продажник.
+      // только чаты его студентов, а «Мои» — это чаты лидов, которые ведёт сотрудник.
       tabHrefs: staffWorksSales(actor) ? Object.freeze({
         all: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "all" }) }),
         mine: buildV3InboxHref({ conversationId: selected?.id, filters: Object.freeze({ query: options.query, sort: options.sort, tab: "mine" }) }),

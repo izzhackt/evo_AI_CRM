@@ -30,6 +30,7 @@ import { InboxNextRow } from "@/components/staff/inbox-next/InboxNextRow";
 import { InboxComposer } from "@/components/staff/inbox/InboxComposer";
 
 const render = (Component, props) => renderToStaticMarkup(createElement(Component, props));
+const PHOTO = "/api/v3/inbox/conversations/c1/avatar?v=0123456789abcdef";
 const NOW = "2026-12-09T06:00:00.000Z";
 const NUMBER = "Номер +996 ••• 25 62 82";
 const request = { key: "lead:1", source: "requests", band: "waiting", title: "Новая заявка", who: { name: NUMBER, href: "/profile?id=1" },
@@ -52,6 +53,7 @@ process.stdout.write(JSON.stringify({
   created: ["2026-12-09T03:07:00.000Z", "2026-12-08T09:41:00.000Z", "2026-12-07T18:30:00.000Z", "2026-12-07T17:30:00.000Z"].map((at) => leadCreatedWord(at, "2026-12-09")),
   decision: decisionStages(steps).map((stage) => stage.key),
   rowBare: row({}), rowAction: row({ nextAction: "Позвонить" }),
+  cardFace: card({ photoUrl: PHOTO }), cardNoFace: card({ photoUrl: null }), rowFace: row({ photoUrl: PHOTO }),
   tabsPinned: render(SectionTabs, { label: "Разделы", tabs, value: "all", pinnedKey: "last" }),
   chatHealthy: render(InboxNextRow, { conversation, active: false, channelHealthy: true }),
   chatDefault: render(InboxNextRow, { conversation, active: false }),
@@ -156,4 +158,37 @@ test("«WhatsApp»: когда канал требует проверки, по�
   assert.match(off, send);
   assert.match(off, />Здравствуйте<\/textarea>/u, "the draft is kept");
   assert.match(text(off), /WhatsApp требует проверки/u, "the warning stays");
+});
+
+const VOID_TAGS = new Set(["br", "hr", "img", "input"]);
+/** Сколько прямых детей у элемента с этим data-testid в статической разметке: у строки списка это ячейки сетки. */
+function cellsOf(html, testId) {
+  let depth = 0;
+  let cells = 0;
+  for (const [, closing, name, selfClosing] of html.slice(html.lastIndexOf("<", html.indexOf(`data-testid="${testId}"`))).matchAll(/<(\/?)([a-z0-9-]+)[^>]*?(\/?)>/gu)) {
+    if (closing) { depth -= 1; if (depth === 0) break; continue; }
+    if (depth === 1) cells += 1;
+    if (!VOID_TAGS.has(name) && !selfClosing) depth += 1;
+  }
+  return cells;
+}
+
+test("список одного этапа: фото не добавляет ячейку сетки — «Лид», «Следующее действие» и «Ответственный» на своих местах", async () => {
+  const { rowBare, rowFace } = await load();
+  assert.equal(cellsOf(rowBare, "v3-pipeline-row"), 3);
+  assert.equal(cellsOf(rowFace, "v3-pipeline-row"), 3);
+});
+
+test("воронка: фото лида (29.12.2026) — только когда прочитано; без фото значок человека без букв; текст карточки прежний", async () => {
+  const { cardBare, cardFace, cardNoFace, rowBare, rowFace } = await load();
+  const faces = (html) => html.match(/data-testid="v3-contact-avatar"/gu)?.length ?? 0;
+  assert.equal(faces(cardBare) + faces(rowBare), 0, "фото не положены или не прочитались — места под них нет");
+  for (const html of [cardFace, cardNoFace, rowFace]) assert.equal(faces(html), 1);
+  assert.match(cardFace, /<img src="\/api\/v3\/inbox\/conversations\/c1\/avatar\?v=0123456789abcdef" alt="" loading="lazy"/u);
+  assert.doesNotMatch(cardNoFace, /<img/u);
+  assert.doesNotMatch(cardFace + cardNoFace, /data-channel=/u, "значка канала у фото нет: источник уже назван своим значком");
+  assert.equal(text(cardFace), text(cardBare));
+  assert.equal(text(cardNoFace), text(cardBare));
+  assert.equal(text(rowFace), text(rowBare));
+  for (const html of [cardFace, rowFace]) assert.ok(html.indexOf("v3-contact-avatar") < html.indexOf("data-lead-link"), "фото перед именем");
 });

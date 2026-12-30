@@ -6,7 +6,7 @@
 import type { ProfileEvent } from "../../components/staff/profile/types.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
 import { parseCaseDocumentDetail, parseCaseEventAuthor } from "../platform-case-history-detail.ts";
-import { parseCasePaymentDetail } from "../platform-case-payment-detail.ts";
+import { isCasePaymentAction, parseCasePaymentDetail } from "../platform-case-payment-detail.ts";
 import { journalEvent } from "./wording.ts";
 
 export type ProfileActivityCursor = Readonly<{ at: string; id: string }>;
@@ -23,8 +23,7 @@ const FIELDS = new Set(["status", "priority", "due_at", "due_on", "assignee_memb
 // до кодов пяти направлений, неизвестный код приходит пустым и не показывается.
 const DIRECTION_ACTION = "case.direction.set";
 const DIRECTION_KEY = "direction_change";
-// Записанный платёж (376) несёт сумму и название обязательства — только он и только в строке «Деньги».
-const PAYMENT_ACTION = "finance.payment.record";
+// Записанный платёж (376), «Удалить» и «Вернуть» строки оплаты (505) несут сумму и название обязательства — только в строке «Деньги».
 const PAYMENT_KEY = "payment_detail";
 // Автор (388) — у каждого события, кроме событий документов у читателя без права на документы; документ (388) —
 // время, название и решение — только у событий документов и только у читателя с правом на документы.
@@ -76,7 +75,7 @@ export function parseProfileActivityPage(data: unknown, organizationId: string, 
     const directionChange = carriesDirection ? parseCaseDirectionChange(row[DIRECTION_KEY]) : null;
     // До 376 поля нет вовсе — строка остаётся «Платёж записан»; у другого действия оно — ошибка ответа.
     const carriesPayment = has(row, PAYMENT_KEY);
-    if (carriesPayment && (row.action !== PAYMENT_ACTION || kind !== "money")) return fail();
+    if (carriesPayment && (!isCasePaymentAction(row.action) || kind !== "money")) return fail();
     if (carriesPayment && row[PAYMENT_KEY] !== null && !isPlainObject(row[PAYMENT_KEY])) return fail();
     const paymentDetail = carriesPayment ? parseCasePaymentDetail(row[PAYMENT_KEY]) : null;
     // До 388 автора нет вовсе; null — автор неизвестен; объект незнакомого вида — тоже не называется.

@@ -1208,6 +1208,13 @@ SQL
     fi
     rm -f "$t375_tamper_log"
   fi
+  # China has no «Новые»/«Подбор вузов» step (platform_china_entry_stage, 29.12): the pre-seed commits China cases standing in
+  # those steps right before the migration; the suite after it proves only they moved.
+  if [[ "$(basename "$migration")" == *_platform_china_entry_stage.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_china_entry_stage_pre.sql </dev/null
+  fi
 
   docker exec "$container_name" \
     psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -7465,6 +7472,24 @@ SQL
     fi
     rm -f "$t502_again_log"
   fi
+  # «Список документов Чехии: остальное из путеводителя» (migration 503, 29.12.2026). Matched by name, not number. Right after it a
+  # second apply refuses (a503_already_applied). The migration checks its own result; equality with the catalog is checked
+  # at the end of the chain.
+  if [[ "$(basename "$migration")" == *_platform_czech_document_checklist_rest.sql ]]; then
+    t503_again_log="$(mktemp -t evo-t503-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t503_again_log" 2>&1; then
+      echo "migration 503 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a503_already_applied" "$t503_again_log"; then
+      echo "a second apply of migration 503 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t503_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t503_again_log"
+  fi
   # «Австрия и Германия в списке стран» (migration 452, 17.12.2026). Matched by name, not number. Right after it a second apply
   # refuses (a452_already_applied), then the suite, insisting on its marker: the DB list equals src/lib/study-countries.json,
   # the legacy site values drop Austria and Germany, free text knows both, the literals and the CHECK carry AT and DE.
@@ -8279,6 +8304,31 @@ SQL
     printf '%s\n' "$inbox_mine_filter_log"
     if ! grep -q 'A440_INBOX_MINE_FILTER_SUITE_PASSED' <<<"$inbox_mine_filter_log"; then
       echo "platform_inbox_mine_filter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # 508: «Мои» is the chats of the caller's leads, not the chat's intake owner. A second apply refuses (a508_already_applied),
+  # then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_inbox_mine_by_lead_owner.sql ]]; then
+    t508_again_log="$(mktemp -t evo-t508-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t508_again_log" 2>&1; then
+      echo "migration 508 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a508_already_applied" "$t508_again_log"; then
+      echo "a second apply of migration 508 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t508_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t508_again_log"
+    inbox_mine_by_lead_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_mine_by_lead_owner.sql </dev/null)"
+    printf '%s\n' "$inbox_mine_by_lead_log"
+    if ! grep -q 'A508_INBOX_MINE_BY_LEAD_SUITE_PASSED' <<<"$inbox_mine_by_lead_log"; then
+      echo "platform_inbox_mine_by_lead_owner.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi
@@ -9556,6 +9606,204 @@ SQL
     printf '%s\n' "$sales_payment_log"
     if ! grep -q 'SRPF_SUITE_PASSED' <<<"$sales_payment_log"; then
       echo "platform_sales_register_payment_fields.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # 504: the contract cost in «Деньги», the contract row that follows it and the removed remainder. A second apply is refused.
+  if [[ "$(basename "$migration")" == *_platform_case_cost_in_money.sql ]]; then
+    case_cost_again_log="$(mktemp -t evo-case-cost-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_cost_again_log" 2>&1; then
+      echo "the case cost in money migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a504_already_applied" "$case_cost_again_log"; then
+      echo "a second apply of the case cost in money migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_cost_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_cost_again_log"
+    case_cost_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_cost_in_money.sql </dev/null)"
+    printf '%s\n' "$case_cost_log"
+    if ! grep -q 'A504_CASE_COST_IN_MONEY_SUITE_PASSED' <<<"$case_cost_log"; then
+      echo "platform_case_cost_in_money.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # 505: «Удалить» every row of «Оплата» and «Вернуть». Matched by name. A second apply is refused, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_case_payment_restore.sql ]]; then
+    case_restore_again_log="$(mktemp -t evo-case-restore-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_restore_again_log" 2>&1; then
+      echo "the case payment restore migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a505_already_applied" "$case_restore_again_log"; then
+      echo "a second apply of the case payment restore migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_restore_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_restore_again_log"
+    case_restore_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_payment_restore.sql </dev/null)"
+    printf '%s\n' "$case_restore_log"
+    if ! grep -q 'A505_CASE_PAYMENT_RESTORE_SUITE_PASSED' <<<"$case_restore_log"; then
+      echo "platform_case_payment_restore.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # 506: quick replies are packages (name, text, files). A second apply refuses (quick_reply_packages_already_applied), then
+  # the suite: the personal version per package, remove and restore, limits, the send of an attachment and the link code.
+  if [[ "$(basename "$migration")" == *_platform_quick_reply_packages.sql ]]; then
+    quick_reply_packages_again_log="$(mktemp -t evo-quick-reply-packages-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$quick_reply_packages_again_log" 2>&1; then
+      echo "the quick reply packages migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "quick_reply_packages_already_applied" "$quick_reply_packages_again_log"; then
+      echo "a second apply of the quick reply packages migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$quick_reply_packages_again_log" >&2
+      exit 1
+    fi
+    rm -f "$quick_reply_packages_again_log"
+    quick_reply_packages_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_quick_reply_packages.sql </dev/null)"
+    printf '%s\n' "$quick_reply_packages_log"
+    if ! grep -q 'A506_QUICK_REPLY_PACKAGES_SUITE_PASSED' <<<"$quick_reply_packages_log"; then
+      echo "platform_quick_reply_packages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # The client of a call task without a lead. Matched by name. A second apply refuses, then the suite: names and phones
+  # appear for those who may read the client, and nobody else learns them.
+  if [[ "$(basename "$migration")" == *_platform_task_call_client.sql ]]; then
+    task_call_client_again_log="$(mktemp -t evo-task-call-client-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$task_call_client_again_log" 2>&1; then
+      echo "the task call client migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "task_call_client_already_applied" "$task_call_client_again_log"; then
+      echo "a second apply of the task call client migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$task_call_client_again_log" >&2
+      exit 1
+    fi
+    rm -f "$task_call_client_again_log"
+    task_call_client_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_task_call_client.sql </dev/null)"
+    printf '%s\n' "$task_call_client_log"
+    if ! grep -q 'TASK_CALL_CLIENT_SUITE_PASSED' <<<"$task_call_client_log"; then
+      echo "platform_task_call_client.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Фото лида на карточке воронки (migration 509, 29.12.2026). Matched by name, not number. Right after the migration: it
+  # applies once (a509_already_applied), then the suite, insisting on its marker: only photos of chats the member reads in
+  # full, only for the lead's own client, newest chat first, nothing for anyone without the right.
+  if [[ "$(basename "$migration")" == *_platform_lead_avatars.sql ]]; then
+    t509_again_log="$(mktemp -t evo-t509-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t509_again_log" 2>&1; then
+      echo "migration 509 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a509_already_applied" "$t509_again_log"; then
+      echo "a second apply of migration 509 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t509_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t509_again_log"
+    lead_avatars_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_avatars.sql </dev/null)"
+    printf '%s\n' "$lead_avatars_log"
+    if ! grep -q 'A509_LEAD_AVATARS_SUITE_PASSED' <<<"$lead_avatars_log"; then
+      echo "platform_lead_avatars.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # 510: the EVO rate for the payment block of a case. Matched by name. A second apply is refused, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_case_evo_rates.sql ]]; then
+    case_evo_rates_again_log="$(mktemp -t evo-case-evo-rates-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_evo_rates_again_log" 2>&1; then
+      echo "the case EVO rates migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a510_already_applied" "$case_evo_rates_again_log"; then
+      echo "a second apply of the case EVO rates migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_evo_rates_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_evo_rates_again_log"
+    case_evo_rates_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_evo_rates.sql </dev/null)"
+    printf '%s\n' "$case_evo_rates_log"
+    if ! grep -q 'A510_CASE_EVO_RATES_SUITE_PASSED' <<<"$case_evo_rates_log"; then
+      echo "platform_case_evo_rates.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Страна» при оформлении продажи — дело встаёт в воронку этой страны. Matched by name. A second apply is refused,
+  # then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_sale_destination_country.sql ]]; then
+    sale_country_again_log="$(mktemp -t evo-sale-country-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$sale_country_again_log" 2>&1; then
+      echo "the sale destination country migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "sale_country_already_applied" "$sale_country_again_log"; then
+      echo "a second apply of the sale destination country migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$sale_country_again_log" >&2
+      exit 1
+    fi
+    rm -f "$sale_country_again_log"
+    sale_country_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sale_destination_country.sql </dev/null)"
+    printf '%s\n' "$sale_country_log"
+    if ! grep -q 'SDC_SUITE_PASSED' <<<"$sale_country_log"; then
+      echo "platform_sale_destination_country.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # China has no «Новые»/«Подбор вузов» step: new China cases start at «Сбор документов», existing ones moved there. A second
+  # apply refuses (china_entry_stage_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_china_entry_stage.sql ]]; then
+    china_entry_stage_again_log="$(mktemp -t evo-china-entry-stage-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$china_entry_stage_again_log" 2>&1; then
+      echo "the China entry stage migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "china_entry_stage_already_applied" "$china_entry_stage_again_log"; then
+      echo "a second apply of the China entry stage migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$china_entry_stage_again_log" >&2
+      exit 1
+    fi
+    rm -f "$china_entry_stage_again_log"
+    china_entry_stage_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_china_entry_stage.sql </dev/null)"
+    printf '%s\n' "$china_entry_stage_log"
+    if ! grep -q 'CHINA_ENTRY_STAGE_SUITE_PASSED' <<<"$china_entry_stage_log"; then
+      echo "platform_china_entry_stage.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

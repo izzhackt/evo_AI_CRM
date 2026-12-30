@@ -1,26 +1,19 @@
 import "server-only";
 
 import type { ActivePlatformActor } from "@/lib/platform-auth";
+import { studentPortalOrigin } from "@/lib/server/student-registration-link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { parseQuickReplies, parseQuickReplyFiles, type QuickReply } from "./quick-replies.ts";
+import { parseQuickReplies, type QuickReply } from "./quick-replies.ts";
+import { chatQuickReplies } from "./quick-reply-chat.ts";
+import { readQuickReplyPackages } from "./quick-reply-packages-source.ts";
 
 /**
- * Короткие страницы папки «Базы знаний» с кодом `inbox.quick_replies` (миграция 433). Права проверяет база:
- * RPC отдаёт список только сотруднику с правом `communication.read.full` (capability `messaging.read` страницы `/inbox`) и только страницы этой папки; чтения «Базы знаний»
- * (`kb_query_v1`) остаются для администратора. Сбой — пустой список: поле ответа без «/» остаётся рабочим.
- * Следом идут PDF той же папки (миграция 462): их база отдаёт только тому, кто вправе отправлять (`communication.manual.send`).
+ * Пакеты «Быстрых ответов» для «/» в WhatsApp (миграция 506). Права проверяет база: чужих пакетов она не отдаёт, ссылку на
+ * большой файл — только тому, кто вправе отправлять. Сбой — пустой список: поле ответа без «/» остаётся рабочим.
  */
 export async function readInboxQuickReplies(actor: ActivePlatformActor): Promise<QuickReply[]> {
-  const platform = (await createSupabaseServerClient()).schema("platform");
-  const args = { p_organization_id: actor.organizationId };
-  const [texts, files] = await Promise.all([
-    platform.rpc("inbox_quick_replies_v1", args),
-    platform.rpc("quick_reply_files_v1", args),
-  ]);
-  return [
-    ...(texts.error ? [] : parseQuickReplies(texts.data)),
-    ...(files.error ? [] : parseQuickReplyFiles(files.data)),
-  ];
+  const data = await readQuickReplyPackages(actor);
+  return data ? chatQuickReplies(data.packages, studentPortalOrigin()) : [];
 }
 
 /**

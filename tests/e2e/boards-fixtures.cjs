@@ -200,7 +200,7 @@ globalThis.__boardsFixture = boardsFixture;
  * подтверждает ли подменённое серверное действие сохранение решения (только
  * в браузерной гидратации: там проверяется панель после обновления).
  */
-const state = { salesRows: SALES_ROWS, saveSucceeds: false, versions: new Map(), closed: new Map(), truncated: false, pagesRead: 0, unsorted: null };
+const state = { salesRows: SALES_ROWS, saveSucceeds: false, versions: new Map(), closed: new Map(), truncated: false, pagesRead: 0, unsorted: null, photos: false };
 // Чтения, которые настоящие источники просмотру роли не отдают: прочитай их страница — рендер сценария упадёт.
 function refusePreview(what) {
   if (currentActor === ACTORS.preview) throw new Error(`preview read: ${what}`);
@@ -252,6 +252,7 @@ function setSaveSucceeds(value) {
 }
 
 // --- подмена границ данных и прав --------------------------------------------
+const PHOTO_URL = "/api/v3/inbox/conversations/99999999-5555-4555-8555-000000000101/avatar?v=0123456789abcdef";
 const STUBS = {
   "@/lib/platform-guards": {
     requireV3PageActor: async () => currentActor,
@@ -290,6 +291,12 @@ const STUBS = {
   "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => { refusePreview("передачи"); return HANDED; } },
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
   "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
+  // Фото лидов и чатов «Неразобранного» (29.12.2026): по умолчанию `null`, как у смотрящего без переписки, чтобы прежние замеры
+  // доски не менялись; `setPhotos(true)` даёт фото лиду 1 и первому из спрошенных чатов.
+  "@/lib/v3/lead-photos-source": { readFunnelPhotos: async (_actor, leadIds, conversationIds) => (state.photos ? {
+    byLead: new Map(leadIds.includes(leadId(1)) ? [[leadId(1), PHOTO_URL]] : []),
+    byConversation: new Map(conversationIds.slice(0, 1).map((conversation) => [conversation, PHOTO_URL])),
+  } : null) },
   "@/lib/sales-unsorted-actions": {
     takeUnsortedLeadAction: async (previous) => previous, takeUnsortedLeadToStageAction: async () => ({ status: "unavailable" }),
   },
@@ -389,6 +396,7 @@ const UNSORTED = {
 // «beyond»: непоказанного чата среди лидов нет (сотруднику он не виден).
 const UNSORTED_CAPPED = { total: 2, rows: [UNSORTED.rows[1]] };
 const UNSORTED_BEYOND = { total: 3, rows: UNSORTED.rows };
+const setPhotos = (on) => { state.photos = on; };
 const setUnsorted = (on) => { state.unsorted = on === "capped" ? UNSORTED_CAPPED : on === "beyond" ? UNSORTED_BEYOND : on ? UNSORTED : null; };
 
-module.exports = { ACTOR, ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, setUnsorted, syntheticUuids };
+module.exports = { ACTOR, ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setPhotos, setSaveSucceeds, setUnsorted, syntheticUuids };

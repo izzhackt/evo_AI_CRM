@@ -10012,6 +10012,32 @@ SQL
       exit 1
     fi
   fi
+  # «Финансовый отчёт»: one sale — one case (debts and the month's money), totals by country and the payment schedule
+  # (31.12.2026). Matched by name, not number. A second apply refuses (finance_dashboard_already_applied), then the suite,
+  # insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_finance_dashboard.sql ]]; then
+    finance_dashboard_again_log="$(mktemp -t evo-finance-dashboard-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$finance_dashboard_again_log" 2>&1; then
+      echo "the finance dashboard migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "finance_dashboard_already_applied" "$finance_dashboard_again_log"; then
+      echo "a second apply of the finance dashboard migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$finance_dashboard_again_log" >&2
+      exit 1
+    fi
+    rm -f "$finance_dashboard_again_log"
+    finance_dashboard_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_finance_dashboard.sql </dev/null)"
+    printf '%s\n' "$finance_dashboard_log"
+    if ! grep -q 'FINANCE_DASHBOARD_SUITE_PASSED' <<<"$finance_dashboard_log"; then
+      echo "platform_finance_dashboard.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

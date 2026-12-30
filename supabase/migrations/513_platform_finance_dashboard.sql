@@ -64,7 +64,8 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
       CROSS JOIN LATERAL (
         SELECT sum(o.amount_minor) AS amount_minor FROM platform.payment_obligations o
         WHERE o.organization_id = c.organization_id AND o.student_case_id = c.id AND o.category = 'evo_service_fee'
-          AND o.archived_at IS NULL AND o.currency = s.fields->>'service_cost_currency') f
+          AND o.archived_at IS NULL
+          AND platform_private.kgs_code(o.currency) = platform_private.kgs_code(s.fields->>'service_cost_currency')) f
       WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = s.lead_id
       ORDER BY coalesce(to_char(c.closed_at AT TIME ZONE 'Asia/Bishkek', 'YYYY-MM-DD') < s.signed_on, FALSE),
         (f.amount_minor = s.cost_minor) IS TRUE DESC, c.state IN ('pending', 'active') DESC,

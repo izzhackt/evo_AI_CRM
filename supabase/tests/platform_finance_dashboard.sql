@@ -356,6 +356,11 @@ SELECT pg_temp.fd_sale(8, 15, '{"applicant_name":"FD Soms","signing_date":"2026-
 SELECT pg_temp.fd_case(16, 'FD Som Debtor', 'CN', 'active', 16);
 SELECT pg_temp.fd_obligation(15, 16, 100000, 'SOM', 0, DATE '2026-12-01');
 SELECT pg_temp.fd_sale(9, 16, '{"applicant_name":"FD Som Debtor","signing_date":"2026-11-10","service_cost_minor":100000,"service_cost_currency":"KGS","paid_minor":40000,"paid_currency":"KGS"}');
+-- One lead, the SOM fee on the case closed after the contract was signed: the report row stays with that case.
+SELECT pg_temp.fd_case(17, 'FD Som Closed', 'CN', 'closed', 17);
+SELECT pg_temp.fd_case(18, 'FD Som Closed', 'CN', 'active', 17);
+SELECT pg_temp.fd_obligation(16, 17, 100000, 'SOM', 0, NULL);
+SELECT pg_temp.fd_sale(10, 17, '{"applicant_name":"FD Som Closed","signing_date":"2026-11-10","service_cost_minor":100000,"service_cost_currency":"KGS","paid_minor":0,"paid_currency":"KGS"}');
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(t ORDER BY t ->> 'currency') FROM jsonb_array_elements(pg_temp.fd_received(1) -> 'totals') t)
   = '[{"currency":"KGS","received_minor":"2000000","student_count":1},{"currency":"USD","received_minor":"70000","student_count":4}]'::JSONB,
@@ -366,6 +371,9 @@ SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'currency', (
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(t ->> 'currency', (t ->> 'overdue_minor')::BIGINT))
     FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'totals') t WHERE t ->> 'currency' IN ('KGS', 'SOM'))
   = '[["KGS",100000]]'::JSONB, 'the schedule names the soms KGS');
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', r ->> 'currency', (r ->> 'debt_minor')::BIGINT))
+    FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r WHERE r ->> 'case_id' IN (pg_temp.fd_id(17)::TEXT, pg_temp.fd_id(18)::TEXT))
+  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(17), 'KGS', 100000)), 'a SOM fee keeps the report row of its lead: one debt');
 
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

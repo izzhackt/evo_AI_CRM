@@ -52,13 +52,6 @@ function measure() {
       const box = element.getBoundingClientRect();
       return { width: Math.round(box.width), lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)) };
     })(),
-    exportTitle: (() => {
-      const own = main.querySelector('[aria-label="Файлы анкеты"] > h3');
-      const other = main.querySelector("[data-testid=v3-anketa-answers] [data-slot=card-title]");
-      if (!own || !other) return null;
-      const size = (element) => { const style = getComputedStyle(element); return style.fontSize + "/" + style.fontWeight + "/" + style.lineHeight; };
-      return { own: size(own), other: size(other) };
-    })(),
     facts: [...main.querySelectorAll("[data-slot=key-facts]")].map((block) => block.querySelectorAll("dt").length),
     text,
     docs: { checklist: count("[data-testid=v3-documents-checklist]"), groups: count("[data-testid=v3-documents-group]"), progress: count("[data-testid=v3-documents-checklist] .v3-progress"), filter: count('nav[aria-label="Документы по состоянию"]'), history: count("[data-testid=v3-removed-document-history]") },
@@ -68,7 +61,7 @@ function measure() {
       stop: count("[data-testid=v3-case-money-stop]"), panels: count("[data-money-panel]"), legacyHeader: count("[data-case-money] > header") },
     route: { rows: count("[data-testid=v3-profile-application]"), card: count("[data-testid=v3-profile-admissions-workspace][data-slot=card]"), packets: count("details#partner-packets") },
     history: { events: count("[data-testid=v3-history-list] > li"), overflow: count("[data-testid=v3-history-overflow]"), forbidden: count("[data-testid=v3-history-forbidden]") },
-    anketa: { answers: count("[data-testid=v3-anketa-answers]"), fields: count("#student-profile-fields-title"), other: count("[data-testid=v3-anketa-other-open], [data-testid=v3-anketa-other-card]") },
+    anketa: { card: count("[data-testid=v3-case-anketa-section]"), answers: count("[data-testid=v3-anketa-answers]"), sections: count("[data-testid^=anketa-]"), other: count("[data-testid=v3-anketa-other-card]") },
   };
 }
 
@@ -97,8 +90,8 @@ function expectations(name, m, key) {
     if (name === "route-four") add("partner packets disclosure is a card", m.route.packets === 1, m.route);
   }
   if (name.startsWith("anketa-")) {
-    if (name === "anketa-full") add("student answers as facts, field review card, other facts behind a button", m.anketa.answers === 1 && m.anketa.fields === 1 && m.anketa.other === 1 && /Отправлено/u.test(m.text), m.anketa);
-    if (name === "anketa-simple") add("no profile fields: other facts as a card", m.anketa.fields === 0 && m.anketa.other === 1, m.anketa);
+    if (name === "anketa-full") add("one card with every section and the portal answers, review behind a button", m.anketa.card === 1 && m.anketa.sections === 6 && m.anketa.answers === 1, m.anketa);
+    if (name === "anketa-simple") add("no profile fields: the card shows the case facts only", m.anketa.card === 1 && m.anketa.sections === 0, m.anketa);
   }
   // «История» дела: одна хронология (заметки, журнал, переписка) без «Ещё N»; «История» лида-студента — прежняя `HistoryNext`.
   if (name.startsWith("history-")) {
@@ -115,7 +108,6 @@ function expectations(name, m, key) {
     add("heading levels never jump (panels are sibling cards)", jumps.length === 0, m.headings);
   }
   if (name === "money-cross") add("stop reason is not squeezed (at most three lines)", m.stopReason !== null && m.stopReason.lines <= 3, m.stopReason);
-  if (name === "anketa-full") add("export card title has the card-title size of its neighbours", m.exportTitle !== null && m.exportTitle.own === m.exportTitle.other, m.exportTitle);
   if (name === "lead-money-gate") add("a lead without a case has no money tab: the payment button is on the card", /Подтвердить договор и оплату/u.test(m.text), null);
   if (name === "lead-closed") add("closed lead: one card with the state, the reason and the reopen command", /Лид закрыт/u.test(m.text) && /Вернуть в работу/u.test(m.text), null);
   void wide;

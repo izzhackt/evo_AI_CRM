@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { saveStudentInfoAction } from "@/lib/platform-student-info-actions";
 import { STUDENT_INFO_REFUSALS, studentInfoChanges, type StudentInfoField, type StudentInfoResult } from "@/lib/student-info-contract";
 
-type Props = Readonly<{ caseId: string; revision: number; title: string; fields: readonly StudentInfoField[] }>;
+type Props = Readonly<{ caseId: string; revision: number; title: string; fields: readonly StudentInfoField[]; /** Подпись кнопки, когда рядом две. */ text?: string }>;
 type Refusal = Readonly<{ text: string; field: string | null }>;
 
 function Control({ field, id, invalid }: Readonly<{ field: StudentInfoField; id: string; invalid: boolean }>) {
@@ -36,7 +36,7 @@ function Control({ field, id, invalid }: Readonly<{ field: StudentInfoField; id:
  * «Изменить» у раздела сведений студента (просьба 23.12.2026): все поля раздела в одной панели и одно «Сохранить».
  * Уходит только изменённое. Поля и версия берутся при открытии: обновление страницы под панелью не подменит набранное.
  */
-export function StudentInfoEdit({ caseId, revision, title, fields }: Props) {
+export function StudentInfoEdit({ caseId, revision, title, fields, text }: Props) {
   const router = useRouter();
   const prefix = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -86,7 +86,7 @@ export function StudentInfoEdit({ caseId, revision, title, fields }: Props) {
       <SheetTrigger asChild>
         <Button type="button" variant="ghost" className="px-3" aria-label={`Изменить: ${title}`} data-testid="v3-student-info-edit">
           <PencilIcon aria-hidden="true" />
-          <span className="hidden sm:inline">Изменить</span>
+          <span className="hidden sm:inline">{text ?? "Изменить"}</span>
         </Button>
       </SheetTrigger>
       <SheetContent data-testid="v3-student-info-sheet" onInteractOutside={(event) => { if (Object.keys(changes()).length > 0) event.preventDefault(); }}>

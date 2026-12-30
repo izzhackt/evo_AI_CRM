@@ -36,6 +36,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "calendar-source.ts",
     "case-access-contract.ts",
     "case-agreement-source.ts",
+    "case-anketa-save.ts", // «Анкета» в «Обзоре» (30.12.2026): порядок сохранения полей, чистый модуль без Supabase
+    "case-anketa-view.ts", // «Анкета» в «Обзоре» (30.12.2026): что показать из полей анкеты и ответов портала, без Supabase
     "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): RPC сотрудника от его имени
     "case-chat-search.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): чистая модель без Supabase
     "case-chat-source.ts",

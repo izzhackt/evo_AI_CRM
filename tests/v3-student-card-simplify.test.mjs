@@ -139,9 +139,9 @@ test("#9: вкладки — «Обзор», «Документы», «Вузы�
   const profile = read("src/components/staff/profile/Profile.tsx");
   assert.match(profile, /const anketaInOverview = nextUi && profile\.student && caseOverview !== undefined && allTabs\.some\(\(entry\) => entry\.key === "anketa"\);/u,
     "раздел виден тому же, кому была вкладка");
-  assert.match(profile, /<details id="case-anketa" open=\{anketaOpen\}/u);
+  assert.match(profile, /<CaseAnketa profile=\{profile\} draft=\{draft\}/u);
   assert.match(profile, /fieldsReadOnly=\{isStaffPreview\(actor\) \|\| !staffHasPermission\(actor, "profile\.manage"\)\}/u, "право правки анкеты то же");
-  // Старый адрес `?tab=anketa` открывает «Обзор» с раскрытой «Анкетой»; страница передаёт сырой адрес вкладки в `Profile`.
+  // Старый адрес `?tab=anketa` открывает «Обзор» у «Анкеты»; страница передаёт сырой адрес вкладки в `Profile`.
   const page = read("src/app/(staff)/profile/page.tsx");
   assert.match(page, /requestedTab === "anketa" && Boolean\(view\?\.details\.routeTarget\.studentCaseId && view\.details\.admissions\)\s*\? "overview" : requestedTab/u);
   assert.match(page, /tab=\{requestedTab\}/u);

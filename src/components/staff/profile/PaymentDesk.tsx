@@ -12,10 +12,13 @@ import {
   type CaseAgreementState,
   type CaseAgreementTranche,
 } from "@/lib/platform-case-agreement-contract";
+import { amountInputMinor } from "@/lib/money-kgs";
+import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import { moneyAmount } from "./case-money-view";
+import { KgsHint } from "./KgsHint";
 
 const words = caseMoneyWords.pay;
 const UPLOAD_TYPES = new Set<string>(UPLOAD_DOCUMENT_MIME_TYPES);
@@ -51,6 +54,8 @@ type DeskApi = Readonly<{
   agreement: CaseAgreement;
   canWrite: boolean;
   today: string;
+  /** Курс EVO для подписи в сомах; null — курса нет, подписи нет. */
+  rates: SalesEvoRates | null;
   form: PaymentFormRequest | null;
   editingId: string | null;
   removingId: string | null;
@@ -74,10 +79,11 @@ export function usePaymentDesk(): DeskApi {
 }
 
 /** Состояние «+ Платёж», правки строки и удаления. Серверные команды — прежние. */
-export function PaymentDesk({ agreement, canWrite, today, children }: Readonly<{
+export function PaymentDesk({ agreement, canWrite, today, rates = null, children }: Readonly<{
   agreement: CaseAgreement;
   canWrite: boolean;
   today: string;
+  rates?: SalesEvoRates | null;
   children: ReactNode;
 }>) {
   const [form, setForm] = useState<PaymentFormRequest | null>(null);
@@ -86,7 +92,7 @@ export function PaymentDesk({ agreement, canWrite, today, children }: Readonly<{
   const [notice, setNotice] = useState<PaymentNotice | null>(null);
   const close = () => { setForm(null); setEditingId(null); setRemovingId(null); };
   const api: DeskApi = {
-    agreement, canWrite, today, form, editingId, removingId, close,
+    agreement, canWrite, today, rates, form, editingId, removingId, close,
     openForm: (next) => { setEditingId(null); setRemovingId(null); setNotice(null); setForm(next); },
     edit: (id) => { setForm(null); setRemovingId(null); setNotice(null); setEditingId(id); },
     remove: (id) => { setForm(null); setEditingId(null); if (id !== null) setNotice(null); setRemovingId(id); },
@@ -184,6 +190,12 @@ function useAgreementAction(run: (previous: CaseAgreementState, form: FormData) 
   }, { status: "idle", requestId, resourceId: null } as CaseAgreementState);
 }
 
+/** Под полем суммы: сколько это в сомах, пока сотрудник печатает. */
+function AmountKgs({ amount, currency, rates }: Readonly<{ amount: string; currency: string; rates: SalesEvoRates | null }>) {
+  const minor = amountInputMinor(amount);
+  return minor ? <KgsHint sums={[{ currency, minor }]} rates={rates} /> : null;
+}
+
 function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }: Readonly<{
   agreement: CaseAgreement;
   locked: CaseAgreementTranche | null;
@@ -194,6 +206,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
   onClose: () => void;
 }>) {
   const router = useRouter();
+  const { rates } = usePaymentDesk();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [now] = useState(nowBishkekLocalInput);
   const [obligationId, setObligationId] = useState(locked?.id ?? agreement.tranches.find((item) => item.outstandingMinor !== "0")?.id ?? agreement.tranches[0]?.id ?? "");
@@ -263,7 +276,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
             </select>
           </label>
         )}
-        {obligation ? <p className="t-body-compact text-fg-2">{words.left}: {moneyAmount(obligation.outstandingMinor, obligation.currency)}</p> : null}
+        {obligation ? <p className="t-body-compact text-fg-2">{words.left}: {moneyAmount(obligation.outstandingMinor, obligation.currency)} <KgsHint sums={[{ currency: obligation.currency, minor: obligation.outstandingMinor }]} rates={rates} /></p> : null}
         <div className="grid gap-3 @2xl:grid-cols-[9.5rem_9.5rem_minmax(0,1fr)]">
           <label className="block">
             <span className={fieldLabelCls}>{words.date}</span>
@@ -272,6 +285,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}{obligation ? ` (${obligation.currency})` : ""}</span>
             <input name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
+            <AmountKgs amount={amount} currency={obligation?.currency ?? ""} rates={rates} />
           </label>
           <div>
             <span className={fieldLabelCls}>{words.receipt}</span>
@@ -304,6 +318,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
   setAmount: (value: string) => void;
   onClose: () => void;
 }>) {
+  const { rates } = usePaymentDesk();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [currency, setCurrency] = useState(agreement.costCurrency ?? agreement.tranches[0]?.currency ?? "");
   const [label, setLabel] = useState("");
@@ -324,6 +339,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}</span>
             <input name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
+            <AmountKgs amount={amount} currency={currency} rates={rates} />
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.currency}</span>

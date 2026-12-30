@@ -6,11 +6,13 @@ import { Icon } from "@/components/icons";
 import { StatusBadge } from "@/components/kit/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { MoneySum } from "@/lib/money-kgs";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { CaseAgreementTrancheEditor } from "./CaseAgreementForms";
 import { CasePaymentReceiptUpload } from "./CasePaymentReceiptUpload";
 import { CASE_MONEY_ROW_ACTION, casePaymentLines, caseRowRemoval, moneyAmount, moneyDay, type CaseMoneyLine, type CaseMoneyPlanLine } from "./case-money-view";
+import { KgsHint } from "./KgsHint";
 import { usePaymentDesk } from "./PaymentDesk";
 import { RemovalConfirm } from "./PaymentRemoval";
 
@@ -27,7 +29,7 @@ export function PaymentTable() {
     <div data-testid="v3-case-agreement-tranches">
       <PaymentNoticeLine />
       <p className="sr-only">{words.columns.date}, {words.columns.amount}, {words.columns.status}, {words.columns.receipt}</p>
-      <div className="hidden grid-cols-[4.5rem_minmax(0,11rem)_8.5rem_minmax(0,1fr)_2.75rem] gap-3 pb-1 t-caption text-fg-3 @3xl:grid" aria-hidden="true">
+      <div className="hidden grid-cols-[4.5rem_minmax(0,14rem)_8.5rem_minmax(0,1fr)_2.75rem] gap-3 pb-1 t-caption text-fg-3 @3xl:grid" aria-hidden="true">
         <span>{words.columns.date}</span>
         <span>{words.columns.amount}</span>
         <span>{words.columns.status}</span>
@@ -72,6 +74,13 @@ function closeRemoval(remove: (id: string | null) => void, id: string) {
 }
 const menuId = (id: string) => `case-payment-row-${id}`;
 
+/** Сумма строки числом, как в `amountLabel`: возврат — с минусом, открытый платёж — его остаток. */
+function lineSum(line: CaseMoneyLine): MoneySum {
+  if (line.kind === "payment") return { currency: line.payment.currency, minor: `${line.status === "refund" ? "-" : ""}${line.payment.amountMinor}` };
+  const { outstandingMinor, amountMinor, currency } = line.tranche;
+  return { currency, minor: BigInt(outstandingMinor) > BigInt(0) ? outstandingMinor : amountMinor };
+}
+
 function PaymentRow({ line, several }: Readonly<{ line: CaseMoneyLine; several: boolean }>) {
   const desk = usePaymentDesk();
   const removal = desk.canWrite ? caseRowRemoval(line) : null;
@@ -83,13 +92,14 @@ function PaymentRow({ line, several }: Readonly<{ line: CaseMoneyLine; several: 
     : (line.status === "refund" ? words.rowRefund : words.rowPayment)(line.tranche.label, amount, line.date ? moneyDay(line.date, desk.today) : "");
   return (
     <li className="border-t border-border py-2 first:border-t-0">
-      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.75rem] items-start gap-x-3 gap-y-1 @3xl:grid-cols-[4.5rem_minmax(0,11rem)_8.5rem_minmax(0,1fr)_2.75rem] @3xl:items-center">
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.75rem] items-start gap-x-3 gap-y-1 @3xl:grid-cols-[4.5rem_minmax(0,14rem)_8.5rem_minmax(0,1fr)_2.75rem] @3xl:items-center">
         <time dateTime={line.date ?? undefined} className="pt-0.5 font-mono t-meta tabular-nums text-fg @3xl:pt-0">
           {line.date ? moneyDay(line.date, desk.today) : "—"}
         </time>
         <div className="min-w-0">
-          <p className="t-body-compact font-semibold tabular-nums text-fg">
+          <p className="flex flex-wrap items-baseline gap-x-2 t-body-compact font-semibold tabular-nums text-fg">
             {amount}
+            <KgsHint sums={[lineSum(line)]} rates={desk.rates} />
           </p>
           {line.kind === "payment" && line.who ? <p className="t-meta text-fg-3">{line.who}</p> : null}
           {line.kind === "plan" || (line.kind === "payment" && several) ? (

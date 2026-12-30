@@ -58,6 +58,7 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     WHERE s.organization_id = p_organization_id AND s.id = p_case_id AND s.admissions_direction = p_direction)
 $$;
 
+-- Карточка клиента открывается, если у него есть дело этого направления; что в ней видно, решают проверки ниже.
 CREATE FUNCTION platform_private.ai_agent_client_visible(p_organization_id UUID, p_direction TEXT, p_client_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT p_direction IS NULL OR EXISTS (SELECT 1 FROM platform.student_cases s
@@ -66,22 +67,44 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         WHERE l.organization_id = p_organization_id AND l.client_id = p_client_id)))
 $$;
 
-CREATE FUNCTION platform_private.ai_agent_lead_visible(p_organization_id UUID, p_direction TEXT, p_lead_id UUID)
+-- Все дела клиента этого направления: только тогда ничьё (лид и чат без своего дела) можно считать его. У клиента с двумя
+-- направлениями такой лид или чат неоднозначен и закрыт обоим кураторам.
+CREATE FUNCTION platform_private.ai_agent_client_only(p_organization_id UUID, p_direction TEXT, p_client_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT p_direction IS NULL OR EXISTS (SELECT 1 FROM platform.student_cases s
-    LEFT JOIN platform.leads l ON l.organization_id = s.organization_id AND l.id = p_lead_id
-    WHERE s.organization_id = p_organization_id AND s.admissions_direction = p_direction
-      AND (s.canonical_lead_id = p_lead_id OR s.canonical_client_id = l.client_id))
+  SELECT p_direction IS NULL OR COALESCE(bool_or(s.admissions_direction = p_direction)
+    AND NOT COALESCE(bool_or(s.admissions_direction <> p_direction), FALSE), FALSE)
+  FROM platform.student_cases s
+  WHERE s.organization_id = p_organization_id AND (s.canonical_client_id = p_client_id OR s.canonical_lead_id IN (
+    SELECT l.id FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.client_id = p_client_id))
 $$;
 
--- Чат с привязанным делом виден только по этому делу; чат без дела — по клиенту или лиду.
+-- Лид виден по своим делам (канонический лид или передача в приёмную), без своих дел — по правилу клиента выше.
+CREATE FUNCTION platform_private.ai_agent_lead_visible(p_organization_id UUID, p_direction TEXT, p_lead_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH own AS MATERIALIZED (
+    SELECT s.admissions_direction AS direction FROM platform.student_cases s
+    WHERE p_direction IS NOT NULL AND s.organization_id = p_organization_id AND (s.canonical_lead_id = p_lead_id
+      OR s.id IN (SELECT h.student_case_id FROM platform.sales_admissions_handoffs h WHERE h.organization_id = p_organization_id
+        AND h.lead_id = p_lead_id AND h.handoff_state = 'completed'))
+  )
+  SELECT CASE
+    WHEN p_direction IS NULL THEN TRUE
+    WHEN EXISTS (SELECT 1 FROM own) THEN EXISTS (SELECT 1 FROM own WHERE direction = p_direction)
+      AND NOT EXISTS (SELECT 1 FROM own WHERE direction <> p_direction)
+    ELSE COALESCE((SELECT platform_private.ai_agent_client_only(p_organization_id, p_direction, l.client_id)
+      FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.id = p_lead_id), FALSE)
+  END
+$$;
+
+-- Чат с делом виден по делу; без дела, но с лидом — по лиду; только с клиентом — если все дела клиента этого направления.
 CREATE FUNCTION platform_private.ai_agent_conversation_visible(p_organization_id UUID, p_direction TEXT, p_conversation_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT p_direction IS NULL OR EXISTS (SELECT 1 FROM platform.communication_conversations cv
-    JOIN platform.student_cases s ON s.organization_id = cv.organization_id AND s.admissions_direction = p_direction
-      AND (s.id = cv.student_case_id OR (cv.student_case_id IS NULL
-        AND (s.canonical_client_id = cv.canonical_client_id OR s.canonical_lead_id = cv.canonical_lead_id)))
-    WHERE cv.organization_id = p_organization_id AND cv.id = p_conversation_id)
+    WHERE cv.organization_id = p_organization_id AND cv.id = p_conversation_id AND CASE
+      WHEN cv.student_case_id IS NOT NULL THEN platform_private.ai_agent_case_visible(p_organization_id, p_direction, cv.student_case_id)
+      WHEN cv.canonical_lead_id IS NOT NULL THEN platform_private.ai_agent_lead_visible(p_organization_id, p_direction, cv.canonical_lead_id)
+      ELSE platform_private.ai_agent_client_only(p_organization_id, p_direction, cv.canonical_client_id)
+    END)
 $$;
 
 -- TRUE — хотя бы один переданный идентификатор указывает на чужое направление. Несуществующее отклонит сам инструмент.
@@ -151,6 +174,43 @@ SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,js
   $o$WHERE x.organization_id = p_organization_id AND x.lifecycle_state <> 'merged'$o$,
   $n$WHERE x.organization_id = p_organization_id AND x.lifecycle_state <> 'merged'
       AND platform_private.ai_agent_client_visible(p_organization_id, a.direction, x.id)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
+  $o$AND x.client_id = c.id ORDER BY$o$,
+  $n$AND x.client_id = c.id AND platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.id) ORDER BY$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
+  $o$AND x.canonical_client_id = c.id ORDER BY$o$,
+  $n$AND x.canonical_client_id = c.id AND (a.direction IS NULL OR x.admissions_direction = a.direction) ORDER BY$n$, 1);
+-- Карточка клиента и лида: внутри только дела, лиды, чаты и заметки своего направления.
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+  $o$AND x.client_id = v_c.id$o$,
+  $n$AND x.client_id = v_c.id AND platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.id)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+  $o$ORDER BY x.created_at DESC LIMIT 20) s)$o$,
+  $n$AND (a.direction IS NULL OR x.admissions_direction = a.direction)
+        ORDER BY x.created_at DESC LIMIT 20) s)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+  $o$WHERE cv.organization_id = p_organization_id AND cv.canonical_client_id = v_c.id$o$,
+  $n$WHERE cv.organization_id = p_organization_id AND cv.canonical_client_id = v_c.id
+          AND platform_private.ai_agent_conversation_visible(p_organization_id, a.direction, cv.id)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+  $o$ORDER BY x.created_at DESC LIMIT 10) n)$o$,
+  $n$AND (a.direction IS NULL OR CASE WHEN x.student_case_id IS NOT NULL
+          THEN platform_private.ai_agent_case_visible(p_organization_id, a.direction, x.student_case_id)
+          ELSE platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.lead_id) END)
+        ORDER BY x.created_at DESC LIMIT 10) n)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_lead_v1(uuid,text,jsonb)',
+  $o$AND cv.canonical_lead_id = l.id), '[]'::JSONB)$o$,
+  $n$AND cv.canonical_lead_id = l.id
+        AND platform_private.ai_agent_conversation_visible(p_organization_id, a.direction, cv.id)), '[]'::JSONB)$n$, 1);
+SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_lead_dossier_v1(uuid,text,jsonb)',
+  $o$  RETURN v_out;$o$,
+  $n$  -- Досье берёт самый свежий чат лида: чат с делом другого направления куратору не отдаётся.
+  IF a.direction IS NOT NULL AND v_out #>> '{conversation,conversation_id}' IS NOT NULL
+    AND NOT platform_private.ai_agent_conversation_visible(p_organization_id, a.direction,
+      (v_out #>> '{conversation,conversation_id}')::UUID) THEN
+    v_out := jsonb_set(v_out, '{conversation}', jsonb_build_object('available', FALSE, 'reason', 'other_direction'));
+  END IF;
+  RETURN v_out;$n$, 1);
 
 -- ---------------------------------------------------------------------------
 -- 2. Предложения агента: новые виды.
@@ -208,6 +268,32 @@ BEGIN
 END
 $$;
 
+-- Повтор того же вызова отдаёт прежний ответ с настоящим состоянием предложения. NULL — прежнего нет или его заменили
+-- (expired либо часть пунктов забрало новое предложение): тогда предложение создаётся заново.
+CREATE FUNCTION platform_private.agent_proposal_replay(p_organization_id UUID, p_prior JSONB, p_payload JSONB)
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT p_prior || jsonb_build_object('status', x.status) FROM platform_private.agent_suggestions x
+  WHERE x.organization_id = p_organization_id AND x.id = (p_prior ->> 'suggestion_id')::UUID AND x.status <> 'expired'
+    AND x.payload @> p_payload
+$$;
+
+-- Шаги доски страны дела: то же, что src/content/pipelines/admissions/*.json (тест расхождения сверяет).
+CREATE FUNCTION platform_private.admissions_board_stages(p_country TEXT)
+RETURNS TEXT[] LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT CASE platform_private.study_country_from_text(p_country)
+    WHEN 'CN' THEN ARRAY['documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    WHEN 'MY' THEN ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    WHEN 'AE' THEN ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    WHEN 'TR' THEN ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    WHEN 'IT' THEN ARRAY['documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'scholarship', 'ddv', 'visa', 'predeparture']
+    WHEN 'CZ' THEN ARRAY['ready_to_submit', 'confirmed', 'visa', 'insurance', 'predeparture']
+    WHEN 'PL' THEN ARRAY['ready_to_submit', 'confirmed', 'visa', 'insurance', 'predeparture']
+    WHEN 'AT' THEN ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    WHEN 'DE' THEN ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'visa', 'predeparture', 'arrived']
+    ELSE ARRAY['new', 'shortlist', 'documents', 'ready_to_submit', 'awaiting_decision', 'confirmed', 'scholarship', 'ddv', 'visa', 'insurance', 'predeparture', 'arrived']
+  END
+$$;
+
 -- Одна строка без переводов строки и без обещаний; суммы денег не запрещены (замечание о выписке их называет).
 CREATE FUNCTION platform_private.agent_proposal_line(p_text TEXT)
 RETURNS TEXT LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
@@ -263,7 +349,8 @@ BEGIN
   END IF;
   v_key := platform_private.ai_agent_auto_key('propose_document_review',
     jsonb_build_array(d.id, d.current_version_id, v_decision, v_remark));
-  v_prior := platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key);
+  v_prior := platform_private.agent_proposal_replay(p_organization_id,
+    platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key), '{}'::JSONB);
   IF v_prior IS NOT NULL THEN
     RETURN v_prior;
   END IF;
@@ -277,7 +364,7 @@ CREATE FUNCTION platform.ai_agent_tool_propose_document_deadlines_v1(p_organizat
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   a platform_private.ai_agents; c platform.student_cases; v_ids UUID[]; v_due DATE; v_reason TEXT; v_key TEXT; v_prior JSONB;
-  v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
+  v_before JSONB; v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
 BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'propose_document_deadlines', p_args);
   v_reason := platform_private.agent_proposal_line(p_args ->> 'reason');
@@ -293,13 +380,27 @@ BEGIN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
   v_key := platform_private.ai_agent_auto_key('propose_document_deadlines', jsonb_build_array(c.id, to_jsonb(v_ids), v_due));
-  v_prior := platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key);
+  v_prior := platform_private.agent_proposal_replay(p_organization_id,
+    platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key), jsonb_build_object('slot_ids', to_jsonb(v_ids)));
   IF v_prior IS NOT NULL THEN
     RETURN v_prior;
   END IF;
+  -- Новое предложение забирает свои пункты у прежних: у пункта не бывает двух предложенных сроков.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'agent_suggestion:' || p_organization_id::TEXT || ':' || c.id::TEXT || ':document_deadline', 0));
+  UPDATE platform_private.agent_suggestions x SET payload = jsonb_set(x.payload, '{slot_ids}', t.rest),
+    status = CASE WHEN t.rest = '[]'::JSONB THEN 'expired' ELSE x.status END
+  FROM (SELECT y.id, COALESCE(jsonb_agg(e.value ORDER BY e.value) FILTER (WHERE NOT e.value::UUID = ANY (v_ids)), '[]'::JSONB) AS rest
+    FROM platform_private.agent_suggestions y CROSS JOIN LATERAL jsonb_array_elements_text(y.payload -> 'slot_ids') e
+    WHERE y.organization_id = p_organization_id AND y.case_id = c.id AND y.kind = 'document_deadline' AND y.status = 'pending'
+    GROUP BY y.id HAVING bool_or(e.value::UUID = ANY (v_ids))) t
+  WHERE x.id = t.id;
+  -- Прежние сроки пунктов: если их с тех пор поменяли, предложение уже не принять.
+  SELECT jsonb_object_agg(x.id, x.deadline) INTO v_before FROM platform.document_slots x
+  WHERE x.organization_id = p_organization_id AND x.id = ANY (v_ids);
   RETURN platform_private.agent_proposal_save(p_organization_id, p_agent_key, 'propose_document_deadlines', v_key,
-    'document_deadline', c.id, v_due::TEXT, 'Срок документов: ' || to_char(v_due, 'DD.MM.YYYY'), v_reason, v_due,
-    jsonb_build_object('slot_ids', to_jsonb(v_ids), 'due_on', v_due));
+    'document_deadline', c.id, md5(array_to_string(v_ids, ',')), 'Срок документов: ' || to_char(v_due, 'DD.MM.YYYY'), v_reason,
+    v_due, jsonb_build_object('slot_ids', to_jsonb(v_ids), 'due_on', v_due, 'before', v_before));
 END
 $$;
 
@@ -335,7 +436,8 @@ BEGIN
   v_degree := CASE WHEN v_program ->> 'level' IN ('foundation', 'language', 'diploma', 'bachelor', 'master', 'phd')
     THEN v_program ->> 'level' END;
   v_key := platform_private.ai_agent_auto_key('propose_university', jsonb_build_array(c.id, ci.id, p_args ->> 'program_id'));
-  v_prior := platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key);
+  v_prior := platform_private.agent_proposal_replay(p_organization_id,
+    platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key), '{}'::JSONB);
   IF v_prior IS NOT NULL THEN
     RETURN v_prior;
   END IF;
@@ -354,11 +456,15 @@ BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'propose_stage', p_args);
   v_reason := platform_private.agent_proposal_line(p_args ->> 'reason');
   c := platform_private.agent_proposal_case(p_organization_id, (p_args ->> 'case_id')::UUID);
+  IF NOT v_stage = ANY (platform_private.admissions_board_stages(c.target_country)) THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
   IF c.pipeline_stage = v_stage THEN
     RAISE EXCEPTION 'conflict' USING ERRCODE = '55000';
   END IF;
   v_key := platform_private.ai_agent_auto_key('propose_stage', jsonb_build_array(c.id, v_stage, c.pipeline_version));
-  v_prior := platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key);
+  v_prior := platform_private.agent_proposal_replay(p_organization_id,
+    platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key), '{}'::JSONB);
   IF v_prior IS NOT NULL THEN
     RETURN v_prior;
   END IF;
@@ -472,16 +578,19 @@ $$;
 -- Подробности предложения словами для карточки; `current` = ещё можно принять (ничего не поменялось).
 CREATE FUNCTION platform_private.agent_proposal_detail(s platform_private.agent_suggestions)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE d platform.document_slots; c platform.student_cases; v_label TEXT;
+DECLARE d platform.document_slots; c platform.student_cases; v_label TEXT; v_active BOOLEAN;
 BEGIN
   SELECT * INTO c FROM platform.student_cases x WHERE x.organization_id = s.organization_id AND x.id = s.case_id;
+  -- В закрытом или ещё не принятом деле ничего принимать нельзя.
+  v_active := c.state = 'active';
   IF s.kind = 'document_review' THEN
     SELECT * INTO d FROM platform.document_slots x
     WHERE x.organization_id = s.organization_id AND x.id = (s.payload ->> 'slot_id')::UUID;
     SELECT COALESCE(d.display_label, r.label, 'Документ') INTO v_label FROM (SELECT 1) one
       LEFT JOIN platform.document_requirements r ON r.organization_id = d.organization_id AND r.id = d.requirement_id;
     RETURN jsonb_build_object('slot_label', v_label, 'decision', s.payload ->> 'decision', 'remark', s.payload ->> 'remark',
-      'current', d.removed_at IS NULL AND d.status = 'submitted' AND d.current_version_id = (s.payload ->> 'version_id')::UUID);
+      'current', v_active AND d.removed_at IS NULL AND d.status = 'submitted'
+        AND d.current_version_id = (s.payload ->> 'version_id')::UUID);
   ELSIF s.kind = 'document_deadline' THEN
     RETURN jsonb_build_object('due_on', s.payload ->> 'due_on',
       'slot_labels', COALESCE((SELECT jsonb_agg(COALESCE(x.display_label, r.label, 'Документ') ORDER BY x.created_at, x.id)
@@ -490,20 +599,26 @@ BEGIN
         WHERE x.organization_id = s.organization_id AND x.student_case_id = s.case_id AND x.removed_at IS NULL
           AND x.status <> 'approved'
           AND x.id IN (SELECT e.value::UUID FROM jsonb_array_elements_text(s.payload -> 'slot_ids') e)), '[]'::JSONB),
-      'current', (s.payload ->> 'due_on')::DATE >= (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE AND EXISTS (
+      'current', v_active AND (s.payload ->> 'due_on')::DATE >= (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE AND EXISTS (
         SELECT 1 FROM platform.document_slots x WHERE x.organization_id = s.organization_id AND x.student_case_id = s.case_id
           AND x.removed_at IS NULL AND x.status <> 'approved'
-          AND x.id IN (SELECT e.value::UUID FROM jsonb_array_elements_text(s.payload -> 'slot_ids') e)));
+          AND x.id IN (SELECT e.value::UUID FROM jsonb_array_elements_text(s.payload -> 'slot_ids') e))
+        -- Срок пункта с тех пор поменяли (сотрудник или другое решение): старое предложение его не перезапишет.
+        AND NOT EXISTS (SELECT 1 FROM platform.document_slots x WHERE x.organization_id = s.organization_id
+          AND x.student_case_id = s.case_id AND x.removed_at IS NULL AND x.status <> 'approved'
+          AND x.id IN (SELECT e.value::UUID FROM jsonb_array_elements_text(s.payload -> 'slot_ids') e)
+          AND x.deadline IS DISTINCT FROM (s.payload -> 'before' ->> x.id::TEXT)::TIMESTAMPTZ));
   ELSIF s.kind = 'university' THEN
     RETURN jsonb_build_object('institution_name', s.payload ->> 'institution_name', 'program_name', s.payload ->> 'program_name',
       'degree', s.payload ->> 'degree', 'country', s.payload ->> 'country',
-      'current', NOT EXISTS (SELECT 1 FROM platform.university_applications x WHERE x.organization_id = s.organization_id
+      'current', v_active AND NOT EXISTS (SELECT 1 FROM platform.university_applications x WHERE x.organization_id = s.organization_id
         AND x.student_case_id = s.case_id AND x.catalog_institution_id = (s.payload ->> 'institution_id')::UUID
         AND x.program_name = s.payload ->> 'program_name' AND x.status NOT IN ('rejected', 'withdrawn')));
   ELSIF s.kind = 'stage' THEN
     RETURN jsonb_build_object('stage', s.payload ->> 'stage', 'from_stage', s.payload ->> 'from_stage',
       'direction', c.admissions_direction, 'country', c.target_country,
-      'current', c.pipeline_version = (s.payload ->> 'pipeline_version')::BIGINT);
+      'current', v_active AND c.pipeline_version = (s.payload ->> 'pipeline_version')::BIGINT
+        AND s.payload ->> 'stage' = ANY (platform_private.admissions_board_stages(c.target_country)));
   END IF;
   RETURN '{}'::JSONB;
 END
@@ -535,7 +650,7 @@ CREATE FUNCTION platform.agent_proposal_decide_v1(p_organization_id UUID, p_sugg
   p_dismiss_reason TEXT, p_request_id UUID)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
-  actor RECORD; s platform_private.agent_suggestions; d platform.document_slots; v_reason TEXT; v_receipt JSONB;
+  actor RECORD; s platform_private.agent_suggestions; v_reason TEXT; v_receipt JSONB;
   v_slot UUID; v_count INTEGER := 0;
 BEGIN
   IF p_organization_id IS NULL OR p_suggestion_id IS NULL OR p_request_id IS NULL OR p_decision IS NULL
@@ -574,12 +689,13 @@ BEGIN
       RAISE EXCEPTION 'agent_suggestion_stale' USING ERRCODE = '55000';
     END IF;
     IF s.kind = 'document_review' THEN
-      SELECT * INTO d FROM platform.document_slots x WHERE x.id = (s.payload ->> 'slot_id')::UUID;
+      -- Судим именно тот файл, что читал агент: если успели загрузить новый, команда проверки откажет.
       IF s.payload ->> 'decision' = 'approved' THEN
-        v_receipt := platform.review_document_version(p_organization_id, d.current_version_id, 'approved', NULL, p_request_id);
+        v_receipt := platform.review_document_version(p_organization_id, (s.payload ->> 'version_id')::UUID, 'approved', NULL,
+          p_request_id);
       ELSE
-        v_receipt := platform.review_document_version_with_portal_notification_v1(p_organization_id, d.current_version_id,
-          'correction_required', s.payload ->> 'remark', p_request_id);
+        v_receipt := platform.review_document_version_with_portal_notification_v1(p_organization_id,
+          (s.payload ->> 'version_id')::UUID, 'correction_required', s.payload ->> 'remark', p_request_id);
       END IF;
     ELSIF s.kind = 'document_deadline' THEN
       FOR v_slot IN SELECT x.id FROM platform.document_slots x WHERE x.organization_id = p_organization_id
@@ -616,10 +732,13 @@ $$;
 REVOKE ALL ON FUNCTION
   platform_private.ai_agent_case_visible(UUID, TEXT, UUID),
   platform_private.ai_agent_client_visible(UUID, TEXT, UUID),
+  platform_private.ai_agent_client_only(UUID, TEXT, UUID),
   platform_private.ai_agent_lead_visible(UUID, TEXT, UUID),
   platform_private.ai_agent_conversation_visible(UUID, TEXT, UUID),
   platform_private.ai_agent_direction_denied(UUID, TEXT, JSONB),
   platform_private.agent_proposal_save(UUID, TEXT, TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, DATE, JSONB),
+  platform_private.agent_proposal_replay(UUID, JSONB, JSONB),
+  platform_private.admissions_board_stages(TEXT),
   platform_private.agent_proposal_line(TEXT),
   platform_private.agent_proposal_case(UUID, UUID),
   platform_private.agent_proposal_detail(platform_private.agent_suggestions),

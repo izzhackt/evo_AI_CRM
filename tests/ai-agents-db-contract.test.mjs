@@ -23,6 +23,7 @@ import {
   AI_AGENT_DAILY_BUDGET_REACHED_CODE,
   AI_AGENT_DAILY_SPEND_RPC,
 } from "../src/lib/ai-agents/daily-cap.ts";
+import { ADMISSIONS_PIPELINE_DIRECTIONS, pipelineStepsFor } from "../src/lib/admissions-pipeline-steps.ts";
 import { AI_AUTOSEND_REASON_RU } from "../src/lib/v3/ai-agent-autosend.ts";
 import { AI_WINDOW_UNAVAILABLE } from "../src/lib/v3/ai-agent.ts";
 import {
@@ -937,4 +938,24 @@ test("curator tools suite: marker, rollback, no secret, no address, no real pers
   // After the last earlier block and inside the migration loop: additions only, so the fast boundary run stays possible.
   assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") > TEST_SCRIPT.indexOf("CHINA_ENTRY_STAGE_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+// Шаг доски предлагается только тот, что есть на доске страны дела: база повторяет файлы досок (CLAUDE.md, «уровень 1»).
+test("the database's board steps are exactly the admissions board files, country by country", () => {
+  const migrations = new URL("../supabase/migrations/", import.meta.url);
+  const defining = readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()
+    .map((name) => readFileSync(new URL(name, migrations), "utf8"))
+    .filter((source) => source.includes("FUNCTION platform_private.admissions_board_stages("));
+  assert.ok(defining.length > 0, "a migration defines platform_private.admissions_board_stages");
+  const from = defining.at(-1);
+  const body = from.slice(from.indexOf("FUNCTION platform_private.admissions_board_stages("));
+  const sql = body.slice(0, body.indexOf("\n$$;"));
+  const stepsOf = (list) => [...list.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key);
+  const branches = new Map([...sql.matchAll(/WHEN '([A-Z]{2})' THEN ARRAY\[([^\]]*)\]/gu)].map(([, code, list]) => [code, stepsOf(list)]));
+  assert.deepEqual([...branches.keys()].sort(), [...ADMISSIONS_PIPELINE_DIRECTIONS].sort(), "one branch per board");
+  for (const board of ADMISSIONS_PIPELINE_DIRECTIONS) {
+    assert.deepEqual(branches.get(board), pipelineStepsFor(board).map((step) => step.key), board);
+  }
+  const fallback = /ELSE ARRAY\[([^\]]*)\]/u.exec(sql);
+  assert.deepEqual(stepsOf(fallback?.[1] ?? ""), pipelineStepsFor(null).map((step) => step.key), "unknown country: the common board");
 });

@@ -11,7 +11,9 @@
 --  4. «Принять» runs the staff command with the staff member's own right (review with a remark, slot deadlines, application
 --     «Подготовка», board step) and refuses a stale proposal; «Не то» dismisses; a repeat replays the receipt;
 --     rights: a read-only curator, sales, another organization, service_role and anon are refused;
---  5. a slot deadline changes only through set_document_slot_deadline_v1; the old next-step decision refuses the new kinds.
+--  5. a slot deadline changes only through set_document_slot_deadline_v1; the old next-step decision refuses the new kinds;
+--  6. a client with a case in both directions shows each curator only their own leads, cases, chats and notes (an ambiguous
+--     lead or chat is closed to both); replaced, decided and outdated proposals answer truthfully.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -78,7 +80,8 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Fixture. Org 1: 1 Admin, 2 Curator (document.review, document.manage, application.manage, board step), 3 Curator with read only,
 -- 4 Sales, 6 Student with portal and consent, 7 Student with portal who declined AI. Org 2: 5 Admin.
--- Cases: 701 CN (student 6), 702 MY, 703 CN (student 7, declined), 704 CN closed, 705 CN without a portal; 706 org 2 (CN).
+-- Cases: 701 CN (student 6), 702 MY, 703 CN (student 7, declined), 704 CN closed, 705 CN without a portal; 706 org 2 (CN);
+-- 707 CN and 708 MY of one client with two directions (leads 613 and 614; lead 615 has no case).
 -- ---------------------------------------------------------------------------
 INSERT INTO a513_actors(n, org, coarse, sysadmin) VALUES (1, 1, 'admin', TRUE), (2, 1, 'curator', FALSE), (3, 1, 'curator', FALSE),
   (4, 1, 'sales', FALSE), (5, 2, 'admin', TRUE), (6, 1, 'student', FALSE), (7, 1, 'student', FALSE);
@@ -101,7 +104,7 @@ INSERT INTO platform.membership_scope_assignments(organization_id, membership_id
   (pg_temp.a513_id(2), pg_temp.a513_id(305), pg_temp.a513_id(402), 1, 1, TRUE, 'system', 'A513 synthetic organization scope', pg_temp.a513_id(602));
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
   SELECT pg_temp.a513_id(420 + k), pg_temp.a513_id(CASE WHEN k = 6 THEN 2 ELSE 1 END), 'student_case', pg_temp.a513_id(700 + k), 1
-  FROM generate_series(1, 6) AS k;
+  FROM generate_series(1, 8) AS k;
 
 -- The student of case 701 has access to their own case (a notification about a returned document needs a live recipient).
 INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
@@ -120,10 +123,15 @@ INSERT INTO platform_private.student_ai_consents (organization_id, auth_user_id,
   (pg_temp.a513_id(1), pg_temp.a513_id(107), 'declined', platform_private.student_ai_consent_policy_version(), 'portal_web');
 INSERT INTO platform.clients (id, organization_id, display_name, normalized_name) VALUES
   (pg_temp.a513_id(501), pg_temp.a513_id(1), 'А513 Клиент Китай', 'а513 клиент китай'),
-  (pg_temp.a513_id(502), pg_temp.a513_id(1), 'А513 Клиент Малайзия', 'а513 клиент малайзия');
+  (pg_temp.a513_id(502), pg_temp.a513_id(1), 'А513 Клиент Малайзия', 'а513 клиент малайзия'),
+  (pg_temp.a513_id(503), pg_temp.a513_id(1), 'А513 Клиент Двойной', 'а513 клиент двойной');
 INSERT INTO platform.leads (id, organization_id, client_id, stage_key, source_key, lifecycle_state) VALUES
   (pg_temp.a513_id(611), pg_temp.a513_id(1), pg_temp.a513_id(501), 'qualified', 'whatsapp', 'converted'),
-  (pg_temp.a513_id(612), pg_temp.a513_id(1), pg_temp.a513_id(502), 'qualified', 'whatsapp', 'converted');
+  (pg_temp.a513_id(612), pg_temp.a513_id(1), pg_temp.a513_id(502), 'qualified', 'whatsapp', 'converted'),
+  (pg_temp.a513_id(613), pg_temp.a513_id(1), pg_temp.a513_id(503), 'qualified', 'whatsapp', 'converted'),
+  (pg_temp.a513_id(614), pg_temp.a513_id(1), pg_temp.a513_id(503), 'qualified', 'whatsapp', 'converted'),
+  (pg_temp.a513_id(615), pg_temp.a513_id(1), pg_temp.a513_id(503), 'qualified', 'whatsapp', 'open'),
+  (pg_temp.a513_id(616), pg_temp.a513_id(1), pg_temp.a513_id(501), 'qualified', 'whatsapp', 'open');
 INSERT INTO platform.student_cases(id, organization_id, student_membership_id, portal_activated_at, responsible_sales_membership_id,
   current_curator_membership_id, source_key, student_display_name, target_country, target_degree, operational_stage, state,
   handoff_at, closed_at, current_scope_id, current_scope_version, admissions_direction, pipeline_stage, canonical_client_id,
@@ -133,11 +141,13 @@ SELECT pg_temp.a513_id(700 + f.k), pg_temp.a513_id(CASE WHEN f.k = 6 THEN 2 ELSE
   pg_temp.a513_id(304), pg_temp.a513_id(CASE WHEN f.k = 6 THEN 305 ELSE 302 END), 'synthetic:a513:' || f.k,
   'A513 Student ' || (700 + f.k), f.country, 'bachelor', 'contract_confirmed', f.state::platform.student_case_state, clock_timestamp(),
   CASE WHEN f.state = 'closed' THEN clock_timestamp() END, pg_temp.a513_id(420 + f.k), 1, f.direction, 'documents',
-  CASE f.k WHEN 1 THEN pg_temp.a513_id(501) WHEN 2 THEN pg_temp.a513_id(502) END,
-  CASE f.k WHEN 1 THEN pg_temp.a513_id(611) WHEN 2 THEN pg_temp.a513_id(612) END
+  CASE f.k WHEN 1 THEN pg_temp.a513_id(501) WHEN 2 THEN pg_temp.a513_id(502) WHEN 7 THEN pg_temp.a513_id(503)
+    WHEN 8 THEN pg_temp.a513_id(503) END,
+  CASE f.k WHEN 1 THEN pg_temp.a513_id(611) WHEN 2 THEN pg_temp.a513_id(612) WHEN 7 THEN pg_temp.a513_id(613)
+    WHEN 8 THEN pg_temp.a513_id(614) END
 FROM (VALUES (1, 'CN', 'CN', 'active', 6), (2, 'MY', 'MY', 'active', NULL::INTEGER), (3, 'CN', 'CN', 'active', 7),
-  (4, 'CN', 'CN', 'closed', NULL), (5, 'CN', 'CN', 'active', NULL), (6, 'CN', 'CN', 'active', NULL))
-  AS f(k, country, direction, state, student);
+  (4, 'CN', 'CN', 'closed', NULL), (5, 'CN', 'CN', 'active', NULL), (6, 'CN', 'CN', 'active', NULL),
+  (7, 'CN', 'CN', 'active', NULL), (8, 'MY', 'MY', 'active', NULL)) AS f(k, country, direction, state, student);
 
 -- Chats: 901 of the MY case (curator queue, bound to the case); 902 of the CN client, sales queue, no case.
 INSERT INTO platform.communication_conversations (id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
@@ -147,10 +157,25 @@ INSERT INTO platform.communication_conversations (id, organization_id, responsib
     pg_temp.a513_id(951), pg_temp.a513_id(612), pg_temp.a513_id(502), pg_temp.a513_id(702), 'provider_linked', 'crm_primary', 5130001, 5130002, 5130003),
   (pg_temp.a513_id(902), pg_temp.a513_id(1), pg_temp.a513_id(304), NULL, 'sales', 'A513 chat CN', pg_temp.a513_id(401), 1,
     pg_temp.a513_id(952), pg_temp.a513_id(611), pg_temp.a513_id(501), NULL, 'platform_intake', 'crm_primary', NULL, NULL, NULL);
+INSERT INTO platform.communication_conversations (id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
+  queue, subject, current_scope_id, current_scope_version, created_from_webhook_event_id, canonical_lead_id, canonical_client_id,
+  student_case_id, sales_authority_source, waha_session_name, amocrm_account_id, amocrm_lead_id, amocrm_contact_id) VALUES
+  (pg_temp.a513_id(903), pg_temp.a513_id(1), pg_temp.a513_id(304), pg_temp.a513_id(302), 'curator', 'A513 chat of the CN lead, MY case',
+    pg_temp.a513_id(401), 1, pg_temp.a513_id(953), pg_temp.a513_id(613), pg_temp.a513_id(503), pg_temp.a513_id(708), 'provider_linked',
+    'crm_primary', 5130011, 5130012, 5130013),
+  (pg_temp.a513_id(904), pg_temp.a513_id(1), pg_temp.a513_id(304), NULL, 'sales', 'A513 chat of the caseless lead',
+    pg_temp.a513_id(401), 1, pg_temp.a513_id(954), pg_temp.a513_id(615), pg_temp.a513_id(503), NULL, 'platform_intake',
+    'crm_primary', NULL, NULL, NULL);
 INSERT INTO platform.communication_messages (id, organization_id, conversation_id, sender_participant_id, direction, body_text,
   language, source_webhook_event_id, message_identity_source)
-SELECT pg_temp.a513_id(960 + n), pg_temp.a513_id(1), pg_temp.a513_id(900 + n), pg_temp.a513_id(970), 'inbound', 'A513 message', 'ru',
-  pg_temp.a513_id(950 + n), 'private_waha_history_binding' FROM generate_series(1, 2) n;
+SELECT pg_temp.a513_id(960 + n), pg_temp.a513_id(1), pg_temp.a513_id(900 + n), pg_temp.a513_id(970), 'inbound',
+  CASE WHEN n = 3 THEN 'A513 MY SECRET message' ELSE 'A513 message' END, 'ru', pg_temp.a513_id(950 + n),
+  'private_waha_history_binding' FROM generate_series(1, 4) n;
+INSERT INTO platform.case_notes (organization_id, lead_id, student_case_id, body, created_by_membership_id)
+SELECT pg_temp.a513_id(1), CASE WHEN f.lead IS NOT NULL THEN pg_temp.a513_id(f.lead) END,
+  CASE WHEN f.kase IS NOT NULL THEN pg_temp.a513_id(f.kase) END, f.body, pg_temp.a513_id(302)
+FROM (VALUES (613, NULL::INTEGER, 'A513 note of the CN lead'), (614, NULL, 'A513 note of the MY lead'),
+  (615, NULL, 'A513 note of the caseless lead'), (NULL, 708, 'A513 note of the MY case')) AS f(lead, kase, body);
 
 -- Documents: 1301 submitted (version 1401), 1302 required, 1303 approved, 1304 of the MY case, 1305 submitted (case 703,
 -- declined), 1306 submitted (case 705, no portal, version 1402).
@@ -285,6 +310,43 @@ SELECT pg_temp.a513_assert(position(pg_temp.a513_id(902)::TEXT IN :'a513_chats')
   'the chat list has only CN');
 SELECT pg_temp.a513_assert(position(pg_temp.a513_id(702)::TEXT IN pg_temp.a513_tool('list_student_cases', '{}'::JSONB, 'sales')::TEXT) > 0,
   'sales (no direction) still lists both');
+
+-- One client, a CN case and a MY case: the CN curator gets the CN side only; ambiguous lead 615 and its chat stay closed.
+SELECT pg_temp.a513_tool('get_client_card', jsonb_build_object('client_id', pg_temp.a513_id(503)))::TEXT AS a513_card \gset
+SELECT pg_temp.a513_assert(position(pg_temp.a513_id(707)::TEXT IN :'a513_card') > 0
+  AND position(pg_temp.a513_id(613)::TEXT IN :'a513_card') > 0 AND position('A513 note of the CN lead' IN :'a513_card') > 0,
+  'the card of a two-direction client opens with the CN side');
+SELECT pg_temp.a513_assert(position(pg_temp.a513_id(708)::TEXT IN :'a513_card') = 0 AND position(pg_temp.a513_id(614)::TEXT IN :'a513_card') = 0
+  AND position(pg_temp.a513_id(615)::TEXT IN :'a513_card') = 0 AND position(pg_temp.a513_id(903)::TEXT IN :'a513_card') = 0
+  AND position(pg_temp.a513_id(904)::TEXT IN :'a513_card') = 0 AND :'a513_card' !~ 'MY lead|MY case|caseless',
+  'no MY or ambiguous case, lead, chat or note on the card');
+SELECT pg_temp.a513_assert(pg_temp.a513_tool(t.tool, t.args) ->> 'message' = 'forbidden', 'CN curator is closed to ' || t.what)
+FROM (VALUES
+  ('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(614)), 'the MY lead of the same client'),
+  ('get_lead_dossier', jsonb_build_object('lead_id', pg_temp.a513_id(614)), 'its dossier'),
+  ('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(615)), 'an ambiguous lead'),
+  ('add_note', jsonb_build_object('lead_id', pg_temp.a513_id(614), 'body', 'A513'), 'a note on the MY lead'),
+  ('create_task', jsonb_build_object('lead_id', pg_temp.a513_id(614), 'title', 'A513'), 'a task on the MY lead'),
+  ('get_conversation', jsonb_build_object('conversation_id', pg_temp.a513_id(903)), 'a chat bound to the MY case'),
+  ('get_conversation', jsonb_build_object('conversation_id', pg_temp.a513_id(904)), 'an ambiguous chat')
+) AS t(tool, args, what);
+SELECT pg_temp.a513_tool('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(613))) AS a513_lead \gset
+SELECT pg_temp.a513_assert(:'a513_lead'::JSONB ->> 'error' IS NULL AND (:'a513_lead'::JSONB -> 'conversation_ids') = '[]'::JSONB,
+  'the own lead opens without the chat of the MY case');
+SELECT pg_temp.a513_tool('get_lead_dossier', jsonb_build_object('lead_id', pg_temp.a513_id(613)))::TEXT AS a513_dossier \gset
+SELECT pg_temp.a513_assert(:'a513_dossier'::JSONB -> 'conversation' ->> 'reason' = 'other_direction'
+  AND :'a513_dossier' !~ 'MY SECRET', 'the dossier of the own lead hides the chat of the MY case');
+SELECT pg_temp.a513_tool('search_clients', '{"query":"а513 клиент двойной"}'::JSONB)::TEXT AS a513_dual \gset
+SELECT pg_temp.a513_assert(position(pg_temp.a513_id(613)::TEXT IN :'a513_dual') > 0 AND position(pg_temp.a513_id(707)::TEXT IN :'a513_dual') > 0
+  AND position(pg_temp.a513_id(614)::TEXT IN :'a513_dual') = 0 AND position(pg_temp.a513_id(615)::TEXT IN :'a513_dual') = 0
+  AND position(pg_temp.a513_id(708)::TEXT IN :'a513_dual') = 0, 'the search gives CN ids only');
+SELECT pg_temp.a513_tool('list_conversations', '{"filter":"all","queue":"all"}'::JSONB)::TEXT AS a513_dual_chats \gset
+SELECT pg_temp.a513_assert(position(pg_temp.a513_id(903)::TEXT IN :'a513_dual_chats') = 0
+  AND position(pg_temp.a513_id(904)::TEXT IN :'a513_dual_chats') = 0, 'the chat list skips them too');
+SELECT pg_temp.a513_assert(pg_temp.a513_tool('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(616))) ->> 'error' IS NULL,
+  'a caseless lead of a CN-only client stays open');
+SELECT pg_temp.a513_assert(pg_temp.a513_tool('get_client_card', jsonb_build_object('client_id', pg_temp.a513_id(503)), 'director')::TEXT
+  LIKE '%' || pg_temp.a513_id(708)::TEXT || '%', 'the director still sees the whole client');
 
 -- ---------------------------------------------------------------------------
 -- 2. Anketa: keys only.
@@ -444,6 +506,71 @@ SELECT pg_temp.a513_assert((SELECT count(*) FROM platform.audit_events WHERE org
   AND action = 'ai.agent.draft.decide') = 6, 'every decision is in the journal');
 SELECT pg_temp.a513_assert(NOT has_table_privilege('authenticated', 'platform_private.agent_suggestions', 'SELECT')
   AND NOT has_table_privilege('service_role', 'platform_private.agent_suggestions', 'SELECT'), 'the table stays closed');
+
+-- ---------------------------------------------------------------------------
+-- 5. Replays, deadlines per slot, closed case, board of the country.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.document_slots (id, organization_id, student_case_id, status, created_by_membership_id, display_label, group_label,
+  intent_kind, current_version_id, current_version_no, created_at)
+VALUES (pg_temp.a513_id(1307), pg_temp.a513_id(1), pg_temp.a513_id(703), 'required', pg_temp.a513_id(302), 'Выписка', 'Личные',
+  'custom', NULL, NULL, clock_timestamp());
+SET LOCAL session_replication_role = origin;
+CREATE FUNCTION pg_temp.a513_dates(p_slots INTEGER[], p_days INTEGER) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a513_tool('propose_document_deadlines', jsonb_build_object('case_id', pg_temp.a513_id(703),
+    'slot_ids', (SELECT jsonb_agg(pg_temp.a513_id(n)) FROM unnest(p_slots) n), 'due_on', to_char(current_date + p_days, 'YYYY-MM-DD'),
+    'reason', 'Срок для проверки'))
+$$;
+CREATE FUNCTION pg_temp.a513_slots(p_suggestion JSONB) RETURNS TEXT LANGUAGE SQL AS $$
+  SELECT payload ->> 'slot_ids' FROM platform_private.agent_suggestions WHERE id = (p_suggestion ->> 'suggestion_id')::UUID
+$$;
+SELECT pg_temp.a513_dates(ARRAY[1305, 1307], 10) AS a513_da \gset
+SELECT pg_temp.a513_dates(ARRAY[1307], 20) AS a513_db \gset
+SELECT pg_temp.a513_assert(pg_temp.a513_status(:'a513_da'::JSONB) = 'pending'
+  AND pg_temp.a513_slots(:'a513_da'::JSONB) = jsonb_build_array(pg_temp.a513_id(1305))::TEXT
+  AND pg_temp.a513_status(:'a513_db'::JSONB) = 'pending', 'a new date takes its slot from the old proposal');
+SELECT pg_temp.a513_dates(ARRAY[1305, 1307], 10) AS a513_dc \gset
+SELECT pg_temp.a513_assert(:'a513_dc'::JSONB ->> 'suggestion_id' <> :'a513_da'::JSONB ->> 'suggestion_id'
+  AND pg_temp.a513_status(:'a513_da'::JSONB) = 'expired' AND pg_temp.a513_status(:'a513_db'::JSONB) = 'expired'
+  AND pg_temp.a513_status(:'a513_dc'::JSONB) = 'pending', 'a repeat of a partly replaced proposal is made anew');
+SELECT pg_temp.a513_assert(pg_temp.a513_dates(ARRAY[1305, 1307], 10) = :'a513_dc'::JSONB, 'and only then repeated');
+SELECT pg_temp.a513_assert(pg_temp.a513_staff(2, format('SELECT platform.set_document_slot_deadline_v1(%L, %L, %L, %L)', pg_temp.a513_id(1),
+  pg_temp.a513_id(1307), current_date + 7, pg_temp.a513_id(2013))) ->> 'error' IS NULL, 'the curator sets a date by hand');
+SELECT pg_temp.a513_assert(pg_temp.a513_decide(2, :'a513_dc'::JSONB, 'accept', 2014) ->> 'message' = 'agent_suggestion_stale',
+  'a proposal does not overwrite the newer date');
+
+-- A repeat tells the truth: a replaced proposal is made anew, a dismissed one stays dismissed.
+SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'awaiting_decision',
+  'reason', 'Заявка подана')) AS a513_p1 \gset
+SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'confirmed',
+  'reason', 'Пришло приглашение')) AS a513_p2 \gset
+SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'awaiting_decision',
+  'reason', 'Заявка подана')) AS a513_p3 \gset
+SELECT pg_temp.a513_assert(:'a513_p3'::JSONB ->> 'suggestion_id' <> :'a513_p1'::JSONB ->> 'suggestion_id'
+  AND pg_temp.a513_status(:'a513_p3'::JSONB) = 'pending' AND pg_temp.a513_status(:'a513_p2'::JSONB) = 'expired',
+  'a repeat after a replacement is a new pending proposal');
+SELECT pg_temp.a513_assert(pg_temp.a513_decide(2, :'a513_p3'::JSONB, 'dismiss', 2015) ->> 'status' = 'dismissed', 'dismissed');
+SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'awaiting_decision',
+  'reason', 'Заявка подана')) AS a513_p4 \gset
+SELECT pg_temp.a513_assert(:'a513_p4'::JSONB ->> 'suggestion_id' = :'a513_p3'::JSONB ->> 'suggestion_id'
+  AND :'a513_p4'::JSONB ->> 'status' = 'dismissed', 'a repeat of a dismissed one says it was dismissed');
+
+-- The China board has no DDV.
+SELECT pg_temp.a513_assert(pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'ddv',
+  'reason', 'A513')) ->> 'message' = 'invalid_arguments', 'a step that is not on the country board is refused');
+
+-- A closed case: nothing can be accepted any more.
+SELECT pg_temp.a513_tool('propose_university', jsonb_build_object('case_id', pg_temp.a513_id(705), 'institution_id', pg_temp.a513_id(1501),
+  'program_id', 'cs-bsc', 'reason', 'Подходит по профилю')) AS a513_u2 \gset
+SET LOCAL session_replication_role = replica;
+UPDATE platform.student_cases SET state = 'closed', closed_at = clock_timestamp() WHERE id = pg_temp.a513_id(705);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a513_staff(1, format('SELECT platform.agent_case_proposals_v1(%L, %L)', pg_temp.a513_id(1), pg_temp.a513_id(705))) AS a513_closed \gset
+SELECT pg_temp.a513_assert(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'a513_closed'::JSONB) p WHERE (p -> 'detail' ->> 'current')::BOOLEAN),
+  'in a closed case no proposal is current');
+SELECT pg_temp.a513_assert(pg_temp.a513_decide(1, :'a513_u2'::JSONB, 'accept', 2016) ->> 'message' = 'agent_suggestion_stale'
+  AND NOT EXISTS (SELECT 1 FROM platform.university_applications WHERE student_case_id = pg_temp.a513_id(705)),
+  'and accepting it creates nothing');
 
 SELECT 'A513_CURATOR_TOOLS_SUITE_PASSED' AS a513_suite_marker;
 ROLLBACK;

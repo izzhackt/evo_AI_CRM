@@ -283,6 +283,16 @@ SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '4 day
 SELECT pg_temp.a514_assert(:'a514_later'::JSONB ->> 'status' = 'ok' AND pg_temp.a514_messages(701) = 2,
   'a second reminder after three days: ' || :'a514_later');
 
+-- A curator dismissed both proposals of case 705 the day before the next pass.
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.agent_suggestions (organization_id, kind, case_id, agent_key, text, reason, status,
+  decided_by_membership_id, decided_at, expires_at, target_key, payload)
+SELECT pg_temp.a514_id(1), f.kind, pg_temp.a514_id(705), 'curator-cn', 'A514 proposal', 'A514 reason', 'dismissed',
+  pg_temp.a514_id(302), :'a514_now'::TIMESTAMPTZ + INTERVAL '5 days', :'a514_now'::TIMESTAMPTZ + INTERVAL '20 days',
+  f.kind, '{"a514": true}'::JSONB
+FROM (VALUES ('university'), ('document_review')) AS f(kind);
+SET LOCAL session_replication_role = origin;
+
 -- With Claude set up, the pass hands the judgement cases to one run: everything the application needs to start it.
 UPDATE platform_private.ai_agents SET sync_status = 'ok', claude_agent_id = 'agent_A514TEST01', claude_agent_version = 3,
   claude_environment_id = 'env_a514', claude_vault_id = 'vlt_a514'
@@ -292,6 +302,18 @@ SELECT pg_temp.a514_assert(:'a514_launch'::JSONB -> 'launch' ->> 'claudeAgentId'
     AND :'a514_launch'::JSONB -> 'launch' ->> 'key' = 'curator-cn' AND :'a514_launch'::JSONB -> 'launch' ->> 'vaultId' = 'vlt_a514'
     AND (:'a514_launch'::JSONB -> 'launch' ->> 'runBudgetUsd')::NUMERIC > 0,
   'the run is described for the application: ' || :'a514_launch');
+SELECT pg_temp.a514_assert(NOT (:'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705))))
+    AND :'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(701), 'reason', 'university')),
+  'a dismissed proposal is not asked for again: ' || :'a514_launch');
+
+-- A new file after the «Не то» is checked again; the university is still not asked for.
+SET LOCAL session_replication_role = replica;
+UPDATE platform.document_slots SET updated_at = :'a514_now'::TIMESTAMPTZ + INTERVAL '6 days' WHERE id = pg_temp.a514_id(1306);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '9 days') AS a514_newer \gset
+SELECT pg_temp.a514_assert(:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'review'))
+    AND NOT (:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'university'))),
+  'a new file is checked again: ' || :'a514_newer');
 
 -- ---------------------------------------------------------------------------
 -- 4. A run started by the auto mode.

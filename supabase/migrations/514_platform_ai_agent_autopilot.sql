@@ -415,11 +415,16 @@ BEGIN
     INSERT INTO platform_private.ai_agent_autopilot_log (organization_id, agent_key, student_case_id, run_on, reason, action,
       outcome, skip_reason, ref_id, created_at)
     VALUES (p_organization_id, p_agent_key, r.case_id, v_today, r.reason, r.action, v_outcome, v_skip, v_ref, v_now);
-    -- Где нужно суждение агента: проверить присланное и подобрать вуз.
+    -- Где нужно суждение агента: проверить присланное и подобрать вуз. Не спрашиваем, пока предложение ждёт решения и
+    -- две недели после «Не то» (о документах — пока не пришёл новый файл).
     IF r.reason IN ('review', 'university') AND jsonb_array_length(v_judgement) < 10
       AND NOT EXISTS (SELECT 1 FROM platform_private.agent_suggestions g WHERE g.organization_id = p_organization_id
-        AND g.case_id = r.case_id AND g.status = 'pending' AND g.expires_at > v_now
-        AND g.kind = CASE r.reason WHEN 'review' THEN 'document_review' ELSE 'university' END) THEN
+        AND g.case_id = r.case_id AND g.kind = CASE r.reason WHEN 'review' THEN 'document_review' ELSE 'university' END
+        AND (g.status = 'pending' AND g.expires_at > v_now
+          OR g.status = 'dismissed' AND g.decided_at > v_now - INTERVAL '14 days'
+            AND (r.reason = 'university' OR NOT EXISTS (SELECT 1 FROM platform.document_slots x
+              WHERE x.organization_id = g.organization_id AND x.student_case_id = g.case_id AND x.removed_at IS NULL
+                AND x.status::TEXT = 'submitted' AND x.updated_at > g.decided_at)))) THEN
       v_judgement := v_judgement || jsonb_build_object('caseId', r.case_id, 'reason', r.reason);
     END IF;
   END LOOP;

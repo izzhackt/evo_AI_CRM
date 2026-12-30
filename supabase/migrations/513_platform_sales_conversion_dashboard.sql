@@ -66,13 +66,14 @@ $$;
 -- День переноса из amoCRM — первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL — переноса
 -- не было. Одно определение на дашборд и отчёт «Директора».
 CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
-RETURNS DATE
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+RETURNS DATE LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE
   FROM platform.external_identifiers AS e
   JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
-  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead';
+  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'
 $$;
+REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- Один лид когорты — одна строка: кто ответственный, откуда карточка и до чего дошёл. Без проверки прав: решают функции ниже.
 CREATE FUNCTION platform_private.sales_conversion_facts(p_organization_id UUID, p_from DATE, p_to DATE)
@@ -213,8 +214,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION platform_private.sales_conversion_actor(UUID),
-  platform_private.sales_conversion_facts(UUID, DATE, DATE),
-  platform_private.sales_transfer_day_v1(UUID)
+  platform_private.sales_conversion_facts(UUID, DATE, DATE)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 REVOKE ALL ON FUNCTION platform.staff_sales_conversion_v1(UUID),
   platform.staff_sales_conversion_leads_v1(UUID, TEXT, TEXT, TEXT, UUID, BOOLEAN, INTEGER, INTEGER)

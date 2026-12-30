@@ -352,6 +352,83 @@ test("«Договор и оплата»: заголовок открытой п
   }
 });
 
+/* ---------------------------------------------------------------- страница целиком: переключатель */
+
+const DOCS_NEW = /data-testid="v3-documents-checklist"/u;
+const MARKERS = {
+  "docs-all": [DOCS_NEW, /data-testid="v3-case-documents"/u],
+  "money-same": [/data-testid="v3-case-money-actions"/u, /data-testid="v3-case-money-more"/u],
+  "route-four": [/id="applications"/u, /data-testid="v3-profile-admissions-list"/u],
+  "anketa-full": [/data-testid="v3-case-anketa-section"/u, /data-testid="v3-anketa-answers"/u],
+  "history-long": [/data-testid="v3-history-events"/u, /data-testid="v3-history-source"/u],
+  "lead-closed": [/data-testid="v3-lead-closed-card"/u, /data-testid="v3-lead-closed"/u],
+};
+const NEW_ONLY = {
+  "docs-all": DOCS_NEW, "money-same": /data-testid="v3-case-money-actions"/u, "route-four": /data-testid="v3-profile-admissions-list"/u,
+  "anketa-full": /data-testid="v3-case-anketa-section"/u, "history-long": /data-testid="v3-history-events"/u, "lead-closed": /data-testid="v3-lead-closed-card"/u,
+};
+
+test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
+  const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
+  assert.equal(names.length, 19, "шестнадцать вкладок дела, закрытый лид и два лида на разных этапах");
+  for (const name of Object.keys(MARKERS)) {
+    for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
+      const page = real(name, mode);
+      assert.match(page, /data-testid="v3-profile-next"/u, `${name}/${mode}: рамка нового вида`);
+      // Закрытый лид: у сотрудника без права «Продажи» чтения закрытых нет — «не найден» в новой рамке.
+      if (name === "lead-closed" && !mode.startsWith("admin")) continue;
+      assert.match(page, NEW_ONLY[name], `${name}/${mode}: вкладка в новом виде`);
+    }
+  }
+  assert.match(text(real("lead-closed", "staff-cookie")), /Профиль не найден или недоступен вам\./u);
+  assert.match(text(real("lead-closed", "admin-no-cookie")), /Лид закрыт|Вернуть в работу|закрыт/u);
+});
+
+test("страница лида: этап у имени предлагает этапы воронки по порядку (25.12.2026: «Связались» убран)", () => {
+  const offered = (name) => [...real(name, "admin-cookie").match(/<select[^>]*aria-label="Этап"[\s\S]*?<\/select>/u)[0].matchAll(/<option value="([^"]+)"/gu)].map((option) => option[1]);
+  const funnel = ["new", "no_answer", "qualified", "region", "meeting_scheduled", "meeting_completed", "meeting_no_show", "potential", "partnership"];
+  assert.deepEqual(offered("lead-step-potential"), funnel);
+  assert.deepEqual(offered("lead-step-early"), funnel);
+});
+
+/* ---------------------------------------------------------------- исходники */
+
+test("прежний адрес EVO Docs `?section=docs&case=…&tab=…` (и с `returnTo` на список EVO Docs) открывает ту же карточку, что и без `section`; возврат — «Студенты», слов «EVO Docs» нет (17.11.2026)", () => {
+  const retired = (params) => new Map(harness("--page-json", "--page-params", JSON.stringify(params)).map((surface) => [surface.name, surface.html]));
+  const section = retired({ section: "docs" });
+  const withReturn = retired({ section: "docs", returnTo: "/profile?section=docs&view=review" });
+  assert.equal(section.size, realPages.size);
+  for (const mode of ["admin-cookie", "staff-cookie", "preview-cookie"]) {
+    for (const tab of ["docs-all", "route-four", "anketa-full"]) {
+      const plain = real(tab, mode);
+      assert.equal(section.get(`${tab}:${mode}`), plain, `${tab}/${mode}: с \`section=docs\` та же карточка, байт в байт`);
+      // Возврат со списка EVO Docs непринятый: ссылка «Студенты» ведёт на обычный список, а вкладки не несут ни `section`, ни `returnTo`.
+      const page = withReturn.get(`${tab}:${mode}`);
+      assert.equal(page, plain, `${tab}/${mode}: возврат на прежний список EVO Docs не принимается — карточка та же`);
+      assert.doesNotMatch(page, /EVO Docs|section=docs|returnTo=/u, `${tab}/${mode}`);
+      assert.match(page, /<a [^>]*href="\/profile"[^>]*>(?:<svg[^>]*>[\s\S]*?<\/svg>)?\s*Студенты<\/a>/u, `${tab}/${mode}: «Студенты» — возврат к обычному списку`);
+    }
+  }
+});
+
+test("«Новый вид» страницы единственный (#1327); закрытый лид и «не найден» всегда берут новую рамку", () => {
+  const source = read("src/app/(staff)/profile/page.tsx");
+  assert.doesNotMatch(source, /isNextUi/u);
+  assert.match(source, /const nextCard = nextParts !== null \|\| closedLead !== null \|\| invalidIdentityShape \|\| missing;/u);
+  assert.match(source, /<ClosedLeadNext row=\{closedLead\} readOnly=\{isStaffPreview\(actor\)\} \/>/u);
+  assert.doesNotMatch(source, /<ClosedLeadView/u);
+  assert.match(source, /invalidIdentityShape \|\| missing \? \(\s*<EmptyState/u);
+  assert.match(source, /nextUi=\{nextParts !== null\} \/> : undefined\}/u, "вкладка «Вузы и программы» получает признак того же решения");
+  // Чтения те же: в странице не добавилось ни одного `read*`.
+  const reads = [...source.matchAll(/\b(read[A-Z]\w+)\(/gu)].map((match) => match[1]);
+  assert.ok(!reads.some((name) => /Next|Tab/u.test(name)), "чтений нового вида в странице нет");
+  const profile = read("src/components/staff/profile/Profile.tsx");
+  assert.match(profile, /nextUi=\{nextUi\}/u);
+  assert.match(profile, /<Anketa profile=\{profile\} draft=\{draft\} nextUi=\{nextUi\}/u);
+  assert.match(profile, /<Money profile=\{profile\} draft=\{draft\} actor=\{actor\} salesCaseId=\{sales\?\.handoff\.caseId\} nextUi=\{nextUi\}/u);
+  assert.match(profile, /<History profile=\{profile\} nextUi=\{nextUi\} \/>/u);
+});
+
 test("файлы нового вида: каждый до 150 строк, без серверных действий, источников чтения и тёмной темы; единственные чтения — прежние", () => {
   // 13.11.2026: «График платежей» и отдельная карточка чеков студента вошли в одну «Оплату» — двух файлов больше нет.
   assert.ok(NEW_FILES.length >= 15, `файлов: ${NEW_FILES.length}`);

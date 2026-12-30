@@ -13,7 +13,8 @@
 --      прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
 --   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
 --      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
---   3. `funnel_stats` (аргументы прежние): лиды из прежней системы (amoCRM) отдельно, когорта как «Динамика по дням», движение по этапам по
+--   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
+--      перенос из amoCRM и карточки телефонии отдельно, встречи по отметке этапа (как в #1941); движение по этапам по
 --      журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги по ответственным.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
 --      `student_debts` (итоги «Долгов студентов»).
@@ -36,6 +37,7 @@ BEGIN
     OR to_regprocedure('platform_private.sales_fx_rates_payload(uuid)') IS NULL
     OR to_regprocedure('platform_private.sales_manager_label_key(text)') IS NULL
     OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
+    OR to_regprocedure('platform_private.marketing_cohort(uuid,date,date)') IS NULL
     OR to_regprocedure('platform_private.telephony_work_seconds_between(timestamptz,timestamptz,smallint[],time,time)') IS NULL THEN
     RAISE EXCEPTION 'a513_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
@@ -345,7 +347,7 @@ RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS
 DECLARE
   a platform_private.ai_agents; v_from DATE; v_to DATE; v_from_ts TIMESTAMPTZ; v_to_ts TIMESTAMPTZ;
   v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
-  v_out JSONB;
+  v_direction TEXT; v_out JSONB;
 BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'funnel_stats', p_args);
   IF a.key <> 'director' THEN
@@ -358,6 +360,8 @@ BEGIN
   END IF;
   v_from_ts := v_from::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
   v_to_ts := (v_to + 1)::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
+  -- У лида Европа записана как EU (143), в инструментах она называется EUROPE.
+  v_direction := CASE p_args ->> 'direction' WHEN 'EUROPE' THEN 'EU' ELSE p_args ->> 'direction' END;
 
   WITH
   scope AS MATERIALIZED (
@@ -366,9 +370,7 @@ BEGIN
     FROM platform.leads l
     WHERE l.organization_id = p_organization_id AND NOT l.is_test
       AND (NOT p_args ? 'source' OR l.source_key = p_args ->> 'source')
-      -- У лида Европа записана как EU (143), в инструментах она называется EUROPE.
-      AND (NOT p_args ? 'direction'
-        OR l.interest_direction = CASE p_args ->> 'direction' WHEN 'EUROPE' THEN 'EU' ELSE p_args ->> 'direction' END)),
+      AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
   handed AS MATERIALIZED (
     SELECT DISTINCT h.lead_id FROM platform_private.sales_lead_handoffs(p_organization_id,
       ARRAY(SELECT s.id FROM scope s WHERE s.lifecycle = 'open')) h),
@@ -384,19 +386,10 @@ BEGIN
   last_entry AS MATERIALIZED (
     SELECT DISTINCT ON (e.lead_id, e.stage_key) e.lead_id, e.stage_key, e.entered_at
     FROM entries e ORDER BY e.lead_id, e.stage_key, e.version DESC, e.request_id DESC),
-  created AS MATERIALIZED (
-    SELECT s.*, s.id IN (SELECT x.lead_id FROM platform.external_identifiers x
-        WHERE x.organization_id = p_organization_id AND x.source_system = 'amocrm' AND x.external_object_type = 'lead'
-          AND x.lead_id IS NOT NULL) AS from_previous_crm,
-      s.id IN (SELECT c.canonical_lead_id FROM platform.student_cases c
-        WHERE c.organization_id = p_organization_id AND c.canonical_lead_id IS NOT NULL) AS has_case
-    FROM scope s WHERE s.created_at >= v_from_ts AND s.created_at < v_to_ts),
-  cohort AS MATERIALIZED (
-    SELECT c.id, c.id IN (SELECT h.lead_id FROM handed h) AS handed,
-      c.id IN (SELECT e.lead_id FROM entries e WHERE e.stage_key = 'qualified') AS qualified
-    FROM created c WHERE c.lifecycle = 'open'),
   live AS MATERIALIZED (
     SELECT s.id, s.stage_key, s.owner_id, s.due_on,
+      -- Лид первого этапа без ответственного никому не распределён: это «Неразобранное», а не «Лид распределён».
+      CASE WHEN s.stage_key = 'new' AND s.owner_id IS NULL THEN 'unsorted' ELSE s.stage_key END AS stage_shown,
       v_today - (COALESCE(le.entered_at, s.created_at) AT TIME ZONE 'Asia/Bishkek')::DATE AS stage_days,
       le.lead_id IS NULL AS no_movement_record
     FROM scope s
@@ -410,12 +403,65 @@ BEGIN
     WHERE e.organization_id = p_organization_id AND e.action = 'lead.lifecycle.change' AND e.resource_type = 'lead'
       AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts
       AND e.resource_id IN (SELECT s.id FROM scope s)),
+  -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
+  cohort AS MATERIALIZED (
+    SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
+      l.stage_key AS lead_stage_key
+    FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
+    JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
+    WHERE (NOT p_args ? 'source' OR c.source_key = p_args ->> 'source')
+      AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
+  -- Перенос из amoCRM и карточки, что телефония завела по звонку, конверсию искажают: отдельными группами, как у
+  -- дашборда «Сегодня» (izzhackt/evo_AI_CRM#1941; после слияния обоих правило свести в одну функцию).
+  marks AS MATERIALIZED (
+    SELECT e.lead_id,
+      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
+      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
+    FROM cohort c
+    JOIN platform.external_identifiers e ON e.organization_id = p_organization_id AND e.lead_id = c.id
+    GROUP BY e.lead_id),
+  -- Встреча — по отметке этапа: стоит на шаге встречи или переход в него записан. Передача без отметки — не встреча.
+  meetings AS MATERIALIZED (
+    SELECT r.lead_id, bool_or(r.desired_stage_key = 'meeting_completed') AS completed
+    FROM platform_private.sales_lead_workflow_receipts r
+    JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
+      AND ae.resource_id = r.lead_id
+    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT c.id FROM cohort c)
+      AND r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+      AND ae.before_state ->> 'stage_key' IS DISTINCT FROM ae.after_state ->> 'stage_key'
+    GROUP BY r.lead_id),
+  facts AS MATERIALIZED (
+    SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
+      CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
+      CASE WHEN COALESCE(m.imported, FALSE) THEN 'amocrm'
+        WHEN c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) THEN 'calls'
+        ELSE 'new' END AS part,
+      COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
+        OR t.lead_id IS NOT NULL AS meeting,
+      COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(t.completed, FALSE) AS met
+    FROM cohort c
+    LEFT JOIN marks m ON m.lead_id = c.id
+    LEFT JOIN meetings t ON t.lead_id = c.id),
+  parts AS (
+    SELECT v.part, count(f.id) AS leads, count(*) FILTER (WHERE f.qualified) AS qualified,
+      count(*) FILTER (WHERE f.meeting) AS meeting, count(*) FILTER (WHERE f.met) AS met,
+      count(*) FILTER (WHERE f.handed) AS handed
+    FROM (VALUES ('new'), ('amocrm'), ('calls')) AS v(part)
+    LEFT JOIN facts f ON f.part = v.part
+    GROUP BY v.part
+    UNION ALL
+    SELECT 'with_them', count(*), count(*) FILTER (WHERE f.qualified), count(*) FILTER (WHERE f.meeting),
+      count(*) FILTER (WHERE f.met), count(*) FILTER (WHERE f.handed)
+    FROM facts f),
   owner_keys AS (
-    SELECT owner_id FROM created UNION SELECT owner_id FROM live
+    SELECT owner_id FROM facts WHERE part = 'new' UNION SELECT owner_id FROM live
     UNION SELECT s.owner_id FROM moved m JOIN scope s ON s.id = m.lead_id),
   by_owner AS (
     SELECT COALESCE(platform_private.ai_agent_member_name(p_organization_id, k.owner_id), 'Без ответственного') AS owner,
-      (SELECT count(*) FROM created c WHERE c.owner_id IS NOT DISTINCT FROM k.owner_id) AS created,
+      (SELECT jsonb_build_object('leads', count(*), 'qualified', count(*) FILTER (WHERE f.qualified),
+          'meeting', count(*) FILTER (WHERE f.meeting), 'met', count(*) FILTER (WHERE f.met),
+          'handed', count(*) FILTER (WHERE f.handed))
+        FROM facts f WHERE f.part = 'new' AND f.owner_id IS NOT DISTINCT FROM k.owner_id) AS cohort,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id) AS open,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.stage_days > 7) AS stuck,
       (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.due_on < v_today) AS overdue_step,
@@ -433,25 +479,26 @@ BEGIN
     FROM owner_keys k)
   SELECT jsonb_build_object(
     'period', jsonb_build_object('from', v_from, 'to', v_to),
-    'created_leads', (SELECT count(*) FROM created),
-    'created_from_previous_crm', (SELECT count(*) FROM created WHERE from_previous_crm),
-    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'count', g.n, 'from_previous_crm', g.previous)
-        ORDER BY g.n DESC, g.source_key)
-      FROM (SELECT source_key, count(*) AS n, count(*) FILTER (WHERE from_previous_crm) AS previous FROM created GROUP BY source_key) g),
-      '[]'::JSONB),
-    'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
-      FROM (SELECT stage_key, count(*) AS n FROM created GROUP BY stage_key) g), '[]'::JSONB),
     'cohort', (SELECT jsonb_build_object('rule',
-          'как «Отчёт продаж» → «Динамика по дням»: открытые лиды, созданные в периоде (тестовые не считаются; на экране пока '
-          || 'входят). qualified — доходили до этапа «Лид квалифицирован» (в любой день) или переданы куратору; handed — передача '
-          || 'куратору завершена. «Маркетинг» считает '
-          || 'квалифицированных иначе (этап «Лид квалифицирован» или дальше)',
-        'leads', count(*), 'qualified', count(*) FILTER (WHERE qualified OR handed), 'handed', count(*) FILTER (WHERE handed))
-      FROM cohort),
-    'conversion', (SELECT jsonb_build_object(
-        'rule', 'lead_to_case — доля всех лидов, созданных в периоде (вместе с закрытыми), по которым есть дело студента',
-        'lead_to_case', CASE WHEN count(*) > 0 THEN round(count(*) FILTER (WHERE has_case)::NUMERIC / count(*), 4) END,
-        'leads_with_case', count(*) FILTER (WHERE has_case)) FROM created),
+          'новые лиды периода — как считают «Маркетинг» и «Сегодня»: созданные в эти дни по Бишкеку, без технических карточек '
+          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Числа — без перенесённых из amoCRM '
+          || '(from_amocrm) и без карточек, которые телефония завела по звонку (from_calls); with_them — вместе с ними. '
+          || 'qualified — стоит на этапе «Лид квалифицирован» или дальше, переходил в него или передан; meeting и met — '
+          || 'встреча назначена и проведена по отметке этапа; handed — передан куратору (передача завершена, куратор взял '
+          || 'дело или лид стал студентом). Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
+        || (to_jsonb(p) - 'part') FROM parts p WHERE p.part = 'new')
+      || jsonb_build_object(
+        'from_amocrm', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'amocrm'),
+        'from_calls', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'calls'),
+        'with_them', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'with_them')),
+    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'leads', g.leads,
+        'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_key)
+      FROM (SELECT source_key, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
+          count(*) FILTER (WHERE meeting) AS meeting, count(*) FILTER (WHERE met) AS met,
+          count(*) FILTER (WHERE handed) AS handed
+        FROM facts WHERE part = 'new' GROUP BY source_key) g), '[]'::JSONB),
+    'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage, 'count', g.n) ORDER BY g.n DESC, g.stage)
+      FROM (SELECT stage, count(*) AS n FROM facts WHERE part = 'new' GROUP BY stage) g), '[]'::JSONB),
     'stage_entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'leads', g.n) ORDER BY g.n DESC, g.stage_key)
       FROM (SELECT stage_key, count(*) AS n FROM moved GROUP BY stage_key) g), '[]'::JSONB),
     'closed', jsonb_build_object(
@@ -463,12 +510,12 @@ BEGIN
     'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи», но без тестовых', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
         'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
         'no_step', count(*) FILTER (WHERE due_on IS NULL),
-        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
-          FROM (SELECT stage_key, count(*) AS n FROM live GROUP BY stage_key) g), '[]'::JSONB),
+        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_shown, 'count', g.n) ORDER BY g.n DESC, g.stage_shown)
+          FROM (SELECT stage_shown, count(*) AS n FROM live GROUP BY stage_shown) g), '[]'::JSONB),
         -- Кого догонять: шаг на сегодня и просроченный; у каждого ответственного свои двадцать, чтобы никто не выпал.
         'follow_up_rule', 'до 20 лидов на ответственного: сначала шаг на сегодня, потом просроченные с самых давних; всего '
           || 'таких лидов — overdue_step + due_today',
-        'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_key,
+        'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_shown,
             'due', f.due_on, 'owner', platform_private.ai_agent_member_name(p_organization_id, f.owner_id))
             ORDER BY (f.due_on = v_today) DESC, f.due_on, f.id)
           FROM (SELECT q.*, row_number() OVER (PARTITION BY q.owner_id ORDER BY (q.due_on = v_today) DESC, q.due_on, q.id) AS place
@@ -482,14 +529,15 @@ BEGIN
         'count', count(*) FILTER (WHERE stage_days > 7), 'open_total', count(*),
         'share', CASE WHEN count(*) > 0 THEN round(count(*) FILTER (WHERE stage_days > 7)::NUMERIC / count(*), 4) END,
         'without_recorded_movement', count(*) FILTER (WHERE stage_days > 7 AND no_movement_record),
-        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
-          FROM (SELECT stage_key, count(*) AS n FROM live WHERE stage_days > 7 GROUP BY stage_key) g), '[]'::JSONB),
-        'oldest', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', o.id, 'stage', o.stage_key, 'days', o.stage_days,
+        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_shown, 'count', g.n) ORDER BY g.n DESC, g.stage_shown)
+          FROM (SELECT stage_shown, count(*) AS n FROM live WHERE stage_days > 7 GROUP BY stage_shown) g), '[]'::JSONB),
+        'oldest', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', o.id, 'stage', o.stage_shown, 'days', o.stage_days,
             'owner', platform_private.ai_agent_member_name(p_organization_id, o.owner_id)) ORDER BY o.stage_days DESC, o.id)
           FROM (SELECT * FROM live WHERE stage_days > 7 ORDER BY stage_days DESC, id LIMIT 10) o), '[]'::JSONB))
       FROM live),
     'stage_entries_rule', 'сколько лидов переходили в этап за период (по журналу смен этапа)',
-    'by_owner_rule', 'по нынешнему ответственному лида; qualified_entries и meetings_* — его лиды, переходившие в этап за период',
+    'by_owner_rule', 'по нынешнему ответственному лида; cohort — его новые лиды периода по тому же определению, что сверху; '
+      || 'qualified_entries и meetings_* — его лиды, переходившие в этап за период (работа за период, не конверсия)',
     'by_owner', COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.open DESC, o.owner) FROM by_owner o), '[]'::JSONB))
   INTO v_out;
   RETURN v_out;

@@ -349,7 +349,7 @@ export default async function ProfilePart({
     view ? leadAnketaHasContent(view.profile, view.details) : true,
   );
   // Дело студента (06.11.2026): «Анкета» - раздел «Обзора». Прежний адрес `?tab=anketa` (уведомления, ссылки проверки
-  // документов) читает «Обзор»; раскрытие раздела решает `Profile` по тому же адресу. Права те же, что у бывшей
+  // документов) читает «Обзор»; якорь `#case-anketa` ведёт к карточке «Анкета». Права те же, что у бывшей
   // вкладки: `resolveTab` их уже проверил.
   const tab = requestedTab === "anketa" && Boolean(view?.details.routeTarget.studentCaseId && view.details.admissions)
     ? "overview" : requestedTab;

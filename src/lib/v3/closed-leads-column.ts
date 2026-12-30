@@ -1,7 +1,7 @@
 import type { ClosedLeadRow } from "../platform-closure-contract.ts";
 
-/** Строка колонки «Проваленные»: только то, что стоит на карточке. */
-export type ClosedColumnLead = Pick<ClosedLeadRow, "leadId" | "name" | "ownerName" | "closedAt" | "reason" | "note">;
+/** Строка колонки «Проваленные»: только то, что стоит на карточке. `photoUrl` — как у `PipelineLead`. */
+export type ClosedColumnLead = Pick<ClosedLeadRow, "leadId" | "name" | "ownerName" | "closedAt" | "reason" | "note"> & Readonly<{ photoUrl?: string | null }>;
 export type ClosedLeadsColumnPage = Readonly<{ rows: readonly ClosedColumnLead[]; nextCursor: string | null }>;
 
 /** Страница колонки из браузера; отказ или сбой — исключение: колонка говорит «не удалось», а не «лидов нет». */

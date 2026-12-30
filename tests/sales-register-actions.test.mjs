@@ -54,7 +54,7 @@ function world({ actor = MANAGER, answer = {} } = {}) {
   const calls = [];
   const receipts = {
     sales_register_write_access: () => ({ data: true }),
-    create_sales_report_handoff_v2: (args) => ({ data: { organization_id: ORG, operation: "create", request_id: args.p_request_id, record_id: id(7),
+    create_sales_report_handoff_v3: (args) => ({ data: { organization_id: ORG, operation: "create", request_id: args.p_request_id, record_id: id(7),
       version: "1", report_month: "2026-12-01", student_case_id: id(8), curator_membership_id: args.p_curator_membership_id } }),
     manage_sales_register_v3: (args) => ({ data: { organization_id: ORG, operation: args.p_operation, request_id: args.p_request_id,
       record_id: args.p_record_id, version: String(args.p_expected_version + 1) } }),
@@ -73,7 +73,7 @@ const form = (values) => { const data = new FormData(); for (const [key, value] 
 const written = (calls) => calls.filter(({ fn }) => fn !== "sales_register_write_access");
 
 const CREATE = { operation: "create", request_id: id(3), record_id: "", expected_version: "0", lead_id: id(5), curator_membership_id: id(6),
-  parent_name: "", parent_phone: "", paid_date: "", receipt_note: "" };
+  country: "CN", parent_name: "", parent_phone: "", paid_date: "", receipt_note: "" };
 const EDIT = { operation: "update", request_id: id(3), record_id: id(7), expected_version: "2", reason: "SRA edit", report_month: "2026-12-01",
   signing_date: "2026-12-02", applicant_name: "SRA Student", phone: "", country: "", university: "", program: "", direction: "", intake: "",
   contract_number: "", manager_label: "", status_raw: "", owner_membership_id: "", service_cost_raw: "", service_cost_minor: "100000",
@@ -85,8 +85,8 @@ const EDIT = { operation: "update", request_id: id(3), record_id: id(7), expecte
 test("«Добавить продажу» sends only the filled payment fields; empty ones stay with the lead card", async () => {
   let calls = world();
   assert.equal((await app.saveSalesRegisterAction(IDLE, form(CREATE))).status, "saved");
-  assert.deepEqual(written(calls), [{ fn: "create_sales_report_handoff_v2", args: { p_organization_id: ORG, p_request_id: id(3), p_lead_id: id(5),
-    p_curator_membership_id: id(6), p_report_month: null, p_details: {} } }]);
+  assert.deepEqual(written(calls), [{ fn: "create_sales_report_handoff_v3", args: { p_organization_id: ORG, p_request_id: id(3), p_lead_id: id(5),
+    p_curator_membership_id: id(6), p_report_month: null, p_details: {}, p_country: "CN" } }]);
   calls = world();
   await app.saveSalesRegisterAction(IDLE, form({ ...CREATE, paid_date: "2026-12-03", receipt_note: " cash " }));
   assert.deepEqual(written(calls)[0].args.p_details, { paid_date: "2026-12-03", receipt_note: "cash" });
@@ -98,6 +98,32 @@ test("«Добавить продажу» refuses fields it does not have (the m
     assert.equal((await app.saveSalesRegisterAction(IDLE, form({ ...CREATE, ...extra }))).status, "invalid", Object.keys(extra)[0]);
     assert.deepEqual(written(calls), []);
   }
+});
+
+test("«Добавить продажу» needs a study country code; without one nothing reaches the database", async () => {
+  const withoutCountry = Object.fromEntries(Object.entries(CREATE).filter(([key]) => key !== "country"));
+  for (const bad of [withoutCountry, ...["", "US", "cn", "Китай", "undecided"].map((country) => ({ ...CREATE, country }))]) {
+    const calls = world();
+    assert.equal((await app.saveSalesRegisterAction(IDLE, form(bad))).status, "invalid", JSON.stringify(bad.country));
+    assert.deepEqual(written(calls), [], JSON.stringify(bad.country));
+  }
+  for (const [message, status] of [["sales_register_country_required", "invalid"], ["sales_register_request_id_conflict", "request_conflict"]]) {
+    const calls = world({ answer: { create_sales_report_handoff_v3: () => ({ error: { code: "22023", message } }) } });
+    assert.equal((await app.saveSalesRegisterAction(IDLE, form(CREATE))).status, status, message);
+    assert.equal(written(calls).length, 1, "no second command without the country");
+  }
+});
+
+test("the sale form search reads the intake options with the анкета country, else the earlier read", async () => {
+  const options = { organization_id: ORG, curators: [], leads: [{ id: id(5), label: "SRA Lead", phone: "", owner_id: id(2) }] };
+  const current = { ...options, leads: [{ ...options.leads[0], application_country: "MY" }], country_curators: { CN: null, MY: null } };
+  let calls = world({ answer: { sales_register_intake_options_v2: () => ({ data: current }) } });
+  assert.equal((await app.searchSalesRegisterStudentsAction("SRA")).leads[0].applicationCountry, "MY");
+  assert.deepEqual(written(calls).map((call) => call.fn), ["sales_register_intake_options_v2"]);
+  calls = world({ answer: { sales_register_intake_options_v2: () => ({ error: { code: "PGRST202", message: "" } }),
+    sales_register_intake_options: () => ({ data: options }) } });
+  assert.equal((await app.searchSalesRegisterStudentsAction("SRA")).leads[0].applicationCountry, null);
+  assert.deepEqual(written(calls).map((call) => call.fn), ["sales_register_intake_options_v2", "sales_register_intake_options"]);
 });
 
 test("«Исправить запись» sends every payment field and the whole list of extra payments; archive sends none", async () => {

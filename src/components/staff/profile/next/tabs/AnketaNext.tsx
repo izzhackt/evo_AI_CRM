@@ -1,34 +1,22 @@
 import { Suspense } from "react";
 
-import { CARD_FRAME } from "@/components/kit/card-classes";
 import { KeyFacts } from "@/components/kit/KeyFacts";
 import { formatStudentApplicationAnswers, submittedDate } from "@/lib/student-application-presentation";
 
-import { StudentProfileFields } from "../../StudentProfileFields";
 import type { PersonProfile, ProfileDraft } from "../../types";
-import { MoreSheet } from "../MoreSheet";
 import { NamedCard } from "../NamedCard";
 import { AnketaOtherFacts, AnketaOtherFactsLoader, interestNeeded, otherFactsShown } from "./AnketaOtherFacts";
 
-type Props = Readonly<{
-  profile: PersonProfile;
-  draft: ProfileDraft;
-  fieldsRequestId: string;
-  fieldsReadOnly: boolean;
-  documentsHref: string | null;
-  routeHref: string | null;
-}>;
+type Props = Readonly<{ profile: PersonProfile; draft: ProfileDraft }>;
 
 /**
- * Вкладка «Анкета» в «Новом виде»: «Заполнено студентом» (ответы анкеты платформы данными, «требуют проверки» - за «?»),
- * «Анкета студента» (прежняя форма проверки полей и файлов в карточках набора: `StudentProfileFields nextUi`) и «Другие сведения
- * дела» - карточкой («Сведения о лиде» у лида, «Сведения дела», когда рядом нет ответов анкеты), а когда есть форма полей, кнопкой с панелью. Данные, права и команды те же, что у прежней вкладки.
+ * Вкладка «Анкета» лида в «Новом виде»: «Заполнено студентом» (ответы анкеты платформы, «требуют проверки» - за «?») и
+ * «Сведения о лиде». У дела студента вкладки нет: всё стоит карточкой «Анкета» в «Обзоре» (`next/anketa/CaseAnketa`,
+ * 30.12.2026).
  */
-export function AnketaNext({ profile, draft, fieldsRequestId, fieldsReadOnly, documentsHref, routeHref }: Props) {
+export function AnketaNext({ profile, draft }: Props) {
   const application = draft.studentApplication;
   const other = otherFactsShown(profile, draft);
-  // Карточка без формы полей: у лида дела нет («Сведения о лиде»); «Другие» она только рядом с ответами анкеты, иначе их не с чем сравнивать.
-  const otherTitle = !profile.student ? "Сведения о лиде" : application ? "Другие сведения дела" : "Сведения дела";
   // «Интересует» читается отдельно: пока оно читается, на месте строка о загрузке, остальная вкладка рисуется сразу.
   const otherFacts = interestNeeded(profile)
     ? <Suspense fallback={<p role="status" className="t-body-compact text-fg-3">Загружаем…</p>}><AnketaOtherFactsLoader profile={profile} draft={draft} /></Suspense>
@@ -46,28 +34,10 @@ export function AnketaNext({ profile, draft, fieldsRequestId, fieldsReadOnly, do
           <KeyFacts columns={2} facts={[...formatStudentApplicationAnswers(application.questionnaire), { label: "Почта", value: application.email }]} />
         </NamedCard>
       ) : null}
-      {draft.profileFields ? (
-        <StudentProfileFields
-          key={draft.profileFields.studentCaseId}
-          cardClass={CARD_FRAME}
-          snapshot={draft.profileFields}
-          requestId={fieldsRequestId}
-          applications={profile.applications.map(({ id, institution, program }) => ({ id, institution, program }))}
-          readOnly={fieldsReadOnly}
-          sourceVersions={draft.profileFieldSources}
-          documentsHref={documentsHref}
-          routeHref={routeHref}
-        />
+      {other ? (
+        <NamedCard title={profile.student ? "Сведения дела" : "Сведения о лиде"} testId="v3-anketa-other-card">{otherFacts}</NamedCard>
       ) : null}
-      {other && draft.profileFields ? (
-        <MoreSheet label="Другие сведения дела" title="Другие сведения дела" testId="v3-anketa-other-open">
-          {otherFacts}
-        </MoreSheet>
-      ) : null}
-      {other && !draft.profileFields ? (
-        <NamedCard title={otherTitle} testId="v3-anketa-other-card">{otherFacts}</NamedCard>
-      ) : null}
-      {!other && !application && !draft.profileFields ? <p className="t-body-compact text-fg-2">Других сведений нет.</p> : null}
+      {!other && !application ? <p className="t-body-compact text-fg-2">Других сведений нет.</p> : null}
     </div>
   );
 }

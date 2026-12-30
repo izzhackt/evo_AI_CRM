@@ -128,6 +128,24 @@ test("вкладка «Мои»: ограничение роли (очередь
   assert.equal(mine.calls[0].args.p_queue, "sales");
 });
 
+test("вкладка «Мои»: строка чата из базы несёт пустые поля «Ранее» и разбирается в список", async () => {
+  // Форма ответа staff_communication_mine_page: у каждой строки есть три служебных поля «Ранее», у строки чата они пустые.
+  const at = "2026-12-11T08:00:00+00:00";
+  const chat = (n, direction) => ({
+    conversation_id: `42900000-0000-4000-8000-0000000000b${n}`, student_case_id: null, queue: "sales", status: "open",
+    subject: "Синтетический чат", waha_session_name: null, kommo_account_id: null, kommo_conversation_id: null,
+    amocrm_account_id: null, amocrm_lead_id: null, amocrm_contact_id: null, created_at: at, sort_at: at,
+    last_message_direction: direction, last_message_at: at, waiting_since: direction === "inbound" ? at : null,
+    resume_sort_at: null, resume_conversation_id: null, resume_waiting: null,
+  });
+  const stop = { ...Object.fromEntries(Object.keys(chat(0, null)).map(key => [key, null])), resume_sort_at: at, resume_conversation_id: "42900000-0000-4000-8000-0000000000a1" };
+  const client = { schema: () => ({ rpc: () => Promise.resolve({ data: [chat(2, "inbound"), chat(1, "outbound"), stop], error: null }) }) };
+  const page = await listPlatformConversations(ACTOR, { mineOnly: true }, { client });
+  assert.deepEqual(page.rows.map(row => row.id), ["42900000-0000-4000-8000-0000000000b2", "42900000-0000-4000-8000-0000000000b1"]);
+  assert.equal(page.hasNext, true);
+  assert.deepEqual({ ...page.nextCursor }, { sortAt: at, id: "42900000-0000-4000-8000-0000000000a1" });
+});
+
 test("вкладка «Мои»: служебная строка потолка чтения становится курсором «Ранее», а не строкой списка", async () => {
   const resume = { conversation_id: null, resume_sort_at: "2026-12-11T08:00:00+00:00", resume_conversation_id: "42900000-0000-4000-8000-0000000000a1", resume_waiting: false };
   const client = { schema: () => ({ rpc: () => Promise.resolve({ data: [resume], error: null }) }) };

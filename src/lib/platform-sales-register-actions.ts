@@ -14,6 +14,7 @@ import { refreshConfirmedSelfHandoffSession } from "./server/self-handoff-sessio
 import { parseSalesRecordLeadLinkReceipt, type SalesRecordLeadLinkActionState, type SalesRecordLeadOption } from "./sales-record-lead-contract";
 import { parseSalesWithdrawalNote, parseSalesWithdrawalReceipt, type SalesWithdrawalActionState } from "./sales-withdrawal-contract";
 import { parseSalesEvoRates, parseSalesRateInput, SALES_RATE_CURRENCIES, type SalesRateCurrency } from "./sales-evo-rate";
+import { isStudyCountryCode } from "./study-countries.ts";
 
 export type SalesRegisterActionState = Readonly<{
   status: "idle" | "saved" | "invalid" | "forbidden" | "stale" | "request_conflict" | "unavailable" | "already_transferred" | "conditions_missing";
@@ -25,7 +26,7 @@ const REASON = ["reason"] as const;
 // The report chooses an existing lead + curator (unified workflow S2, plan
 // §6); conditions themselves are never re-entered here — they live on the
 // lead card and platform.create_sales_report_handoff reads them server-side.
-const INTAKE = ["lead_id", "curator_membership_id"] as const;
+const INTAKE = ["lead_id", "curator_membership_id", "country"] as const;
 const EDIT = ["report_month", "signing_date", "applicant_name", "phone", "country", "university", "program", "direction", "intake",
   "contract_number", "manager_label", "status_raw", "owner_membership_id", "service_cost_raw", "service_cost_minor",
   "service_cost_currency", "paid_raw", "paid_minor", "paid_currency", "needs_review", "notes"] as const;
@@ -65,12 +66,15 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   let contractCurrency: string | null = null;
   let leadId: string | null = null;
   let curatorId: string | null = null;
+  let country: string | null = null;
   let reason = "";
   if (operation === "create") {
     if (!staffHasPermission(actor, "lead.sales.workflow.manage")) return outcome(form, "invalid");
     leadId = parseSalesUuid(fields.get("lead_id"));
     curatorId = parseSalesUuid(fields.get("curator_membership_id"));
-    if (!leadId || !curatorId) return outcome(form, "invalid");
+    // Страна договора решает, в какую воронку поступления идёт дело: код из общего списка стран.
+    country = fields.get("country") ?? null;
+    if (!leadId || !curatorId || !isStudyCountryCode(country)) return outcome(form, "invalid");
   } else {
     reason = fields.get("reason")?.trim() ?? "";
     if (reason.length < 1 || reason.length > 1000) return outcome(form, "invalid");
@@ -109,9 +113,9 @@ export async function saveSalesRegisterAction(_previous: SalesRegisterActionStat
   let needsLogin = false;
   try {
     const client = await createSupabaseServerClient();
-    const { data, error } = operation === "create" ? await client.schema("platform").rpc("create_sales_report_handoff_v2", {
+    const { data, error } = operation === "create" ? await client.schema("platform").rpc("create_sales_report_handoff_v3", {
       p_organization_id: actor.organizationId, p_request_id: requestId, p_lead_id: leadId,
-      p_curator_membership_id: curatorId, p_report_month: null, p_details: details,
+      p_curator_membership_id: curatorId, p_report_month: null, p_details: details, p_country: country,
     }) : await client.schema("platform").rpc("manage_sales_register_v3", {
       p_organization_id: actor.organizationId, p_operation: operation, p_record_id: recordId,
       p_expected_version: version, p_fields: payload, p_paid_contract_minor: contractMinor,

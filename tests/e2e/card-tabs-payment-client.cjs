@@ -49,7 +49,7 @@ function scenarios(fx) {
   const longNames = { ...same, payments: same.payments.map((payment, index) => ({ ...payment, receipts: [{ id: fx.uuid("73737373", 50 + index), originalFilename: LONG, uploadedAt: "2026-09-12T06:00:00.000Z" }] })) };
   const part = { ...same, tranches: [{ ...unpaid(1, "Первый платёж", "90000", "2026-09-20"), totalPaidMinor: "40000", outstandingMinor: "50000" }],
     payments: [{ ...many[0], obligationId: fx.uuid("71717171", 1), amountMinor: "40000" }], paidMinor: "40000", remainingMinor: "110000", trancheSumMinor: "90000" };
-  return { part: view({ agreement: part, costEditable: true }), same: view(), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+  return { part: view({ agreement: part, costEditable: true }), same: view(), kgs: view({ costEditable: true, rates: { USD: 87.5, EUR: 100 } }), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
     removed: view({ removals: removals(fx) }),
     receipts: view({ studentReceipts: [receipt], pendingReceipts: pending }), longnames: view({ agreement: longNames, studentReceipts: [receipt], pendingReceipts: pending }) };
 }
@@ -146,6 +146,26 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       await page.getByRole("button", { name: "Отметить оплату" }).click();
       const fromRow = await remaining();
       report(`${label}: «Осталось: X» is shown for the chosen payment (default, fully paid, and from a row)`, byDefault === "900 USD" && paidUp === "0 USD" && fromRow === "900 USD", { byDefault, paidUp, fromRow });
+      await context.close();
+    }
+
+    // Курс EVO: рядом с «Осталось» и под полем суммы - сомы, и они меняются, пока сумму печатают; отправляется прежняя сумма в валюте.
+    {
+      const { context, page, errors } = await open("kgs", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      const hints = async () => (await slot.locator("[data-kgs-hint]").allInnerTexts()).map((text) => text.replace(/\s+/gu, " "));
+      const before = await hints();
+      await slot.locator("input[name=amount]").fill("400");
+      const typed = await hints();
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.screenshot({ path: join(outDir, `money-kgs-form-${key}.png`), fullPage: true });
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: soms follow the typed amount, the posted amount and currency do not change`, before.join() === "≈ 78 750 сом"
+        && typed.join() === "≈ 78 750 сом,≈ 35 000 сом" && field(call, "amount") === "400" && field(call, "currency") === "USD" && errors.length === 0, { before, typed, call, errors });
       await context.close();
     }
 

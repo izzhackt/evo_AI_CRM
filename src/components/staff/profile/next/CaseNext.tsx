@@ -25,7 +25,7 @@ export const CASE_SUMMARY_REPEATED_ON = ["overview"] as const;
 export function caseNextParts(source: CaseNextSource, actions: ReactNode, tab: string | null = null): Readonly<{
   header: ReactNode;
   overview: ReactNode;
-  /** «Обзор» с блоком внизу левой колонки - свёрнутой «Анкетой», которую собирает `Profile`. */
+  /** «Обзор» с блоком под столбцами - «Анкетой», которую собирает `Profile`. */
   overviewWith: (footer: ReactNode) => ReactNode;
   history: ReactNode;
   actions: ReactNode;

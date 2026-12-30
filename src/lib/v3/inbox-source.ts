@@ -10,6 +10,7 @@ import type {
 } from "@/components/staff/Inbox";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import {
+  conversationAvatarUrl,
   getPlatformConversationAvatars,
   getPlatformConversationCommandContext,
   getPlatformConversationLastMessages,
@@ -190,7 +191,7 @@ async function readAvatarUrls(
 ): Promise<ReadonlyMap<string, string>> {
   try {
     const versions = await getPlatformConversationAvatars(actor, ids);
-    return new Map([...versions].map(([id, version]) => [id, `/api/v3/inbox/conversations/${id}/avatar?v=${version}`]));
+    return new Map([...versions].map(([id, version]) => [id, conversationAvatarUrl(id, version)]));
   } catch {
     return new Map();
   }

@@ -7,12 +7,13 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
 import { PERIODS, periodLabel, type Period } from "@/lib/v3/funnel-source";
 import { readChineseLessonStaff } from "@/lib/v3/chinese-lesson-source";
+import { readChineseCoursesStaff } from "@/lib/v3/chinese-course-source";
 import { readMarketingLeads, readMarketingOverview, readMarketingRecent } from "@/lib/v3/marketing-source";
 
 /** Откуда цифры вкладки «Отчёты»: одна видимая строка под заголовком (каждый источник назван). */
 const REPORT_SOURCE = "Данные Meta Ads и Instagram приходят из Windsor.ai. Цена заявки и договора — во вкладке «Обзор».";
 
-const CHINESE_META = "Бесплатный урок китайского: когда он пройдёт и кто записался.";
+const CHINESE_META = "Курсы и бесплатный урок китайского: кто записался.";
 
 /**
  * Свойства «Маркетинга» нового вида — только данные: те же чтения, что у прежних видов страницы (`readMarketingOverview`,
@@ -41,8 +42,9 @@ export async function marketingNextProps(input: Readonly<{
     key: tab.key, label: tab.title, href: marketingHref({ view: tab.key, period: hrefPeriod, filters }),
   }));
   if (view === "chinese") {
-    // Вкладка «Китайский»: урок и записавшиеся; периода у неё нет (как у «Отчётов»).
-    return { view, meta: CHINESE_META, tabs, period: null, body: { kind: "chinese", read: await readChineseLessonStaff(actor), retryHref: marketingHref({ view: "chinese", period: hrefPeriod }) } };
+    // Вкладка «Китайский»: курсы, урок и записавшиеся; периода у неё нет (как у «Отчётов»).
+    const [read, courses] = await Promise.all([readChineseLessonStaff(actor), readChineseCoursesStaff(actor)]);
+    return { view, meta: CHINESE_META, tabs, period: null, body: { kind: "chinese", read, courses, retryHref: marketingHref({ view: "chinese", period: hrefPeriod }) } };
   }
   if (view === "reports") {
     return { view, meta: REPORT_SOURCE, tabs, period: null, body: { kind: "reports", read: report, retryHref: marketingHref({ view: "reports", period: hrefPeriod }) } };

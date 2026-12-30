@@ -1,0 +1,773 @@
+-- 513: инструменты отчётов ОП у агента «Директор» (задача владельца 31.12.2026: «агент для отчетов ОП… инструменты и всё
+-- такое, чтобы он давал хорошие отчёты… по продажам»). НОМЕР ВРЕМЕННЫЙ: окончательный назначает ведущая сессия перед слиянием.
+--
+-- Что расходилось с экранами CRM (сверка 31.12.2026):
+--   * «Отчёт продаж» считает по дате продажи (427), с долгом по курсу EVO и без отказов; `sales_report` считал по месяцу
+--     отчёта, без долга и курса;
+--   * «Получено за месяц» с «Отчётов» агенту недоступно: `payments_summary.received` — только оплаты по делам;
+--   * «Долги студентов» и «Звонки» агенту были недоступны; `funnel_stats` считал «зависшими» по updated_at, хотя факт
+--     компании — «без движения по этапам больше 7 дней», и не было ни движения по этапам, ни конверсии как на экране.
+--
+-- Что делает:
+--   1. `telephony_report_v1`, `student_debts_v2` и `reports_month_received_v1` разделены на закрытое ядро и обёртку с
+--      прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
+--   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
+--      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
+--   3. `funnel_stats` (аргументы прежние): лиды из прежней системы (amoCRM) отдельно, когорта как «Динамика по дням», движение по этапам по
+--      журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги по ответственным.
+--   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
+--      `student_debts` (итоги «Долгов студентов»).
+--   5. Отчёты по всей организации: только агенту `director` (проверка здесь и в tools.json) и не в запуске по событию (420).
+-- Ничего не включает и не отправляет.
+BEGIN;
+
+DO $a513_guard$
+BEGIN
+  IF to_regprocedure('platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'a513_already_applied' USING ERRCODE = '55000';
+  END IF;
+  IF to_regprocedure('platform.telephony_report_v1(uuid,date,date)') IS NULL
+    OR to_regprocedure('platform.student_debts_v2(uuid)') IS NULL
+    OR to_regprocedure('platform.reports_month_received_v1(uuid,integer,integer)') IS NULL
+    OR to_regprocedure('platform.ai_agent_tool_sales_report_v1(uuid,text,jsonb)') IS NULL
+    OR to_regprocedure('platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)') IS NULL
+    OR to_regprocedure('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)') IS NULL
+    OR to_regprocedure('platform_private.sales_register_row_v4(platform_private.sales_register)') IS NULL
+    OR to_regprocedure('platform_private.sales_fx_rates_payload(uuid)') IS NULL
+    OR to_regprocedure('platform_private.sales_manager_label_key(text)') IS NULL
+    OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
+    OR to_regprocedure('platform_private.telephony_work_seconds_between(timestamptz,timestamptz,smallint[],time,time)') IS NULL THEN
+    RAISE EXCEPTION 'a513_prerequisite_missing' USING ERRCODE = '55000';
+  END IF;
+  -- sales_report и funnel_stats переписываются целиком: другое тело — значит их меняли после этой миграции, отказ.
+  IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
+        WHERE p.oid = 'platform.ai_agent_tool_sales_report_v1(uuid,text,jsonb)'::REGPROCEDURE)
+      IS DISTINCT FROM '290ca55732b696fcea6d681855d6d5ee'
+    OR (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
+        WHERE p.oid = 'platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)'::REGPROCEDURE)
+      IS DISTINCT FROM '18ffe5d662986924c4c952cc2de6dfed' THEN
+    RAISE EXCEPTION 'a513_tool_body_drift' USING ERRCODE = '55000';
+  END IF;
+END
+$a513_guard$;
+
+-- Замена фрагмента тела функции: якорь обязан встретиться ровно один раз, иначе миграция падает.
+CREATE FUNCTION pg_temp.a513_once(p_body TEXT, p_old TEXT, p_new TEXT, p_label TEXT)
+RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  IF length(p_body) - length(replace(p_body, p_old, '')) <> length(p_old) THEN
+    RAISE EXCEPTION 'a513_anchor_drift:%', p_label USING ERRCODE = '55000';
+  END IF;
+  RETURN replace(p_body, p_old, p_new);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 1. «Звонки»: ядро отчёта без проверки прав, экранная функция — прежние проверки и вызов ядра.
+-- ---------------------------------------------------------------------------
+DO $a513_telephony$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE;
+  body := pg_temp.a513_once(body, $gate$  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
+   WHERE a.organization_id = p_organization_id AND a.platform_role IS DISTINCT FROM 'student' LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
+  END IF;
+  v_all := platform_private.staff_can_access(p_organization_id, v_actor.membership_id,
+    'telephony.report.read.all', 'organization', p_organization_id);
+  IF NOT v_all AND NOT platform_private.staff_can_access(p_organization_id, v_actor.membership_id,
+       'telephony.report.read.own', 'organization', p_organization_id) THEN
+    RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
+  END IF;
+$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+  v_all := p_all;
+  SELECT p_membership_id AS membership_id INTO v_actor;
+$core$, 'telephony.gate');
+  EXECUTE 'CREATE FUNCTION platform_private.telephony_report_core_v1(p_organization_id UUID, p_from DATE, p_to DATE, '
+    || 'p_all BOOLEAN, p_membership_id UUID) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS '
+    || quote_literal(body);
+END
+$a513_telephony$;
+
+CREATE OR REPLACE FUNCTION platform.telephony_report_v1(
+  p_organization_id UUID,
+  p_from DATE,
+  p_to DATE
+) RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_actor RECORD;
+  v_all BOOLEAN;
+BEGIN
+  IF p_organization_id IS NULL OR p_from IS NULL OR p_to IS NULL OR NOT isfinite(p_from) OR NOT isfinite(p_to)
+     OR p_from < DATE '2020-01-01' OR p_to > DATE '2200-01-01' OR p_to < p_from OR p_to - p_from > 365 THEN
+    RAISE EXCEPTION 'telephony_report_invalid' USING ERRCODE = '22023';
+  END IF;
+  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
+   WHERE a.organization_id = p_organization_id AND a.platform_role IS DISTINCT FROM 'student' LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
+  END IF;
+  v_all := platform_private.staff_can_access(p_organization_id, v_actor.membership_id,
+    'telephony.report.read.all', 'organization', p_organization_id);
+  IF NOT v_all AND NOT platform_private.staff_can_access(p_organization_id, v_actor.membership_id,
+       'telephony.report.read.own', 'organization', p_organization_id) THEN
+    RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
+  END IF;
+  RETURN platform_private.telephony_report_core_v1(p_organization_id, p_from, p_to, v_all, v_actor.membership_id);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. «Долги студентов»: так же.
+-- ---------------------------------------------------------------------------
+DO $a513_debts$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.student_debts_v2(uuid)'::REGPROCEDURE;
+  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  FROM platform.current_actor_authority() a
+  WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
+    AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF v_actor.platform_role IS DISTINCT FROM 'admin'::platform.business_role
+    AND NOT platform_private.report_link_finance_org_access(v_actor.organization_id, v_actor.membership_id)
+  THEN
+    RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
+  END IF;
+$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$core$, 'debts.gate');
+  -- Экран берёт 500 крупнейших строк (в любых валютах), инструменту нужны все: сомы в мелких единицах иначе вытесняют доллары.
+  body := pg_temp.a513_once(body, $top$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT 500$top$,
+    $all$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT p_row_limit$all$, 'debts.limit');
+  EXECUTE 'CREATE FUNCTION platform_private.student_debts_core_v1(p_organization_id UUID, p_row_limit INTEGER DEFAULT 500) '
+    || 'RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
+END
+$a513_debts$;
+
+CREATE OR REPLACE FUNCTION platform.student_debts_v2(p_organization_id UUID)
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_actor RECORD;
+BEGIN
+  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  FROM platform.current_actor_authority() a
+  WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
+    AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF v_actor.platform_role IS DISTINCT FROM 'admin'::platform.business_role
+    AND NOT platform_private.report_link_finance_org_access(v_actor.organization_id, v_actor.membership_id)
+  THEN
+    RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
+  END IF;
+  RETURN platform_private.student_debts_core_v1(p_organization_id);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2б. «Получено за месяц» («Отчёты» → «Главное», 446/499): так же.
+-- ---------------------------------------------------------------------------
+DO $a513_received$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE;
+  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  FROM platform.current_actor_authority() a
+  WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
+    AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF v_actor.platform_role IS DISTINCT FROM 'admin'::platform.business_role
+    AND NOT platform_private.report_link_finance_org_access(v_actor.organization_id, v_actor.membership_id)
+  THEN
+    RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
+  END IF;
+$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$core$, 'received.gate');
+  EXECUTE 'CREATE FUNCTION platform_private.reports_month_received_core_v1(p_organization_id UUID, p_year INTEGER, '
+    || 'p_month INTEGER) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
+END
+$a513_received$;
+
+CREATE OR REPLACE FUNCTION platform.reports_month_received_v1(p_organization_id UUID, p_year INTEGER, p_month INTEGER)
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_actor RECORD;
+BEGIN
+  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  FROM platform.current_actor_authority() a
+  WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
+    AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF v_actor.platform_role IS DISTINCT FROM 'admin'::platform.business_role
+    AND NOT platform_private.report_link_finance_org_access(v_actor.organization_id, v_actor.membership_id)
+  THEN
+    RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
+  END IF;
+  RETURN platform_private.reports_month_received_core_v1(p_organization_id, p_year, p_month);
+END
+$$;
+
+REVOKE ALL ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, BOOLEAN, UUID),
+  platform_private.student_debts_core_v1(UUID, INTEGER), platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER) IS
+  '513: расчёт «Получено за месяц» (446/499) без проверки прав; зовут только reports_month_received_v1 и инструмент агента sales_report.';
+COMMENT ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, BOOLEAN, UUID) IS
+  '513: расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
+COMMENT ON FUNCTION platform_private.student_debts_core_v1(UUID, INTEGER) IS
+  '513: расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
+
+-- ---------------------------------------------------------------------------
+-- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
+--    по курсу EVO, менеджеров и отказы считает приложение теми же функциями, что страница. Персональные поля пустые.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION platform.ai_agent_tool_sales_report_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  a platform_private.ai_agents; v_from DATE; v_to DATE; v_end DATE; v_rows JSONB; v_undated BIGINT; v_managers JSONB;
+  v_targets JSONB; v_received JSONB; v_signed_from DATE; v_signed_to DATE;
+BEGIN
+  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'sales_report', p_args);
+  IF a.key <> 'director' THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  BEGIN
+    v_from := (p_args ->> 'from_month' || '-01')::DATE;
+    v_to := (COALESCE(p_args ->> 'to_month', p_args ->> 'from_month') || '-01')::DATE;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END;
+  IF v_to < v_from OR v_to > v_from + INTERVAL '36 months' THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
+  v_end := (v_to + INTERVAL '1 month' - INTERVAL '1 day')::DATE;
+  -- Отбор по дате продажи внутри месяцев (отчёт за день и неделю).
+  IF p_args ? 'signed_from' THEN v_signed_from := platform_private.ai_agent_arg_date(p_args, 'signed_from'); END IF;
+  IF p_args ? 'signed_to' THEN v_signed_to := platform_private.ai_agent_arg_date(p_args, 'signed_to'); END IF;
+  IF v_signed_from < v_from OR v_signed_from > v_end OR v_signed_to < v_from OR v_signed_to > v_end
+    OR v_signed_to < v_signed_from THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(x.row || jsonb_build_object(
+      'applicant_name', '—', 'phone', '', 'parent_name', '', 'parent_phone', '', 'notes', '', 'contract_number', '',
+      'status_raw', '', 'receipt_note', '', 'receipts', '[]'::JSONB,
+      -- Пустота «стоимости» и «оплаты» решает, считается ли долг; сам текст не отдаётся.
+      'service_cost_raw', CASE WHEN regexp_replace(COALESCE(x.row ->> 'service_cost_raw', ''), '[\s\u00a0\ufeff]+', '', 'g') <> ''
+        THEN '—' ELSE '' END,
+      'paid_raw', CASE WHEN regexp_replace(COALESCE(x.row ->> 'paid_raw', ''), '[\s\u00a0\ufeff]+', '', 'g') <> ''
+        THEN '—' ELSE '' END,
+      'extra_payments', COALESCE((SELECT jsonb_agg(e.value || jsonb_build_object('note', '') ORDER BY e.n)
+        FROM jsonb_array_elements(x.row -> 'extra_payments') WITH ORDINALITY AS e(value, n)), '[]'::JSONB),
+      'withdrawal', CASE WHEN jsonb_typeof(x.row -> 'withdrawal') = 'object'
+        THEN (x.row -> 'withdrawal') || jsonb_build_object('note', NULL, 'by', '') ELSE NULL END)
+    ORDER BY x.id), '[]'::JSONB)
+  INTO v_rows
+  FROM (SELECT r.id, platform_private.sales_register_row_v4(r) AS row FROM platform_private.sales_register r
+    WHERE r.organization_id = p_organization_id AND NOT r.archived
+      AND NULLIF(r.fields ->> 'signing_date', '')::DATE
+        BETWEEN COALESCE(v_signed_from, v_from) AND COALESCE(v_signed_to, v_end)) x;
+
+  -- Записи без даты продажи в суммы не входят (на странице — отдельный срез «без даты»).
+  SELECT count(*) INTO v_undated FROM platform_private.sales_register r
+  WHERE r.organization_id = p_organization_id AND NOT r.archived AND r.withdrawal_kind IS NULL
+    AND r.report_month BETWEEN v_from AND v_to AND NULLIF(r.fields ->> 'signing_date', '') IS NULL;
+
+  -- Имена менеджеров как в меню отчёта (499): таблица владельца, иначе самое частое написание по всем записям.
+  WITH spelled AS (
+    SELECT platform_private.sales_manager_label_key(r.fields ->> 'manager_label') AS key,
+      regexp_replace(btrim(r.fields ->> 'manager_label'), '[[:space:]]+', ' ', 'g') AS tidy, count(*) AS n
+    FROM platform_private.sales_register r
+    WHERE r.organization_id = p_organization_id AND r.fields ->> 'manager_label' <> '' GROUP BY 1, 2),
+  best AS (SELECT DISTINCT ON (s.key) s.key, s.tidy FROM spelled s WHERE s.key <> '' ORDER BY s.key, s.n DESC, s.tidy)
+  SELECT COALESCE(jsonb_object_agg(b.key, left(COALESCE(m.display_name, b.tidy), 300)), '{}'::JSONB) INTO v_managers
+  FROM best b LEFT JOIN platform_private.sales_manager_labels m
+    ON m.organization_id = p_organization_id AND m.label_key = b.key AND m.display_name IS NOT NULL;
+
+  -- План отдела (без менеджера) и планы менеджеров: сводка экрана читает оба.
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('month', to_char(t.report_month, 'YYYY-MM'), 'manager_label', t.manager_label,
+      'target', t.target_count) ORDER BY t.report_month, t.manager_label NULLS FIRST), '[]'::JSONB) INTO v_targets
+  FROM platform_private.sales_register_targets t
+  WHERE t.organization_id = p_organization_id AND t.report_month BETWEEN v_from AND v_to;
+
+  -- «Получено за месяц» по каждому месяцу периода: тем же расчётом, что «Отчёты» → «Главное».
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('month', to_char(m.month, 'YYYY-MM'), 'currency', t.value ->> 'currency',
+      'amount', platform_private.ai_agent_money((t.value ->> 'received_minor')::NUMERIC),
+      'students', (t.value ->> 'student_count')::BIGINT) ORDER BY m.month, t.value ->> 'currency'), '[]'::JSONB)
+  INTO v_received
+  FROM generate_series(v_from::TIMESTAMP, v_to::TIMESTAMP, INTERVAL '1 month') AS m(month)
+  CROSS JOIN LATERAL jsonb_array_elements(platform_private.reports_month_received_core_v1(p_organization_id,
+    EXTRACT(YEAR FROM m.month)::INTEGER, EXTRACT(MONTH FROM m.month)::INTEGER) -> 'totals') AS t(value);
+
+  RETURN jsonb_build_object('from_month', to_char(v_from, 'YYYY-MM'), 'to_month', to_char(v_to, 'YYYY-MM'),
+    'group_by', COALESCE(p_args ->> 'group_by', 'month'), 'signed_from', v_signed_from, 'signed_to', v_signed_to,
+    'rows', v_rows, 'undated', v_undated,
+    'rates', platform_private.sales_fx_rates_payload(p_organization_id), 'managers', v_managers, 'targets', v_targets,
+    'received', v_received);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4. funnel_stats: тестовые лиды не считаются (385); конверсия — как «Динамика по дням» (открытые лиды, созданные в
+--    периоде); этап и «дней на этапе» — как на доске (последний подтверждённый вход в текущий этап, иначе создание);
+--    переданные — `sales_lead_handoffs` (247), в открытые и зависшие не входят, как в «Сегодня».
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION platform.ai_agent_tool_funnel_stats_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  a platform_private.ai_agents; v_from DATE; v_to DATE; v_from_ts TIMESTAMPTZ; v_to_ts TIMESTAMPTZ;
+  v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
+  v_out JSONB;
+BEGIN
+  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'funnel_stats', p_args);
+  IF a.key <> 'director' THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  v_from := platform_private.ai_agent_arg_date(p_args, 'from');
+  v_to := platform_private.ai_agent_arg_date(p_args, 'to');
+  IF v_to < v_from OR v_to > v_from + 800 THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
+  v_from_ts := v_from::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
+  v_to_ts := (v_to + 1)::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
+
+  WITH
+  scope AS MATERIALIZED (
+    SELECT l.id, l.lifecycle_state::TEXT AS lifecycle, l.stage_key, l.source_key, l.created_at,
+      l.current_owner_membership_id AS owner_id, l.next_action_due_date AS due_on
+    FROM platform.leads l
+    WHERE l.organization_id = p_organization_id AND NOT l.is_test
+      AND (NOT p_args ? 'source' OR l.source_key = p_args ->> 'source')
+      -- У лида Европа записана как EU (143), в инструментах она называется EUROPE.
+      AND (NOT p_args ? 'direction'
+        OR l.interest_direction = CASE p_args ->> 'direction' WHEN 'EUROPE' THEN 'EU' ELSE p_args ->> 'direction' END)),
+  handed AS MATERIALIZED (
+    SELECT DISTINCT h.lead_id FROM platform_private.sales_lead_handoffs(p_organization_id,
+      ARRAY(SELECT s.id FROM scope s WHERE s.lifecycle = 'open')) h),
+  -- Подтверждённые смены этапа: квитанция и запись журнала с другим этапом (правило 111).
+  entries AS MATERIALIZED (
+    SELECT r.lead_id, r.desired_stage_key AS stage_key, r.created_at AS entered_at,
+      r.resulting_workflow_version AS version, r.request_id
+    FROM platform_private.sales_lead_workflow_receipts r
+    JOIN platform.audit_events e ON e.request_id = r.request_id AND e.organization_id = r.organization_id
+      AND e.resource_type = 'lead' AND e.resource_id = r.lead_id AND e.action = 'lead.sales.workflow.changed'
+    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT s.id FROM scope s)
+      AND e.before_state ->> 'stage_key' <> e.after_state ->> 'stage_key'),
+  last_entry AS MATERIALIZED (
+    SELECT DISTINCT ON (e.lead_id, e.stage_key) e.lead_id, e.stage_key, e.entered_at
+    FROM entries e ORDER BY e.lead_id, e.stage_key, e.version DESC, e.request_id DESC),
+  created AS MATERIALIZED (
+    SELECT s.*, s.id IN (SELECT x.lead_id FROM platform.external_identifiers x
+        WHERE x.organization_id = p_organization_id AND x.source_system = 'amocrm' AND x.external_object_type = 'lead'
+          AND x.lead_id IS NOT NULL) AS from_previous_crm,
+      s.id IN (SELECT c.canonical_lead_id FROM platform.student_cases c
+        WHERE c.organization_id = p_organization_id AND c.canonical_lead_id IS NOT NULL) AS has_case
+    FROM scope s WHERE s.created_at >= v_from_ts AND s.created_at < v_to_ts),
+  cohort AS MATERIALIZED (
+    SELECT c.id, c.id IN (SELECT h.lead_id FROM handed h) AS handed,
+      c.id IN (SELECT e.lead_id FROM entries e WHERE e.stage_key = 'qualified') AS qualified
+    FROM created c WHERE c.lifecycle = 'open'),
+  live AS MATERIALIZED (
+    SELECT s.id, s.stage_key, s.owner_id, s.due_on,
+      v_today - (COALESCE(le.entered_at, s.created_at) AT TIME ZONE 'Asia/Bishkek')::DATE AS stage_days,
+      le.lead_id IS NULL AS no_movement_record
+    FROM scope s
+    LEFT JOIN last_entry le ON le.lead_id = s.id AND le.stage_key = s.stage_key
+    WHERE s.lifecycle = 'open' AND s.id NOT IN (SELECT h.lead_id FROM handed h)),
+  moved AS MATERIALIZED (
+    SELECT DISTINCT e.lead_id, e.stage_key FROM entries e WHERE e.entered_at >= v_from_ts AND e.entered_at < v_to_ts),
+  closed AS MATERIALIZED (
+    SELECT e.after_state ->> 'reason' AS reason, (e.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day
+    FROM platform.audit_events e
+    WHERE e.organization_id = p_organization_id AND e.action = 'lead.lifecycle.change' AND e.resource_type = 'lead'
+      AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts
+      AND e.resource_id IN (SELECT s.id FROM scope s)),
+  owner_keys AS (
+    SELECT owner_id FROM created UNION SELECT owner_id FROM live
+    UNION SELECT s.owner_id FROM moved m JOIN scope s ON s.id = m.lead_id),
+  by_owner AS (
+    SELECT COALESCE(platform_private.ai_agent_member_name(p_organization_id, k.owner_id), 'Без ответственного') AS owner,
+      (SELECT count(*) FROM created c WHERE c.owner_id IS NOT DISTINCT FROM k.owner_id) AS created,
+      (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id) AS open,
+      (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.stage_days > 7) AS stuck,
+      (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.due_on < v_today) AS overdue_step,
+      (SELECT count(*) FROM live v WHERE v.owner_id IS NOT DISTINCT FROM k.owner_id AND v.due_on IS NULL) AS no_step,
+      (SELECT count(DISTINCT m.lead_id) FROM moved m JOIN scope s ON s.id = m.lead_id
+        WHERE s.owner_id IS NOT DISTINCT FROM k.owner_id) AS moved_leads,
+      (SELECT count(*) FROM moved m JOIN scope s ON s.id = m.lead_id
+        WHERE s.owner_id IS NOT DISTINCT FROM k.owner_id AND m.stage_key = 'qualified') AS qualified_entries,
+      (SELECT count(*) FROM moved m JOIN scope s ON s.id = m.lead_id
+        WHERE s.owner_id IS NOT DISTINCT FROM k.owner_id AND m.stage_key = 'meeting_scheduled') AS meetings_scheduled,
+      (SELECT count(*) FROM moved m JOIN scope s ON s.id = m.lead_id
+        WHERE s.owner_id IS NOT DISTINCT FROM k.owner_id AND m.stage_key = 'meeting_completed') AS meetings_done,
+      (SELECT count(*) FROM moved m JOIN scope s ON s.id = m.lead_id
+        WHERE s.owner_id IS NOT DISTINCT FROM k.owner_id AND m.stage_key = 'meeting_no_show') AS meetings_no_show
+    FROM owner_keys k)
+  SELECT jsonb_build_object(
+    'period', jsonb_build_object('from', v_from, 'to', v_to),
+    'created_leads', (SELECT count(*) FROM created),
+    'created_from_previous_crm', (SELECT count(*) FROM created WHERE from_previous_crm),
+    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'count', g.n, 'from_previous_crm', g.previous)
+        ORDER BY g.n DESC, g.source_key)
+      FROM (SELECT source_key, count(*) AS n, count(*) FILTER (WHERE from_previous_crm) AS previous FROM created GROUP BY source_key) g),
+      '[]'::JSONB),
+    'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
+      FROM (SELECT stage_key, count(*) AS n FROM created GROUP BY stage_key) g), '[]'::JSONB),
+    'cohort', (SELECT jsonb_build_object('rule',
+          'как «Отчёт продаж» → «Динамика по дням»: открытые лиды, созданные в периоде (тестовые не считаются; на экране пока '
+          || 'входят). qualified — доходили до этапа «Лид квалифицирован» (в любой день) или переданы куратору; handed — передача '
+          || 'куратору завершена. «Маркетинг» считает '
+          || 'квалифицированных иначе (этап «Лид квалифицирован» или дальше)',
+        'leads', count(*), 'qualified', count(*) FILTER (WHERE qualified OR handed), 'handed', count(*) FILTER (WHERE handed))
+      FROM cohort),
+    'conversion', (SELECT jsonb_build_object(
+        'rule', 'lead_to_case — доля всех лидов, созданных в периоде (вместе с закрытыми), по которым есть дело студента',
+        'lead_to_case', CASE WHEN count(*) > 0 THEN round(count(*) FILTER (WHERE has_case)::NUMERIC / count(*), 4) END,
+        'leads_with_case', count(*) FILTER (WHERE has_case)) FROM created),
+    'stage_entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'leads', g.n) ORDER BY g.n DESC, g.stage_key)
+      FROM (SELECT stage_key, count(*) AS n FROM moved GROUP BY stage_key) g), '[]'::JSONB),
+    'closed', jsonb_build_object(
+      'count', (SELECT count(*) FROM closed),
+      'by_reason', COALESCE((SELECT jsonb_object_agg(g.reason, g.n)
+        FROM (SELECT COALESCE(reason, 'unknown') AS reason, count(*) AS n FROM closed GROUP BY 1) g), '{}'::JSONB),
+      'largest_day', (SELECT jsonb_build_object('date', g.day, 'count', g.n)
+        FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g)),
+    'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи»', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
+        'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
+        'no_step', count(*) FILTER (WHERE due_on IS NULL),
+        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
+          FROM (SELECT stage_key, count(*) AS n FROM live GROUP BY stage_key) g), '[]'::JSONB),
+        -- Кого догонять: шаг просрочен или на сегодня, самые давние первыми.
+        'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_key,
+            'due', f.due_on, 'owner', platform_private.ai_agent_member_name(p_organization_id, f.owner_id)) ORDER BY f.due_on, f.id)
+          FROM (SELECT * FROM live WHERE due_on <= v_today ORDER BY due_on, id LIMIT 30) f
+          JOIN platform.leads x ON x.organization_id = p_organization_id AND x.id = f.id
+          LEFT JOIN platform.clients c ON c.organization_id = x.organization_id AND c.id = x.client_id), '[]'::JSONB))
+      FROM live),
+    'stuck', (SELECT jsonb_build_object('rule',
+          'без движения по этапам больше 7 дней (со входа в текущий этап, без записи о входе — с создания лида)',
+        'count', count(*) FILTER (WHERE stage_days > 7), 'open_total', count(*),
+        'share', CASE WHEN count(*) > 0 THEN round(count(*) FILTER (WHERE stage_days > 7)::NUMERIC / count(*), 4) END,
+        'without_recorded_movement', count(*) FILTER (WHERE stage_days > 7 AND no_movement_record),
+        'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
+          FROM (SELECT stage_key, count(*) AS n FROM live WHERE stage_days > 7 GROUP BY stage_key) g), '[]'::JSONB),
+        'oldest', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', o.id, 'stage', o.stage_key, 'days', o.stage_days,
+            'owner', platform_private.ai_agent_member_name(p_organization_id, o.owner_id)) ORDER BY o.stage_days DESC, o.id)
+          FROM (SELECT * FROM live WHERE stage_days > 7 ORDER BY stage_days DESC, id LIMIT 10) o), '[]'::JSONB))
+      FROM live),
+    'stage_entries_rule', 'сколько лидов переходили в этап за период (по журналу смен этапа)',
+    'by_owner_rule', 'по нынешнему ответственному лида; qualified_entries и meetings_* — его лиды, переходившие в этап за период',
+    'by_owner', COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.open DESC, o.owner) FROM by_owner o), '[]'::JSONB))
+  INTO v_out;
+  RETURN v_out;
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. sales_activity: ждущие ответа чаты сейчас (правило «Сегодня» → «Ждут», 486), скорость первого ответа в новых чатах
+--    периода (рабочие часы из настроек телефонии) и «Звонки» периода без номеров.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform.ai_agent_tool_sales_activity_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  a platform_private.ai_agents; v_from DATE; v_to DATE; v_from_ts TIMESTAMPTZ; v_to_ts TIMESTAMPTZ;
+  v_now TIMESTAMPTZ := clock_timestamp(); v_settings platform_private.telephony_settings; v_day_minutes BIGINT;
+  v_chats JSONB; v_calls JSONB;
+BEGIN
+  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'sales_activity', p_args);
+  IF a.key <> 'director' THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  v_from := platform_private.ai_agent_arg_date(p_args, 'from');
+  v_to := platform_private.ai_agent_arg_date(p_args, 'to');
+  IF v_from < DATE '2020-01-01' OR v_to < v_from OR v_to - v_from > 365 THEN
+    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
+  END IF;
+  v_from_ts := v_from::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
+  v_to_ts := (v_to + 1)::TIMESTAMP AT TIME ZONE 'Asia/Bishkek';
+  SELECT * INTO v_settings FROM platform_private.telephony_settings t WHERE t.organization_id = p_organization_id;
+  v_day_minutes := COALESCE(floor(extract(epoch FROM (v_settings.work_to - v_settings.work_from)) / 60)::BIGINT, 1440);
+
+  WITH
+  -- Переписки продаж: без очереди куратора; в «ждут» — ещё и клиент не стал студентом (раздел «sales» в «Сегодня»).
+  chats AS MATERIALIZED (
+    SELECT c.id, c.canonical_lead_id AS lead_id, l.current_owner_membership_id AS owner_id, l.lifecycle_state::TEXT AS lifecycle,
+      COALESCE(l.is_test, FALSE) AS is_test,
+      c.student_case_id IS NULL AND NOT EXISTS (SELECT 1 FROM platform.student_cases sc
+        WHERE sc.organization_id = c.organization_id AND sc.canonical_client_id = c.canonical_client_id
+          AND sc.state::TEXT <> 'closed') AS not_student
+    FROM platform.communication_conversations c
+    LEFT JOIN platform.leads l ON l.organization_id = c.organization_id AND l.id = c.canonical_lead_id
+    WHERE c.organization_id = p_organization_id AND c.queue::TEXT <> 'curator'),
+  waiting AS MATERIALIZED (
+    SELECT c.id, c.lead_id, c.owner_id, c.lifecycle, u.created_at AS since
+    FROM chats c
+    JOIN LATERAL (SELECT m.direction FROM platform.communication_messages m
+      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON latest.direction = 'inbound'
+    LEFT JOIN LATERAL (SELECT m.created_at, m.id FROM platform.communication_messages m
+      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) answered ON TRUE
+    JOIN LATERAL (SELECT m.created_at FROM platform.communication_messages m
+      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
+        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
+      ORDER BY m.created_at, m.id LIMIT 1) u ON TRUE
+    WHERE c.not_student),
+  new_chats AS MATERIALIZED (
+    SELECT c.id, c.owner_id, f.created_at AS first_at
+    FROM chats c
+    JOIN LATERAL (SELECT m.created_at, m.direction FROM platform.communication_messages m
+      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at, m.id LIMIT 1) f
+      ON f.direction = 'inbound' AND f.created_at >= v_from_ts AND f.created_at < v_to_ts
+    WHERE NOT c.is_test),
+  replies AS MATERIALIZED (
+    SELECT n.id, n.owner_id, r.created_at AS reply_at,
+      CASE WHEN r.created_at IS NULL THEN NULL
+        WHEN v_settings.organization_id IS NULL THEN floor(extract(epoch FROM r.created_at - n.first_at) / 60)::BIGINT
+        ELSE platform_private.telephony_work_seconds_between(n.first_at, r.created_at,
+          v_settings.working_days, v_settings.work_from, v_settings.work_to) / 60 END AS minutes
+    FROM new_chats n
+    LEFT JOIN LATERAL (SELECT m.created_at FROM platform.communication_messages m
+      WHERE m.organization_id = p_organization_id AND m.conversation_id = n.id AND m.direction = 'outbound'
+        AND m.created_at >= n.first_at
+      ORDER BY m.created_at, m.id LIMIT 1) r ON TRUE)
+  SELECT jsonb_build_object(
+    'waiting_chats', (SELECT jsonb_build_object(
+        'rule', 'как «Сегодня» → «Ждут»: последнее сообщение от клиента, мы не ответили; клиент ещё не студент; сейчас',
+        'total', count(*),
+        'by_age', jsonb_build_object(
+          'under_1h', count(*) FILTER (WHERE v_now - w.since < INTERVAL '1 hour'),
+          'from_1h_to_24h', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '1 hour' AND v_now - w.since < INTERVAL '24 hours'),
+          'from_1d_to_3d', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '24 hours' AND v_now - w.since < INTERVAL '3 days'),
+          'from_3d_to_7d', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '3 days' AND v_now - w.since < INTERVAL '7 days'),
+          'over_7d', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '7 days')),
+        'on_closed_leads', count(*) FILTER (WHERE w.lifecycle <> 'open'),
+        'unassigned', count(*) FILTER (WHERE w.owner_id IS NULL),
+        'by_owner', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+              'owner', COALESCE(platform_private.ai_agent_member_name(p_organization_id, g.owner_id), 'Без ответственного'),
+              'count', g.n, 'waiting_over_24h', g.old) ORDER BY g.n DESC, g.owner_id)
+            FROM (SELECT owner_id, count(*) AS n, count(*) FILTER (WHERE v_now - since >= INTERVAL '24 hours') AS old
+              FROM waiting GROUP BY owner_id) g), '[]'::JSONB),
+        'longest_waiting_this_week', COALESCE((SELECT jsonb_agg(jsonb_build_object('conversation_id', t.id, 'lead_id', t.lead_id,
+              'owner', platform_private.ai_agent_member_name(p_organization_id, t.owner_id),
+              'waiting_hours', floor(extract(epoch FROM v_now - t.since) / 3600)::BIGINT) ORDER BY t.since, t.id)
+            FROM (SELECT * FROM waiting WHERE since >= v_now - INTERVAL '7 days' ORDER BY since, id LIMIT 10) t), '[]'::JSONB))
+      FROM waiting w),
+    'first_reply', (SELECT jsonb_build_object(
+        'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды не считаются): минуты до нашего первого сообщения',
+        'minutes_are', CASE WHEN v_settings.organization_id IS NULL THEN 'календарные' ELSE 'рабочие по часам телефонии' END,
+        'new_chats', count(*), 'answered', count(x.reply_at), 'not_answered', count(*) - count(x.reply_at),
+        'median_minutes', round(percentile_cont(0.5) WITHIN GROUP (ORDER BY x.minutes)::NUMERIC),
+        'answered_within', jsonb_build_object(
+          'up_to_15m', count(*) FILTER (WHERE x.minutes <= 15),
+          'up_to_1h', count(*) FILTER (WHERE x.minutes > 15 AND x.minutes <= 60),
+          'up_to_1_work_day', count(*) FILTER (WHERE x.minutes > 60 AND x.minutes <= v_day_minutes),
+          'longer', count(*) FILTER (WHERE x.minutes > v_day_minutes)),
+        'by_owner', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+              'owner', COALESCE(platform_private.ai_agent_member_name(p_organization_id, g.owner_id), 'Без ответственного'),
+              'new_chats', g.n, 'answered', g.answered, 'median_minutes', g.median) ORDER BY g.n DESC, g.owner_id)
+            FROM (SELECT owner_id, count(*) AS n, count(reply_at) AS answered,
+                round(percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes)::NUMERIC) AS median
+              FROM replies GROUP BY owner_id) g), '[]'::JSONB))
+      FROM replies x))
+  INTO v_chats;
+
+  -- «Звонки» периода тем же расчётом, что в «Отчётах»; номера телефонов из ответа убраны.
+  v_calls := platform_private.telephony_report_core_v1(p_organization_id, v_from, v_to, TRUE, NULL);
+  IF (v_calls ->> 'enabled')::BOOLEAN THEN
+    v_calls := (v_calls - 'missedList' - 'missedMore') || jsonb_build_object('rule',
+      'firstCall — новые лиды периода (без прямых студентов и лидов от самого входящего звонка): called — был набор или принятый '
+      || 'входящий, reached — разговор состоялся, inTime и late — первый звонок в пределах slaMinutes рабочих минут или позже, '
+      || 'pending — срок идёт; missed — входящие без ответа: inTime и late — перезвонили (в пределах slaMinutes или позже), '
+      || 'pending — срок (конец следующего рабочего дня) идёт, without — не перезвонили; talk.seconds — разговор; '
+      || '*Seconds — рабочие секунды', 'missed_without_callback',
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', x.value ->> 'leadId', 'owner', x.value ->> 'ownerName',
+          'at', x.value ->> 'startedAt') ORDER BY x.n)
+        FROM jsonb_array_elements(v_calls -> 'missedList') WITH ORDINALITY AS x(value, n) WHERE x.n <= 20), '[]'::JSONB));
+  END IF;
+
+  RETURN jsonb_build_object('period', jsonb_build_object('from', v_from, 'to', v_to)) || v_chats
+    || jsonb_build_object('calls', v_calls);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 6. student_debts: «Долги студентов» на сейчас — итоги по валютам и крупнейшие долги (имя, куратор, менеджер продажи).
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform.ai_agent_tool_student_debts_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  a platform_private.ai_agents; v_limit INTEGER; v_debts JSONB; v_out JSONB;
+BEGIN
+  a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'student_debts', p_args);
+  IF a.key <> 'director' THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  v_limit := COALESCE((p_args ->> 'limit')::INTEGER, 5);
+  v_debts := platform_private.student_debts_core_v1(p_organization_id, NULL);
+  WITH ranked AS (
+    SELECT t.value AS x, row_number() OVER (PARTITION BY t.value ->> 'currency'
+      ORDER BY (t.value ->> 'debt_minor')::BIGINT DESC, t.n) AS place
+    FROM jsonb_array_elements(v_debts -> 'rows') WITH ORDINALITY AS t(value, n))
+  SELECT jsonb_build_object(
+    'source_note', '«Отчёты» → «Долги студентов»: все работающие продажи и дела, по валюте договора, на сейчас. Долг — '
+      || 'стоимость договора минус оплаты (по делу или из отчёта продаж, берётся большее); оплата в другой валюте — по курсу '
+      || 'EVO, без курса не вычитается (payments_without_rate)',
+    'students_with_debt', (v_debts ->> 'row_count')::BIGINT,
+    'totals', COALESCE((SELECT jsonb_agg(jsonb_build_object('currency', t.value ->> 'currency',
+        'students', (t.value ->> 'row_count')::BIGINT,
+        'cost', platform_private.ai_agent_money((t.value ->> 'cost_minor')::NUMERIC),
+        'paid', platform_private.ai_agent_money((t.value ->> 'paid_minor')::NUMERIC),
+        'debt', platform_private.ai_agent_money((t.value ->> 'debt_minor')::NUMERIC)) ORDER BY t.value ->> 'currency')
+      FROM jsonb_array_elements(v_debts -> 'totals') AS t(value)), '[]'::JSONB),
+    'by_manager', COALESCE((SELECT jsonb_agg(jsonb_build_object('manager', g.manager, 'currency', g.currency,
+        'students', g.students, 'debt', platform_private.ai_agent_money(g.debt)) ORDER BY g.currency, g.debt DESC, g.manager)
+      FROM (SELECT COALESCE(NULLIF(btrim(s.fields ->> 'manager_label'), ''), 'не указан') AS manager,
+          r.x ->> 'currency' AS currency, count(*) AS students, sum((r.x ->> 'debt_minor')::BIGINT) AS debt
+        FROM ranked r LEFT JOIN platform_private.sales_register s
+          ON s.organization_id = p_organization_id AND s.id = (r.x ->> 'sale_id')::UUID
+        GROUP BY 1, 2) g), '[]'::JSONB),
+    'largest', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'student_name', r.x ->> 'student_name', 'currency', r.x ->> 'currency',
+        'debt', platform_private.ai_agent_money((r.x ->> 'debt_minor')::NUMERIC),
+        'cost', platform_private.ai_agent_money((r.x ->> 'cost_minor')::NUMERIC),
+        'paid', platform_private.ai_agent_money((r.x ->> 'paid_minor')::NUMERIC),
+        'country', r.x ->> 'country', 'case_id', r.x ->> 'case_id', 'curator', r.x ->> 'curator',
+        'manager', s.fields ->> 'manager_label', 'signed_on', NULLIF(s.fields ->> 'signing_date', ''),
+        'payments_without_rate', (r.x ->> 'has_unconverted_payments')::BOOLEAN)
+        ORDER BY r.x ->> 'currency', r.place)
+      FROM ranked r LEFT JOIN platform_private.sales_register s
+        ON s.organization_id = p_organization_id AND s.id = (r.x ->> 'sale_id')::UUID
+      WHERE r.place <= v_limit), '[]'::JSONB))
+  INTO v_out;
+  RETURN v_out;
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 7. Схемы аргументов (те же, что в src/lib/ai-agents/contract.ts) и права.
+-- ---------------------------------------------------------------------------
+-- sales_report получил отбор по дате продажи (signed_from, signed_to).
+UPDATE platform_private.ai_agent_tool_schemas SET input_schema = $j${"type":"object","properties":{"from_month":{"type":"string","pattern":"^\\d{4}-(0[1-9]|1[0-2])$","description":"First report month (YYYY-MM)"},"to_month":{"type":"string","pattern":"^\\d{4}-(0[1-9]|1[0-2])$","description":"Last report month (default = from_month) (YYYY-MM)"},"signed_from":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$","description":"Only contracts signed from this day, inside the months (YYYY-MM-DD)"},"signed_to":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$","description":"Only contracts signed up to this day, inside the months (YYYY-MM-DD)"},"group_by":{"type":"string","enum":["month","country","manager","direction"],"default":"month","description":"Grouping."}},"required":["from_month"],"additionalProperties":false}$j$::jsonb
+  WHERE tool = 'sales_report';
+
+INSERT INTO platform_private.ai_agent_tool_schemas (tool, kind, audit, input_schema) VALUES
+  ('sales_activity', 'read', 'none', $j${"type":"object","properties":{"from":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$","description":"First day of the period (YYYY-MM-DD)"},"to":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$","description":"Last day of the period (YYYY-MM-DD)"}},"required":["from","to"],"additionalProperties":false}$j$::jsonb),
+  ('student_debts', 'read', 'none', $j${"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":20,"default":5,"description":"Largest debts to list per currency."}},"required":[],"additionalProperties":false}$j$::jsonb);
+
+REVOKE ALL ON FUNCTION
+  platform.ai_agent_tool_sales_activity_v1(UUID, TEXT, JSONB),
+  platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+GRANT EXECUTE ON FUNCTION
+  platform.ai_agent_tool_sales_activity_v1(UUID, TEXT, JSONB),
+  platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) TO service_role;
+
+COMMENT ON FUNCTION platform.ai_agent_tool_sales_activity_v1(UUID, TEXT, JSONB) IS
+  '513: только агент «director»: ждущие чаты (правило «Сегодня»), скорость первого ответа, звонки периода без номеров.';
+COMMENT ON FUNCTION platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) IS
+  '513: только агент «director»: итоги «Долгов студентов» и крупнейшие долги.';
+
+-- ---------------------------------------------------------------------------
+-- 8. Запуск по событию читает только свой диалог, лид или дело: отчётов по всей организации в нём нет.
+-- ---------------------------------------------------------------------------
+DO $a513_scope$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE;
+  body := pg_temp.a513_once(body, $old$  IF v_events = 0 THEN
+    RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
+  END IF;
+$old$, $new$  IF v_events = 0 THEN
+    RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
+  END IF;
+
+  -- 513: отчёты по всей организации не относятся ни к одному чату, лиду или делу.
+  IF p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts') THEN
+    RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'report');
+  END IF;
+$new$, 'scope.report');
+  EXECUTE 'CREATE OR REPLACE FUNCTION platform.ai_agent_mcp_scope_check_v1(p_organization_id UUID, p_agent_key TEXT, '
+    || 'p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '''' AS '
+    || quote_literal(body);
+END
+$a513_scope$;
+
+-- ---------------------------------------------------------------------------
+-- Проверка в конце: определитель, пустой search_path, права.
+-- ---------------------------------------------------------------------------
+DO $a513_verify$
+DECLARE f REGPROCEDURE;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'platform.ai_agent_tool_sales_report_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_student_debts_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE,
+    'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE,
+    'platform.student_debts_v2(uuid)'::REGPROCEDURE,
+    'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE,
+    'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
+    'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
+    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE] LOOP
+    IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
+        FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
+      RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
+    END IF;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY[
+    'platform.ai_agent_tool_sales_report_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_tool_student_debts_v1(uuid,text,jsonb)'::REGPROCEDURE,
+    'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE] LOOP
+    IF NOT has_function_privilege('service_role', f::OID, 'EXECUTE')
+      OR has_function_privilege('authenticated', f::OID, 'EXECUTE') OR has_function_privilege('anon', f::OID, 'EXECUTE')
+      OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
+      RAISE EXCEPTION 'a513_verify_tool_grant: %', f USING ERRCODE = '55000';
+    END IF;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY[
+    'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
+    'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
+    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE] LOOP
+    IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
+      OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
+      RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';
+    END IF;
+  END LOOP;
+  IF NOT has_function_privilege('authenticated', 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE::OID, 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'platform.student_debts_v2(uuid)'::REGPROCEDURE::OID, 'EXECUTE')
+    OR NOT has_function_privilege('authenticated',
+      'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE') THEN
+    RAISE EXCEPTION 'a513_verify_screen_grant' USING ERRCODE = '55000';
+  END IF;
+END
+$a513_verify$;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;

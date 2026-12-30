@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -1389,4 +1389,175 @@ test("event run: a scope check that fails or answers nonsense closes the tool in
     assert.equal(toolCalls().length, 0);
     assert.equal(state.dispatches.length, 0);
   }
+});
+
+/* ------------------------------------------------------- отчёты ОП «Директора» (513) */
+
+const registerId = (n) => `77300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+/** Выдуманная строка отчёта продаж в форме `sales_register_row_v4`, как её отдаёт инструмент: личные поля пустые. */
+const registerRow = (n, fields) => ({
+  id: registerId(n), version: 1, report_month: "2026-09-01", signing_date: "2026-09-05", applicant_name: "—", phone: "",
+  country: "China", university: "", program: "", direction: "Бакалавриат", intake: "", contract_number: "",
+  manager_label: "Менеджер Альфа", status_raw: "", owner_membership_id: null, service_cost_raw: "", service_cost_minor: "200000",
+  service_cost_currency: "USD", paid_raw: "", paid_minor: "100000", paid_currency: "USD", needs_review: false, notes: "",
+  archived: false, source_kind: "manual", lead_id: null, client_id: null, source_key: null, source_sha256: null,
+  source_sheet: null, source_row: null, updated_at: "2026-09-05T10:00:00Z", paid_contract: null, review_reasons: [],
+  import_flags: [], manager_key: "менеджер альфа", withdrawal: null, parent_name: "", parent_phone: "", paid_date: null,
+  receipt_note: "", extra_payments: [], receipts: [], ...fields,
+});
+const salesRows = [
+  registerRow(1, {}),
+  // Оплата сомами по долларовому договору: 43 750 KGS при курсе 87,5 — это 500 USD.
+  registerRow(2, { service_cost_minor: "100000", paid_minor: "4375000", paid_currency: "KGS", country: "Malaysia" }),
+  registerRow(3, {
+    report_month: "2026-10-01", signing_date: "2026-10-02", service_cost_minor: "300000", service_cost_currency: "EUR",
+    paid_minor: "100000", paid_currency: "EUR", manager_key: "менеджер бета", manager_label: "Менеджер  Бета ", country: "Italy",
+  }),
+  registerRow(4, {
+    report_month: "2026-10-01", signing_date: "2026-10-09", manager_key: "менеджер бета", manager_label: "Менеджер Бета",
+    withdrawal: { kind: "partial", at: "2026-10-20T10:00:00Z", by: "", note: null },
+  }),
+  registerRow(5, {
+    report_month: "2026-10-01", signing_date: "2026-10-12", service_cost_minor: null, service_cost_currency: null,
+    paid_minor: null, paid_currency: null, manager_key: "менеджер бета", manager_label: "Менеджер Бета",
+  }),
+];
+const salesSource = (overrides = {}) => ({
+  from_month: "2026-09", to_month: "2026-10", group_by: "manager", rows: salesRows, undated: 2,
+  rates: [{ currency: "USD", kgs_per_unit: "87.5", updated_at: "2026-09-01T10:00:00Z" }],
+  managers: { "менеджер альфа": "Альфа" }, targets: [{ month: "2026-09", manager_label: null, target: 10 }],
+  received: [{ month: "2026-09", currency: "USD", amount: "1100.00", students: 1 }], ...overrides,
+});
+
+async function salesReportCall(data) {
+  const { handler, toolCalls } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data, error: null }), { principal: DIRECTOR }) });
+  const answer = await toolCall(handler, "sales_report", { from_month: "2026-09", to_month: "2026-10", group_by: "manager" });
+  return { ...answer, toolCalls };
+}
+
+test("sales_report: суммы, долг по курсу, отказы, план и менеджеры — как на странице «Отчёт продаж», без строк", async () => {
+  const { result, body } = await salesReportCall(salesSource());
+  assert.equal(result.isError, false);
+  assert.equal(body.rows, undefined, "строки продаж агенту не отдаются");
+  assert.deepEqual(
+    [body.sales, body.refused, body.undated_records, body.paid_converted_by_evo_rate],
+    [4, 1, 2, 1],
+  );
+  assert.deepEqual(body.cost, { EUR: "3000.00", USD: "3000.00" });
+  assert.deepEqual(body.paid, { EUR: "1000.00", USD: "1500.00" });
+  assert.deepEqual(body.debt, { EUR: "2000.00", USD: "1500.00" });
+  assert.deepEqual(body.debt_unknown, { no_cost: 1, paid_unknown: 0, no_rate: 0 });
+  assert.deepEqual(body.evo_rates, { USD: 87.5 });
+  assert.deepEqual(body.received, [{ month: "2026-09", currency: "USD", amount: "1100.00", students: 1 }]);
+  assert.deepEqual(body.plan, [{ month: "2026-09", sales: 2, plan: 10 }, { month: "2026-10", sales: 2, plan: null }]);
+  assert.deepEqual(body.groups.map((group) => [group.label, group.sales, group.refused]), [["Альфа", 2, 0], ["Менеджер Бета", 2, 1]]);
+  assert.deepEqual(body.groups[1].debt, { EUR: "2000.00" });
+
+  const byMonth = await salesReportCall(salesSource({ group_by: "month" }));
+  assert.deepEqual(byMonth.body.groups.map((group) => [group.label, group.sales]), [["2026-09", 2], ["2026-10", 2]]);
+  const byCountry = await salesReportCall(salesSource({ group_by: "country" }));
+  assert.deepEqual(byCountry.body.groups.map((group) => group.label), ["Китай", "Италия", "Малайзия"]);
+});
+
+test("sales_report: сводка экрана по менеджерам — факт, поступления в сомах и по валютам; без курса сомы не выдумываются", async () => {
+  const { body } = await salesReportCall(salesSource());
+  // Несколько месяцев: с планом экран не сравнивает.
+  assert.deepEqual(body.summary_table.total, { plan: null, fact: 4, rest: null, received_kgs: null });
+  assert.deepEqual(body.summary_table.managers, [
+    { manager: "Альфа", plan: null, fact: 2, rest: null, received_kgs: "131250.00" },
+    { manager: "Менеджер Бета", plan: null, fact: 2, rest: null, received_kgs: null },
+  ]);
+  // Поступления — все оплаты, и по отказу тоже: деньги получены.
+  assert.deepEqual(body.summary_table.received_by_currency, [
+    { currency: "USD", amount: "2000.00", kgs: "175000.00" },
+    { currency: "KGS", amount: "43750.00", kgs: "43750.00" },
+    { currency: "EUR", amount: "1000.00", kgs: null },
+  ]);
+  assert.equal(body.summary_table.paid_unknown, 1);
+});
+
+test("sales_report: за один месяц — план отдела и менеджеров, остаток, и менеджер с планом без продаж", async () => {
+  const { body } = await salesReportCall(salesSource({
+    to_month: "2026-09", rows: salesRows.slice(0, 2),
+    targets: [
+      { month: "2026-09", manager_label: null, target: 10 },
+      { month: "2026-09", manager_label: "Менеджер Альфа", target: 4 },
+      { month: "2026-09", manager_label: "Менеджер Гамма", target: 3 },
+    ],
+  }));
+  assert.deepEqual(body.summary_table.total, { plan: 10, fact: 2, rest: 8, received_kgs: "131250.00" });
+  assert.deepEqual(body.summary_table.managers, [
+    { manager: "Альфа", plan: 4, fact: 2, rest: 2, received_kgs: "131250.00" },
+    { manager: "Менеджер Гамма", plan: 3, fact: 0, rest: 3, received_kgs: "0.00" },
+  ]);
+  assert.deepEqual(body.plan, [{ month: "2026-09", sales: 2, plan: 10 }]);
+});
+
+test("sales_report: ответ базы не разобрался — ошибка, а не сырые строки", async () => {
+  for (const data of [
+    salesSource({ rows: [{ ...salesRows[0], unexpected: true }] }),
+    salesSource({ rates: null }),
+    salesSource({ received: [{ month: "2026-09", currency: "USD", amount: 1100, students: 1 }] }),
+    salesSource({ received: undefined }),
+    { items: [] },
+  ]) {
+    const { result, body, toolCalls } = await salesReportCall(data);
+    assert.equal(result.isError, true);
+    assert.equal(body.error_code, "internal_error");
+    assert.doesNotMatch(result.content[0].text, /Менеджер|service_cost/u);
+    assert.equal(toolCalls().length, 1);
+  }
+});
+
+const REPORTS_SQL = readFileSync(new URL(
+  `../supabase/migrations/${readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .find((name) => name.endsWith("_platform_ai_agent_sales_reports.sql"))}`,
+  import.meta.url,
+), "utf8");
+
+test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает 513", async () => {
+  const closed = /p_tool IN \(([^)]*)\)/u.exec(REPORTS_SQL)[1].match(/[a-z_]+/gu);
+  assert.deepEqual([...closed].sort(), ["funnel_stats", "sales_activity", "sales_report", "student_debts"]);
+  const args = {
+    sales_report: { from_month: "2026-09" }, funnel_stats: { from: "2026-09-01", to: "2026-09-30" },
+    sales_activity: { from: "2026-09-01", to: "2026-09-30" }, student_debts: {}, list_conversations: {},
+  };
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  for (const name of [...closed, "list_conversations"]) {
+    const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+    const { body } = await toolCall(handler, name, args[name]);
+    assert.equal(body.error_code, "forbidden", name);
+    assert.equal(toolCalls().length, 0, `${name}: функция инструмента не вызывается`);
+    assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
+  }
+  const other = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null }), { principal: DIRECTOR }), scope: denied });
+  assert.equal((await toolCall(other.handler, "payments_summary", {})).result.isError, false);
+  assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+});
+
+test("отчёты ОП: коды этапов, источников, причин и стран дополняются словами, что на экранах", async () => {
+  const funnel = {
+    by_source: [{ source: "other", count: 3 }, { source: "new_source", count: 1 }],
+    by_stage: [{ stage: "meeting_scheduled", count: 2 }], stage_entries: [{ stage: "qualified", leads: 1 }],
+    closed: { count: 3, by_reason: { duplicate: 1, unknown: 2 } },
+    open_now: { total: 2, by_stage: [{ stage: "new", count: 2 }], follow_up: [{ lead_id: registerId(8), stage: "qualified" }] },
+    stuck: { count: 1, by_stage: [], oldest: [{ lead_id: registerId(9), stage: "no_answer", days: 12 }] },
+  };
+  const call = async (name, args, data) => {
+    const { handler } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data, error: null }), { principal: DIRECTOR }) });
+    const { result, body } = await toolCall(handler, name, args);
+    assert.equal(result.isError, false, name);
+    return body;
+  };
+  const body = await call("funnel_stats", { from: "2026-09-01", to: "2026-09-30" }, funnel);
+  assert.deepEqual(body.by_source.map((row) => row.label), ["другой источник", "источник не распознан"]);
+  assert.equal(body.by_stage[0].label, "Назначена встреча");
+  assert.equal(body.stage_entries[0].label, "Лид квалифицирован");
+  assert.deepEqual(body.closed.by_reason, [{ label: "Дубликат", count: 1 }, { label: "причина не указана", count: 2 }]);
+  assert.equal(body.open_now.by_stage[0].label, "Лид распределён");
+  assert.equal(body.open_now.follow_up[0].label, "Лид квалифицирован");
+  assert.deepEqual([body.stuck.oldest[0].label, body.stuck.oldest[0].days], ["Недозвон", 12]);
+
+  const debts = await call("student_debts", {}, { largest: [{ country: "CN" }, { country: "Italy" }, { country: null }] });
+  assert.deepEqual(debts.largest.map((row) => row.country), ["Китай", "Италия", null]);
 });

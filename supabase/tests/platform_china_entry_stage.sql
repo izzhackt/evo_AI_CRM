@@ -9,7 +9,8 @@
 --  2. a new China case starts at documents, whatever step the code asked for; other countries keep their step;
 --  3. a China country set later takes the case off the two steps; another country does not send it back;
 --  4. move_case_pipeline_v2 cannot put a China case into the two steps: the receipt and the row say documents;
---  5. the trigger function is not callable by API roles.
+--  5. the agent dossier: a China case before the board on «Сбор документов» is not a stage mismatch; other countries still are;
+--  6. the trigger function is not callable by API roles.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -90,7 +91,20 @@ SELECT pg_temp.ces_assert(pg_temp.ces_stage(5) = 'documents:2' AND pg_temp.ces_s
   'the rows follow the receipts: ' || pg_temp.ces_stage(5) || ' ' || pg_temp.ces_stage(4));
 
 -- ---------------------------------------------------------------------------
--- 5. No API role calls the trigger function.
+-- 5. The agent dossier (382/386): before the board a China case stands on its board's first step, «Сбор документов».
+-- ---------------------------------------------------------------------------
+UPDATE platform.student_cases SET operational_stage = 'admissions_handoff'
+  WHERE id IN (pg_temp.ces_id(521), pg_temp.ces_id(524));
+UPDATE platform.student_cases SET operational_stage = 'admissions_handoff', pipeline_stage = 'documents'
+  WHERE id = pg_temp.ces_id(523);
+SELECT pg_temp.ces_assert(
+  (SELECT array_agg(platform_private.ai_agent_case_dossier_build(pg_temp.ces_id(1), pg_temp.ces_id(500 + n), 0) ->> 'stage_mismatch' ORDER BY n)
+     FROM unnest(ARRAY[21, 23, 24]) AS n)
+    = ARRAY['false', 'true', 'true'],
+  'the dossier: China on documents is consistent; Malaysia on documents and a moved China card are still a mismatch');
+
+-- ---------------------------------------------------------------------------
+-- 6. No API role calls the trigger function.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.ces_assert(NOT bool_or(has_function_privilege(r, 'platform_private.student_case_china_entry_stage()', 'EXECUTE')),
   'the trigger function is closed to API roles')

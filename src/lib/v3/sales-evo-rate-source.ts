@@ -25,7 +25,7 @@ export async function readSalesEvoRatesDated(actor: ActivePlatformActor): Promis
 }
 
 /**
- * Тот же курс для карточки «Оплата» (509): его читает каждый, кто видит оплату этого дела, — кураторам отчёт продаж закрыт.
+ * Тот же курс для карточки «Оплата» (510): его читает каждый, кто видит оплату этого дела, — кураторам отчёт продаж закрыт.
  * null — права нет, миграции ещё нет или сбой: суммы остаются без подписи в сомах.
  */
 export async function readCaseEvoRates(studentCaseId: string): Promise<SalesEvoRates | null> {

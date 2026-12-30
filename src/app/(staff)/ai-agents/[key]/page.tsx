@@ -10,6 +10,7 @@ import { chatAgentOptions, chatDraftsFor, type NextChatData } from "@/components
 import { waitingElsewhere } from "@/components/staff/ai-agents-next/hub-wait";
 import { taskComposerAccess } from "@/components/staff/tasks/task-composer-access";
 import { AI_AGENT_TOOL_GRANTS } from "@/content/ai-agents/tool-grants.generated";
+import { isAutopilotKey } from "@/lib/ai-agents/autopilot";
 import { AI_AGENT_CATALOG, isAiAgentKey } from "@/lib/ai-agents/contract";
 import { isStaffPreview, staffHasPermission } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/v3/ai-agents-view";
 import {
   readAiAgent,
+  readAiAgentAutopilot,
   readAiAgentBrain,
   readAiAgentDigests,
   readAiAgentDrafts,
@@ -161,6 +163,8 @@ export default async function AiAgentPage({
     ),
   } : undefined;
   const [brainRoot, brainFolder] = brainRead ?? [null, null];
+  // «Авторежим» есть только у кураторов и живёт на «Обзоре».
+  const autopilot = tab === "overview" && isAutopilotKey(key) ? await readAiAgentAutopilot(actor, key) : null;
   const hasCatalog = AI_AGENT_TOOL_GRANTS[key].includes("search_catalog");
   const brainFiles = brainFolder?.status === "available" ? brainFolder.data.items.flatMap((item) => item.document ?? []) : [];
   const failedFiles = brainFiles.filter((file) => file.status === "failed").map((file) => file.id);
@@ -200,6 +204,7 @@ export default async function AiAgentPage({
     chat: chatData,
     brain,
     power,
+    autopilot,
     // «На одобрение»: у каких ещё агентов роли ждут решения (чужих агентов в списке нет — они не называются).
     elsewhere: tab === "drafts" && agentsRead?.status === "available" ? waitingElsewhere(agentsRead.data, key) : undefined,
   };

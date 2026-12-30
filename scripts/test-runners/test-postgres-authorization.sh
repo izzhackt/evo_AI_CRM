@@ -9832,6 +9832,31 @@ SQL
       exit 1
     fi
   fi
+  # Curator auto mode (platform_ai_agent_autopilot): off by default, dry run, limits, quiet hours, rights. A second apply
+  # refuses, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_autopilot.sql ]]; then
+    a514_again_log="$(mktemp -t evo-curator-autopilot-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$a514_again_log" 2>&1; then
+      echo "the curator auto mode migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a514_already_applied" "$a514_again_log"; then
+      echo "a second apply of the curator auto mode migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$a514_again_log" >&2
+      exit 1
+    fi
+    rm -f "$a514_again_log"
+    a514_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_autopilot.sql </dev/null)"
+    printf '%s\n' "$a514_log"
+    if ! grep -q 'A514_AUTOPILOT_SUITE_PASSED' <<<"$a514_log"; then
+      echo "platform_ai_agent_autopilot.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

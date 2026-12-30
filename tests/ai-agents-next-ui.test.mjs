@@ -34,7 +34,7 @@ function Link(props) { const { href, prefetch, scroll, replace, children, ...res
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
 module.exports = { setAiAgentsPowerAction: f, setAiAgentEnabledAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
-  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f };`;
+  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f, setAiAgentAutopilotAction: f };`;
 /** Действия с файлами агента: «Мозг агента» зовёт их из браузера, а серверная часть (вход, база) в разметку не входит. */
 const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").matchAll(/^export async function (\w+)/gmu)]
   .map(([, name]) => `export const ${name} = async () => ({ status: "idle", requestId: null });`).join("\n");
@@ -70,6 +70,8 @@ export const readAiAgentDigests = async () => F.available({ digests: F.DIGESTS }
 export const readAiAgentRuns = async () => F.available({ runs: F.RUNS, hasMore: false });
 export const readAiAgentRun = async () => F.available(F.RUN_DETAIL);
 export const readAiAgentDrafts = async () => F.available(F.DRAFTS);
+// «Авторежим» куратора: без world.autopilot — как база без миграции.
+export const readAiAgentAutopilot = async (_actor, key) => { (globalThis.__autopilotCalls ??= []).push(key); return globalThis.__world.autopilot ?? { status: "not_ready" }; };
 // «Мозг агента»: чьи папки страница спросила (globalThis.__brainCalls).
 export const readAiAgentBrain = async (_actor, key, folder) => { (globalThis.__brainCalls ??= []).push([key, folder]); return F.available(F.brain(folder)); };
 // Дочитывание хаба записывает свои вызовы (globalThis.__nowCalls) и отдаёт то, что отдаёт сервер.
@@ -1857,4 +1859,30 @@ test("выключатель всех агентов (владелец 28.12.202
   const chatOff = await chat({ power: power(true, true) });
   assert.match(chatOff, /Все ИИ-агенты выключены/u);
   assert.doesNotMatch(chatOff, /Авто вкл|data-testid="v3-aia-direct"/u);
+});
+
+test("авторежим: карточка только на «Обзоре» куратора; режим меняет администратор, куратор видит слово; без миграции карточки нет", async () => {
+  const { agentPage } = await views();
+  const row = { caseId: "c1111111-1111-4111-8111-111111111111", name: "Тестовый Студент", reason: "documents", action: "message", outcome: null, skip: null, text: "Здравствуйте! Пример напоминания." };
+  const view = {
+    mode: "dry_run", changedByName: null, changedAt: null, lastRunOn: null,
+    today: { messages: 2, tasks: 1, proposals: 0, skipped: 3 }, waiting: { drafts: 1, proposals: 2, tasks: 1 },
+    log: [{ ...row, outcome: "skipped", skip: "daily_cap", text: null }], next: [row],
+  };
+  const autopilot = { autopilot: F.available(view) };
+  globalThis.__autopilotCalls = [];
+  const admin = strip(await agentPage(world(ADMIN, "next", autopilot), "curator-cn", { tab: "overview" }));
+  assert.match(admin, /data-testid="v3-aia-autopilot-mode"/u);
+  assert.match(admin, /aria-pressed="true"[^>]*>Вхолостую</u);
+  assert.match(admin, /href="\/profile\?case=c1111111-1111-4111-8111-111111111111"/u, "имя ведёт в дело");
+  assert.match(admin, /href="\/ai-agents\/curator-cn\?tab=drafts"/u, "черновики ждут на своей вкладке");
+  const curator = strip(await agentPage(world(CURATOR, "next", { ...STAFF_LIST, ...autopilot }), "curator-cn", { tab: "overview" }));
+  assert.match(curator, /data-testid="v3-aia-autopilot"/u);
+  assert.doesNotMatch(curator, /data-testid="v3-aia-autopilot-mode"/u, "переключателя у куратора нет");
+  assert.match(curator, /Вхолостую/u);
+  const director = strip(await agentPage(world(ADMIN, "next", autopilot), "director", { tab: "overview" }));
+  assert.doesNotMatch(director, /data-testid="v3-aia-autopilot"/u);
+  assert.deepEqual(globalThis.__autopilotCalls, ["curator-cn", "curator-cn"], "у директора авторежим не читается");
+  const missing = strip(await agentPage(world(ADMIN, "next"), "curator-cn", { tab: "overview" }));
+  assert.doesNotMatch(missing, /data-testid="v3-aia-autopilot"/u);
 });

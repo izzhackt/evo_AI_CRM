@@ -1,5 +1,6 @@
 import type { AiDocumentRequestIds } from "@/components/staff/ai-agent-next/ai-agent-next-types";
 import type { AgentBodyProps, TabRead } from "@/components/staff/ai-agents/AgentBody";
+import type { AutopilotView } from "@/lib/ai-agents/autopilot";
 import type { AiAgentBrain } from "@/lib/ai-agents/brain";
 import type { AiAgentKey } from "@/lib/ai-agents/contract";
 import type { AiAgentsPower } from "@/lib/ai-agents/power";
@@ -28,7 +29,7 @@ export type NextAgentDefaults = Readonly<{
  * «Чата» — агенты роли для переключателя и черновики своих разговоров, у «На одобрение» — у каких ещё агентов роли ждут решения.
  * `power` — общий выключатель агентов: при выключенных экран не обещает отправку без одобрения.
  */
-export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[]; brain?: NextBrain; power?: AiAgentsPower | null }>;
+export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[]; brain?: NextBrain; power?: AiAgentsPower | null; autopilot?: TabRead<AutopilotView> | null }>;
 
 /** «Мозг агента» на «Настройках» — только администратору вне просмотра роли; у остальных его нет вовсе. */
 export type NextBrain = Readonly<{

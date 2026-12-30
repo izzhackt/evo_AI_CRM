@@ -586,25 +586,28 @@ const TRIGGER_SCOPE_MESSAGE =
   "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
   + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
 
+const AUTOPILOT_STOPPED_MESSAGE = "Авторежим выключен администратором: из этого запуска писать нельзя. Закончите работу.";
+
 /**
- * Инструмент называет чужие данные организации или перечисляет все чаты — тогда база сверяет его с событием, которое
- * запустило агента (`ai_agent_mcp_scope_check_v1`). Остальные вызовы (поиск, отчёты, справочники) лишней проверки не ждут.
+ * Инструмент называет чужие данные организации, перечисляет все чаты или что-то пишет — тогда база сверяет вызов с тем,
+ * чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию и остановленный авторежим. Остальные вызовы
+ * (поиск, отчёты, справочники) лишней проверки не ждут.
  */
 function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
-  return def.name === "list_conversations" || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
+  return def.kind === "write" || def.name === "list_conversations" || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
 }
 
 /**
- * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом. Запуск сотрудника, по
- * расписанию и вызов без открытого события не ограничиваются. Ответ не разобрать или база недоступна — отказ: граница
- * не должна открываться из-за сбоя.
+ * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом; запуск авторежима после
+ * выключения ничего не пишет. Запуск сотрудника, по расписанию и вызов без открытого события не ограничиваются. Ответ не
+ * разобрать или база недоступна — отказ: граница не должна открываться из-за сбоя.
  */
 async function checkTriggerScope(
   runtime: McpToolRuntime,
   ctx: McpToolContext,
   def: AiAgentToolDefinition,
   args: Readonly<Record<string, unknown>>,
-): Promise<"allowed" | "denied" | "unavailable"> {
+): Promise<"allowed" | "denied" | "stopped" | "unavailable"> {
   let response: RpcResponse;
   try {
     response = (await withDeadline(
@@ -620,7 +623,8 @@ async function checkTriggerScope(
     return "unavailable";
   }
   if (response.error || !isPlainObject(response.data) || typeof response.data.allowed !== "boolean") return "unavailable";
-  return response.data.allowed ? "allowed" : "denied";
+  if (response.data.allowed) return "allowed";
+  return response.data.reason === "autopilot_off" ? "stopped" : "denied";
 }
 
 /** Один вызов инструмента: проверка аргументов → функция базы → разбор ответа. Не бросает. */
@@ -652,6 +656,7 @@ export async function executeAiAgentTool(
     const scope = await checkTriggerScope(runtime, ctx, def, args);
     if (scope === "unavailable") return fail("unavailable", args);
     if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
+    if (scope === "stopped") return fail("forbidden", args, { message: AUTOPILOT_STOPPED_MESSAGE });
   }
 
   const queryEmbedding = def.name === "search_knowledge" ? await embedSearchQuery(runtime, ctx, args.query) : null;

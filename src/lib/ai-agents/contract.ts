@@ -151,13 +151,14 @@ export const AI_AGENT_RUN_STATUS_LABELS: Readonly<Record<AiAgentRunStatus, strin
   needs_attention: "Нужно внимание",
 };
 
-export const AI_AGENT_TRIGGER_KINDS = ["command", "schedule", "website_lead", "whatsapp_inbound"] as const;
+export const AI_AGENT_TRIGGER_KINDS = ["command", "schedule", "website_lead", "whatsapp_inbound", "auto"] as const;
 export type AiAgentTriggerKind = (typeof AI_AGENT_TRIGGER_KINDS)[number];
 export const AI_AGENT_TRIGGER_LABELS: Readonly<Record<AiAgentTriggerKind, string>> = {
   command: "Поручение сотрудника",
   schedule: "По расписанию",
   website_lead: "Новая заявка с сайта",
   whatsapp_inbound: "Новое сообщение в WhatsApp",
+  auto: "Авторежим",
 };
 
 export const AI_AGENT_DRAFT_CHANNELS = ["whatsapp", "portal"] as const;

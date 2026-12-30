@@ -35,6 +35,15 @@ import {
   AI_CONSENT_SOURCES,
   AI_CONSENT_STATUSES,
 } from "../src/lib/ai-agents/consent.ts";
+import {
+  AI_AGENT_AUTOPILOT_ACTIONS,
+  AI_AGENT_AUTOPILOT_KEYS,
+  AI_AGENT_AUTOPILOT_MODES,
+  AI_AGENT_AUTOPILOT_REASONS,
+  AI_AGENT_AUTOPILOT_RPC,
+  AI_AGENT_AUTOPILOT_SKIP_LABELS,
+} from "../src/lib/ai-agents/autopilot.ts";
+import { AI_AGENT_TOOL_GRANTS } from "../src/content/ai-agents/tool-grants.generated.ts";
 
 // Migration 317 mirrors the frozen contract (src/lib/ai-agents/contract.ts): the tool schemas the database enforces,
 // the seeded catalog, the RPC names, the status lists and the numeric limits. The database is the last line of
@@ -266,9 +275,40 @@ test("the CHECK lists carry the contract's models, run / draft statuses, trigger
   };
   for (const model of AI_AGENT_MODELS) assert.ok(constraint("ai_agents_model_check").includes(`'${model.id}'`), model.id);
   for (const status of AI_AGENT_RUN_STATUSES) assert.ok(constraint("ai_agent_runs_status_check").includes(`'${status}'`), status);
-  for (const kind of AI_AGENT_TRIGGER_KINDS) assert.ok(constraint("ai_agent_runs_trigger_check").includes(`'${kind}'`), kind);
+  // Список видов запуска меняется миграциями: берётся последнее определение ограничения.
+  const triggers = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith(".sql")).sort()
+    .flatMap((name) => [...readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8")
+      .matchAll(/CONSTRAINT ai_agent_runs_trigger_check\s+CHECK \(trigger_kind IN \(([^)]*)\)\)/gu)].map(([, list]) => list)).at(-1);
+  for (const kind of AI_AGENT_TRIGGER_KINDS) assert.ok(triggers.includes(`'${kind}'`), kind);
   for (const status of AI_AGENT_DRAFT_STATUSES) assert.ok(constraint("ai_agent_drafts_status_check").includes(`'${status}'`), status);
   for (const kind of AI_AGENT_DIGEST_KINDS) assert.ok(constraint("ai_agent_digests_kind_check").includes(`'${kind}'`), kind);
+});
+
+// Авторежим (31.12.2026): файл ищется по имени — номер берётся свободный на момент слияния.
+const AUTOPILOT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_autopilot.sql"));
+
+const autopilotSql = () => readFileSync(new URL(`../supabase/migrations/${AUTOPILOT_FILE[0]}`, import.meta.url), "utf8");
+
+test("the auto mode names the same functions, agents, modes, reasons and skip codes in the database and the application", () => {
+  const sql = autopilotSql();
+  for (const name of Object.values(AI_AGENT_AUTOPILOT_RPC)) assert.ok(sql.includes(`CREATE FUNCTION platform.${name}(`), name);
+  const check = (column) => [...new RegExp(`CHECK \\(${column} IN \\(([^)]*)\\)`, "u").exec(sql)[1].matchAll(/'([a-z_-]+)'/gu)]
+    .map(([, value]) => value);
+  assert.deepEqual(check("agent_key"), [...AI_AGENT_AUTOPILOT_KEYS]);
+  assert.deepEqual(check("mode"), [...AI_AGENT_AUTOPILOT_MODES]);
+  assert.deepEqual(check("reason"), [...AI_AGENT_AUTOPILOT_REASONS]);
+  assert.deepEqual(check("action"), [...AI_AGENT_AUTOPILOT_ACTIONS]);
+  const skips = new Set([...sql.matchAll(/(?:skip_reason|v_skip) :?= '([a-z_]+)'/gu)].map(([, code]) => code));
+  assert.deepEqual([...skips].sort(), Object.keys(AI_AGENT_AUTOPILOT_SKIP_LABELS).sort());
+});
+
+test("switching the auto mode off closes every writing tool a curator has", () => {
+  const sql = autopilotSql();
+  const [, list] = /p_tool IN \(([^)]*)\)\s+AND platform_private\.ai_agent_autopilot_run_open/u.exec(sql);
+  const closed = [...list.matchAll(/'([a-z_]+)'/gu)].map(([, name]) => name).sort();
+  const writing = new Set(AI_AGENT_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
+  const curators = new Set(AI_AGENT_AUTOPILOT_KEYS.flatMap((key) => AI_AGENT_TOOL_GRANTS[key]).filter((name) => writing.has(name)));
+  assert.deepEqual(closed, [...curators].sort());
 });
 
 test("the numeric limits of the contract are the ones the database applies", () => {

@@ -1375,6 +1375,17 @@ test("event run: tools that name no chat, case, lead or file do not ask the data
   assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
 });
 
+test("auto mode switched off: the open auto run cannot write, even with a tool that names no case", async () => {
+  const stopped = () => ({ data: { allowed: false, reason: "autopilot_off" }, error: null });
+  const { handler, state, toolCalls } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: stopped });
+  const { result, body } = await toolCall(handler, "notify_staff", { role: "Куратор", title: "A", body: "B" });
+  assert.equal(result.isError, true);
+  assert.equal(body.error_code, "forbidden");
+  assert.match(body.message, /Авторежим выключен/u);
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});
+
 test("event run: a scope check that fails or answers nonsense closes the tool instead of opening it", async () => {
   for (const scope of [
     () => ({ data: null, error: { code: "PGRST202", message: "no function" } }),

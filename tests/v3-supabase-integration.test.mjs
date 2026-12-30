@@ -19,6 +19,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
     "admissions-pipeline-country.ts", // страна «Воронки поступления» по умолчанию (04.12.2026), чистые правила без Supabase
     "admissions-source.ts",
+    "agent-proposal-view.ts", // «Предложения агента» в деле (31.12.2026): слова строк из разобранного ответа, без Supabase
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
     "ai-agent-autosend-source.ts",

@@ -69,6 +69,8 @@ export type PipelineLead = Readonly<{
   workflow: PlatformSalesWorkflowLead;
   /** Помечен «Тестовый лид» (миграция 385): рядом с именем метка «Тест». Не прочиталось — нет метки. */
   isTest?: boolean;
+  /** Фото чата лида (#1866): адрес копии; `null` — фото нет; нет поля — смотрящему фото не положены. */
+  photoUrl?: string | null;
 }>;
 
 /**

@@ -784,6 +784,14 @@ test("«Воронка продаж» (07.12.2026, владелец убрал �
   assert.equal(count(text(mine), /Ответственный: /gu), count(mine, /data-testid="v3-pipeline-card"/gu), "строка ответственного — на каждой карточке («Не назначен», если его нет)");
 });
 
+test("«Воронка продаж»: фото лида и чата «Неразобранного» стоят на карточках (29.12.2026), у остальных значок человека; без права на переписку доска прежняя", () => {
+  const html = nextBoards.get("next-sales-photos");
+  const cards = count(html, /data-testid="v3-pipeline-card"/gu) + count(html, /data-testid="v3-pipeline-unsorted-card"/gu);
+  assert.equal(count(html, /data-testid="v3-contact-avatar"/gu), cards, "место под фото — у каждой карточки");
+  assert.equal(count(html, /<img src="\/api\/v3\/inbox\/conversations\/99999999-5555-4555-8555-000000000101\/avatar\?v=/gu), 2, "у одного лида и у одного чата");
+  assert.equal(count(nextBoards.get("next-sales-unsorted"), /data-testid="v3-contact-avatar"/gu), 0, "не положены — ни мест, ни картинок");
+});
+
 test("«Воронка продаж»: пустой поиск с фильтрами говорит об этом; лид из адреса под фильтрами — тоже; замка у этапа нет", async () => {
   const wording = await import("../src/lib/v3/wording.ts");
   assert.equal(wording.pipelineWords.noResults("QA", false), "По запросу «QA» лидов нет");

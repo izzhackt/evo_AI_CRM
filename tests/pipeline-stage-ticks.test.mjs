@@ -76,7 +76,7 @@ test("the proxy lets the closed-leads read through, and only that exact path", (
 
 test("closed leads come one page at a time, by the cursor of the previous page", async () => {
   const calls = [];
-  const get = createClosedLeadsHandler({ authorize: async () => ({}), read: async (_actor, options) => { calls.push(options); return { rows: [closed(1)], nextCursor: CURSOR }; } });
+  const get = createClosedLeadsHandler({ authorize: async () => ({}), read: async (_actor, options) => { calls.push(options); return { rows: [closed(1)], nextCursor: CURSOR }; }, photos: async () => null });
   const first = await get(new Request(URL_BASE));
   assert.equal(first.headers.get("cache-control"), "no-store");
   assert.deepEqual(await first.json(), { rows: [{ leadId: ID(1), name: "Вымышленный клиент 1", ownerName: "Менеджер Первый", closedAt: "2026-12-20T10:00:00.000Z", reason: "budget", note: null }], nextCursor: CURSOR });
@@ -84,9 +84,21 @@ test("closed leads come one page at a time, by the cursor of the previous page",
   assert.deepEqual(calls, [{ cursor: null }, { cursor: CURSOR }], "одно чтение на страницу");
 });
 
+test("closed leads carry the photo of their chat, asked once for the page; a lead without one says so", async () => {
+  const asked = [];
+  const photo = "/api/v3/inbox/conversations/c/avatar?v=1111111111111111";
+  const get = createClosedLeadsHandler({
+    authorize: async () => ({}), read: async () => ({ rows: [closed(1), closed(2)], nextCursor: null }),
+    photos: async (_actor, leadIds) => { asked.push(leadIds); return { byLead: new Map([[ID(1), photo]]), byConversation: new Map() }; },
+  });
+  const body = await (await get(new Request(URL_BASE))).json();
+  assert.deepEqual(asked, [[ID(1), ID(2)]]);
+  assert.deepEqual(body.rows.map((lead) => lead.photoUrl), [photo, null]);
+});
+
 test("closed leads: a refusal, a bad cursor and a failed read never look like an empty column", async () => {
   let reads = 0;
-  const handler = (authorize, read = async () => { reads += 1; return { rows: [], nextCursor: null }; }) => createClosedLeadsHandler({ authorize, read });
+  const handler = (authorize, read = async () => { reads += 1; return { rows: [], nextCursor: null }; }) => createClosedLeadsHandler({ authorize, read, photos: async () => null });
   for (const code of [401, 403, 503]) assert.equal((await handler(async () => code)(new Request(URL_BASE))).status, code);
   for (const query of ["?cursor=x", "?cursor=", "?limit=100", `?cursor=${encodeURIComponent(CURSOR)}&limit=1`]) assert.equal((await handler(async () => ({}))(new Request(URL_BASE + query))).status, 400, query);
   assert.equal(reads, 0);

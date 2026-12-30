@@ -101,7 +101,7 @@ Module._extensions[".png"] = (module) => {
 // Страницы с ленивым «Новым видом» (`PipelineNextLazy`, `AdmissionsPipelineNextLazy`): `next/dynamic` как в сборке App Router.
 require("./next-dynamic-alias.cjs");
 const { renderSettled } = require("./render-settled.cjs");
-const { ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setSaveSucceeds, setUnsorted, syntheticUuids } = require(FIXTURES);
+const { ACTORS, STUBS, leadId, caseId, selectSalesRows, setActor, setPhotos, setSaveSucceeds, setUnsorted, syntheticUuids } = require(FIXTURES);
 
 const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function patchedResolve(request, ...rest) {
@@ -232,6 +232,8 @@ const NEXT_SCENARIOS = {
   "next-sales-lead-filtered": { page: "sales", search: `lead=${leadId(900)}&due=overdue` },
   // «Неразобранное» (26.12.2026): колонка первой; поиск, который находит только чат в ней; «Мои» колонку убирают.
   "next-sales-unsorted": { page: "sales", search: "", unsorted: true },
+  // Фото лидов на карточках (29.12.2026): у одного лида и одного чата «Неразобранного» есть фото.
+  "next-sales-photos": { page: "sales", search: "", unsorted: true, photos: true },
   "next-sales-unsorted-search": { page: "sales", search: `q=${encodeURIComponent("стоит Малайзия")}`, unsorted: true },
   // Отмеченные этапы (28.12.2026): несколько, снято всё, «Проваленные» рядом с рабочими и под поиском.
   "next-sales-ticks": { page: "sales", search: "stage=unsorted.qualified.potential", unsorted: true },
@@ -272,12 +274,13 @@ SCENARIOS["admissions-rail"] = { ...SCENARIOS.admissions, menuCollapsed: true };
  * Одна страница в оболочке. `randomUUID()` страницы на время рендера
  * предсказуем (та же последовательность, что в браузере при гидратации).
  */
-async function renderPageTree(pageKey, search, { loading = false, rows = "default", actor = "admin", menuCollapsed = false, unsorted = false } = {}) {
+async function renderPageTree(pageKey, search, { loading = false, rows = "default", actor = "admin", menuCollapsed = false, unsorted = false, photos = false } = {}) {
   const { pathname, module, loading: loadingModule } = PAGES[pageKey];
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
   selectSalesRows(rows);
   setActor(actor);
   setUnsorted(unsorted);
+  setPhotos(photos);
   const originalUuid = nodeCrypto.randomUUID;
   nodeCrypto.randomUUID = syntheticUuids();
   try {
@@ -296,6 +299,7 @@ async function renderPageTree(pageKey, search, { loading = false, rows = "defaul
     selectSalesRows("default");
     setActor("admin");
     setUnsorted(false);
+    setPhotos(false);
   }
 }
 

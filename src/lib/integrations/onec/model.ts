@@ -1,0 +1,89 @@
+/**
+ * Общая модель обмена с 1С: контрагент, договор, оплата, возврат — и что с записью сделать (добавить, изменить, отменить).
+ * Записи и различия с прошлой выгрузкой готовит база (миграция выгрузки в 1С); здесь их строгий разбор. Лишние ключи ответа
+ * терпим, обязательные поля строгие: ответ другой формы — ошибка, а не пустой файл.
+ */
+export type OnecRecordType = "counterparty" | "contract" | "payment" | "refund";
+export type OnecAction = "new" | "changed" | "cancelled";
+
+export type OnecItem = Readonly<{
+  type: OnecRecordType;
+  /** Постоянный ключ записи в CRM: по нему 1С и журнал узнают её при повторной выгрузке. */
+  key: string;
+  action: OnecAction;
+  name: string | null; phone: string | null; parentName: string | null; parentPhone: string | null;
+  number: string | null; date: string | null; currency: string | null; amountMinor: number | null;
+  country: string | null; withdrawn: boolean; purpose: string | null; contractKey: string | null; counterpartyKey: string | null;
+  counterpartyName: string | null; contractNumber: string | null;
+}>;
+export type OnecBatch = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; items: readonly OnecItem[] }>;
+export type OnecPending = Readonly<{ type: OnecRecordType; action: OnecAction; count: number }>;
+export type OnecStatus = Readonly<{
+  today: string;
+  /** С какой даты ведётся учёт; null — ещё не выгружали. */
+  firstFrom: string | null;
+  last: Readonly<{ batchId: string; periodTo: string; createdAt: string; by: string | null }> | null;
+  /** Что изменилось с прошлой выгрузки; null — ещё не выгружали. */
+  pending: readonly OnecPending[] | null;
+}>;
+
+function fail(): never { throw new Error("1C export answer is unavailable."); }
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : fail();
+const list = (value: unknown, max: number): Record<string, unknown>[] =>
+  Array.isArray(value) && value.length <= max ? value.map(record) : fail();
+const oneOf = <T extends string>(value: unknown, values: readonly T[]): T => values.includes(value as T) ? value as T : fail();
+const text = (value: unknown): string => typeof value === "string" && value.length <= 1000 ? value : fail();
+const optional = (value: unknown): string | null => value === null || value === undefined ? null : text(value);
+const day = (value: unknown): string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value) ? value : fail();
+const stamp = (value: unknown): string => typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : fail();
+const uuid = (value: unknown): string =>
+  typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value) ? value : fail();
+const amount = (value: unknown): number | null =>
+  value === null || value === undefined ? null : typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fail();
+
+const TYPES = ["counterparty", "contract", "payment", "refund"] as const;
+const ACTIONS = ["new", "changed", "cancelled"] as const;
+/** Больше строк в одном файле не бывает; больше — ответ не тот. */
+const MAX_ITEMS = 50_000;
+
+function item(raw: Record<string, unknown>): OnecItem {
+  const data = record(raw.data);
+  const display = record(raw.display);
+  return Object.freeze({
+    type: oneOf(raw.type, TYPES), key: text(raw.key), action: oneOf(raw.action, ACTIONS),
+    name: optional(data.name), phone: optional(data.phone), parentName: optional(data.parent_name), parentPhone: optional(data.parent_phone),
+    number: optional(data.number), date: data.date === undefined || data.date === null ? null : day(data.date),
+    currency: optional(data.currency), amountMinor: amount(data.amount_minor), country: optional(data.country),
+    withdrawn: data.withdrawn === true, purpose: optional(data.purpose), contractKey: optional(data.contract_key),
+    counterpartyKey: optional(data.counterparty_key), counterpartyName: optional(display.counterparty_name),
+    contractNumber: optional(display.contract_number),
+  });
+}
+
+function envelope(raw: unknown, organizationId: string): Record<string, unknown> {
+  const r = record(raw);
+  if (r.schema_version !== 1 || r.organization_id !== organizationId) fail();
+  return r;
+}
+
+/** Пакет выгрузки; null — выгружать нечего (`batch_id` пуст). */
+export function parseOnecBatch(raw: unknown, organizationId: string): OnecBatch | null {
+  const r = envelope(raw, organizationId);
+  if (r.batch_id === null) return null;
+  return Object.freeze({
+    batchId: uuid(r.batch_id), periodFrom: day(r.period_from), periodTo: day(r.period_to), createdAt: stamp(r.created_at),
+    items: Object.freeze(list(r.items, MAX_ITEMS).map(item)),
+  });
+}
+
+export function parseOnecStatus(raw: unknown, organizationId: string): OnecStatus {
+  const r = envelope(raw, organizationId);
+  const last = r.last === null ? null : record(r.last);
+  return Object.freeze({
+    today: day(r.today), firstFrom: r.first_from === null ? null : day(r.first_from),
+    last: last ? Object.freeze({ batchId: uuid(last.batch_id), periodTo: day(last.period_to), createdAt: stamp(last.created_at), by: optional(last.by) }) : null,
+    pending: r.pending === null ? null : Object.freeze(list(r.pending, 100).map((p) => Object.freeze({
+      type: oneOf(p.type, TYPES), action: oneOf(p.action, ACTIONS), count: amount(p.count) ?? fail() }))),
+  });
+}

@@ -4,7 +4,8 @@
 --
 -- Proves: the director's report tools count the same things as the screens — sales_report returns the rows of «Отчёт продаж»
 -- without personal data, student_debts and calls equal «Долги студентов» and «Звонки», waiting chats equal the sales part of
--- «Сегодня» → «Ждут»; funnel_stats follows its rules (amoCRM apart, test lead excluded, handed off apart, stuck by stage age);
+-- «Сегодня» → «Ждут»; funnel_stats' new leads equal «Маркетинг» (485) with amoCRM imports and telephony-created cards apart,
+-- and its open leads follow their rules (test lead excluded, handed off apart, «Неразобранное», stuck by stage age);
 -- only the director calls them, only service_role executes them, the screen cores are closed to every role, the screen
 -- functions still refuse an employee without the right, and an event run cannot ask for an organization report.
 BEGIN;
@@ -153,12 +154,17 @@ FROM (VALUES
   (7, 303, 'qualified', 'instagram', 'open', TIMESTAMPTZ '2026-10-10 10:00+06', NULL, FALSE),
   (8, 303, 'new', 'website', 'open', (SELECT now_at FROM sr_clock) - INTERVAL '1 day', NULL, FALSE))
   AS l(n, owner, stage, source, lifecycle, created, step, test);
+-- 3003 перенесён из amoCRM (дата карточки — дата сделки); у 3001 сделка дописана в уже существующую карточку: он не
+-- перенесённый. Карточку 3002 завёл звонок с незнакомого номера.
 INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier, observed_at, lead_id)
-VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', clock_timestamp(), pg_temp.sr_id(3003));
+VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', TIMESTAMPTZ '2026-10-07 10:00+06', pg_temp.sr_id(3003)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-2', clock_timestamp(), pg_temp.sr_id(3001)),
+  (pg_temp.sr_id(1), 'beeline_pbx', 'call_lead', 'sr513-call-2', TIMESTAMPTZ '2026-10-06 10:00+06', pg_temp.sr_id(3002));
 -- Подтверждённые смены этапа: квитанция и запись журнала с тем же request_id.
 CREATE TEMP TABLE sr_moves(n INTEGER, lead INTEGER, from_stage TEXT, to_stage TEXT, at TIMESTAMPTZ);
 INSERT INTO sr_moves VALUES (1, 3001, 'new', 'qualified', '2026-10-05 12:00+06'),
-  (2, 3003, 'new', 'meeting_scheduled', '2026-10-08 12:00+06'), (3, 3007, 'new', 'qualified', '2026-10-11 12:00+06');
+  (2, 3003, 'new', 'meeting_scheduled', '2026-10-08 12:00+06'), (3, 3007, 'new', 'qualified', '2026-10-11 12:00+06'),
+  (4, 3005, 'new', 'meeting_completed', '2026-10-09 12:00+06');
 INSERT INTO platform_private.sales_lead_workflow_receipts(request_id, organization_id, actor_membership_id, actor_profile_id,
   lead_id, expected_workflow_version, desired_stage_key, clear_next_action, resulting_workflow_version, result, created_at)
 SELECT pg_temp.sr_id(3200 + m.n), pg_temp.sr_id(1), pg_temp.sr_id(302), pg_temp.sr_id(202), pg_temp.sr_id(m.lead), 1,
@@ -330,20 +336,48 @@ SELECT pg_temp.sr_assert((SELECT count(*) = count(DISTINCT x ->> 'currency') AND
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_funnel \gset
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","direction":"EUROPE"}') AS sr_europe \gset
-SELECT pg_temp.sr_assert((:'sr_europe'::JSONB #>> '{ok,created_leads}')::INTEGER = 1, 'europe leads: ' || :'sr_europe');
-SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #>> '{ok,created_leads}')::INTEGER = 5
-  AND (:'sr_funnel'::JSONB #>> '{ok,created_from_previous_crm}')::INTEGER = 1
-  AND :'sr_funnel'::JSONB #>> '{ok,cohort,leads}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,cohort,qualified}' = '2'
-  AND :'sr_funnel'::JSONB #>> '{ok,cohort,handed}' = '1'
-  AND :'sr_funnel'::JSONB #>> '{ok,conversion,leads_with_case}' = '1'
-  AND :'sr_funnel'::JSONB #> '{ok,stage_entries}' = '[{"stage":"qualified","leads":2},{"stage":"meeting_scheduled","leads":1}]'::JSONB
+SELECT pg_temp.sr_assert(:'sr_europe'::JSONB #>> '{ok,cohort,with_them,leads}' = '1'
+  AND :'sr_europe'::JSONB #>> '{ok,cohort,from_calls,leads}' = '1'
+  AND :'sr_europe'::JSONB #>> '{ok,cohort,leads}' = '0', 'europe leads: ' || :'sr_europe');
+-- Когорта — «Маркетинг» (485): карточка телефонии (3002) и перенос (3003) отдельно, дописанная сделка (3001) в главных
+-- числах; тестовые входят (3006); передача без отметки встречи — не встреча (3007).
+SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,cohort}') - 'rule'
+  = '{"leads":4,"qualified":2,"meeting":1,"met":1,"handed":1,
+      "from_amocrm":{"leads":1,"qualified":1,"meeting":1,"met":0,"handed":0},
+      "from_calls":{"leads":1,"qualified":0,"meeting":0,"met":0,"handed":0},
+      "with_them":{"leads":6,"qualified":3,"meeting":2,"met":1,"handed":1}}'::JSONB, 'funnel cohort: ' || :'sr_funnel');
+SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,by_source}'
+    = '[{"source":"whatsapp","leads":3,"qualified":1,"meeting":1,"met":1,"handed":0},
+        {"source":"instagram","leads":1,"qualified":1,"meeting":0,"met":0,"handed":1}]'::JSONB
+  AND :'sr_funnel'::JSONB #> '{ok,by_stage}'
+    = '[{"stage":"closed","count":1},{"stage":"handed_off","count":1},{"stage":"new","count":1},{"stage":"qualified","count":1}]'::JSONB,
+  'funnel cohort by source and stage: ' || :'sr_funnel');
+SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,stage_entries}'
+    = '[{"stage":"qualified","leads":2},{"stage":"meeting_completed","leads":1},{"stage":"meeting_scheduled","leads":1}]'::JSONB
   AND :'sr_funnel'::JSONB #> '{ok,closed}' = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1}}'::JSONB,
   'funnel period: ' || :'sr_funnel');
+-- Сверка: with_them — это «Маркетинг» на тех же данных (за октябрь и за весь набор), а главные числа и отдельные группы
+-- в сумме дают with_them.
+SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-08-01","to":"2026-12-31"}') AS sr_wide \gset
+SELECT pg_temp.sr_assert((SELECT bool_and((f.out #> '{ok,cohort,with_them}') - 'meeting' - 'met'
+      = (SELECT jsonb_build_object('leads', count(*), 'qualified', count(*) FILTER (WHERE m.qualified),
+            'handed', count(*) FILTER (WHERE m.handed_off))
+          FROM platform_private.marketing_cohort(pg_temp.sr_id(1), f.from_day, f.to_day) AS m)
+    AND (SELECT bool_and((f.out #>> ARRAY['ok','cohort',k])::INTEGER + (f.out #>> ARRAY['ok','cohort','from_amocrm',k])::INTEGER
+          + (f.out #>> ARRAY['ok','cohort','from_calls',k])::INTEGER = (f.out #>> ARRAY['ok','cohort','with_them',k])::INTEGER)
+        FROM unnest(ARRAY['leads','qualified','meeting','met','handed']) AS k))
+  FROM (VALUES (:'sr_funnel'::JSONB, DATE '2026-10-01', DATE '2026-10-31'),
+      (:'sr_wide'::JSONB, DATE '2026-08-01', DATE '2026-12-31')) AS f(out, from_day, to_day)),
+  'funnel differs from «Маркетинг»: ' || :'sr_funnel' || :'sr_wide');
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,without_recorded_movement}' = '2'
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,oldest,0,lead_id}' = pg_temp.sr_id(3004)::TEXT, 'funnel open now: ' || :'sr_funnel');
+-- Лид первого этапа без ответственного — «Неразобранное», а не «Лид распределён».
+SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,open_now,by_stage}'
+    = '[{"stage":"meeting_scheduled","count":1},{"stage":"new","count":1},{"stage":"no_answer","count":1},
+        {"stage":"qualified","count":1},{"stage":"unsorted","count":1}]'::JSONB, 'open by stage: ' || :'sr_funnel');
 -- Кого догонять: сегодняшний шаг (3003) раньше просроченного (3001); тестовый и переданный куратору не входят.
 SELECT pg_temp.sr_assert((SELECT jsonb_agg(jsonb_build_array(x ->> 'lead_id', x ->> 'name', x ->> 'owner', x ->> 'stage'))
     FROM jsonb_array_elements(:'sr_funnel'::JSONB #> '{ok,open_now,follow_up}') x)
@@ -372,10 +406,13 @@ SELECT pg_temp.sr_assert((SELECT count(*) = 21 AND count(*) FILTER (WHERE x ->> 
     FROM jsonb_array_elements(:'sr_many'::JSONB #> '{ok,open_now,follow_up}') x)
   AND :'sr_many'::JSONB #>> '{ok,open_now,overdue_step}' = '21', 'follow-up per owner: ' || :'sr_many');
 ROLLBACK TO SAVEPOINT sr_many_overdue;
-SELECT pg_temp.sr_assert((SELECT jsonb_object_agg(x ->> 'owner', jsonb_build_array(x -> 'created', x -> 'open', x -> 'stuck',
-      x -> 'overdue_step', x -> 'no_step', x -> 'moved_leads', x -> 'qualified_entries', x -> 'meetings_scheduled'))
+SELECT pg_temp.sr_assert((SELECT jsonb_object_agg(x ->> 'owner', jsonb_build_array(x -> 'cohort', x -> 'open', x -> 'stuck',
+      x -> 'overdue_step', x -> 'no_step', x -> 'moved_leads', x -> 'qualified_entries', x -> 'meetings_scheduled',
+      x -> 'meetings_done'))
     FROM jsonb_array_elements(:'sr_funnel'::JSONB #> '{ok,by_owner}') x)
-  = '{"SR513 Seller One":[2,2,2,1,1,1,1,0],"SR513 Seller Two":[2,2,1,0,1,2,1,1],"Без ответственного":[1,1,1,0,1,0,0,0]}'::JSONB,
+  = '{"SR513 Seller One":[{"leads":3,"qualified":1,"meeting":1,"met":1,"handed":0},2,2,1,1,2,1,0,1],
+      "SR513 Seller Two":[{"leads":1,"qualified":1,"meeting":0,"met":0,"handed":1},2,1,0,1,2,1,1,0],
+      "Без ответственного":[{"leads":0,"qualified":0,"meeting":0,"met":0,"handed":0},1,1,0,1,0,0,0,0]}'::JSONB,
   'funnel by owner: ' || :'sr_funnel');
 
 -- ---------------------------------------------------------------------------

@@ -505,7 +505,7 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "funnel_stats", title: "Воронка", kind: "read", audit: "none", rpc: toolRpc("funnel_stats"),
-    description: "Lead funnel for a period: new leads by source (those from the previous CRM counted apart), conversion as on the screen, stage movement, closings; open leads now with overdue or missing next step and the list of those to follow up today, stuck leads (no stage movement for 7+ days); everything per owner. Воронка: источники, конверсия, движение по этапам, застрявшие, по ответственным.",
+    description: "Lead funnel for a period: new leads and their conversion as «Маркетинг» counts them (qualified, meetings, handed over) with amoCRM imports and telephony-created cards apart, by source and by owner; stage movement, closings; open leads now with overdue or missing next step and the list of those to follow up today, stuck leads (no stage movement for 7+ days). Воронка: новые лиды и конверсия как в «Маркетинге», источники, движение по этапам, застрявшие, по ответственным.",
     inputSchema: objectArg({
       from: dateArg("Period start"), to: dateArg("Period end"), source: textArg("Source key.", 64),
       direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),

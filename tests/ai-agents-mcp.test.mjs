@@ -1559,7 +1559,7 @@ test("отчёты по всей организации: всё, что база
 test("отчёты ОП: коды этапов, источников, причин и стран дополняются словами, что на экранах", async () => {
   const funnel = {
     by_source: [{ source: "other", count: 3 }, { source: "new_source", count: 1 }],
-    by_stage: [{ stage: "meeting_scheduled", count: 2 }], stage_entries: [{ stage: "qualified", leads: 1 }],
+    by_stage: [{ stage: "meeting_scheduled", count: 2 }, { stage: "closed", count: 1 }, { stage: "unsorted", count: 4 }], stage_entries: [{ stage: "qualified", leads: 1 }],
     closed: { count: 3, by_reason: { duplicate: 1, unknown: 2 } },
     open_now: { total: 2, by_stage: [{ stage: "new", count: 2 }], follow_up: [{ lead_id: registerId(8), stage: "qualified" }] },
     stuck: { count: 1, by_stage: [], oldest: [{ lead_id: registerId(9), stage: "no_answer", days: 12 }] },
@@ -1572,7 +1572,7 @@ test("отчёты ОП: коды этапов, источников, причи
   };
   const body = await call("funnel_stats", { from: "2026-09-01", to: "2026-09-30" }, funnel);
   assert.deepEqual(body.by_source.map((row) => row.label), ["другой источник", "источник не распознан"]);
-  assert.equal(body.by_stage[0].label, "Назначена встреча");
+  assert.deepEqual(body.by_stage.map((row) => row.label), ["Назначена встреча", "Закрыт", "Неразобранное"]);
   assert.equal(body.stage_entries[0].label, "Лид квалифицирован");
   assert.deepEqual(body.closed.by_reason, [{ label: "Дубликат", count: 1 }, { label: "причина не указана", count: 2 }]);
   assert.equal(body.open_now.by_stage[0].label, "Лид распределён");

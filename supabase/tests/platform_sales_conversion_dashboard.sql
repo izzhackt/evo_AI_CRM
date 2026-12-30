@@ -152,7 +152,8 @@ INSERT INTO a513_leads VALUES
   (14, 4,    'instagram',       'new',               'open',         40, FALSE, 'amo_new', NULL,                FALSE),
   (15, 3,    'whatsapp',        'new',               'open',         60, FALSE, NULL,      NULL,                FALSE),
   (16, 3,    'sales_report',    'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
-  (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE);
+  (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE),
+  (18, 4,    'other',           'new',               'open',         80, FALSE, 'amo_new', NULL,                FALSE);
 
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone)
@@ -171,9 +172,10 @@ SELECT pg_temp.a513_id(1),
   CASE WHEN ident = 'call' THEN 'beeline_pbx' ELSE 'amocrm' END,
   CASE WHEN ident = 'call' THEN 'call_lead' ELSE 'lead' END,
   'a513-' || k, pg_temp.a513_id(1000 + k),
-  pg_temp.a513_ts(age, late) - CASE WHEN ident = 'amo_old' THEN INTERVAL '3 days' ELSE INTERVAL '0' END,
-  -- The transfer ran 70 days ago; the older link of a deal to an existing card (lead 9) is not that day.
-  now() - CASE WHEN ident = 'amo_old' THEN INTERVAL '100 days' ELSE INTERVAL '70 days' END, 'a513-suite'
+  CASE WHEN ident = 'amo_old' THEN now() - INTERVAL '120 days' ELSE pg_temp.a513_ts(age, late) END,
+  -- The transfer day is lead 18, 70 days ago (outside every period); leads 8 and 14 came with a later sync. The older link
+  -- of a deal to an existing card (lead 9) is not that day.
+  CASE k WHEN 18 THEN now() - INTERVAL '70 days' WHEN 9 THEN now() - INTERVAL '100 days' ELSE now() END, 'a513-suite'
 FROM a513_leads WHERE ident IS NOT NULL;
 -- A recorded move: 1 — «meeting_scheduled» chosen but the stage did not change (must not count);
 -- 12 — moved to «qualified», then to «meeting_completed», then back to «no_answer».
@@ -299,7 +301,7 @@ FROM a513_marketing AS m,
 -- «10 дней назад» оставляет только сравнение со вчера, числа самих периодов не меняются.
 SET LOCAL session_replication_role = replica;
 UPDATE platform.external_identifiers SET imported_at = now() - INTERVAL '10 days'
-WHERE organization_id = pg_temp.a513_id(1) AND source_system = 'amocrm' AND lead_id <> pg_temp.a513_id(1009);
+WHERE organization_id = pg_temp.a513_id(1) AND lead_id = pg_temp.a513_id(1018);
 SET LOCAL session_replication_role = origin;
 INSERT INTO a513_answers
 SELECT 'recent', pg_temp.a513_call('authenticated', :'a513_head',
@@ -368,13 +370,16 @@ SELECT pg_temp.a513_assert(pg_temp.a513_call('anon', '{"role":"anon"}',
 SELECT pg_temp.a513_assert(pg_temp.a513_call('authenticated', :'a513_head',
   format('SELECT to_jsonb(count(*)) FROM platform_private.sales_conversion_facts(%L, current_date, current_date)',
     pg_temp.a513_id(1))) ->> 'error' = '42501', 'the facts stay private');
+SELECT pg_temp.a513_assert(NOT has_function_privilege('authenticated', 'platform_private.sales_transfer_day_v1(uuid)', 'EXECUTE'),
+  'the transfer day stays private');
 SELECT pg_temp.a513_assert(bool_and(p.prosecdef AND p.proconfig = ARRAY['search_path=""']
   AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')), 'definer functions with an empty search_path, closed to anon')
 FROM pg_catalog.pg_proc p
 WHERE p.oid IN ('platform.staff_sales_conversion_v1(uuid)'::regprocedure,
   'platform.staff_sales_conversion_leads_v1(uuid,text,text,text,uuid,boolean,integer,integer)'::regprocedure,
   'platform_private.sales_conversion_actor(uuid)'::regprocedure,
-  'platform_private.sales_conversion_facts(uuid,date,date)'::regprocedure);
+  'platform_private.sales_conversion_facts(uuid,date,date)'::regprocedure,
+  'platform_private.sales_transfer_day_v1(uuid)'::regprocedure);
 
 \echo A513_SALES_CONVERSION_SUITE_PASSED
 ROLLBACK;

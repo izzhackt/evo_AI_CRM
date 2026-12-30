@@ -352,10 +352,20 @@ SELECT pg_temp.fd_case(15, 'FD Soms', 'CN', 'active', 15);
 SELECT pg_temp.fd_obligation(14, 15, 2000000, 'SOM', 2000000, NULL);
 SELECT pg_temp.fd_event(4, 14, 15, 2000000, 'SOM', TIMESTAMPTZ '2026-12-22 12:00+06');
 SELECT pg_temp.fd_sale(8, 15, '{"applicant_name":"FD Soms","signing_date":"2026-12-22","service_cost_minor":2000000,"service_cost_currency":"KGS","paid_minor":2000000,"paid_currency":"KGS"}');
+-- The fee typed as SOM, the first payment only in the report, in KGS.
+SELECT pg_temp.fd_case(16, 'FD Som Debtor', 'CN', 'active', 16);
+SELECT pg_temp.fd_obligation(15, 16, 100000, 'SOM', 0, DATE '2026-12-01');
+SELECT pg_temp.fd_sale(9, 16, '{"applicant_name":"FD Som Debtor","signing_date":"2026-11-10","service_cost_minor":100000,"service_cost_currency":"KGS","paid_minor":40000,"paid_currency":"KGS"}');
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(t ORDER BY t ->> 'currency') FROM jsonb_array_elements(pg_temp.fd_received(1) -> 'totals') t)
   = '[{"currency":"KGS","received_minor":"2000000","student_count":1},{"currency":"USD","received_minor":"70000","student_count":4}]'::JSONB,
   'a case payment in SOM and the same money of the sale in KGS are counted once, as KGS');
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'currency', (r ->> 'paid_minor')::BIGINT, (r ->> 'debt_minor')::BIGINT))
+    FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r WHERE r ->> 'case_id' = pg_temp.fd_id(16)::TEXT)
+  = '[["KGS",40000,60000]]'::JSONB, 'a fee in SOM and the report payment in KGS meet in one debt row');
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(t ->> 'currency', (t ->> 'overdue_minor')::BIGINT))
+    FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'totals') t WHERE t ->> 'currency' IN ('KGS', 'SOM'))
+  = '[["KGS",100000]]'::JSONB, 'the schedule names the soms KGS');
 
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

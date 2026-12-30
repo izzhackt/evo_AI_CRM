@@ -6,7 +6,8 @@
 --    Стало: одна продажа — одно дело (platform_private.sales_register_case_links, общая для обоих чтений). По телефону и имени
 --    правило прежнее: только если дело одно — догадки здесь прячут долг.
 -- 2. student_debts_v2 получает ключ country_totals, reports_month_received_v1 — by_country (прежние ключи и числа долгов те же).
---    «Получено» считает старый код «SOM» и «KGS» одними сомами: оплата, записанная в деле одним, а в продаже другим, шла дважды.
+--    Долги, «Получено» и график читают старый код «SOM» и «KGS» как одни сомы: оплата, записанная в деле одним кодом, а в
+--    продаже другим, считалась в «Получено» дважды, а в долгах не вычиталась.
 -- 3. Новое чтение platform.finance_schedule_v1: график платежей активных дел — просрочено (срок раньше сегодня, как в
 --    задаче «Платёж просрочен»), ждём за 30 дней, без срока, по странам и список тех, с кем говорить на этой неделе.
 --
@@ -118,14 +119,14 @@ BEGIN
     UNION ALL
     SELECT r.currency, r.kgs_per_unit FROM platform_private.sales_fx_rates r WHERE r.organization_id = p_organization_id
   ), fee AS (
-    SELECT o.id, o.student_case_id, o.currency, o.amount_minor FROM platform.payment_obligations o
+    SELECT o.id, o.student_case_id, platform_private.kgs_code(o.currency) AS currency, o.amount_minor FROM platform.payment_obligations o
     WHERE o.organization_id = p_organization_id AND o.category = 'evo_service_fee' AND o.archived_at IS NULL
   ), case_contract AS (
-    SELECT DISTINCT sc.id AS case_id, lsc.fields->>'service_cost_currency' AS currency
+    SELECT DISTINCT sc.id AS case_id, platform_private.kgs_code(lsc.fields->>'service_cost_currency') AS currency
     FROM platform.student_cases sc
     JOIN platform_private.lead_sale_conditions lsc ON lsc.organization_id = sc.organization_id AND lsc.lead_id = sc.canonical_lead_id
     WHERE sc.organization_id = p_organization_id
-      AND EXISTS (SELECT 1 FROM fee f WHERE f.student_case_id = sc.id AND f.currency = lsc.fields->>'service_cost_currency')
+      AND EXISTS (SELECT 1 FROM fee f WHERE f.student_case_id = sc.id AND f.currency = platform_private.kgs_code(lsc.fields->>'service_cost_currency'))
   ), fee_row AS (
     SELECT f.id, f.student_case_id, f.currency, f.amount_minor, coalesce(cc.currency, f.currency) AS row_currency
     FROM fee f LEFT JOIN case_contract cc ON cc.case_id = f.student_case_id
@@ -136,11 +137,11 @@ BEGIN
   ), case_events AS (
     SELECT fr.student_case_id AS case_id, fr.row_currency AS currency,
       CASE e.event_type WHEN 'payment' THEN 1 WHEN 'refund' THEN -1 ELSE 0 END AS sign,
-      CASE WHEN e.currency = fr.row_currency THEN e.amount_minor::NUMERIC
+      CASE WHEN platform_private.kgs_code(e.currency) = fr.row_currency THEN e.amount_minor::NUMERIC
         ELSE round(e.amount_minor * rf.kgs_per_unit / NULLIF(rt.kgs_per_unit, 0)) END AS amount
     FROM platform.payment_events e
     JOIN fee_row fr ON fr.id = e.payment_obligation_id
-    LEFT JOIN rates rf ON rf.currency = e.currency
+    LEFT JOIN rates rf ON rf.currency = platform_private.kgs_code(e.currency)
     LEFT JOIN rates rt ON rt.currency = fr.row_currency
     WHERE e.organization_id = p_organization_id
   ), case_paid AS (
@@ -153,14 +154,14 @@ BEGIN
     SELECT l.sale_id, l.case_id FROM platform_private.sales_register_case_links(p_organization_id) l
   ), sales AS (
     SELECT r.id AS sale_id, l.case_id, r.fields,
-      NULLIF(r.fields->>'service_cost_currency', '') AS currency,
+      platform_private.kgs_code(NULLIF(r.fields->>'service_cost_currency', '')) AS currency,
       (NULLIF(r.fields->>'service_cost_minor', ''))::BIGINT AS cost_minor,
-      CASE WHEN r.paid_contract_minor IS NOT NULL AND r.paid_contract_currency = r.fields->>'service_cost_currency'
-          AND r.fields->>'paid_currency' IS DISTINCT FROM r.fields->>'service_cost_currency'
+      CASE WHEN r.paid_contract_minor IS NOT NULL AND r.paid_contract_currency = platform_private.kgs_code(r.fields->>'service_cost_currency')
+          AND platform_private.kgs_code(r.fields->>'paid_currency') IS DISTINCT FROM platform_private.kgs_code(r.fields->>'service_cost_currency')
         THEN r.paid_contract_minor ELSE (NULLIF(r.fields->>'paid_minor', ''))::BIGINT END AS paid_amount,
-      CASE WHEN r.paid_contract_minor IS NOT NULL AND r.paid_contract_currency = r.fields->>'service_cost_currency'
-          AND r.fields->>'paid_currency' IS DISTINCT FROM r.fields->>'service_cost_currency'
-        THEN r.paid_contract_currency ELSE NULLIF(r.fields->>'paid_currency', '') END AS paid_currency
+      CASE WHEN r.paid_contract_minor IS NOT NULL AND r.paid_contract_currency = platform_private.kgs_code(r.fields->>'service_cost_currency')
+          AND platform_private.kgs_code(r.fields->>'paid_currency') IS DISTINCT FROM platform_private.kgs_code(r.fields->>'service_cost_currency')
+        THEN r.paid_contract_currency ELSE platform_private.kgs_code(NULLIF(r.fields->>'paid_currency', '')) END AS paid_currency
     FROM platform_private.sales_register r
     JOIN links l ON l.sale_id = r.id
     WHERE r.organization_id = p_organization_id AND NOT r.archived AND r.withdrawal_kind IS NULL
@@ -377,7 +378,7 @@ BEGIN
   v_today := coalesce(p_today, (statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE);
 
   WITH open_rows AS (
-    SELECT o.student_case_id AS case_id, o.currency, (o.due_at AT TIME ZONE 'Asia/Bishkek')::DATE AS due_on,
+    SELECT o.student_case_id AS case_id, platform_private.kgs_code(o.currency) AS currency, (o.due_at AT TIME ZONE 'Asia/Bishkek')::DATE AS due_on,
       o.amount_minor - (o.total_paid_minor - o.total_refunded_minor) AS left_minor,
       coalesce(NULLIF(btrim(left(c.target_country, 200)), ''), '') AS country
     FROM platform.payment_obligations o

@@ -81,6 +81,8 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { TodayNextPage } from "@/components/staff/today-next/TodayNextPage";
 let { props } = JSON.parse(document.getElementById("fixture").textContent);
+// Цифры продаж приезжают промисом, как из потока сервера.
+if (props.sales) props = { ...props, sales: Promise.resolve(props.sales) };
 const { board } = props;
 let page = createElement(TodayNextPage, props);
 const root = createRoot(document.getElementById("root"));
@@ -113,6 +115,8 @@ const ACTIONS = {
   decideStudentApplicationAction: '(window.__decisions ||= []).push(Object.fromEntries(arguments[1])); return { status: "conflict", requestId: arguments[1].get("request_id") };',
   handlePortalConsultationAction: '(window.__handled ||= []).push(arguments[0]); return { status: "handled" };',
   mutateStaffTaskAction: '(window.__tasks ||= []).push(Object.fromEntries(arguments[1])); return { status: "saved", requestId: arguments[0].requestId, taskId: arguments[1].get("id"), version: "9" };',
+  // Лиды за числом: три лида двумя порциями.
+  loadSalesLeadsAction: '(window.__salesLeads ||= []).push(arguments[0]); const from = arguments[0].offset; return { status: "ok", total: 3, rows: (from ? [3] : [1, 2]).map((n) => ({ id: "lead-" + n, name: "Лид " + n, href: "/profile?id=lead-" + n, createdDay: "2026-09-24", stage: "Новый лид", owner: "Марат Примеров" })) };',
 };
 
 const stubs = {
@@ -587,6 +591,33 @@ async function main() {
       report(`${key}: console clean (${name} phone)`, errors.length === 0, errors);
       await context.close();
     }
+  }
+  // «Лиды и конверсия»: период и источник меняют числа на месте; число открывает список лидов, «Показать ещё» дочитывает его.
+  {
+    const { context, page, errors } = await open(todayPages["sales-conversion-head"], "d1440", "");
+    const card = page.locator("[data-today-sales]");
+    const conversion = () => card.locator("[data-sales-conversion]").innerText();
+    await page.getByRole("button", { name: "7 дней" }).click();
+    report("d1440: sales period changes the numbers", (await conversion()).includes("меньше 10"), await conversion());
+    await page.getByRole("button", { name: "Месяц" }).click();
+    await card.locator("[data-sales-source=whatsapp]").click();
+    report("d1440: sales source changes the numbers", (await conversion()).includes("из 14"), await conversion());
+    await card.locator("[data-sales-step=qualified] button").click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("link", { name: "Лид 2" }).waitFor();
+    report("d1440: sales number opens its leads", (await sheet.getByRole("listitem").count()) === 2 && (await sheet.innerText()).includes("Квалифицированы"), await sheet.innerText());
+    await sheet.getByRole("button", { name: "Показать ещё" }).click();
+    await sheet.getByRole("link", { name: "Лид 3" }).waitFor();
+    report("d1440: sales leads load more", (await sheet.getByRole("listitem").count()) === 3 && (await sheet.getByRole("button", { name: "Показать ещё" }).count()) === 0, null);
+    const asked = await page.evaluate(() => window.__salesLeads);
+    report("d1440: sales list asks for the chosen number", asked.length === 2 && asked[0].step === "qualified" && asked[0].source === "whatsapp" && asked[0].period === "month" && asked[1].offset === 2, asked);
+    await axe(page, "d1440: sales leads sheet", "[role=dialog]");
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    await axe(page, "d1440: today with sales", "main");
+    await shot(page, "tn-page-sales-d1440");
+    report("d1440: console clean (sales)", errors.length === 0, errors);
+    await context.close();
   }
   await browser.close();
   if (failed) process.exit(1);

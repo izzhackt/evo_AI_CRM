@@ -88,6 +88,9 @@ const NEW_FILES = [
   "src/components/staff/requests-next/RequestsNextEmpty.tsx",
   "src/components/staff/today-next/TodayNextPage.tsx", "src/components/staff/today-next/TodayNextLazy.tsx",
   "src/components/staff/requests-next/RequestsNextPage.tsx", "src/components/staff/requests-next/RequestsNextLazy.tsx",
+  "src/components/staff/today-next/TodaySales.tsx", "src/components/staff/today-next/TodaySalesFunnel.tsx",
+  "src/components/staff/today-next/TodaySalesSources.tsx", "src/components/staff/today-next/TodaySalesLeads.tsx",
+  "src/components/staff/today-next/TodaySalesSlot.tsx",
 ];
 
 /* ---------------------------------------------------------------- один вид у каждой роли */
@@ -366,6 +369,62 @@ test("пустой день: «На сегодня всё» и одно глав
     assert.match(empty.words, /На сегодня всё/u, name);
     assert.deepEqual([empty.links, rows], [links, []], name);
   }
+});
+
+/* ---------------------------------------------------------------- лиды и конверсия отдела продаж (31.12.2026) */
+
+/** Карточка глазами человека: заголовок, конверсия, шаги (число — кнопка, ноль — нет) и источники. */
+function readSales(name) {
+  const { html } = today.get(name);
+  const card = /<section[^>]*data-today-sales="(team|own)"[\s\S]*?<\/section>/u.exec(html);
+  if (!card) return null;
+  const [markup, scope] = card;
+  return {
+    scope,
+    title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/u.exec(markup)[1]),
+    conversion: text(/<div[^>]*data-sales-conversion[^>]*>([\s\S]*?)<\/div>/u.exec(markup)[1]),
+    steps: Object.fromEntries(elements(markup, "li").filter(({ open }) => attr(open, "data-sales-step")).map(({ open, inner, text: words }) => [attr(open, "data-sales-step"), { words, button: inner.startsWith("<button") }])),
+    sources: elements(markup, "button").filter(({ open }) => attr(open, "data-sales-source")).map(({ open }) => [attr(open, "data-sales-source"), attr(open, "aria-pressed") === "true"]),
+  };
+}
+
+test("«Лиды и конверсия»: у руководителя — отдел без звонков и amoCRM, на вкладке человека — его числа, доли от лидов", () => {
+  const head = readSales("sales-conversion-head");
+  assert.equal(head.title, "Лиды и конверсия");
+  assert.match(head.conversion, /5 % переданы 1 из 22$/u);
+  assert.match(head.steps.leads.words, /^Лиды 22 прошлые 30 дней: 9/u);
+  assert.match(head.steps.qualified.words, /^Квалифицированы 7 32 %/u);
+  assert.deepEqual(head.sources.map(([source]) => source), ["new", "whatsapp", "instagram", "other", "calls", "amocrm"], "источник без лидов не показан");
+  assert.deepEqual(head.sources.filter(([, pressed]) => pressed).map(([source]) => source), ["new"]);
+  const person = readSales("sales-conversion-person");
+  assert.match(person.conversion, /7 % переданы 1 из 14$/u);
+  assert.deepEqual(person.sources.map(([source]) => source), ["new", "whatsapp", "calls"]);
+  assert.deepEqual([person.steps.leads.button, person.steps.handed.button], [true, true]);
+});
+
+test("«Лиды и конверсия»: на малой базе только числа, у нуля нажимать нечего; у продажника — свои; чужой отдел — без карточки", () => {
+  const mine = readSales("sales-conversion-mine");
+  assert.match(mine.conversion, /— меньше 10 лидов$/u);
+  assert.match(mine.steps.qualified.words, /^Квалифицированы 1/u);
+  assert.doesNotMatch(Object.values(mine.steps).map(({ words }) => words).join(" "), /%/u, "доли на малой базе нет");
+  assert.deepEqual([mine.steps.leads.button, mine.steps.handed.button], [true, false]);
+  const seller = readSales("sales-conversion-seller");
+  assert.deepEqual([seller.scope, seller.title], ["own", "Мои лиды и конверсия"]);
+  assert.match(seller.conversion, /переданы 1 из 14$/u);
+  assert.equal(readSales("sales-conversion-admissions-tab"), null);
+  for (const name of ["curator", "preview-sales", "employee"]) assert.equal(readSales(name), null, name);
+  assert.match(text(today.get("sales-conversion-failed").html), /Лиды и конверсия не прочитались\. Повторить/u);
+});
+
+test("«Лиды и конверсия» не задерживают «Сегодня»: пока цифры читаются, очередь уже на экране, на месте карточки — заглушка", () => {
+  const slow = today.get("sales-conversion-slow").html;
+  assert.equal(readSales("sales-conversion-slow"), null);
+  assert.match(slow, /data-today-sales-loading/u);
+  assert.match(text(slow), /Загружаем лиды и конверсию…/u);
+  assert.ok(text(slow).includes(text(today.get("head-sales").html).slice(0, 40)), "шапка «Сегодня» на месте");
+  assert.match(slow, /<table/u, "и очередь уже нарисована");
+  // Кто продажи не ведёт, у того нет ни карточки, ни заглушки: цифры за ним и не читаются.
+  for (const name of ["curator", "preview-sales"]) assert.doesNotMatch(today.get(name).html, /data-today-sales/u, name);
 });
 
 /* ---------------------------------------------------------------- устройство: виджеты набора, короткие файлы, токены */

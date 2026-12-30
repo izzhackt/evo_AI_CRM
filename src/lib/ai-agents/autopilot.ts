@@ -47,6 +47,7 @@ export const AI_AGENT_AUTOPILOT_SKIP_LABELS: Readonly<Record<string, string>> = 
   pending_draft: "черновик уже ждёт одобрения",
   recently_reminded: "напоминали меньше 3 дней назад",
   recent_chat: "в чате была переписка за 2 дня",
+  awaiting_reply: "студент ждёт ответа",
   task_exists: "задача уже есть",
   pending_proposal: "предложение уже ждёт",
   daily_cap: "дневной предел",
@@ -166,6 +167,6 @@ export function autopilotRunPrompt(items: readonly AutopilotJudgement[]): string
     "Авторежим: раз в день разбери эти дела своего направления.",
     ...lines,
     "Только предложения и заметки: сообщения студентам из этого запуска не уходят, этапы и сроки предлагай через propose_*.",
-    "Если чего-то не хватает, напиши заметку в деле. Другие дела не трогай.",
+    "Если чего-то не хватает, напиши заметку в деле. Другие дела в этом запуске недоступны.",
   ].join("\n");
 }

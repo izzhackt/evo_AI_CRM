@@ -17,8 +17,9 @@ import { ActionMessage } from "@/components/staff/ai-agents/Notices";
 import { useAgentsAction } from "@/components/staff/ai-agents/useAgentsAction";
 import { CONFIRM_CLASS } from "@/components/staff/ai-agents-next/buttons";
 
-const CONFIRM_TEXT = "Агент сам напомнит студентам о документах в Портале (не чаще раза в 3 дня, в рабочее время) и поставит задачи "
-  + "кураторам. Напоминание — готовый текст, только тем, кто дал согласие на ИИ. Подачу, оплату и визу делают люди. Включить?";
+const CONFIRM_TEXT = "Агент сам напомнит студентам о документах в Портале (в рабочее время, не чаще раза в 3 дня и не больше трёх "
+  + "раз подряд) и поставит задачи кураторам. Напоминание — готовый текст, только тем, кто дал согласие на ИИ. Подачу, оплату "
+  + "и визу делают люди. Включить?";
 
 /** Переключатель авторежима. «Включён» — через подтверждение; «Выключен» останавливает сразу. Не администратор видит слово. */
 export function AutopilotMode({ agentKey, mode, canEdit }: Readonly<{ agentKey: AiAgentAutopilotKey; mode: AiAgentAutopilotMode; canEdit: boolean }>) {
@@ -28,7 +29,8 @@ export function AutopilotMode({ agentKey, mode, canEdit }: Readonly<{ agentKey: 
   if (!canEdit) return <StatusBadge label={AI_AGENT_AUTOPILOT_MODE_LABELS[mode]} tone={mode === "on" ? "ok" : "neutral"} />;
 
   const choose = (next: AiAgentAutopilotMode) => {
-    if (next === mode || pending || !ready) return;
+    // «Выключен» отправляется всегда: на странице может быть старое состояние, а это кнопка остановки.
+    if ((next === mode && next !== "off") || pending || !ready) return;
     if (next !== "on") { setConfirming(false); submit({ key: agentKey, mode: next }); return; }
     setConfirming(true);
     requestAnimationFrame(() => confirmRef.current?.focus());

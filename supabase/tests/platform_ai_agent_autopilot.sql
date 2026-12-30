@@ -7,11 +7,14 @@
 --  2. «вхолостую» writes a journal of what it would do and nothing else; one pass a day;
 --  3. «включён»: one reminder to the student (with the document names), curator tasks for what waits for them, a pending stage
 --     proposal; a student without consent gets a task instead of a message; other directions and closed cases are never touched;
---     no second reminder within 3 days, no duplicate task, at most 20 reminders a day;
---  4. an agent run started by the auto mode never sends by itself (draft even with «Авто» on) and loses its writing tools when
---     the auto mode is switched off;
---  5. rights: a curator sees only their own agent and own cases; anon and service_role cannot call the staff functions and
---     authenticated cannot call the job function.
+--     no second reminder within 3 days, no duplicate task, at most 20 reminders a day, even across mode switches, the longest
+--     waiting first; no reminder to a portal that is not open, over an unanswered question, for a case taken off the board,
+--     for contracts or visa papers too early, or a second one to the same student; three reminders without a change hand over
+--     to the curator;
+--  4. an agent run started by the auto mode never sends by itself (draft even with «Авто» on), reaches only the cases it was
+--     given, loses its writing tools when the auto mode is switched off, and cannot start once it is off;
+--  5. rights: a curator sees only their own agent and own cases, today's numbers only; anon and service_role cannot call the
+--     staff functions and authenticated cannot call the job function.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -85,13 +88,17 @@ SELECT (date_trunc('week', (clock_timestamp() AT TIME ZONE 'Asia/Bishkek') + INT
   AT TIME ZONE 'Asia/Bishkek' AS a514_now \gset
 
 -- ---------------------------------------------------------------------------
--- Fixture. 1 Admin, 2 Curator of China (own cases, direction CN), 6 Student with portal and consent, 7 Student who declined AI.
--- Cases: 701 CN documents missing and returned (student 6); 702 MY; 703 CN declined student; 704 CN closed; 705 CN without a
--- portal: a submitted document, no university; 706 CN: the student waits for an answer, application without a decision;
--- 707 CN all documents approved with a university; 708 CN silent. 720..741: 22 more CN cases of student 6 (the daily cap).
+-- Fixture. 1 Admin, 2 Curator of China (own cases, direction CN), 6 Student with portal and consent, 7 Student who declined AI,
+-- 9..12 and 720..741 one student each with consent. Cases: 701 CN documents missing and returned (student 6); 702 MY;
+-- 703 CN declined student; 704 CN closed; 705 CN without a student: a submitted document, no university; 706 CN: the
+-- student waits for an answer, application without a decision; 707 CN all documents approved with a university; 708 CN
+-- silent; 709 the portal was never opened; 710 the student's account is blocked; 711 taken off the board; 712 an unanswered
+-- question and missing documents; 713 documents of several stages; 714 a second case of the same student; 715 another
+-- person's case. 720..741: 22 more CN cases (the daily cap).
 -- ---------------------------------------------------------------------------
 INSERT INTO a514_actors(n, coarse, sysadmin) VALUES (1, 'admin', TRUE), (2, 'curator', FALSE), (6, 'student', FALSE),
-  (7, 'student', FALSE);
+  (7, 'student', FALSE), (9, 'student', FALSE), (10, 'student', FALSE), (11, 'student', FALSE), (12, 'student', FALSE);
+INSERT INTO a514_actors(n, coarse, sysadmin) SELECT k, 'student', FALSE FROM generate_series(720, 741) k;
 INSERT INTO platform.organizations(id, name, status) VALUES (pg_temp.a514_id(1), 'A514 Fictional organization', 'active');
 INSERT INTO auth.users(id, email, raw_user_meta_data)
   SELECT pg_temp.a514_id(100 + n), 'a514-' || n || '@example.invalid', '{}'::JSONB FROM a514_actors;
@@ -109,15 +116,16 @@ VALUES (pg_temp.a514_id(1), pg_temp.a514_id(301), pg_temp.a514_id(401), 1, 1, TR
   pg_temp.a514_id(601));
 INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
   SELECT pg_temp.a514_id(1000 + k), pg_temp.a514_id(1), 'student_case', pg_temp.a514_id(k), 1
-  FROM (SELECT k FROM generate_series(701, 708) k UNION ALL SELECT k FROM generate_series(720, 741) k) x;
+  FROM (SELECT k FROM generate_series(701, 715) k UNION ALL SELECT k FROM generate_series(720, 741) k) x;
 
 SELECT platform_private.ai_agents_ensure_rows(pg_temp.a514_id(1));
 UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_temp.a514_id(1) AND key = 'curator-cn';
 
 SET LOCAL session_replication_role = replica;
-INSERT INTO platform_private.student_ai_consents (organization_id, auth_user_id, status, policy_version, source) VALUES
-  (pg_temp.a514_id(1), pg_temp.a514_id(106), 'granted', platform_private.student_ai_consent_policy_version(), 'portal_web'),
-  (pg_temp.a514_id(1), pg_temp.a514_id(107), 'declined', platform_private.student_ai_consent_policy_version(), 'portal_web');
+INSERT INTO platform_private.student_ai_consents (organization_id, auth_user_id, status, policy_version, source)
+  SELECT pg_temp.a514_id(1), pg_temp.a514_id(100 + a.n), CASE WHEN a.n = 7 THEN 'declined' ELSE 'granted' END,
+    platform_private.student_ai_consent_policy_version(), 'portal_web'
+  FROM a514_actors a WHERE a.coarse = 'student';
 INSERT INTO platform.staff_direction_assignments (organization_id, membership_id, direction_code)
   VALUES (pg_temp.a514_id(1), pg_temp.a514_id(302), 'CN');
 INSERT INTO platform.student_cases(id, organization_id, student_membership_id, portal_activated_at,
@@ -132,12 +140,19 @@ SELECT pg_temp.a514_id(f.k), pg_temp.a514_id(1),
   :'a514_now'::TIMESTAMPTZ - make_interval(days => f.created), :'a514_now'::TIMESTAMPTZ - make_interval(days => f.updated)
 FROM (VALUES (701, 'CN', 'active', 6, 2, 1), (702, 'MY', 'active', 6, 30, 11), (703, 'CN', 'active', 7, 2, 1),
   (704, 'CN', 'closed', 6, 30, 11), (705, 'CN', 'active', NULL::INTEGER, 8, 1), (706, 'CN', 'active', 6, 2, 1),
-  (707, 'CN', 'active', 6, 30, 1), (708, 'CN', 'active', NULL, 30, 11)) AS f(k, direction, state, student, created, updated);
+  (707, 'CN', 'active', 6, 30, 1), (708, 'CN', 'active', NULL, 30, 11), (709, 'CN', 'active', 9, 2, 1),
+  (710, 'CN', 'active', 10, 2, 1), (711, 'CN', 'active', 6, 2, 1), (712, 'CN', 'active', 11, 2, 1),
+  (713, 'CN', 'active', 12, 2, 1), (714, 'CN', 'active', 12, 2, 1), (715, 'CN', 'active', NULL, 2, 1))
+  AS f(k, direction, state, student, created, updated);
+UPDATE platform.student_cases SET portal_activated_at = NULL WHERE id = pg_temp.a514_id(709);
+UPDATE platform.profiles SET status = 'blocked' WHERE id = pg_temp.a514_id(210);
+UPDATE platform.student_cases SET pipeline_hidden_at = clock_timestamp() WHERE id = pg_temp.a514_id(711);
+UPDATE platform.student_cases SET current_curator_membership_id = pg_temp.a514_id(301) WHERE id = pg_temp.a514_id(715);
 INSERT INTO platform.student_cases(id, organization_id, student_membership_id, portal_activated_at,
   current_curator_membership_id, responsible_sales_membership_id, source_key, student_display_name, target_country,
   target_degree, operational_stage, state, handoff_at, current_scope_id, current_scope_version, admissions_direction,
   pipeline_stage, created_at, updated_at)
-SELECT pg_temp.a514_id(k), pg_temp.a514_id(1), pg_temp.a514_id(306), clock_timestamp(), pg_temp.a514_id(302),
+SELECT pg_temp.a514_id(k), pg_temp.a514_id(1), pg_temp.a514_id(300 + k), clock_timestamp(), pg_temp.a514_id(302),
   pg_temp.a514_id(301), 'synthetic:a514:' || k, 'A514 Student ' || k, 'CN', 'bachelor', 'contract_confirmed', 'active', clock_timestamp(),
   pg_temp.a514_id(1000 + k), 1, 'CN', 'documents', :'a514_now'::TIMESTAMPTZ - INTERVAL '1 day',
   :'a514_now'::TIMESTAMPTZ - INTERVAL '1 day'
@@ -155,9 +170,22 @@ INSERT INTO platform.document_slots (id, organization_id, student_case_id, statu
   group_label, intent_kind, created_at, updated_at)
 SELECT pg_temp.a514_id(1500 + k), pg_temp.a514_id(1), pg_temp.a514_id(k), 'required', pg_temp.a514_id(302), 'Фото', 'Личные',
   'custom', :'a514_now'::TIMESTAMPTZ - INTERVAL '6 days', :'a514_now'::TIMESTAMPTZ - INTERVAL '6 days'
-FROM generate_series(720, 741) k;
+FROM (SELECT k FROM generate_series(720, 741) k UNION ALL SELECT unnest(ARRAY[709, 710, 711, 712, 714])) x;
+INSERT INTO platform.document_slots (id, organization_id, student_case_id, status, created_by_membership_id, display_label,
+  group_label, group_code, intent_kind, created_at, updated_at)
+SELECT pg_temp.a514_id(1400 + f.n), pg_temp.a514_id(1), pg_temp.a514_id(713), 'required', pg_temp.a514_id(302), f.label,
+  f.group_label, f.group_code, 'custom', :'a514_now'::TIMESTAMPTZ - INTERVAL '6 days', :'a514_now'::TIMESTAMPTZ - INTERVAL '6 days'
+FROM (VALUES (1, 'Паспорт', 'Основные документы', 'core'), (2, 'Мотивационное письмо', 'Для поступления', 'admission'),
+  (3, 'Договор с университетом', 'Договоры и оплата', 'contracts_payments'), (4, 'Справка из банка', 'Для визы', 'visa'))
+  AS f(n, label, group_label, group_code);
 INSERT INTO platform.case_chat_threads (organization_id, student_case_id, last_message_at, await_state)
-  VALUES (pg_temp.a514_id(1), pg_temp.a514_id(706), :'a514_now'::TIMESTAMPTZ - INTERVAL '2 days', 'needs_reply');
+  VALUES (pg_temp.a514_id(1), pg_temp.a514_id(706), :'a514_now'::TIMESTAMPTZ - INTERVAL '2 days', 'needs_reply'),
+    (pg_temp.a514_id(1), pg_temp.a514_id(712), :'a514_now'::TIMESTAMPTZ - INTERVAL '3 hours', 'needs_reply');
+INSERT INTO platform.membership_scope_assignments (organization_id, membership_id, scope_id, scope_version,
+  assignment_version, granted, actor_kind, reason, request_id)
+SELECT pg_temp.a514_id(1), c.student_membership_id, c.current_scope_id, c.current_scope_version, 1, TRUE, 'system',
+  'A514 synthetic student scope', gen_random_uuid()
+FROM platform.student_cases c WHERE c.organization_id = pg_temp.a514_id(1) AND c.student_membership_id IS NOT NULL;
 INSERT INTO platform.university_applications (organization_id, student_case_id, institution_name, status,
   latest_evidence_reference, created_by_membership_id, created_at, updated_at)
 SELECT pg_temp.a514_id(1), pg_temp.a514_id(f.k), 'A514 University', f.status::platform.application_status,
@@ -229,10 +257,10 @@ SELECT pg_temp.a514_assert((SELECT count(*) FROM platform.case_chat_messages WHE
     AND (SELECT count(*) FROM platform_private.ai_agent_drafts WHERE organization_id = pg_temp.a514_id(1)) = 0,
   'dry run writes nothing but its journal');
 SELECT pg_temp.a514_assert((SELECT count(*) FROM platform_private.ai_agent_autopilot_log l WHERE l.outcome = 'done') = 0
-    AND (SELECT count(*) FROM platform_private.ai_agent_autopilot_log l WHERE l.skip_reason = 'daily_cap') = 3
+    AND (SELECT count(*) FROM platform_private.ai_agent_autopilot_log l WHERE l.skip_reason = 'daily_cap') = 4
     AND (SELECT count(*) FROM platform_private.ai_agent_autopilot_log l
-      WHERE l.student_case_id IN (pg_temp.a514_id(702), pg_temp.a514_id(704))) = 0,
-  'the journal: only planned or skipped, the cap, no MY or closed case');
+      WHERE l.student_case_id IN (pg_temp.a514_id(702), pg_temp.a514_id(704), pg_temp.a514_id(711))) = 0,
+  'the journal: only planned or skipped, the cap, no MY, closed or hidden case');
 SELECT pg_temp.a514_assert(pg_temp.a514_run('curator-cn', :'a514_now') ->> 'status' = 'done_today', 'once a day');
 
 -- ---------------------------------------------------------------------------
@@ -270,6 +298,29 @@ SELECT pg_temp.a514_assert(:'a514_on'::JSONB -> 'judgement' @> jsonb_build_array
     jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'review'),
     jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'university')),
   'what needs judgement goes to an agent run: ' || :'a514_on');
+SELECT pg_temp.a514_assert(pg_temp.a514_messages(709) = 0 AND pg_temp.a514_messages(710) = 0
+    AND (SELECT count(*) = 2 AND bool_and(t.description LIKE 'У студента нет доступа в Портал.%') FROM platform.case_tasks t
+      WHERE t.student_case_id IN (pg_temp.a514_id(709), pg_temp.a514_id(710))),
+  'a portal never opened or a blocked account gets no message, the curator gets a task');
+SELECT pg_temp.a514_assert(pg_temp.a514_messages(711) = 0 AND pg_temp.a514_tasks(711) = '', 'a case off the board is left alone');
+SELECT pg_temp.a514_assert(pg_temp.a514_messages(712) = 0
+    AND (SELECT t.await_state = 'needs_reply' FROM platform.case_chat_threads t WHERE t.student_case_id = pg_temp.a514_id(712))
+    AND (SELECT l.skip_reason = 'awaiting_reply' FROM platform_private.ai_agent_autopilot_log l
+      WHERE l.student_case_id = pg_temp.a514_id(712) AND l.action = 'message' ORDER BY l.id DESC LIMIT 1),
+  'no reminder over an unanswered question');
+SELECT pg_temp.a514_assert((SELECT m.body LIKE '%Ждём от вас: Мотивационное письмо; Паспорт.%'
+    AND m.body NOT LIKE '%Договор с университетом%' AND m.body NOT LIKE '%Справка из банка%'
+    FROM platform.case_chat_messages m WHERE m.student_case_id = pg_temp.a514_id(713)),
+  'contracts and visa papers are not asked for before the university confirms');
+SELECT pg_temp.a514_assert(pg_temp.a514_messages(714) = 0, 'one reminder to a student, however many cases they have');
+
+-- Switching off and on gives the day no second allowance.
+SELECT pg_temp.a514_mode(1, 'off', 910);
+SELECT pg_temp.a514_mode(1, 'on', 911);
+SELECT pg_temp.a514_run('curator-cn', :'a514_now') AS a514_again \gset
+SELECT pg_temp.a514_assert(:'a514_again'::JSONB ->> 'status' = 'ok' AND (:'a514_again'::JSONB ->> 'messages')::INTEGER = 0
+    AND (SELECT count(*) FROM platform.case_chat_messages WHERE organization_id = pg_temp.a514_id(1)) = 20,
+  'the daily limits hold across passes: ' || :'a514_again');
 
 -- The next day: nothing twice. Four days later: the reminder again for what is still missing.
 SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '1 day') AS a514_next \gset
@@ -278,10 +329,16 @@ SELECT pg_temp.a514_assert(:'a514_next'::JSONB ->> 'status' = 'ok' AND pg_temp.a
     AND (SELECT count(*) FROM platform_private.agent_suggestions g WHERE g.case_id = pg_temp.a514_id(707) AND g.status = 'pending') = 1,
   'no second reminder, task or proposal the next day: ' || :'a514_next');
 SELECT pg_temp.a514_assert((SELECT l.skip_reason = 'recently_reminded' FROM platform_private.ai_agent_autopilot_log l
-  WHERE l.student_case_id = pg_temp.a514_id(701) ORDER BY l.id DESC LIMIT 1), 'skipped as recently reminded');
+  WHERE l.student_case_id = pg_temp.a514_id(701) AND l.action = 'message' ORDER BY l.id DESC LIMIT 1), 'skipped as recently reminded');
+-- The longest waiting goes first: 741 was reminded before everyone else and must not be last in the queue again.
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.ai_agent_autopilot_log SET created_at = :'a514_now'::TIMESTAMPTZ - INTERVAL '10 days'
+  WHERE student_case_id = pg_temp.a514_id(741) AND action = 'message' AND outcome = 'done';
+SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '4 days') AS a514_later \gset
-SELECT pg_temp.a514_assert(:'a514_later'::JSONB ->> 'status' = 'ok' AND pg_temp.a514_messages(701) = 2,
-  'a second reminder after three days: ' || :'a514_later');
+SELECT pg_temp.a514_assert(:'a514_later'::JSONB ->> 'status' = 'ok' AND pg_temp.a514_messages(701) = 2
+    AND pg_temp.a514_messages(741) = 2,
+  'a second reminder after three days, the longest waiting first: ' || :'a514_later');
 
 -- A curator dismissed both proposals of case 705 the day before the next pass.
 SET LOCAL session_replication_role = replica;
@@ -305,6 +362,9 @@ SELECT pg_temp.a514_assert(:'a514_launch'::JSONB -> 'launch' ->> 'claudeAgentId'
 SELECT pg_temp.a514_assert(NOT (:'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705))))
     AND :'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(701), 'reason', 'university')),
   'a dismissed proposal is not asked for again: ' || :'a514_launch');
+SELECT pg_temp.a514_assert(NOT (:'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(703))))
+    AND NOT (:'a514_launch'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(711)))),
+  'a student who declined AI and a hidden case never reach Claude: ' || :'a514_launch');
 
 -- A new file after the «Не то» is checked again; the university is still not asked for.
 SET LOCAL session_replication_role = replica;
@@ -314,6 +374,13 @@ SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '9 day
 SELECT pg_temp.a514_assert(:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'review'))
     AND NOT (:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'university'))),
   'a new file is checked again: ' || :'a514_newer');
+
+-- Three reminders and nothing changed in the documents: the curator takes over.
+SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '13 days') AS a514_stuck \gset
+SELECT pg_temp.a514_assert(pg_temp.a514_messages(701) = 3
+    AND EXISTS (SELECT 1 FROM platform.case_tasks t WHERE t.student_case_id = pg_temp.a514_id(701)
+      AND t.description LIKE 'Напоминали трижды%'),
+  'after three reminders a task, not a fourth: ' || :'a514_stuck');
 
 -- ---------------------------------------------------------------------------
 -- 4. A run started by the auto mode.
@@ -328,6 +395,20 @@ SELECT pg_temp.a514_assert(:'a514_sent'::JSONB ->> 'mode' = 'draft', 'the auto r
 SELECT pg_temp.a514_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L, %L, %L, %L)', pg_temp.a514_id(1), 'curator-cn',
   'create_task', '{}'::JSONB)) AS a514_scope_on \gset
 SELECT pg_temp.a514_assert(:'a514_scope_on'::JSONB ->> 'allowed' = 'true', 'writing tools are open while on: ' || :'a514_scope_on');
+-- The run reaches only the cases it was given.
+CREATE FUNCTION pg_temp.a514_scope(p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.a514_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L, %L, %L, %L)', pg_temp.a514_id(1),
+    'curator-cn', p_tool, p_args))
+$$;
+SELECT student_case_id AS a514_given FROM platform_private.ai_agent_autopilot_scope
+  WHERE agent_key = 'curator-cn' ORDER BY student_case_id LIMIT 1 \gset
+SELECT pg_temp.a514_assert(pg_temp.a514_scope('add_note', jsonb_build_object('case_id', :'a514_given'::UUID, 'body', 'x'))
+    ->> 'allowed' = 'true', 'the given case is open to the run');
+SELECT pg_temp.a514_assert(pg_temp.a514_scope('add_note', jsonb_build_object('case_id', pg_temp.a514_id(707), 'body', 'x'))
+    ->> 'reason' = 'case' AND pg_temp.a514_scope('get_case', jsonb_build_object('case_id', pg_temp.a514_id(707))) ->> 'reason' = 'case'
+    AND pg_temp.a514_scope('list_conversations', '{}'::JSONB) ->> 'reason' = 'listing'
+    AND pg_temp.a514_scope('search_catalog', '{}'::JSONB) ->> 'allowed' = 'true',
+  'another case is closed to the run, the catalogue is not');
 SELECT pg_temp.a514_assert(pg_temp.a514_mode(1, 'off', 906) ->> 'mode' = 'off', 'stopped');
 SELECT pg_temp.a514_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L, %L, %L, %L)', pg_temp.a514_id(1), 'curator-cn',
   'create_task', '{}'::JSONB)) AS a514_scope_off \gset
@@ -336,6 +417,21 @@ SELECT pg_temp.a514_assert(pg_temp.a514_service(format('SELECT platform.ai_agent
   pg_temp.a514_id(1), 'curator-cn', 'get_case', '{}'::JSONB)) ->> 'allowed' = 'true', 'reading stays open');
 SELECT pg_temp.a514_assert(pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '1 day') ->> 'status' = 'off',
   'stopped: the job does nothing');
+SELECT pg_temp.a514_assert(pg_temp.a514_service(format(
+    'SELECT platform.ai_agent_runtime_run_reserve_v1(%L, %L, %L, %L, NULL, NULL, %L, NULL, NULL)',
+    pg_temp.a514_id(1), 'curator-cn', 'auto', 'auto:a514-off', 'A514 auto run')) ->> 'reason' = 'autopilot_off',
+  'no run can start once stopped');
+-- A session whose start was not confirmed may still be working: it stays closed.
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = 'create_unconfirmed', ended_at = clock_timestamp()
+  WHERE id = (:'a514_reserved'::JSONB ->> 'runId')::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a514_assert(pg_temp.a514_scope('create_task', '{}'::JSONB) ->> 'reason' = 'autopilot_off',
+  'an unconfirmed session stays closed');
+-- A replayed «Выключен» still switches off, even after someone switched it on again.
+SELECT pg_temp.a514_mode(1, 'on', 912);
+SELECT pg_temp.a514_assert(pg_temp.a514_mode(1, 'off', 906) ->> 'mode' = 'off', 'the stop wins on a replay');
+SELECT pg_temp.a514_assert(platform_private.ai_agent_autopilot_mode(pg_temp.a514_id(1), 'curator-cn') = 'off', 'and is stored');
 
 -- ---------------------------------------------------------------------------
 -- 5. Rights and what staff see.
@@ -346,6 +442,27 @@ SELECT pg_temp.a514_assert(:'a514_view'::JSONB ->> 'mode' = 'off' AND :'a514_vie
   'the curator sees their own agent: ' || left(:'a514_view', 300));
 SELECT pg_temp.a514_assert(pg_temp.a514_staff(2, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1),
   'curator-my')) ->> 'message' = 'ai_agent_forbidden', 'not the agent of another direction');
+-- Today: one reminder, forty skips and a dry-run line of 701, then many tasks of a case the curator cannot see.
+INSERT INTO platform_private.ai_agent_autopilot_log (organization_id, agent_key, student_case_id, run_on, reason, action,
+  outcome, skip_reason)
+SELECT pg_temp.a514_id(1), 'curator-cn', pg_temp.a514_id(f.kase), (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE,
+  f.reason, f.action, f.outcome, f.skip
+FROM (VALUES (1, 701, 'documents', 'message', 'done', NULL::TEXT, 1), (2, 701, 'documents', 'message', 'skipped',
+  'recently_reminded', 40), (3, 701, 'documents', 'message', 'planned', NULL, 1), (4, 715, 'silent', 'task', 'done', NULL, 120))
+  AS f(n, kase, reason, action, outcome, skip, times), generate_series(1, f.times)
+ORDER BY f.n;
+SELECT pg_temp.a514_staff(2, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1), 'curator-cn')) AS a514_mine \gset
+SELECT pg_temp.a514_assert((SELECT count(*) FROM jsonb_array_elements(:'a514_mine'::JSONB -> 'log') l WHERE l ->> 'outcome' = 'done') = 1
+    AND (SELECT count(*) FROM jsonb_array_elements(:'a514_mine'::JSONB -> 'log') l WHERE l ->> 'outcome' = 'skipped') = 30
+    AND position(pg_temp.a514_id(715)::TEXT IN :'a514_mine') = 0
+    AND :'a514_mine'::JSONB -> 'today' = '{"messages": 1, "tasks": 0, "proposals": 0, "skipped": 1}'::JSONB,
+  'the curator sees their own lines and numbers, sent ones not pushed out: ' || (:'a514_mine'::JSONB ->> 'today'));
+SELECT pg_temp.a514_assert(pg_temp.a514_staff(1, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1),
+  'curator-cn')) -> 'today' ->> 'tasks' = '120', 'the administrator sees all of them');
+SELECT pg_temp.a514_mode(1, 'dry_run', 913);
+SELECT pg_temp.a514_assert(pg_temp.a514_staff(2, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1),
+  'curator-cn')) -> 'today' ->> 'messages' = '1', 'a dry run counts what it would do');
+SELECT pg_temp.a514_mode(1, 'off', 914);
 SELECT pg_temp.a514_assert(NOT has_function_privilege('anon', 'platform.ai_agent_autopilot_v1(uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('service_role', 'platform.ai_agent_autopilot_set_v1(uuid,text,text,uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'platform.ai_agent_autopilot_run_v1(uuid,text,timestamptz)', 'EXECUTE')

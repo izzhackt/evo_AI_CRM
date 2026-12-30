@@ -40,6 +40,12 @@ const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").match
   .map(([, name]) => `export const ${name} = async () => ({ status: "idle", requestId: null });`).join("\n");
 /** Границы данных и прав страниц: чтения возвращают синтетические данные, сверка и базы нет.  */
 const STUBS = {
+  // Пробный мир: у «Куратора ОАЭ» и «Куратора Турция» правил нет (как в фикстурах). В настоящем каталоге с 31.12.2026 они есть
+  // у всех семи, но вид агента без правил и «тупик» куратора остаются частью интерфейса и проверяются на этих двух.
+  "@/content/ai-agents": `import { AI_AGENT_DEFAULTS as REAL, AI_AGENT_PREAMBLE } from "@/content/ai-agents/index.ts";
+export { AI_AGENT_PREAMBLE };
+const unset = (key) => ({ key, instructions: "", schedulePrompt: null, hasInstructions: false });
+export const AI_AGENT_DEFAULTS = { ...REAL, "curator-ae": unset("curator-ae"), "curator-tr": unset("curator-tr") };`,
   "@/lib/platform-guards": `export async function requireV3PageActor() { return globalThis.__world.actor; }`,
   "@/lib/supabase/server": `export async function createSupabaseServerClient() { return {}; }`,
   "@/lib/server/ai-agents/config-hash": `export const computeAiAgentConfigHash = () => "a".repeat(64); export const resolveAiAgentsMcpUrl = () => "https://crm.example.invalid/api/mcp/v1";`,
@@ -153,7 +159,7 @@ async function views() {
           b.onLoad({ filter: /.*/, namespace: "actions" }, () => ({ contents: ACTION_STUB, loader: "js" }));
           b.onResolve({ filter: /^@\/lib\/platform-ai-agent-actions$/ }, () => ({ path: "file-actions-stub", namespace: "file-actions" }));
           b.onLoad({ filter: /.*/, namespace: "file-actions" }, () => ({ contents: FILE_ACTIONS_STUB, loader: "js" }));
-          b.onResolve({ filter: /^(@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
+          b.onResolve({ filter: /^(@\/content\/ai-agents|@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
           b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], resolveDir: base, loader: "ts" }));
           b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
           // Маскоты агентов — статический импорт картинок, как в сборке Next: путь, ширина, высота.
@@ -1666,7 +1672,9 @@ test("страница отдаёт новому виду из каталога 
   const { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE } = await import("../src/content/ai-agents/index.ts");
   const { hubElement, agentElement } = await views();
   const hub = (await hubElement(world(ADMIN, "next"))).props;
-  assert.deepEqual(hub.hasDefault, Object.fromEntries(Object.entries(AI_AGENT_DEFAULTS).map(([key, value]) => [key, value.hasInstructions])));
+  // В пробном мире ОАЭ и Турция без правил (STUBS["@/content/ai-agents"]); остальные пять — как в настоящем каталоге.
+  const catalog = { ...AI_AGENT_DEFAULTS, "curator-ae": { hasInstructions: false }, "curator-tr": { hasInstructions: false } };
+  assert.deepEqual(hub.hasDefault, Object.fromEntries(Object.entries(catalog).map(([key, value]) => [key, value.hasInstructions])));
   assert.ok(Object.values(hub.hasDefault).includes(false) && Object.values(hub.hasDefault).includes(true), "и «есть», и «нет» (curator-ae)");
   const snippets = [AI_AGENT_PREAMBLE, ...Object.values(AI_AGENT_DEFAULTS).flatMap((value) => [value.instructions, value.schedulePrompt ?? ""])].filter(Boolean).map((text) => text.slice(0, 80));
   assert.ok(snippets.length >= 5);

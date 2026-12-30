@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { AI_AGENT_DEFAULTS } from "../src/content/ai-agents/index.ts";
 import { AnthropicApiError, createAnthropicClient } from "../src/lib/server/ai-agents/anthropic.ts";
 import {
   ANTHROPIC_API_BASE_URL,
@@ -404,7 +405,7 @@ test("sync: расписание останавливается, когда аг
   assert.equal(noPrompt.claude.callsFor("POST", "/v1/deployments").length, 0);
 });
 
-test("sync: отказы до обращения к Claude — нет ключа, не админ, просмотр роли, нет инструкции; Claude не вызывается", async () => {
+test("sync: отказы до обращения к Claude — нет ключа, не админ, просмотр роли; «Куратор ОАЭ» без своего текста идёт со стандартными правилами", async () => {
   const noKey = syncSetup({ noKey: true });
   const missing = await syncAiAgent(noKey.ctx, { key: "director", requestId: REQ_ID }, noKey.deps);
   assert.deepEqual([missing.ok, missing.code], [false, "api_key_missing"]);
@@ -419,12 +420,11 @@ test("sync: отказы до обращения к Claude — нет ключа
   assert.deepEqual([previewed.ok, previewed.code], [false, "preview_read_only"]);
   assert.equal(staff.claude.calls.length + preview.claude.calls.length, 0);
 
-  // Агент без инструкции («Куратор ОАЭ»): синхронизировать нельзя.
-  const empty = syncSetup({ config: { ...FRESH_CONFIG, key: "curator-ae", title: "Куратор ОАЭ", instructionsOverride: null, scheduleCron: null, schedulePromptOverride: null, enabled: false } });
-  const instructions = await syncAiAgent(empty.ctx, { key: "curator-ae", requestId: REQ_ID }, empty.deps);
-  assert.deepEqual([instructions.ok, instructions.code], [false, "instructions_empty"]);
-  assert.equal(empty.claude.calls.length, 0);
-  assert.equal(empty.service.called("ai_agent_runtime_sync_record_v1").length, 0);
+  // «Куратор ОАЭ» без своего текста: стандартные правила есть у всех семи агентов, синхронизация идёт с ними.
+  const uae = syncSetup({ config: { ...FRESH_CONFIG, key: "curator-ae", title: "Куратор ОАЭ", instructionsOverride: null, scheduleCron: null, schedulePromptOverride: null, enabled: false } });
+  const synced = await syncAiAgent(uae.ctx, { key: "curator-ae", requestId: REQ_ID }, uae.deps);
+  assert.equal(synced.ok, true);
+  assert.equal(uae.claude.callsFor("POST", "/v1/agents")[0].body.system, AI_AGENT_DEFAULTS["curator-ae"].instructions);
 });
 
 test("sync: ошибка Claude фиксируется статусом error без значений ключей; повторный запуск одновременно — conflict", async () => {

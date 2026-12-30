@@ -711,6 +711,11 @@ const TOOL_PROGRESS: Readonly<Record<string, string>> = {
   post_digest: "Публикует отчёт",
   notify_staff: "Уведомляет сотрудников",
   propose_next_step: "Предлагает следующий шаг",
+  get_case_anketa: "Смотрит пропуски в анкете",
+  propose_document_review: "Предлагает решение по документу",
+  propose_document_deadlines: "Предлагает сроки документов",
+  propose_university: "Предлагает вуз",
+  propose_stage: "Предлагает этап",
 };
 
 export const toolProgressWord = (tool: string): string => TOOL_PROGRESS[tool] ?? AI_AGENT_TOOL_LABELS[tool] ?? "Работает с инструментом";

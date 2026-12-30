@@ -79,6 +79,10 @@ const SUITE_381 = readFileSync(new URL("../supabase/tests/platform_company_facts
 const SOURCE_383 = readFileSync(new URL("../supabase/migrations/383_platform_agent_suggestions.sql", import.meta.url), "utf8");
 const SUGGESTION_FUNCTIONS = ["agent_case_target_v1", "agent_suggestion_decide_v1", "agent_suggestion_read_v1", "ai_agent_tool_propose_next_step_v1", "case_handoff_note_v1"];
 const TEST_SCRIPT = readFileSync(new URL("../scripts/test-runners/test-postgres-authorization.sh", import.meta.url), "utf8");
+// Инструменты кураторов (анкета и предложения по делу). Номер миграции временный: её ищем по имени.
+const CURATOR_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_curator_tools.sql"));
+const SOURCE_CURATOR = readFileSync(new URL(`../supabase/migrations/${CURATOR_FILE[0]}`, import.meta.url), "utf8");
+const CURATOR_TOOLS = ["get_case_anketa", "propose_document_deadlines", "propose_document_review", "propose_stage", "propose_university"];
 
 test("the tool schema table is the contract's registry, row for row", () => {
   const rowPattern = /\('([a-z_]+)', '(read|write)', '(none|read|write)', \$j\$(.*?)\$j\$::jsonb\)/gsu;
@@ -90,7 +94,10 @@ test("the tool schema table is the contract's registry, row for row", () => {
   const rows382 = seedRows(SOURCE_382);
   assert.deepEqual(rows381.map((row) => row.name), ["get_company_facts"], "381 adds exactly the get_company_facts row");
   const rows383 = seedRows(SOURCE_383);
-  const rows = [...rows317, ...rows381, ...rows382, ...rows383];
+  const rowsCurator = seedRows(SOURCE_CURATOR);
+  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsCurator];
+  assert.deepEqual(rowsCurator.map((row) => row.name).sort(), CURATOR_TOOLS, "the curator migration seeds exactly the five tools");
+  for (const row of rowsCurator) assert.deepEqual([row.kind, row.audit], row.name === "get_case_anketa" ? ["read", "read"] : ["write", "write"], row.name);
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
   assert.deepEqual([...SCHEMA_UPDATES.keys()], ["get_case"], "336 updates exactly the get_case row");
@@ -127,6 +134,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
     [AI_AGENT_RUNTIME_RPC.syncStates, AI_AGENT_RUNTIME_RPC.syncClaim, AI_AGENT_RUNTIME_RPC.syncRelease].sort());
   assert.deepEqual([...created382].sort(), DOSSIER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "382 adds exactly the two dossier functions");
   for (const name of created382) assert.ok(!created.has(name) && !created318.has(name), `${name} is new in 382`);
+  assert.equal(CURATOR_FILE.length, 1, "one curator tools migration");
+  const createdCurator = new Set([...SOURCE_CURATOR.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdCurator].sort(),
+    [...CURATOR_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "agent_case_proposals_v1", "agent_proposal_decide_v1", "set_document_slot_deadline_v1"].sort(),
+    "the curator tools migration adds exactly the five tools, the two staff reads of proposals and the slot deadline command");
   assert.equal(APPROVE_SEND_FILE.length, 1, "one approve-and-send migration");
   const createdApproveSend = new Set([...SOURCE_APPROVE_SEND.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdApproveSend], [AI_AGENT_STAFF_RPC.draftApproveSend], "it adds exactly the approval that authorizes the send");
@@ -137,8 +149,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...AI_AGENT_TOOLS.map((tool) => tool.rpc),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
-      || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name),
-      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync or the approve-and-send migration`);
+      || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdCurator.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, approve-and-send or curator tools migration`);
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);
@@ -402,9 +414,14 @@ test("319 writes the audit of the six sensitive reads inside the read, and the a
   };
   // The six are exactly the contract's audited reads.
   const allAudited = AI_AGENT_TOOLS.filter((tool) => tool.audit === "read").map((tool) => tool.name).sort();
-  // 382 adds the two dossier reads, audited inside the function by the same helper (checked in its own test below).
+  // 382 adds the two dossier reads, audited inside the function by the same helper (checked in its own test below);
+  // the curator tools migration adds the anketa read, audited the same way (checked right here).
   assert.deepEqual(allAudited.filter((name) => DOSSIER_TOOLS.includes(name)), DOSSIER_TOOLS, "both dossier tools are audited reads");
-  const audited = allAudited.filter((name) => !DOSSIER_TOOLS.includes(name));
+  const anketa = SOURCE_CURATOR.slice(SOURCE_CURATOR.indexOf("CREATE FUNCTION platform.ai_agent_tool_get_case_anketa_v1("));
+  const anketaBody = anketa.slice(0, anketa.indexOf("\n$$;"));
+  assert.equal([...anketaBody.matchAll(/ai_agent_audit_read\(p_organization_id, p_agent_key, 'get_case_anketa',/gu)].length, 1, "the anketa read is audited once");
+  assert.ok(anketaBody.indexOf("ai_agent_audit_read(") > anketaBody.indexOf("P0002"), "the anketa audit comes after the not-found check");
+  const audited = allAudited.filter((name) => !DOSSIER_TOOLS.includes(name) && name !== "get_case_anketa");
   assert.equal(audited.length, 6);
   for (const name of audited) {
     const text = replaced(`ai_agent_tool_${name}_v1`);
@@ -905,4 +922,19 @@ test("381 suite: marker, rollback, no secret, no address, no real person; hooked
   assert.match(TEST_SCRIPT, /platform_company_facts\.sql[\s\S]*A381_COMPANY_FACTS_SUITE_PASSED/u);
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") > TEST_SCRIPT.indexOf("A322_AI_AGENTS_DAILY_SPEND_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+const SUITE_CURATOR = readFileSync(new URL("../supabase/tests/platform_ai_agent_curator_tools.sql", import.meta.url), "utf8");
+
+test("curator tools suite: marker, rollback, no secret, no address, no real person; hooked into the Postgres script", () => {
+  assert.doesNotMatch(SOURCE_CURATOR, /sk-ant-|Bearer [A-Za-z0-9]|\+996\d{6,}|@gmail\.|@mail\./u);
+  assert.doesNotMatch(SUITE_CURATOR, /sk-ant-|Bearer [A-Za-z0-9]|\+996\d{6,}|@gmail\.|@mail\./u);
+  assert.match(SUITE_CURATOR, /A513_CURATOR_TOOLS_SUITE_PASSED/u);
+  assert.match(SUITE_CURATOR, /ROLLBACK;\s*$/u, "the suite leaves nothing behind");
+  assert.match(TEST_SCRIPT, /\*_platform_ai_agent_curator_tools\.sql/u);
+  assert.match(TEST_SCRIPT, /a513_already_applied/u);
+  assert.match(TEST_SCRIPT, /platform_ai_agent_curator_tools\.sql[\s\S]*A513_CURATOR_TOOLS_SUITE_PASSED/u);
+  // After the last earlier block and inside the migration loop: additions only, so the fast boundary run stays possible.
+  assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") > TEST_SCRIPT.indexOf("CHINA_ENTRY_STAGE_SUITE_PASSED"));
+  assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
 });

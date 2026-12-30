@@ -344,5 +344,18 @@ SELECT pg_temp.fd_assert((SELECT events = (SELECT count(*) FROM platform.payment
     AND obligations = (SELECT count(*) FROM platform.payment_obligations)
     AND sales = (SELECT count(*) FROM platform_private.sales_register) FROM fd_before), 'the reads changed nothing');
 
+-- ---------------------------------------------------------------------------
+-- 4. Old «SOM» and «KGS» are the same soms: one payment written both ways is counted once.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.fd_case(15, 'FD Soms', 'CN', 'active', 15);
+SELECT pg_temp.fd_obligation(14, 15, 2000000, 'SOM', 2000000, NULL);
+SELECT pg_temp.fd_event(4, 14, 15, 2000000, 'SOM', TIMESTAMPTZ '2026-12-22 12:00+06');
+SELECT pg_temp.fd_sale(8, 15, '{"applicant_name":"FD Soms","signing_date":"2026-12-22","service_cost_minor":2000000,"service_cost_currency":"KGS","paid_minor":2000000,"paid_currency":"KGS"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(t ORDER BY t ->> 'currency') FROM jsonb_array_elements(pg_temp.fd_received(1) -> 'totals') t)
+  = '[{"currency":"KGS","received_minor":"2000000","student_count":1},{"currency":"USD","received_minor":"70000","student_count":4}]'::JSONB,
+  'a case payment in SOM and the same money of the sale in KGS are counted once, as KGS');
+
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

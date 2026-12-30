@@ -5,7 +5,8 @@
 --    лида приходила в долги на КАЖДОЕ его дело, а «Получено» вообще не находило ей дело и складывало с платежом дела.
 --    Стало: одна продажа — одно дело (platform_private.sales_register_case_links, общая для обоих чтений). По телефону и имени
 --    правило прежнее: только если дело одно — догадки здесь прячут долг.
--- 2. student_debts_v2 получает ключ country_totals, reports_month_received_v1 — by_country (прежние ключи и числа те же).
+-- 2. student_debts_v2 получает ключ country_totals, reports_month_received_v1 — by_country (прежние ключи и числа долгов те же).
+--    «Получено» считает старый код «SOM» и «KGS» одними сомами: оплата, записанная в деле одним, а в продаже другим, шла дважды.
 -- 3. Новое чтение platform.finance_schedule_v1: график платежей активных дел — просрочено (срок раньше сегодня, как в
 --    задаче «Платёж просрочен»), ждём за 30 дней, без срока, по странам и список тех, с кем говорить на этой неделе.
 --
@@ -29,6 +30,13 @@ BEGIN
   END IF;
 END
 $finance_dashboard_guard$;
+
+-- Сомы записаны и как «KGS», и как старый «SOM»: это одни и те же деньги (то же правило, что в src/lib/money-kgs.ts).
+CREATE FUNCTION platform_private.kgs_code(p_currency TEXT)
+RETURNS TEXT LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
+  SELECT CASE p_currency WHEN 'SOM' THEN 'KGS' ELSE p_currency END
+$$;
+REVOKE ALL ON FUNCTION platform_private.kgs_code(TEXT) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- ---------------------------------------------------------------------------
 -- 1. Какому делу принадлежит строка «Отчёта продаж»
@@ -284,13 +292,13 @@ BEGIN
   WITH links AS MATERIALIZED (
     SELECT l.sale_id, l.case_id FROM platform_private.sales_register_case_links(p_organization_id) l
   ), case_month AS (
-    SELECT e.student_case_id AS case_id, e.currency, sum(e.amount_minor)::BIGINT AS amount
+    SELECT e.student_case_id AS case_id, platform_private.kgs_code(e.currency) AS currency, sum(e.amount_minor)::BIGINT AS amount
     FROM platform.payment_events e
     WHERE e.organization_id = p_organization_id AND e.event_type = 'payment'
       AND e.occurred_at >= v_starts AND e.occurred_at < v_ends
     GROUP BY 1, 2
   ), sale_month AS (
-    SELECT r.id AS sale_id, l.case_id, r.fields->>'paid_currency' AS currency,
+    SELECT r.id AS sale_id, l.case_id, platform_private.kgs_code(r.fields->>'paid_currency') AS currency,
       CASE WHEN r.fields->>'paid_minor' ~ '^[0-9]{1,15}$' THEN (r.fields->>'paid_minor')::BIGINT END AS amount
     FROM platform_private.sales_register r
     JOIN links l ON l.sale_id = r.id
@@ -300,7 +308,7 @@ BEGIN
       AND coalesce(r.fields->>'paid_currency', '') ~ '^[A-Z]{3}$'
       AND CASE WHEN coalesce(r.fields->>'paid_minor', '') ~ '^[0-9]{1,15}$' THEN (r.fields->>'paid_minor')::BIGINT END > 0
   ), extra_month AS (
-    SELECT r.id AS sale_id, l.case_id, x.currency, sum(x.amount_minor)::BIGINT AS amount
+    SELECT r.id AS sale_id, l.case_id, platform_private.kgs_code(x.currency) AS currency, sum(x.amount_minor)::BIGINT AS amount
     FROM platform_private.sales_register r
     JOIN links l ON l.sale_id = r.id
     JOIN platform_private.sales_register_extra_payments x ON x.organization_id = r.organization_id AND x.record_id = r.id

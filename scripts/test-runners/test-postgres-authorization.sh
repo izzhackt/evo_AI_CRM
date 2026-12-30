@@ -9726,6 +9726,30 @@ SQL
       exit 1
     fi
   fi
+  # 510: the EVO rate for the payment block of a case. Matched by name. A second apply is refused, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_case_evo_rates.sql ]]; then
+    case_evo_rates_again_log="$(mktemp -t evo-case-evo-rates-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_evo_rates_again_log" 2>&1; then
+      echo "the case EVO rates migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a510_already_applied" "$case_evo_rates_again_log"; then
+      echo "a second apply of the case EVO rates migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_evo_rates_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_evo_rates_again_log"
+    case_evo_rates_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_evo_rates.sql </dev/null)"
+    printf '%s\n' "$case_evo_rates_log"
+    if ! grep -q 'A510_CASE_EVO_RATES_SUITE_PASSED' <<<"$case_evo_rates_log"; then
+      echo "platform_case_evo_rates.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

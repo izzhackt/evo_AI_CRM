@@ -23,13 +23,13 @@ const count = (html, pattern) => [...html.matchAll(pattern)].length;
 const NEW_DIR = "src/components/staff/profile/next/tabs";
 const NEW_FILES = [...readdirSync(new URL(`../${NEW_DIR}`, import.meta.url)).map((name) => `${NEW_DIR}/${name}`),
   "src/components/staff/profile/next/MoreSheet.tsx", "src/components/staff/profile/next/MoreSheetImpl.tsx", "src/components/kit/card-classes.ts", "src/components/staff/profile/money-panels.ts"];
-const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "anketa-preview", "history-long", "history-short", "history-forbidden", "history-removed", "history-removed-nodocs"];
+const CASE_TABS = ["docs-all", "docs-empty", "docs-preview", "money-same", "money-kgs", "money-cross", "money-empty", "route-four", "route-empty", "anketa-full", "anketa-simple", "anketa-preview", "history-long", "history-short", "history-forbidden", "history-removed", "history-removed-nodocs"];
 
-test("сценарии собираются: шестнадцать вкладок дела, три вкладки лида и закрытый лид; каждый — в новом виде", () => {
+test("сценарии собираются: семнадцать вкладок дела, три вкладки лида и закрытый лид; каждый — в новом виде", () => {
   for (const name of [...CASE_TABS, "lead-money-gate", "lead-anketa", "lead-history", "lead-closed"]) {
     assert.ok(next(name).length > 500, name);
   }
-  assert.equal(pages.size, 20);
+  assert.equal(pages.size, 21);
 });
 
 test("«Документы»: карточка «Чек-лист» (прогресс, «Документ», формат загрузки за «?») и по карточке на группу; прежний вид — прежний список", () => {
@@ -90,6 +90,13 @@ test("«Оплата»: одна карточка — сводка с полос
   assert.match(text(next("money-empty")), /не загружен/u);
   assert.match(text(next("money-empty")), /Графика нет\./u);
   assert.match(text(next("money-empty")), /Загрузить/u);
+});
+
+test("«Оплата» с курсом EVO: рядом с суммами сводки и каждой строки — примерная сумма в сомах; без курса её нет", () => {
+  const hints = (html) => [...html.matchAll(/data-kgs-hint="">([^<]+)</gu)].map((match) => match[1].replace(/\s/gu, " "));
+  assert.deepEqual(hints(next("money-kgs")), ["≈ 131 250 сом", "≈ 52 500 сом", "≈ 78 750 сом", "≈ 35 000 сом", "≈ 17 500 сом", "≈ 78 750 сом"],
+    "стоимость, оплачено, остаток и три строки таблицы");
+  assert.deepEqual(hints(next("money-same")), []);
 });
 
 test("«Оплата»: «Запланирован» не подставляет срок, «Уже оплачен» начинает с сегодняшнего дня (подставленный срок завтра стал бы просрочкой)", () => {
@@ -370,7 +377,7 @@ const NEW_ONLY = {
 
 test("страница `/profile`: новый вид вкладок — у каждой роли (администратор, сотрудник, просмотр роли), cookie больше нет (#1327)", () => {
   const names = [...new Set([...realPages.keys()].map((key) => key.split(":")[0]))];
-  assert.equal(names.length, 19, "шестнадцать вкладок дела, закрытый лид и два лида на разных этапах");
+  assert.equal(names.length, 20, "семнадцать вкладок дела, закрытый лид и два лида на разных этапах");
   for (const name of Object.keys(MARKERS)) {
     for (const mode of ["admin-cookie", "admin-no-cookie", "staff-cookie", "staff-no-cookie", "preview-cookie", "preview-no-cookie"]) {
       const page = real(name, mode);
@@ -452,7 +459,7 @@ test("файлы нового вида: каждый до 150 строк, без
     // 29.12.2026: «Удалённые» той же карточки «Оплата» (505).
     "MoneyAgreementNext.tsx:@/lib/v3/case-removals-source",
     "MoneyAgreementNext.tsx:@/lib/v3/pending-receipts-source",
-    "MoneyAgreementNext.tsx:@/lib/v3/student-receipts-source",
+    "MoneyAgreementNext.tsx:@/lib/v3/sales-evo-rate-source", "MoneyAgreementNext.tsx:@/lib/v3/student-receipts-source",
   ]);
   assert.match(read(`${NEW_DIR}/MoneyAgreementNext.tsx`), /await readCaseAgreement\(actor, studentCaseId\)/u);
   assert.match(read("src/components/staff/profile/CaseAgreementBlock.tsx"), /await readCaseAgreement\(actor, studentCaseId\)/u);

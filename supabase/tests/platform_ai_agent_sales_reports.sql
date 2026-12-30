@@ -112,7 +112,7 @@ UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_
 INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
 VALUES (pg_temp.sr_id(2001), pg_temp.sr_id(1), '2026-09-01', 'manual', pg_temp.sr_fields('2026-09-05', 'SR513 Alpha', 'China', '200000', 'USD', '100000'), FALSE),
   (pg_temp.sr_id(2002), pg_temp.sr_id(1), '2026-10-01', 'manual', pg_temp.sr_fields('2026-10-02', 'SR513 Beta', 'Malaysia', '100000', 'USD', '50000'), FALSE),
-  (pg_temp.sr_id(2003), pg_temp.sr_id(1), '2026-10-01', 'manual', pg_temp.sr_fields(NULL, 'SR513 Beta', 'China', '100000', 'USD', '0'), FALSE),
+  (pg_temp.sr_id(2003), pg_temp.sr_id(1), '2026-10-01', 'manual', pg_temp.sr_fields(NULL, 'sr513  alpha.', 'China', '100000', 'USD', '0'), FALSE),
   (pg_temp.sr_id(2004), pg_temp.sr_id(1), '2026-10-01', 'manual', pg_temp.sr_fields('2026-10-03', 'SR513 Beta', 'China', '100000', 'USD', '0'), TRUE),
   -- 2005: первая оплата записана только текстом, потом пришла доплата: долг по такой записи не считается, как на экране.
   (pg_temp.sr_id(2005), pg_temp.sr_id(1), '2026-11-01', 'manual', pg_temp.sr_fields('2026-11-01', 'SR513 Alpha', 'China', '300000', 'EUR', NULL), FALSE);
@@ -318,6 +318,10 @@ SELECT pg_temp.sr_assert((SELECT bool_and(t.x ->> 'debt' = pg_temp.sr_money(m.de
       FROM jsonb_array_elements(:'sr_debts'::JSONB #> '{ok,by_manager}') y GROUP BY 1) m ON m.currency = t.x ->> 'currency')
   AND (SELECT bool_and(y ->> 'manager' LIKE 'SR513 %') FROM jsonb_array_elements(:'sr_debts'::JSONB #> '{ok,by_manager}') y),
   'debts by manager: ' || :'sr_debts');
+-- «sr513  alpha.» и «SR513 Alpha» — один менеджер, как в «Отчёте продаж».
+SELECT pg_temp.sr_assert((SELECT count(*) = 1 AND bool_and((y ->> 'students')::BIGINT = 2)
+    FROM jsonb_array_elements(:'sr_debts'::JSONB #> '{ok,by_manager}') y
+    WHERE y ->> 'currency' = 'USD' AND y ->> 'manager' = 'SR513 Alpha'), 'one manager under two spellings: ' || :'sr_debts');
 SELECT pg_temp.sr_assert((SELECT count(*) = count(DISTINCT x ->> 'currency') AND bool_and(x ->> 'manager' LIKE 'SR513 %')
     FROM jsonb_array_elements(:'sr_debts'::JSONB #> '{ok,largest}') x), 'largest debts: one per currency with its manager: ' || :'sr_debts');
 
@@ -340,13 +344,34 @@ SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' -
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,without_recorded_movement}' = '2'
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,oldest,0,lead_id}' = pg_temp.sr_id(3004)::TEXT, 'funnel open now: ' || :'sr_funnel');
--- Кого догонять: просроченный шаг (3001) раньше сегодняшнего (3003); тестовый и переданный куратору не входят.
+-- Кого догонять: сегодняшний шаг (3003) раньше просроченного (3001); тестовый и переданный куратору не входят.
 SELECT pg_temp.sr_assert((SELECT jsonb_agg(jsonb_build_array(x ->> 'lead_id', x ->> 'name', x ->> 'owner', x ->> 'stage'))
     FROM jsonb_array_elements(:'sr_funnel'::JSONB #> '{ok,open_now,follow_up}') x)
   = jsonb_build_array(
-    jsonb_build_array(pg_temp.sr_id(3001), 'SR513 Fictional client 1', 'SR513 Seller One', 'qualified'),
-    jsonb_build_array(pg_temp.sr_id(3003), 'SR513 Fictional client 3', 'SR513 Seller Two', 'meeting_scheduled')),
+    jsonb_build_array(pg_temp.sr_id(3003), 'SR513 Fictional client 3', 'SR513 Seller Two', 'meeting_scheduled'),
+    jsonb_build_array(pg_temp.sr_id(3001), 'SR513 Fictional client 1', 'SR513 Seller One', 'qualified')),
   'follow up: ' || :'sr_funnel');
+-- Двенадцать просроченных у одного не вытесняют чужих: у него остаются десять.
+SAVEPOINT sr_many_overdue;
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
+SELECT pg_temp.sr_id(3100 + n), pg_temp.sr_id(1), 'SR513 Fictional client ' || n,
+  platform_private.normalize_person_name('SR513 Fictional client ' || n), '+9965505131' || lpad(n::TEXT, 2, '0'),
+  platform_private.normalize_person_phone('+9965505131' || lpad(n::TEXT, 2, '0')), 'active'
+FROM generate_series(21, 32) n;
+INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key,
+  lifecycle_state, created_at, updated_at, next_action_text, next_action_due_date, is_test)
+SELECT pg_temp.sr_id(3000 + n), pg_temp.sr_id(1), pg_temp.sr_id(3100 + n), pg_temp.sr_id(302), 'new', 'whatsapp', 'open',
+  TIMESTAMPTZ '2026-10-11 10:00+06', TIMESTAMPTZ '2026-10-11 10:00+06', 'SR513 secret next step',
+  (SELECT today FROM sr_clock) - 30, FALSE
+FROM generate_series(21, 32) n;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_many \gset
+SELECT pg_temp.sr_assert((SELECT count(*) = 11 AND count(*) FILTER (WHERE x ->> 'owner' = 'SR513 Seller One') = 10
+      AND count(*) FILTER (WHERE x ->> 'lead_id' = pg_temp.sr_id(3003)::TEXT) = 1
+    FROM jsonb_array_elements(:'sr_many'::JSONB #> '{ok,open_now,follow_up}') x)
+  AND :'sr_many'::JSONB #>> '{ok,open_now,overdue_step}' = '13', 'follow-up per owner: ' || :'sr_many');
+ROLLBACK TO SAVEPOINT sr_many_overdue;
 SELECT pg_temp.sr_assert((SELECT jsonb_object_agg(x ->> 'owner', jsonb_build_array(x -> 'created', x -> 'open', x -> 'stuck',
       x -> 'overdue_step', x -> 'no_step', x -> 'moved_leads', x -> 'qualified_entries', x -> 'meetings_scheduled'))
     FROM jsonb_array_elements(:'sr_funnel'::JSONB #> '{ok,by_owner}') x)

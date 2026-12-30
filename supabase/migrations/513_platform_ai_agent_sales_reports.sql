@@ -237,6 +237,23 @@ COMMENT ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, 
 COMMENT ON FUNCTION platform_private.student_debts_core_v1(UUID, INTEGER) IS
   '513: расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
 
+-- Имена менеджеров как в меню «Отчёта продаж» (499): таблица владельца, иначе самое частое написание по всем записям.
+-- Один расчёт для sales_report и student_debts: «Асель» и «асель.» — один человек в обоих.
+CREATE FUNCTION platform_private.ai_agent_sales_manager_names(p_organization_id UUID)
+RETURNS JSONB LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH spelled AS (
+    SELECT platform_private.sales_manager_label_key(r.fields ->> 'manager_label') AS key,
+      regexp_replace(btrim(r.fields ->> 'manager_label'), '[[:space:]]+', ' ', 'g') AS tidy, count(*) AS n
+    FROM platform_private.sales_register r
+    WHERE r.organization_id = p_organization_id AND r.fields ->> 'manager_label' <> '' GROUP BY 1, 2),
+  best AS (SELECT DISTINCT ON (s.key) s.key, s.tidy FROM spelled s WHERE s.key <> '' ORDER BY s.key, s.n DESC, s.tidy)
+  SELECT COALESCE(jsonb_object_agg(b.key, left(COALESCE(m.display_name, b.tidy), 300)), '{}'::JSONB)
+  FROM best b LEFT JOIN platform_private.sales_manager_labels m
+    ON m.organization_id = p_organization_id AND m.label_key = b.key AND m.display_name IS NOT NULL
+$$;
+REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
 --    по курсу EVO, менеджеров и отказы считает приложение теми же функциями, что страница. Персональные поля пустые.
@@ -293,16 +310,7 @@ BEGIN
   WHERE r.organization_id = p_organization_id AND NOT r.archived AND r.withdrawal_kind IS NULL
     AND r.report_month BETWEEN v_from AND v_to AND NULLIF(r.fields ->> 'signing_date', '') IS NULL;
 
-  -- Имена менеджеров как в меню отчёта (499): таблица владельца, иначе самое частое написание по всем записям.
-  WITH spelled AS (
-    SELECT platform_private.sales_manager_label_key(r.fields ->> 'manager_label') AS key,
-      regexp_replace(btrim(r.fields ->> 'manager_label'), '[[:space:]]+', ' ', 'g') AS tidy, count(*) AS n
-    FROM platform_private.sales_register r
-    WHERE r.organization_id = p_organization_id AND r.fields ->> 'manager_label' <> '' GROUP BY 1, 2),
-  best AS (SELECT DISTINCT ON (s.key) s.key, s.tidy FROM spelled s WHERE s.key <> '' ORDER BY s.key, s.n DESC, s.tidy)
-  SELECT COALESCE(jsonb_object_agg(b.key, left(COALESCE(m.display_name, b.tidy), 300)), '{}'::JSONB) INTO v_managers
-  FROM best b LEFT JOIN platform_private.sales_manager_labels m
-    ON m.organization_id = p_organization_id AND m.label_key = b.key AND m.display_name IS NOT NULL;
+  v_managers := platform_private.ai_agent_sales_manager_names(p_organization_id);
 
   -- План отдела (без менеджера) и планы менеджеров: сводка экрана читает оба.
   SELECT COALESCE(jsonb_agg(jsonb_build_object('month', to_char(t.report_month, 'YYYY-MM'), 'manager_label', t.manager_label,
@@ -452,17 +460,22 @@ BEGIN
         FROM (SELECT COALESCE(reason, 'unknown') AS reason, count(*) AS n FROM closed GROUP BY 1) g), '{}'::JSONB),
       'largest_day', (SELECT jsonb_build_object('date', g.day, 'count', g.n)
         FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g)),
-    'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи»', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
+    'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи», но без тестовых', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
         'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
         'no_step', count(*) FILTER (WHERE due_on IS NULL),
         'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
           FROM (SELECT stage_key, count(*) AS n FROM live GROUP BY stage_key) g), '[]'::JSONB),
-        -- Кого догонять: шаг просрочен или на сегодня, самые давние первыми.
+        -- Кого догонять: шаг на сегодня и просроченный; у каждого ответственного свои десять, чтобы никто не выпал.
+        'follow_up_rule', 'до 10 лидов на ответственного: сначала шаг на сегодня, потом просроченные с самых давних; всего '
+          || 'таких лидов — overdue_step + due_today',
         'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_key,
-            'due', f.due_on, 'owner', platform_private.ai_agent_member_name(p_organization_id, f.owner_id)) ORDER BY f.due_on, f.id)
-          FROM (SELECT * FROM live WHERE due_on <= v_today ORDER BY due_on, id LIMIT 30) f
+            'due', f.due_on, 'owner', platform_private.ai_agent_member_name(p_organization_id, f.owner_id))
+            ORDER BY (f.due_on = v_today) DESC, f.due_on, f.id)
+          FROM (SELECT q.*, row_number() OVER (PARTITION BY q.owner_id ORDER BY (q.due_on = v_today) DESC, q.due_on, q.id) AS place
+            FROM live q WHERE q.due_on <= v_today) f
           JOIN platform.leads x ON x.organization_id = p_organization_id AND x.id = f.id
-          LEFT JOIN platform.clients c ON c.organization_id = x.organization_id AND c.id = x.client_id), '[]'::JSONB))
+          LEFT JOIN platform.clients c ON c.organization_id = x.organization_id AND c.id = x.client_id
+          WHERE f.place <= 10), '[]'::JSONB))
       FROM live),
     'stuck', (SELECT jsonb_build_object('rule',
           'без движения по этапам больше 7 дней (со входа в текущий этап, без записи о входе — с создания лида)',
@@ -626,7 +639,7 @@ $$;
 CREATE FUNCTION platform.ai_agent_tool_student_debts_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
-  a platform_private.ai_agents; v_limit INTEGER; v_debts JSONB; v_out JSONB;
+  a platform_private.ai_agents; v_limit INTEGER; v_debts JSONB; v_names JSONB; v_out JSONB;
 BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'student_debts', p_args);
   IF a.key <> 'director' THEN
@@ -634,6 +647,7 @@ BEGIN
   END IF;
   v_limit := COALESCE((p_args ->> 'limit')::INTEGER, 5);
   v_debts := platform_private.student_debts_core_v1(p_organization_id, NULL);
+  v_names := platform_private.ai_agent_sales_manager_names(p_organization_id);
   WITH ranked AS (
     SELECT t.value AS x, row_number() OVER (PARTITION BY t.value ->> 'currency'
       ORDER BY (t.value ->> 'debt_minor')::BIGINT DESC, t.n) AS place
@@ -651,7 +665,8 @@ BEGIN
       FROM jsonb_array_elements(v_debts -> 'totals') AS t(value)), '[]'::JSONB),
     'by_manager', COALESCE((SELECT jsonb_agg(jsonb_build_object('manager', g.manager, 'currency', g.currency,
         'students', g.students, 'debt', platform_private.ai_agent_money(g.debt)) ORDER BY g.currency, g.debt DESC, g.manager)
-      FROM (SELECT COALESCE(NULLIF(btrim(s.fields ->> 'manager_label'), ''), 'не указан') AS manager,
+      FROM (SELECT COALESCE(v_names ->> platform_private.sales_manager_label_key(s.fields ->> 'manager_label'), 'не указан')
+            AS manager,
           r.x ->> 'currency' AS currency, count(*) AS students, sum((r.x ->> 'debt_minor')::BIGINT) AS debt
         FROM ranked r LEFT JOIN platform_private.sales_register s
           ON s.organization_id = p_organization_id AND s.id = (r.x ->> 'sale_id')::UUID
@@ -662,7 +677,7 @@ BEGIN
         'cost', platform_private.ai_agent_money((r.x ->> 'cost_minor')::NUMERIC),
         'paid', platform_private.ai_agent_money((r.x ->> 'paid_minor')::NUMERIC),
         'country', r.x ->> 'country', 'case_id', r.x ->> 'case_id', 'curator', r.x ->> 'curator',
-        'manager', s.fields ->> 'manager_label', 'signed_on', NULLIF(s.fields ->> 'signing_date', ''),
+        'manager', v_names ->> platform_private.sales_manager_label_key(s.fields ->> 'manager_label'), 'signed_on', NULLIF(s.fields ->> 'signing_date', ''),
         'payments_without_rate', (r.x ->> 'has_unconverted_payments')::BOOLEAN)
         ORDER BY r.x ->> 'currency', r.place)
       FROM ranked r LEFT JOIN platform_private.sales_register s
@@ -740,7 +755,8 @@ BEGIN
     'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
-    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE] LOOP
+    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
       RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
@@ -761,7 +777,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
-    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE] LOOP
+    'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
       RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';

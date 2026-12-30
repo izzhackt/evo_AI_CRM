@@ -1537,7 +1537,7 @@ test("отчёты ОП: в запуске по событию приложен�
 
 test("отчёты ОП: коды этапов, источников, причин и стран дополняются словами, что на экранах", async () => {
   const funnel = {
-    by_source: [{ source: "other", count: 3 }, { source: "new_source", count: 1 }],
+    by_source: [{ source: "other", count: 3 }, { source: "new_source", count: 1 }, { source: "previous_crm", count: 2 }],
     by_stage: [{ stage: "meeting_scheduled", count: 2 }, { stage: "closed", count: 1 }, { stage: "unsorted", count: 4 }], stage_entries: [{ stage: "qualified", leads: 1 }],
     closed: { count: 3, by_reason: { duplicate: 1, unknown: 2 } },
     open_now: { total: 2, by_stage: [{ stage: "new", count: 2 }], follow_up: [{ lead_id: registerId(8), stage: "qualified" }] },
@@ -1550,7 +1550,10 @@ test("отчёты ОП: коды этапов, источников, причи
     return body;
   };
   const body = await call("funnel_stats", { from: "2026-09-01", to: "2026-09-30" }, funnel);
-  assert.deepEqual(body.by_source.map((row) => row.label), ["другой источник", "источник не распознан"]);
+  assert.deepEqual(body.by_source.slice(0, 2).map((row) => row.label), ["другой источник", "источник не распознан"]);
+  // Перенесённые — не источник: своя подпись словами, без кода и названия прежней системы.
+  const moved = body.by_source[2].label;
+  assert.ok(!body.by_source.slice(0, 2).some((row) => row.label === moved) && !/previous|crm|amo/i.test(moved), moved);
   assert.deepEqual(body.by_stage.map((row) => row.label), ["Назначена встреча", "Закрыт", "Неразобранное"]);
   assert.equal(body.stage_entries[0].label, "Лид квалифицирован");
   assert.deepEqual(body.closed.by_reason, [{ label: "Дубликат", count: 1 }, { label: "причина не указана", count: 2 }]);

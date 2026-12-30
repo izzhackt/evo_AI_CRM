@@ -261,11 +261,12 @@ REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
 -- переноса не было. До него в CRM только открытые на тот день сделки и старая закрытая база, поэтому данные неполные.
 -- Одно определение с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1941): кто из двух PR сольётся вторым, оставляет одно.
 CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
-RETURNS DATE LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+RETURNS DATE
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE
   FROM platform.external_identifiers AS e
   JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
-  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'
+  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead';
 $$;
 REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
@@ -439,12 +440,13 @@ BEGIN
     FROM cohort c
     JOIN platform.external_identifiers e ON e.organization_id = p_organization_id AND e.lead_id = c.id
     GROUP BY e.lead_id),
-  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или переход в него записан;
-  -- передача без отметки — не встреча.
+  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или записан переход в него
+  -- либо из него (перенесённый уже стоял на встрече, когда его двинули дальше); передача без отметки — не встреча.
   history AS MATERIALIZED (
     SELECT r.lead_id,
-      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
-      bool_or(r.desired_stage_key = 'meeting_completed') AS completed
+      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+        OR ae.before_state ->> 'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
+      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state ->> 'stage_key' = 'meeting_completed') AS completed
     FROM platform_private.sales_lead_workflow_receipts r
     JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
       AND ae.resource_id = r.lead_id
@@ -453,14 +455,18 @@ BEGIN
     GROUP BY r.lead_id),
   facts AS MATERIALIZED (
     SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
+      -- Источник перенесённых не переносился (в базе у всех «other»): в источниках они отдельной строкой, как на «Сегодня».
+      CASE WHEN COALESCE(m.imported, FALSE) THEN 'previous_crm' ELSE c.source_key END AS source_shown,
       CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
       COALESCE(m.imported, FALSE) AS imported,
       NOT COALESCE(m.imported, FALSE) AND c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) AS from_calls,
       COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
         OR COALESCE(h.meeting, FALSE) AS meeting,
       COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
-      -- Перенесённый и закрытый без единой записанной смены этапа: что было с ним до переноса, CRM не знает.
-      COALESCE(m.imported, FALSE) AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AS closed_without_history
+      -- Перенесённый, закрытый без единой записанной смены этапа и не считающийся квалифицированным: был ли он им до
+      -- переноса, CRM не знает.
+      COALESCE(m.imported, FALSE) AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified
+        AS closed_without_history
     FROM cohort c
     LEFT JOIN marks m ON m.lead_id = c.id
     LEFT JOIN history h ON h.lead_id = c.id),
@@ -513,19 +519,20 @@ BEGIN
           || 'квалифицирован» или дальше, переходил в него или передан; meeting и met — встреча назначена и проведена по '
           || 'отметке этапа; handed — передан куратору (передача завершена, куратор взял дело или лид стал студентом). '
           || 'История этапов до переноса не переносилась: у перенесённых виден этап, на котором их перенесли, и смены '
-          || 'после, поэтому meeting и met по ним неполные, а у закрытых без записей (closed_without_history) неизвестно '
-          || 'и то, были ли они квалифицированы. Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
+          || 'после, поэтому meeting и met по ним неполные; про closed_without_history (закрыты без записей и не '
+          || 'квалифицированы) неизвестно, были ли они квалифицированы раньше. Источник перенесённых не переносился: в '
+          || 'by_source они отдельной строкой. Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
         || p.counts FROM parts p WHERE p.part = 'main')
       || jsonb_build_object(
         'of_them_from_previous_crm', (SELECT p.counts FROM parts p WHERE p.part = 'previous_crm'),
         'from_calls', (SELECT p.counts FROM parts p WHERE p.part = 'calls'),
         'with_calls', (SELECT p.counts FROM parts p WHERE p.part = 'with_calls')),
-    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'leads', g.leads,
-        'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_key)
-      FROM (SELECT source_key, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
+    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_shown, 'leads', g.leads,
+        'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_shown)
+      FROM (SELECT source_shown, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
           count(*) FILTER (WHERE meeting) AS meeting, count(*) FILTER (WHERE met) AS met,
           count(*) FILTER (WHERE handed) AS handed
-        FROM facts WHERE NOT from_calls GROUP BY source_key) g), '[]'::JSONB),
+        FROM facts WHERE NOT from_calls GROUP BY source_shown) g), '[]'::JSONB),
     'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage, 'count', g.n) ORDER BY g.n DESC, g.stage)
       FROM (SELECT stage, count(*) AS n FROM facts WHERE NOT from_calls GROUP BY stage) g), '[]'::JSONB),
     'stage_entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'leads', g.n) ORDER BY g.n DESC, g.stage_key)

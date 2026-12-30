@@ -111,7 +111,7 @@ SELECT pg_temp.a514_patch(
 
 SELECT pg_temp.a514_patch('platform.ai_agent_tool_send_message_v1(uuid,text,jsonb)',
   $o$  IF v_direct AND platform_private.ai_agents_off(p_organization_id) THEN$o$,
-  $n$  -- 514: в запуске авторежима агент сам не отправляет (кроме прямого поручения сотрудника с кодом полномочия).
+  $n$  -- В запуске авторежима агент сам не отправляет (кроме прямого поручения сотрудника с кодом полномочия).
   IF v_direct AND (platform_private.ai_agents_off(p_organization_id)
       OR (v_auth_run.id IS NULL AND platform_private.ai_agent_autopilot_run_open(p_organization_id, p_agent_key))) THEN$n$, 1);
 
@@ -122,7 +122,7 @@ $o$,
   $n$    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
   END IF;
 
-  -- 514: авторежим выключили, а его запуск ещё идёт — писать ему больше нельзя.
+  -- Авторежим выключили, а его запуск ещё идёт: писать ему больше нельзя.
   IF p_tool IN ('send_message', 'create_task', 'add_note', 'notify_staff', 'propose_next_step', 'propose_document_review',
       'propose_document_deadlines', 'propose_university', 'propose_stage')
     AND platform_private.ai_agent_autopilot_run_open(p_organization_id, p_agent_key)

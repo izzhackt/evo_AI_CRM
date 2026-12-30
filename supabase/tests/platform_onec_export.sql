@@ -12,7 +12,11 @@
 --  3. the same request returns the same batch; a new request with nothing changed makes no batch;
 --  4. later: changed, cancelled and new rows only (a payment moving from the case side to the sale side is not «changed»); a sale
 --     linked to a lead keeps its counterparty; an older batch can be downloaded again; an archived sale cancels its contract and
---     payment but never the counterparty; the status names «выгружено до» and what has piled up.
+--     payment but never the counterparty; the status names «выгружено до» and what has piled up;
+--  5. the same money never goes twice and never disappears: a sale row added late, entered twice, moved or without a price;
+--     payments keep their key when the other side starts to show them; one payment written on two dates or in two currencies
+--     goes once; a sibling linked by the parent's phone takes nothing; every referenced contract and counterparty is sent;
+--     the same request with other dates and «Смотреть как» write nothing.
 BEGIN;
 DO $oe_auth_role$
 BEGIN
@@ -297,6 +301,134 @@ SELECT pg_temp.oe_run(1, 4004, DATE '2026-12-31')::TEXT AS oe_third \gset
 SELECT pg_temp.oe_assert(pg_temp.oe_rows(:'oe_third'::JSONB) = to_jsonb(ARRAY[
     'contract sale:980002 cancelled 60000', 'payment sale:980002 cancelled 5000']),
   'an archived sale cancels its contract and payment only: ' || pg_temp.oe_rows(:'oe_third'::JSONB)::TEXT);
+
+-- ---------------------------------------------------------------------------
+-- 5. The same money never twice, never lost.
+-- ---------------------------------------------------------------------------
+-- Живые оплаты и договоры, у которых в 1С нет договора или контрагента.
+CREATE FUNCTION pg_temp.oe_dangling() RETURNS BIGINT LANGUAGE SQL AS $$
+  WITH live AS (
+    SELECT DISTINCT ON (i.record_type, i.record_key) i.record_type, i.record_key, i.action, i.payload
+    FROM platform_private.onec_export_items i JOIN platform_private.onec_export_batches b ON b.id = i.batch_id
+    WHERE i.organization_id = pg_temp.oe_id(1) ORDER BY i.record_type, i.record_key, b.seq DESC
+  )
+  SELECT count(*) FROM live x WHERE x.action <> 'cancelled' AND x.record_type <> 'counterparty' AND (
+    NOT EXISTS (SELECT 1 FROM live p WHERE p.record_type = 'counterparty' AND p.record_key = x.payload->>'counterparty_key')
+    OR (x.payload ? 'contract_key' AND NOT EXISTS (SELECT 1 FROM live c WHERE c.record_type = 'contract' AND c.action <> 'cancelled'
+      AND c.record_key = x.payload->>'contract_key')))
+$$;
+CREATE FUNCTION pg_temp.oe_expect(p_request INTEGER, p_rows TEXT[], p_message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_batch JSONB := pg_temp.oe_run(1, p_request, DATE '2026-12-31');
+BEGIN
+  PERFORM pg_temp.oe_assert(pg_temp.oe_rows(v_batch) = to_jsonb(p_rows), p_message || ': ' || pg_temp.oe_rows(v_batch)::TEXT);
+  PERFORM pg_temp.oe_assert(pg_temp.oe_dangling() = 0, p_message || ': a record points at something 1C never got');
+END
+$$;
+
+-- A case exported without a sale (opened before «с», pulled in by its payment).
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(21, 'OE Fee Student', 21);
+UPDATE platform.student_cases SET handoff_at = TIMESTAMPTZ '2026-11-20 11:00+06' WHERE id = pg_temp.oe_id(21);
+SELECT pg_temp.oe_obligation(21, 21, 300000, 'USD');
+SELECT pg_temp.oe_event(21, 21, 21, 100000, 'USD', DATE '2026-12-08');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5001, ARRAY['contract case:21:USD new 300000', 'counterparty lead:900021 new',
+  'payment event:700021 new 100000'], 'a case without a sale');
+-- Its sale row appears with no price and no signing date: the contract stays, with the fee of the case.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(21, 21, '{"applicant_name":"OE Fee Student"}');
+UPDATE platform_private.sales_register SET created_at = TIMESTAMPTZ '2026-12-10 10:00+06' WHERE id = pg_temp.oe_id(980021);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5002, ARRAY['contract case:21:USD changed 300000'], 'the case fee survives a row without a price');
+-- The row is entered twice: two contracts, two different keys, and the payment's new contract goes with it.
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, lead_id, client_id, source_snapshot)
+  VALUES (pg_temp.oe_id(980022), pg_temp.oe_id(1), DATE '2026-12-01', 'pipeline',
+    '{"applicant_name":"OE Fee Student","signing_date":"2026-11-25","service_cost_minor":300000,"service_cost_currency":"USD"}',
+    pg_temp.oe_id(900021), pg_temp.oe_id(970021), '{}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5003, ARRAY['contract case:21:USD changed', 'contract sale:980022 new 300000',
+  'payment event:700021 changed 100000'], 'two rows of one case do not break the export');
+-- One row moves to another student, the other is archived: the case gets its contract back under the same key.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(22, 'OE Moved Student', 22);
+UPDATE platform_private.sales_register SET linked_lead_id = pg_temp.oe_id(900022) WHERE id = pg_temp.oe_id(980021);
+UPDATE platform_private.sales_register SET archived = TRUE WHERE id = pg_temp.oe_id(980022);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5004, ARRAY['contract case:21:USD changed 300000', 'contract sale:980021 new',
+  'contract sale:980022 cancelled 300000', 'counterparty lead:900022 new', 'payment event:700021 changed 100000'],
+  'a moved row takes its own key and the case keeps its own');
+
+-- Money already sent keeps its key: the same sum appears in the report later, nothing is cancelled and added again.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(23, 'OE Later Sale', 23);
+SELECT pg_temp.oe_obligation(23, 23, 100000, 'USD');
+SELECT pg_temp.oe_event(23, 23, 23, 40000, 'USD', DATE '2026-12-09');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5005, ARRAY['contract case:23:USD new 100000', 'counterparty lead:900023 new',
+  'payment event:700023 new 40000'], 'paid in the case first');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(23, 23, '{"applicant_name":"OE Later Sale","contract_number":"OE-23","signing_date":"2026-12-09","service_cost_minor":100000,"service_cost_currency":"USD","paid_minor":40000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5006, ARRAY['contract case:23:USD changed 100000'], 'the report row changes only the contract');
+-- The other way round, with dates far apart: the sent payment is changed, only the second one is new.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(24, 'OE Split Dates', 24);
+SELECT pg_temp.oe_obligation(24, 24, 100000, 'USD');
+SELECT pg_temp.oe_sale(24, 24, '{"applicant_name":"OE Split Dates","signing_date":"2026-12-03","service_cost_minor":100000,"service_cost_currency":"USD","paid_minor":40000,"paid_currency":"USD"}');
+UPDATE platform_private.sales_register SET paid_date = DATE '2026-12-03' WHERE id = pg_temp.oe_id(980024);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5007, ARRAY['contract sale:980024 new 100000', 'counterparty lead:900024 new',
+  'payment sale:980024 new 40000'], 'paid in the report first');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_event(24, 24, 24, 40000, 'USD', DATE '2026-12-20');
+SELECT pg_temp.oe_event(25, 24, 24, 10000, 'USD', DATE '2026-12-22');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5008, ARRAY['payment event:700025 new 10000', 'payment sale:980024 changed 40000'],
+  'the case side takes over without cancel and add');
+
+-- One payment written twice goes once: 30.11 in the report and 02.12 in the case; som in the report and USD in the case.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(25, 'OE Month Edge', 25);
+SELECT pg_temp.oe_obligation(25, 25, 100000, 'USD');
+SELECT pg_temp.oe_sale(25, 25, '{"applicant_name":"OE Month Edge","signing_date":"2026-11-30","service_cost_minor":100000,"service_cost_currency":"USD","paid_minor":20000,"paid_currency":"USD"}');
+SELECT pg_temp.oe_event(26, 25, 25, 20000, 'USD', DATE '2026-12-02');
+SELECT pg_temp.oe_case(26, 'OE Som Payer', 26);
+SELECT pg_temp.oe_obligation(26, 26, 100000, 'USD');
+SELECT pg_temp.oe_sale(26, 26, '{"applicant_name":"OE Som Payer","signing_date":"2026-12-11","service_cost_minor":100000,"service_cost_currency":"USD","paid_minor":870000,"paid_currency":"KGS"}');
+UPDATE platform_private.sales_register SET paid_contract_minor = 10000, paid_contract_currency = 'USD' WHERE id = pg_temp.oe_id(980026);
+SELECT pg_temp.oe_event(27, 26, 26, 10000, 'USD', DATE '2026-12-11');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5009, ARRAY['contract sale:980025 new 100000', 'contract sale:980026 new 100000',
+  'counterparty lead:900025 new', 'counterparty lead:900026 new', 'payment sale:980025 new 20000',
+  'payment sale:980026 new 870000'], 'each payment once, the som one in som');
+
+-- A sibling linked by the mother's phone: own contract, own counterparty, the elder's money untouched.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(27, 'OE Elder', 27);
+SELECT pg_temp.oe_obligation(27, 27, 50000, 'USD');
+SELECT pg_temp.oe_event(28, 27, 27, 10000, 'USD', DATE '2026-12-05');
+INSERT INTO platform.student_profile_fields(organization_id, student_case_id, student_profile_id, field_key, value, review_state, profile_revision)
+  VALUES (pg_temp.oe_id(1), pg_temp.oe_id(27), pg_temp.oe_id(950027), 'mother_mobile_phone', '+996700000027', 'needs_review', 1);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5010, ARRAY['contract case:27:USD new 50000', 'counterparty lead:900027 new',
+  'payment event:700028 new 10000'], 'the elder');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(28, 28, '{"applicant_name":"OE Younger","phone":"+996 700 000 027","signing_date":"2026-12-05","service_cost_minor":60000,"service_cost_currency":"USD","paid_minor":10000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5011, ARRAY['contract sale:980028 new 60000', 'counterparty lead:900028 new',
+  'payment sale:980028 new 10000'], 'the sibling is another person');
+
+-- The same request with other dates, and «Смотреть как», write nothing; «выгружено до» does not move back.
+SELECT pg_temp.oe_assert(pg_temp.oe_run(2, 4001, DATE '2026-12-30') ->> 'error' = '22023', 'another period is not a repeat');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_event(29, 27, 27, 5000, 'USD', DATE '2026-12-28');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_assert(pg_temp.oe_as(1, format('SELECT CASE WHEN set_config(''transaction_read_only'', ''on'', TRUE) = ''on''
+    THEN platform.onec_export_run_v1(%L, DATE ''2026-12-01'', DATE ''2026-12-31'', %L) END', pg_temp.oe_id(1), pg_temp.oe_id(5012)))
+  ->> 'error' = '25006', '«Смотреть как» cannot export');
+SELECT pg_temp.oe_assert(pg_temp.oe_rows(pg_temp.oe_run(1, 5013, DATE '2026-12-30')) = to_jsonb(ARRAY['payment event:700029 new 5000'])
+  AND pg_temp.oe_status(1) -> 'last' ->> 'period_to' = '2026-12-31', '«выгружено до» is the latest «по» of all files');
 
 \echo ONEC_EXPORT_SUITE_PASSED
 ROLLBACK;

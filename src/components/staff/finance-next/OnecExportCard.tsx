@@ -13,7 +13,7 @@ import { downloadOnecAction, exportOnecAction, type OnecExportAnswer } from "@/l
 import { onecStatusText } from "./onec-status-text";
 
 const FAILED = {
-  empty: "Новых записей нет: в 1С всё уже выгружено.",
+  empty: "Нового за эти даты нет.",
   denied: "Нет права: нужен «Полный просмотр финансов» на всю организацию, и не в режиме «Смотреть как».",
   invalid: "Проверьте даты: «С» не позже «По».",
   unavailable: "Не получилось выгрузить. Повторите.",
@@ -38,6 +38,9 @@ export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus>
   const [note, setNote] = useState<Readonly<{ text: string; alert: boolean }> | null>(null);
   const [pending, start] = useTransition();
   const firstRun = status?.firstFrom === null;
+
+  // Другие даты — другой запрос: под прежним номером база отдала бы тот же файл или отказала бы.
+  const pick = (set: (value: string) => void, value: string) => { set(value); setRequestId(crypto.randomUUID()); };
 
   function run(request: () => Promise<OnecExportAnswer>) {
     setNote(null);
@@ -64,9 +67,9 @@ export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus>
           <form className="flex flex-wrap items-end gap-3" aria-busy={pending}
             onSubmit={(event) => { event.preventDefault(); run(() => exportOnecAction(status.firstFrom ?? from, to, requestId)); }}>
             {firstRun ? <div className="grid gap-1"><Label htmlFor="onec-from">С</Label>
-              <Input id="onec-from" type="date" required value={from} max={to} onChange={(event) => setFrom(event.target.value)} className="w-40" /></div> : null}
+              <Input id="onec-from" type="date" required value={from} max={to} onChange={(event) => pick(setFrom, event.target.value)} className="w-40" /></div> : null}
             <div className="grid gap-1"><Label htmlFor="onec-to">По</Label>
-              <Input id="onec-to" type="date" required value={to} min={status.firstFrom ?? from} onChange={(event) => setTo(event.target.value)} className="w-40" /></div>
+              <Input id="onec-to" type="date" required value={to} min={status.firstFrom ?? from} onChange={(event) => pick(setTo, event.target.value)} className="w-40" /></div>
             <Button type="submit" disabled={pending}>{pending ? "Готовим…" : "Скачать для 1С"}</Button>
           </form>
         ) : null}

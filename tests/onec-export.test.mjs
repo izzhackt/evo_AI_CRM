@@ -109,11 +109,14 @@ test("the file: four sheets with what to do, names, sums as numbers, dates as da
   const names = [...xml(bytes, "xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/gu)].map((match) => match[1]);
   assert.deepEqual(names, ["Оплаты", "Возвраты", "Договоры", "Контрагенты"]);
   const [payments, refunds, contracts, people] = [1, 2, 3, 4].map((n) => rows(bytes, n));
-  assert.deepEqual(payments[0], ["Что сделать", "Дата", "Контрагент", "Договор №", "Сумма", "Валюта", "Назначение", "Код CRM"]);
-  assert.deepEqual(payments[1], ["Добавить", { date: serial("2026-12-12") }, "Примерный <Студент> & Ко", "ВЫД-7", 1000, "USD", "Первый взнос", "sale:2"]);
-  assert.deepEqual([payments[2][0], payments[2][4], payments[2][5], payments[2][7]], ["Отменить", 5000, "KGS", "event:3"]);
+  assert.deepEqual(payments[0], ["Что сделать", "Дата", "Контрагент", "Договор №", "Сумма", "Валюта", "Назначение", "Код договора",
+    "Код контрагента", "Код CRM"]);
+  assert.deepEqual(payments[1], ["Добавить", { date: serial("2026-12-12") }, "Примерный <Студент> & Ко", "ВЫД-7", 1000, "USD", "Первый взнос",
+    "sale:2", "lead:1", "sale:2"]);
+  assert.deepEqual([payments[2][0], payments[2][4], payments[2][5], payments[2][9]], ["Отменить", 5000, "KGS", "event:3"]);
   assert.deepEqual([refunds[1][0], refunds[1][4], refunds[1][5]], ["Добавить", 20, "EUR"]);
-  assert.deepEqual(contracts[1], ["Изменить", "ВЫД-7", { date: serial("2026-12-10") }, "Примерный <Студент> & Ко", 2500.5, "USD", "Китай", undefined, "sale:2"]);
+  assert.deepEqual(contracts[1], ["Изменить", "ВЫД-7", { date: serial("2026-12-10") }, "Примерный <Студент> & Ко", 2500.5, "USD", "Китай", undefined,
+    "lead:1", "sale:2"]);
   assert.deepEqual(people[1], ["Добавить", "Примерный <Студент> & Ко", "+996 700 000 000", "=1+1", "0555", "lead:1"]);
   // Код страны — словом, свободный текст как есть, незнакомый код не показывается.
   const odd = { ...batch, items: [{ ...batch.items[1], country: "XX" }, { ...batch.items[1], key: "sale:9", country: "Дубай" }] };

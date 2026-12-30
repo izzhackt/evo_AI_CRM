@@ -4,7 +4,8 @@ import { xlsxWorkbook, type XlsxCell, type XlsxSheet } from "./xlsx.ts";
 
 /**
  * Файл для бухгалтера: листы «Оплаты», «Возвраты», «Договоры», «Контрагенты». В каждой строке — что сделать («Добавить»,
- * «Изменить», «Отменить») и постоянный код CRM, по которому запись узнаётся в следующий раз.
+ * «Изменить», «Отменить») и постоянный код CRM, по которому запись узнаётся в следующий раз. Оплаты и договоры называют
+ * свои договор и контрагента тем же кодом: у договора дела нет номера, а имена повторяются.
  */
 export const ONEC_ACTION_WORDS = { new: "Добавить", changed: "Изменить", cancelled: "Отменить" } as const;
 
@@ -22,10 +23,11 @@ const payments = (name: string, items: readonly OnecItem[]): XlsxSheet => ({
   name,
   columns: [
     { title: "Что сделать", width: 13 }, { title: "Дата", width: 12 }, { title: "Контрагент", width: 34 }, { title: "Договор №", width: 14 },
-    { title: "Сумма", width: 14 }, { title: "Валюта", width: 8 }, { title: "Назначение", width: 28 }, { title: "Код CRM", width: 44 },
+    { title: "Сумма", width: 14 }, { title: "Валюта", width: 8 }, { title: "Назначение", width: 28 }, { title: "Код договора", width: 44 },
+    { title: "Код контрагента", width: 44 }, { title: "Код CRM", width: 44 },
   ],
   rows: items.map((item) => [todo(item), date(item.date), item.counterpartyName, item.contractNumber, money(item.amountMinor), item.currency,
-    item.purpose, item.key]),
+    item.purpose, item.contractKey, item.counterpartyKey, item.key]),
 });
 
 /** Листы файла из пакета; пустые листы тоже есть, чтобы у бухгалтера был один и тот же набор. */
@@ -39,10 +41,11 @@ export function onecSheets(batch: OnecBatch): XlsxSheet[] {
       name: "Договоры",
       columns: [
         { title: "Что сделать", width: 13 }, { title: "Номер", width: 14 }, { title: "Дата", width: 12 }, { title: "Контрагент", width: 34 },
-        { title: "Сумма", width: 14 }, { title: "Валюта", width: 8 }, { title: "Страна", width: 14 }, { title: "Отказ", width: 8 }, { title: "Код CRM", width: 44 },
+        { title: "Сумма", width: 14 }, { title: "Валюта", width: 8 }, { title: "Страна", width: 14 }, { title: "Отказ", width: 8 },
+        { title: "Код контрагента", width: 44 }, { title: "Код CRM", width: 44 },
       ],
       rows: of("contract").map((item) => [todo(item), item.number, date(item.date), item.counterpartyName ?? names.get(item.counterpartyKey ?? "") ?? null,
-        money(item.amountMinor), item.currency, country(item.country), item.withdrawn ? "да" : null, item.key]),
+        money(item.amountMinor), item.currency, country(item.country), item.withdrawn ? "да" : null, item.counterpartyKey, item.key]),
     },
     {
       name: "Контрагенты",

@@ -17,6 +17,12 @@ test("sums in several currencies are added up in soms", () => {
   assert.equal(hint([["60000", "USD"], ["3000000", "KGS"]]), "≈ 82 500 сом");
 });
 
+test("soms written as SOM count as soms", () => {
+  assert.equal(hint([["100000", "EUR"], ["2000000", "SOM"]]), "≈ 120 000 сом");
+  assert.equal(hint([["2000000", "SOM"]]), null, "already in soms");
+  assert.equal(hint([["2000000", "SOM"], ["1000000", "KGS"]]), null, "already in soms, written both ways");
+});
+
 test("no hint when there is nothing to add or nothing to count by", () => {
   assert.equal(hint([["3000000", "KGS"]]), null, "already in soms");
   assert.equal(hint([]), null);

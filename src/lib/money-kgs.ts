@@ -3,6 +3,9 @@ import { salesConvertMinor, type SalesEvoRates } from "./sales-evo-rate.ts";
 /** Сумма в сотых долях и её валюта. */
 export type MoneySum = Readonly<{ currency: string; minor: string }>;
 
+/** Сомы в карточке дела записаны и как KGS, и как SOM: валюту запланированного платежа печатают руками. */
+const isSom = (currency: string) => currency === "KGS" || currency === "SOM";
+
 const whole = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 
 /**
@@ -11,11 +14,11 @@ const whole = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
  * переплата (долг в одной валюте переплатой в другой не гасится).
  */
 export function kgsHint(sums: readonly MoneySum[], rates: SalesEvoRates | null | undefined): string | null {
-  if (!rates || sums.every((sum) => sum.currency === "KGS")) return null;
+  if (!rates || sums.every((sum) => isSom(sum.currency))) return null;
   if (sums.length > 1 && sums.some((sum) => sum.minor.startsWith("-"))) return null;
   let total = 0;
   for (const sum of sums) {
-    const kgs = salesConvertMinor(Number(sum.minor), sum.currency, "KGS", rates);
+    const kgs = salesConvertMinor(Number(sum.minor), isSom(sum.currency) ? "KGS" : sum.currency, "KGS", rates);
     if (kgs === null || !Number.isFinite(kgs)) return null;
     total += kgs;
   }

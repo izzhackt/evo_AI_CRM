@@ -24,8 +24,11 @@ import {
   studentActionDueLabel,
 } from "@/domain/presentation";
 import { IconTile, SHEET_GHOST_BUTTON, SHEET_PRIMARY_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
+import { ProgressLine } from "@/features/hub/parts";
+import { openNextStep } from "@/features/learning/csca/ContinueCard";
 import { APPLICATION_ROUTE, go, goStamped, openLink } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
+import { useResetSection } from "@/shell/open-section";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
@@ -402,15 +405,38 @@ export function DatesCard({ items, today }: { items: readonly HomeDateItem[]; to
 // ---- CSCA (только Китай) -----------------------------------------------------------
 
 /**
- * Короткая карточка CSCA: название, ближайшая сессия и «К подготовке». Срок регистрации здесь не рисуется (веб, 19.11.2026): та же
- * дата уже стоит строкой в «Ближайших датах». Абзаца обзора («Нужен для бакалавриата в 306 вузах…») нет (замечание владельца
- * 01.12.2026: без поясняющих текстов): он есть в разделе CSCA, куда ведёт кнопка. `view.summary` в модели остаётся.
+ * Карточка CSCA (веб: CscaHomeCard): что дальше, сколько тем пройдено, ближайшая сессия и одна кнопка прямо на этот шаг;
+ * `primary` - красная кнопка там, где на «Главной» нет своей (до договора). Срок регистрации здесь не рисуется (веб,
+ * 19.11.2026): та же дата уже стоит строкой в «Ближайших датах»; описание экзамена - в разделе «Об экзамене».
  */
-export function CscaCard({ view }: { view: CscaHomeCardView }) {
+export function CscaCard({ view, primary }: { view: CscaHomeCardView; primary: boolean }) {
+  // Шаг занятий открывается с начала стека CSCA: прежний урок не остаётся под новым, «назад» ведёт на главную CSCA.
+  const resetSection = useResetSection();
+  const open = () => {
+    if (!view.target) {
+      openLink(view.href);
+      return;
+    }
+    resetSection("csca");
+    openNextStep(view.target);
+  };
   return (
     <View style={{ gap: 12 }}>
       <SectionHead title={view.title} />
       <SheetCard>
+        <View style={{ gap: 6 }}>
+          <Text variant="body" style={{ fontFamily: sansFont("semibold") }} testID="csca-next">
+            {view.next}
+          </Text>
+          {view.progress ? (
+            <>
+              <Text variant="secondary" tone="text2" testID="csca-progress">
+                {view.progress.label}
+              </Text>
+              <ProgressLine done={view.progress.done} total={view.progress.total} label={view.progress.label} testID="csca-bar" />
+            </>
+          ) : null}
+        </View>
         {view.session ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }} testID="csca-session">
             <IconTile icon={GraduationCap} size={40} />
@@ -419,7 +445,14 @@ export function CscaCard({ view }: { view: CscaHomeCardView }) {
             </Text>
           </View>
         ) : null}
-        <Button variant="ghost" label={view.action} onPress={() => openLink(view.href)} testID="csca-open" style={SHEET_GHOST_BUTTON} />
+        <Button
+          variant={primary ? "primary" : "ghost"}
+          label={view.action}
+          accessibilityLabel={`${view.action}: ${view.next}`}
+          onPress={open}
+          testID="csca-open"
+          style={primary ? SHEET_PRIMARY_BUTTON : SHEET_GHOST_BUTTON}
+        />
       </SheetCard>
     </View>
   );

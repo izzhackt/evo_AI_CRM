@@ -1,15 +1,16 @@
 // CSCA: главная раздела «Учёба» как на вебе (src/app/(portal)/portal/csca/page.tsx). Новый вид (01.12.2026, как «Учёба» и
-// «Профиль»): «‹ Учёба», крупный заголовок «CSCA» с полным названием экзамена под ним и две вкладки: «Об экзамене» (первая и
-// по умолчанию: обзор и календарь сессий, виден и без сети) и «Занятия» (следующий шаг, сводка, тесты на время, программа по
-// модулям). Вкладка не запоминается (решение владельца D7, 25.11.2026): ссылка с `?view=lessons` открывает «Занятия», любая
-// другая «Об экзамене». Внизу обеих вкладок строки «Программа экзамена» и «Лицензии и источники» и слова о том, что задания
-// написаны EVO. Один чтение-запрос `learning_track_home_v1` на экран (общий с карточкой на «Главной»).
+// «Профиль»): «‹ Учёба», крупный заголовок «CSCA» с полным названием экзамена под ним и две вкладки: «Занятия» (первая и по
+// умолчанию с 31.12.2026: следующий шаг и путь к экзамену) и «Об экзамене» (обзор и календарь сессий, виден и без сети).
+// Вкладка не запоминается (решение владельца D7, 25.11.2026): ссылка с `?view=about` открывает «Об экзамене», любая другая
+// «Занятия». Внизу обеих вкладок строки «Программа экзамена» и «Лицензии и источники» и слова о том, что задания написаны
+// EVO. Один чтение-запрос `learning_track_home_v1` на экран (общий с карточкой на «Главной»).
 import { router, useLocalSearchParams } from "expo-router";
 import { FileText, NotebookPen, Scale } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 
 import { CSCA_OVERVIEW } from "@web/lib/portal/csca-overview";
+import { cscaTabFromParam, type CscaTab } from "@web/lib/portal/csca-path";
 
 import { loadErrorKey, useRefetchOnFocus } from "@/api/queries";
 import { HubCard, HubTitle, ListRow, RowLine, font } from "@/features/hub/parts";
@@ -25,13 +26,6 @@ import { CardSkeleton, EmptyBlock, InlineAlert } from "@/ui/CardParts";
 import { Screen, type ScrollTarget } from "@/ui/Screen";
 import { Segmented } from "@/ui/Segmented";
 import { Text } from "@/ui/Text";
-
-export type CscaTab = "about" | "lessons";
-
-/** `?view=lessons` открывает «Занятия»; всё остальное (и отсутствие параметра) «Об экзамене» (веб: `page.tsx`). */
-export function cscaTabFromParam(view: string | string[] | undefined): CscaTab {
-  return (Array.isArray(view) ? view[0] : view) === "lessons" ? "lessons" : "about";
-}
 
 /** Куда прокрутить, чтобы блок сессий оказался у верха экрана: небольшой отступ оставляет заголовок блока дышать. */
 export function sessionsScrollTarget(offsets: { root: number; about: number; sessions: number }): number {
@@ -55,7 +49,7 @@ export function CscaHomeScreen() {
     setSeenView(view);
     setTab(cscaTabFromParam(view));
   }
-  // Прокрутка к календарю сессий: плитка «Ближайший экзамен» и ответ «Когда проходит экзамен?» ведут к нему, как якорь веба.
+  // Прокрутка к календарю сессий: строка «До экзамена» и ответ «Когда проходит экзамен?» ведут к нему, как якорь веба.
   const scroller = useRef<ScrollTarget>(null);
   // Другая вкладка читается с начала, откуда бы ни пришла смена (нажатие на вкладку или новая ссылка `?view=` у открытого экрана):
   // иначе она открылась бы на той прокрутке, до которой дочитали прежнюю. Нажатие на ту же вкладку ничего не сбрасывает.
@@ -125,8 +119,8 @@ export function CscaHomeScreen() {
           semantics="tabs"
           accessibilityLabel={c.tabsLabel}
           options={[
-            { value: "about", label: c["tab.about"] },
             { value: "lessons", label: c["tab.lessons"] },
+            { value: "about", label: c["tab.about"] },
           ]}
           testIDPrefix="csca-tab"
         />
@@ -148,7 +142,7 @@ export function CscaHomeScreen() {
             <EmptyBlock icon={NotebookPen} title={c.emptyTitle} />
           </HubCard>
         ) : (
-          <LessonsView home={data} track={track} onOpenExam={openSessions} />
+          <LessonsView home={data} onOpenExam={openSessions} />
         )}
         <View style={{ gap: 10 }} testID="csca-footer">
           <HubCard style={{ overflow: "hidden" }}>

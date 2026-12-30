@@ -13,7 +13,12 @@ import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport, preparationRow, uuidN } from "@/test-fixtures/universities";
 
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
-jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
+jest.mock("expo-router", () => ({
+  router: { navigate: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+  // Кнопка карточки CSCA открывает шаг с начала стека раздела (`useResetSection`).
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
+}));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());
 
 const navigate = router.navigate as jest.Mock;
@@ -81,7 +86,7 @@ describe("«Ближайшие даты»", () => {
     expect(screen.queryByTestId("date-2027-05-01")).toBeNull();
   });
 
-  it("Китай: официальные даты CSCA - последний день регистрации и экзамен; строка ведёт в раздел CSCA", async () => {
+  it("Китай: официальные даты CSCA - последний день регистрации и экзамен; строка ведёт к календарю сессий CSCA", async () => {
     moveNow("2026-10-16T05:00:00Z"); // «сегодня» главной CSCA из фикстуры
     const { transport } = fakeTransport(homeHandlers("CN", { student_portal_overview_v2: [OVERVIEW_ROW_EMPTY], student_portal_finance_v2: [] }));
     await renderPortal(<HomeScreen />, testApi(transport));
@@ -91,7 +96,7 @@ describe("«Ближайшие даты»", () => {
     const exam = screen.getByTestId("date-2026-11-14");
     expect(within(exam).getByText("CSCA: экзамен")).toBeTruthy();
     await fireEvent.press(exam);
-    expect(navigate).toHaveBeenCalledWith("/csca");
+    expect(navigate).toHaveBeenCalledWith("/csca?view=about");
   });
 
   it("не Китай: дат CSCA нет и главная CSCA не читается", async () => {
@@ -294,7 +299,7 @@ describe("«Мои вузы» лентой", () => {
 
 describe("approved: порядок блоков", () => {
   it.each([
-    ["CN", ["slot-case", "slot-list", "slot-dates", "slot-csca"]], // Китай: раздел CSCA, список выше дат
+    ["CN", ["slot-case", "slot-csca", "slot-list", "slot-dates"]], // Китай: учёба CSCA сразу после дела, затем список и даты
     ["MY", ["slot-case", "slot-dates", "slot-list"]], // без раздела CSCA список после дат (веб `listInColumn`)
   ])("страна %s", async (country, expected) => {
     const { transport } = fakeTransport(homeHandlers(country));

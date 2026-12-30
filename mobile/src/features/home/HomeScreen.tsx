@@ -52,10 +52,10 @@ const BLOCK_GAP = 24;
 const FIRST_GAP = 16 - SHEET_OVERLAP;
 
 /**
- * Порядок входа блоков (веб, 18.11.2026): дело, даты, список, CSCA - с шагом `stagger`; по слоту, а не по месту на экране,
+ * Порядок входа блоков (веб, 18.11.2026): дело, CSCA, даты, список - с шагом `stagger`; по слоту, а не по месту на экране,
  * как в CSS. Задача команды EVO стоит вне колонок и не входит. Блока «Что нового» нет: ту же ленту открывает колокольчик.
  */
-const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, dates: 1, list: 2, csca: 3 };
+const SLOT_ENTER: Readonly<Record<HomeSlotId, number | null>> = { evo: null, case: 0, csca: 1, dates: 2, list: 3 };
 
 /** Что стоит на пилюле шапки: текущий шаг, «Поступление завершено» или, без прогресса, «Все шаги»; пути нет - пилюли нет. */
 function heroStep(journey: Journey): HeroStep | null {
@@ -301,7 +301,7 @@ export function HomeScreen() {
       case "dates":
         return <DatesCard items={dated} today={homeToday(now)} />;
       case "csca":
-        return cscaCard ? <CscaCard view={cscaCard} /> : null;
+        return cscaCard ? <CscaCard view={cscaCard} primary={!assisted} /> : null;
       case "list":
         return (
           <HomeList

@@ -1,12 +1,13 @@
 // Модель вкладки «Учёба» (новый вид, 30.11.2026): чистые функции без React. Карточка CSCA, строка «Уроки английского» и строки
 // тестов считаются из тех же чтений, что у самих разделов (главная CSCA, модули английского, каталог тестов): своих данных нет.
 import { daysBetween, type CscaHome } from "@web/lib/portal/csca";
+import { cscaContinueView, type CscaTarget } from "@web/lib/portal/csca-path";
 import { formatPortalString, type PortalStrings } from "@web/lib/portal/i18n";
 import type { LearningModule } from "@web/lib/portal/learning";
 import type { AssessmentCatalog, StudentAssessmentKey } from "@web/lib/student-assessment-contract";
 
 import { cscaOnLabelSafe } from "@/features/learning/csca/format";
-import { dayUnit, nearestSession, nextStepModel, type CscaLang, type NextStepTarget } from "@/features/learning/csca/home-model";
+import { dayUnit, nearestSession, type CscaLang } from "@/features/learning/csca/home-model";
 import { visibleCatalog } from "@/features/learning/tests/catalog-visibility";
 
 /** Строки приложения, которые карточке нужны сверх словаря CSCA веба: «Экзамен {date}», «{unit} до экзамена», «Пройдено тем: …». */
@@ -24,9 +25,9 @@ export type CscaStudyView = Readonly<{
   total: number;
   /** «Пройдено тем: 1 из 28». */
   doneLabel: string;
-  /** Куда ведёт главная кнопка: следующий шаг раздела; шагов нет - `null` (кнопка открывает «Занятия»). */
-  next: NextStepTarget | null;
-  /** Подпись главной кнопки - та же, что у «Следующего шага» в разделе («Начать тест», «Продолжить»…); шагов нет - «Продолжить». */
+  /** Куда ведёт главная кнопка: тот же шаг, что в разделе CSCA; шагов нет - `null` (кнопка открывает «Занятия»). */
+  next: CscaTarget | null;
+  /** Подпись главной кнопки - та же, что в разделе («Начать», «Продолжить»); шагов нет - «Продолжить». */
   actionLabel: string;
   /** «Повторить ошибки» только когда на сегодня есть что повторять и главная кнопка ведёт не туда же. */
   showReview: boolean;
@@ -38,12 +39,13 @@ export function cscaStudyView(home: CscaHome, lang: CscaLang, c: PortalStrings<"
   const days = session ? daysBetween(home.today, session.examFrom) : null;
   const examLine = session ? formatPortalString(words.exam, { date: cscaOnLabelSafe(session.examFrom, lang) }) : c["tile.examNone"];
   const countdown = days === null ? null : days === 0 ? { value: c["tile.examToday"], label: null } : { value: String(days), label: formatPortalString(words.toExam, { unit: dayUnit(days, lang, c) }) };
-  const step = nextStepModel(home, lang, c);
-  const next = home.nextStep;
+  const step = cscaContinueView(home, lang, c);
+  const target = step.target;
   // Этап - модуль программы, где лежит тема следующего урока; у теста и повторения своего модуля нет, этап - сам шаг.
-  const topic = next?.kind === "lesson" ? home.topics.find((entry) => entry.topicKey === next.topicKey) : undefined;
+  const lesson = target?.kind === "lesson" ? home.lessons.find((entry) => entry.lessonId === target.lessonId) : undefined;
+  const topic = lesson ? home.topics.find((entry) => entry.topicKey === lesson.metadata.topic_key) : undefined;
   const section = topic ? home.modules[0]?.metadata.sections.find((entry) => entry.section === topic.metadata.section) : undefined;
-  const done = home.topics.filter((topic) => topic.lessonCompleted).length;
+  const done = home.topics.filter((item) => item.lessonCompleted).length;
   const total = home.topics.length;
   return {
     examLine,
@@ -52,9 +54,9 @@ export function cscaStudyView(home: CscaHome, lang: CscaLang, c: PortalStrings<"
     done,
     total,
     doneLabel: formatPortalString(words.topicsDone, { done: String(done), total: String(total) }),
-    next: step.action?.target ?? null,
-    actionLabel: step.action?.label ?? c.continue,
-    showReview: home.review.dueCount > 0 && step.action?.target.kind !== "review",
+    next: target,
+    actionLabel: step.action ?? c.continue,
+    showReview: home.review.dueCount > 0 && target?.kind !== "review",
   };
 }
 

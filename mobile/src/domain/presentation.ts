@@ -267,6 +267,8 @@ export function linkTarget(href: string): LinkTarget | null {
     // `/portal#path` - «Весь путь»: «Главная» с раскрытым путём.
     return { kind: "route", route: /#path$/.test(href) ? "/home?path=open" : "/home" };
   }
+  // Вкладка «Об экзамене» CSCA (даты сессий в «Ближайших датах»): без параметра раздел открывается на «Занятиях».
+  if (/^\/portal\/csca\?view=about(?:#[a-z-]+)?$/.test(href)) return { kind: "route", route: "/csca?view=about" };
   const inbox = /^\/portal\/messages\?view=(chat|updates)$/.exec(href);
   if (inbox) return { kind: "route", route: `/messages/${inbox[1]}` };
   const match = /^\/portal\/([a-z-]+)(?:[/?#].*)?$/.exec(href);

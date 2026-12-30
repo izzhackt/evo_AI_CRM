@@ -7,20 +7,18 @@
  * для «Пока не решил», без выбора и при сбое чтения выбора раздела нет. Это
  * уместность, а не граница безопасности: база CSCA не меняется.
  *
- * Текст берётся из уже существующего: одна строка `summary` из
- * src/content/csca/overview.json (новых утверждений нет) и ближайшая сессия из
- * `learning_track_home_v1`, которую читает сам раздел «CSCA»: даты и срок
- * «закрывается через N дней» считает тот же `sessionLabels`, что на странице
- * сессий. Данные CSCA не загрузились: карточки нет, плашки ошибки нет (раздел
- * «CSCA» показывает свою ошибку сам). Тот же порядок в приложении
- * (mobile/; прежний SwiftUI-клиент `ios/` удалён 03.12.2026).
+ * Карточка ведёт учиться (31.12.2026, слова владельца «чтобы они прям учились»): что дальше по общей модели пути
+ * (`csca-path.ts`), сколько тем пройдено, ближайшая сессия и одна кнопка прямо на этот шаг. Описание экзамена в
+ * разделе «Об экзамене», на «Главной» его нет. Даты и срок «закрывается через N дней» считает тот же `sessionLabels`,
+ * что на странице сессий. Данные CSCA не загрузились: карточки нет, плашки ошибки нет (раздел «CSCA» показывает свою
+ * ошибку сам). Тот же порядок в приложении (mobile/; прежний SwiftUI-клиент `ios/` удалён 03.12.2026).
  * Модуль клиент-безопасный: без server-only и Supabase.
  */
 import { sessionLabels } from "../../components/portal/csca/session-labels.ts";
 import type { Locale } from "../i18n-data.ts";
 import type { StudentCountryChoice } from "./country-choice.ts";
+import { cscaContinueView, cscaTargetHref, type CscaTarget } from "./csca-path.ts";
 import type { CscaHome, CscaSession } from "./csca.ts";
-import { CSCA_OVERVIEW } from "./csca-overview.ts";
 import { bishkekDay, type HomeDateItem } from "./home-dates.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";
 
@@ -29,6 +27,8 @@ export const CSCA_HOME_COUNTRY = "CN";
 
 /** Маршрут раздела «CSCA»; существование страницы проверяет тест. */
 export const CSCA_HOME_HREF = "/portal/csca";
+/** Даты экзамена «Ближайших дат» ведут к сессиям на вкладке «Об экзамене». */
+export const CSCA_SESSIONS_HREF = "/portal/csca?view=about#cs-sessions";
 
 /**
  * Доступен ли студенту раздел CSCA по выбору страны. `null`: выбор не
@@ -52,8 +52,10 @@ export function nearestCscaSession(sessions: readonly CscaSession[], today: stri
 
 export type CscaHomeCardView = Readonly<{
   title: string;
-  /** Одна строка `summary` обзора экзамена на языке интерфейса. */
-  summary: string;
+  /** «Урок дня: …», «Сначала: Диагностика»; программы ещё нет — «Материалы готовятся». */
+  next: string;
+  /** «Пройдено тем: 1 из 28» и числа для полосы; программы ещё нет — `null`. */
+  progress: Readonly<{ label: string; done: number; total: number }> | null;
   /** Ближайшая сессия; `null`, если сервер не отдал ни одной будущей. */
   session: Readonly<{
     /** «Ближайшая сессия: 14 и 15 ноября 2026 г.» */
@@ -61,7 +63,10 @@ export type CscaHomeCardView = Readonly<{
     /** «Регистрация закрывается через 4 дня»; только у открытого окна при N ≤ 60. */
     registration: string | null;
   }> | null;
+  /** «Начать» или «Продолжить»; идти некуда — «К подготовке» в раздел. */
   action: string;
+  /** Шаг, в который ведёт кнопка: приложение открывает его своими маршрутами; `null` — сам раздел. */
+  target: CscaTarget | null;
   href: string;
 }>;
 
@@ -83,9 +88,19 @@ export function selectCscaHomeCard(input: Readonly<{
   const labels = nearest
     ? sessionLabels([nearest], locale, cscaStrings, { serverNow: home.serverNow, today: home.today })[nearest.sessionKey]
     : null;
+  const published = home.modules.length > 0;
+  const view = published ? cscaContinueView(home, locale, cscaStrings) : null;
+  const done = home.topics.filter((topic) => topic.lessonCompleted).length;
   return Object.freeze({
     title: cscaStrings.title,
-    summary: locale === "ky" ? CSCA_OVERVIEW.summary.ky : CSCA_OVERVIEW.summary.ru,
+    next: view ? [view.lead, view.title].filter(Boolean).join(": ") : cscaStrings.emptyTitle,
+    progress: published
+      ? Object.freeze({
+        label: formatPortalString(cscaStrings["path.topicsDone"], { done: String(done), total: String(home.topics.length) }),
+        done,
+        total: home.topics.length,
+      })
+      : null,
     session: labels
       ? Object.freeze({
         line: formatPortalString(homeStrings.cscaSession, { dates: labels.dates }),
@@ -94,8 +109,9 @@ export function selectCscaHomeCard(input: Readonly<{
           : null,
       })
       : null,
-    action: homeStrings.cscaAction,
-    href: CSCA_HOME_HREF,
+    action: view?.action ?? homeStrings.cscaAction,
+    target: view?.target ?? null,
+    href: view?.target ? cscaTargetHref(view.target) : CSCA_HOME_HREF,
   });
 }
 
@@ -117,8 +133,8 @@ export function cscaHomeDates(input: Readonly<{
     .filter((session) => session.examTo >= home.today)
     .flatMap((session) => [
       ...(session.registrationClosesAt && Date.parse(home.serverNow) <= Date.parse(session.registrationClosesAt)
-        ? [{ day: bishkekDay(session.registrationClosesAt), title: homeStrings.cscaDateRegistration, href: CSCA_HOME_HREF }]
+        ? [{ day: bishkekDay(session.registrationClosesAt), title: homeStrings.cscaDateRegistration, href: CSCA_SESSIONS_HREF }]
         : []),
-      { day: session.examFrom, title: homeStrings.cscaDateExam, href: CSCA_HOME_HREF },
+      { day: session.examFrom, title: homeStrings.cscaDateExam, href: CSCA_SESSIONS_HREF },
     ]);
 }

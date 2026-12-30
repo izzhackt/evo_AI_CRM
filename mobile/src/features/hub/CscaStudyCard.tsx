@@ -1,6 +1,6 @@
 // Карточка CSCA на «Учёбе» (новый вид, 30.11.2026): шапка-переход в раздел (название с шевроном, дата и отсчёт до выбранного
 // студентом экзамена, без выбора - до ближайшего), блок «План до экзамена» (этап, пройденные темы, полоса) и кнопки: главная с
-// подписью «Следующего шага» раздела («Начать тест», «Продолжить»…) и «Повторить ошибки» - только когда на сегодня есть что
+// шагом раздела («Начать», «Продолжить») и «Повторить ошибки» - только когда на сегодня есть что
 // повторять. Чтение то же, что у раздела и карточки «Главной» (`learning_track_home_v1`). Не прочиталось - остаётся шапка-переход:
 // ошибку покажет сам раздел.
 import { NotebookPen, Redo2 } from "lucide-react-native";
@@ -10,7 +10,7 @@ import { useCscaHome } from "@/api/queries";
 import { cscaStudyView } from "@/features/hub/study-model";
 import { PrimaryButton, SecondaryButton } from "@/features/hub/controls";
 import { Chevron, HubCard, IconTile, ProgressLine, font } from "@/features/hub/parts";
-import { openNextStep } from "@/features/learning/csca/LessonsView";
+import { openNextStep } from "@/features/learning/csca/ContinueCard";
 import { CSCA_TOPICS_FALLBACK } from "@/features/learning/csca/routes";
 import { useLang } from "@/i18n/LangProvider";
 import { useOpenSection, useResetSection } from "@/shell/open-section";

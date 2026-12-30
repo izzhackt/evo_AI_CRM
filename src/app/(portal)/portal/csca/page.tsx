@@ -11,6 +11,7 @@ import { getPortalStrings } from "@/lib/portal/i18n";
 import { cscaDayLabel } from "@/lib/portal/csca";
 import { CSCA_OVERVIEW } from "@/lib/portal/csca-overview";
 import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
+import { cscaTabFromParam } from "@/lib/portal/csca-path";
 import { readCscaHome } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * «CSCA» (S5.1; разгрузка 03.11.2026 по замечанию пользователя «перегружено,
- * информацию не найдёшь»): заголовок и две вкладки-ссылки, первая и по
- * умолчанию «Об экзамене» — обзор из src/content/csca/overview.json и
- * календарь сессий csca.cn (обзор статичен и виден, даже если занятия не
- * загрузились); «Занятия» (?view=lessons) — следующий шаг, плитки с числами,
- * тесты на время и программа по модулям (learning_track_home_v1).
+ * «CSCA» (S5.1; 31.12.2026 по словам владельца «чтобы они прям учились»): заголовок и две вкладки-ссылки. Первая и по
+ * умолчанию «Занятия» (путь и кнопка «Продолжить», learning_track_home_v1); «Об экзамене» (?view=about) — обзор из
+ * src/content/csca/overview.json и календарь сессий csca.cn (обзор статичен и виден, даже если занятия не загрузились).
+ * Прежняя ссылка ?view=lessons открывает «Занятия».
  */
 export default async function CscaHomePage({
   searchParams,
@@ -36,7 +35,7 @@ export default async function CscaHomePage({
     readCscaHome().catch(() => null),
     searchParams,
   ]);
-  const view = params.view === "lessons" ? "lessons" : "about";
+  const view = cscaTabFromParam(params.view);
   const strings = getPortalStrings("csca", locale);
   const track = home?.modules[0] ?? null;
   const sessionsShown = home !== null && track !== null && home.sessions.length > 0;
@@ -49,11 +48,11 @@ export default async function CscaHomePage({
       </header>
 
       <nav className="cs-tabs" aria-label={strings.tabsLabel}>
-        <Link className="cs-tab" href="/portal/csca" aria-current={view === "about" ? "true" : undefined}>
-          {strings["tab.about"]}
-        </Link>
-        <Link className="cs-tab" href="/portal/csca?view=lessons" aria-current={view === "lessons" ? "true" : undefined}>
+        <Link className="cs-tab" href="/portal/csca" aria-current={view === "lessons" ? "true" : undefined}>
           {strings["tab.lessons"]}
+        </Link>
+        <Link className="cs-tab" href="/portal/csca?view=about" aria-current={view === "about" ? "true" : undefined}>
+          {strings["tab.about"]}
         </Link>
       </nav>
 
@@ -82,7 +81,7 @@ export default async function CscaHomePage({
           <p className="pt-empty-body">{strings.emptyBody}</p>
         </div>
       ) : (
-        <CscaLessonsView home={home} track={track} locale={locale} strings={strings} />
+        <CscaLessonsView home={home} locale={locale} strings={strings} />
       )}
 
       <footer className="cs-own">

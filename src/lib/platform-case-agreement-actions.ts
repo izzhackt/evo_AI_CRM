@@ -10,6 +10,7 @@ import {
   type CaseCostSaveStatus,
 } from "./platform-case-cost-contract";
 import { parseSalesDate, parseSalesUuid } from "./platform-sales-register-contract";
+import { isMoneyCurrency } from "./money-currencies";
 import { exactActionStringFields } from "./server/action-form-fields";
 import {
   readCaseServiceCost,
@@ -63,6 +64,8 @@ export async function saveCaseTrancheAction(
     (text("payment_obligation_id") && !obligationId) ||
     (amountRaw && !amount) ||
     (currency && !/^[A-Z]{3}$/.test(currency)) ||
+    // Новый платёж — только валюты списка; у старой записи её код (например, SOM) остаётся как был.
+    (currency && !obligationId && !isMoneyCurrency(currency)) ||
     (dueOnRaw && !dueOn) ||
     label.length > 500 ||
     [...fields.values()].some((value) =>

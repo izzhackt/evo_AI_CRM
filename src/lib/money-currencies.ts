@@ -6,3 +6,15 @@
  */
 export const MONEY_CURRENCIES = ["USD", "EUR", "KGS"] as const;
 export type MoneyCurrency = (typeof MONEY_CURRENCIES)[number];
+
+export function isMoneyCurrency(value: string): value is MoneyCurrency {
+  return (MONEY_CURRENCIES as readonly string[]).includes(value);
+}
+
+/**
+ * Список валют для правки записи: старый код вне списка (например, `SOM`) остаётся последним вариантом, иначе поле
+ * молча подменило бы валюту при правке названия или срока.
+ */
+export function moneyCurrencyChoices(recorded: string | null): readonly string[] {
+  return recorded && !isMoneyCurrency(recorded) ? [...MONEY_CURRENCIES, recorded] : MONEY_CURRENCIES;
+}

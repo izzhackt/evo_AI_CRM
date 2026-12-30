@@ -3,6 +3,8 @@ import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } 
 import { useActionState, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
+import { NativeSelect } from "@/components/ui/native-select";
+import { moneyCurrencyChoices } from "@/lib/money-currencies";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import {
   saveCaseTrancheAction,
@@ -297,15 +299,15 @@ function TrancheEditor({
             </label>
             <label>
               <span className={fieldLabelCls}>Валюта</span>
-              <input
-                name="currency"
-                pattern="[A-Za-z]{3}"
-                maxLength={3}
-                placeholder="USD"
-                defaultValue={tranche?.currency ?? ""}
-                readOnly={tranche !== null && tranche.totalPaidMinor !== "0"}
-                className={inputCls}
-              />
+              {tranche !== null && tranche.totalPaidMinor !== "0" ? (
+                // Как у суммы: оплаченная валюта уходит в форму без изменений, поэтому readOnly, а не disabled.
+                <input name="currency" defaultValue={tranche.currency} readOnly className={inputCls} />
+              ) : (
+                <NativeSelect name="currency" required defaultValue={tranche?.currency ?? ""}>
+                  <option value="" disabled>Выберите</option>
+                  {moneyCurrencyChoices(tranche?.currency ?? null).map((code) => <option key={code} value={code}>{code}</option>)}
+                </NativeSelect>
+              )}
             </label>
           </div>
           <label className="block">

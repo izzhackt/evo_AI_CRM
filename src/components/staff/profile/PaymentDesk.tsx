@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { fieldLabelCls, inputCls } from "@/components/ui";
+import { NativeSelect } from "@/components/ui/native-select";
+import { isMoneyCurrency, MONEY_CURRENCIES } from "@/lib/money-currencies";
 import { recordCasePaymentAction, saveCaseTrancheAction } from "@/lib/platform-case-agreement-actions";
 import {
   type CaseAgreement,
@@ -320,7 +322,9 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
 }>) {
   const { rates } = usePaymentDesk();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [currency, setCurrency] = useState(agreement.costCurrency ?? agreement.tranches[0]?.currency ?? "");
+  const usual = agreement.costCurrency ?? agreement.tranches[0]?.currency ?? "";
+  // Валюта договора вне списка (рубли, старый `SOM`) не подменяется: сотрудник выбирает сам.
+  const [currency, setCurrency] = useState(isMoneyCurrency(usual) ? usual : "");
   const [label, setLabel] = useState("");
   const [state, action, pending] = useAgreementAction((previous, form) => saveCaseTrancheAction(previous, form), requestId);
   const lockedForm = pending || ["saved", "unavailable"].includes(state.status) || (state.status === "request_conflict" && requestId === state.requestId);
@@ -343,7 +347,10 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.currency}</span>
-            <input name="currency" required maxLength={3} pattern="[A-Za-z]{3}" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} className={inputCls} placeholder="USD" />
+            <NativeSelect name="currency" required value={currency} onChange={(event) => setCurrency(event.target.value)}>
+              <option value="" disabled>Выберите</option>
+              {MONEY_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+            </NativeSelect>
           </label>
         </div>
         <label className="block max-w-sm">

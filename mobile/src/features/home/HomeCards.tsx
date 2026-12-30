@@ -25,7 +25,7 @@ import {
 } from "@/domain/presentation";
 import { IconTile, SHEET_GHOST_BUTTON, SHEET_PRIMARY_BUTTON, SectionHead, SheetCard } from "@/features/home/sheet";
 import { ProgressLine } from "@/features/hub/parts";
-import { openNextStep } from "@/features/learning/csca/ContinueCard";
+import { openNextStep } from "@/features/learning/csca/routes";
 import { APPLICATION_ROUTE, go, goStamped, openLink } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
 import { useResetSection } from "@/shell/open-section";

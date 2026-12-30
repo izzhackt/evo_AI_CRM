@@ -13,7 +13,9 @@ import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 // Параметры маршрута как внешнее хранилище: тест меняет `?view=` у открытого экрана, как это делает новая ссылка.
-let mockSnapshot: { view?: string } = {};
+let mockSnapshot: { view?: string; step?: string } = {};
+// Навигация этого экрана: ей главная убирает параметр `step`, открыв шаг.
+const mockNavigation = { setParams: jest.fn() };
 const mockListeners = new Set<() => void>();
 const setView = (view?: string) => {
   mockSnapshot = view === undefined ? {} : { view };
@@ -30,6 +32,7 @@ jest.mock("expo-router", () => ({
       () => mockSnapshot,
     ),
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
+  useNavigation: () => mockNavigation,
 }));
 
 const fx = (name: string) => JSON.parse(readFileSync(path.join(__dirname, "../../../test-fixtures/csca", `${name}.json`), "utf8"));
@@ -56,6 +59,7 @@ beforeEach(() => {
   setView(undefined);
   jest.mocked(router.navigate).mockClear();
   jest.mocked(router.setParams).mockClear();
+  mockNavigation.setParams.mockClear();
 });
 
 describe("вкладки: как на вебе", () => {
@@ -171,6 +175,14 @@ describe("«Занятия»: главный шаг", () => {
     await fireEvent.press(action);
     // С якорем: шаг открывают и из «Учёбы», под уроком должна лежать главная CSCA.
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } }, { withAnchor: true });
+  });
+
+  it("переход с «Главной» с параметром `step`: шаг открывается поверх главной раздела, параметр сразу убирается", async () => {
+    mockSnapshot = { step: "lesson:22f0395c-b56d-5da0-8667-adec8f92a4e2" };
+    await open(homeNext());
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } }, { withAnchor: true }));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.setParams).toHaveBeenCalledWith({ step: undefined });
   });
 
   it("новый ученик: сначала диагностика с «Начать», под кнопкой ссылка на первый урок", async () => {

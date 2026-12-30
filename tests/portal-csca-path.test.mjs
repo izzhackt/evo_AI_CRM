@@ -112,6 +112,18 @@ test("у нового ученика «вы здесь» на диагности
   assert.equal(review.stages.find((stage) => stage.status === "current").section, 2);
 });
 
+test("диагностика прежнего варианта засчитана: этап пройден, «вы здесь» не на нём", () => {
+  // Сервер засчитывает любую завершённую диагностику, а результат называет только по ключу нынешней формы.
+  const home = after((raw) => {
+    for (const item of raw.tests) if (item.kind === "diagnostic") item.lastResult = null;
+    raw.nextStep = { kind: "review" };
+    return raw;
+  });
+  const path = cscaPath(home, "ru", ru);
+  assert.equal(path.stages[0].status, "done");
+  assert.equal(path.stages.find((stage) => stage.status === "current").kind, "module");
+});
+
 test("киргизская локаль берёт киргизские названия", () => {
   const home = after();
   const lesson = home.lessons.find((item) => item.lessonId === home.nextStep.lessonId);

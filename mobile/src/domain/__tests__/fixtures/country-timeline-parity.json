@@ -858,7 +858,7 @@
       "locale": "ru",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": null,
       "kind": "country",
@@ -866,14 +866,14 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "a26edd2a88525a50772c51d7ce1e96514aa1280aba59e4490627c0559aa5d996"
+      "sha256": "9c7e467411d76a7985ed2101317211fbadd7d051c555cfc69357c9c47da318f0"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": null,
       "kind": "country",
@@ -881,14 +881,14 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "b5b94ae77389a110abc58cdba305eefef9cccc9bca2c1cd2c4e8372b26742b49"
+      "sha256": "fad69e12d41452e0d7f686fc727ed71f48113b7655408b4a6d982d9c0c80d1d8"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": {
         "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ru&from=portal",
@@ -901,14 +901,14 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "41d2ace5c355d45cce1a4f3a3d6ebe08c8fb29d6830c88d7fc344fa0faabedc2"
+      "sha256": "2c03fa44d344e73c50aa14134dd07aafeffbcf50c6472470d1b1d5a3d7deffc4"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": {
         "cn-insurance-buy": "/videos/cn-insurance-buy?lang=ky&from=portal",
@@ -921,14 +921,14 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "d65a2dae33c47cd91d1c72ec0b72900fb6a9177f136811467913866e3203c96d"
+      "sha256": "776bfc306462a6846a81b5c4746ca6b9b72a7a22aa4e450921eeff5bb4568456"
     },
     {
       "choice": "CN",
       "locale": "ru",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": {
         "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ru",
@@ -941,14 +941,14 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "64ee14ce87a7c17e9d84099e50d9cddf545bfba67644d080f304b2bdf61f78d6"
+      "sha256": "7a525da1a18ac2f425b330f59d29af458b85b31b74b849df1ec5743429aca174"
     },
     {
       "choice": "CN",
       "locale": "ky",
       "today": "2026-10-16",
       "modules": {
-        "csca": "/portal/csca"
+        "csca": "/portal/csca?view=about#cs-sessions"
       },
       "videos": {
         "cn-insurance-buy": "https://portal.example.test/videos/cn-insurance-buy?lang=ky",
@@ -961,7 +961,7 @@
       "datesHidden": false,
       "steps": 8,
       "items": 58,
-      "sha256": "32e9015017b6fc7d3c5b574d8173d03ec5e48842aff5e24987446038f58f3017"
+      "sha256": "93f08cb6167c006b98322e1517a448695e51c0a543377baa947ab3575a39c735"
     }
   ]
 }

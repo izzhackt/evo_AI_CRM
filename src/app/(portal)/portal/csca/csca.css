@@ -536,12 +536,13 @@
 }
 
 .cs-mod-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
   min-height: 64px;
-  padding: 14px 20px;
+  padding: 14px 52px 14px 20px;
   list-style: none;
   cursor: pointer;
   transition: background-color var(--pt-motion-fast) var(--pt-ease);
@@ -568,12 +569,15 @@
 }
 
 .cs-mod-title {
-  flex: 1 1 200px;
   min-width: 0;
   margin: 0;
   font-size: var(--pt-size-body);
   font-weight: 600;
   line-height: 1.3;
+}
+
+.cs-mod-head > .cs-mod-title {
+  flex: 1 1 150px;
 }
 
 .cs-mod-done {
@@ -588,7 +592,14 @@
   transition: transform var(--pt-motion-fast) var(--pt-ease-out);
 }
 
-.cs-mod[open] .cs-mod-chevron {
+.cs-mod-head > .cs-mod-chevron {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 20px;
+  margin-block: auto;
+}
+
+.cs-mod[open] > .cs-mod-head > .cs-mod-chevron {
   transform: rotate(180deg);
 }
 

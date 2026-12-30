@@ -91,7 +91,8 @@ export function PathView({ path }: { path: CscaPath }) {
           <StageRow key={stage.kind === "test" ? stage.formId : `module-${stage.section}`} status={stage.status} last={index === path.stages.length - 1}>
             {stage.kind === "test"
               ? <TestStage stage={stage} primary={stage.formId === path.currentTestId} />
-              : <ModuleStage stage={stage} currentLessonId={path.currentLessonId} />}
+              // Ключ по состоянию: модуль, ставший текущим после урока, открывается сам (раскрытие задаётся один раз).
+              : <ModuleStage key={stage.status === "current" ? "current" : "other"} stage={stage} currentLessonId={path.currentLessonId} />}
           </StageRow>
         ))}
       </View>

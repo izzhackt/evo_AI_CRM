@@ -25,6 +25,7 @@ import EviRoute from "@/app/(app)/professions/evi";
 import * as TestsLayoutModule from "@/app/(app)/tests/_layout";
 import * as UniversitiesLayoutModule from "@/app/(app)/universities/_layout";
 import { SectionBackRow } from "@/features/hub/SectionBackRow";
+import { openNextStep, useStepParam } from "@/features/learning/csca/routes";
 import { StudyScreen } from "@/features/hub/StudyScreen";
 import { go } from "@/features/portal/navigation";
 import { LangProvider } from "@/i18n/LangProvider";
@@ -147,6 +148,16 @@ const deeper = (name: string, section: string) =>
       </>
     );
   };
+/** Корень CSCA: как пустышка раздела, но с настоящим открытием шага из параметра `step`. */
+function CscaRoot() {
+  useStepParam();
+  return (
+    <>
+      <SectionBackRow section="csca" />
+      <Text testID="route-csca">csca</Text>
+    </>
+  );
+}
 /** Оглавление «Учёба»: кнопки входа в «Английский» и «Университеты» (с 02.12.2026 вузы здесь, а не в «Ещё») с начала (`useOpenSection`). */
 function StudyHub() {
   const open = useOpenSection();
@@ -216,7 +227,8 @@ function files() {
     "(app)/english/index": section("english"),
     "(app)/english/lesson/[lessonId]": deeper("lesson", "english"),
     "(app)/csca/_layout": CscaLayoutModule as never,
-    "(app)/csca/index": section("csca"),
+    "(app)/csca/index": CscaRoot,
+    "(app)/csca/lesson/[lessonId]": deeper("csca-lesson", "csca"),
     "(app)/universities/_layout": UniversitiesLayoutModule as never,
     "(app)/universities/index": section("universities"),
     "(app)/universities/[id]": deeper("university", "universities"),
@@ -297,6 +309,24 @@ describe("раздел, открытый с «Главной»: «Главная
     expect(screen.getByTestId("application-back")).toHaveAccessibleName("Назад: Главная");
     expect(await pressBack()).toBe("TabBar");
     expect(view.getPathname()).toBe("/home");
+  });
+
+  it("«Продолжить» с «Главной» открывает урок CSCA: под ним главная CSCA, горит «Главная», «Назад» - к ней и на «Главную»", async () => {
+    const view = await mount("/home");
+    const lessonId = "11111111-1111-4111-8111-111111111111";
+    // Дважды: второй раз стек CSCA уже открыт, и тот же шаг должен открыться снова.
+    for (const attempt of [1, 2]) {
+      await act(async () => openNextStep({ kind: "lesson", lessonId }));
+      expect([attempt, view.getPathname()]).toEqual([attempt, `/csca/lesson/${lessonId}`]);
+      expect(stackOf(view.getRouterState() as never, "csca")).toEqual(["index", "lesson/[lessonId]"]);
+      expect(selectedTab()).toEqual(["home"]);
+      expect(await pressBack()).toBe("container");
+      expect(view.getPathname()).toBe("/csca");
+      expect(selectedTab()).toEqual(["home"]);
+      expect(screen.getByTestId("csca-back")).toHaveAccessibleName("Назад: Главная");
+      expect(await pressBack()).toBe("TabBar");
+      expect(view.getPathname()).toBe("/home");
+    }
   });
 
   it("переход не с «Главной» метки не получает: из «Чатов» и из других разделов оплата - раздел «Ещё»", async () => {

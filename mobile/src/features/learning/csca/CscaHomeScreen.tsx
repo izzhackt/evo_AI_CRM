@@ -18,6 +18,7 @@ import { SectionBackRow } from "@/features/hub/SectionBackRow";
 import { LessonsView } from "@/features/learning/csca/LessonsView";
 import { OverviewSection } from "@/features/learning/csca/OverviewSection";
 import { CARD_PAD } from "@/features/learning/csca/parts";
+import { useStepParam } from "@/features/learning/csca/routes";
 import { SessionPicker } from "@/features/learning/csca/SessionPicker";
 import { useCscaHome } from "@/features/learning/queries";
 import { usePullRefresh } from "@/features/universities/use-pull-refresh";
@@ -64,6 +65,7 @@ export function CscaHomeScreen() {
     // Параметр повторяет вкладку: следующая ссылка «К темам» из урока или теста тогда всегда меняет значение.
     router.setParams({ view: next });
   };
+  useStepParam();
   const offsets = useRef({ root: 0, about: 0, sessions: null as number | null });
   const wantSessions = useRef(false);
   const scrollToSessions = useCallback(() => {

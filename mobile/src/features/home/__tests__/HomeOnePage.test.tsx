@@ -185,7 +185,7 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(navigate).toHaveBeenCalledWith("/application");
   });
 
-  it("текущий шаг документов ведёт в Документы; ссылка на CSCA ведёт во вкладку", async () => {
+  it("текущий шаг документов ведёт в Документы; ссылка на CSCA ведёт к датам сессий на вкладке «Об экзамене»", async () => {
     const { transport } = fakeTransport(handlers("CN"));
     await renderPortal(<HomeScreen />, testApi(transport));
     await fireEvent.press(await screen.findByTestId("journey-now"));
@@ -193,7 +193,7 @@ describe("Главная: весь «Путь поступления»", () => {
     expect(navigate).toHaveBeenCalledWith("/documents");
     await waitFor(() => expect(screen.getByTestId("link-csca")).toBeTruthy());
     await fireEvent.press(screen.getByTestId("link-csca"));
-    expect(navigate).toHaveBeenCalledWith("/csca");
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/csca\?view=about&at=\d+$/));
   });
 
   it("без дела на сопровождении (план не опубликован) путь без прогресса, свёрнут до шапки", async () => {

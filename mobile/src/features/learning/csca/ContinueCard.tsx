@@ -1,7 +1,6 @@
 // Единственный главный шаг раздела (веб: components/portal/csca/ContinueCard.tsx, модель @web/lib/portal/csca-path): значок,
 // «Урок дня» над названием, строка «вид · минуты · задания», красная кнопка («Начать» или «Продолжить»). Пока диагностика не
 // пройдена, под кнопкой тихая ссылка на первый урок. Пояснение есть только у диагностики и у «всё пройдено».
-import { router } from "expo-router";
 import { BookOpen, CheckCheck, Redo2, Timer, type LucideIcon } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
@@ -11,21 +10,11 @@ import type { CscaContinueView, CscaTarget } from "@web/lib/portal/csca-path";
 import { PrimaryButton } from "@/features/hub/controls";
 import { HubCard, IconTile, font } from "@/features/hub/parts";
 import { CARD_PAD, PillButton } from "@/features/learning/csca/parts";
+import { openNextStep } from "@/features/learning/csca/routes";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
 import { MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
-
-/**
- * Открыть шаг занятий. С якорем (`withAnchor`): шаг открывают и из другой вкладки (карточка CSCA в «Учёбе» и на «Главной»),
- * и без якоря урок оказывался в стеке CSCA один - стрелка «CSCA» уводила на прошлую вкладку. С якорем под ним главная CSCA.
- */
-export function openNextStep(target: CscaTarget) {
-  const anchor = { withAnchor: true } as const;
-  if (target.kind === "test") router.navigate({ pathname: "/csca/test/[formId]", params: { formId: target.formId } }, anchor);
-  else if (target.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: target.lessonId } }, anchor);
-  else router.navigate("/csca/review", anchor);
-}
 
 /** Значок шага по его виду; когда идти некуда («Опубликованные уроки пройдены»), двойная галочка. */
 const STEP_ICON: Readonly<Record<CscaTarget["kind"], LucideIcon>> = { test: Timer, lesson: BookOpen, review: Redo2 };

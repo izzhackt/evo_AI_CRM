@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 import type { CscaHome } from "@/lib/portal/csca";
+import { CSCA_SESSIONS_HREF } from "@/lib/portal/csca-path";
 
 type Strings = PortalStrings<"csca">;
 
@@ -35,7 +36,7 @@ export function QuickRows({ review, exam, strings }: {
       ) : null}
       {exam ? (
         <li>
-          <Link className="cs-quick-row" href="/portal/csca?view=about#cs-sessions">
+          <Link className="cs-quick-row" href={CSCA_SESSIONS_HREF}>
             <span className="cs-quick-text">
               <span className="cs-quick-title">{exam.label}</span>
               <span className="cs-quick-note">{exam.dates}</span>

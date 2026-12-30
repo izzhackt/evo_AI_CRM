@@ -23,6 +23,9 @@ export function cscaTabFromParam(view: unknown): CscaTab {
 }
 
 /** Адрес веба для шага; приложение открывает тот же шаг своими маршрутами. */
+/** Даты и регистрация: сессии на вкладке «Об экзамене» (веб прокручивает к ним, приложение открывает вкладку). */
+export const CSCA_SESSIONS_HREF = "/portal/csca?view=about#cs-sessions";
+
 export function cscaTargetHref(target: CscaTarget): string {
   if (target.kind === "test") return `/portal/csca/math/test/${target.formId}`;
   if (target.kind === "lesson") return `/portal/csca/math/lesson/${target.lessonId}`;
@@ -284,12 +287,18 @@ export function cscaPath(home: CscaHome, locale: Locale, strings: Strings): Csca
   const { target } = cscaContinue(home);
   const lesson = target?.kind === "lesson" ? home.lessons.find((entry) => entry.lessonId === target.lessonId) : undefined;
   const currentSection = lesson ? sectionOf(home, lesson.metadata.topic_key) : null;
-  const tests = (kind: CscaTestSummary["kind"]) => home.tests.filter((test) => test.kind === kind).map((test) => ({
-    stage: testStage(test, locale, strings),
-    complete: test.lastResult !== null,
-    here: target?.kind === "test" && target.formId === test.formId,
-    open: test.lastResult === null,
-  }));
+  // Диагностика засчитана и после прежнего её варианта: сервер тогда уже не называет её следующим шагом (контракт §12).
+  const next = home.nextStep;
+  const diagnosticDue = next?.kind === "test" && home.tests.some((test) => test.kind === "diagnostic" && test.formId === next.formId);
+  const tests = (kind: CscaTestSummary["kind"]) => home.tests.filter((test) => test.kind === kind).map((test) => {
+    const complete = test.lastResult !== null || (kind === "diagnostic" && !diagnosticDue);
+    return {
+      stage: testStage(test, locale, strings),
+      complete,
+      here: target?.kind === "test" && target.formId === test.formId,
+      open: !complete,
+    };
+  });
   const modules = (home.modules[0]?.metadata.sections ?? [])
     .filter((section) => home.topics.some((topic) => topic.metadata.section === section.section))
     .map((section) => {

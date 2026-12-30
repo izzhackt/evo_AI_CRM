@@ -17,7 +17,7 @@
 import { sessionLabels } from "../../components/portal/csca/session-labels.ts";
 import type { Locale } from "../i18n-data.ts";
 import type { StudentCountryChoice } from "./country-choice.ts";
-import { cscaContinueView, cscaTargetHref, type CscaTarget } from "./csca-path.ts";
+import { CSCA_SESSIONS_HREF, cscaContinueView, cscaTargetHref, type CscaTarget } from "./csca-path.ts";
 import type { CscaHome, CscaSession } from "./csca.ts";
 import { bishkekDay, type HomeDateItem } from "./home-dates.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";
@@ -27,8 +27,7 @@ export const CSCA_HOME_COUNTRY = "CN";
 
 /** Маршрут раздела «CSCA»; существование страницы проверяет тест. */
 export const CSCA_HOME_HREF = "/portal/csca";
-/** Даты экзамена «Ближайших дат» ведут к сессиям на вкладке «Об экзамене». */
-export const CSCA_SESSIONS_HREF = "/portal/csca?view=about#cs-sessions";
+export { CSCA_SESSIONS_HREF };
 
 /**
  * Доступен ли студенту раздел CSCA по выбору страны. `null`: выбор не

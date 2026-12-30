@@ -278,7 +278,7 @@ test("one shell: no top bar; menu holds create, bell, preview exit and account; 
 const MENU_BY_ROLE = {
   // «ИИ-агент» (план ИИ-агента §12.2): после «Базы знаний» у всех, кому открыт маршрут (ai.agent.use).
   // «Маркетинг» и «Финансы» (решение владельца 26.10.2026) — разделы верхнего уровня после «Поступления», а не пункты «Общего».
-  admin: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/marketing", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
+  admin: { sales: ["/requests", "/pipeline", "/inbox", "/quick-replies"], sections: ["/marketing", "/partners", "/finance"], common: ["/tasks", "/team-chat", "/calendar", "/knowledge", "/ai-agents"] },
   // «Приёмная» (просмотр роли) и настоящий куратор с lead.read: «Продаж» в меню нет, Inbox с чатами своих студентов стоит в
   // «Поступлении» после «Переписки» (решение владельца 28.12.2026).
   admissions: { sales: null, sections: [], common: ["/tasks", "/team-chat", "/calendar", "/documents", "/ai-agents"] },
@@ -325,7 +325,7 @@ test("«Маркетинг» and «Финансы» are one-link sections at the
   const headings = [...list.matchAll(/<button type="button" aria-expanded="[^"]+" aria-controls="[^"]+" class="flex min-h-11 w-full items-center gap-3 rounded-nav px-3 py-2 [^"]*"><svg[\s\S]*?<span class="min-w-0 flex-1">([^<]+)<\/span>/gu)].map((match) => match[1]);
   assert.deepEqual(headings, ["Продажи", "Поступление"], "only the two departments are disclosures");
   const anchors = [...list.matchAll(/<a class="(v3-choice[^"]*\bt-label\b[^"]*)" href="(\/[^"]*)">([\s\S]*?)<\/a>/gu)];
-  assert.deepEqual(anchors.map((match) => match[2]), ["/marketing", "/finance"]);
+  assert.deepEqual(anchors.map((match) => match[2]), ["/marketing", "/partners", "/finance"]);
   const lastDepartment = list.lastIndexOf("Университеты");
   for (const [, classes, , body] of anchors) {
     // Строка как у заголовка отдела: тот же отступ и 44 px, подпись `t-label`; значок один, стрелки нет.
@@ -343,8 +343,8 @@ test("«Маркетинг» and «Финансы» are one-link sections at the
   assert.match(rail, /href="\/finance"[^>]*>(?:(?!<\/a>).)*<span class="min-w-0 md:sr-only">Отчёты<\/span>/u);
   // Роли без прав их не получают, а «Общее» не теряет и не приобретает пункты.
   // С 06.11.2026 «Финансы» открыты и тем, кто читает «Отчёт продаж» (его вкладка), но «Маркетинг» — только Admin; просмотр роли «Приёмная» ничего из этого не видит.
-  assert.doesNotMatch(surface("home-admissions"), /href="\/(?:marketing|finance)"/u, "home-admissions");
-  assert.doesNotMatch(surface("home-sales"), /href="\/marketing"/u, "home-sales");
+  assert.doesNotMatch(surface("home-admissions"), /href="\/(?:marketing|partners|finance)"/u, "home-admissions");
+  assert.doesNotMatch(surface("home-sales"), /href="\/(?:marketing|partners)"/u, "home-sales");
   assert.match(surface("home-sales"), /href="\/finance"/u, "home-sales: «Финансы» for sales report readers");
   // A lead reader without report records (admissions staff) gets NO «Финансы» (owner, 06.11.2026): her «Динамика продаж» stays under «Сегодня».
   assert.doesNotMatch(surface("home-admissions-staff"), /href="\/(?:marketing|finance)"/u, "home-admissions-staff");

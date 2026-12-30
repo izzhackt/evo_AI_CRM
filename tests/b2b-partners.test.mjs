@@ -1,0 +1,203 @@
+// «Партнёры» (B2B): разбор ответов базы, расхождение списков с SQL и серверные действия с поддельным сотрудником и базой.
+// Права, лимиты и стоп-слова самой базы проверяет supabase/tests/platform_b2b_partners.sql. Все организации выдуманные.
+// node --conditions=react-server --experimental-strip-types --test tests/b2b-partners.test.mjs
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { build } from "esbuild";
+
+import {
+  B2B_CONTACT_CHANNELS, B2B_KINDS, B2B_LOG_LABELS, B2B_MESSAGE_CHANNELS, B2B_MESSAGE_KINDS, B2B_OPERATIONS, B2B_PRIORITIES,
+  B2B_REFUSAL_LABELS, B2B_STAGES, b2bMailto, b2bSafeUrl, parseB2bBoard, parseB2bCard, parseB2bCommandResult,
+} from "../src/lib/v3/b2b.ts";
+
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const migrations = root("supabase/migrations");
+const sql = readFileSync(join(migrations, readdirSync(migrations).find((name) => name.endsWith("_platform_b2b_partners.sql"))), "utf8");
+const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
+
+/** Значения `CHECK (<column> IN (...))` у колонки таблицы раздела. */
+function allowed(table, column) {
+  const body = new RegExp(`CREATE TABLE platform_private\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`, "u").exec(sql)?.[1];
+  assert.ok(body, `table ${table}`);
+  const list = new RegExp(`\\b${column}\\s+IN\\s*\\(([^)]*)\\)`, "u").exec(body)?.[1];
+  assert.ok(list, `${table}.${column}`);
+  return [...list.matchAll(/'([a-z_]+)'/gu)].map((match) => match[1]).sort();
+}
+
+test("stages, kinds, priorities and channels match the database checks", () => {
+  assert.deepEqual(allowed("b2b_partners", "stage"), [...B2B_STAGES].sort());
+  assert.deepEqual(allowed("b2b_partners", "kind"), [...B2B_KINDS].sort());
+  assert.deepEqual(allowed("b2b_partners", "priority"), [...B2B_PRIORITIES].sort());
+  assert.deepEqual(allowed("b2b_partner_contacts", "channel"), [...B2B_CONTACT_CHANNELS].sort());
+  assert.deepEqual(allowed("b2b_messages", "kind"), [...B2B_MESSAGE_KINDS, "note"].sort());
+  assert.deepEqual(allowed("b2b_messages", "channel"), [...B2B_MESSAGE_CHANNELS, "phone", "note"].sort());
+});
+
+test("every refusal the database can give and every journaled operation has words", () => {
+  const refusal = /FUNCTION platform_private\.b2b_refusal\([\s\S]*?\n\$\$;/u.exec(sql)?.[0];
+  assert.ok(refusal);
+  const codes = [...refusal.matchAll(/RETURN '([a-z_]+)'/gu)].map((match) => match[1]);
+  assert.ok(codes.length >= 12, codes.join());
+  for (const code of codes) assert.ok(B2B_REFUSAL_LABELS[code], code);
+  for (const operation of B2B_OPERATIONS) assert.ok(B2B_LOG_LABELS[`b2b.${operation}`], operation);
+});
+
+test("the board and the card: unknown keys are ignored, broken rows are dropped", () => {
+  const partner = { id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", extra: 1, priority: "urgent", pending: "draft" };
+  assert.deepEqual(parseB2bBoard({ newToday: 2, newLimit: 10, more: true, partners: [partner, { ...partner, kind: "bank" }, null] }), {
+    newToday: 2, newLimit: 10, partners: [{
+      id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", city: null, priority: "normal", doNotContact: false,
+      pending: "draft", awaitingUs: false, reminderDue: false,
+    }],
+  });
+  assert.equal(parseB2bBoard({ partners: "no" }), null);
+  assert.equal(parseB2bCard({ partner: { id: "x" } }), null);
+  const card = parseB2bCard({
+    partner: { id: id(1), name: "Курсы «Пример»", kind: "language_school", stage: "replied", source: "moon" },
+    contacts: [{ id: id(2), channel: "email", value: "info@example.com" }, { id: id(3), channel: "fax", value: "1" }],
+    feed: [{ id: id(4), at: "2026-12-30T10:00:00Z", channel: "whatsapp", direction: "in", body: "" }, { id: id(5), at: "x", channel: "email", direction: "up", body: "" }],
+    pending: { id: id(6), channel: "email", kind: "offer", status: "sent", body: "Текст" },
+  });
+  assert.equal(card.partner.source, "manual");
+  assert.deepEqual(card.contacts.map((item) => item.id), [id(2)]);
+  assert.deepEqual(card.feed.map((item) => [item.id, item.author]), [[id(4), "partner"]]);
+  assert.equal(card.pending, null, "a sent message is not waiting for anyone");
+  assert.deepEqual([card.chats, card.log], [[], []]);
+  assert.equal(parseB2bCommandResult({ status: "refused", reason: "too_early" }).refusal, "too_early");
+  assert.equal(parseB2bCommandResult({ status: "nope" }), null);
+});
+
+test("a ready email opens in the person's own mail; only http links are followed", () => {
+  const link = b2bMailto("info@example.com", "Поступление в Китай", "Добрый день!\nМы из EVO & Co?");
+  assert.ok(link.startsWith("mailto:info@example.com?subject="));
+  assert.equal(new URL(link).searchParams.get("body"), "Добрый день!\nМы из EVO & Co?");
+  assert.equal(b2bSafeUrl("https://example.com/a"), "https://example.com/a");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "example.com", null]) assert.equal(b2bSafeUrl(bad), null);
+});
+
+const FAKE = "const fake = () => globalThis.__b2b;";
+const STUBS = {
+  "platform-guards": `${FAKE} export const requirePlatformStaffActor = async () => fake().actor();`,
+  "server": `${FAKE} export const createSupabaseServerClient = async () => fake().client();`,
+  "platform-provider-actions": `${FAKE} export const sendPlatformWhatsAppMessageAction = async (input) => fake().send(input);`,
+  "server-only": "",
+};
+const dir = mkdtempSync(join(tmpdir(), "b2b-actions-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+await build({
+  entryPoints: [root("src/lib/b2b-actions.ts")], outfile: join(dir, "actions.mjs"), bundle: true, format: "esm",
+  platform: "node", logLevel: "silent",
+  plugins: [{
+    name: "stubs",
+    setup(b) {
+      b.onResolve({ filter: /(platform-guards|supabase\/server|platform-provider-actions|^server-only)(\.ts)?$/ },
+        (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/u, ""), namespace: "stub" }));
+      b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
+    },
+  }],
+});
+const actions = await import(pathToFileURL(join(dir, "actions.mjs")).href);
+
+const ORG = id(1);
+const ADMIN = { organizationId: ORG, systemRole: "admin", presentationRole: null, viewOnly: false, permissionKeys: [] };
+const SALES = { ...ADMIN, systemRole: "staff", permissionKeys: ["lead.read", "lead.sales.workflow.manage"] };
+const PREVIEW = { ...ADMIN, presentationRole: "sales" };
+const VIEW_AS = { ...ADMIN, viewOnly: true };
+const [PARTNER, MESSAGE, CHAT, INBOUND, REQUEST, OTHER_CHAT, OTHER_INBOUND] = [id(2), id(3), id(4), id(5), id(6), id(7), id(8)];
+
+function world({ actor = ADMIN, rpc = () => ({ data: null, error: null }), delivery = { status: "sent" } } = {}) {
+  const calls = [];
+  const sent = [];
+  globalThis.__b2b = {
+    actor: () => actor,
+    client: () => ({ schema: () => ({ rpc: async (fn, args) => { calls.push({ fn, args }); return rpc(fn, args); } }) }),
+    send: (input) => { sent.push(input); return delivery; },
+  };
+  return { calls, sent };
+}
+
+const command = (operation = "note.add", payload = { partnerId: PARTNER, body: "Позвонить" }) => ({ operation, payload, requestId: REQUEST });
+const send = (conversationId = CHAT) =>
+  actions.sendB2bChatMessageAction({ partnerId: PARTNER, messageId: MESSAGE, conversationId, requestId: REQUEST });
+
+test("only a real administrator who is not previewing or viewing as someone reaches the database", async () => {
+  for (const actor of [SALES, PREVIEW, VIEW_AS]) {
+    const { calls, sent } = world({ actor });
+    assert.deepEqual(await actions.runB2bCommandAction(command()), { ok: false, code: "forbidden" });
+    assert.deepEqual(await send(), { ok: false, code: "forbidden" });
+    assert.deepEqual([calls, sent], [[], []]);
+  }
+});
+
+test("a command goes to the administrator's own organisation; broken input never reaches the database", async () => {
+  const { calls } = world({ rpc: () => ({ data: { status: "saved", partnerId: PARTNER }, error: null }) });
+  for (const input of [null, { ...command(), extra: 1 }, command("partner.delete"), { ...command(), requestId: "1" }, command("note.add", "text"),
+    command("note.add", { body: "x".repeat(40_000) })]) {
+    assert.deepEqual(await actions.runB2bCommandAction(input), { ok: false, code: "invalid" });
+  }
+  assert.deepEqual(calls, []);
+  const result = await actions.runB2bCommandAction(command());
+  assert.equal(result.value.status, "saved");
+  assert.deepEqual(calls, [{ fn: "b2b_command_v1", args: {
+    p_organization_id: ORG, p_operation: "note.add", p_payload: { partnerId: PARTNER, body: "Позвонить" }, p_request_id: REQUEST,
+  } }]);
+});
+
+test("database errors come back as stable codes, never as database text", async () => {
+  for (const [code, expected] of [["42501", "forbidden"], ["22023", "invalid"], ["23505", "duplicate"], ["P0002", "missing"], ["XX000", "unavailable"]]) {
+    world({ rpc: () => ({ data: null, error: { code, message: "secret detail" } }) });
+    assert.deepEqual(await actions.runB2bCommandAction(command()), { ok: false, code: expected });
+  }
+});
+
+function cardRpc({ status = "draft", linked = true, refusal = null, approve = "approved", mark = "sent" } = {}) {
+  return (fn, args) => {
+    if (fn === "b2b_partner_v1") {
+      return { error: null, data: {
+        partner: { id: PARTNER, name: "Агентство «Пример»", kind: "agency", stage: "replied" }, contacts: [], feed: [], log: [],
+        pending: { id: MESSAGE, channel: "whatsapp", kind: "reply", status, body: "Здравствуйте!", author: "staff", refusal },
+        chats: [{ conversationId: OTHER_CHAT, channel: "whatsapp", linked, lastInboundMessageId: OTHER_INBOUND },
+          { conversationId: CHAT, channel: "whatsapp", linked, lastInboundMessageId: INBOUND }],
+      } };
+    }
+    return { error: null, data: args.p_operation === "draft.approve" ? { status: approve, reason: approve === "refused" ? "daily_limit" : null } : { status: mark } };
+  };
+}
+
+test("send: approve, then the ordinary manual reply in the chat the person saw, then mark it sent", async () => {
+  const { calls, sent } = world({ rpc: cardRpc() });
+  assert.deepEqual(await send(), { ok: true, status: "sent", recorded: true });
+  assert.deepEqual(calls.map((call) => call.args.p_operation ?? call.fn), ["b2b_partner_v1", "draft.approve", "message.sent"]);
+  assert.deepEqual(calls[2].args.p_payload, { messageId: MESSAGE, via: "inbox" });
+  assert.deepEqual(sent, [{ conversationId: CHAT, sourceMessageId: INBOUND, requestId: REQUEST, text: "Здравствуйте!" }]);
+});
+
+test("send: no chat, a refusal or an unconfirmed delivery never counts as sent", async () => {
+  let run = world({ rpc: cardRpc({ linked: false }) });
+  assert.deepEqual(await send(), { ok: false, code: "no_chat" });
+  assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_partner_v1"]);
+
+  run = world({ rpc: cardRpc({ approve: "refused" }) });
+  assert.deepEqual(await send(), { ok: false, code: "invalid", refusal: "daily_limit" });
+  assert.deepEqual(run.sent, []);
+
+  run = world({ rpc: cardRpc({ status: "approved", refusal: "do_not_contact" }) });
+  assert.deepEqual(await send(), { ok: false, code: "invalid", refusal: "do_not_contact" });
+  assert.deepEqual(run.sent, []);
+
+  run = world({ rpc: cardRpc({ status: "approved" }), delivery: { status: "unknown" } });
+  assert.deepEqual(await send(), { ok: true, status: "unknown", recorded: false });
+  assert.deepEqual(run.calls.map((call) => call.args.p_operation ?? call.fn), ["b2b_partner_v1"], "nothing is marked until WhatsApp confirms");
+
+  run = world({ rpc: cardRpc({ status: "approved", mark: "refused" }) });
+  assert.deepEqual(await send(), { ok: true, status: "sent", recorded: false }, "a delivered reply that could not be marked says so");
+
+  run = world({ rpc: cardRpc() });
+  assert.deepEqual(await send(id(9)), { ok: false, code: "no_chat" }, "only a linked chat of this partner");
+  assert.deepEqual(run.sent, []);
+});

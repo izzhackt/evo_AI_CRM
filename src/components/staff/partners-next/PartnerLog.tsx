@@ -18,7 +18,7 @@ export function PartnerLog({ log, nowIso }: Readonly<{ log: readonly B2bLogEntry
               <li key={`${entry.at}-${entry.action}`} className="t-body-compact text-fg">
                 <span className="block">{B2B_LOG_LABELS[entry.action] ?? "Изменение"}</span>
                 <span className="t-caption text-fg-3">
-                  {[formatDateTimeRu(entry.at, nowIso), entry.actorName ?? "система"].join(" · ")}
+                  {[formatDateTimeRu(entry.at, nowIso), entry.actorName ?? (entry.action.startsWith("b2b.agent.") ? "агент" : "система")].join(" · ")}
                 </span>
               </li>
             ))}

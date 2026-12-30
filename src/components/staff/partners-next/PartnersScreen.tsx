@@ -4,6 +4,7 @@ import type { B2bBoard, B2bCard } from "@/lib/v3/b2b";
 import type { B2bRead } from "@/lib/v3/b2b-source";
 
 import { PartnerCard } from "./PartnerCard";
+import { PartnerCommand, type PartnerAgentState } from "./PartnerCommand";
 import { PartnerForm } from "./PartnerForm";
 import { PartnerList } from "./PartnerList";
 
@@ -20,11 +21,13 @@ function cardPanel(card: B2bRead<B2bCard> | null, readOnly: boolean, nowIso: str
   );
 }
 
-/** «Партнёры»: слева список по этапам, справа партнёр с перепиской по всем каналам. */
-export function PartnersScreen({ board, card, selectedId, readOnly, nowIso }: Readonly<{
+/** «Партнёры»: сверху поручение агенту, слева список по этапам, справа партнёр с перепиской по всем каналам. */
+export function PartnersScreen({ board, card, selectedId, readOnly, nowIso, agent = null }: Readonly<{
   board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null; readOnly: boolean; nowIso: string;
+  agent?: PartnerAgentState | null;
 }>) {
   const ready = board.status === "ready" ? board.value : null;
+  const selected = card?.status === "ready" ? card.value.partner : null;
   return (
     <PageShell title="Партнёры" help={HELP}
       meta={ready ? `Новых контактов сегодня: ${ready.newToday} из ${ready.newLimit}` : undefined}
@@ -34,7 +37,9 @@ export function PartnersScreen({ board, card, selectedId, readOnly, nowIso }: Re
       {!ready ? (
         <EmptyState title="Не удалось загрузить партнёров. Обновите страницу." tone="danger" />
       ) : (
-        <div data-testid="v3-partners">
+        <div className="grid gap-4" data-testid="v3-partners">
+          {/* Ключ по партнёру: «не про него» и текст не переезжают в другую карточку. */}
+          {agent && !readOnly ? <PartnerCommand key={selected?.id ?? "all"} agent={agent} partner={selected} /> : null}
           {ready.partners.length === 0 ? (
             <EmptyState title="Партнёров пока нет" description="Добавьте школу, курсы, агентство или работодателя."
               className="rounded-card border border-border bg-surface" />

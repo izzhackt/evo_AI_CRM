@@ -96,6 +96,12 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.stop.clear": "Пометка «Не писать» снята",
   "b2b.chat.claim": "Чат отнесён к партнёру",
   "b2b.chat.link": "Чат привязан по номеру",
+  "b2b.agent.partner.add": "Нашёл организацию",
+  "b2b.agent.partner.save": "Карточка обновлена",
+  "b2b.agent.contact.add": "Добавил контакт",
+  "b2b.agent.draft.save": "Подготовил черновик",
+  "b2b.agent.note.add": "Заметка",
+  "b2b.agent.stop.set": "Отметил «Не писать»",
 };
 
 export type B2bBoardPartner = Readonly<{

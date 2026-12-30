@@ -5,9 +5,8 @@
  */
 import type { AgentProposal } from "../agent-proposals-contract.ts";
 import { admissionsPipelineConfig, admissionsPipelineDirectionOfCountry, isStageOnBoard, pipelineStepsFor } from "../admissions-pipeline-steps.ts";
-import { UNIVERSITY_LEVEL_LABELS, type UniversityLevel } from "../platform-university-catalog.ts";
 import { studyCountryName } from "../study-countries.ts";
-import { agentProposalWords as words } from "./wording.ts";
+import { agentProposalWords as words, degree as degreeWord } from "./wording.ts";
 
 export type AgentProposalView = Readonly<{
   id: string;
@@ -56,7 +55,8 @@ export function agentProposalView(proposal: AgentProposal): AgentProposalView {
     return Object.freeze({ ...base, title: words.deadline, note: labelList(proposal.slotLabels), dueOn: proposal.dueOn });
   }
   if (proposal.kind === "university") {
-    const degree = proposal.degree ? UNIVERSITY_LEVEL_LABELS[proposal.degree as UniversityLevel] ?? null : null;
+    // Степень — словарь заявки (у неё «phd», а не «doctorate» каталога).
+    const degree = degreeWord(proposal.degree);
     const country = proposal.country ? studyCountryName(proposal.country) : null;
     return Object.freeze({
       ...base,

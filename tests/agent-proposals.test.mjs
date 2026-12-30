@@ -49,6 +49,17 @@ test("ответ базы: каждый вид разбирается, незн�
   }
 });
 
+test("длинные названия в пределах базы читаются: один пункт не прячет все предложения", () => {
+  const long = (length) => "д".repeat(length);
+  const proposals = parseAgentCaseProposals([
+    item("document_review", { slot_label: long(500), decision: "approved" }, { n: 1 }),
+    item("document_deadline", { due_on: "2027-01-14", slot_labels: [long(500), "Фото"] }, { n: 2 }),
+    item("university", { institution_name: long(300), program_name: long(300), degree: "phd", country: "CN" }, { n: 3 }),
+  ]);
+  assert.equal(proposals.length, 3);
+  assert.equal(agentProposalView(proposals[2]).note, `${long(300)} · Докторантура · Китай`);
+});
+
 test("строка предложения говорит словами: этапы — подписи доски страны, замечание — студенту, ключей на экране нет", () => {
   const [review, deadline, university, stage] = parseAgentCaseProposals([REVIEW, DEADLINE, UNIVERSITY, STAGE]).map(agentProposalView);
   assert.equal(review.title, "Вернуть на исправление: «Паспорт»");
@@ -192,8 +203,17 @@ test("действие: просмотр роли, режим просмотра
   }
 });
 
-test("действие: пропавшее предложение — «уже обработано», отказ базы — права, непонятный ответ — прежний id запроса", async () => {
-  assert.equal((await decideAs(curator(), FIELDS, { agent_case_proposals_v1: () => ({ data: [] }) })).state.status, "gone");
+test("действие: повтор после потерянного ответа отдаёт прежнюю квитанцию, а чужое решение или замена — «уже обработано»", async () => {
+  const closed = { agent_case_proposals_v1: () => ({ data: [] }) };
+  const replayed = await decideAs(curator(), FIELDS, closed);
+  assert.deepEqual([replayed.state.status, replayed.state.message], ["accepted", "Принято."]);
+  assert.equal(replayed.staff.called("agent_proposal_decide_v1")[0].args.p_request_id, REQ_ID);
+  const gone = await decideAs(curator(), FIELDS, { ...closed,
+    agent_proposal_decide_v1: () => ({ error: { code: "55000", message: "agent_suggestion_not_pending" } }) });
+  assert.equal(gone.state.status, "gone");
+});
+
+test("действие: отказ базы — права, непонятный ответ — прежний id запроса", async () => {
   assert.equal((await decideAs(curator(), FIELDS, { agent_proposal_decide_v1: () => ({ error: { code: "42501" } }) })).state.status, "forbidden");
   const unknown = await decideAs(curator(), FIELDS, { agent_proposal_decide_v1: () => ({ data: { nonsense: true } }) });
   assert.deepEqual([unknown.state.status, unknown.state.requestId], ["unavailable", REQ_ID]);

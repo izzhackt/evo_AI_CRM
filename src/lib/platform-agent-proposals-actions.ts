@@ -60,12 +60,13 @@ export async function decideAgentProposalAction(
     const read = await readAgentCaseProposals(actor, studentCaseId);
     if (read.kind !== "ready") return outcome(read.kind === "forbidden" ? "forbidden" : "unavailable", requestId);
     const proposal = read.proposals.find((item) => item.id === suggestionId);
-    if (!proposal) return outcome("gone", requestId);
-    if (decision === "accept" && proposal.kind === "stage" && !proposalStageOnBoard(proposal)) return outcome("off_board", requestId);
+    if (decision === "accept" && proposal?.kind === "stage" && !proposalStageOnBoard(proposal)) return outcome("off_board", requestId);
+    // Предложения нет в открытых: ответ на прошлое нажатие мог не дойти. База с тем же id запроса вернёт прежнюю квитанцию,
+    // а на чужое решение или замену ответит «уже обработано».
 
     const status = await decideAgentProposal(actor, { suggestionId, decision, dismissReason: reason || null, requestId });
     for (const path of ["/profile", "/main", "/admissions-pipeline", "/portal", "/portal/documents"]) revalidatePath(path);
-    return outcome(status, requestId, proposal.kind);
+    return outcome(status, requestId, proposal?.kind);
   } catch (error) {
     return outcome(error instanceof AgentProposalError ? error.status : "unavailable", requestId);
   }

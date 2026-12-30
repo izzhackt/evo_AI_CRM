@@ -6,6 +6,9 @@
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+// Не меньше пределов базы: пункт документов до 500 знаков, вуз и программа до 300.
+const SLOT_LABEL_MAX = 500;
+const CATALOG_NAME_MAX = 300;
 
 export const AGENT_PROPOSAL_KINDS = ["document_review", "document_deadline", "university", "stage"] as const;
 export type AgentProposalKind = (typeof AGENT_PROPOSAL_KINDS)[number];
@@ -30,20 +33,20 @@ function parseItem(value: Record<string, unknown>, kind: AgentProposalKind): Age
   if (!id || !reason || !detail) return null;
   const base = { id, agentTitle: text(value.agent_title, 200), reason, current: detail.current === true };
   if (kind === "document_review") {
-    const slotLabel = text(detail.slot_label, 200);
+    const slotLabel = text(detail.slot_label, SLOT_LABEL_MAX);
     const decision = detail.decision;
     if (!slotLabel || (decision !== "approved" && decision !== "correction_required")) return null;
     return Object.freeze({ ...base, kind, slotLabel, decision, remark: text(detail.remark, 500) });
   }
   if (kind === "document_deadline") {
     const dueOn = typeof detail.due_on === "string" && ISO_DAY.test(detail.due_on) ? detail.due_on : null;
-    const labels = Array.isArray(detail.slot_labels) ? detail.slot_labels.map((item) => text(item, 200)) : null;
+    const labels = Array.isArray(detail.slot_labels) ? detail.slot_labels.map((item) => text(item, SLOT_LABEL_MAX)) : null;
     if (!dueOn || !labels || labels.some((item) => item === null)) return null;
     return Object.freeze({ ...base, kind, dueOn, slotLabels: Object.freeze(labels as string[]) });
   }
   if (kind === "university") {
-    const institution = text(detail.institution_name, 200);
-    const program = text(detail.program_name, 200);
+    const institution = text(detail.institution_name, CATALOG_NAME_MAX);
+    const program = text(detail.program_name, CATALOG_NAME_MAX);
     if (!institution || !program) return null;
     return Object.freeze({ ...base, kind, institution, program, degree: text(detail.degree, 40), country: text(detail.country, 80) });
   }

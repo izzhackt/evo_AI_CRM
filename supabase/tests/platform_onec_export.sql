@@ -430,5 +430,17 @@ SELECT pg_temp.oe_assert(pg_temp.oe_as(1, format('SELECT CASE WHEN set_config(''
 SELECT pg_temp.oe_assert(pg_temp.oe_rows(pg_temp.oe_run(1, 5013, DATE '2026-12-30')) = to_jsonb(ARRAY['payment event:700029 new 5000'])
   AND pg_temp.oe_status(1) -> 'last' ->> 'period_to' = '2026-12-31', '«выгружено до» is the latest «по» of all files');
 
+-- Old «SOM» in the case, «KGS» in the report: the same soms, one record, and 1C never sees «SOM».
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(30, 'OE Old Som', 30);
+SELECT pg_temp.oe_obligation(30, 30, 2000000, 'SOM');
+SELECT pg_temp.oe_event(30, 30, 30, 2000000, 'SOM', DATE '2026-12-22');
+SELECT pg_temp.oe_sale(30, 30, '{"applicant_name":"OE Old Som","signing_date":"2026-12-22","service_cost_minor":2000000,"service_cost_currency":"KGS","paid_minor":2000000,"paid_currency":"KGS"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(5014, ARRAY['contract sale:980030 new 2000000', 'counterparty lead:900030 new',
+  'payment sale:980030 new 2000000'], 'one som payment');
+SELECT pg_temp.oe_assert(NOT EXISTS (SELECT 1 FROM platform_private.onec_export_items i
+    WHERE i.organization_id = pg_temp.oe_id(1) AND i.payload->>'currency' = 'SOM'), 'no SOM reaches 1C');
+
 \echo ONEC_EXPORT_SUITE_PASSED
 ROLLBACK;

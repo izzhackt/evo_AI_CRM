@@ -84,7 +84,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     SELECT sc.id AS case_id, sc.canonical_lead_id AS lead_id, left(btrim(sc.student_display_name), 200) AS name,
       NULLIF(left(btrim(coalesce(cl.phone, '')), 100), '') AS phone, NULLIF(btrim(coalesce(sc.target_country, '')), '') AS country,
       (coalesce(sc.handoff_at, sc.created_at) AT TIME ZONE 'Asia/Bishkek')::DATE AS opened_on,
-      lsc.fields->>'service_cost_currency' AS contract_currency
+      platform_private.kgs_code(lsc.fields->>'service_cost_currency') AS contract_currency
     FROM platform.student_cases sc
     LEFT JOIN platform.clients cl ON cl.organization_id = sc.organization_id AND cl.id = sc.canonical_client_id
     LEFT JOIN platform_private.lead_sale_conditions lsc
@@ -104,24 +104,24 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
       NULLIF(left(btrim(coalesce(r.fields->>'contract_number', '')), 100), '') AS number,
       CASE WHEN r.fields->>'signing_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (r.fields->>'signing_date')::DATE END AS signed_on,
       (r.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS created_on,
-      NULLIF(r.fields->>'service_cost_currency', '') AS currency,
+      platform_private.kgs_code(NULLIF(r.fields->>'service_cost_currency', '')) AS currency,
       CASE WHEN r.fields->>'service_cost_minor' ~ '^[0-9]{1,15}$' THEN (r.fields->>'service_cost_minor')::BIGINT END AS cost_minor,
       NULLIF(left(btrim(coalesce(r.fields->>'country', '')), 200), '') AS country,
       r.withdrawal_kind IS NOT NULL AS withdrawn,
-      CASE WHEN r.fields->>'paid_currency' ~ '^[A-Z]{3}$' THEN r.fields->>'paid_currency' END AS paid_currency,
+      CASE WHEN r.fields->>'paid_currency' ~ '^[A-Z]{3}$' THEN platform_private.kgs_code(r.fields->>'paid_currency') END AS paid_currency,
       CASE WHEN r.fields->>'paid_minor' ~ '^[0-9]{1,15}$' THEN (r.fields->>'paid_minor')::BIGINT END AS paid_minor,
       coalesce(r.paid_date, CASE WHEN r.fields->>'signing_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
         THEN (r.fields->>'signing_date')::DATE END) AS paid_on,
       r.paid_date IS NOT NULL AS dated,
       -- Та же первая оплата в валюте договора, когда платили другой.
-      CASE WHEN r.paid_contract_currency IS DISTINCT FROM r.fields->>'paid_currency' THEN r.paid_contract_currency END AS other_currency,
-      CASE WHEN r.paid_contract_currency IS DISTINCT FROM r.fields->>'paid_currency' THEN r.paid_contract_minor END AS other_minor
+      CASE WHEN r.paid_contract_currency IS DISTINCT FROM platform_private.kgs_code(r.fields->>'paid_currency') THEN r.paid_contract_currency END AS other_currency,
+      CASE WHEN r.paid_contract_currency IS DISTINCT FROM platform_private.kgs_code(r.fields->>'paid_currency') THEN r.paid_contract_minor END AS other_minor
     FROM platform_private.sales_register r
     JOIN links l ON l.sale_id = r.id
     LEFT JOIN cases c ON c.case_id = l.case_id
     WHERE r.organization_id = p_organization_id AND NOT r.archived
   ), fee AS MATERIALIZED (
-    SELECT o.student_case_id AS case_id, o.currency, sum(o.amount_minor)::BIGINT AS amount
+    SELECT o.student_case_id AS case_id, platform_private.kgs_code(o.currency) AS currency, sum(o.amount_minor)::BIGINT AS amount
     FROM platform.payment_obligations o
     WHERE o.organization_id = p_organization_id AND o.category = 'evo_service_fee' AND o.archived_at IS NULL
     GROUP BY 1, 2
@@ -134,8 +134,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
       THEN c.contract_currency ELSE f.currency END AS currency) v
     GROUP BY 1, 2
   ), events AS MATERIALIZED (
-    SELECT e.id, e.student_case_id AS case_id, e.event_type::TEXT AS kind, e.currency, e.amount_minor AS amount,
-      (e.occurred_at AT TIME ZONE 'Asia/Bishkek')::DATE AS paid_on, o.label AS purpose, o.currency AS obligation_currency
+    SELECT e.id, e.student_case_id AS case_id, e.event_type::TEXT AS kind, platform_private.kgs_code(e.currency) AS currency, e.amount_minor AS amount,
+      (e.occurred_at AT TIME ZONE 'Asia/Bishkek')::DATE AS paid_on, o.label AS purpose, platform_private.kgs_code(o.currency) AS obligation_currency
     FROM platform.payment_events e
     JOIN platform.payment_obligations o ON o.organization_id = e.organization_id AND o.id = e.payment_obligation_id
     WHERE e.organization_id = p_organization_id AND e.event_type IN ('payment', 'refund')

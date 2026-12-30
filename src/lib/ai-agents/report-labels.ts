@@ -2,8 +2,8 @@
  * Отчёты ОП «Директора» (513): рядом с машинным кодом этапа, источника или причины — слово из тех же словарей, что у
  * экранов CRM, чтобы коды из базы не попадали в отчёт. Форма ответа не та — возвращается как есть (это только подписи).
  */
-import { salesStage } from "../sales-pipeline-steps.ts";
-import { caseCountry, leadCloseReason, source } from "../v3/wording.ts";
+import { SALES_UNSORTED_TITLE, salesStage } from "../sales-pipeline-steps.ts";
+import { caseCountry, closureWords, leadCloseReason, source } from "../v3/wording.ts";
 
 type Entry = Record<string, unknown>;
 
@@ -11,7 +11,12 @@ const record = (value: unknown): Entry | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Entry) : null;
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
-const stageWord = (key: unknown): string => salesStage(text(key)) ?? "этап не распознан";
+// «closed» и «unsorted» — не этапы доски, их слова как на «Маркетинге»: «Закрыт» и «Неразобранное».
+const STAGE_EXTRA: Readonly<Record<string, string>> = { closed: closureWords.lead.closed, unsorted: SALES_UNSORTED_TITLE };
+const stageWord = (key: unknown): string => {
+  const code = text(key);
+  return (code && Object.hasOwn(STAGE_EXTRA, code) ? STAGE_EXTRA[code] : salesStage(code)) ?? "этап не распознан";
+};
 const sourceWord = (key: unknown): string => source(text(key)) ?? "источник не распознан";
 const reasonWord = (key: string): string => leadCloseReason(key) ?? "причина не указана";
 

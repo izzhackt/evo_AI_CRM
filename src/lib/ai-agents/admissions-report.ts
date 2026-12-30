@@ -196,7 +196,9 @@ function notes(report: Row, trimmed: boolean, pendingWithoutSale: number): strin
     list.push(`Дел в ожидании без продажи в CRM (обычно самостоятельная регистрация): ${pendingWithoutSale}. В «ждут передачи» они не входят, имён отчёт не даёт; к названным там студентам это не относится.`);
   }
   const hidden = count(at(report, "totals.hidden_from_board"));
-  if (hidden > 0) list.push(`Убранных с доски дел: ${hidden}. В колонках они не стоят, но в работе.`);
+  if (hidden > 0) {
+    list.push(`Убранных с доски дел: ${hidden}. Они в работе и входят в итоги, документы, сроки и кураторов, но не в колонки досок, не в «30 дней в колонке» и не в визы и выезд.`);
+  }
   if (count(at(report, "data_gaps.cases_with_unknown_stage_start")) > 0) {
     list.push("У части дел перевод в колонку не записан: их дни идут с передачи в поступление (у перенесённых из прежней системы это может быть день переноса).");
   }

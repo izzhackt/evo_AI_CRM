@@ -112,7 +112,7 @@ test("эталоны «Директора»: каждый называет вы�
 test("расписание: поручение только у «Директора», остальные null", () => {
   const schedule = AI_AGENT_DEFAULTS.director.schedulePrompt;
   assert.ok(schedule && schedule.length > 200);
-  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "list_student_cases", "post_digest", "notify_staff"]) {
+  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "admissions_report", "post_digest", "notify_staff"]) {
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
   for (const key of AI_AGENT_KEYS.filter((item) => item !== "director")) {

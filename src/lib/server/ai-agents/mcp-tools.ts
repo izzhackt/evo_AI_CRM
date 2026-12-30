@@ -588,9 +588,9 @@ const TRIGGER_SCOPE_MESSAGE =
   "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
   + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
 
-/** Перечень всех чатов и отчёты ОП по всей организации (513): в запуске по событию закрыты. */
+/** Перечень всех чатов и отчёты ОП и ОЗО по всей организации: в запуске по событию закрыты. */
 const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
-  "list_conversations", "sales_report", "funnel_stats", "sales_activity", "student_debts",
+  "list_conversations", "sales_report", "funnel_stats", "sales_activity", "student_debts", "admissions_report",
 ]);
 
 /**

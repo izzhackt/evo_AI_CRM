@@ -941,4 +941,7 @@ test("admissions report suite: marker, rollback, no secret, no address; hooked i
   assert.match(TEST_SCRIPT, /admissions_report_already_applied/u);
   assert.match(TEST_SCRIPT, /platform_ai_agent_admissions_report\.sql[\s\S]*ADMISSIONS_REPORT_SUITE_PASSED/u);
   assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+  // Блок стоит после обычного применения миграции: раньше него «повторное» применение было бы первым и цепочка падала.
+  const apply = TEST_SCRIPT.indexOf('\n    -f "/workspace/$migration"\n');
+  assert.ok(apply > 0 && TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") > apply);
 });

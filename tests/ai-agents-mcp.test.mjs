@@ -1535,6 +1535,27 @@ test("отчёты ОП: в запуске по событию приложен�
   assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
 });
 
+test("отчёты по всей организации: всё, что база закрывает в запуске по событию, приложение у неё спрашивает", async () => {
+  // Список растёт миграциями (513, 514), поэтому читается из всех: новый отчёт в SQL без строки в приложении уронит тест.
+  const directory = new URL("../supabase/migrations/", import.meta.url);
+  const closed = new Set(readdirSync(directory).filter((name) => name.endsWith(".sql")).flatMap((name) =>
+    [...readFileSync(new URL(name, directory), "utf8").matchAll(/p_tool IN \(('sales_report'[^)]*)\)/gu)]
+      .flatMap((found) => found[1].match(/[a-z_]+/gu))));
+  assert.ok(closed.has("admissions_report") && closed.has("sales_report"));
+  const args = {
+    sales_report: { from_month: "2026-09" }, funnel_stats: { from: "2026-09-01", to: "2026-09-30" },
+    sales_activity: { from: "2026-09-01", to: "2026-09-30" },
+  };
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  for (const name of closed) {
+    const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+    const { body } = await toolCall(handler, name, args[name] ?? {});
+    assert.equal(body.error_code, "forbidden", name);
+    assert.equal(toolCalls().length, 0, `${name}: функция инструмента не вызывается`);
+    assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
+  }
+});
+
 test("отчёты ОП: коды этапов, источников, причин и стран дополняются словами, что на экранах", async () => {
   const funnel = {
     by_source: [{ source: "other", count: 3 }, { source: "new_source", count: 1 }],

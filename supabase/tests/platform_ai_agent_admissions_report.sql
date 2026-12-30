@@ -527,6 +527,27 @@ SELECT pg_temp.ar_eq(pg_temp.ar_call(1, 'director') -> 'error', NULL, 'a schedul
 UPDATE platform_private.ai_agent_runs SET trigger_kind = 'website_lead', status = 'completed', ended_at = clock_timestamp()
   WHERE id = pg_temp.ar_id(2301);
 SELECT pg_temp.ar_eq(pg_temp.ar_call(1, 'director') -> 'error', NULL, 'a finished event run does not block the report');
+UPDATE platform_private.ai_agent_runs SET status = 'starting', ended_at = NULL WHERE id = pg_temp.ar_id(2301);
+SELECT pg_temp.ar_eq(to_jsonb(pg_temp.ar_call(1, 'director') ->> 'error'), '"42501"'::JSONB,
+  'a website lead run that is still starting gets no company report');
+
+-- Общая проверка охвата (сервер спрашивает её до вызова) закрывает отчёт в запуске по событию и пускает без него.
+UPDATE platform_private.ai_agent_runs SET trigger_kind = 'whatsapp_inbound', status = 'running', ended_at = NULL
+  WHERE id = pg_temp.ar_id(2301);
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', TRUE);
+SET LOCAL ROLE service_role;
+SELECT platform.ai_agent_mcp_scope_check_v1('51300000-0000-4000-8000-000000000001', 'director', 'admissions_report', '{}'::JSONB)
+  AS during_event \gset ar_
+RESET ROLE;
+UPDATE platform_private.ai_agent_runs SET status = 'completed', ended_at = clock_timestamp() WHERE id = pg_temp.ar_id(2301);
+SET LOCAL ROLE service_role;
+SELECT platform.ai_agent_mcp_scope_check_v1('51300000-0000-4000-8000-000000000001', 'director', 'admissions_report', '{}'::JSONB)
+  AS after_event \gset ar_
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', TRUE);
+SELECT pg_temp.ar_eq((:'ar_during_event'::JSONB) - 'scoped', '{"allowed": false, "reason": "report"}'::JSONB,
+  'the scope check closes the report in an event run');
+SELECT pg_temp.ar_eq((:'ar_after_event'::JSONB) -> 'allowed', 'true'::JSONB, 'without an event run the check lets it through');
 
 -- ---------------------------------------------------------------------------
 -- 4. Неверные аргументы.

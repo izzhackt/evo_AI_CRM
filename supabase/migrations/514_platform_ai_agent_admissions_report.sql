@@ -21,6 +21,9 @@
 -- поэтому статусы из них не показываются. Срок паспорта — из анкеты («Паспорт действует до»).
 -- Определения для агента и людей — три внутренних факта компании metric.admissions.* (страница «Факты»).
 --
+-- Запуск по событию клиента (заявка сайта, сообщение WhatsApp) отчёт не получает: инструмент добавлен к отчётам по всей
+-- организации в общей проверке охвата ai_agent_mcp_scope_check_v1 (после отчётов ОП), и функция проверяет это сама.
+--
 -- Повтор отказывает admissions_report_already_applied (55000).
 BEGIN;
 
@@ -37,7 +40,9 @@ BEGIN
     OR to_regclass('platform.student_case_lifecycle_events') IS NULL
     OR to_regclass('platform.student_profile_fields') IS NULL
     OR to_regprocedure('platform_private.admissions_attention_flags(uuid)') IS NULL
-    OR to_regclass('platform_private.company_facts') IS NULL THEN
+    OR to_regclass('platform_private.company_facts') IS NULL
+    OR to_regprocedure('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)') IS NULL
+    OR to_regprocedure('platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'admissions_report_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.ai_agent_tool_admissions_report_v1(uuid,text,jsonb)') IS NOT NULL
@@ -709,6 +714,28 @@ CROSS JOIN (VALUES
 ON CONFLICT (organization_id, topic, audience) WHERE status = 'active' DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- f) Запуск по событию читает только свой диалог, лид или дело: отчёт по всей компании закрыт там же, где отчёты ОП.
+--    Якорь обязан встретиться ровно один раз: список поменяли — миграция падает, а не теряет чужие правки.
+-- ---------------------------------------------------------------------------
+DO $admissions_report_scope$
+DECLARE
+  body TEXT;
+  anchor CONSTANT TEXT := $a$p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts')$a$;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE;
+  IF length(body) - length(replace(body, anchor, '')) <> length(anchor) THEN
+    RAISE EXCEPTION 'admissions_report_scope_drift' USING ERRCODE = '55000';
+  END IF;
+  body := replace(body, anchor,
+    $b$p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts', 'admissions_report')$b$);
+  EXECUTE 'CREATE OR REPLACE FUNCTION platform.ai_agent_mcp_scope_check_v1(p_organization_id UUID, p_agent_key TEXT, '
+    || 'p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '''' AS '
+    || quote_literal(body);
+END
+$admissions_report_scope$;
+
+-- ---------------------------------------------------------------------------
 -- Права: инструмент только службе, помощники никому.
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION
@@ -729,12 +756,20 @@ BEGIN
   IF (SELECT count(*) FROM platform_private.ai_agent_tool_schemas WHERE tool = 'admissions_report' AND kind = 'read' AND audit = 'none') <> 1 THEN
     RAISE EXCEPTION 'admissions_report_verify_schema' USING ERRCODE = '55000';
   END IF;
-  IF NOT (SELECT p.prosecdef AND p.proconfig = ARRAY['search_path=""'] FROM pg_catalog.pg_proc p
+  IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef FROM pg_catalog.pg_proc p
       WHERE p.oid = 'platform.ai_agent_tool_admissions_report_v1(uuid,text,jsonb)'::regprocedure)
     OR has_function_privilege('authenticated', 'platform.ai_agent_tool_admissions_report_v1(uuid,text,jsonb)', 'EXECUTE')
     OR has_function_privilege('anon', 'platform.ai_agent_tool_admissions_report_v1(uuid,text,jsonb)', 'EXECUTE')
     OR NOT has_function_privilege('service_role', 'platform.ai_agent_tool_admissions_report_v1(uuid,text,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'admissions_report_verify_grants' USING ERRCODE = '55000';
+  END IF;
+  IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
+        OR position('''admissions_report''' IN p.prosrc) = 0 FROM pg_catalog.pg_proc p
+      WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::regprocedure)
+    OR has_function_privilege('authenticated', 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)', 'EXECUTE')
+    OR has_function_privilege('anon', 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'admissions_report_verify_scope' USING ERRCODE = '55000';
   END IF;
   IF EXISTS (SELECT 1 FROM platform.organizations o WHERE (SELECT count(*) FROM platform_private.company_facts c
       WHERE c.organization_id = o.id AND c.status = 'active' AND c.audience = 'internal'

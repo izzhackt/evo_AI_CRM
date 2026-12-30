@@ -10,6 +10,7 @@ import { ScrollView, View } from "react-native";
 import { eviSpeakMs, type EviFailure, type EviResult } from "@web/lib/portal/evi";
 import type { EviMessage } from "@web/lib/portal/evi-conversation";
 
+import { EviLinks } from "@/features/learning/evi/EviLinks";
 import { EviMascot } from "@/features/learning/evi/EviMascot";
 import { EviResults } from "@/features/learning/evi/EviResults";
 import { TypingDots } from "@/features/learning/evi/TypingDots";
@@ -36,7 +37,7 @@ const ROBOT_SLOT = 56;
 /** RN 0.88: тип ScrollView - компонент, не экземпляр (см. ui/Screen.tsx), поэтому ссылка описана тем, что нужно экрану. */
 type LogHandle = { scrollTo: (options: { y: number; animated?: boolean }) => void; scrollToEnd: (options?: { animated?: boolean }) => void };
 
-export function EviThread({ strings, messages, round, intro, pending, failure, listening, poke, onOpenResult }: Readonly<{
+export function EviThread({ strings, messages, round, intro, pending, failure, listening, poke, onOpenResult, onOpenLink }: Readonly<{
   strings: Strings;
   messages: readonly EviMessage[];
   /** Номер разговора: после «Нового чата» строки монтируются заново. */
@@ -49,6 +50,7 @@ export function EviThread({ strings, messages, round, intro, pending, failure, l
   /** Счётчик выбранных вариантов: робот у реплики коротко радуется каждому выбору. */
   poke: number;
   onOpenResult: (result: EviResult) => void;
+  onOpenLink: (route: string) => void;
 }>) {
   const { tokens } = useTheme();
   const logRef = useRef<LogHandle | null>(null);
@@ -143,6 +145,7 @@ export function EviThread({ strings, messages, round, intro, pending, failure, l
               poke={poke}
               onLayoutY={speaking ? (y) => onSpeakingLayout(key, y) : undefined}
               onOpenResult={onOpenResult}
+              onOpenLink={onOpenLink}
             />
           );
         })
@@ -177,7 +180,7 @@ function UserBubble({ text }: { text: string }) {
   );
 }
 
-function AssistantRow({ message, strings, speaking, mood, speakMs, listening, poke, onLayoutY, onOpenResult }: Readonly<{
+function AssistantRow({ message, strings, speaking, mood, speakMs, listening, poke, onLayoutY, onOpenResult, onOpenLink }: Readonly<{
   message: EviMessage;
   strings: Strings;
   /** Робот стоит у последней реплики Эви, пока она не ждёт нового ответа. */
@@ -188,6 +191,7 @@ function AssistantRow({ message, strings, speaking, mood, speakMs, listening, po
   poke: number;
   onLayoutY?: (y: number) => void;
   onOpenResult: (result: EviResult) => void;
+  onOpenLink: (route: string) => void;
 }>) {
   const { tokens, scheme } = useTheme();
   return (
@@ -221,6 +225,7 @@ function AssistantRow({ message, strings, speaking, mood, speakMs, listening, po
         </View>
       </View>
       {message.results ? <EviResults results={message.results} strings={strings} onOpen={onOpenResult} /> : null}
+      {message.links && message.links.length > 0 ? <EviLinks links={message.links} strings={strings} onOpen={onOpenLink} /> : null}
     </View>
   );
 }

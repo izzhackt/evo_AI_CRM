@@ -1208,6 +1208,32 @@ SQL
     fi
     rm -f "$t375_tamper_log"
   fi
+  # «Отчёт ОЗО»: инструмент admissions_report агента director. Matched by name, not number. A second apply refuses
+  # (admissions_report_already_applied), then the suite: only the director through service_role, the numbers on a fixed
+  # synthetic set of cases, filters and the other organization.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_admissions_report.sql ]]; then
+    admissions_report_again_log="$(mktemp -t evo-admissions-report-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$admissions_report_again_log" 2>&1; then
+      echo "the admissions report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "admissions_report_already_applied" "$admissions_report_again_log"; then
+      echo "a second apply of the admissions report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$admissions_report_again_log" >&2
+      exit 1
+    fi
+    rm -f "$admissions_report_again_log"
+    admissions_report_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_admissions_report.sql </dev/null)"
+    printf '%s\n' "$admissions_report_log"
+    if ! grep -q 'ADMISSIONS_REPORT_SUITE_PASSED' <<<"$admissions_report_log"; then
+      echo "platform_ai_agent_admissions_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # China has no «Новые»/«Подбор вузов» step (platform_china_entry_stage, 29.12): the pre-seed commits China cases standing in
   # those steps right before the migration; the suite after it proves only they moved.
   if [[ "$(basename "$migration")" == *_platform_china_entry_stage.sql ]]; then

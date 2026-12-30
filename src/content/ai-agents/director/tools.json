@@ -9,6 +9,7 @@
     "sales_activity",
     "student_debts",
     "list_leads",
+    "admissions_report",
     "list_student_cases",
     "get_case",
     "list_conversations",

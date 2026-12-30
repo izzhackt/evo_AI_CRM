@@ -125,7 +125,7 @@ test("размеры: пределы контракта и объём по ро�
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
   // У «Директора» два отчёта — ОП и ОЗО, поэтому его предел выше прежних 1500 слов.
-  const ranges = { director: [800, 2500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
+  const ranges = { director: [800, 3000], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);

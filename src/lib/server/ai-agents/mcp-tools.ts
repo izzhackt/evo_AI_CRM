@@ -15,6 +15,7 @@ import {
   type AiAgentToolDefinition,
   type AiAgentToolErrorCode,
 } from "../../ai-agents/contract.ts";
+import { presentAdmissionsReport } from "../../ai-agents/admissions-report.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
 import { labelAgentDebts, labelAgentFunnel } from "../../ai-agents/report-labels.ts";
 import { buildAgentSalesReport } from "../../ai-agents/sales-report.ts";
@@ -691,6 +692,8 @@ export async function executeAiAgentTool(
   if (data === null || data === undefined) return fail("internal_error", args);
 
   let value: unknown = data;
+  // Отчёт ОЗО: коды базы переводит в слова экранов CRM приложение, и оно же укладывает отчёт в предел ответа.
+  if (def.name === "admissions_report") value = presentAdmissionsReport(data, runtime.maxOutputChars);
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
   // 513: суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.

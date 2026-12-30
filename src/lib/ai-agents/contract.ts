@@ -350,7 +350,7 @@ export const AI_AGENT_MCP_RPC = {
 
 export const AI_AGENT_TOOL_NAMES = [
   "get_lead_dossier", "get_case_dossier",
-  "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case",
+  "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case", "admissions_report",
   "get_document_file", "list_conversations", "get_conversation", "get_case_chat", "sales_report",
   "payments_summary", "funnel_stats", "sales_activity", "student_debts", "list_tasks", "search_catalog", "search_knowledge",
   "get_company_facts", "recent_calls", "list_staff", "get_my_settings",
@@ -450,6 +450,20 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
       include: { type: "array", items: { type: "string", enum: ["documents", "applications", "payments", "tasks", "notes", "profile", "questionnaire"] }, minItems: 1, maxItems: 7,
         description: "Sections to include (default documents, applications, payments, tasks). questionnaire: the student's own website answers, self-reported." },
     }, ["case_id"]),
+  },
+  {
+    name: "admissions_report", title: "Отчёт по делам", kind: "read", audit: "none", rpc: toolRpc("admissions_report"),
+    description: "Admissions report (ОЗО) in one call, instead of reading cases one by one: cases by direction and board column, cases stuck without a recorded staff action, time in the current column, documents (missing, on correction, waiting review), deadlines (overdue and coming), university applications and answers, visa and departure, portal sign-ins, what happened in the period and in the previous one, load per curator and gaps in the data. Days are Bishkek days. Сводный отчёт по делам студентов одним вызовом: этапы, кто застрял, документы, сроки, заявки, визы, портал, движение, кураторы и пробелы в данных.",
+    // Схема та же строка, что в ai_agent_tool_schemas (миграция инструмента): её сверяет tests/ai-agents-db-contract.
+    inputSchema: objectArg({
+      from: dateArg("Period start, default 6 days before the end"), to: dateArg("Period end, default today"),
+      direction: enumArg(AI_AGENT_DIRECTIONS, "Staff direction."),
+      country: { type: "string", pattern: "^[A-Z]{2}$", description: "Destination country code (CN, MY, AE, TR, IT, CZ, PL, AT, DE); narrower than direction." },
+      curator_id: uuidArg("Curator staff id (membership)."),
+      stale_days: intArg("A case is stuck after this many days without a recorded staff action.", 3, 90, 14),
+      deadline_days: intArg("Look-ahead window for deadlines, in days.", 1, 60, 14),
+      limit: intArg("Max rows per list.", 1, 15, 10),
+    }),
   },
   {
     name: "get_document_file", title: "Файл документа", kind: "read", audit: "read", rpc: toolRpc("get_document_file"),

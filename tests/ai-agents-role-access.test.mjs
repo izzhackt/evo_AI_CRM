@@ -554,6 +554,27 @@ test("«Включён» в списке агентов: действие сам
   assert.equal(odd.staffRpc.calls.length, 0);
 });
 
+test("новый бюджет запуска «Партнёров» сразу уходит в Claude (расписание держит свой бюджет), у остальных агентов — нет", async () => {
+  const actions = await sectionActions();
+  const fixtures = createRequire(import.meta.url)("./e2e/ai-agents-next-fixtures.cjs").makeFixtures(AI_AGENT_CATALOG);
+  const save = async (key) => {
+    const detail = fixtures.detail(key);
+    const w = powered({
+      ai_agents_get_v1: () => ({ data: { ...detail, sync: { ...detail.sync, claudeAgentId: "agent_role00001" } } }),
+      ai_agents_update_v1: () => ({ data: { key, configVersion: 8, changed: ["runBudgetUsd"] } }),
+    });
+    const answer = await asStaff(ADMIN_PERSON, w, () => actions.updateAiAgentAction(AI_AGENTS_IDLE,
+      formOf({ request_id: REQUEST, key, expected_version: "7", patch: JSON.stringify({ runBudgetUsd: 1 }) })));
+    return { answer, synced: w.service.called("ai_agent_runtime_sync_claim_v1").length > 0 };
+  };
+
+  const other = await save("sales");
+  assert.deepEqual([other.answer.status, other.answer.message, other.synced], ["saved", "Сохранено.", false]);
+  const partners = await save("b2b");
+  assert.equal(partners.answer.status, "saved");
+  assert.equal(partners.synced, true, "после записи идёт отправка настроек в Claude");
+});
+
 test("окно помощника у чата: пока агенты выключены, его видит только администратор", async () => {
   const { readInboxAssistantConfig } = await moduleOf("src/lib/server/inbox-assistant.ts");
   const off = (canSwitch) => powered({ ai_agents_power_v1: () => ({ data: { off: true, canSwitch } }) });

@@ -186,7 +186,7 @@ SELECT pg_temp.a514_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,j
 CREATE FUNCTION platform_private.ai_agent_autopilot_names(p_names JSONB)
 RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT string_agg(e.value, '; ' ORDER BY e.ord) FILTER (WHERE e.ord <= 5)
-    || CASE WHEN count(*) > 5 THEN ' и ещё ' || (count(*) - 5)::TEXT ELSE '' END
+    || CASE WHEN count(*) > 5 THEN '; ещё документов: ' || (count(*) - 5)::TEXT ELSE '' END
   FROM jsonb_array_elements_text(p_names) WITH ORDINALITY e(value, ord)
 $$;
 

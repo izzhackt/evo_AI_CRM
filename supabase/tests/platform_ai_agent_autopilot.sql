@@ -275,6 +275,9 @@ SELECT pg_temp.a514_assert((SELECT count(*) FROM platform.case_chat_messages WHE
 SELECT pg_temp.a514_assert(pg_temp.a514_messages(701) = 1 AND (SELECT m.body LIKE '%Нужно переделать: Паспорт.%'
     AND m.body LIKE '%Ждём от вас: Аттестат.%' AND m.author_membership_id = pg_temp.a514_id(302)
     FROM platform.case_chat_messages m WHERE m.student_case_id = pg_temp.a514_id(701)), 'the reminder of case 701 names its documents');
+SELECT pg_temp.a514_assert(platform_private.ai_agent_autopilot_names('["А","Б","В","Г","Д","Е","Ж"]'::JSONB)
+    = 'А; Б; В; Г; Д; ещё документов: 2',
+  'a long list is cut to five names and says how many are left');
 SELECT pg_temp.a514_assert((SELECT bool_and(d.status = 'sent' AND d.sent_by_agent) FROM platform_private.ai_agent_drafts d
   WHERE d.organization_id = pg_temp.a514_id(1)), 'the reminders are recorded as sent by the agent');
 SELECT pg_temp.a514_assert(pg_temp.a514_messages(703) = 0 AND pg_temp.a514_tasks(703) = 'Напомнить студенту о документах'

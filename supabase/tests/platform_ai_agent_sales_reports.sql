@@ -343,7 +343,7 @@ SELECT pg_temp.sr_assert(:'sr_europe'::JSONB #>> '{ok,cohort,with_them,leads}' =
 -- числах; тестовые входят (3006); передача без отметки встречи — не встреча (3007).
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,cohort}') - 'rule'
   = '{"leads":4,"qualified":2,"meeting":1,"met":1,"handed":1,
-      "from_amocrm":{"leads":1,"qualified":1,"meeting":1,"met":0,"handed":0},
+      "from_previous_crm":{"leads":1,"qualified":1,"meeting":1,"met":0,"handed":0},
       "from_calls":{"leads":1,"qualified":0,"meeting":0,"met":0,"handed":0},
       "with_them":{"leads":6,"qualified":3,"meeting":2,"met":1,"handed":1}}'::JSONB, 'funnel cohort: ' || :'sr_funnel');
 SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,by_source}'
@@ -359,15 +359,15 @@ SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,stage_entries}'
 -- Сверка: with_them — это «Маркетинг» на тех же данных (за октябрь и за весь набор), а главные числа и отдельные группы
 -- в сумме дают with_them.
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-08-01","to":"2026-12-31"}') AS sr_wide \gset
-SELECT pg_temp.sr_assert((SELECT bool_and((f.out #> '{ok,cohort,with_them}') - 'meeting' - 'met'
+SELECT pg_temp.sr_assert((SELECT bool_and((f.answer #> '{ok,cohort,with_them}') - 'meeting' - 'met'
       = (SELECT jsonb_build_object('leads', count(*), 'qualified', count(*) FILTER (WHERE m.qualified),
             'handed', count(*) FILTER (WHERE m.handed_off))
           FROM platform_private.marketing_cohort(pg_temp.sr_id(1), f.from_day, f.to_day) AS m)
-    AND (SELECT bool_and((f.out #>> ARRAY['ok','cohort',k])::INTEGER + (f.out #>> ARRAY['ok','cohort','from_amocrm',k])::INTEGER
-          + (f.out #>> ARRAY['ok','cohort','from_calls',k])::INTEGER = (f.out #>> ARRAY['ok','cohort','with_them',k])::INTEGER)
+    AND (SELECT bool_and((f.answer #>> ARRAY['ok','cohort',k])::INTEGER + (f.answer #>> ARRAY['ok','cohort','from_previous_crm',k])::INTEGER
+          + (f.answer #>> ARRAY['ok','cohort','from_calls',k])::INTEGER = (f.answer #>> ARRAY['ok','cohort','with_them',k])::INTEGER)
         FROM unnest(ARRAY['leads','qualified','meeting','met','handed']) AS k))
   FROM (VALUES (:'sr_funnel'::JSONB, DATE '2026-10-01', DATE '2026-10-31'),
-      (:'sr_wide'::JSONB, DATE '2026-08-01', DATE '2026-12-31')) AS f(out, from_day, to_day)),
+      (:'sr_wide'::JSONB, DATE '2026-08-01', DATE '2026-12-31')) AS f(answer, from_day, to_day)),
   'funnel differs from «Маркетинг»: ' || :'sr_funnel' || :'sr_wide');
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB

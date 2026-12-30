@@ -107,7 +107,7 @@ RETURNS BOOLEAN LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $
     WHERE r.organization_id = p_organization_id AND r.agent_key = p_agent_key AND r.trigger_kind = 'auto'
       -- Создание сессии не подтверждено или не записано: она могла запуститься, запуск считаем открытым.
       AND (r.status IN ('starting', 'running')
-        OR r.status = 'failed' AND r.error_code IN ('create_unconfirmed', 'session_unlinked'))
+        OR r.status = 'failed' AND r.error_code IN ('create_unconfirmed', 'session_unlinked', 'start_lost'))
       AND r.started_at > clock_timestamp() - INTERVAL '2 hours')
 $$;
 
@@ -159,6 +159,11 @@ SELECT pg_temp.a514_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,j
   $o$  IF v_events = 0 THEN$o$,
   $n$  -- Идущий запуск авторежима работает только с делами из своего поручения (и их лидами и чатами), как запуск по событию.
   IF platform_private.ai_agent_autopilot_run_open(p_organization_id, p_agent_key) THEN
+    -- Списки без названного дела отдали бы всё направление, в том числе тех, кто отказался от ИИ.
+    IF p_tool IN ('list_student_cases', 'search_clients')
+      OR p_tool IN ('list_tasks', 'payments_summary') AND NOT (v_args ? 'case_id' OR v_args ? 'lead_id') THEN
+      RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'listing');
+    END IF;
     DECLARE v_auto UUID[];
     BEGIN
       SELECT COALESCE(array_agg(x.student_case_id), '{}') INTO v_auto FROM platform_private.ai_agent_autopilot_scope x
@@ -319,7 +324,7 @@ BEGIN
       IF NOT v_assignee THEN skip_reason := 'no_assignee';
       -- Новый вопрос студента после закрытой задачи — новая задача, не через неделю.
       ELSIF platform_private.ai_agent_autopilot_task_exists(p_organization_id, c.id, reason,
-          CASE WHEN reason = 'reply' THEN v_asked ELSE p_now - INTERVAL '7 days' END) THEN
+          CASE WHEN reason = 'reply' THEN greatest(v_asked, p_now - INTERVAL '7 days') ELSE p_now - INTERVAL '7 days' END) THEN
         skip_reason := 'task_exists';
       END IF;
       RETURN NEXT;
@@ -386,6 +391,8 @@ BEGIN
       ELSE 'Студент не дал согласие на ИИ: напишите сами.' END
       || COALESCE(E'\nПеределать: ' || platform_private.ai_agent_autopilot_names(p_detail -> 'redo'), '')
       || COALESCE(E'\nНе загружены: ' || platform_private.ai_agent_autopilot_names(p_detail -> 'missing'), '');
+  ELSIF p_reason = 'reply' THEN
+    v_text := 'Пока вопрос без ответа, напоминания о документах не уходят. Ответили не в чате — переключите чат на «Не требуется».';
   END IF;
   INSERT INTO platform.case_tasks (organization_id, student_case_id, task_type, title, description, assignee_membership_id,
     priority, due_on, status, student_visible, created_by_membership_id, source_key)
@@ -582,9 +589,10 @@ BEGIN
       'action', m.action, 'outcome', m.outcome, 'skip', m.skip_reason, 'at', m.created_at) ORDER BY m.id)
       FILTER (WHERE m.nth <= CASE WHEN m.outcome = 'skipped' THEN 30 ELSE 100 END), '[]'::JSONB),
     jsonb_build_object(
-      'messages', count(*) FILTER (WHERE m.action = 'message' AND m.outcome = v_counted),
-      'tasks', count(*) FILTER (WHERE m.action = 'task' AND m.outcome = v_counted),
-      'proposals', count(*) FILTER (WHERE m.action = 'proposal' AND m.outcome = v_counted),
+      -- Повторный проход «вхолостую» того же дня пишет те же строки ещё раз: считаем дела, а не строки.
+      'messages', count(DISTINCT (m.student_case_id, m.reason)) FILTER (WHERE m.action = 'message' AND m.outcome = v_counted),
+      'tasks', count(DISTINCT (m.student_case_id, m.reason)) FILTER (WHERE m.action = 'task' AND m.outcome = v_counted),
+      'proposals', count(DISTINCT (m.student_case_id, m.reason)) FILTER (WHERE m.action = 'proposal' AND m.outcome = v_counted),
       'skipped', count(DISTINCT (m.student_case_id, m.reason)) FILTER (WHERE m.outcome = 'skipped'))
   INTO v_log, v_counts FROM mine m;
 

@@ -593,13 +593,18 @@ const AUTOPILOT_STOPPED_MESSAGE =
   "Авторежим выключен, а его запуск ещё не закрыт: пока писать этим агентом нельзя. Запуск авторежима пусть закончит "
   + "работу; остальное повторите позже.";
 
+/** Списки, которые без названного дела отдают данные всей организации или направления. */
+const SCOPE_LISTING_TOOLS: readonly string[] = [
+  "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary",
+];
+
 /**
- * Инструмент называет чужие данные организации, перечисляет все чаты или что-то пишет — тогда база сверяет вызов с тем,
- * чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию и остановленный авторежим. Остальные вызовы
- * (поиск, отчёты, справочники) лишней проверки не ждут.
+ * Инструмент называет чужие данные организации, перечисляет чаты, дела, задачи, клиентов или платежи или что-то пишет —
+ * тогда база сверяет вызов с тем, чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию, запуск
+ * авторежима и его выключение. Остальные вызовы (справочники, каталог) лишней проверки не ждут.
  */
 function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
-  return def.kind === "write" || def.name === "list_conversations" || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
+  return def.kind === "write" || SCOPE_LISTING_TOOLS.includes(def.name) || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
 }
 
 /**

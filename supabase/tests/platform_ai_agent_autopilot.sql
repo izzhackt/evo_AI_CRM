@@ -354,7 +354,15 @@ SET LOCAL session_replication_role = origin;
 UPDATE platform_private.ai_agents SET sync_status = 'ok', claude_agent_id = 'agent_A514TEST01', claude_agent_version = 3,
   claude_environment_id = 'env_a514', claude_vault_id = 'vlt_a514'
   WHERE organization_id = pg_temp.a514_id(1) AND key = 'curator-cn';
+-- The curator closes the reply task of 706 without answering: not asked again within a week, asked again after it.
+SELECT pg_temp.a514_assert((SELECT t.description LIKE '%«Не требуется»%' FROM platform.case_tasks t
+  WHERE t.student_case_id = pg_temp.a514_id(706) AND t.title LIKE 'Ответить%'), 'the reply task says how to end the wait');
+SET LOCAL session_replication_role = replica;
+UPDATE platform.case_tasks SET status = 'done' WHERE student_case_id = pg_temp.a514_id(706) AND title LIKE 'Ответить%';
+SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '6 days') AS a514_launch \gset
+SELECT pg_temp.a514_assert((SELECT count(*) FROM platform.case_tasks t
+  WHERE t.student_case_id = pg_temp.a514_id(706) AND t.title LIKE 'Ответить%') = 1, 'no new reply task within a week');
 SELECT pg_temp.a514_assert(:'a514_launch'::JSONB -> 'launch' ->> 'claudeAgentId' = 'agent_A514TEST01'
     AND :'a514_launch'::JSONB -> 'launch' ->> 'key' = 'curator-cn' AND :'a514_launch'::JSONB -> 'launch' ->> 'vaultId' = 'vlt_a514'
     AND (:'a514_launch'::JSONB -> 'launch' ->> 'runBudgetUsd')::NUMERIC > 0,
@@ -374,6 +382,8 @@ SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '9 day
 SELECT pg_temp.a514_assert(:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'review'))
     AND NOT (:'a514_newer'::JSONB -> 'judgement' @> jsonb_build_array(jsonb_build_object('caseId', pg_temp.a514_id(705), 'reason', 'university'))),
   'a new file is checked again: ' || :'a514_newer');
+SELECT pg_temp.a514_assert((SELECT count(*) = 2 AND count(*) FILTER (WHERE t.status = 'open') = 1 FROM platform.case_tasks t
+  WHERE t.student_case_id = pg_temp.a514_id(706) AND t.title LIKE 'Ответить%'), 'the unanswered question comes back after a week');
 
 -- Three reminders and nothing changed in the documents: the curator takes over.
 SELECT pg_temp.a514_run('curator-cn', :'a514_now'::TIMESTAMPTZ + INTERVAL '13 days') AS a514_stuck \gset
@@ -409,6 +419,13 @@ SELECT pg_temp.a514_assert(pg_temp.a514_scope('add_note', jsonb_build_object('ca
     AND pg_temp.a514_scope('list_conversations', '{}'::JSONB) ->> 'reason' = 'listing'
     AND pg_temp.a514_scope('search_catalog', '{}'::JSONB) ->> 'allowed' = 'true',
   'another case is closed to the run, the catalogue is not');
+SELECT pg_temp.a514_assert(pg_temp.a514_scope('list_student_cases', '{}'::JSONB) ->> 'reason' = 'listing'
+    AND pg_temp.a514_scope('search_clients', '{"query": "A514"}'::JSONB) ->> 'reason' = 'listing'
+    AND pg_temp.a514_scope('list_tasks', '{"status": "open"}'::JSONB) ->> 'reason' = 'listing'
+    AND pg_temp.a514_scope('payments_summary', '{}'::JSONB) ->> 'reason' = 'listing'
+    AND pg_temp.a514_scope('list_tasks', jsonb_build_object('case_id', :'a514_given'::UUID)) ->> 'allowed' = 'true'
+    AND pg_temp.a514_scope('payments_summary', jsonb_build_object('case_id', pg_temp.a514_id(707))) ->> 'reason' = 'case',
+  'the run cannot list the direction, only what names a given case');
 SELECT pg_temp.a514_assert(pg_temp.a514_mode(1, 'off', 906) ->> 'mode' = 'off', 'stopped');
 SELECT pg_temp.a514_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L, %L, %L, %L)', pg_temp.a514_id(1), 'curator-cn',
   'create_task', '{}'::JSONB)) AS a514_scope_off \gset
@@ -428,6 +445,12 @@ UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = 'creat
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.a514_assert(pg_temp.a514_scope('create_task', '{}'::JSONB) ->> 'reason' = 'autopilot_off',
   'an unconfirmed session stays closed');
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.ai_agent_runs SET error_code = 'start_lost' WHERE id = (:'a514_reserved'::JSONB ->> 'runId')::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.a514_assert(pg_temp.a514_scope('create_task', '{}'::JSONB) ->> 'reason' = 'autopilot_off'
+    AND pg_temp.a514_scope('list_student_cases', '{}'::JSONB) ->> 'reason' = 'listing',
+  'a lost start stays closed');
 -- A replayed «Выключен» still switches off, even after someone switched it on again.
 SELECT pg_temp.a514_mode(1, 'on', 912);
 SELECT pg_temp.a514_assert(pg_temp.a514_mode(1, 'off', 906) ->> 'mode' = 'off', 'the stop wins on a replay');
@@ -448,7 +471,7 @@ INSERT INTO platform_private.ai_agent_autopilot_log (organization_id, agent_key,
 SELECT pg_temp.a514_id(1), 'curator-cn', pg_temp.a514_id(f.kase), (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE,
   f.reason, f.action, f.outcome, f.skip
 FROM (VALUES (1, 701, 'documents', 'message', 'done', NULL::TEXT, 1), (2, 701, 'documents', 'message', 'skipped',
-  'recently_reminded', 40), (3, 701, 'documents', 'message', 'planned', NULL, 1), (4, 715, 'silent', 'task', 'done', NULL, 120))
+  'recently_reminded', 40), (3, 701, 'documents', 'message', 'planned', NULL, 3), (4, 715, 'silent', 'task', 'done', NULL, 120))
   AS f(n, kase, reason, action, outcome, skip, times), generate_series(1, f.times)
 ORDER BY f.n;
 SELECT pg_temp.a514_staff(2, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1), 'curator-cn')) AS a514_mine \gset
@@ -457,11 +480,13 @@ SELECT pg_temp.a514_assert((SELECT count(*) FROM jsonb_array_elements(:'a514_min
     AND position(pg_temp.a514_id(715)::TEXT IN :'a514_mine') = 0
     AND :'a514_mine'::JSONB -> 'today' = '{"messages": 1, "tasks": 0, "proposals": 0, "skipped": 1}'::JSONB,
   'the curator sees their own lines and numbers, sent ones not pushed out: ' || (:'a514_mine'::JSONB ->> 'today'));
-SELECT pg_temp.a514_assert(pg_temp.a514_staff(1, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1),
-  'curator-cn')) -> 'today' ->> 'tasks' = '120', 'the administrator sees all of them');
+SELECT pg_temp.a514_staff(1, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1), 'curator-cn')) AS a514_all \gset
+SELECT pg_temp.a514_assert(:'a514_all'::JSONB -> 'today' ->> 'tasks' = '1'
+    AND (SELECT count(*) FROM jsonb_array_elements(:'a514_all'::JSONB -> 'log') l WHERE l ->> 'outcome' <> 'skipped') = 100,
+  'the administrator sees every case; numbers count cases, the journal is cut: ' || (:'a514_all'::JSONB ->> 'today'));
 SELECT pg_temp.a514_mode(1, 'dry_run', 913);
 SELECT pg_temp.a514_assert(pg_temp.a514_staff(2, format('SELECT platform.ai_agent_autopilot_v1(%L, %L)', pg_temp.a514_id(1),
-  'curator-cn')) -> 'today' ->> 'messages' = '1', 'a dry run counts what it would do');
+  'curator-cn')) -> 'today' ->> 'messages' = '1', 'a dry run counts a case once, however many passes wrote it');
 SELECT pg_temp.a514_mode(1, 'off', 914);
 SELECT pg_temp.a514_assert(NOT has_function_privilege('anon', 'platform.ai_agent_autopilot_v1(uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('service_role', 'platform.ai_agent_autopilot_set_v1(uuid,text,text,uuid)', 'EXECUTE')

@@ -146,7 +146,10 @@ FROM unnest(ARRAY['Please do not contact.', 'Don''t email!', 'Please stop.', 'St
   'Жазбаңыздар, сураныч', 'Мага чалбаңыз', 'номеримди өчүрүңүз', 'Пожалуйста, не пишите нам', 'НЕ ПИШИТЕ!',
   'не пиши мне', 'Больше не присылайте ничего', 'Не беспокойте', 'Прекратите писать', 'удалите мой номер',
   'Мазалабаңыз', 'Stop', 'стоп.', 'please stop messaging us', 'Do not email me again', 'don''t contact us',
-  'Не отправляйте нам это', 'Прошу не беспокоить', 'не беспокой нас', 'Больше не беспокойте, пожалуйста']) AS t;
+  'Не отправляйте нам это', 'Прошу не беспокоить', 'не беспокой нас', 'Больше не беспокойте, пожалуйста',
+  'Не присылайте больше.', 'Не звоните нам', 'Не звоните больше', 'Не спамьте', 'Удалите этот номер',
+  'Жазбай коюңуз', 'Чалбагыла', 'Do not send any emails', 'Не нужно присылать, спасибо', 'Нам не нужно присылать',
+  'Перестаньте спамить']) AS t;
 SELECT pg_temp.b_assert(bool_and(NOT platform_private.b2b_is_stop_message(t)), 'ordinary messages must pass: ' || string_agg(t, ' | ')
     FILTER (WHERE platform_private.b2b_is_stop_message(t)))
 FROM unnest(ARRAY['Куда мне писать?', 'Вы можете мне писать в любое время', 'Мне пишите на эту почту',
@@ -158,7 +161,10 @@ FROM unnest(ARRAY['Куда мне писать?', 'Вы можете мне п�
   'Не смогу позвонить, напишу', 'Саламатсызбы, толугураак жазыңыз', 'Напишите, пожалуйста, подробнее',
   'Пишите на почту', 'Мы не писали вам раньше', 'Пришлите предложение', 'Можно позвонить в пятницу?',
   'Stop by our office tomorrow', 'Отправьте прайс', 'Здравствуйте, интересно', 'Не беспокойтесь, всё получили',
-  'Не беспокойся, всё в порядке']) AS t;
+  'Не беспокойся, всё в порядке', 'Оригиналы не нужно присылать, хватит сканов',
+  'Не пишите на почту, пишите в WhatsApp', 'Жазбай эле чалып коюңуз', 'Don''t email, WhatsApp is better',
+  'Не звоните нам, напишите в WhatsApp', 'Не присылайте больше одного файла', 'Не нужно присылать оригиналы',
+  'Не звоните до 15:00, мы на уроках', 'Не отправляйте сюда, пишите на почту директору']) AS t;
 SELECT pg_temp.b_assert(platform_private.b2b_name_key('Школа «Пример» №1') = platform_private.b2b_name_key('школа пример 1'),
   'name key ignores quotes, case and punctuation');
 SELECT pg_temp.b_assert(platform_private.b2b_name_key('Ёлки') = platform_private.b2b_name_key('елки'), 'ё equals е');
@@ -305,6 +311,25 @@ SELECT platform_private.b2b_save_partner(pg_temp.b_org(), NULL, '{"name":"Най
 SELECT pg_temp.b_assert(:'b_found'::JSONB ->> 'status' = 'created' AND NOT EXISTS (SELECT 1
     FROM platform_private.b2b_partner_conversations pc WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')),
   'a number found by the agent opens no old chat');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
+  'channel', 'email', 'value', 'info@naydennye.example')) ->> 'status' = 'saved' AND NOT EXISTS (SELECT 1
+    FROM platform_private.b2b_partner_conversations pc WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')),
+  'nor does another contact a person adds');
+-- One number on several client records: even a person's contact links nothing by itself.
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.wazzup_chat_bindings SET identity_state = 'ambiguous'
+  WHERE organization_id = pg_temp.b_org() AND chat_digits = '996000051302';
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
+  'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved'
+    AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+      WHERE pc.conversation_id = pg_temp.b_conversation('996000051302'))
+    AND NOT platform_private.b2b_auto_link_chat(pg_temp.b_org(), pg_temp.b_conversation('996000051302')),
+  'an ambiguous chat is left to a person');
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.wazzup_chat_bindings SET identity_state = 'new_client'
+  WHERE organization_id = pg_temp.b_org() AND chat_digits = '996000051302';
+SET LOCAL session_replication_role = origin;
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
   'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved', 'a person confirms the number');
 SELECT pg_temp.b_assert(EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
@@ -535,6 +560,13 @@ SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, TR
 SELECT pg_temp.b_assert((SELECT l.lifecycle_state = 'disqualified' FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early))
     AND NOT platform_private.lead_is_partner(pg_temp.b_org(), (SELECT lead_id FROM b_early)) AND pg_temp.b_cohort(),
   'a lead reopened by sales counts again: ' || :'b_reopen' || ' ' || :'b_reclose');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.remove', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+  'contactId', (SELECT c.id FROM platform_private.b2b_partner_contacts c WHERE c.partner_id = pg_temp.b_partner('Курсы «Раньше»'))))
+    ->> 'status' = 'removed' AND pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+    'channel', 'whatsapp', 'value', '+' || pg_temp.b_digits(77))) ->> 'status' = 'saved'
+    AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+      WHERE pc.conversation_id = pg_temp.b_conversation(pg_temp.b_digits(77))),
+  'its chat does not come back to the partner by itself');
 -- Reopened once more and marked as a partner's again: a partner lead again.
 SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)', pg_temp.b_org(), l.id,
   l.workflow_version, pg_temp.b_rq())) AS b_reopen FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early) \gset

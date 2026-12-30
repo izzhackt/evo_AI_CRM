@@ -84,6 +84,8 @@ CREATE TABLE platform_private.b2b_partner_contacts (
   person_name TEXT CHECK (char_length(person_name) <= 120),
   role_title TEXT CHECK (char_length(role_title) <= 120),
   source_url TEXT CHECK (source_url ~* '^https?://' AND char_length(source_url) <= 1000),
+  -- Нашёл агент на странице в интернете и человек не подтверждал: старые чаты с этого номера сами не открываются.
+  added_by_agent BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT b2b_partner_contacts_partner_fkey FOREIGN KEY (organization_id, partner_id)
     REFERENCES platform_private.b2b_partners(organization_id, id) ON DELETE RESTRICT
@@ -203,28 +205,43 @@ $$;
 CREATE FUNCTION platform_private.b2b_is_stop_message(p_text TEXT) RETURNS BOOLEAN
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT t.text ~ ('(^|[^[:alpha:]])('
-      || 'не\s+(пишите|пиши|писать|беспокойте|беспокой|беспокоить)($|[^[:alpha:]])'
-      || '|(не\s+надо|не\s+нужно)\s+((мне|нам)\s+)?(писать|звонить|присылать)'
-      || '|(писать|звонить|присылать)\s+((мне|нам|сюда|больше)\s+)?не\s+(надо|нужно)'
-      || '|больше\s+не\s+(пишите|писать|присылайте|присылать|отправляйте|отправлять|звоните|звонить|беспокойте|беспокоить)'
+      -- Прямой отказ от переписки: считается всегда.
+      || 'больше\s+не\s+(пишите|писать|присылайте|присылать|отправляйте|отправлять|звоните|звонить|беспокойте|беспокоить)'
       || '|(прошу|просим|просьба)\s+((вас|больше)\s+)?не\s+(писать|звонить|беспокоить)'
-      || '|не\s+(присылайте|присылать|отправляйте|отправлять|шлите|слать)\s+((мне|нам|сюда|больше)\s+)*'
-        || '(ничего|письм|сообщен|рассылк|реклам|спам|предложен)'
-      || '|не\s+(присылайте|отправляйте|шлите)\s+((мне|нам|сюда|больше)\s+)*(это|эти|такое|такие)($|[^[:alpha:]])'
-      || '|не\s+(присылайте|отправляйте|шлите)\s+(мне|нам|сюда)(\s+(больше|пожалуйста))?\s*($|[.!,;])'
-      || '|(хватит|прекратите|перестаньте)\s+((мне|нам)\s+)?(писать|звонить|присылать|слать|отправлять)'
+      || '|(хватит|прекратите|перестаньте)\s+((мне|нам)\s+)?(писать|звонить|присылать|слать|отправлять|спамить)'
+      || '|не\s+спамьте'
       || '|(прекратите|остановите|отключите)\s+((эту|вашу)\s+)?рассылк'
       || '|отпиш(ите|и)\s+(меня|нас)|(меня|нас)\s+отписать|отписат(ь|ьте)с(ь|я)\s+от|(хочу|хотим)\s+отписаться|отпишитесь\s+от'
-      || '|(удалите|уберите|исключите|вычеркните)\s+((мой|наш|мою|нашу)\s+)?(номер|контакт|адрес|почту|e-?mail|емейл)'
+      || '|(удалите|уберите|исключите|вычеркните)\s+((мой|наш|мою|нашу|этот)\s+)?(номер|контакт|адрес|почту|e-?mail|емейл)'
       || '|(удалите|уберите|исключите|вычеркните)\s+(меня|нас)\s+из\s+([[:alpha:]]+\s+)?(рассылк|баз|списк|контакт)'
-      || '|жазбаңыз|жазбагыла|жазбай\s+эле|мазалабаңыз|чалбаңыз|номеримди\s+өчүрүңүз'
+      || '|номеримди\s+өчүрүңүз'
       || '|unsubscribe|stop\s+(writing|messaging|emailing|contacting|calling|texting|sending|spamming)'
-      || '|(do\s*not|don.?t)\s+(write|message|email|e-mail|contact|call|text)($|[^[:alpha:]])'
-      || '|(do\s*not|don.?t)\s+send\s+(me|us|any\s*more|anything)'
       || '|remove\s+(me|us|(my|our)\s+(number|email|address|contact))|take\s+(me|us)\s+off'
       || '|no\s+more\s+(e-?mails|messages|calls)|please\s+stop\s*($|[.!,]))')
-    -- «Стоп» отдельным предложением.
-    OR t.text ~ '(^|[.!?\n])\s*(please\s+)?(stop|стоп)(\s+please)?\s*($|[.!])'
+    -- «Не пишите», «не звоните», «don't email»: отказ, если человек тут же не зовёт другим путём («пишите в WhatsApp»).
+    OR (t.text ~ ('(^|[^[:alpha:]])('
+        || 'не\s+(пишите|пиши|писать|беспокойте|беспокой|беспокоить)($|[^[:alpha:]])'
+        || '|не\s+звоните(\s+(мне|нам|сюда|больше))*\s*($|[.!,;])'
+        || '|(не\s+надо|не\s+нужно)\s+((мне|нам)\s+)?(писать|звонить)'
+        || '|(мне|нам)\s+(не\s+надо|не\s+нужно)\s+присылать'
+        || '|(не\s+надо|не\s+нужно)\s+((мне|нам|сюда|больше)\s+)+присылать'
+        || '|(писать|звонить)\s+((мне|нам|сюда|больше)\s+)?не\s+(надо|нужно)'
+        || '|присылать\s+((мне|нам|сюда|больше)\s+)+не\s+(надо|нужно)|(мне|нам|больше)\s+присылать\s+не\s+(надо|нужно)'
+        || '|не\s+(присылайте|присылать|отправляйте|отправлять|шлите|слать)\s+((мне|нам|сюда|больше)\s+)*'
+          || '(ничего|письм|сообщен|рассылк|реклам|спам|предложен)'
+        || '|не\s+(присылайте|отправляйте|шлите)\s+((мне|нам|сюда|больше)\s+)*(это|эти|такое|такие)($|[^[:alpha:]])'
+        || '|не\s+(присылайте|отправляйте|шлите)(\s+(мне|нам|сюда))?(\s+(больше|пожалуйста|никогда))+\s*($|[.!,;])'
+        || '|не\s+(присылайте|отправляйте|шлите)\s+(мне|нам|сюда)\s*($|[.!,;])'
+        || '|жазбаңыз|жазбагыла|жазбай\s+(эле|коюңуз|койгула)|мазалабаңыз|чалбаңыз|чалбагыла'
+        || '|(do\s*not|don.?t)\s+(write|message|email|e-mail|contact|call|text)($|[^[:alpha:]])'
+        || '|(do\s*not|don.?t)\s+send\s+(me|us|anything|any\s*more|any\s+(e-?mails|messages|letters)))')
+      AND t.text !~ ('(^|[.!?,;]\s*|(^|[^[:alpha:]])(лучше|а|но)\s+)(напишите|пишите|пиши|позвоните|звоните|чалыңыз)($|[^[:alpha:]])'
+        || '|чалып\s+коюңуз'
+        || '|(whatsapp|e-?mail|call|text)\s+(is\s+)?(better|preferred|instead)'
+        || '|(use|try|write\s+to|message)\s+(my\s+|our\s+)?(whatsapp|e-?mail)'))
+    -- «Не нужно присылать» без предмета, отдельным предложением; «стоп» отдельным предложением.
+    OR t.text ~ ('(^|[.!?\n])\s*((не\s+надо|не\s+нужно)\s+присылать(\s+(больше|пожалуйста|сюда|мне|нам))*'
+      || '|(please\s+)?(stop|стоп)(\s+please)?)\s*($|[.!,])')
   FROM (SELECT translate(lower(COALESCE(p_text, '')), 'ё', 'е') AS text) AS t
 $$;
 
@@ -558,7 +575,9 @@ DECLARE
 BEGIN
   SELECT b.* INTO bind FROM platform_private.wazzup_chat_bindings AS b
   WHERE b.organization_id = p_organization_id AND b.conversation_id = p_conversation_id;
-  IF NOT FOUND OR platform_private.b2b_client_chat(p_organization_id, p_conversation_id) THEN RETURN FALSE; END IF;
+  -- Номер сразу на нескольких клиентах (ambiguous): среди них может быть ученик — решает человек («Это партнёр»).
+  IF NOT FOUND OR bind.identity_state = 'ambiguous'
+    OR platform_private.b2b_client_chat(p_organization_id, p_conversation_id) THEN RETURN FALSE; END IF;
   SELECT c.* INTO conv FROM platform.communication_conversations AS c
   WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id;
   IF NOT FOUND OR conv.canonical_lead_id IS NOT NULL THEN RETURN FALSE; END IF;
@@ -581,7 +600,7 @@ BEGIN
 END
 $$;
 
--- Уже существующие чаты партнёра, где продажного лида нет, привязываются при добавлении контакта.
+-- Уже существующие чаты партнёра, где продажного лида нет, привязываются по контактам, которые дал или подтвердил человек.
 CREATE FUNCTION platform_private.b2b_link_existing_chats(p_organization_id UUID, p_partner_id UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_phone TEXT[]; v_ig TEXT[]; v_conversation UUID;
@@ -589,15 +608,17 @@ BEGIN
   SELECT array_agg(k) FILTER (WHERE c.channel IN ('phone', 'whatsapp')), array_agg(k) FILTER (WHERE c.channel = 'instagram')
   INTO v_phone, v_ig
   FROM platform_private.b2b_partner_contacts AS c CROSS JOIN LATERAL unnest(c.match_keys) AS k
-  WHERE c.organization_id = p_organization_id AND c.partner_id = p_partner_id;
+  WHERE c.organization_id = p_organization_id AND c.partner_id = p_partner_id AND NOT c.added_by_agent;
   FOR v_conversation IN
     INSERT INTO platform_private.b2b_partner_conversations (organization_id, conversation_id, partner_id, linked_by)
     SELECT p_organization_id, b.conversation_id, p_partner_id, 'auto'
     FROM platform_private.wazzup_chat_bindings AS b
     JOIN platform.communication_conversations AS c ON c.organization_id = b.organization_id AND c.id = b.conversation_id
     WHERE b.organization_id = p_organization_id
-      AND (c.canonical_lead_id IS NULL OR EXISTS (SELECT 1 FROM platform_private.b2b_closed_leads AS x
-        WHERE x.organization_id = b.organization_id AND x.partner_id = p_partner_id AND x.lead_id = c.canonical_lead_id))
+      AND b.identity_state <> 'ambiguous'
+      AND (c.canonical_lead_id IS NULL OR (platform_private.lead_is_partner(b.organization_id, c.canonical_lead_id)
+        AND EXISTS (SELECT 1 FROM platform_private.b2b_closed_leads AS x
+          WHERE x.organization_id = b.organization_id AND x.partner_id = p_partner_id AND x.lead_id = c.canonical_lead_id)))
       AND (b.chat_digits = ANY (COALESCE(v_ig, ARRAY[]::TEXT[]))
         OR ('+' || b.chat_digits) = ANY (COALESCE(v_phone, ARRAY[]::TEXT[])))
       AND NOT platform_private.b2b_client_chat(b.organization_id, b.conversation_id)
@@ -614,7 +635,8 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 4. Запись партнёра и контакта (общие для экрана и агента).
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION platform_private.b2b_add_contact(p_organization_id UUID, p_partner_id UUID, p_contact JSONB)
+CREATE FUNCTION platform_private.b2b_add_contact(p_organization_id UUID, p_partner_id UUID, p_contact JSONB,
+  p_by_agent BOOLEAN DEFAULT FALSE)
 RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_channel TEXT := p_contact ->> 'channel';
@@ -638,10 +660,15 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c WHERE c.organization_id = p_organization_id
     AND c.partner_id = p_partner_id AND c.channel = v_channel AND c.match_keys && v_keys) THEN
     INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys,
-      person_name, role_title, source_url)
+      person_name, role_title, source_url, added_by_agent)
     VALUES (p_organization_id, p_partner_id, v_channel, v_value, v_keys,
       NULLIF(btrim(p_contact ->> 'personName'), ''), NULLIF(btrim(p_contact ->> 'roleTitle'), ''),
-      NULLIF(btrim(p_contact ->> 'sourceUrl'), ''));
+      NULLIF(btrim(p_contact ->> 'sourceUrl'), ''), p_by_agent);
+  ELSIF NOT p_by_agent THEN
+    -- Тот же контакт ввёл человек: он подтверждён.
+    UPDATE platform_private.b2b_partner_contacts AS c SET added_by_agent = FALSE
+    WHERE c.organization_id = p_organization_id AND c.partner_id = p_partner_id AND c.channel = v_channel
+      AND c.match_keys && v_keys;
   END IF;
   RETURN NULL;
 END
@@ -721,7 +748,7 @@ BEGIN
     WHERE p.id = v_id;
   END IF;
   FOR v_contact IN SELECT value FROM jsonb_array_elements(COALESCE(p_payload -> 'contacts', '[]'::JSONB)) LOOP
-    v_duplicate := platform_private.b2b_add_contact(p_organization_id, v_id, v_contact);
+    v_duplicate := platform_private.b2b_add_contact(p_organization_id, v_id, v_contact, p_source = 'agent_search');
     IF v_duplicate IS NOT NULL THEN
       RAISE EXCEPTION 'b2b_contact_duplicate' USING ERRCODE = '23505';
     END IF;

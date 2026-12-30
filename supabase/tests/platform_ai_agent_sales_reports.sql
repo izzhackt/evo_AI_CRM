@@ -156,12 +156,17 @@ FROM (VALUES
   (9, 303, 'new', 'whatsapp', 'disqualified', TIMESTAMPTZ '2026-10-12 10:00+06', NULL, FALSE))
   AS l(n, owner, stage, source, lifecycle, created, step, test);
 -- 3003 и 3009 перенесены из amoCRM (дата карточки — дата сделки); у 3001 сделка дописана в уже существующую карточку:
--- он не перенесённый. Карточку 3002 завёл звонок с незнакомого номера.
-INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier, observed_at, lead_id)
-VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', TIMESTAMPTZ '2026-10-07 10:00+06', pg_temp.sr_id(3003)),
-  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-2', clock_timestamp(), pg_temp.sr_id(3001)),
-  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-3', TIMESTAMPTZ '2026-10-12 10:00+06', pg_temp.sr_id(3009)),
-  (pg_temp.sr_id(1), 'beeline_pbx', 'call_lead', 'sr513-call-2', TIMESTAMPTZ '2026-10-06 10:00+06', pg_temp.sr_id(3002));
+-- он не перенесённый. Карточку 3002 завёл звонок с незнакомого номера. День переноса — 16.10: дописанная сделка (её
+-- загрузили раньше) его не сдвигает.
+INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier, observed_at,
+  imported_at, lead_id)
+VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', TIMESTAMPTZ '2026-10-07 10:00+06', TIMESTAMPTZ '2026-10-16 09:00+06',
+    pg_temp.sr_id(3003)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-2', TIMESTAMPTZ '2026-10-01 10:00+06', TIMESTAMPTZ '2026-10-02 09:00+06',
+    pg_temp.sr_id(3001)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-3', TIMESTAMPTZ '2026-10-12 10:00+06', TIMESTAMPTZ '2026-10-16 10:00+06',
+    pg_temp.sr_id(3009)),
+  (pg_temp.sr_id(1), 'beeline_pbx', 'call_lead', 'sr513-call-2', TIMESTAMPTZ '2026-10-06 10:00+06', NULL, pg_temp.sr_id(3002));
 -- Подтверждённые смены этапа: квитанция и запись журнала с тем же request_id.
 CREATE TEMP TABLE sr_moves(n INTEGER, lead INTEGER, from_stage TEXT, to_stage TEXT, at TIMESTAMPTZ);
 INSERT INTO sr_moves VALUES (1, 3001, 'new', 'qualified', '2026-10-05 12:00+06'),
@@ -374,6 +379,13 @@ SELECT pg_temp.sr_assert((SELECT bool_and((f.answer #> '{ok,cohort,with_calls}')
   FROM (VALUES (:'sr_funnel'::JSONB, DATE '2026-10-01', DATE '2026-10-31'),
       (:'sr_wide'::JSONB, DATE '2026-08-01', DATE '2026-12-31')) AS f(answer, from_day, to_day)),
   'funnel differs from «Маркетинг»: ' || :'sr_funnel' || :'sr_wide');
+-- Период с днями до переноса помечен неполным; со дня переноса пометки нет.
+SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #>> '{ok,incomplete_history,complete_from}' = '2026-10-16'
+  AND :'sr_funnel'::JSONB #>> '{ok,incomplete_history,note}' LIKE 'Обращения до 16.10.2026 неполные:%'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-15","to":"2026-10-31"}')
+    #>> '{ok,incomplete_history,complete_from}' = '2026-10-16'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-16","to":"2026-10-31"}') #>> '{ok,incomplete_history}' IS NULL,
+  'incomplete history: ' || :'sr_funnel');
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'

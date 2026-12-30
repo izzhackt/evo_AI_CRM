@@ -16,6 +16,7 @@
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
 --      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа (как в #1941);
 --      движение по этапам по журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги.
+--      Период с днями до переноса из amoCRM помечен неполным (`incomplete_history`), день переноса — как в #1941.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
 --      `student_debts` (итоги «Долгов студентов»).
 --   5. Отчёты по всей организации: только агенту `director` (проверка здесь и в tools.json) и не в запуске по событию (420).
@@ -256,6 +257,21 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
+-- День переноса из amoCRM по Бишкеку: первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL —
+-- переноса не было. До него в CRM только открытые на тот день сделки и старая закрытая база, поэтому данные неполные.
+-- Одно определение с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1941): кто из двух PR сольётся вторым, оставляет одно.
+CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
+RETURNS DATE LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE
+  FROM platform.external_identifiers AS e
+  JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
+  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'
+$$;
+REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.sales_transfer_day_v1(UUID) IS
+  '513: день переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
 --    по курсу EVO, менеджеров и отказы считает приложение теми же функциями, что страница. Персональные поля пустые.
@@ -348,6 +364,8 @@ DECLARE
   a platform_private.ai_agents; v_from DATE; v_to DATE; v_from_ts TIMESTAMPTZ; v_to_ts TIMESTAMPTZ;
   v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
   v_direction TEXT; v_out JSONB;
+  -- Данные за дни до переноса неполные: период, который их захватывает, помечается (правило дашборда «Сегодня»).
+  v_transfer DATE := platform_private.sales_transfer_day_v1(p_organization_id);
 BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'funnel_stats', p_args);
   IF a.key <> 'director' THEN
@@ -483,6 +501,10 @@ BEGIN
     FROM owner_keys k)
   SELECT jsonb_build_object(
     'period', jsonb_build_object('from', v_from, 'to', v_to),
+    'incomplete_history', CASE WHEN v_from < v_transfer THEN jsonb_build_object('complete_from', v_transfer, 'note',
+        'Обращения до ' || to_char(v_transfer, 'DD.MM.YYYY') || ' неполные: из прежней системы перенесены только '
+        || 'открытые на день переноса сделки и старая закрытая база, истории этапов нет. Встречи и квалификация за эти '
+        || 'дни занижены, конверсия неточна: по ним не оценить работу менеджеров и не судить о росте или падении.') END,
     'cohort', (SELECT jsonb_build_object('rule',
           'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
           || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Перенесённые из прежней системы входят '
@@ -811,7 +833,8 @@ BEGIN
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
-    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
       RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
@@ -833,7 +856,8 @@ BEGIN
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
-    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
       RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';

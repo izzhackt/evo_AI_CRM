@@ -75,6 +75,8 @@ async function financePage(actor, tab, { financeRead = connected, debts = { stat
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => { debtReads.push(1); return debts; } },
     "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
     "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
+    "@/lib/v3/onec-export-source": { readOnecStatus: async () => ({ status: "denied" }) },
+    "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
   });
   const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve(tab === null ? {} : { tab }) });

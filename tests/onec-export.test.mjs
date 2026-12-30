@@ -169,6 +169,13 @@ test("the actions: only Admin or finance.read.full reach the database; a bad per
   assert.equal(new PizZip(Buffer.from(file.base64, "base64")).file("xl/workbook.xml") !== null, true);
 });
 
+test("the status read never breaks the page: a client that cannot be made is «unavailable»", async () => {
+  const load = loader({ "../supabase/server.ts": { createSupabaseServerClient: async () => { throw new Error("no request scope"); } } });
+  const { readOnecStatus } = load("src/lib/v3/onec-export-source.ts");
+  assert.deepEqual(await readOnecStatus(accountant), { status: "unavailable" });
+  assert.deepEqual(await readOnecStatus(salesperson), { status: "denied" });
+});
+
 test("the screen: «выгружено до», one button; dates «с» only the first time; the last file again", () => {
   const load = loader({ "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) } });
   const { OnecExportCard } = load("src/components/staff/finance-next/OnecExportCard.tsx");

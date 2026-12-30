@@ -13,8 +13,12 @@ export async function onecForActor(actor: ActivePlatformActor) {
   return onecAdapter((name, args) => client.schema("platform").rpc(name, args), actor.organizationId);
 }
 
-/** «Выгружено до…» и что накопилось. */
+/** «Выгружено до…» и что накопилось. Сбой здесь не роняет страницу: блок скажет, что проверить не удалось. */
 export async function readOnecStatus(actor: ActivePlatformActor): Promise<OnecResult<OnecStatus>> {
-  const adapter = await onecForActor(actor);
-  return adapter ? adapter.status() : { status: "denied" };
+  try {
+    const adapter = await onecForActor(actor);
+    return adapter ? await adapter.status() : { status: "denied" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }

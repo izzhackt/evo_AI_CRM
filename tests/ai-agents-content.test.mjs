@@ -334,7 +334,7 @@ test("инструменты в промптах существуют в рее�
     "source_note", "draft_created", "next_cursor", "nearest_deadline", "whatsapp_state", "connected", "receive_only", "body_md", "metrics",
     "kpis", "series", "pipeline_stage", "operational_stage", "agent_disabled", "send_authority", "student_has_portal", "no_student_portal",
     // Поля отчётов ОП (513): sales_report, funnel_stats, sales_activity.
-    "from_previous_crm", "from_calls", "with_them", "by_source", "by_owner", "qualified_entries", "meetings_done",
+    "of_them_from_previous_crm", "from_calls", "with_calls", "closed_without_history", "by_source", "by_owner", "qualified_entries", "meetings_done",
     "stage_entries", "largest_day", "without_recorded_movement", "minutes_are",
     "undated_records", "debt_unknown", "missing_rates", "summary_table", "by_manager", "follow_up", "without_staff", "no_step",
   ]) known.add(extra);

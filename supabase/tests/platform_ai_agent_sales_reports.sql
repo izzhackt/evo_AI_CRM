@@ -339,7 +339,7 @@ SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #>> '{ok,created_leads}')::INTEGER
   AND :'sr_funnel'::JSONB #> '{ok,stage_entries}' = '[{"stage":"qualified","leads":2},{"stage":"meeting_scheduled","leads":1}]'::JSONB
   AND :'sr_funnel'::JSONB #> '{ok,closed}' = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1}}'::JSONB,
   'funnel period: ' || :'sr_funnel');
-SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up'
+SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,without_recorded_movement}' = '2'

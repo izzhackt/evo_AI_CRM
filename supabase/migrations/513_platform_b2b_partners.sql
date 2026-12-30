@@ -266,13 +266,16 @@ RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT platform_private.b2b_partner_by_keys(p_organization_id, 'phone', platform_private.person_phone_match_keys(p_phone))
 $$;
 
--- Лид, закрытый кнопкой «Это партнёр»: не лид отдела продаж и не заявка маркетинга. Открытый заново человеком или
--- проданный считается снова; лид, который в работе, считается, пока его не закроют.
+-- Лид, закрытый кнопкой «Это партнёр»: не лид отдела продаж и не заявка маркетинга. Возвращённый продажами в работу
+-- (и закрытый ими снова по своей причине) или проданный считается снова; лид, который в работе, считается, пока не закрыт.
 CREATE FUNCTION platform_private.lead_is_partner(p_organization_id UUID, p_lead_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform_private.b2b_closed_leads AS c
     JOIN platform.leads AS l ON l.organization_id = c.organization_id AND l.id = c.lead_id
-    WHERE c.organization_id = p_organization_id AND c.lead_id = p_lead_id AND l.lifecycle_state = 'disqualified')
+    WHERE c.organization_id = p_organization_id AND c.lead_id = p_lead_id AND l.lifecycle_state = 'disqualified'
+      AND NOT EXISTS (SELECT 1 FROM platform.audit_events AS a WHERE a.organization_id = c.organization_id
+        AND a.resource_type = 'lead' AND a.resource_id = c.lead_id AND a.action = 'lead.lifecycle.change'
+        AND a.after_state ->> 'lifecycle' = 'open' AND a.created_at > c.closed_at))
 $$;
 
 -- Номер или ник чата совпадает с контактом партнёра.
@@ -1052,7 +1055,8 @@ BEGIN
           'B2B-партнёр, не клиент', platform_private.p3c_request_child_id(p_request_id, 'b2b.lead.close'));
         v_closed := TRUE;
         INSERT INTO platform_private.b2b_closed_leads (organization_id, lead_id, partner_id)
-        VALUES (p_organization_id, v_lead.id, partner.id) ON CONFLICT (organization_id, lead_id) DO NOTHING;
+        VALUES (p_organization_id, v_lead.id, partner.id)
+        ON CONFLICT (organization_id, lead_id) DO UPDATE SET partner_id = EXCLUDED.partner_id, closed_at = clock_timestamp();
       EXCEPTION WHEN OTHERS THEN
         v_closed := FALSE;
       END;

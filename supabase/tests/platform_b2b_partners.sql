@@ -527,6 +527,22 @@ SELECT pg_temp.b_assert(platform_private.telephony_automation_decide(pg_temp.b_o
 SELECT pg_temp.b_assert(platform_private.telephony_intake_decide(pg_temp.b_org(), pg_temp.b_call_row(4, '+' || pg_temp.b_digits(77)))
   = 'skipped_phone', 'no sales signal either');
 
+-- Sales return the lead to work and close it for their own reason: it is theirs again.
+SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)', pg_temp.b_org(), l.id,
+  l.workflow_version, pg_temp.b_rq())) AS b_reopen FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early) \gset
+SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, TRUE, ''budget'', NULL, %L)', pg_temp.b_org(), l.id,
+  l.workflow_version, pg_temp.b_rq())) AS b_reclose FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early) \gset
+SELECT pg_temp.b_assert((SELECT l.lifecycle_state = 'disqualified' FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early))
+    AND NOT platform_private.lead_is_partner(pg_temp.b_org(), (SELECT lead_id FROM b_early)) AND pg_temp.b_cohort(),
+  'a lead reopened by sales counts again: ' || :'b_reopen' || ' ' || :'b_reclose');
+-- Reopened once more and marked as a partner's again: a partner lead again.
+SELECT pg_temp.b_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)', pg_temp.b_org(), l.id,
+  l.workflow_version, pg_temp.b_rq())) AS b_reopen FROM platform.leads l WHERE l.id = (SELECT lead_id FROM b_early) \gset
+SELECT pg_temp.b_assert(pg_temp.b_do('chat.claim', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+  'conversationId', pg_temp.b_conversation(pg_temp.b_digits(77)))) ->> 'leadClosed' = 'true', 'closed again as a partner lead');
+SELECT pg_temp.b_assert(platform_private.lead_is_partner(pg_temp.b_org(), (SELECT lead_id FROM b_early))
+  AND NOT pg_temp.b_cohort(), 'and out of the reports again');
+
 -- A sale that happened stays a sale, and a buyer's chat is never offered to a partner.
 SET LOCAL session_replication_role = replica;
 UPDATE platform.leads SET lifecycle_state = 'converted'

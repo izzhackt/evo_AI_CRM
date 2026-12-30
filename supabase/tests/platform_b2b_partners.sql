@@ -341,19 +341,20 @@ UPDATE platform_private.b2b_partners SET cold_contacted_on = cold_contacted_on -
 SELECT pg_temp.b_assert((pg_temp.b_board() ->> 'newToday')::INTEGER = 2, 'a letter waiting since yesterday still takes a place');
 SELECT pg_temp.b_assert(pg_temp.b_do('draft.discard', jsonb_build_object('messageId', pg_temp.b_pending('Агентство «Вымысел»')))
   ->> 'status' = 'discarded' AND (pg_temp.b_board() ->> 'newToday')::INTEGER = 1, 'discarding before sending frees the slot');
-SELECT pg_temp.b_assert(pg_temp.b_draft('Агентство «Вымысел»', 'offer', 'Здравствуйте снова') ->> 'status' = 'saved'
-  AND pg_temp.b_approve('Агентство «Вымысел»') ->> 'status' = 'approved', 'approved again');
+-- Черновик и его одобрение — разными запросами: одним запросом помощник читает снимок «до черновика».
+SELECT pg_temp.b_assert(pg_temp.b_draft('Агентство «Вымысел»', 'offer', 'Здравствуйте снова') ->> 'status' = 'saved', 'drafted again');
+SELECT pg_temp.b_assert(pg_temp.b_approve('Агентство «Вымысел»') ->> 'status' = 'approved', 'approved again');
 UPDATE platform_private.b2b_settings SET daily_new_contact_limit = 3;
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"Курсы «Вчера»","kind":"language_school",
   "contacts":[{"channel":"email","value":"vchera@example.invalid"}]}') ->> 'status' = 'created', 'a letter approved earlier');
-SELECT pg_temp.b_assert(pg_temp.b_draft('Курсы «Вчера»', 'offer', 'Здравствуйте!') ->> 'status' = 'saved'
-  AND pg_temp.b_approve('Курсы «Вчера»') ->> 'status' = 'approved', 'approved');
+SELECT pg_temp.b_assert(pg_temp.b_draft('Курсы «Вчера»', 'offer', 'Здравствуйте!') ->> 'status' = 'saved', 'drafted');
+SELECT pg_temp.b_assert(pg_temp.b_approve('Курсы «Вчера»') ->> 'status' = 'approved', 'approved');
 UPDATE platform_private.b2b_partners SET cold_contacted_on = cold_contacted_on - 1 WHERE id = pg_temp.b_partner('Курсы «Вчера»');
-SELECT pg_temp.b_assert(pg_temp.b_sent('Курсы «Вчера»') ->> 'status' = 'sent'
-  AND (pg_temp.b_row('Курсы «Вчера»')).cold_contacted_on = (statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE,
-  'it counts on the day it left');
-SELECT pg_temp.b_assert(pg_temp.b_draft('Агентство «Вымысел»', 'reply', 'Дубль') ->> 'status' = 'saved'
-  AND pg_temp.b_do('draft.approve', jsonb_build_object('messageId', (SELECT m.id FROM platform_private.b2b_messages m
+SELECT pg_temp.b_assert(pg_temp.b_sent('Курсы «Вчера»') ->> 'status' = 'sent', 'the waiting letter is sent');
+SELECT pg_temp.b_assert((pg_temp.b_row('Курсы «Вчера»')).cold_contacted_on
+  = (statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE, 'it counts on the day it left');
+SELECT pg_temp.b_assert(pg_temp.b_draft('Агентство «Вымысел»', 'reply', 'Дубль') ->> 'status' = 'saved', 'a second draft');
+SELECT pg_temp.b_assert(pg_temp.b_do('draft.approve', jsonb_build_object('messageId', (SELECT m.id FROM platform_private.b2b_messages m
     WHERE m.partner_id = pg_temp.b_partner('Агентство «Вымысел»') AND m.status = 'draft'))) ->> 'reason' = 'already_queued',
   'one approved message at a time');
 
@@ -378,7 +379,8 @@ SELECT pg_temp.b_ingest(pg_temp.b_msg('b2b-wa-2', '996000051301', 'Не пиши
 SELECT pg_temp.b_assert((pg_temp.b_row('Школа «Пример»')).do_not_contact
   AND (pg_temp.b_row('Школа «Пример»')).do_not_contact_reason = 'asked', 'a chat stop phrase stops at once');
 SELECT pg_temp.b_assert(pg_temp.b_do('stop.set', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Образец»')))
-  ->> 'status' = 'stopped' AND (pg_temp.b_row('Курсы «Образец»')).do_not_contact_reason = 'manual', 'manual stop');
+  ->> 'status' = 'stopped', 'manual stop');
+SELECT pg_temp.b_assert((pg_temp.b_row('Курсы «Образец»')).do_not_contact_reason = 'manual', 'the reason is manual');
 
 -- ---------------------------------------------------------------------------
 -- 8. Звонок партнёра — не лид.

@@ -86,6 +86,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-contact-source.ts", // телефон и направление лида после создания (439, 11.12.2026): RPC сотрудника от его имени
+    "lead-photos-source.ts", // фото лидов на карточках воронки (29.12.2026)
     "lead-sale-conditions-source.ts",
     "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "lead-timeline.ts", // чат «WhatsApp» и командный чат (11.12.2026)
@@ -243,6 +244,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-cabinet-source.ts",
     "lead-channel-source.ts", // «Маркетинг» М1 (06.10.2026)
     "lead-contact-source.ts", // телефон и направление лида после создания (439, 11.12.2026): RPC сотрудника от его имени
+    "lead-photos-source.ts", // фото лидов на карточках воронки (29.12.2026)
     "lead-sale-conditions-source.ts",
     "lead-timeline-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",

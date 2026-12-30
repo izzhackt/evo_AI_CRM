@@ -156,6 +156,8 @@ export type B2bChat = Readonly<{
   linked: boolean;
   /** У чата есть открытый лид продаж: его стадия. */
   leadStage: string | null;
+  /** Привязан, но стал клиентским: его сообщений в ленте партнёра нет. */
+  excluded: boolean;
   lastInboundMessageId: string | null;
 }>;
 
@@ -270,7 +272,7 @@ function parseChat(row: Row): B2bChat | null {
   const channel = member(row.channel, ["whatsapp", "instagram"] as const);
   return conversationId && channel
     ? { conversationId, channel, label: text(row.label), linked: row.linked === true, leadStage: text(row.leadStage),
-        lastInboundMessageId: parseB2bId(row.lastInboundMessageId) }
+        excluded: row.excluded === true, lastInboundMessageId: parseB2bId(row.lastInboundMessageId) }
     : null;
 }
 
@@ -329,10 +331,15 @@ export function parseB2bCommandResult(value: unknown): B2bCommandResult | null {
   };
 }
 
+/** Адрес кодируется целиком: «?bcc=…» из сохранённого контакта не станет вторым получателем. */
+export function b2bMailtoAddress(address: string): string {
+  return `mailto:${encodeURIComponent(address).replace("%40", "@")}`;
+}
+
 /** Письмо в своей почте: адрес, тема и текст уже подставлены (своего почтового ящика у раздела пока нет). */
 export function b2bMailto(address: string, subject: string | null, body: string): string {
   const query = [subject ? `subject=${encodeURIComponent(subject)}` : null, `body=${encodeURIComponent(body)}`].filter(Boolean).join("&");
-  return `mailto:${encodeURIComponent(address).replace("%40", "@")}?${query}`;
+  return `${b2bMailtoAddress(address)}?${query}`;
 }
 
 /** Ссылку с сайта организации или источника открываем только по http(s). */

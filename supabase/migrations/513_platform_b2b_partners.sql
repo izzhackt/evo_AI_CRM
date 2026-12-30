@@ -127,17 +127,27 @@ CREATE TABLE platform_private.b2b_partner_conversations (
   partner_id UUID NOT NULL,
   linked_by TEXT NOT NULL CHECK (linked_by IN ('auto', 'staff')),
   linked_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
-  -- Лид, который закрыла кнопка «Это партнёр»: только он не считается в отчётах продаж.
-  closed_lead_id UUID,
   PRIMARY KEY (organization_id, conversation_id),
   CONSTRAINT b2b_partner_conversations_partner_fkey FOREIGN KEY (organization_id, partner_id)
     REFERENCES platform_private.b2b_partners(organization_id, id) ON DELETE RESTRICT,
   CONSTRAINT b2b_partner_conversations_conversation_fkey FOREIGN KEY (organization_id, conversation_id)
-    REFERENCES platform.communication_conversations(organization_id, id) ON DELETE CASCADE,
-  CONSTRAINT b2b_partner_conversations_lead_fkey FOREIGN KEY (organization_id, closed_lead_id)
-    REFERENCES platform.leads(organization_id, id) ON DELETE RESTRICT
+    REFERENCES platform.communication_conversations(organization_id, id) ON DELETE CASCADE
 );
 CREATE INDEX b2b_partner_conversations_partner_idx ON platform_private.b2b_partner_conversations (organization_id, partner_id);
+
+-- Лиды, закрытые кнопкой «Это партнёр». Отдельно от привязки чата: убранный и заново добавленный контакт не возвращает
+-- такой лид в отчёты продаж. Вернуть лид в отчёты — открыть его заново в воронке.
+CREATE TABLE platform_private.b2b_closed_leads (
+  organization_id UUID NOT NULL,
+  lead_id UUID NOT NULL,
+  partner_id UUID NOT NULL,
+  closed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (organization_id, lead_id),
+  CONSTRAINT b2b_closed_leads_partner_fkey FOREIGN KEY (organization_id, partner_id)
+    REFERENCES platform_private.b2b_partners(organization_id, id) ON DELETE RESTRICT,
+  CONSTRAINT b2b_closed_leads_lead_fkey FOREIGN KEY (organization_id, lead_id)
+    REFERENCES platform.leads(organization_id, id) ON DELETE RESTRICT
+);
 
 ALTER TABLE platform_private.b2b_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.b2b_settings FORCE ROW LEVEL SECURITY;
@@ -149,8 +159,10 @@ ALTER TABLE platform_private.b2b_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.b2b_messages FORCE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.b2b_partner_conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.b2b_partner_conversations FORCE ROW LEVEL SECURITY;
+ALTER TABLE platform_private.b2b_closed_leads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform_private.b2b_closed_leads FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE platform_private.b2b_settings, platform_private.b2b_partners, platform_private.b2b_partner_contacts,
-  platform_private.b2b_messages, platform_private.b2b_partner_conversations
+  platform_private.b2b_messages, platform_private.b2b_partner_conversations, platform_private.b2b_closed_leads
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- ---------------------------------------------------------------------------
@@ -176,7 +188,7 @@ $$;
 CREATE FUNCTION platform_private.b2b_contact_keys(p_channel TEXT, p_value TEXT) RETURNS TEXT[]
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT CASE p_channel
-    WHEN 'email' THEN CASE WHEN lower(btrim(p_value)) ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+    WHEN 'email' THEN CASE WHEN lower(btrim(p_value)) ~ '^[[:alnum:]._+''-]+@[[:alnum:]-]+(\.[[:alnum:]-]+)+$'
       THEN ARRAY[lower(btrim(p_value))] END
     WHEN 'instagram' THEN (SELECT CASE WHEN x.handle ~ '^[a-z0-9._-]{1,100}$' THEN ARRAY['ig:' || x.handle] END
       FROM (SELECT regexp_replace(split_part(split_part(regexp_replace(lower(btrim(p_value)),
@@ -186,19 +198,33 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
   END
 $$;
 
--- «Не пишите» на русском, кыргызском и английском. Ложное срабатывание дёшево (стоп снимает человек), пропуск — нет.
+-- «Не пишите» на русском, кыргызском и английском. Ложный стоп снимает человек, но он отменяет черновик, поэтому слова
+-- ищутся только с начала («куда мне писать?» и «вы можете мне писать» — не стоп).
 CREATE FUNCTION platform_private.b2b_is_stop_message(p_text TEXT) RETURNS BOOLEAN
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT t.text ~ ('(не\s+(пишите|пиши([\s.,!?]|$)|писать|беспокой(те)?($|[^а-я])|беспокоить|надо\s+(мне\s+|нам\s+)?писать)'
-      || '|больше\s+не\s+(пишите|присылайте|отправляйте|звоните|писать)'
-      || '|не\s+(присылайте|отправляйте)\s+(мне|нам)|отпиши(те|сь)|отписаться'
-      || '|прекратите\s+(мне\s+|нам\s+)?(писать|звонить|присылать)'
-      || '|(удалите|уберите)\s+(мой\s+|наш\s+)?(номер|контакт|адрес|почту|e-?mail)'
+  SELECT t.text ~ ('(^|[^[:alpha:]])('
+      || 'не\s+(пишите|пиши|писать|беспокойте|беспокой|беспокоить)($|[^[:alpha:]])'
+      || '|(не\s+надо|не\s+нужно)\s+((мне|нам)\s+)?(писать|звонить|присылать)'
+      || '|(писать|звонить|присылать)\s+((мне|нам|сюда|больше)\s+)?не\s+(надо|нужно)'
+      || '|больше\s+не\s+(пишите|писать|присылайте|присылать|отправляйте|отправлять|звоните|звонить|беспокойте|беспокоить)'
+      || '|(прошу|просим|просьба)\s+((вас|больше)\s+)?не\s+(писать|звонить|беспокоить)'
+      || '|не\s+(присылайте|присылать|отправляйте|отправлять|шлите|слать)\s+((мне|нам|сюда|больше)\s+)*'
+        || '(ничего|письм|сообщен|рассылк|реклам|спам|предложен)'
+      || '|не\s+(присылайте|отправляйте|шлите)\s+((мне|нам|сюда|больше)\s+)*(это|эти|такое|такие)($|[^[:alpha:]])'
+      || '|не\s+(присылайте|отправляйте|шлите)\s+(мне|нам|сюда)(\s+(больше|пожалуйста))?\s*($|[.!,;])'
+      || '|(хватит|прекратите|перестаньте)\s+((мне|нам)\s+)?(писать|звонить|присылать|слать|отправлять)'
+      || '|(прекратите|остановите|отключите)\s+((эту|вашу)\s+)?рассылк'
+      || '|отпиш(ите|и)\s+(меня|нас)|(меня|нас)\s+отписать|отписат(ь|ьте)с(ь|я)\s+от|(хочу|хотим)\s+отписаться|отпишитесь\s+от'
+      || '|(удалите|уберите|исключите|вычеркните)\s+((мой|наш|мою|нашу)\s+)?(номер|контакт|адрес|почту|e-?mail|емейл)'
+      || '|(удалите|уберите|исключите|вычеркните)\s+(меня|нас)\s+из\s+([[:alpha:]]+\s+)?(рассылк|баз|списк|контакт)'
       || '|жазбаңыз|жазбагыла|жазбай\s+эле|мазалабаңыз|чалбаңыз|номеримди\s+өчүрүңүз'
-      || '|unsubscribe|stop\s+(writing|messaging|emailing|contacting|calling|texting|sending)'
-      || '|(do\s*not|don.?t)\s+(write|message|email|contact|call|text)\s'
-      || '|remove\s+(me|my\s+(number|email|address|contact)))')
-    OR t.text ~ '^\s*(stop|стоп)\s*[.!]*\s*$'
+      || '|unsubscribe|stop\s+(writing|messaging|emailing|contacting|calling|texting|sending|spamming)'
+      || '|(do\s*not|don.?t)\s+(write|message|email|e-mail|contact|call|text)($|[^[:alpha:]])'
+      || '|(do\s*not|don.?t)\s+send\s+(me|us|any\s*more|anything)'
+      || '|remove\s+(me|us|(my|our)\s+(number|email|address|contact))|take\s+(me|us)\s+off'
+      || '|no\s+more\s+(e-?mails|messages|calls)|please\s+stop\s*($|[.!,]))')
+    -- «Стоп» отдельным предложением.
+    OR t.text ~ '(^|[.!?\n])\s*(please\s+)?(stop|стоп)(\s+please)?\s*($|[.!])'
   FROM (SELECT translate(lower(COALESCE(p_text, '')), 'ё', 'е') AS text) AS t
 $$;
 
@@ -244,10 +270,9 @@ $$;
 -- проданный считается снова; лид, который в работе, считается, пока его не закроют.
 CREATE FUNCTION platform_private.lead_is_partner(p_organization_id UUID, p_lead_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
-    JOIN platform.leads AS l ON l.organization_id = pc.organization_id AND l.id = pc.closed_lead_id
-    WHERE pc.organization_id = p_organization_id AND pc.closed_lead_id = p_lead_id
-      AND l.lifecycle_state = 'disqualified')
+  SELECT EXISTS (SELECT 1 FROM platform_private.b2b_closed_leads AS c
+    JOIN platform.leads AS l ON l.organization_id = c.organization_id AND l.id = c.lead_id
+    WHERE c.organization_id = p_organization_id AND c.lead_id = p_lead_id AND l.lifecycle_state = 'disqualified')
 $$;
 
 -- Номер или ник чата совпадает с контактом партнёра.
@@ -316,6 +341,19 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           AND l.client_id = c.canonical_client_id AND l.lifecycle_state = 'converted')))
 $$;
 
+-- Чат партнёра: привязан к нему и не стал клиентским. Директор школы, записавший ребёнка с того же номера, — уже клиент:
+-- его семья не видна в ленте, агенту и правилу «не пишите». Привязанный сам чат с открытым лидом продаж — тоже клиент;
+-- привязанный человеком остаётся партнёрским, пока клиентом его не сделает дело или продажа.
+CREATE FUNCTION platform_private.b2b_partner_chat(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    JOIN platform.communication_conversations AS c ON c.organization_id = pc.organization_id AND c.id = pc.conversation_id
+    WHERE pc.organization_id = p_organization_id AND pc.conversation_id = p_conversation_id
+      AND NOT platform_private.b2b_client_chat(pc.organization_id, pc.conversation_id)
+      AND (pc.linked_by = 'staff' OR NOT EXISTS (SELECT 1 FROM platform.leads AS l
+        WHERE l.organization_id = c.organization_id AND l.client_id = c.canonical_client_id AND l.lifecycle_state = 'open')))
+$$;
+
 -- Всё, что партнёр и EVO действительно сказали друг другу: записанное в ленте плюс привязанные чаты. Ответ из Inbox
 -- берётся из чата (в ленте его копия помечена sent_via = 'inbox' и здесь пропускается).
 CREATE FUNCTION platform_private.b2b_thread(p_organization_id UUID, p_partner_id UUID)
@@ -333,6 +371,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   JOIN platform.communication_messages AS cm
     ON cm.organization_id = pc.organization_id AND cm.conversation_id = pc.conversation_id
   WHERE pc.organization_id = p_organization_id AND pc.partner_id = p_partner_id
+    AND platform_private.b2b_partner_chat(pc.organization_id, pc.conversation_id)
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -488,7 +527,8 @@ BEGIN
   SELECT p.id, p.stop_cleared_at INTO v_partner, v_cleared
   FROM platform_private.b2b_partner_conversations AS pc
   JOIN platform_private.b2b_partners AS p ON p.organization_id = pc.organization_id AND p.id = pc.partner_id
-  WHERE pc.organization_id = p_organization_id AND pc.conversation_id = p_conversation_id;
+  WHERE pc.organization_id = p_organization_id AND pc.conversation_id = p_conversation_id
+    AND platform_private.b2b_partner_chat(p_organization_id, p_conversation_id);
   IF NOT FOUND THEN RETURN; END IF;
   -- Новое сообщение читается само (вебхуки приходят не по порядку). При привязке старого чата важнее «не пишите»,
   -- сказанное там когда угодно после снятия стопа человеком.
@@ -552,7 +592,9 @@ BEGIN
     SELECT p_organization_id, b.conversation_id, p_partner_id, 'auto'
     FROM platform_private.wazzup_chat_bindings AS b
     JOIN platform.communication_conversations AS c ON c.organization_id = b.organization_id AND c.id = b.conversation_id
-    WHERE b.organization_id = p_organization_id AND c.canonical_lead_id IS NULL
+    WHERE b.organization_id = p_organization_id
+      AND (c.canonical_lead_id IS NULL OR EXISTS (SELECT 1 FROM platform_private.b2b_closed_leads AS x
+        WHERE x.organization_id = b.organization_id AND x.partner_id = p_partner_id AND x.lead_id = c.canonical_lead_id))
       AND (b.chat_digits = ANY (COALESCE(v_ig, ARRAY[]::TEXT[]))
         OR ('+' || b.chat_digits) = ANY (COALESCE(v_phone, ARRAY[]::TEXT[])))
       AND NOT platform_private.b2b_client_chat(b.organization_id, b.conversation_id)
@@ -642,7 +684,8 @@ BEGIN
   SELECT p.id INTO v_duplicate FROM platform_private.b2b_partners AS p
   WHERE p.organization_id = p_organization_id AND p.id <> v_id
     AND ((p.name_key = platform_private.b2b_name_key(v_name)
-        AND p.city_key = COALESCE(platform_private.b2b_name_key(v_city), ''))
+        AND (p.city_key = COALESCE(platform_private.b2b_name_key(v_city), '') OR p.city_key = ''
+          OR COALESCE(platform_private.b2b_name_key(v_city), '') = ''))
       OR (v_domain IS NOT NULL AND p.domain_key = v_domain))
   LIMIT 1;
   IF v_duplicate IS NOT NULL THEN
@@ -680,7 +723,11 @@ BEGIN
       RAISE EXCEPTION 'b2b_contact_duplicate' USING ERRCODE = '23505';
     END IF;
   END LOOP;
-  PERFORM platform_private.b2b_link_existing_chats(p_organization_id, v_id);
+  -- Старые чаты привязываются, только когда контакт дал человек: агенту подброшенный номер не открывает чужую переписку.
+  -- Совпадающий чат человек видит на карточке и относит к партнёру кнопкой «Это партнёр».
+  IF p_source = 'manual' AND p_payload ? 'contacts' THEN
+    PERFORM platform_private.b2b_link_existing_chats(p_organization_id, v_id);
+  END IF;
   RETURN jsonb_build_object('status', CASE WHEN p_partner_id IS NULL THEN 'created' ELSE 'saved' END, 'partnerId', v_id);
 END
 $$;
@@ -800,6 +847,8 @@ BEGIN
           THEN 'instagram' ELSE 'whatsapp' END,
         'label', platform_private.b2b_chat_label(p_organization_id, c.id),
         'linked', pc.partner_id IS NOT NULL, 'hasSalesLead', l.id IS NOT NULL, 'leadStage', l.stage_key,
+        -- Привязан, но стал клиентским: его сообщений в ленте нет (b2b_partner_chat).
+        'excluded', pc.partner_id IS NOT NULL AND NOT platform_private.b2b_partner_chat(p_organization_id, c.id),
         'lastInboundMessageId', last_in.id) ORDER BY (pc.partner_id IS NOT NULL) DESC, last_in.created_at DESC NULLS LAST, c.id)
       FROM platform_private.wazzup_chat_bindings AS b
       JOIN platform.communication_conversations AS c ON c.organization_id = b.organization_id AND c.id = b.conversation_id
@@ -991,7 +1040,8 @@ BEGIN
       RAISE EXCEPTION 'b2b_chat_not_matching' USING ERRCODE = '22023';
     END IF;
     INSERT INTO platform_private.b2b_partner_conversations (organization_id, conversation_id, partner_id, linked_by)
-    VALUES (p_organization_id, v_conversation, partner.id, 'staff') ON CONFLICT (organization_id, conversation_id) DO NOTHING;
+    VALUES (p_organization_id, v_conversation, partner.id, 'staff')
+    ON CONFLICT (organization_id, conversation_id) DO UPDATE SET linked_by = 'staff';
     SELECT l.* INTO v_lead FROM platform.communication_conversations AS c
     JOIN platform.leads AS l ON l.organization_id = c.organization_id AND l.id = c.canonical_lead_id
     WHERE c.organization_id = p_organization_id AND c.id = v_conversation AND l.lifecycle_state = 'open';
@@ -1001,8 +1051,8 @@ BEGIN
         PERFORM platform.set_lead_closed_v1(p_organization_id, v_lead.id, v_lead.workflow_version, TRUE, 'other',
           'B2B-партнёр, не клиент', platform_private.p3c_request_child_id(p_request_id, 'b2b.lead.close'));
         v_closed := TRUE;
-        UPDATE platform_private.b2b_partner_conversations AS pc SET closed_lead_id = v_lead.id
-        WHERE pc.organization_id = p_organization_id AND pc.conversation_id = v_conversation;
+        INSERT INTO platform_private.b2b_closed_leads (organization_id, lead_id, partner_id)
+        VALUES (p_organization_id, v_lead.id, partner.id) ON CONFLICT (organization_id, lead_id) DO NOTHING;
       EXCEPTION WHEN OTHERS THEN
         v_closed := FALSE;
       END;
@@ -1090,6 +1140,22 @@ SELECT pg_temp.b2b_replace('platform.department_reports_v1(uuid,date,date,date)'
   $new$  FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.lifecycle_state = 'open'
     AND NOT platform_private.lead_is_partner(l.organization_id, l.id);$new$);
 
+-- Чат партнёра не будит агентов продаж и не попадает в их список чатов (тот же предохранитель, что у тестовых лидов).
+SELECT pg_temp.b2b_replace('platform.ai_agent_runtime_event_lead_is_test_v1(uuid,text,text)',
+  $old$    WHERE cv.organization_id = p_organization_id AND cv.id = v_ref AND l.is_test);$old$,
+  $new$    WHERE cv.organization_id = p_organization_id AND cv.id = v_ref AND l.is_test)
+    OR platform_private.b2b_partner_chat(p_organization_id, v_ref);$new$);
+
+SELECT pg_temp.b2b_replace('platform.ai_agent_tool_list_conversations_v1(uuid,text,jsonb)',
+  $old$      AND (v_queue_enum IS NULL OR cv.queue::TEXT = v_queue_enum)$old$,
+  $new$      AND (v_queue_enum IS NULL OR cv.queue::TEXT = v_queue_enum)
+      AND NOT platform_private.b2b_partner_chat(cv.organization_id, cv.id)$new$);
+
+SELECT pg_temp.b2b_replace('platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)',
+  $old$      AND (l.created_at AT TIME ZONE 'Asia/Bishkek')::DATE BETWEEN v_from AND v_to$old$,
+  $new$      AND NOT platform_private.lead_is_partner(l.organization_id, l.id)
+      AND (l.created_at AT TIME ZONE 'Asia/Bishkek')::DATE BETWEEN v_from AND v_to$new$);
+
 -- ---------------------------------------------------------------------------
 -- 8. Права и самопроверка.
 -- ---------------------------------------------------------------------------
@@ -1126,7 +1192,8 @@ BEGIN
     END IF;
   END LOOP;
   FOREACH t IN ARRAY ARRAY['platform_private.b2b_settings', 'platform_private.b2b_partners',
-    'platform_private.b2b_partner_contacts', 'platform_private.b2b_messages', 'platform_private.b2b_partner_conversations']
+    'platform_private.b2b_partner_contacts', 'platform_private.b2b_messages', 'platform_private.b2b_partner_conversations',
+    'platform_private.b2b_closed_leads']
   LOOP
     IF NOT (SELECT c.relrowsecurity AND c.relforcerowsecurity FROM pg_catalog.pg_class c WHERE c.oid = to_regclass(t))
       OR has_table_privilege('anon', t, 'SELECT, INSERT, UPDATE, DELETE')

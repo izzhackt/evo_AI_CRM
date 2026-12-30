@@ -88,7 +88,7 @@ export async function sendB2bChatMessageAction(input: unknown): Promise<B2bSendR
   if (card.status !== "ready") return { ok: false, code: card.status === "denied" ? "forbidden" : card.status };
   const pending = card.value.pending;
   if (!pending || pending.id !== messageId || pending.channel === "email") return { ok: false, code: "missing" };
-  const chat = card.value.chats.find((item) => item.conversationId === conversationId && item.linked
+  const chat = card.value.chats.find((item) => item.conversationId === conversationId && item.linked && !item.excluded
     && item.channel === pending.channel && item.lastInboundMessageId);
   if (!chat?.lastInboundMessageId) return { ok: false, code: "no_chat" };
   if (pending.status === "draft") {

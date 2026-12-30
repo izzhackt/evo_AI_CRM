@@ -28,7 +28,7 @@ export function PendingDraft({ partnerId, pending, chats, email, readOnly }: Rea
   const [delivery, setDelivery] = useState<string | null>(null);
   const sendKey = useRef<string | null>(null);
   const chat = pending.channel !== "email";
-  const targets = chats.filter((item) => item.linked && item.channel === pending.channel && item.lastInboundMessageId);
+  const targets = chats.filter((item) => item.linked && !item.excluded && item.channel === pending.channel && item.lastInboundMessageId);
   const [picked, setPicked] = useState<string | null>(null);
   const target = targets.find((item) => item.conversationId === picked) ?? targets[0] ?? null;
 

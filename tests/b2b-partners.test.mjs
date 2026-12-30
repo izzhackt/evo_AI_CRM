@@ -12,7 +12,7 @@ import { build } from "esbuild";
 
 import {
   B2B_CONTACT_CHANNELS, B2B_KINDS, B2B_LOG_LABELS, B2B_MESSAGE_CHANNELS, B2B_MESSAGE_KINDS, B2B_OPERATIONS, B2B_PRIORITIES,
-  B2B_REFUSAL_LABELS, B2B_STAGES, b2bMailto, b2bSafeUrl, parseB2bBoard, parseB2bCard, parseB2bCommandResult,
+  B2B_REFUSAL_LABELS, B2B_STAGES, b2bMailto, b2bMailtoAddress, b2bSafeUrl, parseB2bBoard, parseB2bCard, parseB2bCommandResult,
 } from "../src/lib/v3/b2b.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -70,6 +70,13 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
   assert.deepEqual([card.chats, card.log], [[], []]);
   assert.equal(parseB2bCommandResult({ status: "refused", reason: "too_early" }).refusal, "too_early");
   assert.equal(parseB2bCommandResult({ status: "nope" }), null);
+});
+
+test("a stored address cannot add a hidden copy to the letter", () => {
+  const hostile = "a@school.kg?bcc=x%40evil.example";
+  assert.equal(new URL(b2bMailtoAddress(hostile)).search, "");
+  assert.equal(new URL(b2bMailto(hostile, "Тема", "Текст")).searchParams.get("bcc"), null);
+  assert.equal(b2bMailtoAddress("info@example.com"), "mailto:info@example.com");
 });
 
 test("a ready email opens in the person's own mail; only http links are followed", () => {
@@ -155,14 +162,14 @@ test("database errors come back as stable codes, never as database text", async 
   }
 });
 
-function cardRpc({ status = "draft", linked = true, refusal = null, approve = "approved", mark = "sent" } = {}) {
+function cardRpc({ status = "draft", linked = true, excluded = false, refusal = null, approve = "approved", mark = "sent" } = {}) {
   return (fn, args) => {
     if (fn === "b2b_partner_v1") {
       return { error: null, data: {
         partner: { id: PARTNER, name: "Агентство «Пример»", kind: "agency", stage: "replied" }, contacts: [], feed: [], log: [],
         pending: { id: MESSAGE, channel: "whatsapp", kind: "reply", status, body: "Здравствуйте!", author: "staff", refusal },
-        chats: [{ conversationId: OTHER_CHAT, channel: "whatsapp", linked, lastInboundMessageId: OTHER_INBOUND },
-          { conversationId: CHAT, channel: "whatsapp", linked, lastInboundMessageId: INBOUND }],
+        chats: [{ conversationId: OTHER_CHAT, channel: "whatsapp", linked, excluded, lastInboundMessageId: OTHER_INBOUND },
+          { conversationId: CHAT, channel: "whatsapp", linked, excluded, lastInboundMessageId: INBOUND }],
       } };
     }
     return { error: null, data: args.p_operation === "draft.approve" ? { status: approve, reason: approve === "refused" ? "daily_limit" : null } : { status: mark } };
@@ -181,6 +188,10 @@ test("send: no chat, a refusal or an unconfirmed delivery never counts as sent",
   let run = world({ rpc: cardRpc({ linked: false }) });
   assert.deepEqual(await send(), { ok: false, code: "no_chat" });
   assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_partner_v1"]);
+
+  run = world({ rpc: cardRpc({ excluded: true }) });
+  assert.deepEqual(await send(), { ok: false, code: "no_chat" }, "a chat that became a client's takes no partner reply");
+  assert.deepEqual(run.sent, []);
 
   run = world({ rpc: cardRpc({ approve: "refused" }) });
   assert.deepEqual(await send(), { ok: false, code: "invalid", refusal: "daily_limit" });

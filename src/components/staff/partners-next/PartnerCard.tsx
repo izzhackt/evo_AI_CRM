@@ -11,7 +11,7 @@ import { PendingDraft } from "./PendingDraft";
 
 /** Куда писать по умолчанию: в тот чат, где партнёр написал, иначе почтой. */
 function defaultChannel(card: B2bCard): B2bMessageChannel {
-  const chat = card.chats.find((item) => item.linked && item.lastInboundMessageId);
+  const chat = card.chats.find((item) => item.linked && !item.excluded && item.lastInboundMessageId);
   return chat ? chat.channel : "email";
 }
 

@@ -114,6 +114,9 @@ test("a chat answer says which number it goes to; with two numbers a person pick
   assert.match(two, /<select[^>]*>[\s\S]*\+996000000008[\s\S]*\+996000000007/);
   const none = render({ card: card({ chats: [chat(7, "+996000000007", { linked: false })], pending: reply }) });
   assert.match(none, /<button[^>]*disabled=""/, "nothing to send into");
+  const client = render({ card: card({ chats: [chat(7, "+996000000007", { excluded: true })], pending: reply }) });
+  assert.match(client, /клиент: его сообщений здесь нет/);
+  assert.match(client, /<button[^>]*disabled=""/, "a client's chat is not a partner reply target");
   const approved = render({ card: card({ chats: [chat(7, "+996000000007")], pending: { ...reply, status: "approved" } }) });
   assert.match(approved, />Отправить в чат</);
   assert.match(approved, />Уже отправлено</, "an unclear outcome can be recorded without sending again");

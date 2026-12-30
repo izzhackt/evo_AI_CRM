@@ -134,15 +134,31 @@ $$;
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.b_assert(bool_and(platform_private.b2b_is_stop_message(t)), 'stop phrases must be recognized: ' || string_agg(t, ' | ')
     FILTER (WHERE NOT platform_private.b2b_is_stop_message(t)))
-FROM unnest(ARRAY['Пожалуйста, не пишите нам', 'НЕ ПИШИТЕ!', 'не пиши мне', 'Больше не присылайте ничего', 'Не беспокойте',
-  'Прекратите писать', 'Отпишите меня', 'удалите мой номер', 'Жазбаңыз', 'Мазалабаңыз', 'Stop', 'стоп.',
-  'please stop messaging us', 'Do not email me again', 'don''t contact us', 'unsubscribe', 'Не отправляйте нам это',
-  'Прошу не беспокоить', 'не беспокой нас', 'Больше не беспокойте, пожалуйста']) AS t;
+FROM unnest(ARRAY['Please do not contact.', 'Don''t email!', 'Please stop.', 'Stop. Not interested.', 'STOP', 'стоп',
+  'Please do not email us again', 'Don’t call', 'Stop sending these emails', 'unsubscribe',
+  'Remove us from your list', 'Take me off your list please', 'No more emails, thank you', 'Please remove my number',
+  'Не пишите мне', 'не писать', 'Пожалуйста, не беспокойте.', 'Не беспокоить', 'Мне писать не надо',
+  'Звонить нам не нужно', 'Нам не надо писать', 'Больше не присылайте', 'Прошу не отправлять нам письма',
+  'Уберите нас из рассылки', 'Удалите меня из вашей базы', 'Не присылайте рекламу', 'Не присылайте нам такие письма',
+  'Не шлите спам', 'Не присылайте мне больше ничего.', 'Не отправляйте сюда.', 'Отпишите меня', 'Хочу отписаться',
+  'Прошу меня отписать', 'отпишитесь от рассылки нас нельзя, отпишите нас', 'Прекратите рассылку',
+  'Прекратите нам писать', 'Хватит нам писать', 'Просьба не беспокоить', 'Удалите наш номер', 'Жазбаңыз',
+  'Жазбаңыздар, сураныч', 'Мага чалбаңыз', 'номеримди өчүрүңүз', 'Пожалуйста, не пишите нам', 'НЕ ПИШИТЕ!',
+  'не пиши мне', 'Больше не присылайте ничего', 'Не беспокойте', 'Прекратите писать', 'удалите мой номер',
+  'Мазалабаңыз', 'Stop', 'стоп.', 'please stop messaging us', 'Do not email me again', 'don''t contact us',
+  'Не отправляйте нам это', 'Прошу не беспокоить', 'не беспокой нас', 'Больше не беспокойте, пожалуйста']) AS t;
 SELECT pg_temp.b_assert(bool_and(NOT platform_private.b2b_is_stop_message(t)), 'ordinary messages must pass: ' || string_agg(t, ' | ')
     FILTER (WHERE platform_private.b2b_is_stop_message(t)))
-FROM unnest(ARRAY['Напишите, пожалуйста, подробнее', 'Пишите на почту', 'Мы не писали вам раньше', 'Пришлите предложение',
-  'Можно позвонить в пятницу?', 'Stop by our office tomorrow', 'Отправьте прайс', 'Здравствуйте, интересно',
-  'Не беспокойтесь, всё получили', 'Не беспокойся, всё в порядке']) AS t;
+FROM unnest(ARRAY['Куда мне писать?', 'Вы можете мне писать в любое время', 'Мне пишите на эту почту',
+  'Отпишите, пожалуйста, когда сможете', 'Напишите мне, пожалуйста', 'Не беспокойтесь, всё в порядке',
+  'Не отправляйте оригиналы, хватит сканов', 'Мы не пишем договоры на бумаге',
+  'Мы не против, присылайте предложение', 'We are near the bus stop.', 'Don''t hesitate to call us',
+  'Don''t forget to send the file', 'Подскажите стоимость', 'Добрый день! Интересно, расскажите подробнее',
+  'Не присылайте пока, я сам напишу позже на этой неделе', 'Если не успеем сегодня, напишу завтра',
+  'Не смогу позвонить, напишу', 'Саламатсызбы, толугураак жазыңыз', 'Напишите, пожалуйста, подробнее',
+  'Пишите на почту', 'Мы не писали вам раньше', 'Пришлите предложение', 'Можно позвонить в пятницу?',
+  'Stop by our office tomorrow', 'Отправьте прайс', 'Здравствуйте, интересно', 'Не беспокойтесь, всё получили',
+  'Не беспокойся, всё в порядке']) AS t;
 SELECT pg_temp.b_assert(platform_private.b2b_name_key('Школа «Пример» №1') = platform_private.b2b_name_key('школа пример 1'),
   'name key ignores quotes, case and punctuation');
 SELECT pg_temp.b_assert(platform_private.b2b_name_key('Ёлки') = platform_private.b2b_name_key('елки'), 'ё equals е');
@@ -153,6 +169,8 @@ SELECT pg_temp.b_assert(platform_private.b2b_domain_key('https://www.Primer-Scho
 SELECT pg_temp.b_assert(platform_private.b2b_contact_keys('instagram', 'https://www.instagram.com/Primer.School/')
     = ARRAY['ig:primer.school'] AND platform_private.b2b_contact_keys('email', ' Info@Primer.KG ') = ARRAY['info@primer.kg']
     AND platform_private.b2b_contact_keys('email', 'not-an-address') IS NULL
+    AND platform_private.b2b_contact_keys('email', 'a@school.kg?bcc=x%40evil.example') IS NULL
+    AND platform_private.b2b_contact_keys('email', 'a@school.kg&cc=x@evil.kg') IS NULL
     AND '+996000051301' = ANY (platform_private.b2b_contact_keys('phone', '+996 000 051-301')),
   'contact keys normalize what a person types');
 
@@ -187,6 +205,8 @@ SELECT pg_temp.b_assert(pg_temp.b_do('stop.set', '{"partnerId":"5b2b0000-0000-40
   ->> 'message' = 'b2b_request_conflict', 'a request id cannot be reused for another command');
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"школа пример","kind":"other","city":"бишкек"}') ->> 'status' = 'duplicate',
   'same name and city');
+SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"школа пример","kind":"school"}') ->> 'status' = 'duplicate',
+  'an empty city still matches the same name');
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"Другое название","kind":"school","website":"https://www.primer-school.kg"}')
   ->> 'status' = 'duplicate', 'same site');
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', '{"name":"Ещё школа","kind":"school","contacts":[{"channel":"phone","value":"0000 051 301"}]}')
@@ -279,6 +299,17 @@ SELECT pg_temp.b_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_c
       WHERE pc.conversation_id = pg_temp.b_conversation('996000051301'))
     AND platform_private.b2b_phone_partner(pg_temp.b_org(), '+996000051302') IS NULL,
   'its chat is let go, the others stay');
+SELECT platform_private.b2b_save_partner(pg_temp.b_org(), NULL, '{"name":"Найденные курсы","kind":"language_school",
+  "sourceUrl":"https://example.invalid/list","contacts":[{"channel":"whatsapp","value":"+996000051302"}]}'::JSONB,
+  'agent_search', pg_temp.b_id(301)) AS b_found \gset
+SELECT pg_temp.b_assert(:'b_found'::JSONB ->> 'status' = 'created' AND NOT EXISTS (SELECT 1
+    FROM platform_private.b2b_partner_conversations pc WHERE pc.conversation_id = pg_temp.b_conversation('996000051302')),
+  'a number found by the agent opens no old chat');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Найденные курсы'),
+  'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved', 'a person confirms the number');
+SELECT pg_temp.b_assert(EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+    WHERE pc.partner_id = pg_temp.b_partner('Найденные курсы') AND pc.conversation_id = pg_temp.b_conversation('996000051302')),
+  'and the chat is linked then');
 
 -- ---------------------------------------------------------------------------
 -- 6. Почта: первый контакт, суточный лимит, одно предложение, два напоминания.
@@ -424,12 +455,20 @@ $$;
 CREATE FUNCTION pg_temp.b_sales_line() RETURNS JSONB LANGUAGE SQL AS $$
   SELECT item FROM jsonb_array_elements(pg_temp.b_report() -> 'sales') AS item WHERE item ->> 'membership_id' = pg_temp.b_id(303)::TEXT
 $$;
+SELECT platform_private.ai_agents_ensure_rows(pg_temp.b_org());
+UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_temp.b_org() AND key = 'director';
+CREATE FUNCTION pg_temp.b_funnel() RETURNS INTEGER LANGUAGE SQL AS $$
+  SELECT (pg_temp.b_svc(format('SELECT platform.ai_agent_tool_funnel_stats_v1(%L, ''director'', %L::jsonb)', pg_temp.b_org(),
+    jsonb_build_object('from', ((statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE - 1)::TEXT,
+      'to', ((statement_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE + 1)::TEXT))) ->> 'created_leads')::INTEGER
+$$;
 SET LOCAL session_replication_role = replica;
 UPDATE platform.leads SET current_owner_membership_id = pg_temp.b_id(303) WHERE id = (SELECT lead_id FROM b_early);
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.b_assert(pg_temp.b_sales_line() @> '{"leads_open":1,"leads_new":1}'::JSONB, 'the owner has the lead before');
 SELECT pg_temp.b_assert(pg_temp.b_cohort(), 'marketing counts the lead before');
 CREATE TEMP TABLE b_open AS SELECT pg_temp.b_open_total() AS n;
+CREATE TEMP TABLE b_created AS SELECT pg_temp.b_funnel() AS n;
 SELECT pg_temp.b_assert(pg_temp.b_do('partner.save', jsonb_build_object('name', 'Курсы «Раньше»', 'kind', 'language_school',
   'contacts', jsonb_build_array(jsonb_build_object('channel', 'whatsapp', 'value', '+' || pg_temp.b_digits(77))))) ->> 'status'
   = 'created', 'partner for the early chat');
@@ -450,6 +489,20 @@ SELECT pg_temp.b_assert(platform_private.lead_is_partner(pg_temp.b_org(), (SELEC
 SELECT pg_temp.b_assert(NOT pg_temp.b_cohort(), 'marketing no longer counts it');
 SELECT pg_temp.b_assert(pg_temp.b_open_total() = (SELECT n - 1 FROM b_open), 'the sales report no longer counts it');
 SELECT pg_temp.b_assert(pg_temp.b_sales_line() IS NULL, 'nor the employee''s new leads');
+SELECT pg_temp.b_assert(pg_temp.b_funnel() = (SELECT n - 1 FROM b_created), 'the sales agent''s funnel no longer counts it');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.remove', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+  'contactId', (SELECT c.id FROM platform_private.b2b_partner_contacts c WHERE c.partner_id = pg_temp.b_partner('Курсы «Раньше»'))))
+  ->> 'status' = 'removed', 'the number is removed');
+SELECT pg_temp.b_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+      WHERE pc.conversation_id = pg_temp.b_conversation(pg_temp.b_digits(77)))
+    AND platform_private.lead_is_partner(pg_temp.b_org(), (SELECT lead_id FROM b_early))
+    AND NOT pg_temp.b_cohort() AND pg_temp.b_sales_line() IS NULL,
+  'the closed lead stays out of the reports without the contact');
+SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Раньше»'),
+  'channel', 'whatsapp', 'value', '+' || pg_temp.b_digits(77))) ->> 'status' = 'saved', 'the number is back');
+SELECT pg_temp.b_assert(EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+    WHERE pc.partner_id = pg_temp.b_partner('Курсы «Раньше»') AND pc.conversation_id = pg_temp.b_conversation(pg_temp.b_digits(77))),
+  'its closed-lead chat comes back to the partner');
 
 -- A lead already in work stays with sales, even after the chat is marked as a partner's.
 SELECT pg_temp.b_ingest(pg_temp.b_msg('early-2', pg_temp.b_digits(78), 'Здравствуйте, мы тоже курсы')) AS b_early2 \gset
@@ -492,6 +545,43 @@ SELECT pg_temp.b_assert(NOT (pg_temp.b_card(pg_temp.b_partner('Курсы «По
   @> jsonb_build_array(jsonb_build_object('conversationId', pg_temp.b_conversation(pg_temp.b_digits(41)))), 'not offered');
 SELECT pg_temp.b_assert(pg_temp.b_do('chat.claim', jsonb_build_object('partnerId', pg_temp.b_partner('Курсы «Покупатель»'),
   'conversationId', pg_temp.b_conversation(pg_temp.b_digits(41)))) ->> 'message' = 'b2b_chat_not_matching', 'not claimable');
+
+-- A chat linked earlier that became a buyer's: it is the family's, not the partner's.
+INSERT INTO platform_private.b2b_partner_conversations (organization_id, conversation_id, partner_id, linked_by)
+VALUES (pg_temp.b_org(), pg_temp.b_conversation(pg_temp.b_digits(41)), pg_temp.b_partner('Курсы «Покупатель»'), 'staff');
+SELECT pg_temp.b_assert(NOT platform_private.b2b_partner_chat(pg_temp.b_org(), pg_temp.b_conversation(pg_temp.b_digits(41)))
+  AND platform_private.b2b_partner_chat(pg_temp.b_org(), pg_temp.b_conversation('996000051301')),
+  'a buyer''s chat is not a partner chat');
+SELECT pg_temp.b_assert((pg_temp.b_card(pg_temp.b_partner('Курсы «Покупатель»')) -> 'chats') @> jsonb_build_array(
+    jsonb_build_object('conversationId', pg_temp.b_conversation(pg_temp.b_digits(41)), 'linked', TRUE, 'excluded', TRUE))
+  AND NOT (pg_temp.b_card(pg_temp.b_partner('Курсы «Покупатель»')) -> 'feed')
+    @> jsonb_build_array(jsonb_build_object('conversationId', pg_temp.b_conversation(pg_temp.b_digits(41)))),
+  'the card says so and shows none of its messages');
+SELECT pg_temp.b_ingest(pg_temp.b_msg('client-2', pg_temp.b_digits(41), 'Не пишите мне')) AS b_client2 \gset
+SELECT pg_temp.b_assert(NOT (pg_temp.b_row('Курсы «Покупатель»')).do_not_contact
+  AND (pg_temp.b_row('Курсы «Покупатель»')).stage = 'found', 'a client''s message never stops or moves a partner');
+CREATE FUNCTION pg_temp.b_no_agent(p_conv UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.b_svc(format('SELECT to_jsonb(platform.ai_agent_runtime_event_lead_is_test_v1(%L, ''whatsapp_inbound'', %L))',
+    pg_temp.b_org(), p_conv))
+$$;
+SELECT pg_temp.b_assert(pg_temp.b_no_agent(pg_temp.b_conversation('996000051301')) = 'true'::JSONB
+  AND pg_temp.b_no_agent(pg_temp.b_conversation(pg_temp.b_digits(41))) = 'false'::JSONB,
+  'no event agent in a partner chat; a client chat is as before');
+CREATE FUNCTION pg_temp.b_agent_chats() RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.b_svc(format('SELECT platform.ai_agent_tool_list_conversations_v1(%L, ''director'', %L::jsonb)',
+    pg_temp.b_org(), '{"filter":"all","limit":100}')) -> 'items'
+$$;
+SELECT pg_temp.b_assert(pg_temp.b_agent_chats() @> jsonb_build_array(jsonb_build_object('conversation_id',
+    pg_temp.b_conversation(pg_temp.b_digits(41))))
+  AND NOT pg_temp.b_agent_chats() @> jsonb_build_array(jsonb_build_object('conversation_id',
+    pg_temp.b_conversation('996000051301'))), 'the sales agents see client chats and no partner chats');
+-- A chat the system linked itself, whose person now has an open sales lead, is theirs as a client until staff says otherwise.
+SELECT pg_temp.b_assert(platform_private.b2b_partner_chat(pg_temp.b_org(), pg_temp.b_conversation(pg_temp.b_digits(78))),
+  'staff-linked chat with a lead stays the partner''s');
+UPDATE platform_private.b2b_partner_conversations SET linked_by = 'auto'
+  WHERE conversation_id = pg_temp.b_conversation(pg_temp.b_digits(78));
+SELECT pg_temp.b_assert(NOT platform_private.b2b_partner_chat(pg_temp.b_org(), pg_temp.b_conversation(pg_temp.b_digits(78))),
+  'auto-linked chat with a lead does not');
 
 -- ---------------------------------------------------------------------------
 -- 10. Журнал и безопасность чтения.

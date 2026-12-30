@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
-import { B2B_CHANNEL_LABELS, b2bSafeUrl, type B2bContact } from "@/lib/v3/b2b";
+import { B2B_CHANNEL_LABELS, b2bMailtoAddress, b2bSafeUrl, type B2bContact } from "@/lib/v3/b2b";
 
 import { ContactForm } from "./MessageForms";
 import { RemoveContact } from "./RemoveContact";
 
 function contactHref(contact: B2bContact): string | null {
-  if (contact.channel === "email") return `mailto:${contact.value}`;
+  if (contact.channel === "email") return b2bMailtoAddress(contact.value);
   if (contact.channel === "phone" || contact.channel === "whatsapp") return `tel:${contact.value.replace(/[^+\d]/g, "")}`;
   return `https://www.instagram.com/${contact.value.replace(/^@/, "").replace(/^.*instagram\.com\//i, "").split(/[/?]/)[0]}/`;
 }

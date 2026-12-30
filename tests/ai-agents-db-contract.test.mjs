@@ -24,6 +24,8 @@ import {
   AI_AGENT_DAILY_SPEND_RPC,
 } from "../src/lib/ai-agents/daily-cap.ts";
 import { ADMISSIONS_PIPELINE_DIRECTIONS, pipelineStepsFor } from "../src/lib/admissions-pipeline-steps.ts";
+import { UNIVERSITY_LEVELS } from "../src/lib/platform-university-catalog.ts";
+import { catalogApplicationDegree } from "../src/lib/portal/catalog-preparations.ts";
 import { AI_AUTOSEND_REASON_RU } from "../src/lib/v3/ai-agent-autosend.ts";
 import { AI_WINDOW_UNAVAILABLE } from "../src/lib/v3/ai-agent.ts";
 import {
@@ -938,6 +940,17 @@ test("curator tools suite: marker, rollback, no secret, no address, no real pers
   // After the last earlier block and inside the migration loop: additions only, so the fast boundary run stays possible.
   assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") > TEST_SCRIPT.indexOf("CHINA_ENTRY_STAGE_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_curator_tools.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+// Степень заявки из предложения агента — тем же правилом, что в приложении.
+test("a proposed university application gets the same degree word as the app's catalog adapter", () => {
+  const statement = /v_degree := CASE ([\s\S]*?) END;/u.exec(SOURCE_CURATOR)?.[1] ?? "";
+  const degrees = new Map([...statement.matchAll(/WHEN v_program ->> 'level' = '([a-z]+)' THEN '([a-z]+)'/gu)]
+    .map(([, level, degree]) => [level, degree]));
+  const kept = /IN \(([^)]*)\) THEN v_program ->> 'level'/u.exec(statement)?.[1] ?? "";
+  for (const [, level] of kept.matchAll(/'([a-z]+)'/gu)) degrees.set(level, level);
+  assert.deepEqual(Object.fromEntries(degrees),
+    Object.fromEntries(UNIVERSITY_LEVELS.map((level) => [level, catalogApplicationDegree(level)])));
 });
 
 // Шаг доски предлагается только тот, что есть на доске страны дела: база повторяет файлы досок (CLAUDE.md, «уровень 1»).

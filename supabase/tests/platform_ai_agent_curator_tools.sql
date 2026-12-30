@@ -13,7 +13,9 @@
 --     rights: a read-only curator, sales, another organization, service_role and anon are refused;
 --  5. a slot deadline changes only through set_document_slot_deadline_v1; the old next-step decision refuses the new kinds;
 --  6. a client with a case in both directions shows each curator only their own leads, cases, chats and notes (an ambiguous
---     lead or chat is closed to both); replaced, decided and outdated proposals answer truthfully.
+--     lead or chat is closed to both); a caseless lead that names another direction is closed; replaced, decided and outdated
+--     proposals answer truthfully;
+--  7. a catalog «doctorate» becomes an application «phd»; a card hidden from the board gets no step and no stale step moves it.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -238,7 +240,8 @@ INSERT INTO platform_private.university_catalog_publications (id, organization_i
   source_registry_id, status, reason, created_by_membership_id, reviewed_at, reviewed_by_membership_id)
 VALUES (pg_temp.a513_id(1500), pg_temp.a513_id(1), pg_temp.a513_id(1501), 0, 1, jsonb_build_object('name', 'A513 University',
   'country', 'CN', 'programs', jsonb_build_array(jsonb_build_object('id', 'cs-bsc', 'title', 'A513 Computer Science',
-  'level', 'bachelor'))), pg_temp.a513_id(1502), 'published', 'A513 synthetic publication', pg_temp.a513_id(301), clock_timestamp(),
+  'level', 'bachelor'), jsonb_build_object('id', 'cs-phd', 'title', 'A513 Computer Science PhD', 'level', 'doctorate'))),
+  pg_temp.a513_id(1502), 'published', 'A513 synthetic publication', pg_temp.a513_id(301), clock_timestamp(),
   pg_temp.a513_id(301));
 SET LOCAL session_replication_role = origin;
 
@@ -345,6 +348,21 @@ SELECT pg_temp.a513_assert(position(pg_temp.a513_id(903)::TEXT IN :'a513_dual_ch
   AND position(pg_temp.a513_id(904)::TEXT IN :'a513_dual_chats') = 0, 'the chat list skips them too');
 SELECT pg_temp.a513_assert(pg_temp.a513_tool('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(616))) ->> 'error' IS NULL,
   'a caseless lead of a CN-only client stays open');
+-- The direction written on a caseless lead counts too.
+UPDATE platform.leads SET interest_direction = 'CN' WHERE id = pg_temp.a513_id(616);
+SELECT pg_temp.a513_assert(pg_temp.a513_tool('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(616))) ->> 'error' IS NULL,
+  'a lead that names the own direction stays open');
+UPDATE platform.leads SET interest_direction = 'MY' WHERE id = pg_temp.a513_id(616);
+SELECT pg_temp.a513_assert(pg_temp.a513_tool(t.tool, t.args, t.agent) ->> 'message' = 'forbidden', t.what)
+FROM (VALUES
+  ('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(616)), 'curator-cn', 'a lead that asks for Malaysia is not Chinese'),
+  ('add_note', jsonb_build_object('lead_id', pg_temp.a513_id(616), 'body', 'A513'), 'curator-cn', 'no note on it either'),
+  ('get_lead', jsonb_build_object('lead_id', pg_temp.a513_id(616)), 'curator-my', 'nor Malaysian without a Malaysian case')
+) AS t(tool, args, agent, what);
+UPDATE platform.leads SET interest_direction = 'EU' WHERE id = pg_temp.a513_id(616);
+SELECT pg_temp.a513_assert(NOT platform_private.ai_agent_lead_visible(pg_temp.a513_id(1), 'CN', pg_temp.a513_id(616))
+  AND platform_private.ai_agent_lead_visible(pg_temp.a513_id(1), NULL, pg_temp.a513_id(616)), 'EU is Europe: closed to China only');
+UPDATE platform.leads SET interest_direction = NULL WHERE id = pg_temp.a513_id(616);
 SELECT pg_temp.a513_assert(pg_temp.a513_tool('get_client_card', jsonb_build_object('client_id', pg_temp.a513_id(503)), 'director')::TEXT
   LIKE '%' || pg_temp.a513_id(708)::TEXT || '%', 'the director still sees the whole client');
 
@@ -521,14 +539,12 @@ CREATE FUNCTION pg_temp.a513_dates(p_slots INTEGER[], p_days INTEGER) RETURNS JS
     'slot_ids', (SELECT jsonb_agg(pg_temp.a513_id(n)) FROM unnest(p_slots) n), 'due_on', to_char(current_date + p_days, 'YYYY-MM-DD'),
     'reason', 'Срок для проверки'))
 $$;
-CREATE FUNCTION pg_temp.a513_slots(p_suggestion JSONB) RETURNS TEXT LANGUAGE SQL AS $$
-  SELECT payload ->> 'slot_ids' FROM platform_private.agent_suggestions WHERE id = (p_suggestion ->> 'suggestion_id')::UUID
-$$;
 SELECT pg_temp.a513_dates(ARRAY[1305, 1307], 10) AS a513_da \gset
 SELECT pg_temp.a513_dates(ARRAY[1307], 20) AS a513_db \gset
-SELECT pg_temp.a513_assert(pg_temp.a513_status(:'a513_da'::JSONB) = 'pending'
-  AND pg_temp.a513_slots(:'a513_da'::JSONB) = jsonb_build_array(pg_temp.a513_id(1305))::TEXT
-  AND pg_temp.a513_status(:'a513_db'::JSONB) = 'pending', 'a new date takes its slot from the old proposal');
+SELECT pg_temp.a513_assert(pg_temp.a513_status(:'a513_da'::JSONB) = 'expired'
+  AND (SELECT count(*) FROM platform_private.agent_suggestions x WHERE x.case_id = pg_temp.a513_id(703) AND x.status = 'pending'
+    AND x.kind = 'document_deadline' AND x.payload -> 'slot_ids' = jsonb_build_array(pg_temp.a513_id(1305))) = 1
+  AND pg_temp.a513_status(:'a513_db'::JSONB) = 'pending', 'a new date takes its slot: the old card goes, the rest stays');
 SELECT pg_temp.a513_dates(ARRAY[1305, 1307], 10) AS a513_dc \gset
 SELECT pg_temp.a513_assert(:'a513_dc'::JSONB ->> 'suggestion_id' <> :'a513_da'::JSONB ->> 'suggestion_id'
   AND pg_temp.a513_status(:'a513_da'::JSONB) = 'expired' AND pg_temp.a513_status(:'a513_db'::JSONB) = 'expired'
@@ -538,6 +554,30 @@ SELECT pg_temp.a513_assert(pg_temp.a513_staff(2, format('SELECT platform.set_doc
   pg_temp.a513_id(1307), current_date + 7, pg_temp.a513_id(2013))) ->> 'error' IS NULL, 'the curator sets a date by hand');
 SELECT pg_temp.a513_assert(pg_temp.a513_decide(2, :'a513_dc'::JSONB, 'accept', 2014) ->> 'message' = 'agent_suggestion_stale',
   'a proposal does not overwrite the newer date');
+
+-- A newer date takes slots from a card a person may have open: that card is replaced as a whole, the rest is a new card.
+SELECT pg_temp.a513_dates(ARRAY[1305, 1307], 30) AS a513_de \gset
+SELECT pg_temp.a513_dates(ARRAY[1307], 31) AS a513_df \gset
+SELECT pg_temp.a513_assert(pg_temp.a513_status(:'a513_de'::JSONB) = 'expired'
+  AND pg_temp.a513_decide(2, :'a513_de'::JSONB, 'accept', 2017) ->> 'message' = 'agent_suggestion_not_pending'
+  AND (SELECT deadline FROM platform.document_slots WHERE id = pg_temp.a513_id(1305)) IS NULL,
+  'the old card writes nothing, not even a part');
+SELECT suggestion.id AS a513_rest_id FROM platform_private.agent_suggestions suggestion
+  WHERE suggestion.case_id = pg_temp.a513_id(703) AND suggestion.kind = 'document_deadline' AND suggestion.status = 'pending'
+    AND suggestion.payload -> 'slot_ids' = jsonb_build_array(pg_temp.a513_id(1305)) \gset
+SELECT pg_temp.a513_decide(2, jsonb_build_object('suggestion_id', :'a513_rest_id'), 'accept', 2018) AS a513_rest \gset
+SELECT pg_temp.a513_assert((:'a513_rest'::JSONB -> 'receipt' ->> 'slots')::INTEGER = 1
+  AND (SELECT (deadline AT TIME ZONE 'Asia/Bishkek')::DATE FROM platform.document_slots WHERE id = pg_temp.a513_id(1305))
+    = current_date + 30, 'the rest is a card of its own with the same date');
+
+-- A doctorate of the catalog is a PhD application.
+SELECT pg_temp.a513_tool('propose_university', jsonb_build_object('case_id', pg_temp.a513_id(703), 'institution_id', pg_temp.a513_id(1501),
+  'program_id', 'cs-phd', 'reason', 'Нужна докторантура')) AS a513_u3 \gset
+SELECT pg_temp.a513_assert((SELECT payload ->> 'degree' FROM platform_private.agent_suggestions
+  WHERE id = (:'a513_u3'::JSONB ->> 'suggestion_id')::UUID) = 'phd', 'doctorate becomes phd');
+SELECT pg_temp.a513_decide(2, :'a513_u3'::JSONB, 'accept', 2019) AS a513_a6 \gset
+SELECT pg_temp.a513_assert(:'a513_a6'::JSONB ->> 'status' = 'accepted' AND EXISTS (SELECT 1 FROM platform.university_applications
+  WHERE student_case_id = pg_temp.a513_id(703) AND degree = 'phd'), 'and the application is created with that degree');
 
 -- A repeat tells the truth: a replaced proposal is made anew, a dismissed one stays dismissed.
 SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'awaiting_decision',
@@ -558,6 +598,17 @@ SELECT pg_temp.a513_assert(:'a513_p4'::JSONB ->> 'suggestion_id' = :'a513_p3'::J
 -- The China board has no DDV.
 SELECT pg_temp.a513_assert(pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(705), 'stage', 'ddv',
   'reason', 'A513')) ->> 'message' = 'invalid_arguments', 'a step that is not on the country board is refused');
+
+-- A card removed from the board: no step is proposed, and an older step proposal no longer moves it back.
+SELECT pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(703), 'stage', 'ready_to_submit',
+  'reason', 'Документы собраны')) AS a513_h1 \gset
+SELECT pg_temp.a513_assert(pg_temp.a513_staff(2, format('SELECT platform.move_case_pipeline_v2(%L, %L, NULL, TRUE, %L)',
+  pg_temp.a513_id(1), pg_temp.a513_id(703), pg_temp.a513_id(2020))) ->> 'error' IS NULL, 'the curator removes the card');
+SELECT pg_temp.a513_assert(pg_temp.a513_decide(2, :'a513_h1'::JSONB, 'accept', 2021) ->> 'message' = 'agent_suggestion_stale'
+  AND (SELECT pipeline_hidden_at IS NOT NULL FROM platform.student_cases WHERE id = pg_temp.a513_id(703)),
+  'the card stays removed');
+SELECT pg_temp.a513_assert(pg_temp.a513_tool('propose_stage', jsonb_build_object('case_id', pg_temp.a513_id(703), 'stage', 'visa',
+  'reason', 'A513')) ->> 'message' = 'conflict', 'no new step for a removed card');
 
 -- A closed case: nothing can be accepted any more.
 SELECT pg_temp.a513_tool('propose_university', jsonb_build_object('case_id', pg_temp.a513_id(705), 'institution_id', pg_temp.a513_id(1501),

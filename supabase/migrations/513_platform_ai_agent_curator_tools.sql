@@ -78,7 +78,8 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT l.id FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.client_id = p_client_id))
 $$;
 
--- Лид виден по своим делам (канонический лид или передача в приёмную), без своих дел — по правилу клиента выше.
+-- Лид виден по своим делам (канонический лид или передача в приёмную). Без своих дел — по правилу клиента выше, и только если
+-- заявленное в лиде направление пустое или это направление агента (лид «Малайзия» клиента с китайским делом — не его).
 CREATE FUNCTION platform_private.ai_agent_lead_visible(p_organization_id UUID, p_direction TEXT, p_lead_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WITH own AS MATERIALIZED (
@@ -91,7 +92,9 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     WHEN p_direction IS NULL THEN TRUE
     WHEN EXISTS (SELECT 1 FROM own) THEN EXISTS (SELECT 1 FROM own WHERE direction = p_direction)
       AND NOT EXISTS (SELECT 1 FROM own WHERE direction <> p_direction)
-    ELSE COALESCE((SELECT platform_private.ai_agent_client_only(p_organization_id, p_direction, l.client_id)
+    ELSE COALESCE((SELECT (l.interest_direction IS NULL
+          OR CASE l.interest_direction WHEN 'EU' THEN 'EUROPE' ELSE l.interest_direction END = p_direction)
+        AND platform_private.ai_agent_client_only(p_organization_id, p_direction, l.client_id)
       FROM platform.leads l WHERE l.organization_id = p_organization_id AND l.id = p_lead_id), FALSE)
   END
 $$;
@@ -385,16 +388,25 @@ BEGIN
   IF v_prior IS NOT NULL THEN
     RETURN v_prior;
   END IF;
-  -- Новое предложение забирает свои пункты у прежних: у пункта не бывает двух предложенных сроков.
+  -- Новое предложение забирает свои пункты у прежних: у пункта не бывает двух предложенных сроков. Прежняя карточка гаснет
+  -- целиком (нажатие на неё ответит «заменено», а не запишет часть сроков), остаток её пунктов ложится новой строкой.
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'agent_suggestion:' || p_organization_id::TEXT || ':' || c.id::TEXT || ':document_deadline', 0));
-  UPDATE platform_private.agent_suggestions x SET payload = jsonb_set(x.payload, '{slot_ids}', t.rest),
-    status = CASE WHEN t.rest = '[]'::JSONB THEN 'expired' ELSE x.status END
-  FROM (SELECT y.id, COALESCE(jsonb_agg(e.value ORDER BY e.value) FILTER (WHERE NOT e.value::UUID = ANY (v_ids)), '[]'::JSONB) AS rest
+  WITH taken AS (
+    SELECT y.id, COALESCE(jsonb_agg(e.value ORDER BY e.value) FILTER (WHERE NOT e.value::UUID = ANY (v_ids)), '[]'::JSONB) AS rest
     FROM platform_private.agent_suggestions y CROSS JOIN LATERAL jsonb_array_elements_text(y.payload -> 'slot_ids') e
     WHERE y.organization_id = p_organization_id AND y.case_id = c.id AND y.kind = 'document_deadline' AND y.status = 'pending'
-    GROUP BY y.id HAVING bool_or(e.value::UUID = ANY (v_ids))) t
-  WHERE x.id = t.id;
+    GROUP BY y.id HAVING bool_or(e.value::UUID = ANY (v_ids))
+  ), expired AS (
+    UPDATE platform_private.agent_suggestions x SET status = 'expired' FROM taken t WHERE x.id = t.id
+    RETURNING x.*, t.rest
+  )
+  INSERT INTO platform_private.agent_suggestions (organization_id, kind, case_id, run_id, agent_key, text, due_on, reason,
+    target_key, payload, created_at, expires_at)
+  SELECT x.organization_id, x.kind, x.case_id, x.run_id, x.agent_key, x.text, x.due_on, x.reason,
+    md5((SELECT string_agg(r.value, ',' ORDER BY r.value) FROM jsonb_array_elements_text(x.rest) r)),
+    jsonb_set(x.payload, '{slot_ids}', x.rest), x.created_at, x.expires_at
+  FROM expired x WHERE x.rest <> '[]'::JSONB;
   -- Прежние сроки пунктов: если их с тех пор поменяли, предложение уже не принять.
   SELECT jsonb_object_agg(x.id, x.deadline) INTO v_before FROM platform.document_slots x
   WHERE x.organization_id = p_organization_id AND x.id = ANY (v_ids);
@@ -433,8 +445,9 @@ BEGIN
       AND x.catalog_institution_id = ci.id AND x.program_name = v_title AND x.status NOT IN ('rejected', 'withdrawn')) THEN
     RAISE EXCEPTION 'conflict' USING ERRCODE = '55000';
   END IF;
-  v_degree := CASE WHEN v_program ->> 'level' IN ('foundation', 'language', 'diploma', 'bachelor', 'master', 'phd')
-    THEN v_program ->> 'level' END;
+  -- Степень заявки отличается от уровня каталога только «doctorate» → «phd» (catalogApplicationDegree, тест расхождения).
+  v_degree := CASE WHEN v_program ->> 'level' = 'doctorate' THEN 'phd'
+    WHEN v_program ->> 'level' IN ('foundation', 'language', 'diploma', 'bachelor', 'master') THEN v_program ->> 'level' END;
   v_key := platform_private.ai_agent_auto_key('propose_university', jsonb_build_array(c.id, ci.id, p_args ->> 'program_id'));
   v_prior := platform_private.agent_proposal_replay(p_organization_id,
     platform_private.ai_agent_dedupe_once(p_organization_id, p_agent_key, v_key), '{}'::JSONB);
@@ -459,7 +472,8 @@ BEGIN
   IF NOT v_stage = ANY (platform_private.admissions_board_stages(c.target_country)) THEN
     RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
   END IF;
-  IF c.pipeline_stage = v_stage THEN
+  -- Карточку, убранную с доски, предложение не возвращает: это решает человек.
+  IF c.pipeline_stage = v_stage OR c.pipeline_hidden_at IS NOT NULL THEN
     RAISE EXCEPTION 'conflict' USING ERRCODE = '55000';
   END IF;
   v_key := platform_private.ai_agent_auto_key('propose_stage', jsonb_build_array(c.id, v_stage, c.pipeline_version));
@@ -617,7 +631,7 @@ BEGIN
   ELSIF s.kind = 'stage' THEN
     RETURN jsonb_build_object('stage', s.payload ->> 'stage', 'from_stage', s.payload ->> 'from_stage',
       'direction', c.admissions_direction, 'country', c.target_country,
-      'current', v_active AND c.pipeline_version = (s.payload ->> 'pipeline_version')::BIGINT
+      'current', v_active AND c.pipeline_hidden_at IS NULL AND c.pipeline_version = (s.payload ->> 'pipeline_version')::BIGINT
         AND s.payload ->> 'stage' = ANY (platform_private.admissions_board_stages(c.target_country)));
   END IF;
   RETURN '{}'::JSONB;

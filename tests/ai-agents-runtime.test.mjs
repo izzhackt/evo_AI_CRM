@@ -1539,6 +1539,21 @@ test("пункт 1: web_search и web_fetch выключены поштучно 
   }
 });
 
+test("«Партнёры (B2B)»: своя среда с открытой сетью и свой набор встроенных инструментов — поиск открыт, bash и запись выключены", async () => {
+  const b2b = syncSetup({ config: { ...FRESH_CONFIG, key: "b2b", title: "Партнёры (B2B)", scheduleCron: null, runBudgetUsd: 1.5 } });
+  const result = await syncAiAgent(b2b.ctx, { key: "b2b", requestId: REQ_ID }, b2b.deps);
+  assert.equal(result.ok, true);
+  const environment = b2b.claude.callsFor("POST", "/v1/environments")[0].body;
+  assert.equal(environment.name, "evo-crm-agents-b2b", "не общая среда агентов с данными CRM");
+  assert.deepEqual(environment.config, { type: "cloud", networking: { type: "unrestricted" } });
+  const tools = b2b.claude.callsFor("POST", "/v1/agents")[0].body.tools;
+  assert.deepEqual(tools[0].configs, [
+    { name: "bash", enabled: false }, { name: "write", enabled: false }, { name: "edit", enabled: false },
+    { type: "web_fetch", name: "web_fetch", max_content_tokens: 20_000 },
+  ]);
+  assert.equal(tools[1].type, "mcp_toolset", "инструменты CRM — как у всех");
+});
+
 test("пункт 1: выключенные встроенные инструменты входят в хеш конфигурации («нужна синхронизация» у уже синхронизированных агентов)", async () => {
   const { AI_AGENT_DISABLED_BUILTIN_TOOLS } = await import("../src/lib/ai-agents/contract.ts");
   const input = {

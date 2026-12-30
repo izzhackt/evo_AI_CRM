@@ -1160,6 +1160,10 @@ export const AI_AGENT_STARTERS: Readonly<Record<AiAgentKey, readonly string[]>> 
   "curator-eu": ["У каких студентов просрочены документы или задачи?"],
   "curator-ae": ["У каких студентов просрочены документы или задачи?"],
   "curator-tr": ["У каких студентов просрочены документы или задачи?"],
+  b2b: [
+    "Найди 20 частных школ Бишкека и подготовь им предложения",
+    "Кто из партнёров ждёт ответа? Подготовь черновики",
+  ],
 };
 
 /* ----------------------------------------------------------------- слова ошибок */
@@ -1211,6 +1215,7 @@ export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   agent_disabled: "Агент выключен — включите его в настройках.",
   agent_not_synced: "Агент ещё не синхронизирован с Claude. CRM делает это сама; если не вышло, администратор повторит в «Настройках».",
   run_in_progress: "Агент уже работает над поручением — дождитесь конца.",
+  daily_limit: "Суточный лимит агента на сегодня исчерпан — поручите завтра.",
   invalid_input: "Проверьте данные и повторите.",
   invalid_patch: "Проверьте значения настроек и повторите.",
   duplicate: "Это поручение уже отправлено.",
@@ -1250,6 +1255,7 @@ export function mapAiAgentsDbError(error: Readonly<{ code?: string | null; messa
     [/agent_not_synced/u, "agent_not_synced"],
     [/agent_disabled/u, "agent_disabled"],
     [/run_in_progress/u, "run_in_progress"],
+    [/daily_limit/u, "daily_limit"],
   ];
   for (const [pattern, mapped] of table) if (pattern.test(message)) return mapped;
   if (code === "42501") return "forbidden";

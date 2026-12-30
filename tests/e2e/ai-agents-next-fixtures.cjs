@@ -35,7 +35,8 @@ function makeFixtures(catalog) {
   const LIST = {
     agents: catalog.map((entry) => unset.has(entry.key)
       ? listItem(entry, { enabled: false, hasInstructionsOverride: false, sync: sync({ status: "never", claudeAgentId: null, configHash: null }), stats: stats({ runs7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null, runsPerDay14: new Array(14).fill(0) }) })
-      : entry.key === "curator-eu" ? listItem(entry, { stats: stats({ runs7d: 0, failed7d: 0, actions7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null, runsPerDay14: new Array(14).fill(0) }) })
+      // «Европа» и «Партнёры» включены, но за неделю не работали (черновики «Партнёров» лежат у партнёров, не здесь).
+      : entry.key === "curator-eu" || entry.key === "b2b" ? listItem(entry, { stats: stats({ runs7d: 0, failed7d: 0, actions7d: 0, costCents7d: 0, draftsPending: 0, lastRunAt: null, lastRunStatus: null, runsPerDay14: new Array(14).fill(0) }) })
       : entry.key === "sales" ? listItem(entry, { autoSend: true, stats: stats({ draftsPending: 7 }) })
         : entry.key === "curator-cn" ? listItem(entry, { stats: stats({ draftsPending: 0, lastRunStatus: "failed" }) })
           : listItem(entry)),

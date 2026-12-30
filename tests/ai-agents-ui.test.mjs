@@ -327,7 +327,7 @@ test("ошибки: сообщения базы → коды → русские 
 
 test("разбор ответов RPC: нормальная форма проходит, кривая — ошибка формы, а не падение страницы", () => {
   const list = parseAiAgentsList(JSON.parse(JSON.stringify(LIST)));
-  assert.equal(list.agents.length, 7);
+  assert.equal(list.agents.length, 8);
   assert.equal(list.agents[0].stats.runsPerDay14.length, 14);
   assert.equal(parseAiAgentsList({ ...LIST, agents: LIST.agents.map((a) => ({ ...a, stats: { ...a.stats, runsPerDay14: [1, 2] } })) }).agents[0].stats.runsPerDay14.length, 14, "короткий ряд дополняется нулями слева");
   assert.throws(() => parseAiAgentsList({ ...LIST, agents: [{ ...LIST.agents[0], key: "unknown" }] }), AiAgentsShapeError);
@@ -357,7 +357,7 @@ test("разбор ответов RPC: нормальная форма прох�
 
 /* --------------------------------------------- маршрут, права, пункт меню */
 
-test("маршруты: хаб и семь страниц агентов подключены, чужие — нет; MCP — приватный путь", () => {
+test("маршруты: хаб и восемь страниц агентов подключены, чужие — нет; MCP — приватный путь", () => {
   assert.equal(isConnectedPlatformPage("/ai-agents"), true);
   for (const key of AI_AGENT_KEYS) assert.equal(isConnectedPlatformPage(`/ai-agents/${key}`), true, key);
   for (const path of ["/ai-agents/unknown", "/ai-agents/director/extra", "/ai-agents/", "/ai-agents/Director", "/ai-agents/director?x=1"]) {

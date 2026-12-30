@@ -77,6 +77,7 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<AiAgentRunErrorCode, string>> =
   create_unconfirmed: "Claude не подтвердил создание сессии — она могла запуститься. Проверьте раздел «Запуски» и повторите позже",
   not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор",
   rules_rejected: "Правила изменились, а этот чат их не принимает. Начните новый чат",
+  daily_limit: "Суточный лимит агента на сегодня исчерпан. Поручите завтра",
 });
 
 const fail = (code: AiAgentRunErrorCode, message?: string): { ok: false; code: AiAgentRunErrorCode; message: string } =>
@@ -227,6 +228,7 @@ export function authorizeFailure(outcome: Extract<RpcOutcome, { ok: false }>): {
   if (failureHas(outcome, "agent_disabled")) return fail("agent_disabled");
   if (failureHas(outcome, "agent_not_synced")) return fail("agent_not_synced");
   if (failureHas(outcome, "run_in_progress")) return fail("run_in_progress");
+  if (failureHas(outcome, "daily_limit")) return fail("daily_limit");
   return fail("unavailable");
 }
 
@@ -429,6 +431,7 @@ export async function startAiAgentRunImpl(
   if (reservation.reserved !== true) {
     const existing = stringOrNull(reservation.existingRunId);
     if (reservation.reason === "duplicate" && existing) return { ok: true, runId: existing };
+    if (reservation.reason === "daily_limit") return fail("daily_limit");
     return reservation.reason === "run_in_progress" ? fail("run_in_progress") : fail("unavailable");
   }
   const runId = stringOrNull(reservation.runId);

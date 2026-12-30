@@ -41,10 +41,6 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
       CASE WHEN r.fields->>'service_cost_minor' ~ '^[0-9]{1,15}$' THEN (r.fields->>'service_cost_minor')::BIGINT END AS cost_minor
     FROM platform_private.sales_register r
     WHERE r.organization_id = p_organization_id AND NOT r.archived
-  ), fees AS (
-    SELECT o.student_case_id AS case_id, o.currency, sum(o.amount_minor) AS amount_minor FROM platform.payment_obligations o
-    WHERE o.organization_id = p_organization_id AND o.category = 'evo_service_fee' AND o.archived_at IS NULL
-    GROUP BY 1, 2
   ), case_phones AS (
     SELECT DISTINCT f.student_case_id AS case_id, right(regexp_replace(f.value, '[^0-9]', '', 'g'), 9) AS phone9
     FROM platform.student_profile_fields f
@@ -55,7 +51,11 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
       -- У лида одно открытое и сколько угодно закрытых дел, а продажа — одно: не закрытое ещё до подписания, затем то, где
       -- оплата EVO равна цене продажи, затем открытое, затем самое позднее.
       SELECT c.id FROM platform.student_cases c
-      LEFT JOIN fees f ON f.case_id = c.id AND f.currency = s.fields->>'service_cost_currency'
+      -- Взнос дела берётся по индексу дела: общий список взносов перебирался бы на каждую продажу.
+      CROSS JOIN LATERAL (
+        SELECT sum(o.amount_minor) AS amount_minor FROM platform.payment_obligations o
+        WHERE o.organization_id = c.organization_id AND o.student_case_id = c.id AND o.category = 'evo_service_fee'
+          AND o.archived_at IS NULL AND o.currency = s.fields->>'service_cost_currency') f
       WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = s.lead_id
       ORDER BY coalesce(to_char(c.closed_at AT TIME ZONE 'Asia/Bishkek', 'YYYY-MM-DD') < s.signed_on, FALSE),
         (f.amount_minor = s.cost_minor) IS TRUE DESC, c.state IN ('pending', 'active') DESC,

@@ -383,12 +383,21 @@ BEGIN
   v_direction := CASE p_args ->> 'direction' WHEN 'EUROPE' THEN 'EU' ELSE p_args ->> 'direction' END;
 
   WITH
+  -- Перенесённые из amoCRM: карточку завёл сам перенос (дата карточки — дата сделки); сделка, дописанная в уже бывшую
+  -- карточку, не считается. Их источник не переносился, поэтому в отчёте он — previous_crm, и в отборе по источнику тоже.
+  transferred AS MATERIALIZED (
+    SELECT DISTINCT e.lead_id
+    FROM platform.external_identifiers e
+    JOIN platform.leads l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
+    WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'),
   scope AS MATERIALIZED (
     SELECT l.id, l.lifecycle_state::TEXT AS lifecycle, l.stage_key, l.source_key, l.created_at,
       l.current_owner_membership_id AS owner_id, l.next_action_due_date AS due_on
     FROM platform.leads l
+    LEFT JOIN transferred t ON t.lead_id = l.id
     WHERE l.organization_id = p_organization_id AND NOT l.is_test
-      AND (NOT p_args ? 'source' OR l.source_key = p_args ->> 'source')
+      AND (NOT p_args ? 'source'
+        OR CASE WHEN t.lead_id IS NULL THEN l.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
   handed AS MATERIALIZED (
     SELECT DISTINCT h.lead_id FROM platform_private.sales_lead_handoffs(p_organization_id,
@@ -416,30 +425,34 @@ BEGIN
     WHERE s.lifecycle = 'open' AND s.id NOT IN (SELECT h.lead_id FROM handed h)),
   moved AS MATERIALIZED (
     SELECT DISTINCT e.lead_id, e.stage_key FROM entries e WHERE e.entered_at >= v_from_ts AND e.entered_at < v_to_ts),
-  closed AS MATERIALIZED (
-    SELECT e.after_state ->> 'reason' AS reason, (e.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day
+  -- Пачка — 10 и больше закрытий одним человеком за минуту: действие по списку, а не разбор лидов по одному (считается
+  -- до отбора по источнику и направлению, чтобы отбор не прятал пачку).
+  closed_all AS MATERIALIZED (
+    SELECT e.resource_id, e.after_state ->> 'reason' AS reason, (e.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day,
+      count(*) OVER (PARTITION BY e.actor_principal, date_trunc('minute', e.created_at)) >= 10 AS bulk
     FROM platform.audit_events e
     WHERE e.organization_id = p_organization_id AND e.action = 'lead.lifecycle.change' AND e.resource_type = 'lead'
-      AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts
-      AND e.resource_id IN (SELECT s.id FROM scope s)),
+      AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts),
+  closed AS MATERIALIZED (
+    SELECT ca.reason, ca.day, ca.bulk FROM closed_all ca WHERE ca.resource_id IN (SELECT s.id FROM scope s)),
   -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
   cohort AS MATERIALIZED (
     SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
-      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key
+      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key, t.lead_id IS NOT NULL AS imported
     FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
     JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
-    WHERE (NOT p_args ? 'source' OR c.source_key = p_args ->> 'source')
+    LEFT JOIN transferred t ON t.lead_id = c.lead_id
+    WHERE (NOT p_args ? 'source'
+        OR CASE WHEN t.lead_id IS NULL THEN c.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
   -- Перенесённые из amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге. Вне итога
   -- только карточки, что телефония завела по звонку с незнакомого номера. То же правило у дашборда «Сегодня»
   -- (izzhackt/evo_AI_CRM#1941; после слияния обоих свести в одну функцию).
-  marks AS MATERIALIZED (
-    SELECT e.lead_id,
-      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
-      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
-    FROM cohort c
-    JOIN platform.external_identifiers e ON e.organization_id = p_organization_id AND e.lead_id = c.id
-    GROUP BY e.lead_id),
+  auto_calls AS MATERIALIZED (
+    SELECT DISTINCT e.lead_id
+    FROM platform.external_identifiers e
+    WHERE e.organization_id = p_organization_id AND e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead'
+      AND e.lead_id IN (SELECT c.id FROM cohort c)),
   -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или записан переход в него
   -- либо из него (перенесённый уже стоял на встрече, когда его двинули дальше); передача без отметки — не встреча.
   history AS MATERIALIZED (
@@ -456,19 +469,18 @@ BEGIN
   facts AS MATERIALIZED (
     SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
       -- Источник перенесённых не переносился (в базе у всех «other»): в источниках они отдельной строкой, как на «Сегодня».
-      CASE WHEN COALESCE(m.imported, FALSE) THEN 'previous_crm' ELSE c.source_key END AS source_shown,
+      CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END AS source_shown,
       CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
-      COALESCE(m.imported, FALSE) AS imported,
-      NOT COALESCE(m.imported, FALSE) AND c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) AS from_calls,
+      c.imported,
+      NOT c.imported AND c.source_key = 'phone_call' AND ac.lead_id IS NOT NULL AS from_calls,
       COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
         OR COALESCE(h.meeting, FALSE) AS meeting,
       COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
       -- Перенесённый, закрытый без единой записанной смены этапа и не считающийся квалифицированным: был ли он им до
       -- переноса, CRM не знает.
-      COALESCE(m.imported, FALSE) AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified
-        AS closed_without_history
+      c.imported AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified AS closed_without_history
     FROM cohort c
-    LEFT JOIN marks m ON m.lead_id = c.id
+    LEFT JOIN auto_calls ac ON ac.lead_id = c.id
     LEFT JOIN history h ON h.lead_id = c.id),
   parts AS (
     SELECT v.part, jsonb_build_object('leads', count(f.id), 'qualified', count(*) FILTER (WHERE f.qualified),
@@ -542,7 +554,11 @@ BEGIN
       'by_reason', COALESCE((SELECT jsonb_object_agg(g.reason, g.n)
         FROM (SELECT COALESCE(reason, 'unknown') AS reason, count(*) AS n FROM closed GROUP BY 1) g), '{}'::JSONB),
       'largest_day', (SELECT jsonb_build_object('date', g.day, 'count', g.n)
-        FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g)),
+        FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g),
+      'bulk', (SELECT jsonb_build_object('count', count(*), 'days', jsonb_agg(DISTINCT c.day ORDER BY c.day), 'note',
+          'Закрыты пачками (10 и больше за минуту одним действием): это не разбор лидов по одному. Не считай это '
+          || 'изменением спроса и не оценивай по этим закрытиям менеджеров.')
+        FROM closed c WHERE c.bulk HAVING count(*) > 0)),
     'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи», но без тестовых', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
         'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
         'no_step', count(*) FILTER (WHERE due_on IS NULL),

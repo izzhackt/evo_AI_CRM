@@ -197,6 +197,14 @@ INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, 
   after_state, reason, request_id, created_at)
 VALUES (pg_temp.sr_id(1), 'system', 'sr513', 'lead.lifecycle.change', 'lead', pg_temp.sr_id(3005),
   '{"lifecycle":"closed","reason":"other"}', 'synthetic', pg_temp.sr_id(3300), '2026-10-20 12:00+06');
+-- Сентябрьские закрытия: десять за одну минуту — пачка; девять за другую минуту и одно отдельное — нет.
+INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, action, resource_type, resource_id,
+  after_state, reason, request_id, created_at)
+SELECT pg_temp.sr_id(1), 'system', 'sr513', 'lead.lifecycle.change', 'lead', pg_temp.sr_id(3012),
+  '{"lifecycle":"closed","reason":"other"}', 'synthetic', pg_temp.sr_id(3310 + k.n), k.at
+FROM (SELECT g AS n, TIMESTAMPTZ '2026-09-15 12:00:00+06' + g * INTERVAL '1 second' AS at FROM generate_series(1, 10) g
+  UNION ALL SELECT g, TIMESTAMPTZ '2026-09-17 09:00:00+06' + g * INTERVAL '1 second' FROM generate_series(11, 19) g
+  UNION ALL SELECT 20, TIMESTAMPTZ '2026-09-16 10:00:00+06') k;
 -- 3007 передан в сопровождение.
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
   operational_stage, state, handoff_at, current_scope_id, current_scope_version, pipeline_stage, canonical_client_id, canonical_lead_id)
@@ -355,6 +363,15 @@ SELECT pg_temp.sr_assert((SELECT count(*) = count(DISTINCT x ->> 'currency') AND
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_funnel \gset
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","direction":"EUROPE"}') AS sr_europe \gset
+-- Отбор по источнику совпадает с by_source: у перенесённых он previous_crm, и в свой прежний «other» они не попадают.
+SELECT pg_temp.sr_assert(
+  pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"previous_crm"}')
+    #>> '{ok,cohort,leads}' = '2'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"other"}')
+    #>> '{ok,cohort,with_calls,leads}' = '0'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"whatsapp"}')
+    #>> '{ok,cohort,leads}' = '3',
+  'source filter');
 SELECT pg_temp.sr_assert(:'sr_europe'::JSONB #>> '{ok,cohort,with_calls,leads}' = '1'
   AND :'sr_europe'::JSONB #>> '{ok,cohort,from_calls,leads}' = '1'
   AND :'sr_europe'::JSONB #>> '{ok,cohort,leads}' = '0', 'europe leads: ' || :'sr_europe');
@@ -375,7 +392,8 @@ SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,by_source}'
   'funnel cohort by source and stage: ' || :'sr_funnel');
 SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,stage_entries}'
     = '[{"stage":"qualified","leads":2},{"stage":"meeting_completed","leads":1},{"stage":"meeting_scheduled","leads":1}]'::JSONB
-  AND :'sr_funnel'::JSONB #> '{ok,closed}' = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1}}'::JSONB,
+  AND :'sr_funnel'::JSONB #> '{ok,closed}'
+    = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1},"bulk":null}'::JSONB,
   'funnel period: ' || :'sr_funnel');
 -- Сверка: with_calls — это «Маркетинг» на тех же данных (за октябрь и за весь набор), главные числа и карточки телефонии
 -- в сумме дают with_calls, а перенесённые входят в главные числа.
@@ -409,6 +427,9 @@ SELECT pg_temp.sr_assert((:'sr_september'::JSONB #> '{ok,cohort}') - 'rule'
   AND :'sr_september'::JSONB #> '{ok,by_source}'
     = '[{"source":"previous_crm","leads":3,"qualified":1,"meeting":1,"met":1,"handed":0}]'::JSONB,
   'imported only: ' || :'sr_september');
+SELECT pg_temp.sr_assert((:'sr_september'::JSONB #> '{ok,closed,bulk}') - 'note' = '{"count":10,"days":["2026-09-15"]}'::JSONB
+  AND :'sr_september'::JSONB #>> '{ok,closed,count}' = '20' AND :'sr_september'::JSONB #>> '{ok,closed,bulk,note}' LIKE 'Закрыты пачками%',
+  'bulk closings: ' || :'sr_september');
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'

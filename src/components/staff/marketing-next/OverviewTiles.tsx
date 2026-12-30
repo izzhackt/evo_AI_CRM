@@ -1,36 +1,55 @@
 import { StatTile } from "@/components/kit";
-import { Card } from "@/components/ui/card";
 import type { MarketingOverview } from "@/lib/marketing-contract";
-import { formatMinor } from "@/lib/marketing-view";
+import { costPerLead, formatMinor, formatPerLead, priceHeadline, spendCoverage } from "@/lib/marketing-view";
 
-import { n } from "./marketing-next-format";
+import { leadsWord, n, shortSpan } from "./marketing-next-format";
+
+type Coverage = ReturnType<typeof spendCoverage>;
 
 /**
- * Числа периода из того же чтения, что таблицы ниже. Заявки, договоры и оплатившие — одна карточка-воронка в три колонки с линиями
- * между ними (14.11.2026, решение владельца: объединить три плитки): путь от заявки до оплаты читается одной строкой.
- * Введённый расход (суммы по валютам, без пересчёта) — своей плиткой: на телефоне во всю строку, сумма «1 200 USD · 500 EUR» шире
- * половины ряда на 320 px и переносится по валютам.
+ * Крупное число цены, его подпись и основание под ним. «Не меньше» — нижняя граница: либо в знаменателе вместе с
+ * неизвестными, либо расход записан не за все дни периода (настоящий расход не меньше записанного, значит и цена не ниже).
+ * Слово стоит в подписи, а не перед числом: рядом с суммой оно не помещается в плитку на узком ноутбуке.
  */
-export function OverviewTiles({ overview }: Readonly<{ overview: MarketingOverview }>) {
-  const { cohort, spend } = overview;
-  const spendText = spend.insideTotals.length ? spend.insideTotals.map((total) => formatMinor(total.amountMinor, total.currency)).join(" · ") : null;
-  const steps = [
-    { label: "Заявки", value: n(cohort.total), hint: `открыты ${n(cohort.openCount)}` },
-    { label: "Договор", value: n(cohort.totals.contract), hint: "на сегодня" },
-    { label: "Оплатили", value: n(cohort.totals.paid), hint: "на сегодня" },
-  ];
+function price(overview: MarketingOverview, coverage: Coverage): Readonly<{ label: string; value: string | null; hint: string }> {
+  const label = "Цена лида из рекламы";
+  const cost = costPerLead(overview);
+  if (cost.status === "no_spend") return { label, value: null, hint: overview.spend.partiallyOverlapping.length ? "расход на другие даты" : "расход не записан" };
+  if (cost.status === "mixed_currencies") return { label, value: null, hint: "расход в разных валютах" };
+  const headline = priceHeadline(cost);
+  if (!headline) return { label, value: null, hint: "мало лидов из рекламы" };
+  const { level, currency } = headline;
+  const gap = coverage !== null && !coverage.full;
+  const unknown = level.key === "with_unknown";
+  const basis = unknown ? (gap ? "с неизвестными" : "если все без источника — из рекламы") : `${leadsWord(level.leads)}${gap ? "" : " из рекламы"}`;
+  return { label: unknown || gap ? "Цена лида, не меньше" : label, value: formatPerLead(level.perLeadMinor!, currency), hint: gap ? `${basis} · расход неполный` : basis };
+}
+
+/** Подпись под расходом: записан за весь период, только за часть (какую) или не записан. */
+function spendHint(overview: MarketingOverview, coverage: Coverage): string {
+  if (!coverage) return overview.spend.partiallyOverlapping.length ? "есть записи на другие даты" : "не записан";
+  if (coverage.full) return "записан вручную";
+  return coverage.contiguous ? `только за ${shortSpan(coverage.from, coverage.to)}` : "не за все дни периода";
+}
+
+/**
+ * Пять чисел периода: лиды, сколько из них дошли до договора, все договоры по дате (они в основном не из этих лидов),
+ * расход и цена лида. Значения те же, что у таблиц «Каналов» — из одного чтения; нет значения — «—».
+ */
+export function OverviewTiles({ overview, range, leadsHref, contractLeadsHref }: Readonly<{ overview: MarketingOverview; range: Readonly<{ from: string; to: string }>; leadsHref: string; contractLeadsHref: string }>) {
+  const { cohort, sales, spend } = overview;
+  const { contract, paid } = cohort.totals;
+  const spent = spend.insideTotals.length ? spend.insideTotals.map((total) => formatMinor(total.amountMinor, total.currency)).join(" · ") : null;
+  const coverage = spendCoverage(overview, range);
+  const cost = price(overview, coverage);
   return (
-    <div className="grid gap-3 md:grid-cols-4" data-testid="marketing-tiles">
-      <Card size="sm" className="flex-row gap-0 data-[size=sm]:gap-0 md:col-span-3" data-testid="marketing-funnel">
-        {steps.map((step) => (
-          <div key={step.label} className="grid min-w-0 flex-1 content-start gap-1 border-s border-border px-3 first:border-s-0 sm:px-4">
-            <p className="t-caption text-fg-3">{step.label}</p>
-            <p className="t-figure text-fg [overflow-wrap:anywhere]">{step.value}</p>
-            <p className="t-meta text-fg-3">{step.hint}</p>
-          </div>
-        ))}
-      </Card>
-      <div className="[overflow-wrap:anywhere]"><StatTile label="Расход" value={spendText} hint={spendText ? "введён вручную" : undefined} /></div>
+    <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-5 [overflow-wrap:anywhere]" data-testid="marketing-tiles">
+      <StatTile label="Лиды" value={n(cohort.total)} hint={`открыты ${n(cohort.openCount)}`} href={leadsHref} />
+      {/* Оплата не часть договоров: лид мог оплатить без даты договора, поэтому «из всех». */}
+      <StatTile label="Из них с договором" value={n(contract)} hint={contract === 0 && paid === 0 && sales.total > 0 ? "договоры периода не из них" : `из всех лидов оплатили ${n(paid)}`} href={contractLeadsHref} />
+      <StatTile label="Договоры за период" value={n(sales.total)} hint="по дате договора" />
+      <StatTile label="Расход на рекламу" value={spent} hint={spendHint(overview, coverage)} />
+      <StatTile label={cost.label} value={cost.value} hint={cost.hint} />
     </div>
   );
 }

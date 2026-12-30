@@ -12,12 +12,23 @@ export type MarketingOverviewBody = Readonly<{
   read: MarketingOverviewRead;
   recent: Readonly<{ leads: number; spendRows: number }> | null;
   range: Readonly<{ from: string; to: string }>;
+  /** Даты периода словами («1 дек — 31 дек») — в подписи формы расхода. */
+  rangeLabel: string;
   retryHref: string;
-  unknownHref?: string;
+  unknownHref: string;
+  leadsHref: string;
+  contractLeadsHref: string;
+  channelsHref: string;
+  /** «Прошлый месяц» из пустого периода; на нём самом — `null`. */
+  lastMonthHref: string | null;
   addId: string;
+  /** request_id короткой формы расхода в «Что сделать». */
+  quickId: string;
   /** request_id «Отменить» для каждой записи расхода: страница выдаёт их на сервере, как прежде. */
   cancelIds: Readonly<Record<string, string>>;
 }>;
+
+export type MarketingChannelsBody = Readonly<{ kind: "channels"; read: MarketingOverviewRead; retryHref: string; unknownHref: string }>;
 
 export type MarketingLeadsBody = Readonly<{
   kind: "leads";
@@ -43,5 +54,5 @@ export type MarketingNextProps = Readonly<{
     range: Readonly<{ from: string; to: string; max: string }> | null;
     hidden: Readonly<Record<string, string>>;
   }> | null;
-  body: MarketingOverviewBody | MarketingLeadsBody | MarketingReportsBody | MarketingChineseBody;
+  body: MarketingOverviewBody | MarketingChannelsBody | MarketingLeadsBody | MarketingReportsBody | MarketingChineseBody;
 }>;

@@ -16,10 +16,10 @@ import {
   LEAD_CHANNEL_KEYS, LEAD_CHANNELS, LEAD_CHANNEL_BASES, parseLeadChannelRead, leadChannelText,
 } from "../src/lib/lead-channel-contract.ts";
 import {
-  marketingLeadFilterParams, parseMarketingLeadFilters, parseMarketingLeads, parseMarketingOverview, parseSpendCancelled, parseSpendSaved,
+  marketingLeadFilterParams, NO_MARKETING_FILTERS as NO_FILTERS, parseMarketingLeadFilters, parseMarketingLeads, parseMarketingOverview, parseSpendCancelled, parseSpendSaved,
 } from "../src/lib/marketing-contract.ts";
 import {
-  costPerLead, formatMinor, formatPerLead, marketingHref, marketingSignals, parseMarketingView, parseSpendAmount, shareText, shiftIsoDate, stageWord, unknownSource,
+  contactGroups, costPerLead, formatMinor, formatPerLead, hasSpendRecords, isEmptyOverview, marketingHref, marketingSignals, nextSpendStart, parseMarketingView, parseSpendAmount, previousMonthRange, priceHeadline, shareText, shiftIsoDate, spendCoverage, stageWord, unknownSource,
 } from "../src/lib/marketing-view.ts";
 import { isStaffPreview, staffCanAccessRoute, staffCanFinanceTabHint } from "../src/lib/platform-access.ts";
 import { isConnectedPlatformPage } from "../src/lib/platform-route-contract.ts";
@@ -418,6 +418,9 @@ test("honest numbers: «N из M», a percentage only from ten, «—» for an e
   assert.equal(shareText(1, 10), "1 из 10 · 10 %");
   assert.equal(shareText(0, 0), "—");
   assert.equal(shareText(0, 12), "0 из 12 · 0 %");
+  assert.equal(shareText(210, 211), "210 из 211 · 99 %", "почти все — не «100 %»");
+  assert.equal(shareText(1, 212), "1 из 212 · <1 %", "один из сотен — не «0 %»");
+  assert.equal(shareText(12, 12), "12 из 12 · 100 %");
   assert.equal(formatMinor("120000", "USD"), "1 200 USD");
   assert.equal(formatMinor("120050", "KGS"), "1 200,50 KGS");
   assert.equal(formatMinor("5", "EUR"), "0,05 EUR");
@@ -623,4 +626,143 @@ test("«Показать ещё» re-validates its input: odd periods, filters a
   assert.equal(reads.length, 1, "invalid input never reaches the read");
   await loadMoreMarketingLeadsAction({ ...good, stage: "unsorted" });
   assert.equal(reads[1][2].stage, "unsorted", "«Неразобранное» — тоже значение фильтра");
+});
+
+/* ---------------------------------------------------------------- обзор: окно периода, что на плитках и что сделать */
+
+test("«Этот месяц» — календарный, «Прошлый месяц» — предыдущий; остальные окна те же, что у «Отчётов»", () => {
+  assert.deepEqual(previousMonthRange("2026-03-31"), { from: "2026-02-01", to: "2026-02-28" });
+  assert.deepEqual(previousMonthRange("2028-03-01"), { from: "2028-02-01", to: "2028-02-29" }, "високосный февраль");
+  assert.deepEqual(previousMonthRange("2027-01-15"), { from: "2026-12-01", to: "2026-12-31" }, "через Новый год");
+  const base = (key) => ({ key, from: "2026-12-02", to: "2026-12-31", today: "2026-12-31" });
+  const { resolveMarketingPeriod, MARKETING_PERIODS } = loader({ "@/lib/v3/funnel-source": { resolvePeriod: (raw) => base(raw.period ?? "month") } })("src/lib/v3/marketing-period.ts");
+  const window = (raw) => { const { key, from, to } = resolveMarketingPeriod(raw); return [key, from, to]; };
+  assert.deepEqual(window({}), ["month", "2026-12-01", "2026-12-31"], "расход за декабрь не выпадает из окна на следующий день");
+  assert.deepEqual(window({ period: "last_month" }), ["last_month", "2026-11-01", "2026-11-30"]);
+  assert.deepEqual(window({ period: "week" }), ["week", "2026-12-02", "2026-12-31"], "прочие окна отдаются как есть");
+  assert.deepEqual(MARKETING_PERIODS.map((one) => one.key), ["today", "yesterday", "week", "month", "last_month", "custom"]);
+});
+
+test("крупная цена лида — по всем лидам рекламы, а если их мало, вместе с неизвестными; без расхода и в двух валютах её нет", () => {
+  const headline = (json) => priceHeadline(costPerLead(parseOverview(json)));
+  assert.equal(headline(overviewJson()).level.key, "with_unknown", "лидов рекламы 6 — мало, остаётся нижняя граница");
+  const withAds = (over) => {
+    const json = overviewJson();
+    json.cohort.channels[0] = channelRow("instagram_ads", over);
+    const total = over.leads + 5 + 12;
+    Object.assign(json.cohort, { total, source_keys: { website: total - 12, instagram: 12 } });
+    json.cohort.totals.leads = total;
+    return headline(json).level;
+  };
+  assert.deepEqual([withAds({ leads: 10, basis: { utm: 4, referrer: 0, staff: 6, corrected: 0, unknown: 0 } }).key], ["by_word"]);
+  const mostlyTagged = withAds({ leads: 14, basis: { utm: 11, referrer: 0, staff: 3, corrected: 0, unknown: 0 } });
+  assert.deepEqual([mostlyTagged.key, mostlyTagged.leads], ["by_word", 14], "11 с меткой — только часть лидов рекламы: цена по ним была бы завышена");
+  const mixed = overviewJson();
+  mixed.spend.inside_totals = [{ currency: "KGS", amount_minor: "500000" }, { currency: "USD", amount_minor: "120000" }];
+  assert.equal(headline(mixed), null);
+  const none = overviewJson();
+  none.spend = { inside_period: [], inside_totals: [], partially_overlapping: [] };
+  assert.equal(headline(none), null);
+});
+
+test("расход за часть периода называется датами, а следующая запись предлагается со следующего дня", () => {
+  const range = { from: FROM, to: TO };
+  const spend = (...rows) => {
+    const json = overviewJson();
+    json.spend = { inside_period: rows.map(([period_start, period_end], index) => spendRow({ id: `20000000-0000-4000-8000-00000000000${index + 1}`, period_start, period_end })), inside_totals: rows.length ? [{ currency: "USD", amount_minor: String(rows.length * 120000) }] : [], partially_overlapping: [] };
+    return parseOverview(json);
+  };
+  assert.equal(spendCoverage(spend(), range), null);
+  assert.equal(nextSpendStart(spend(), range), FROM);
+  assert.deepEqual(spendCoverage(spend([FROM, TO]), range), { from: FROM, to: TO, contiguous: true, full: true });
+  const firstHalf = spend([FROM, "2026-09-15"]);
+  assert.deepEqual(spendCoverage(firstHalf, range), { from: FROM, to: "2026-09-15", contiguous: true, full: false });
+  assert.equal(nextSpendStart(firstHalf, range), "2026-09-16", "иначе вторая запись посчитала бы те же дни дважды");
+  assert.deepEqual(spendCoverage(spend(["2026-09-16", TO], [FROM, "2026-09-15"]), range), { from: FROM, to: TO, contiguous: true, full: true }, "встык — период покрыт целиком");
+  assert.deepEqual(spendCoverage(spend([FROM, "2026-09-10"], ["2026-09-20", TO]), range), { from: FROM, to: TO, contiguous: false, full: false }, "дыра в середине");
+  assert.equal(nextSpendStart(spend([FROM, TO]), range), FROM, "период покрыт — даты берутся из периода");
+});
+
+test("канал связи — словом, а не ключом; два WhatsApp складываются в одну строку", () => {
+  const { connectionWord, ofLeadsWord } = loader({})("src/components/staff/marketing-next/marketing-next-format.ts");
+  assert.deepEqual(contactGroups({ whatsapp: 2, whatsapp_manual: 3, instagram: 4, sales_new_magic: 1, website: 0 }, connectionWord), [
+    { label: "WhatsApp", leads: 5 }, { label: "Instagram Direct", leads: 4 }, { label: "Другой источник", leads: 1 },
+  ]);
+  assert.equal(connectionWord("platform_application"), "Регистрация на Портале");
+  assert.deepEqual([1, 4, 11, 21, 210].map(ofLeadsWord), ["1 лида", "4 лидов", "11 лидов", "21 лида", "210 лидов"], "после «у» — родительный");
+});
+
+test("расход считается записанным, даже когда запись только пересекает период; пустым период делают только нули везде", () => {
+  const empty = overviewJson();
+  empty.spend = { inside_period: [], inside_totals: [], partially_overlapping: [] };
+  assert.equal(hasSpendRecords(parseOverview(empty)), false);
+  const partial = overviewJson();
+  partial.spend = { inside_period: [], inside_totals: [], partially_overlapping: [spendRow({ period_start: "2026-08-20" })] };
+  assert.equal(hasSpendRecords(parseOverview(partial)), true);
+  assert.equal(isEmptyOverview(parseOverview(overviewJson())), false);
+});
+
+/** Обзор с настоящими виджетами; действия сервера подменены, разметка — та же, что увидит администратор. */
+function renderOverview(json, over = {}) {
+  const load = loader({ "@/lib/platform-marketing-actions": { addMarketingSpendAction: async () => ({}), cancelMarketingSpendAction: async () => ({}), loadMoreMarketingLeadsAction: async () => ({}) } });
+  const body = {
+    kind: "overview", read: { status: "available", overview: parseOverview(json) }, recent: null, range: { from: FROM, to: TO }, rangeLabel: "1 сен — 30 сен",
+    retryHref: "/marketing", unknownHref: "/marketing?view=leads&unknown=1", leadsHref: "/marketing?view=leads", contractLeadsHref: "/marketing?view=leads&contract=yes",
+    channelsHref: "/marketing?view=channels", lastMonthHref: "/marketing?period=last_month", addId: SPEND_ID, quickId: LEAD, cancelIds: {}, ...over,
+  };
+  return renderToStaticMarkup(createElement(load("src/components/staff/marketing-next/OverviewNext.tsx").OverviewNext, { body }));
+}
+const noSpend = (json) => ({ ...json, spend: { inside_period: [], inside_totals: [], partially_overlapping: [] } });
+
+test("расхода нет — записывается в один шаг из «Что сделать», даты берутся из периода; есть — короткой формы нет", () => {
+  const html = renderOverview(noSpend(overviewJson()));
+  const form = html.match(/<form[^>]*data-testid="marketing-quick-spend"[\s\S]*?<\/form>/u)?.[0] ?? assert.fail("короткая форма расхода");
+  const value = (name) => form.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`, "u"))?.[1];
+  assert.deepEqual([value("period_start"), value("period_end"), value("campaign"), value("note"), value("request_id")], [FROM, TO, "", "", LEAD]);
+  assert.match(form, /name="amount"/u);
+  assert.match(form, /<select[^>]*name="currency"/u);
+  assert.doesNotMatch(html, /data-testid="marketing-spend"/u, "пустой карточки расхода нет");
+  assert.match(html, /data-testid="marketing-tiles"/u);
+  const recorded = renderOverview(overviewJson());
+  assert.doesNotMatch(recorded, /data-testid="marketing-quick-spend"/u);
+  assert.match(recorded, /data-testid="marketing-spend"/u);
+});
+
+test("пустой период — одна фраза и переход в прошлый месяц, без плиток и форм; сбой чтения — «Повторить», а не нули", () => {
+  const zero = noSpend(overviewJson());
+  zero.cohort = { total: 0, open_count: 0, cabinet_forms: 0, source_keys: {}, repeat_submissions: 0,
+    totals: { leads: 0, qualified: 0, handed_off: 0, contract: 0, contract_linked: 0, paid: 0, paid_without_amount: 0 },
+    channels: zero.cohort.channels.map((row) => channelRow(row.channel)) };
+  zero.sales = { total: 0, channels: zero.sales.channels.map((row) => saleRow(row.channel)), reconciliation: { by_channel_plus_without_lead: 0, report_sales: 0, difference: 0, matches: true } };
+  const html = renderOverview(zero);
+  assert.match(html, /data-testid="marketing-empty"/u);
+  assert.match(html, /href="\/marketing\?period=last_month"/u);
+  assert.match(html, /<button[^>]*>(?:(?!<\/button>)[\s\S])*Записать расход/u, "расход записывается и за пустой период: реклама могла никого не привести");
+  assert.doesNotMatch(html, /marketing-tiles|marketing-quick-spend|marketing-todo|marketing-contacts|marketing-spend/u);
+  assert.doesNotMatch(renderOverview(zero, { lastMonthHref: null }), /last_month/u, "в «Прошлом месяце» перехода на него нет");
+  const failed = renderOverview(overviewJson(), { read: { status: "unavailable" } });
+  assert.match(failed, /<a[^>]*href="\/marketing"[^>]*>Повторить<\/a>/u);
+  assert.doesNotMatch(failed, /marketing-tiles|marketing-quick-spend/u);
+});
+
+test("расход записан за часть периода — на плитках названы даты, а цена предупреждает, что расход не за все дни", () => {
+  const json = overviewJson();
+  json.spend = { inside_period: [spendRow({ period_end: "2026-09-10" })], inside_totals: [{ currency: "USD", amount_minor: "120000" }], partially_overlapping: [] };
+  const tiles = renderOverview(json).match(/data-testid="marketing-tiles"[\s\S]*?(?=data-testid="marketing-todo"|$)/u)?.[0] ?? assert.fail("плитки");
+  assert.match(tiles, /только за 01\.09–10\.09/u);
+  assert.match(tiles, /расход неполный/u);
+  assert.match(tiles, /Цена лида, не меньше/u, "расход за часть дней — цена не ниже показанной");
+  assert.doesNotMatch(renderOverview(overviewJson()), /расход неполный|только за /u, "весь период покрыт — о расходе оговорок нет");
+});
+
+test("«Лиды»: все прочитанные строки стоят в таблице сразу — «Показать ещё» не добавляет невидимые", () => {
+  const load = loader({
+    "@/lib/platform-marketing-actions": { loadMoreMarketingLeadsAction: async () => ({}) },
+    "@/components/staff/profile/LeadChannelCorrection": { LeadChannelCorrection: () => null },
+  });
+  const rows = Array.from({ length: 60 }, (_, index) => leadRow({ lead_id: `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, name: `Лид Проверочный ${index + 1}` }));
+  const page = parseLeads(leadsJson(rows, { total: 60 }), 60);
+  const body = { kind: "leads", read: { status: "available", page }, period: { key: "month", from: FROM, to: TO }, filters: NO_FILTERS, retryHref: "/marketing", clearHref: "/marketing?view=leads" };
+  const html = renderToStaticMarkup(createElement(load("src/components/staff/marketing-next/LeadsNext.tsx").LeadsNext, { body }));
+  for (const index of [1, 26, 60]) assert.ok(html.includes(`Лид Проверочный ${index}<`), `строка ${index} в таблице`);
 });

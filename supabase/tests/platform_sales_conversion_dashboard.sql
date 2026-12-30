@@ -143,7 +143,7 @@ INSERT INTO a513_leads VALUES
   (5,  3,    'whatsapp',        'qualified',         'open',         3,  FALSE, NULL,      NULL,                TRUE),
   (6,  3,    'phone_call',      'new',               'open',         2,  FALSE, 'call',    NULL,                FALSE),
   (7,  4,    'phone_call',      'no_answer',         'open',         2,  FALSE, NULL,      NULL,                FALSE),
-  (8,  3,    'other',           'meeting_completed', 'open',         5,  FALSE, 'amo_new', NULL,                FALSE),
+  (8,  3,    'other',           'potential',         'open',         5,  FALSE, 'amo_new', 'left_meeting',      FALSE),
   (9,  4,    'whatsapp',        'potential',         'open',         5,  FALSE, 'amo_old', NULL,                FALSE),
   (10, NULL, 'whatsapp',        'new',               'open',         1,  FALSE, NULL,      NULL,                FALSE),
   (11, 3,    'instagram',       'new',               'open',         1,  TRUE,  NULL,      NULL,                FALSE),
@@ -178,12 +178,14 @@ SELECT pg_temp.a513_id(1),
   CASE k WHEN 18 THEN now() - INTERVAL '70 days' WHEN 9 THEN now() - INTERVAL '100 days' ELSE now() END, 'a513-suite'
 FROM a513_leads WHERE ident IS NOT NULL;
 -- A recorded move: 1 — «meeting_scheduled» chosen but the stage did not change (must not count);
--- 12 — moved to «qualified», then to «meeting_completed», then back to «no_answer».
+-- 12 — moved to «qualified», then to «meeting_completed», then back to «no_answer»;
+-- 8 — transferred while on «meeting_completed» (no record of that) and moved on to «potential»: the meeting still counts.
 CREATE TEMP TABLE a513_moves(n INTEGER, k INTEGER, desired TEXT, before_stage TEXT, after_stage TEXT);
 INSERT INTO a513_moves VALUES
   (1, 1,  'meeting_scheduled', 'meeting_scheduled', 'meeting_scheduled'),
   (2, 12, 'qualified',         'new',               'qualified'),
-  (3, 12, 'meeting_completed', 'meeting_scheduled', 'meeting_completed');
+  (3, 12, 'meeting_completed', 'meeting_scheduled', 'meeting_completed'),
+  (4, 8,  'potential',         'meeting_completed', 'potential');
 INSERT INTO platform_private.sales_lead_workflow_receipts(request_id, organization_id, actor_membership_id,
   actor_profile_id, lead_id, expected_workflow_version, desired_stage_key, clear_next_action,
   resulting_workflow_version, result)

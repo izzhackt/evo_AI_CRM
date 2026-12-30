@@ -53,11 +53,14 @@ export function parseSalesRateInput(value: string | null | undefined): number | 
 
 const rateNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 });
 
-/** «1 USD = 87,5 KGS · EUR — не задан»; ни одного курса и ни одной оплаты в другой валюте — ничего. */
-export function salesRateText(rates: SalesEvoRates | null, needed: boolean): string | null {
+/**
+ * «1 USD = 87,5 KGS · EUR — не задан»; ни одного курса и ни одной оплаты в другой валюте — ничего. `shown` — валюты сумм,
+ * переведённых на экране в сомы: их курс называется всегда.
+ */
+export function salesRateText(rates: SalesEvoRates | null, needed: boolean, shown: readonly string[] = []): string | null {
   if (rates === null) return needed ? "Курс EVO не прочитан: долг по оплате в другой валюте не посчитан." : null;
-  // Долг считается в валютах продаж: USD и EUR называются всегда, RUB — когда задан; KZT и CNY в долгах не участвуют.
-  const codes = (["USD", "EUR", "RUB"] as const).filter((code) => code !== "RUB" || rates[code]);
+  // Долг считается в валютах продаж: USD и EUR называются всегда, RUB — когда задан; KZT и CNY — только если они на экране.
+  const codes = SALES_RATE_CURRENCIES.filter((code) => code === "USD" || code === "EUR" || (Boolean(rates[code]) && (code === "RUB" || shown.includes(code))));
   const parts = codes.map((code) => (rates[code] ? `1 ${code} = ${rateNumber.format(rates[code]!)} KGS` : `${code} — не задан`));
   return needed || codes.some((code) => rates[code]) ? `Курс EVO: ${parts.join(" · ")}` : null;
 }

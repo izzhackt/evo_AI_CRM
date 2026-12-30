@@ -4,8 +4,12 @@ import { DepartmentsTabView } from "@/components/staff/finance-next/DepartmentsT
 import { OverviewTabView } from "@/components/staff/reports-overview/OverviewTabView";
 import { SalesTabView } from "@/components/staff/sales-next/SalesTabView";
 import { staffCanDepartmentsTab, staffCanFinanceTabHint, staffCanSalesTab } from "@/lib/platform-access";
+import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
+import { financeDashboard } from "@/lib/v3/finance-dashboard";
+import { readFinanceSchedule } from "@/lib/v3/finance-dashboard-source";
+import { readMonthReceived } from "@/lib/v3/month-received-source";
 import { readReportLink } from "@/lib/v3/report-links-source";
 import { readStudentDebts } from "@/lib/v3/student-debts-source";
 
@@ -14,7 +18,8 @@ export const metadata = { title: "Отчёты" };
 
 /**
  * «Отчёты» (решения владельца 26.10.2026, 06.11.2026 и заказчика 16.12.2026): одна страница с вкладками «Отчёт продаж», «Отчёт
- * поступления» и «Финансовый отчёт» (Looker Studio из Google Таблицы финансиста, миграция 323, и под ним «Долги студентов», миграция 332). Вкладки считает сервер по правам:
+ * поступления» и «Финансовый отчёт»: дашборд из CRM (31.12.2026), «Долги студентов» (миграция 332) и Looker Studio из Google
+ * Таблицы финансиста (миграция 323). Вкладки считает сервер по правам:
  *  - «Финансовый отчёт» и «Долги студентов» — только администратору и держателю «Полного просмотра финансов» на ВСЮ организацию; это
  *    проверяет база (`readReportLink`, `student_debts_v2`). Держатель права только на «свои» дела, направление, отдел или запись
  *    финансовых вкладок не получает;
@@ -47,9 +52,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";
+  // Дашборд (31.12.2026): долги, «Получено за месяц» и график читаются вместе; без права на все три его нет.
+  const today = dayInOrganizationTimezone(new Date());
+  const reads = current === "finance"
+    ? await Promise.all([readStudentDebts(actor), readMonthReceived(actor, Number(today.slice(0, 4)), Number(today.slice(5, 7))), readFinanceSchedule(actor)])
+    : null;
+  const [debts, received, schedule] = reads ?? [null, null, null];
+  const dashboard = debts && received && schedule && [debts, received, schedule].some((read) => read.status !== "denied")
+    ? financeDashboard({ today, debts, received, schedule }) : null;
   // «Новый вид» (единственный вид, #1327): отчёт в карточке набора; право на чтение решает база, «Нет доступа» рисует сам экран.
   return (
     <FinanceNextLazy tabs={tabs} current={current === "finance" ? current : null} finance={current === "finance" ? finance : null}
-      debts={current === "finance" ? await readStudentDebts(actor) : null} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
+      dashboard={dashboard} debts={debts} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
   );
 }

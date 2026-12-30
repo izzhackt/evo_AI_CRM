@@ -507,6 +507,8 @@ async function financePage(actor, readResult, tab = "finance") {
     "@/lib/platform-guards": guardsFor(actor),
     "@/lib/v3/report-links-source": { readReportLink: async (a, key) => { reads.push([a === actor, key]); return readResult; } },
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
+    "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
+    "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
   });
   // «Новый вид» — единственный вид (#1327): страница отдаёт ленивому входу данные, экран рисует `FinanceNextPage`;

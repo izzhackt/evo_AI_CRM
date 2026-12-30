@@ -191,6 +191,8 @@ test("«Финансы» opens for the real Admin and a holder of finance.read.f
     "@/lib/platform-guards": { requireV3PageActor: async (route) => { guards.push(route); return accountant; } },
     "@/lib/v3/report-links-source": { readReportLink: async () => ({ status: "available", link: { reportKey: "finance", configured: false, reportId: null, pageId: null, version: 0, updatedAt: null } }) },
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
+    "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
+    "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView: () => null },
   });
   // «Новый вид» — единственный вид (#1327): страница отдаёт ленивому входу данные, экран рисует `FinanceNextPage`.

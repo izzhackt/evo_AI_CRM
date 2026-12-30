@@ -62,6 +62,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1 (513), session
+    "finance-dashboard.ts", // дашборд «Финансового отчёта» (31.12.2026): чистая раскладка готовых чтений, без Supabase
     "finance-entry-source.ts",
     "funnel-broadcast-contract.ts", // «Рассылка» из воронки (483, 27.12.2026): договор сервера и браузера, без Supabase
     "funnel-source.ts",
@@ -240,6 +242,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // 411 (08.12.2026)
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1 (513), session
     "finance-entry-source.ts",
     "funnel-source.ts",
     "inbox-calls-source.ts", // звонки в чате «WhatsApp» (26.12.2026): ворота перед telephony-lead-calls-source.ts

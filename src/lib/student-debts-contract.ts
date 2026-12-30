@@ -25,7 +25,13 @@ export type StudentDebtRow = Readonly<{
   hasUnconvertedPayments: boolean;
 }>;
 export type StudentDebtTotal = Readonly<{ currency: string; costMinor: number; paidMinor: number; debtMinor: number; rowCount: number }>;
-export type StudentDebts = Readonly<{ rows: readonly StudentDebtRow[]; totals: readonly StudentDebtTotal[]; rowCount: number; truncated: boolean }>;
+/** Долг по странам назначения (513): страна как записана в деле или продаже, '' — не указана. */
+export type StudentDebtCountry = Readonly<{ country: string; currency: string; debtMinor: number }>;
+export type StudentDebts = Readonly<{
+  rows: readonly StudentDebtRow[]; totals: readonly StudentDebtTotal[]; rowCount: number; truncated: boolean;
+  /** null — база ещё не отдаёт разбивку по странам. */
+  countryTotals: readonly StudentDebtCountry[] | null;
+}>;
 export type StudentDebtsRead =
   /** `rates` — «Курс EVO», по которому база пересчитала оплаты в другой валюте; null — курс не прочитан (нет права на отчёт продаж). */
   | Readonly<{ status: "available"; debts: StudentDebts; rates?: SalesEvoRates | null }>
@@ -66,5 +72,10 @@ export function parseStudentDebts(raw: unknown, organizationId: string): Student
   if (new Set(totals.map((total) => total.currency)).size !== totals.length) fail();
   const rowCount = money(r.row_count);
   if (rowCount < rows.length || r.truncated !== (rowCount > rows.length)) fail();
-  return Object.freeze({ rows: Object.freeze(rows), totals: Object.freeze(totals), rowCount, truncated: r.truncated });
+  if (r.country_totals !== undefined && (!Array.isArray(r.country_totals) || r.country_totals.length > 500)) fail();
+  const countryTotals = r.country_totals === undefined ? null : Object.freeze((r.country_totals as unknown[]).map((item) => {
+    const total = record(item);
+    return Object.freeze({ country: text(total.country), currency: currency(total.currency), debtMinor: money(total.debt_minor) });
+  }));
+  return Object.freeze({ rows: Object.freeze(rows), totals: Object.freeze(totals), rowCount, truncated: r.truncated, countryTotals });
 }

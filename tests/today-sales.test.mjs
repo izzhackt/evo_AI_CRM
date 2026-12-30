@@ -147,7 +147,7 @@ test("лиды за числом: отбор уходит в базу как е�
   assert.equal(read.status, "ok");
   assert.equal(read.total, 3);
   assert.deepEqual(read.rows[0], { id: id(1), name: "Нурай Образцова", href: `/profile?id=${id(1)}`, createdDay: "2026-12-31", stage: "Лид квалифицирован", owner: "Бурулай Примерова" });
-  assert.deepEqual([read.rows[1].stage, read.rows[1].owner, read.rows[2].stage], ["Переданы", null, "Лид закрыт"]);
+  assert.deepEqual([read.rows[1].stage, read.rows[1].owner, read.rows[2].stage], ["Переданы", null, "Закрыт"]);
   assert.ok(read.rows[1].name.includes("0011"), read.rows[1].name);
   assert.deepEqual(db.calls, [{ schema: "platform", name: "staff_sales_conversion_leads_v1", args: {
     p_organization_id: ORG, p_period: "week", p_source: "new", p_step: "qualified", p_owner_membership_id: B, p_unowned: false, p_limit: 50, p_offset: 50,

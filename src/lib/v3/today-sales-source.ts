@@ -11,7 +11,7 @@ import {
   SALES_LEADS_PAGE, SALES_PERIODS, SALES_SOURCES, SALES_STEPS, parseSalesConversion,
   type SalesConversion, type SalesLead, type SalesPeriod, type SalesSourceFilter, type SalesStep,
 } from "./today-sales.ts";
-import { leadDisplayName } from "./wording.ts";
+import { closureWords, leadDisplayName } from "./wording.ts";
 
 /** Клиент базы под сессией сотрудника; тесты подставляют свой. */
 type Open = () => Promise<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
@@ -68,7 +68,7 @@ export async function readSalesLeads(actor: ActivePlatformActor, query: SalesLea
         name: leadDisplayName(typeof row.source === "string" ? row.source : null, String(row.name ?? ""), typeof row.phone === "string" ? row.phone : null),
         href: queueHref("/profile", { id }),
         createdDay: dayInOrganizationTimezone(new Date(String(row.created_at))),
-        stage: stage === "closed" ? "Лид закрыт" : salesStageTitle(stage),
+        stage: stage === "closed" ? closureWords.lead.closed : salesStageTitle(stage),
         owner: typeof row.owner === "string" && row.owner ? row.owner : null,
       };
     });

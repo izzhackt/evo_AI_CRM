@@ -3,9 +3,11 @@
  * React и запросов. Кто «квалифицирован» и «передан», чьи лиды видны и в какой период они попали, решает база
  * (`staff_sales_conversion_v1`); здесь строки только складываются под открытую вкладку.
  */
+import { SALES_STAGE_TITLE } from "../sales-pipeline-steps.ts";
 import { isUuid } from "../uuid.ts";
 import type { TodayBoard } from "./today-team.ts";
 import type { TodaySelection } from "./today-view.ts";
+import { FUNNEL_STEP } from "./wording.ts";
 
 export const SALES_PERIODS = ["today", "week", "month"] as const;
 export type SalesPeriod = (typeof SALES_PERIODS)[number];
@@ -28,8 +30,10 @@ export const SALES_SOURCE_WORDS: Readonly<Record<SalesSourceFilter, string>> = {
 
 export const SALES_STEPS = ["leads", "qualified", "meeting", "met", "handed"] as const;
 export type SalesStep = (typeof SALES_STEPS)[number];
+/** Слова из общих словарей: «Лиды», «Квалифицированы», «Переданы» — как в остальных воронках, встречи — названия этапов доски. */
 export const SALES_STEP_WORDS: Readonly<Record<SalesStep, string>> = {
-  leads: "Лиды", qualified: "Квалифицированы", meeting: "Назначена встреча", met: "Встреча проведена", handed: "Переданы",
+  leads: FUNNEL_STEP.leads, qualified: FUNNEL_STEP.qualified, meeting: SALES_STAGE_TITLE.meeting_scheduled,
+  met: SALES_STAGE_TITLE.meeting_completed, handed: FUNNEL_STEP.handed,
 };
 
 const COUNT_KEYS = [...SALES_STEPS, "previous"] as const;

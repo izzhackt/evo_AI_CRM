@@ -338,9 +338,9 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4. funnel_stats: тестовые лиды не считаются (385); конверсия — как «Динамика по дням» (открытые лиды, созданные в
---    периоде); этап и «дней на этапе» — как на доске (последний подтверждённый вход в текущий этап, иначе создание);
---    переданные — `sales_lead_handoffs` (247), в открытые и зависшие не входят, как в «Сегодня».
+-- 4. funnel_stats: новые лиды и конверсия — когорта «Маркетинга» (485; тестовые входят, как там). «На сейчас» (открытые,
+--    шаги, застрявшие) — без тестовых (385); этап и «дней на этапе» — как на доске (последний подтверждённый вход в
+--    текущий этап, иначе создание); переданные — `sales_lead_handoffs` (247), в открытые и зависшие не входят.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION platform.ai_agent_tool_funnel_stats_v1(p_organization_id UUID, p_agent_key TEXT, p_args JSONB)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
@@ -480,15 +480,15 @@ BEGIN
   SELECT jsonb_build_object(
     'period', jsonb_build_object('from', v_from, 'to', v_to),
     'cohort', (SELECT jsonb_build_object('rule',
-          'новые лиды периода — как считают «Маркетинг» и «Сегодня»: созданные в эти дни по Бишкеку, без технических карточек '
-          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Числа — без перенесённых из amoCRM '
-          || '(from_amocrm) и без карточек, которые телефония завела по звонку (from_calls); with_them — вместе с ними. '
+          'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
+          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Числа — без перенесённых из прежней системы '
+          || '(from_previous_crm) и без карточек, которые телефония завела по звонку (from_calls); with_them — вместе с ними. '
           || 'qualified — стоит на этапе «Лид квалифицирован» или дальше, переходил в него или передан; meeting и met — '
           || 'встреча назначена и проведена по отметке этапа; handed — передан куратору (передача завершена, куратор взял '
           || 'дело или лид стал студентом). Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
         || (to_jsonb(p) - 'part') FROM parts p WHERE p.part = 'new')
       || jsonb_build_object(
-        'from_amocrm', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'amocrm'),
+        'from_previous_crm', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'amocrm'),
         'from_calls', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'calls'),
         'with_them', (SELECT to_jsonb(p) - 'part' FROM parts p WHERE p.part = 'with_them')),
     'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'leads', g.leads,

@@ -26,7 +26,7 @@ import type { PlatformAdmissionsTaskQueueRow } from "../platform-admissions-task
 import type { CaseChatThreadRow } from "../platform-case-chat-contract.ts";
 import type { StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueueRow } from "../platform-student-case-queue-contract.ts";
-import { isLeadSource } from "../requests-queue-contract.ts";
+import { isLeadSource, requestLeadTab } from "../requests-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
 import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
@@ -553,7 +553,7 @@ export function todayRequestItems(
       since: null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
       openHref: options.requestsPage === true && isLeadSource(lead.source) && (lead.source !== "phone_call" || options.callsTab === true)
-        ? queueHref(TODAY_REQUESTS_PATH, { source: lead.source, open: `lead:${lead.id}` })
+        ? queueHref(TODAY_REQUESTS_PATH, { source: requestLeadTab(lead.source) as string, open: `lead:${lead.id}` })
         : queueHref("/profile", { id: lead.id }),
       ...(options.assign ? { assignHref: queueHref("/profile", { id: lead.id }) } : {}),
       task: null,

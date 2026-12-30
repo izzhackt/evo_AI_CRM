@@ -465,7 +465,7 @@ BEGIN
         'no_step', count(*) FILTER (WHERE due_on IS NULL),
         'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'count', g.n) ORDER BY g.n DESC, g.stage_key)
           FROM (SELECT stage_key, count(*) AS n FROM live GROUP BY stage_key) g), '[]'::JSONB),
-        -- Кого догонять: шаг на сегодня и просроченный; у каждого ответственного свои десять, чтобы никто не выпал.
+        -- Кого догонять: шаг на сегодня и просроченный; у каждого ответственного свои двадцать, чтобы никто не выпал.
         'follow_up_rule', 'до 20 лидов на ответственного: сначала шаг на сегодня, потом просроченные с самых давних; всего '
           || 'таких лидов — overdue_step + due_today',
         'follow_up', COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', f.id, 'name', c.display_name, 'stage', f.stage_key,

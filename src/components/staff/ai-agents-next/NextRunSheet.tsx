@@ -4,6 +4,7 @@ import { KeyFacts, StatusBadge } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { AI_AGENT_RUN_STATUS_LABELS, AI_AGENT_TRIGGER_LABELS, type AiAgentKey, type AiAgentRunRow } from "@/lib/ai-agents/contract";
 import { AI_AGENT_DAILY_BUDGET_REACHED_CODE } from "@/lib/ai-agents/daily-cap";
+import { stripAiAgentPartner } from "@/lib/ai-agents/partner-context";
 import { aiAgentHref, durationWords, formatUsdCents, runErrorWords, runIsOwnCommand, runIsSystemEvent, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
 
 import { Markdown } from "@/components/staff/ai-agents/Markdown";
@@ -48,7 +49,7 @@ export function NextRunSheetBody({
       {run.promptPreview && !runIsSystemEvent(run) ? (
         <section>
           {run.triggerKind === "command" ? null : <h3 className="t-caption text-fg-3">Поручение</h3>}
-          <p className="whitespace-pre-wrap break-words t-body text-fg">{run.promptPreview}</p>
+          <p className="whitespace-pre-wrap break-words t-body text-fg">{stripAiAgentPartner(run.promptPreview)}</p>
         </section>
       ) : null}
       {run.summary ? (

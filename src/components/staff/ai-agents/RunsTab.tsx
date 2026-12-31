@@ -12,6 +12,7 @@ import {
   type AiAgentRunRow,
 } from "@/lib/ai-agents/contract";
 import { AI_AGENT_DAILY_BUDGET_REACHED_CODE } from "@/lib/ai-agents/daily-cap";
+import { stripAiAgentPartner } from "@/lib/ai-agents/partner-context";
 import {
   AI_AGENT_RUNS_MAX,
   AI_AGENT_RUNS_STEP,
@@ -65,7 +66,7 @@ export function RunsList({
       <h2 id="aia-runs" className="sr-only">История работы агента</h2>
       <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
         {runs.map((run) => {
-          const prompt = plainPreview(run.promptPreview, 160);
+          const prompt = plainPreview(stripAiAgentPartner(run.promptPreview ?? ""), 160);
           // Дневной лимит WhatsApp: строка «Остановлен по лимиту» говорит причину словами, а не пустым итогом.
           const outcome = run.status === "failed" || run.errorCode === AI_AGENT_DAILY_BUDGET_REACHED_CODE
             ? runErrorWords(run.errorCode, run.errorMessage)
@@ -173,7 +174,7 @@ export function RunDetail({
         {run.promptPreview ? (
           <div className="mt-4">
             {run.triggerKind === "command" ? null : <p className="t-meta text-fg-3">Поручение</p>}
-            <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{run.promptPreview}</p>
+            <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{stripAiAgentPartner(run.promptPreview)}</p>
           </div>
         ) : null}
         {run.summary ? (

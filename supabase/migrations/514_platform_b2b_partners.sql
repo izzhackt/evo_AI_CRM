@@ -816,12 +816,16 @@ BEGIN
           WHERE m.partner_id = p.id AND m.status IN ('draft', 'approved') ORDER BY m.status = 'approved' DESC LIMIT 1),
         'awaitingUs', t.in_at IS NOT NULL AND (t.out_at IS NULL OR t.in_at > t.out_at),
         'reminderDue', p.next_reminder_on IS NOT NULL AND p.next_reminder_on <= v_today AND NOT p.do_not_contact
-          AND p.stage NOT IN ('partner', 'declined') AND (t.in_at IS NULL OR t.in_at < t.out_at))
+          AND p.stage NOT IN ('partner', 'declined') AND (t.in_at IS NULL OR t.in_at < t.out_at),
+        -- Начало последнего сообщения и его время: строка списка читается как в мессенджере.
+        'lastAt', GREATEST(t.in_at, t.out_at), 'lastFromUs', COALESCE(t.out_at > t.in_at, t.out_at IS NOT NULL),
+        'lastText', left(regexp_replace(t.last_text, '\s+', ' ', 'g'), 160))
       ORDER BY array_position(ARRAY['high', 'normal', 'low'], p.priority), p.updated_at DESC, p.id)
       FROM (SELECT x.* FROM platform_private.b2b_partners AS x WHERE x.organization_id = p_organization_id
         ORDER BY x.updated_at DESC, x.id LIMIT 500) AS p
       CROSS JOIN LATERAL (SELECT max(h.at) FILTER (WHERE h.direction = 'in') AS in_at,
-        max(h.at) FILTER (WHERE h.direction = 'out') AS out_at
+        max(h.at) FILTER (WHERE h.direction = 'out') AS out_at,
+        (array_agg(h.body ORDER BY h.at DESC, h.message_id))[1] AS last_text
         FROM platform_private.b2b_thread(p_organization_id, p.id) AS h) AS t), '[]'::JSONB));
 END
 $$;

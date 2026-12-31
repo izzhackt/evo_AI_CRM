@@ -48,11 +48,13 @@ test("every refusal the database can give and every journaled operation has word
 });
 
 test("the board and the card: unknown keys are ignored, broken rows are dropped", () => {
-  const partner = { id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", extra: 1, priority: "urgent", pending: "draft" };
+  const partner = { id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", extra: 1, priority: "urgent", pending: "draft",
+    lastAt: "2026-12-30T10:00:00Z", lastFromUs: true, lastText: "Здравствуйте!" };
   assert.deepEqual(parseB2bBoard({ newToday: 2, newLimit: 10, more: true, partners: [partner, { ...partner, kind: "bank" }, null] }), {
     newToday: 2, newLimit: 10, partners: [{
       id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", city: null, priority: "normal", doNotContact: false,
       pending: "draft", awaitingUs: false, reminderDue: false,
+      lastAt: "2026-12-30T10:00:00Z", lastFromUs: true, lastText: "Здравствуйте!",
     }],
   });
   assert.equal(parseB2bBoard({ partners: "no" }), null);

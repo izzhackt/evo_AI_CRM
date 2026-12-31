@@ -1,24 +1,29 @@
 // Таблицы теории на узком экране (аудит паритета, U13): от четырёх столбцов таблица шире 360-пунктового телефона и
-// прокручивается вбок, как на вебе; до трёх столбцов столбцы делят ширину поровну. Проверено на настоящих таблицах выпуска
-// контента (23 таблицы в 28 уроках: 17 из двух и трёх столбцов, 6 из четырёх и пяти).
-import { readdirSync, readFileSync } from "node:fs";
+// прокручивается вбок, как на вебе; до трёх столбцов прокрутки нет и слова не рвутся: столбцы не уже самого длинного слова,
+// иначе строки идут карточками. Проверено на настоящих таблицах выпусков контента всех трёх предметов.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { CscaCell } from "@web/lib/portal/csca";
 
-import { CELL_PADDING, TABLE_SCROLL_FROM, cellWidth, tableLayout, type TableBlock } from "@/features/learning/csca/table-layout";
+import { CELL_PADDING, TABLE_SCROLL_FROM, cellWidth, tableLayout, wordWidth, type TableBlock } from "@/features/learning/csca/table-layout";
 
-const LESSONS = path.join(__dirname, "../../../../../docs/design/portal/content/csca/math/lessons");
+const CONTENT = path.join(__dirname, "../../../../../docs/design/portal/content/csca");
+// Выпуски, что лежат в репозитории: физика и химия приходят отдельными PR.
+const SUBJECTS = ["math", "physics", "chemistry"].filter((subject) => existsSync(path.join(CONTENT, subject, "lessons")));
 
-/** Таблицы выпуска как блоки теории (ключи snake_case, как в ответе сервера). */
+/** Таблицы выпусков как блоки теории (ключи snake_case, как в ответе сервера). */
 function contentTables(): { where: string; block: TableBlock }[] {
-  return readdirSync(LESSONS)
-    .filter((name) => name.endsWith(".json"))
-    .sort()
-    .flatMap((name) => {
-      const lesson = JSON.parse(readFileSync(path.join(LESSONS, name), "utf8")) as { blocks: { kind: string }[] };
-      return lesson.blocks.flatMap((block, index) => (block.kind === "table" ? [{ where: `${name}#${index}`, block: block as unknown as TableBlock }] : []));
-    });
+  return SUBJECTS.flatMap((subject) => {
+    const lessons = path.join(CONTENT, subject, "lessons");
+    return readdirSync(lessons)
+      .filter((name) => name.endsWith(".json"))
+      .sort()
+      .flatMap((name) => {
+        const lesson = JSON.parse(readFileSync(path.join(lessons, name), "utf8")) as { blocks: { kind: string }[] };
+        return lesson.blocks.flatMap((block, index) => (block.kind === "table" ? [{ where: `${subject}/${name}#${index}`, block: block as unknown as TableBlock }] : []));
+      });
+  });
 }
 
 /** Ширина рамки таблицы на телефоне в 360 pt: поля экрана 16 и поля листа 16 с каждой стороны, рамка 1. */
@@ -39,10 +44,32 @@ describe("раскладка таблицы теории", () => {
     expect([...columns].sort()).toEqual([2, 3, 4, 5]);
   });
 
-  it("до трёх столбцов: поровну на всю ширину, прокрутки нет", () => {
-    for (const { where, block } of contentTables().filter(({ block }) => block.header.length < TABLE_SCROLL_FROM)) {
-      expect([where, tableLayout(block, "ru", PHONE_360)]).toEqual([where, { widths: null, scroll: false }]);
+  it("до трёх столбцов: прокрутки нет, ни один столбец не уже своего самого длинного слова", () => {
+    const narrow = contentTables().filter(({ block }) => block.header.length < TABLE_SCROLL_FROM);
+    for (const lang of ["ru", "ky"] as const) {
+      for (const { where, block } of narrow) {
+        const layout = tableLayout(block, lang, PHONE_360);
+        expect([where, lang, layout.scroll]).toEqual([where, lang, false]);
+        if (layout.cards) continue;
+        block.header.forEach((head, column) => {
+          const need = Math.max(wordWidth(head, lang, 13.5), ...block.rows.map((row) => wordWidth(row[column], lang)));
+          const width = layout.widths ? layout.widths[column] : PHONE_360 / block.header.length;
+          expect([where, lang, column, width >= need]).toEqual([where, lang, column, true]);
+        });
+      }
     }
+  });
+
+  it("слова трёх столбцов не помещаются: строки карточками; помещаются неравными долями: без карточек", () => {
+    const long = table(3);
+    long.header = [text("Классификация"), text("Преобразование"), text("Дегидрирование")];
+    expect(tableLayout(long, "ru", PHONE_360)).toEqual({ widths: null, scroll: false, cards: true });
+    const uneven = table(3);
+    uneven.header = [text("Дегидрирование"), text("Да"), text("Нет")];
+    const layout = tableLayout(uneven, "ru", PHONE_360);
+    expect([layout.cards, layout.scroll]).toEqual([false, false]);
+    expect(layout.widths?.[0]).toBeGreaterThan(layout.widths?.[1] ?? Infinity);
+    expect((layout.widths ?? []).reduce((sum, width) => sum + width, 0)).toBeCloseTo(PHONE_360, 5);
   });
 
   it("от четырёх столбцов на телефоне в 360 pt таблица прокручивается вбок", () => {
@@ -76,7 +103,7 @@ describe("раскладка таблицы теории", () => {
   });
 
   it("порог ровно у границы: три столбца поровну, четыре по содержимому", () => {
-    expect(tableLayout(table(TABLE_SCROLL_FROM - 1), "ru", PHONE_360)).toEqual({ widths: null, scroll: false });
+    expect(tableLayout(table(TABLE_SCROLL_FROM - 1), "ru", PHONE_360)).toEqual({ widths: null, scroll: false, cards: false });
     expect(tableLayout(table(TABLE_SCROLL_FROM), "ru", PHONE_360).scroll).toBe(true);
   });
 

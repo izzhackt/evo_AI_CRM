@@ -45,7 +45,7 @@ export function CscaReviewScreen({ subject = "math" }: { subject?: CscaSubject }
   // Набор заданий сессии повторения фиксируется при открытии экрана: перечитанный после ответа банк его не двигает.
   const [review, setReview] = useState<CscaReview | null>(null);
   if (review === null && bank.data) setReview(bank.data);
-  const header = <SubHeader title={c.reviewTitle} onBack={back} backLabel={c.backToHome} testID="review-title" />;
+  const header = <SubHeader title={c.reviewTitle} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="review-title" />;
 
   if (!review) {
     return (

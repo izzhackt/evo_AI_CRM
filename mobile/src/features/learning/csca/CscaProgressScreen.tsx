@@ -49,7 +49,7 @@ export function CscaProgressScreen({ subject = "math" }: { subject?: CscaSubject
   const progress = useCscaProgress(subject);
   const home = useCscaHome(true, subject);
   const data = progress.data;
-  const header = <SubHeader title={c.progressTitle} onBack={back} backLabel={c.backToHome} testID="progress-title" />;
+  const header = <SubHeader title={c.progressTitle} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="progress-title" />;
   if (!data) {
     return (
       <StackPage header={header} testID="progress-screen">

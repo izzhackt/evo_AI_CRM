@@ -525,14 +525,21 @@ export function TimedTestRunner({
 
   useEffect(() => {
     if (phase !== "running" && phase !== "finishing") return;
+    const blocked = () => finalizingRef.current || savingRef.current !== null || dirtyRef.current || retryRef.current !== null;
     return installAssessmentExitGuard({
-      blocked: () => finalizingRef.current || savingRef.current !== null || dirtyRef.current || retryRef.current !== null,
-      notify: () => {
-        setNotice(strings.exitBlocked);
-        void flush();
+      blocked,
+      // Уход сразу после ответа: ждём, пока ответ сохранится, и переходим сами. Раньше переход просто останавливался с
+      // «дождитесь проверки ответа», хотя проверки здесь нет, и надо было нажать ещё раз (проход ученика).
+      notify: (destination) => {
+        setNotice(strings.testExitSaving);
+        void Promise.race([flush({ settle: true }), wait(5_000)]).then(() => {
+          if (blocked()) setNotice(strings.testExitBlocked);
+          else if (destination) router.push(destination);
+          else setNotice(null);
+        });
       },
     });
-  }, [flush, phase, strings]);
+  }, [flush, phase, router, strings]);
 
   // Уход по ссылке кабинета, когда несохранённым осталось только время на
   // задании: сначала короткое сохранение, потом переход. Запрос, начатый
@@ -670,7 +677,7 @@ export function TimedTestRunner({
           <p className="cs-test-bar-title">
             {formatPortalString(strings.answeredCount, { answered: String(answeredCount), total: String(total) })}
           </p>
-          <p className="cs-test-save" role="status">{phase === "finishing" ? (remaining === 0 ? strings.timeUp : strings.finishing) : saveText}</p>
+          <p className="cs-test-save" role="status" data-warn={saveStatus === "retrying" && phase !== "finishing" ? "" : undefined}>{phase === "finishing" ? (remaining === 0 ? strings.timeUp : strings.finishing) : saveText}</p>
         </div>
         <div className="cs-clock" data-low={low ? "" : undefined}>
           <span className="cs-clock-label">{strings.remaining}</span>

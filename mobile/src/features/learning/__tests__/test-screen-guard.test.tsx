@@ -12,6 +12,12 @@ import { fakeTransport } from "@/test-fixtures/universities";
 
 const fx = (name: string) => JSON.parse(readFileSync(path.join(__dirname, "../../../test-fixtures/csca", `${name}.json`), "utf8"));
 
+const mockFocus = { focused: true };
+jest.mock("@/lib/focus", () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect]),
+  useIsFocused: () => mockFocus.focused,
+}));
+
 const mockPrevent = jest.fn();
 const mockNav = { setOptions: jest.fn(), dispatch: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -24,6 +30,25 @@ jest.mock("expo-router", () => ({
 const FORM = "1d2696aa-39b5-5b89-8f3e-e645a1b61dc2";
 
 describe("тест на время: уход с экрана", () => {
+  it("экран не на виду (другая вкладка): уход не перехватывается и ничего не спрашивает, ответы досылает закрытие", async () => {
+    const start = fx("csca_test_start_diagnostic");
+    const { transport, calls } = fakeTransport({
+      learning_track_home_v1: fx("csca_home_fresh"),
+      start_learning_test_v1: { ...start, serverNow: new Date().toISOString(), deadlineAt: new Date(Date.now() + 240_000).toISOString() },
+      save_learning_test_v1: { ...fx("csca_test_save"), attemptId: start.attemptId },
+    });
+    const { unmount } = await renderPortal(<TestScreen formId={FORM} attemptId={null} />, testApi(transport));
+    fireEvent.press(await screen.findByTestId("test-begin"));
+    await screen.findByTestId("test-clock");
+    mockFocus.focused = false;
+    // Выбор перерисовывает экран: дальше он считает себя не на виду.
+    await act(async () => fireEvent.press(screen.getByTestId("option-b")));
+    expect(mockPrevent.mock.calls[mockPrevent.mock.calls.length - 1][0]).toBe(false);
+    await unmount();
+    await waitFor(() => expect(calls.some((c) => c.name === "save_learning_test_v1")).toBe(true));
+    mockFocus.focused = true;
+  });
+
   it("пока идёт тест: уход перехвачен, жест закрыт; подтверждение досылает ответы и закрывает экран", async () => {
     const start = fx("csca_test_start_diagnostic");
     const saved = { ...fx("csca_test_save"), attemptId: start.attemptId };
@@ -65,7 +90,7 @@ describe("тест на время: уход с экрана", () => {
     expect(save?.args?.p_answers).toBeDefined();
     expect(Object.values(save?.args?.p_answers as Record<string, string>)).toEqual(["b"]);
     alert.mockRestore();
-    unmount();
+    await unmount();
     await new Promise((resolve) => setTimeout(resolve, 600)); // закрытие экрана досылает остаток «по возможности»
   });
 });

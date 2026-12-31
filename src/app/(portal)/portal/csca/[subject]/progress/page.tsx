@@ -38,7 +38,7 @@ export default async function CscaProgressPage({ params }: { params: Promise<{ s
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {strings.backToHome}
+          {strings.backToHome} · {strings[`subjectName.${subject}`]}
         </Link>
       </p>
       <h1 className="pt-page-title">{strings.progressTitle}</h1>
@@ -162,28 +162,29 @@ export default async function CscaProgressPage({ params }: { params: Promise<{ s
           <p className="cs-section-lead">{strings.testsHistoryEmpty}</p>
         ) : (
           <div className="cs-table-wrap" role="region" aria-labelledby="cs-history-title" tabIndex={0}>
-            <table className="cs-table cs-history-table">
-              <thead>
-                <tr>
-                  <th scope="col">{strings.testsHistoryDate}</th>
-                  <th scope="col">{strings.testsHistoryTest}</th>
-                  <th scope="col">{strings.testsHistoryResult}</th>
-                  <th scope="col">{strings.testsHistoryHow}</th>
-                  <th scope="col"><span className="pt-sr-only">{strings.testOpenResult}</span></th>
+            {/* Роли заданы явно: на телефоне строки превращаются в карточки (display: grid), и без них таблица перестаёт читаться как таблица. */}
+            <table className="cs-table cs-history-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">{strings.testsHistoryDate}</th>
+                  <th scope="col" role="columnheader">{strings.testsHistoryTest}</th>
+                  <th scope="col" role="columnheader">{strings.testsHistoryResult}</th>
+                  <th scope="col" role="columnheader">{strings.testsHistoryHow}</th>
+                  <th scope="col" role="columnheader"><span className="pt-sr-only">{strings.testOpenResult}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {progress.tests.map((test) => {
                   const formId = formIdByKey.get(test.formKey);
                   return (
-                    <tr key={test.attemptId}>
-                      <td className="pt-data">{cscaMomentDayLabel(test.completedAt, locale)}</td>
-                      <th scope="row">{testTitle.get(test.formKey) ?? test.formKey}</th>
-                      <td className="cs-num">
+                    <tr key={test.attemptId} role="row">
+                      <td role="cell" className="pt-data">{cscaMomentDayLabel(test.completedAt, locale)}</td>
+                      <th scope="row" role="rowheader">{testTitle.get(test.formKey) ?? test.formKey}</th>
+                      <td role="cell" className="cs-num">
                         {formatPortalString(strings.tallyLabel, { correct: String(test.correctCount), total: String(test.itemsTotal) })}
                       </td>
-                      <td>{strings[`completion.${test.completion}`]}</td>
-                      <td>
+                      <td role="cell">{strings[`completion.${test.completion}`]}</td>
+                      <td role="cell">
                         {formId ? (
                           <Link className="cs-inline-link" href={`${cscaTargetHref({ kind: "test", formId }, subject)}?attempt=${test.attemptId}`}>
                             {strings.testOpenResult}

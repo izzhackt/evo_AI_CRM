@@ -77,7 +77,18 @@ function TableView({ block, testID }: { block: TableBlock; testID: string }) {
         onLayout={(event) => setAvailable(Math.max(0, Math.floor(event.nativeEvent.layout.width) - 2))}
         style={{ borderWidth: 1, borderColor: tokens.line, borderRadius: INNER_RADIUS, overflow: "hidden", backgroundColor: tokens.surface }}
       >
-        {layout.scroll ? (
+        {layout.cards ? (
+          block.rows.map((row, r) => (
+            <View key={r} style={{ padding: CELL_PADDING, gap: 8, borderTopWidth: r === 0 ? 0 : 1, borderTopColor: tokens.line }} testID={`${testID}-card-${r}`}>
+              {row.map((cell, k) => (
+                <View key={k} style={{ gap: 1 }}>
+                  <MathText source={cellText(block.header[k], lang)} variant="caption" tone="text2" />
+                  <MathText source={cellText(cell, lang)} variant="secondary" style={k === 0 ? { fontFamily: sansFont("semibold") } : undefined} />
+                </View>
+              ))}
+            </View>
+          ))
+        ) : layout.scroll ? (
           <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel={caption} testID={`${testID}-scroll`}>
             {grid}
           </ScrollView>

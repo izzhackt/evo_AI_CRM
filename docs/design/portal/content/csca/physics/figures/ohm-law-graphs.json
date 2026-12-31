@@ -1,0 +1,7 @@
+{
+ "figure_key": "ohm-law-graphs",
+ "view_box": "0 0 400 254",
+ "alt_ru": "Вольт-амперные характеристики: у резистора это прямая из начала координат, у лампы накаливания кривая, которая с ростом напряжения всё медленнее поднимается.",
+ "alt_ky": "Вольт-амперлик мүнөздөмөлөр: резистордуку координаттар башталышынан чыккан түз сызык, ысытылуучу лампаныкы чыңалуу өскөн сайын барган сайын жай көтөрүлгөн ийри сызык.",
+ "alt_en": "Current voltage characteristics: a straight line from the origin for a resistor and, for a filament lamp, a curve that rises more and more slowly as the voltage grows."
+}

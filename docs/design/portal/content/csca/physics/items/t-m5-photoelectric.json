@@ -1,0 +1,245 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-photoelectric-001",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "intensity-effect",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Light of a fixed frequency above the threshold falls on a metal. The intensity of the light is doubled. What happens to the photoelectrons?",
+      "options": [
+        {"id": "a", "label": "Twice as many are emitted per second, with the same maximum kinetic energy", "explain_ru": "Верно: фотонов в секунду вдвое больше, значит и электронов вдвое больше, а энергия каждого фотона не изменилась.", "explain_ky": "Туура: секундасына фотон эки эсе көп, демек электрон да эки эсе көп, ал эми ар бир фотондун энергиясы өзгөргөн жок."},
+        {"id": "b", "label": "Their maximum kinetic energy doubles, and the number per second stays the same", "explain_ru": "Неверно: наибольшая энергия зависит от частоты, а не от яркости.", "explain_ky": "Туура эмес: эң чоң энергия жарыктыктан эмес, жыштыктан көз каранды."},
+        {"id": "c", "label": "Both the number per second and the maximum kinetic energy double", "explain_ru": "Неверно: число электронов растёт, но энергия отдельного фотона остаётся прежней.", "explain_ky": "Туура эмес: электрондордун саны көбөйөт, бирок бир фотондун энергиясы мурдагыдай калат."},
+        {"id": "d", "label": "Nothing changes, because only the frequency matters", "explain_ru": "Неверно: от частоты зависит энергия электронов, а их число зависит от яркости.", "explain_ky": "Туура эмес: жыштыктан электрондордун энергиясы көз каранды, ал эми алардын саны жарыктыктан көз каранды."}
+      ],
+      "answer_index": 0,
+      "solution_ru": ["Яркость это число фотонов в секунду; каждый фотон несёт энергию $hf$.", "Вдвое больше фотонов выбивают вдвое больше электронов.", "Наибольшая кинетическая энергия $hf-W$ не меняется, потому что частота та же."],
+      "solution_ky": ["Жарыктык бул секундасына фотондордун саны; ар бир фотон $hf$ энергиясын алып жүрөт.", "Эки эсе көп фотон эки эсе көп электрон бөлүп чыгарат.", "Жыштык ошол бойдон калгандыктан эң чоң кинетикалык энергия $hf-W$ өзгөрбөйт."],
+      "terms": [
+        {"en": "intensity", "ru": "интенсивность (яркость)", "ky": "интенсивдүүлүк (жарыктык)"},
+        {"en": "threshold frequency", "ru": "пороговая частота", "ky": "чектик жыштык"},
+        {"en": "photoelectron", "ru": "фотоэлектрон", "ky": "фотоэлектрон"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-002",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "photon-energy",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "What is the energy of one photon of ultraviolet light with a wavelength of 310 nm? (hc = 1240 eV·nm)",
+      "options": [
+        {"id": "a", "label": "0.25 eV", "explain_ru": "Неверно: длину волны разделили на $hc$, а нужно наоборот.", "explain_ky": "Туура эмес: толкун узундугу $hc$ га бөлүнгөн, ал эми тескерисинче болушу керек."},
+        {"id": "b", "label": "3.84×10⁵ eV", "explain_ru": "Неверно: $hc$ и $\\lambda$ перемножены; энергия фотона обратно пропорциональна длине волны.", "explain_ky": "Туура эмес: $hc$ менен $\\lambda$ көбөйтүлгөн; фотондун энергиясы толкун узундугуна тескери пропорциялуу."},
+        {"id": "c", "label": "4.0 eV", "explain_ru": "Верно: $E=hc/\\lambda=1240:310=4.0$ эВ.", "explain_ky": "Туура: $E=hc/\\lambda=1240:310=4.0$ эВ."},
+        {"id": "d", "label": "6.4×10⁻¹⁹ eV", "explain_ru": "Неверно: это значение энергии в джоулях, но подписано электронвольтами.", "explain_ky": "Туура эмес: бул энергиянын джоуль менен алынган мааниси, бирок электронвольт деп жазылган."}
+      ],
+      "answer_index": 2,
+      "solution_ru": ["$E=hc/\\lambda$.", "$E=1240:310=4.0$ эВ."],
+      "solution_ky": ["$E=hc/\\lambda$.", "$E=1240:310=4.0$ эВ."],
+      "terms": [
+        {"en": "photon", "ru": "фотон", "ky": "фотон"},
+        {"en": "ultraviolet", "ru": "ультрафиолет", "ky": "ультрафиолет"},
+        {"en": "electronvolt", "ru": "электронвольт", "ky": "электронвольт"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42563"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-003",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "einstein-equation",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "The work function of a metal is 2.0 eV. Photons of energy 3.5 eV fall on it. What is the maximum kinetic energy of the emitted electrons?",
+      "options": [
+        {"id": "a", "label": "5.5 eV", "explain_ru": "Неверно: работу выхода нужно вычитать, а не прибавлять.", "explain_ky": "Туура эмес: чыгуу жумушун кошуу эмес, кемитүү керек."},
+        {"id": "b", "label": "3.5 eV", "explain_ru": "Неверно: это энергия фотона, но часть её уходит на выход электрона из металла.", "explain_ky": "Туура эмес: бул фотондун энергиясы, бирок анын бир бөлүгү электрондун металлдан чыгышына кетет."},
+        {"id": "c", "label": "2.0 eV", "explain_ru": "Неверно: это работа выхода, а не кинетическая энергия.", "explain_ky": "Туура эмес: бул чыгуу жумушу, кинетикалык энергия эмес."},
+        {"id": "d", "label": "1.5 eV", "explain_ru": "Верно: $KE_{max}=hf-W=3.5-2.0=1.5$ эВ.", "explain_ky": "Туура: $KE_{max}=hf-W=3.5-2.0=1.5$ эВ."}
+      ],
+      "answer_index": 3,
+      "solution_ru": ["Уравнение Эйнштейна: $KE_{max}=hf-W$.", "$KE_{max}=3.5-2.0=1.5$ эВ."],
+      "solution_ky": ["Эйнштейндин теңдемеси: $KE_{max}=hf-W$.", "$KE_{max}=3.5-2.0=1.5$ эВ."],
+      "terms": [
+        {"en": "work function", "ru": "работа выхода", "ky": "чыгуу жумушу"},
+        {"en": "maximum kinetic energy", "ru": "наибольшая кинетическая энергия", "ky": "эң чоң кинетикалык энергия"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-004",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "threshold-wavelength",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "The work function of a certain metal is 2.48 eV. What is the longest wavelength of light that can eject electrons from it? (hc = 1240 eV·nm)",
+      "options": [
+        {"id": "a", "label": "3075 nm", "explain_ru": "Неверно: $hc$ умножили на $W$, а нужно делить.", "explain_ky": "Туура эмес: $hc$ $W$ га көбөйтүлгөн, ал эми бөлүү керек."},
+        {"id": "b", "label": "500 nm", "explain_ru": "Верно: на пороге энергия фотона равна $W$, поэтому $\\lambda_0=1240:2.48=500$ нм.", "explain_ky": "Туура: чекте фотондун энергиясы $W$ га барабар, ошондуктан $\\lambda_0=1240:2.48=500$ нм."},
+        {"id": "c", "label": "1240 nm", "explain_ru": "Неверно: 1240 это число из $hc$; его ещё нужно разделить на работу выхода.", "explain_ky": "Туура эмес: 1240 бул $hc$ дагы сан; аны дагы чыгуу жумушуна бөлүү керек."},
+        {"id": "d", "label": "2480 nm", "explain_ru": "Неверно: электронвольты нельзя просто превратить в нанометры, нужна формула $\\lambda_0=hc/W$.", "explain_ky": "Туура эмес: электронвольтту жөн эле нанометрге айлантууга болбойт, $\\lambda_0=hc/W$ формуласы керек."}
+      ],
+      "answer_index": 1,
+      "solution_ru": ["На пороге $KE_{max}=0$, поэтому $hc/\\lambda_0=W$.", "$\\lambda_0=hc/W=1240:2.48=500$ нм."],
+      "solution_ky": ["Чекте $KE_{max}=0$, ошондуктан $hc/\\lambda_0=W$.", "$\\lambda_0=hc/W=1240:2.48=500$ нм."],
+      "terms": [
+        {"en": "threshold wavelength", "ru": "пороговая длина волны", "ky": "чектик толкун узундугу"},
+        {"en": "work function", "ru": "работа выхода", "ky": "чыгуу жумушу"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-005",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "stopping-voltage",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Light of wavelength 200 nm falls on a metal with a work function of 4.7 eV. What stopping voltage is needed to stop the fastest photoelectrons? (hc = 1240 eV·nm)",
+      "options": [
+        {"id": "a", "label": "1.5 V", "explain_ru": "Верно: энергия фотона 6.2 эВ, $KE_{max}=6.2-4.7=1.5$ эВ, значит $U_s=1.5$ В.", "explain_ky": "Туура: фотондун энергиясы 6.2 эВ, $KE_{max}=6.2-4.7=1.5$ эВ, демек $U_s=1.5$ В."},
+        {"id": "b", "label": "6.2 V", "explain_ru": "Неверно: это напряжение для всей энергии фотона; часть её ушла на работу выхода.", "explain_ky": "Туура эмес: бул фотондун бүт энергиясына туура келген чыңалуу; анын бир бөлүгү чыгуу жумушуна кеткен."},
+        {"id": "c", "label": "10.9 V", "explain_ru": "Неверно: работу выхода нужно вычитать из энергии фотона, а не прибавлять.", "explain_ky": "Туура эмес: чыгуу жумушун фотондун энергиясынан кемитүү керек, кошуу эмес."},
+        {"id": "d", "label": "4.7 V", "explain_ru": "Неверно: это работа выхода, а останавливать нужно электроны с энергией $KE_{max}$.", "explain_ky": "Туура эмес: бул чыгуу жумушу, ал эми $KE_{max}$ энергиясы бар электрондорду токтотуу керек."}
+      ],
+      "answer_index": 0,
+      "solution_ru": ["Энергия фотона $E=1240:200=6.2$ эВ.", "$KE_{max}=E-W=6.2-4.7=1.5$ эВ.", "$eU_s=KE_{max}$, поэтому $U_s=1.5$ В."],
+      "solution_ky": ["Фотондун энергиясы $E=1240:200=6.2$ эВ.", "$KE_{max}=E-W=6.2-4.7=1.5$ эВ.", "$eU_s=KE_{max}$, демек $U_s=1.5$ В."],
+      "terms": [
+        {"en": "stopping voltage", "ru": "задерживающее напряжение", "ky": "тосуучу чыңалуу"},
+        {"en": "work function", "ru": "работа выхода", "ky": "чыгуу жумушу"},
+        {"en": "wavelength", "ru": "длина волны", "ky": "толкун узундугу"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-006",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "two-frequencies",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "Light of frequency f falls on a metal and the maximum kinetic energy of the photoelectrons is 1.0 eV. With light of frequency 2f on the same metal it is 4.0 eV. What is the work function of the metal?",
+      "options": [
+        {"id": "a", "label": "1.0 eV", "explain_ru": "Неверно: это кинетическая энергия в первом опыте, а не работа выхода.", "explain_ky": "Туура эмес: бул биринчи тажрыйбадагы кинетикалык энергия, чыгуу жумушу эмес."},
+        {"id": "b", "label": "3.0 eV", "explain_ru": "Неверно: это энергия фотона $hf$ первого света; из неё ещё нужно вычесть 1.0 эВ.", "explain_ky": "Туура эмес: бул биринчи жарыктын фотонунун энергиясы $hf$; андан дагы 1.0 эВ кемитүү керек."},
+        {"id": "c", "label": "2.0 eV", "explain_ru": "Верно: $hf=4.0-1.0=3.0$ эВ, тогда $W=hf-1.0=2.0$ эВ.", "explain_ky": "Туура: $hf=4.0-1.0=3.0$ эВ, анда $W=hf-1.0=2.0$ эВ."},
+        {"id": "d", "label": "5.0 eV", "explain_ru": "Неверно: так получается при сложении двух кинетических энергий; нужно решить два уравнения Эйнштейна.", "explain_ky": "Туура эмес: бул эки кинетикалык энергияны кошкондо чыгат; Эйнштейндин эки теңдемесин чечүү керек."}
+      ],
+      "answer_index": 2,
+      "solution_ru": ["$hf-W=1.0$ эВ и $2hf-W=4.0$ эВ.", "Вычитаем первое из второго: $hf=3.0$ эВ.", "$W=hf-1.0=2.0$ эВ."],
+      "solution_ky": ["$hf-W=1.0$ эВ жана $2hf-W=4.0$ эВ.", "Экинчисинен биринчисин кемитебиз: $hf=3.0$ эВ.", "$W=hf-1.0=2.0$ эВ."],
+      "terms": [
+        {"en": "work function", "ru": "работа выхода", "ky": "чыгуу жумушу"},
+        {"en": "frequency", "ru": "частота", "ky": "жыштык"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-007",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "ke-frequency-graph",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": "photoelectric-graph-values",
+      "stem_en": "The graph shows the maximum kinetic energy of photoelectrons from a metal against the frequency of the light. The solid line shows measurements and the dashed line extends it. Which statement is correct?",
+      "options": [
+        {"id": "a", "label": "The work function of the metal is 5 eV", "explain_ru": "Неверно: 5 это пороговая частота в единицах 10¹⁴ Гц, а не энергия в электронвольтах.", "explain_ky": "Туура эмес: 5 бул 10¹⁴ Гц бирдигиндеги чектик жыштык, электронвольт менен энергия эмес."},
+        {"id": "b", "label": "The work function is 2 eV, and light below 5×10¹⁴ Hz ejects no electrons", "explain_ru": "Верно: продолжение прямой пересекает ось энергии в $-2$ эВ, а ось частот в $5\\cdot10^{14}$ Гц.", "explain_ky": "Туура: сызыктын уландысы энергия огун $-2$ эВ чекитинде, ал эми жыштык огун $5\\cdot10^{14}$ Гц чекитинде кесет."},
+        {"id": "c", "label": "The threshold frequency of the metal is 10×10¹⁴ Hz", "explain_ru": "Неверно: при этой частоте электроны уже имеют 2 эВ; порог там, где энергия равна нулю.", "explain_ky": "Туура эмес: бул жыштыкта электрондордун энергиясы эбак эле 2 эВ; чек энергия нөлгө барабар болгон жерде."},
+        {"id": "d", "label": "Light of frequency 3×10¹⁴ Hz ejects electrons with negative kinetic energy", "explain_ru": "Неверно: отрицательной кинетической энергии не бывает; ниже порога электроны просто не вылетают.", "explain_ky": "Туура эмес: терс кинетикалык энергия болбойт; чектен төмөн электрондор жөн эле учуп чыкпайт."}
+      ],
+      "answer_index": 1,
+      "solution_ru": ["Ось частот прямая пересекает в точке $f_0=5\\cdot10^{14}$ Гц: это пороговая частота.", "Продолжение пересекает ось энергии в $-W=-2$ эВ, значит $W=2$ эВ.", "Ниже $f_0$ фотоэффекта нет."],
+      "solution_ky": ["Түз сызык жыштык огун $f_0=5\\cdot10^{14}$ Гц чекитинде кесет: бул чектик жыштык.", "Уландысы энергия огун $-W=-2$ эВ чекитинде кесет, демек $W=2$ эВ.", "$f_0$ дон төмөн фотоэффект болбойт."],
+      "terms": [
+        {"en": "graph", "ru": "график", "ky": "график"},
+        {"en": "intercept", "ru": "точка пересечения с осью", "ky": "ок менен кесилишкен чекит"},
+        {"en": "threshold frequency", "ru": "пороговая частота", "ky": "чектик жыштык"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-008",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "photon-count",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A laser emits light of frequency 5.0×10¹⁴ Hz with a power of 3.3 mW. About how many photons does it emit each second? (h = 6.63×10⁻³⁴ J·s)",
+      "options": [
+        {"id": "a", "label": "1.0×10¹³", "explain_ru": "Неверно: степень десяти ошибочна на три порядка; проверьте перевод милливатт в ватты.", "explain_ky": "Туура эмес: ондун даражасында үч тартипке ката бар; милливаттты ваттка туура өткөрүңүз."},
+        {"id": "b", "label": "1.0×10¹⁹", "explain_ru": "Неверно: так получается, если 3.3 мВт принять за 3.3 Вт.", "explain_ky": "Туура эмес: 3.3 мВт 3.3 Вт деп алынса, ушундай чыгат."},
+        {"id": "c", "label": "1.1×10⁻²¹", "explain_ru": "Неверно: мощность умножили на энергию фотона; нужно разделить.", "explain_ky": "Туура эмес: кубаттуулук фотондун энергиясына көбөйтүлгөн; бөлүү керек."},
+        {"id": "d", "label": "1.0×10¹⁶", "explain_ru": "Верно: энергия фотона $hf\\approx3.3\\cdot10^{-19}$ Дж, а $N=P:hf=3.3\\cdot10^{-3}:3.3\\cdot10^{-19}=10^{16}$.", "explain_ky": "Туура: фотондун энергиясы $hf\\approx3.3\\cdot10^{-19}$ Дж, ал эми $N=P:hf=3.3\\cdot10^{-3}:3.3\\cdot10^{-19}=10^{16}$."}
+      ],
+      "answer_index": 3,
+      "solution_ru": ["Энергия одного фотона $hf=6.63\\cdot10^{-34}\\cdot5.0\\cdot10^{14}\\approx3.3\\cdot10^{-19}$ Дж.", "За секунду лазер излучает энергию $P\\cdot1$ с $=3.3\\cdot10^{-3}$ Дж.", "$N=3.3\\cdot10^{-3}:3.3\\cdot10^{-19}=1.0\\cdot10^{16}$ фотонов."],
+      "solution_ky": ["Бир фотондун энергиясы $hf=6.63\\cdot10^{-34}\\cdot5.0\\cdot10^{14}\\approx3.3\\cdot10^{-19}$ Дж.", "Бир секундада лазер $P\\cdot1$ с $=3.3\\cdot10^{-3}$ Дж энергия чыгарат.", "$N=3.3\\cdot10^{-3}:3.3\\cdot10^{-19}=1.0\\cdot10^{16}$ фотон."],
+      "terms": [
+        {"en": "power", "ru": "мощность", "ky": "кубаттуулук"},
+        {"en": "photon energy", "ru": "энергия фотона", "ky": "фотондун энергиясы"},
+        {"en": "laser", "ru": "лазер", "ky": "лазер"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42563"]}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-009",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "threshold-condition",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Red light does not eject any electrons from a certain metal. Which change could make electrons leave the metal?",
+      "options": [
+        {"id": "a", "label": "Using violet or ultraviolet light instead", "explain_ru": "Верно: у этих лучей частота выше, поэтому энергии одного фотона может хватить на выход электрона.", "explain_ky": "Туура: бул нурлардын жыштыгы жогору, ошондуктан бир фотондун энергиясы электрондун чыгышына жетиши мүмкүн."},
+        {"id": "b", "label": "Using much brighter red light", "explain_ru": "Неверно: яркость увеличивает число фотонов, но не энергию каждого из них.", "explain_ky": "Туура эмес: жарыктык фотондордун санын көбөйтөт, бирок ар биринин энергиясын эмес."},
+        {"id": "c", "label": "Shining the red light for a much longer time", "explain_ru": "Неверно: энергия не накапливается в электроне: каждый фотон действует отдельно.", "explain_ky": "Туура эмес: энергия электрондо топтолбойт: ар бир фотон өзүнчө аракет кылат."},
+        {"id": "d", "label": "Using light of a longer wavelength", "explain_ru": "Неверно: большая длина волны означает меньшую частоту и меньшую энергию фотона.", "explain_ky": "Туура эмес: чоң толкун узундугу кичине жыштыкты жана кичине фотон энергиясын билдирет."}
+      ],
+      "answer_index": 0,
+      "solution_ru": ["Электроны вылетают, только если $hf\\geq W$.", "Нужно увеличить частоту света, то есть уменьшить длину волны."],
+      "solution_ky": ["Электрондор $hf\\geq W$ болгондо гана учуп чыгат.", "Жарыктын жыштыгын чоңойтуу, башкача айтканда толкун узундугун кичирейтүү керек."],
+      "terms": [
+        {"en": "eject electrons", "ru": "выбивать электроны", "ky": "электрондорду бөлүп чыгаруу"},
+        {"en": "threshold frequency", "ru": "пороговая частота", "ky": "чектик жыштык"},
+        {"en": "ultraviolet", "ru": "ультрафиолет", "ky": "ультрафиолет"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42558"]}
+    }
+  ]
+}

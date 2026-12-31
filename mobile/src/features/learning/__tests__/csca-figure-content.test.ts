@@ -1,4 +1,4 @@
-// Рисунки выпуска контента на экране (аудит паритета, U15, статическая половина): все 55 рисунков проходят строгий профиль и
+// Рисунки выпуска контента на экране (аудит паритета, U15, статическая половина): все рисунки предметов проходят строгий профиль и
 // пользуются только теми атрибутами текста, которые рисовальщик отдаёт react-native-svg. Сравнить вид с браузером на Android
 // глазами это отдельный проход на эмуляторе; здесь проверено то, что можно проверить кодом, и стоит охрана на будущее.
 import { readdirSync, readFileSync } from "node:fs";
@@ -6,8 +6,13 @@ import path from "node:path";
 
 import { parseSvgProfile, type SvgNode } from "@/features/learning/figure/svg-profile";
 
-const DIR = path.join(__dirname, "../../../../../docs/design/portal/content/csca/math/figures");
-const files = readdirSync(DIR).filter((name) => name.endsWith(".svg")).sort();
+const CONTENT = path.join(__dirname, "../../../../../docs/design/portal/content/csca");
+const SUBJECTS = ["math", "physics"];
+/** Пути рисунков всех предметов относительно `CONTENT`. */
+const files = SUBJECTS.flatMap((subject) =>
+  readdirSync(path.join(CONTENT, subject, "figures")).filter((name) => name.endsWith(".svg")).sort().map((name) => `${subject}/figures/${name}`),
+);
+const DIR = CONTENT;
 
 function nodes(node: SvgNode | string): SvgNode[] {
   return typeof node === "string" ? [] : [node, ...node.children.flatMap(nodes)];
@@ -17,8 +22,9 @@ function nodes(node: SvgNode | string): SvgNode[] {
 const TEXT_ATTRIBUTES = new Set(["x", "y", "dx", "dy", "fill", "font-size", "font-style", "font-weight", "text-anchor"]);
 
 describe("рисунки выпуска контента CSCA", () => {
-  it("рисунки на месте: не меньше 55 файлов", () => {
-    expect(files.length).toBeGreaterThanOrEqual(55);
+  it("рисунки на месте: у математики не меньше 55 файлов, у физики рисунки есть", () => {
+    expect(files.filter((name) => name.startsWith("math/")).length).toBeGreaterThanOrEqual(55);
+    for (const subject of SUBJECTS) expect(files.some((name) => name.startsWith(`${subject}/`))).toBe(true);
   });
 
   it("каждый рисунок проходит строгий профиль (иначе экран показал бы только подпись)", () => {

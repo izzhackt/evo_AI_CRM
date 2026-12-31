@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 230" width="400" height="230" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Smooth track with points A, B and C</title>
+<rect width="400" height="230" rx="12" fill="#ffffff"/>
+<line x1="15" y1="190" x2="385" y2="190" stroke="#6b6660" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="7 6"/>
+<path d="M40,60 C100,60 120,190 195,190 C265,190 270,115 330,115 L372,115" fill="none" stroke="#191714" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="52" cy="52" r="8" fill="#d70217" stroke="none" stroke-width="1.5"/>
+<circle cx="195" cy="190" r="5" fill="#191714" stroke="none" stroke-width="1.5"/>
+<circle cx="330" cy="115" r="5" fill="#191714" stroke="none" stroke-width="1.5"/>
+<text x="52" y="34" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">A</text>
+<text x="195" y="214" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">B</text>
+<text x="330" y="98" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">C</text>
+<line x1="22" y1="190" x2="22" y2="70" stroke="#177245" stroke-width="2" stroke-linecap="round"/>
+<polygon points="22,60 27,70 17,70" fill="#177245"/>
+<line x1="22" y1="60" x2="40" y2="60" stroke="#177245" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="32" y="134" font-size="18" text-anchor="start" fill="#177245" font-style="italic">H</text>
+<line x1="372" y1="190" x2="372" y2="127" stroke="#177245" stroke-width="2" stroke-linecap="round"/>
+<polygon points="372,117 377,127 367,127" fill="#177245"/>
+<text x="362" y="158" font-size="18" text-anchor="end" fill="#177245" font-style="italic">h</text>
+</svg>

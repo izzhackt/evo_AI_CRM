@@ -1,0 +1,663 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-kinematics-021",
+      "topic_key": "m1-kinematics",
+      "syllabus_point": "1.1",
+      "skill": "relative-velocity",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "Two trains, 120 m and 160 m long, move towards each other on parallel tracks at 25 m/s and 15 m/s. How long do they take to pass each other completely, from the moment their front ends meet?",
+      "options": [
+        {
+          "id": "a",
+          "label": "28 s",
+          "explain_ru": "Неверно: при встречном движении скорости складываются, а вычитают их при движении в одну сторону.",
+          "explain_ky": "Туура эмес: карама-каршы кыймылда ылдамдыктар кошулат, кемитүү бир багыттагы кыймылда колдонулат."
+        },
+        {
+          "id": "b",
+          "label": "3.0 s",
+          "explain_ru": "Неверно: поезда расходятся полностью только после того, как пройден суммарный путь в длину обоих поездов.",
+          "explain_ky": "Туура эмес: поезддер эки поезддин жалпы узундугуна барабар аралык өтүлгөндөн кийин гана толук ажырашат."
+        },
+        {
+          "id": "c",
+          "label": "7.0 s",
+          "explain_ru": "Верно: относительная скорость 40 м/с, суммарная длина 280 м, и 280/40 = 7 с.",
+          "explain_ky": "Туура: салыштырмалуу ылдамдык 40 м/с, жалпы узундук 280 м, 280/40 = 7 с."
+        },
+        {
+          "id": "d",
+          "label": "11.2 s",
+          "explain_ru": "Неверно: второй поезд тоже движется, поэтому делить нужно на относительную скорость 40 м/с, а не на 25 м/с.",
+          "explain_ky": "Туура эмес: экинчи поезд да кыймылдайт, ошондуктан 25 м/с эмес, 40 м/с салыштырмалуу ылдамдыгына бөлүү керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Относительная скорость при встречном движении: 25 + 15 = 40 м/с.",
+        "Относительно друг друга нужно пройти 120 + 160 = 280 м.",
+        "Время: 280/40 = 7 с."
+      ],
+      "solution_ky": [
+        "Карама-каршы кыймылда салыштырмалуу ылдамдык: 25 + 15 = 40 м/с.",
+        "Бири-бирине салыштырмалуу 120 + 160 = 280 м өтүү керек.",
+        "Убакыт: 280/40 = 7 с."
+      ],
+      "terms": [
+        {
+          "en": "relative velocity",
+          "ru": "относительная скорость",
+          "ky": "салыштырмалуу ылдамдык"
+        },
+        {
+          "en": "oncoming motion",
+          "ru": "встречное движение",
+          "ky": "карама-каршы кыймыл"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-kinematics-022",
+      "topic_key": "m1-kinematics",
+      "syllabus_point": "1.1",
+      "skill": "scalar-vector",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which of the following pairs consists of two scalar quantities?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Velocity and speed",
+          "explain_ru": "Неверно: скорость (velocity) имеет направление, это вектор.",
+          "explain_ky": "Туура эмес: ылдамдыктын (velocity) багыты бар, ал вектор."
+        },
+        {
+          "id": "b",
+          "label": "Displacement and time",
+          "explain_ru": "Неверно: перемещение (displacement) имеет направление, это вектор.",
+          "explain_ky": "Туура эмес: орун которуунун (displacement) багыты бар, ал вектор."
+        },
+        {
+          "id": "c",
+          "label": "Acceleration and distance travelled",
+          "explain_ru": "Неверно: ускорение (acceleration) это вектор.",
+          "explain_ky": "Туура эмес: ылдамдануу (acceleration) вектордук чоңдук."
+        },
+        {
+          "id": "d",
+          "label": "Speed and distance travelled",
+          "explain_ru": "Верно: путь и модуль скорости задаются только числом и единицей, без направления.",
+          "explain_ky": "Туура: жол жана ылдамдыктын модулу сан жана бирдик менен гана берилет, багыты жок."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Скалярная величина задаётся только числом с единицей, а вектор ещё и направлением.",
+        "У пути и модуля скорости (speed) нет направления."
+      ],
+      "solution_ky": [
+        "Скалярдык чоңдук сан жана бирдик менен гана берилет, вектордук чоңдуктун багыты да бар.",
+        "Жолдун жана ылдамдыктын модулунун (speed) багыты жок."
+      ],
+      "terms": [
+        {
+          "en": "scalar quantity",
+          "ru": "скалярная величина",
+          "ky": "скалярдык чоңдук"
+        },
+        {
+          "en": "vector quantity",
+          "ru": "векторная величина",
+          "ky": "вектордук чоңдук"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42124"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-021",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "time-from-average-velocity",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A car accelerates uniformly from 10 m/s to 30 m/s while covering 200 m. How long does this take?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 s",
+          "explain_ru": "Верно: средняя скорость (10 + 30)/2 = 20 м/с, и 200/20 = 10 с.",
+          "explain_ky": "Туура: орточо ылдамдык (10 + 30)/2 = 20 м/с, 200/20 = 10 с."
+        },
+        {
+          "id": "b",
+          "label": "20 s",
+          "explain_ru": "Неверно: путь поделён на начальную скорость, а машина ускоряется.",
+          "explain_ky": "Туура эмес: жол баштапкы ылдамдыкка бөлүнгөн, ал эми машина ылдамдап жатат."
+        },
+        {
+          "id": "c",
+          "label": "6.7 s",
+          "explain_ru": "Неверно: путь поделён на конечную скорость, а не на среднюю.",
+          "explain_ky": "Туура эмес: жол орточо ылдамдыкка эмес, акыркы ылдамдыкка бөлүнгөн."
+        },
+        {
+          "id": "d",
+          "label": "5.0 s",
+          "explain_ru": "Неверно: скорости сложены без деления на 2: взято 40 м/с вместо 20 м/с.",
+          "explain_ky": "Туура эмес: ылдамдыктар 2-ге бөлүнбөй кошулган: 20 м/с ордуна 40 м/с алынган."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "При постоянном ускорении средняя скорость равна $\\frac{v_0+v}{2}=20$ м/с.",
+        "$t=\\frac{200}{20}=10$ с."
+      ],
+      "solution_ky": [
+        "Турактуу ылдамданууда орточо ылдамдык $\\frac{v_0+v}{2}=20$ м/с.",
+        "$t=\\frac{200}{20}=10$ с."
+      ],
+      "terms": [
+        {
+          "en": "uniform acceleration",
+          "ru": "равноускоренное движение",
+          "ky": "бир калыпта ылдамдатылган кыймыл"
+        },
+        {
+          "en": "average velocity",
+          "ru": "средняя скорость",
+          "ky": "орточо ылдамдык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42099"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-022",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "independence-of-motions",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Ball A is dropped from rest, and at the same instant ball B, which is twice as heavy, is thrown horizontally from the same height. Ignoring air resistance, which statement is true?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ball A lands first because its path is shorter",
+          "explain_ru": "Неверно: длина траектории не важна: вертикальное движение у обоих мячей одинаково.",
+          "explain_ky": "Туура эмес: траекториянын узундугу маанилүү эмес: эки топтун вертикалдуу кыймылы бирдей."
+        },
+        {
+          "id": "b",
+          "label": "Ball B lands first because it is heavier",
+          "explain_ru": "Неверно: без сопротивления воздуха ускорение свободного падения не зависит от массы.",
+          "explain_ky": "Туура эмес: абанын каршылыгы жок болсо, эркин түшүү ылдамдануусу массадан көз каранды эмес."
+        },
+        {
+          "id": "c",
+          "label": "Both balls land at the same time",
+          "explain_ru": "Верно: по вертикали оба падают из покоя с ускорением g с одной высоты.",
+          "explain_ky": "Туура: эки топ тең вертикаль боюнча тынч абалдан g ылдамдануусу менен бир бийиктиктен түшөт."
+        },
+        {
+          "id": "d",
+          "label": "Ball B lands first because it has a greater speed",
+          "explain_ru": "Неверно: горизонтальная скорость не меняет вертикального движения.",
+          "explain_ky": "Туура эмес: горизонталдуу ылдамдык вертикалдуу кыймылды өзгөртпөйт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Горизонтальное и вертикальное движения независимы.",
+        "По вертикали у обоих мячей: начальная скорость 0, ускорение g, одна и та же высота.",
+        "Значит, время падения у них одинаковое."
+      ],
+      "solution_ky": [
+        "Горизонталдуу жана вертикалдуу кыймылдар бири-биринен көз карандысыз.",
+        "Вертикаль боюнча эки топтун тең баштапкы ылдамдыгы 0, ылдамдануусу g, бийиктиги бирдей.",
+        "Демек, алардын кулоо убактысы бирдей."
+      ],
+      "terms": [
+        {
+          "en": "horizontal projectile",
+          "ru": "тело, брошенное горизонтально",
+          "ky": "горизонталдуу ыргытылган тело"
+        },
+        {
+          "en": "independence of motions",
+          "ru": "независимость движений",
+          "ky": "кыймылдардын көз карандысыздыгы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42042"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-021",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "mass-and-weight",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "An astronaut has a mass of 90 kg on Earth. On the Moon, g = 1.6 m/s². What are the astronaut's mass and weight on the Moon?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mass 15 kg, weight 144 N",
+          "explain_ru": "Неверно: масса не зависит от места: она остаётся 90 кг.",
+          "explain_ky": "Туура эмес: масса орунга жараша өзгөрбөйт: ал 90 кг бойдон калат."
+        },
+        {
+          "id": "b",
+          "label": "Mass 90 kg, weight 144 N",
+          "explain_ru": "Верно: масса прежняя, а вес равен mg = 90·1.6 = 144 Н.",
+          "explain_ky": "Туура: масса мурункудай, ал эми салмак mg = 90·1.6 = 144 Н."
+        },
+        {
+          "id": "c",
+          "label": "Mass 90 kg, weight 900 N",
+          "explain_ru": "Неверно: взято земное g = 10, а на Луне g = 1.6 м/с².",
+          "explain_ky": "Туура эмес: Жердеги g = 10 алынган, ал эми Айда g = 1.6 м/с²."
+        },
+        {
+          "id": "d",
+          "label": "Mass 144 kg, weight 90 N",
+          "explain_ru": "Неверно: значения переставлены: массу измеряют в килограммах, вес в ньютонах.",
+          "explain_ky": "Туура эмес: маанилер орун алмашкан: масса килограмм менен, салмак ньютон менен өлчөнөт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Масса тела везде одна и та же.",
+        "Вес (weight) на Луне, то есть сила тяжести: $G=mg=90\\cdot1.6=144$ Н."
+      ],
+      "solution_ky": [
+        "Телонун массасы бардык жерде бирдей.",
+        "Айдагы салмак (weight), башкача айтканда оордук күчү: $G=mg=90\\cdot1.6=144$ Н."
+      ],
+      "terms": [
+        {
+          "en": "mass",
+          "ru": "масса",
+          "ky": "масса"
+        },
+        {
+          "en": "weight",
+          "ru": "вес (здесь сила тяжести mg)",
+          "ky": "салмак (бул жерде оордук күчү mg)"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42073"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-022",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "combined-mass",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "The same force gives body A an acceleration of 6 m/s² and body B an acceleration of 3 m/s². What acceleration does it give the two bodies fastened together?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2.0 m/s²",
+          "explain_ru": "Верно: массы равны F/6 и F/3, вместе F/2, значит, a = 2 м/с².",
+          "explain_ky": "Туура: массалары F/6 жана F/3, чогуу F/2, демек a = 2 м/с²."
+        },
+        {
+          "id": "b",
+          "label": "4.5 m/s²",
+          "explain_ru": "Неверно: ускорения не усредняют: складываются массы, а не ускорения.",
+          "explain_ky": "Туура эмес: ылдамдануулардын орточосу алынбайт: массалар кошулат, ылдамдануулар эмес."
+        },
+        {
+          "id": "c",
+          "label": "9.0 m/s²",
+          "explain_ru": "Неверно: сложены ускорения, а при большей массе ускорение должно уменьшиться.",
+          "explain_ky": "Туура эмес: ылдамдануулар кошулган, бирок масса чоңойсо, ылдамдануу азайышы керек."
+        },
+        {
+          "id": "d",
+          "label": "3.0 m/s²",
+          "explain_ru": "Неверно: это ускорение одного тела B, а вдвоём масса больше.",
+          "explain_ky": "Туура эмес: бул жалгыз B телосунун ылдамдануусу, ал эми чогуу масса чоңураак."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Массы: $m_A=\\frac{F}{6}$ и $m_B=\\frac{F}{3}$.",
+        "Вместе: $m=\\frac{F}{6}+\\frac{F}{3}=\\frac{F}{2}$.",
+        "$a=\\frac{F}{m}=2$ м/с²."
+      ],
+      "solution_ky": [
+        "Массалар: $m_A=\\frac{F}{6}$ жана $m_B=\\frac{F}{3}$.",
+        "Чогуу: $m=\\frac{F}{6}+\\frac{F}{3}=\\frac{F}{2}$.",
+        "$a=\\frac{F}{m}=2$ м/с²."
+      ],
+      "terms": [
+        {
+          "en": "mass",
+          "ru": "масса",
+          "ky": "масса"
+        },
+        {
+          "en": "Newton's second law",
+          "ru": "второй закон Ньютона",
+          "ky": "Ньютондун экинчи мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-applications-021",
+      "topic_key": "m1-newton-applications",
+      "syllabus_point": "1.2",
+      "skill": "block-against-wall",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A 2 kg block is held against a vertical wall by a horizontal force. The coefficient of static friction between the block and the wall is 0.5 and g = 10 m/s². What is the smallest horizontal force that keeps the block from sliding down?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 N",
+          "explain_ru": "Неверно: это μmg: силу прижатия нужно делить на μ, а не умножать.",
+          "explain_ky": "Туура эмес: бул μmg: кысуу күчүн табуу үчүн μ маанисине көбөйтүү эмес, бөлүү керек."
+        },
+        {
+          "id": "b",
+          "label": "20 N",
+          "explain_ru": "Неверно: это сила тяжести: трение равно μF, а не F, поэтому прижимать надо сильнее.",
+          "explain_ky": "Туура эмес: бул оордук күчү: сүрүлүү F эмес, μF, ошондуктан катуураак кысуу керек."
+        },
+        {
+          "id": "c",
+          "label": "4.0 N",
+          "explain_ru": "Неверно: массу разделили на μ, но забыли умножить на g.",
+          "explain_ky": "Туура эмес: масса μ маанисине бөлүнгөн, бирок g маанисине көбөйтүү калып калган."
+        },
+        {
+          "id": "d",
+          "label": "40 N",
+          "explain_ru": "Верно: трение μF уравновешивает силу тяжести: 0.5F = 20, значит, F = 40 Н.",
+          "explain_ky": "Туура: μF сүрүлүүсү оордук күчүн теңдештирет: 0.5F = 20, демек F = 40 Н."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "По горизонтали стена давит на брусок с силой N, равной прижимающей силе F.",
+        "По вертикали трение должно уравновесить силу тяжести: $\\mu F\\geq mg$.",
+        "$F\\geq\\frac{mg}{\\mu}=\\frac{20}{0.5}=40$ Н."
+      ],
+      "solution_ky": [
+        "Горизонталь боюнча дубалдын реакциясы N кысуучу F күчүнө барабар.",
+        "Вертикаль боюнча сүрүлүү оордук күчүн теңеши керек: $\\mu F\\geq mg$.",
+        "$F\\geq\\frac{mg}{\\mu}=\\frac{20}{0.5}=40$ Н."
+      ],
+      "terms": [
+        {
+          "en": "static friction",
+          "ru": "трение покоя",
+          "ky": "тынч абалдагы сүрүлүү"
+        },
+        {
+          "en": "normal force",
+          "ru": "сила реакции опоры",
+          "ky": "таянычтын реакция күчү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-applications-022",
+      "topic_key": "m1-newton-applications",
+      "syllabus_point": "1.2",
+      "skill": "incline-constant-velocity",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A block slides down a rough incline of angle 37° at constant velocity. Take sin 37° = 0.6 and cos 37° = 0.8. What is the coefficient of kinetic friction?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.60",
+          "explain_ru": "Неверно: это sin θ, а из равновесия следует отношение sin θ / cos θ.",
+          "explain_ky": "Туура эмес: бул sin θ, ал эми тең салмактуулуктан sin θ / cos θ катышы келип чыгат."
+        },
+        {
+          "id": "b",
+          "label": "0.80",
+          "explain_ru": "Неверно: это cos θ, а не отношение составляющих.",
+          "explain_ky": "Туура эмес: бул cos θ, түзүүчүлөрдүн катышы эмес."
+        },
+        {
+          "id": "c",
+          "label": "0.75",
+          "explain_ru": "Верно: mg sin θ = μmg cos θ, значит, μ = tan θ = 0.6/0.8 = 0.75.",
+          "explain_ky": "Туура: mg sin θ = μmg cos θ, демек μ = tan θ = 0.6/0.8 = 0.75."
+        },
+        {
+          "id": "d",
+          "label": "1.33",
+          "explain_ru": "Неверно: отношение взято наоборот: μ = sin θ / cos θ.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: μ = sin θ / cos θ."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Скорость постоянна, значит, вдоль склона $mg\\sin\\theta=\\mu mg\\cos\\theta$.",
+        "$\\mu=\\tan\\theta=\\frac{0.6}{0.8}=0.75$."
+      ],
+      "solution_ky": [
+        "Ылдамдык турактуу, демек жантайма боюнча $mg\\sin\\theta=\\mu mg\\cos\\theta$.",
+        "$\\mu=\\tan\\theta=\\frac{0.6}{0.8}=0.75$."
+      ],
+      "terms": [
+        {
+          "en": "inclined plane",
+          "ru": "наклонная плоскость",
+          "ky": "жантайма тегиздик"
+        },
+        {
+          "en": "coefficient of friction",
+          "ru": "коэффициент трения",
+          "ky": "сүрүлүү коэффициенти"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-021",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "energy-from-momentum",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Two bodies have momenta of equal magnitude. Their masses are m and 4m. What is the ratio of the kinetic energy of the lighter body to that of the heavier body?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1:4",
+          "explain_ru": "Неверно: отношение взято наоборот: при равных импульсах энергия больше у лёгкого тела.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: импульстар барабар болсо, жеңил телонун энергиясы чоңураак."
+        },
+        {
+          "id": "b",
+          "label": "4:1",
+          "explain_ru": "Верно: E = p²/(2m): при равных p энергия обратно пропорциональна массе.",
+          "explain_ky": "Туура: E = p²/(2m): p барабар болгондо энергия массага тескери пропорционал."
+        },
+        {
+          "id": "c",
+          "label": "1:1",
+          "explain_ru": "Неверно: равные импульсы не означают равные энергии.",
+          "explain_ky": "Туура эмес: импульстар барабар болсо эле, энергиялар барабар болбойт."
+        },
+        {
+          "id": "d",
+          "label": "2:1",
+          "explain_ru": "Неверно: энергия обратно пропорциональна самой массе, а не корню из неё.",
+          "explain_ky": "Туура эмес: энергия массанын квадраттык тамырына эмес, массанын өзүнө тескери пропорционал."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Выразим энергию через импульс: $E=\\frac{p^2}{2m}$.",
+        "При одном и том же p энергия обратно пропорциональна массе, поэтому отношение 4:1."
+      ],
+      "solution_ky": [
+        "Энергияны импульс аркылуу жазабыз: $E=\\frac{p^2}{2m}$.",
+        "p бирдей болгондо энергия массага тескери пропорционал, ошондуктан катыш 4:1."
+      ],
+      "terms": [
+        {
+          "en": "momentum",
+          "ru": "импульс",
+          "ky": "импульс"
+        },
+        {
+          "en": "kinetic energy",
+          "ru": "кинетическая энергия",
+          "ky": "кинетикалык энергия"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-022",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "perpendicular-sticking",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 100,
+      "figure_key": null,
+      "stem_en": "On a smooth horizontal surface a 6 kg object moving east at 2 m/s collides with a 2 kg object moving north at 8 m/s, and they stick together. What is their speed just after the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "3.5 m/s",
+          "explain_ru": "Неверно: импульсы 12 и 16 кг·м/с перпендикулярны, их нельзя складывать как числа.",
+          "explain_ky": "Туура эмес: 12 жана 16 кг·м/с импульстары перпендикуляр, аларды сандай кошууга болбойт."
+        },
+        {
+          "id": "b",
+          "label": "20 m/s",
+          "explain_ru": "Неверно: это модуль суммарного импульса, не поделённый на массу.",
+          "explain_ky": "Туура эмес: бул массага бөлүнбөгөн жалпы импульстун модулу."
+        },
+        {
+          "id": "c",
+          "label": "2.5 m/s",
+          "explain_ru": "Верно: полный импульс 20 кг·м/с делим на 8 кг: 2.5 м/с.",
+          "explain_ky": "Туура: толук импульс 20 кг·м/с, аны 8 кг массага бөлсөк 2.5 м/с."
+        },
+        {
+          "id": "d",
+          "label": "3.3 m/s",
+          "explain_ru": "Неверно: импульс поделён только на массу 6 кг, а движутся оба тела.",
+          "explain_ky": "Туура эмес: импульс 6 кг массага гана бөлүнгөн, бирок эки тело тең кыймылдайт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Импульс по осям: $p_x=6\\cdot2=12$, $p_y=2\\cdot8=16$ кг·м/с.",
+        "Полный импульс $p=\\sqrt{12^2+16^2}=20$ кг·м/с.",
+        "$v=\\frac{20}{8}=2.5$ м/с."
+      ],
+      "solution_ky": [
+        "Октор боюнча импульс: $p_x=6\\cdot2=12$, $p_y=2\\cdot8=16$ кг·м/с.",
+        "Толук импульс $p=\\sqrt{12^2+16^2}=20$ кг·м/с.",
+        "$v=\\frac{20}{8}=2.5$ м/с."
+      ],
+      "terms": [
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        },
+        {
+          "en": "vector sum",
+          "ru": "векторная сумма",
+          "ky": "вектордук сумма"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

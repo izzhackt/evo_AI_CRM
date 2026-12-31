@@ -1,0 +1,23 @@
+{
+ "schema": "evo.csca.sources/0.1",
+ "sources": [
+  {
+   "id": "openstax-college-physics-2e",
+   "title": "College Physics 2e",
+   "authors": [
+    "Paul Peter Urone",
+    "Roger Hinrichs",
+    "Kim Dirks",
+    "Kenneth Podolak",
+    "Manjula Sharma",
+    "Henry Smith"
+   ],
+   "publisher": "OpenStax, Rice University",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "url": "https://openstax.org/details/books/college-physics-2e",
+   "snapshot": "f98d7a792138a6133fe7267d17e70aa04e9ccbed",
+   "snapshot_date": "2026-02-04"
+  }
+ ]
+}

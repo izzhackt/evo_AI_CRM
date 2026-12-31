@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif" viewBox="0 0 440 260">
+  <line x1="20" y1="130" x2="420" y2="130" stroke="#6b6660" stroke-width="1.5"/>
+  <line x1="220" y1="40" x2="220" y2="220" stroke="#191714" stroke-width="3"/>
+  <polygon points="220,28 212,44 228,44" fill="#191714"/>
+  <polygon points="220,232 212,216 228,216" fill="#191714"/>
+  <line x1="70" y1="70" x2="220" y2="70" stroke="#177245" stroke-width="2"/>
+  <line x1="220" y1="70" x2="345" y2="195" stroke="#177245" stroke-width="2"/>
+  <line x1="70" y1="70" x2="345" y2="180" stroke="#177245" stroke-width="2"/>
+  <line x1="70" y1="70" x2="220" y2="170" stroke="#177245" stroke-width="2"/>
+  <line x1="220" y1="170" x2="345" y2="170" stroke="#177245" stroke-width="2"/>
+  <line x1="70" y1="130" x2="70" y2="82" stroke="#191714" stroke-width="4"/>
+  <polygon points="70,70 62,86 78,86" fill="#191714"/>
+  <line x1="320" y1="130" x2="320" y2="160" stroke="#d70217" stroke-width="4"/>
+  <polygon points="320,170 312,156 328,156" fill="#d70217"/>
+  <circle cx="160" cy="130" r="4" fill="#191714"/>
+  <circle cx="280" cy="130" r="4" fill="#191714"/>
+  <circle cx="100" cy="130" r="3" fill="#6b6660"/>
+  <circle cx="340" cy="130" r="3" fill="#6b6660"/>
+  <text x="160" y="118" font-size="17" text-anchor="middle" fill="#191714">F</text>
+  <text x="272" y="118" font-size="17" text-anchor="middle" fill="#191714">F</text>
+  <text x="100" y="152" font-size="17" text-anchor="middle" fill="#6b6660">2F</text>
+  <text x="344" y="118" font-size="17" text-anchor="middle" fill="#6b6660">2F</text>
+  <text x="70" y="56" font-size="17" text-anchor="middle" fill="#191714">object</text>
+  <text x="372" y="164" font-size="17" fill="#d70217">image</text>
+  <text x="232" y="34" font-size="16" fill="#191714">converging lens</text>
+</svg>

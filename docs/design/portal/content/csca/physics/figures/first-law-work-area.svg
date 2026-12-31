@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="270" fill="#ffffff"/>
+<path d="M 157.5 50.0 L 164.0 61.2 L 170.5 71.2 L 177.0 80.0 L 183.5 87.9 L 190.0 95.0 L 196.5 101.4 L 203.0 107.3 L 209.5 112.6 L 216.0 117.5 L 222.5 122.0 L 229.0 126.2 L 235.5 130.0 L 242.0 133.6 L 248.5 136.9 L 255.0 140.0 L 261.5 142.9 L 268.0 145.6 L 274.5 148.2 L 281.0 150.6 L 287.5 152.9 L 294.0 155.0 L 300.5 157.0 L 307.0 158.9 L 313.5 160.8 L 320.0 162.5 L 326.5 164.1 L 333.0 165.7 L 339.5 167.2 L 346.0 168.6 L 352.5 170.0 L 352.5 230 L 157.5 230 Z" stroke="#e4dfd7" stroke-width="1" fill="#e4dfd7"/>
+<line x1="60" y1="230" x2="378.4" y2="230.0" stroke="#191714" stroke-width="2"/>
+<polygon points="388,230 376.0,236.0 376.0,224.0" fill="#191714"/>
+<line x1="60" y1="230" x2="60.0" y2="31.6" stroke="#191714" stroke-width="2"/>
+<polygon points="60,22 66.0,34.0 54.0,34.0" fill="#191714"/>
+<path d="M 157.5 50.0 L 164.0 61.2 L 170.5 71.2 L 177.0 80.0 L 183.5 87.9 L 190.0 95.0 L 196.5 101.4 L 203.0 107.3 L 209.5 112.6 L 216.0 117.5 L 222.5 122.0 L 229.0 126.2 L 235.5 130.0 L 242.0 133.6 L 248.5 136.9 L 255.0 140.0 L 261.5 142.9 L 268.0 145.6 L 274.5 148.2 L 281.0 150.6 L 287.5 152.9 L 294.0 155.0 L 300.5 157.0 L 307.0 158.9 L 313.5 160.8 L 320.0 162.5 L 326.5 164.1 L 333.0 165.7 L 339.5 167.2 L 346.0 168.6 L 352.5 170.0" stroke="#d70217" stroke-width="4" fill="none"/>
+<circle cx="157.5" cy="50.0" r="6" stroke="#191714" stroke-width="2" fill="#191714"/>
+<circle cx="352.5" cy="170.0" r="6" stroke="#191714" stroke-width="2" fill="#191714"/>
+<text x="167.5" y="46.0" font-size="20" fill="#191714" text-anchor="start">1</text>
+<text x="360.5" y="162.0" font-size="20" fill="#191714" text-anchor="start">2</text>
+<text x="225" y="200" font-size="24" fill="#191714" text-anchor="middle" font-style="italic">|W|</text>
+<text x="30" y="36" font-size="20" fill="#191714" text-anchor="start" font-style="italic">p</text>
+<text x="382" y="256" font-size="20" fill="#191714" text-anchor="start" font-style="italic">V</text>
+</svg>

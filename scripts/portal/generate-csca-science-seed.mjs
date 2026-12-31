@@ -39,7 +39,7 @@ export const subjectDir = (subject) => `${CONTENT_DIR}/${subject}`;
 export const migrationSuffix = (subject) => `_platform_csca_${subject}.sql`;
 
 // ---------------------------------------------------------------------------
-// Chemical equations: the atoms and the charge on both sides of → or ⇌ agree.
+// Chemical equations: the atoms and the charge agree on every step of a chain joined by →, ⇌ or a spaced «=».
 // ---------------------------------------------------------------------------
 const ELEMENTS = new Set(("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As "
   + "Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb "
@@ -52,9 +52,11 @@ const GROUP = String.raw`(?:[A-Z][a-z]?[₀-₉]*|\((?:[A-Z][a-z]?[₀-₉]*)+\)
 // Organic condensed formulas keep their bonds inside one term: CH₂=CH₂, CH≡CH, CH₃−COOH.
 const BOND = "=≡−–-";
 const FORMULA = String.raw`(?:e⁻|${GROUP}+(?:[${BOND}]${GROUP}+)*(?:·[0-9]*H₂O)?(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]*[⁺⁻])?)`;
-const TERM = String.raw`(?:(?<![A-Za-z0-9₀-₉.=≡])(?:[0-9]+\s?)?${FORMULA}(?![A-Za-z])(?:\((?:s|l|g|aq)\))?(?:\s?[↑↓])?)`;
+const STATE = String.raw`\((?:s|l|g|aq|г|ж|тв|р-р|разб\.|конц\.)\)`;
+const TERM = String.raw`(?:(?<![A-Za-z0-9₀-₉.=≡])(?:(?:[0-9]+|½)\s?)?${FORMULA}(?![A-Za-z])(?:\s?${STATE})?(?:\s?[↑↓])?)`;
 const SIDE = String.raw`${TERM}(?:\s\+\s${TERM})*`;
-const EQUATION = new RegExp(String.raw`(${SIDE})\s*(?:→|⇌)\s*(${SIDE})`, "gu");
+const ARROW = String.raw`(?:\s*(?:→|⇌)(?:\s?t°)?\s*|\s=\s)`;
+const CHAIN = new RegExp(String.raw`${SIDE}(?:${ARROW}${SIDE})+`, "gu");
 
 function parseFormula(formula) {
   if (formula === "e⁻") return { atoms: new Map(), charge: -1 };
@@ -112,9 +114,9 @@ function parseSide(side) {
   const atoms = new Map();
   let charge = 0;
   for (const raw of side.split(/\s\+\s/u)) {
-    const term = raw.replace(/\((?:s|l|g|aq)\)/u, "").replace(/\s?[↑↓]$/u, "").trim();
-    const match = /^([0-9]+)?\s?(.+)$/u.exec(term);
-    const coefficient = match[1] ? Number(match[1]) : 1;
+    const term = raw.replace(new RegExp(STATE, "u"), "").replace(/\s?[↑↓]$/u, "").trim();
+    const match = /^([0-9]+|½)?\s?(.+)$/u.exec(term);
+    const coefficient = match[1] === "½" ? 0.5 : Number(match[1] ?? 1);
     const parsed = parseFormula(match[2]);
     if (!parsed) return null;
     for (const [element, n] of parsed.atoms) atoms.set(element, (atoms.get(element) ?? 0) + n * coefficient);
@@ -129,13 +131,19 @@ const describe = (side) => [...side.atoms].sort(([a], [b]) => a.localeCompare(b)
 /** Unbalanced equations in a piece of text (words that are not formulas are skipped). */
 export function unbalancedEquations(text) {
   const found = [];
-  for (const match of text.matchAll(EQUATION)) {
-    const left = parseSide(match[1]);
-    const right = parseSide(match[2]);
-    if (!left || !right) continue;
-    const elements = new Set([...left.atoms.keys(), ...right.atoms.keys()]);
-    if (left.charge !== right.charge || [...elements].some((e) => left.atoms.get(e) !== right.atoms.get(e))) {
-      found.push({ equation: match[0], left: describe(left), right: describe(right) });
+  for (const [chain] of text.matchAll(CHAIN)) {
+    // The capture keeps the arrows: sides are at even places, the arrow between two of them at odd places.
+    const parts = chain.split(new RegExp(`(${ARROW})`, "u"));
+    for (let i = 2; i < parts.length; i += 2) {
+      // «=» is a reaction only when a side has a «+»; otherwise it is an ordinary equals sign.
+      if (parts[i - 1].includes("=") && !`${parts[i - 2]}${parts[i]}`.includes(" + ")) continue;
+      const left = parseSide(parts[i - 2]);
+      const right = parseSide(parts[i]);
+      if (!left || !right) continue;
+      const elements = new Set([...left.atoms.keys(), ...right.atoms.keys()]);
+      if (left.charge !== right.charge || [...elements].some((e) => left.atoms.get(e) !== right.atoms.get(e))) {
+        found.push({ equation: `${parts[i - 2]} → ${parts[i]}`, left: describe(left), right: describe(right) });
+      }
     }
   }
   return found;
@@ -286,6 +294,7 @@ function assertBalanced(text, path) {
 export function validateItem(item, { subject, topics, figures, sources }) {
   const path = `item ${item.item_key}`;
   assertExactKeys(item, ITEM_KEYS, path, ["unbalanced_ok"]);
+  assert.ok(item.unbalanced_ok === undefined || item.unbalanced_ok === true, `${path}.unbalanced_ok is true or absent`);
   const topic = topics.get(item.topic_key);
   assert.ok(topic, `${path}: unknown topic ${item.topic_key}`);
   const slug = item.topic_key.replace(/^m\d-/u, "");
@@ -319,6 +328,7 @@ export function validateItem(item, { subject, topics, figures, sources }) {
     if (correct && !item.unbalanced_ok) {
       assertBalanced(option.label, `${at}.label`);
       assertBalanced(option.explain_ru, `${at}.explain_ru`);
+      assertBalanced(option.explain_ky, `${at}.explain_ky`);
     }
   });
   assert.ok(Array.isArray(item.solution_ru) && item.solution_ru.length >= 1 && item.solution_ru.length <= 8,
@@ -333,7 +343,9 @@ export function validateItem(item, { subject, topics, figures, sources }) {
   checkTerms(item.terms, `${path}.terms`);
   assert.equal(item.status, "draft", `${path}.status`);
   validateOrigin(item.origin, sources, path);
-  assert.ok(JSON.stringify(item.options).length < 12000, `${path}: options too long`);
+  // The database limits the whole item body; keep a margin for the keys around these fields.
+  const body = JSON.stringify([item.stem_en, item.options, item.solution_ru, item.solution_ky, item.terms]);
+  assert.ok(Buffer.byteLength(body, "utf8") <= 15000, `${path}: item text over 15000 bytes`);
   return item;
 }
 
@@ -356,6 +368,7 @@ export function validateLesson(lesson, { subject, topics, items, figures, source
   for (const key of ["goal_ru", "goal_ky"]) checkText(lesson[key], `${path}.${key}`);
   for (const key of ["title_ru", "title_ky"]) checkPlain(lesson[key], `${path}.${key}`);
   checkPlain(lesson.title_en, `${path}.title_en`, { english: true });
+  assert.ok(lesson.prerequisites.length <= 6, `${path}: at most 6 prerequisites`);
   for (const prerequisite of lesson.prerequisites) {
     assert.ok(topics.get(prerequisite)?.order < topic.order, `${path}: prerequisite ${prerequisite} must be earlier`);
   }
@@ -403,6 +416,7 @@ export function validateFigure(meta, svg, path) {
   checkPlain(meta.alt_ru, `${path}.alt_ru`);
   checkPlain(meta.alt_ky, `${path}.alt_ky`);
   checkPlain(meta.alt_en, `${path}.alt_en`, { english: true });
+  for (const field of ["alt_ru", "alt_ky", "alt_en"]) assert.ok(meta[field].length <= 1000, `${path}.${field}: 1000 characters`);
 }
 
 // ---------------------------------------------------------------------------
@@ -471,9 +485,9 @@ export function loadScienceContent(subject, readText = (name) => readFileSync(re
   }
   const stems = new Map();
   for (const item of items.values()) {
-    const stem = item.stem_en.replace(/\s+/gu, " ").trim().toLowerCase();
-    assert.ok(!stems.has(stem) || item.figure_key !== items.get(stems.get(stem)).figure_key,
-      `the same stem in ${stems.get(stem)} and ${item.item_key}`);
+    // The same wording is allowed only with a different figure.
+    const stem = `${item.figure_key} ${item.stem_en.replace(/\s+/gu, " ").trim().toLowerCase()}`;
+    assert.ok(!stems.has(stem), `the same stem in ${stems.get(stem)} and ${item.item_key}`);
     stems.set(stem, item.item_key);
   }
 
@@ -506,7 +520,7 @@ export function loadScienceContent(subject, readText = (name) => readFileSync(re
         assert.equal(count, section.mock_items_estimate, `form ${form.form_key}: module ${section.module} items`);
       }
     } else {
-      assert.ok(form.duration_seconds >= size * 60);
+      assert.ok(form.duration_seconds >= size * 60 && form.duration_seconds <= 7200);
       for (const section of frame.topicsDoc.modules) {
         assert.ok(keys.some((key) => topics.get(items.get(key).topic_key).module === section.module),
           `form ${form.form_key}: module ${section.module} is missing`);

@@ -6,7 +6,8 @@
 --
 -- It publishes a tiny synthetic physics module of its own and proves, as a Student:
 --   (i)   closed: the subject list holds mathematics only, the physics lists are empty,
---         a lesson, a test and their writes by id answer 42501, an error report too;
+--         a lesson (both reads), a test and their writes by id answer 42501, an error
+--         report and the exam date of the subject too;
 --   (ii)  opened by one release row: the same calls work end to end;
 --   (iii) closed again: the started lesson and test cannot be read or written;
 --   (iv)  mathematics is never affected, staff are refused, the release table has no grants.
@@ -137,6 +138,8 @@ SELECT pg_temp.r_assert(
   'the closed physics home is empty');
 SELECT pg_temp.r_assert(
   pg_temp.r_error(format('SELECT platform.learning_lesson_v2(%L)', pg_temp.r_id(720))) = '42501'
+    AND pg_temp.r_error(format('SELECT platform.learning_lesson_v1(%L)', pg_temp.r_id(720))) = '42501'
+    AND pg_temp.r_error(format('SELECT platform.set_learning_target_session_v1(%L, %L)', 'csca-physics', '2027-01')) = '42501'
     AND pg_temp.r_error(format('SELECT platform.start_learning_lesson_v1(%L, %L)', pg_temp.r_id(720), pg_temp.r_id(901))) = '42501'
     AND pg_temp.r_error(format('SELECT platform.start_learning_test_v1(%L, %L)', pg_temp.r_id(730), pg_temp.r_id(902))) = '42501'
     AND pg_temp.r_error(format('SELECT platform.report_learning_item_v1(%L, %L, %L, %L)',
@@ -157,6 +160,9 @@ SELECT pg_temp.r_assert(
   platform.learning_csca_tracks_v1() -> 'tracks' @> '["csca-math", "csca-physics"]'::JSONB
     AND NOT platform.learning_csca_tracks_v1() -> 'tracks' ? 'csca-chemistry',
   'physics appears, chemistry stays hidden');
+SELECT pg_temp.r_assert(
+  pg_temp.r_error(format('SELECT platform.learning_lesson_v1(%L)', pg_temp.r_id(720))) = 'ok',
+  'the older lesson read works for the opened subject');
 SELECT platform.learning_lesson_v2(pg_temp.r_id(720))::TEXT AS r_lesson \gset
 SELECT pg_temp.r_assert(
   :'r_lesson'::JSONB #>> '{module,track}' = 'csca-physics'
@@ -186,6 +192,7 @@ SET ROLE authenticated;
 SELECT pg_temp.r_assert(
   platform.learning_csca_tracks_v1() = '{"tracks": ["csca-math"]}'::JSONB
     AND pg_temp.r_error(format('SELECT platform.learning_lesson_v2(%L)', pg_temp.r_id(720))) = '42501'
+    AND pg_temp.r_error(format('SELECT platform.learning_lesson_v1(%L)', pg_temp.r_id(720))) = '42501'
     AND pg_temp.r_error(format('SELECT platform.complete_learning_lesson_v1(%L, 2, %L)', :'r_attempt', pg_temp.r_id(921))) = '42501'
     AND pg_temp.r_error(format('SELECT platform.learning_test_attempt_v1(%L)', :'r_test')) = '42501'
     AND pg_temp.r_error(format('SELECT platform.save_learning_test_v1(%L, 1, %L, %L, %L, %L)',

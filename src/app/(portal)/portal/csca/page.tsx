@@ -75,6 +75,7 @@ export default async function CscaHomePage({
         <CscaOverview
           locale={locale}
           sessionsShown={sessionsShown}
+          openSubjects={subjects}
           sessions={home && sessionsShown ? (
             <SessionPicker
               sessions={home.sessions}

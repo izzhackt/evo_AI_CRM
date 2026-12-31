@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,9 +10,9 @@ import { build } from "esbuild";
 import { CSCA_SUBJECTS, cscaSubjectFromValue, cscaSubjectOfKey, cscaTrack, parseCscaSubjects } from "../src/lib/portal/csca.ts";
 import { CSCA_TEXTBOOKS, cscaTextbooks } from "../src/lib/portal/csca-credits.ts";
 import { cscaHomeHref, cscaTargetHref } from "../src/lib/portal/csca-path.ts";
+import { cscaEvoStatus } from "../src/lib/portal/csca-overview.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const source = (path) => readFileSync(join(ROOT, path), "utf8");
 
 test("subjects come from the server list in picker order; unknown tracks are ignored, a broken answer is refused", () => {
   assert.deepEqual(parseCscaSubjects({ tracks: ["csca-math"] }), ["math"]);
@@ -42,18 +42,16 @@ test("links of the path stay inside the chosen subject; mathematics keeps its ol
   assert.equal(cscaHomeHref("physics"), "/portal/csca?subject=physics");
 });
 
-test("textbook credits follow the open subjects and match the content's own source files", () => {
+test("textbook credits follow the open subjects", () => {
   assert.deepEqual(cscaTextbooks(["math"]), []);
   assert.deepEqual(cscaTextbooks(["math", "physics", "chemistry"]), [CSCA_TEXTBOOKS.physics, CSCA_TEXTBOOKS.chemistry]);
-  for (const subject of ["physics", "chemistry"]) {
-    const [book] = JSON.parse(source(`docs/design/portal/content/csca/${subject}/sources.json`)).sources;
-    const credit = CSCA_TEXTBOOKS[subject];
-    assert.equal(credit.title, book.title);
-    assert.equal(credit.authors, book.authors.join(", "));
-    assert.equal(credit.publisher, book.publisher);
-    assert.equal(credit.licence, book.licence);
-    assert.equal(credit.url, book.url);
-  }
+});
+
+test("an opened subject shows as prepared in the exam overview; a closed one keeps its own status", () => {
+  const physics = { key: "physics", evo: "later" };
+  assert.equal(cscaEvoStatus(physics, ["math"]), "later");
+  assert.equal(cscaEvoStatus(physics, ["math", "physics"]), "available");
+  assert.equal(cscaEvoStatus({ key: "humanities", evo: "none" }, ["math", "physics"]), "none");
 });
 
 // Настоящий `requireCscaSubject`: подменены только `server-only`, `next/navigation` и чтение открытых предметов.

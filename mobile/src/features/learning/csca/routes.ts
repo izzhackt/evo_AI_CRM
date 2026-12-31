@@ -75,14 +75,16 @@ export function useStepParam(): void {
 /** Куда вести «назад», когда стека нет (ссылка, перезапуск): к «Занятиям». */
 export const CSCA_TOPICS_FALLBACK = "/csca?view=lessons";
 
-/** То же для выбранного предмета. */
-export const cscaTopicsFallback = (subject: CscaSubject) =>
-  subject === "math" ? CSCA_TOPICS_FALLBACK : `${CSCA_TOPICS_FALLBACK}&subject=${subject}`;
+/**
+ * То же для выбранного предмета. Предмет называем всегда, и математику тоже: иначе главная откроется на запомненном
+ * предмете, а не на том, из урока которого ученик возвращается.
+ */
+export const cscaTopicsFallback = (subject: CscaSubject) => `${CSCA_TOPICS_FALLBACK}&subject=${subject}`;
 
 /**
  * «К темам»: вернуться к главной раздела на вкладке «Занятия». `dismissTo` разворачивает стек до уже открытой главной (а не
  * кладёт вторую копию поверх урока или теста) и меняет её параметр; если главной в стеке нет, заменяет текущий экран ею.
  */
 export function openCscaTopics(subject: CscaSubject = "math"): void {
-  router.dismissTo({ pathname: "/csca", params: { view: "lessons", ...subjectParams(subject) } });
+  router.dismissTo({ pathname: "/csca", params: { view: "lessons", subject } });
 }

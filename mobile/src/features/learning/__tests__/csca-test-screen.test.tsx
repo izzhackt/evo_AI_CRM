@@ -181,7 +181,7 @@ describe("вступление: факты теста и предупрежде�
     await intro("diagnostic");
     expect(screen.getByTestId("test-intro-title")).toHaveTextContent("Тест на время");
     await fireEvent.press(screen.getByTestId("test-intro-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 });
 
@@ -305,7 +305,7 @@ describe("запуск и завершение: что недоступно, п�
     await screen.findByTestId("test-start-error");
     expect(screen.getByTestId("test-intro-topics").props.accessibilityState?.disabled).toBeFalsy();
     await fireEvent.press(screen.getByTestId("test-intro-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 
   it("пока идёт завершение: ячейки навигатора, флажок, «Назад» и «Далее» недоступны, а слова завершения читает только `announce`", async () => {
@@ -818,7 +818,7 @@ describe("итог теста", () => {
     await fireEvent.press(next);
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: expect.any(String) } });
     await fireEvent.press(actions.getByTestId("result-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 
   it("новый вид: день попытки в карточке итога, до кнопок и разбора; строки «Неверные ответы добавлены в «Ошибки»…» нет", async () => {

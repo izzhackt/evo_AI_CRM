@@ -8,8 +8,10 @@
 --   NOTIFY pgrst, 'reload schema';
 --
 -- Закрытый предмет не виден нигде: списки модулей, тем, форм и повторения для него пусты
--- (learning_track_modules / learning_track_item), а урок, тест и их записи по id отвечают
--- 42501 (id задаются из открытых ключей контента и их можно вычислить).
+-- (learning_track_modules / learning_track_item), а урок (обе версии чтения), тест, их записи по id
+-- и выбор даты экзамена для него отвечают 42501 (id задаются из открытых ключей контента, их можно
+-- вычислить). Если открытый предмет снова закрыть, прежние результаты ученика остаются в его счётчиках,
+-- а уроки и тесты не читаются и не пишутся.
 -- Задания, переделанные из учебников с CC BY 4.0, получают provenance adapted_cc_by.
 BEGIN;
 
@@ -19,6 +21,8 @@ BEGIN
     OR to_regprocedure('platform_private.learning_track_item(text,text)') IS NULL
     OR to_regprocedure('platform_private.learning_lesson_track(uuid)') IS NULL
     OR to_regprocedure('platform.learning_lesson_v2(uuid)') IS NULL
+    OR to_regprocedure('platform.learning_lesson_v1(uuid)') IS NULL
+    OR to_regprocedure('platform.set_learning_target_session_v1(text,text)') IS NULL
     OR to_regprocedure('platform_private.write_learning_lesson(text,uuid,uuid,bigint,uuid,jsonb,uuid)') IS NULL
     OR to_regprocedure('platform_private.write_learning_test(text,uuid,uuid,bigint,jsonb,jsonb,jsonb,uuid)') IS NULL
     OR to_regprocedure('platform.learning_test_attempt_v1(uuid)') IS NULL
@@ -87,6 +91,28 @@ $old$,
 $new$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
   -- 513: урок закрытого предмета студенту недоступен, как и несуществующий.
   IF NOT platform_private.learning_track_open(module.track) THEN
+    RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
+  END IF;
+$new$);
+
+-- Прежнее чтение урока (198, «Английский») тоже отдаёт урок по id.
+SELECT pg_temp.a513_replace('platform.learning_lesson_v1(uuid)',
+$old$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
+$old$,
+$new$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
+  -- 513: урок закрытого предмета студенту недоступен, как и несуществующий.
+  IF NOT platform_private.learning_track_open(module.track) THEN
+    RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
+  END IF;
+$new$);
+
+-- Выбранная дата экзамена хранится по предмету: у закрытого не записывается.
+SELECT pg_temp.a513_replace('platform.set_learning_target_session_v1(text,text)',
+$old$  PERFORM platform_private.require_csca_track(p_track);
+$old$,
+$new$  PERFORM platform_private.require_csca_track(p_track);
+  -- 513: закрытый предмет студенту недоступен.
+  IF NOT platform_private.learning_track_open(p_track) THEN
     RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
   END IF;
 $new$);
@@ -160,6 +186,8 @@ BEGIN
   FOREACH routine IN ARRAY ARRAY[
     'platform.learning_csca_tracks_v1()'::REGPROCEDURE,
     'platform.learning_lesson_v2(uuid)'::REGPROCEDURE,
+    'platform.learning_lesson_v1(uuid)'::REGPROCEDURE,
+    'platform.set_learning_target_session_v1(text,text)'::REGPROCEDURE,
     'platform.learning_test_attempt_v1(uuid)'::REGPROCEDURE,
     'platform_private.write_learning_lesson(text,uuid,uuid,bigint,uuid,jsonb,uuid)'::REGPROCEDURE,
     'platform_private.write_learning_test(text,uuid,uuid,bigint,jsonb,jsonb,jsonb,uuid)'::REGPROCEDURE

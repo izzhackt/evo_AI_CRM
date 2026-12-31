@@ -140,7 +140,7 @@ export function CscaHomeScreen() {
         {tab === "lessons" ? <SubjectPicker subjects={choice.subjects} current={subject} onPick={choice.pick} /> : null}
         {tab === "about" ? (
           <View testID="csca-about" onLayout={(event) => (offsets.current.about = event.nativeEvent.layout.y)}>
-            <OverviewSection sessionsShown={sessionsShown} sessions={sessions} onOpenSessions={openSessions} />
+            <OverviewSection sessionsShown={sessionsShown} sessions={sessions} openSubjects={choice.subjects} onOpenSessions={openSessions} />
           </View>
         ) : !data || choice.pending ? (
           home.status === "error" ? (

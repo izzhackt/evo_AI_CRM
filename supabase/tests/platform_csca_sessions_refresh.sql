@@ -1,26 +1,20 @@
 \set ON_ERROR_STOP on
 
--- Acceptance for the CSCA session calendar refresh migration (313, matched by
--- name *_platform_csca_sessions_refresh.sql). Runs after the whole chain on the
--- database of scripts/test-csca-learning-postgres.sh. Every row the suite
--- writes rolls back.
+-- Acceptance for the CSCA session calendar after its newest refresh
+-- (*_platform_csca_sessions_refresh.sql: 313, then 513). Runs after the whole
+-- chain on the database of scripts/test-runners/test-csca-learning-postgres.sh.
+-- Every row the suite writes rolls back. A new refresh updates this file.
 --
 -- Claims proven here:
---   (i)   the newest row of each of the six sessions is the refreshed one: dates
---         as published by 286 (14 and 15.11.2026; 19 and 20.12.2026; 23 and
---         24.01.2027; 13 and 14.03.2027; 24 and 25.04.2027; 26 and 27.06.2027),
---         checked on 21.10.2026, source https://csca.cn/home; the 286 rows are
---         still there (append-only), so the history of the calendar is kept;
---   (ii)  the only registration window is the one csca.cn published, 15.10.2026
---         15:00 to 21.10.2026 23:59 Beijing time, on 2026-11; the other five
---         stay NULL (an unpublished window is never guessed) and the table keeps
---         its rule that opens and closes are both set or both NULL;
---   (iii) the real RPC learning_track_home_v1 serves the refreshed rows to a
---         Student (date of check, source, window, only sessions not yet ended by
---         the Bishkek date, in order of the exam), and the newest row wins: a
---         later correction row of the same session replaces it on the home;
---   (iv)  the rows stay immutable (UPDATE and DELETE refused) and the migration
---         refuses a second run (p313_anchor_rerun).
+--   (i)   the newest row of each coming session (23 and 24.01, 13 and 14.03, 24 and
+--         25.04, 26 and 27.06.2027) was checked on 31.12.2026 on https://csca.cn/home;
+--         the older rows are still there (append-only) and carry the same exam dates;
+--   (ii)  the only new registration window is the published one of 2027-01, 30.12.2026
+--         15:00 to 06.01.2027 23:59 Beijing time; the other three stay NULL (never
+--         guessed) and a window with one end is refused;
+--   (iii) the real RPC learning_track_home_v1 serves those rows to a Student, only the
+--         sessions not yet ended by the Bishkek date, in exam order, newest row first;
+--   (iv)  the rows stay immutable (UPDATE and DELETE refused).
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -66,37 +60,31 @@ FROM platform_private.csca_exam_sessions session
 ORDER BY session.session_key, session.published_at DESC, session.id DESC;
 
 SELECT pg_temp.c3_assert(
-  (SELECT count(*) FROM c3_latest) = 6
-    AND (SELECT count(*) FROM c3_latest WHERE verified_on = DATE '2026-10-21'
-      AND source_url = 'https://csca.cn/home') = 6,
-  'six sessions, each with its newest row checked on 21.10.2026 against the csca.cn home page');
-
-SELECT pg_temp.c3_assert(
-  (SELECT array_agg(ARRAY[session_key, exam_from::TEXT, exam_to::TEXT] ORDER BY exam_from) FROM c3_latest)
+  (SELECT array_agg(ARRAY[session_key, exam_from::TEXT, exam_to::TEXT, source_url] ORDER BY exam_from)
+    FROM c3_latest WHERE verified_on = DATE '2026-12-31')
     = ARRAY[
-      ARRAY['2026-11', '2026-11-14', '2026-11-15'], ARRAY['2026-12', '2026-12-19', '2026-12-20'],
-      ARRAY['2027-01', '2027-01-23', '2027-01-24'], ARRAY['2027-03', '2027-03-13', '2027-03-14'],
-      ARRAY['2027-04', '2027-04-24', '2027-04-25'], ARRAY['2027-06', '2027-06-26', '2027-06-27']],
-  'the exam dates are the ones csca.cn publishes');
+      ARRAY['2027-01', '2027-01-23', '2027-01-24', 'https://csca.cn/home'],
+      ARRAY['2027-03', '2027-03-13', '2027-03-14', 'https://csca.cn/home'],
+      ARRAY['2027-04', '2027-04-24', '2027-04-25', 'https://csca.cn/home'],
+      ARRAY['2027-06', '2027-06-26', '2027-06-27', 'https://csca.cn/home']],
+  'the four coming sessions were checked on 31.12.2026 with the dates csca.cn publishes');
 
 SELECT pg_temp.c3_assert(
-  (SELECT registration_opens_at = '2026-10-15T15:00:00+08:00'::TIMESTAMPTZ
-      AND registration_closes_at = '2026-10-21T23:59:00+08:00'::TIMESTAMPTZ
-      AND registration_closes_at = '2026-10-21T15:59:00+00:00'::TIMESTAMPTZ
-    FROM c3_latest WHERE session_key = '2026-11')
-    AND (SELECT count(*) FROM c3_latest WHERE session_key <> '2026-11'
-      AND registration_opens_at IS NULL AND registration_closes_at IS NULL) = 5,
-  'only 2026-11 has the published window (23:59 Beijing = 15:59 UTC); the other five stay unknown');
+  (SELECT registration_opens_at = '2026-12-30T07:00:00+00:00'::TIMESTAMPTZ
+      AND registration_closes_at = '2027-01-06T15:59:00+00:00'::TIMESTAMPTZ
+    FROM c3_latest WHERE session_key = '2027-01')
+    AND (SELECT count(*) FROM c3_latest WHERE session_key IN ('2027-03', '2027-04', '2027-06')
+      AND registration_opens_at IS NULL AND registration_closes_at IS NULL) = 3,
+  '2027-01 has the published window (23:59 Beijing = 15:59 UTC = 21:59 Bishkek); the later three stay unknown');
 
 SELECT pg_temp.c3_assert(
   (SELECT count(*) FROM platform_private.csca_exam_sessions WHERE verified_on = DATE '2026-10-16') = 6
     AND (SELECT count(*) FROM platform_private.csca_exam_sessions WHERE verified_on = DATE '2026-10-21') = 6
+    AND (SELECT count(*) FROM platform_private.csca_exam_sessions WHERE verified_on = DATE '2026-12-31') = 4
     AND NOT EXISTS (SELECT 1 FROM platform_private.csca_exam_sessions older
-      JOIN c3_latest ON c3_latest.session_key = older.session_key AND c3_latest.id <> older.id
-      WHERE older.exam_from IS DISTINCT FROM c3_latest.exam_from OR older.exam_to IS DISTINCT FROM c3_latest.exam_to
-        OR older.registration_opens_at IS DISTINCT FROM c3_latest.registration_opens_at
-        OR older.registration_closes_at IS DISTINCT FROM c3_latest.registration_closes_at),
-  'the 286 rows stay beside the new ones and carry the same dates and windows');
+      JOIN c3_latest ON c3_latest.session_key = older.session_key
+      WHERE older.exam_from IS DISTINCT FROM c3_latest.exam_from OR older.exam_to IS DISTINCT FROM c3_latest.exam_to),
+  'every earlier row stays beside the new ones with the same exam dates');
 
 SELECT pg_temp.c3_assert(
   pg_temp.c3_error($sql$
@@ -137,7 +125,7 @@ SELECT platform.learning_track_home_v1('csca-math') -> 'sessions' AS c3_sessions
 RESET ROLE;
 
 -- The home lists the sessions that have not ended by the Bishkek date, in exam order,
--- each with the refreshed date of check and source, the window only on 2026-11.
+-- each exactly as its newest row says.
 SELECT pg_temp.c3_assert(
   jsonb_array_length(:'c3_sessions'::JSONB)
       = (SELECT count(*) FROM c3_latest WHERE exam_to >= :'c3_today'::DATE)
@@ -145,17 +133,23 @@ SELECT pg_temp.c3_assert(
       FROM jsonb_array_elements(:'c3_sessions'::JSONB) WITH ORDINALITY AS item(entry, ordinality)), '[]'::JSONB)
       = COALESCE((SELECT jsonb_agg(session_key ORDER BY exam_from) FROM c3_latest WHERE exam_to >= :'c3_today'::DATE), '[]'::JSONB)
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'c3_sessions'::JSONB) entry
-      WHERE entry ->> 'verifiedOn' <> '2026-10-21' OR entry ->> 'sourceUrl' <> 'https://csca.cn/home')
-    AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'c3_sessions'::JSONB) entry
-      WHERE (entry ->> 'sessionKey' = '2026-11')
-        <> (entry ->> 'registrationClosesAt' IS NOT NULL AND entry ->> 'registrationOpensAt' IS NOT NULL)),
-  'the Student home serves the refreshed rows of the sessions that have not ended, the window only on 2026-11');
+      JOIN c3_latest ON c3_latest.session_key = entry ->> 'sessionKey'
+      WHERE entry ->> 'verifiedOn' <> c3_latest.verified_on::TEXT OR entry ->> 'sourceUrl' <> c3_latest.source_url
+        OR (entry ->> 'registrationOpensAt')::TIMESTAMPTZ IS DISTINCT FROM c3_latest.registration_opens_at
+        OR (entry ->> 'registrationClosesAt')::TIMESTAMPTZ IS DISTINCT FROM c3_latest.registration_closes_at),
+  'the Student home serves the newest row of every session that has not ended, with its window');
+SELECT pg_temp.c3_assert(
+  :'c3_today'::DATE > DATE '2027-01-24'
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(:'c3_sessions'::JSONB) entry
+      WHERE entry ->> 'sessionKey' = '2027-01'
+        AND (entry ->> 'registrationClosesAt')::TIMESTAMPTZ = '2027-01-06T23:59:00+08:00'::TIMESTAMPTZ),
+  'the Student home shows the closing time of the January registration');
 -- The last session of the calendar (27.06.2027) is listed until the Bishkek date passes it.
 SELECT pg_temp.c3_assert(
   :'c3_today'::DATE > DATE '2027-06-27'
     OR EXISTS (SELECT 1 FROM jsonb_array_elements(:'c3_sessions'::JSONB) entry
       WHERE entry ->> 'sessionKey' = '2027-06' AND entry ->> 'examFrom' = '2027-06-26' AND entry ->> 'examTo' = '2027-06-27'
-        AND entry ->> 'verifiedOn' = '2026-10-21'),
+        AND entry ->> 'verifiedOn' = '2026-12-31'),
   'the home lists 2027-06 with the refreshed check date');
 
 -- The newest row of a session wins: a later correction replaces the refreshed row on the home.
@@ -172,7 +166,7 @@ SELECT pg_temp.c3_assert(
         WHERE entry ->> 'sessionKey' = '2027-06' AND entry ->> 'verifiedOn' = '2099-01-01'),
   'the newest row of a session wins and the session is listed once');
 
--- (iv) immutability and the refusal of a second run.
+-- (iv) immutability.
 SELECT pg_temp.c3_assert(
   pg_temp.c3_error('UPDATE platform_private.csca_exam_sessions SET verified_on = verified_on') = '55000'
     AND pg_temp.c3_error('DELETE FROM platform_private.csca_exam_sessions') = '55000',

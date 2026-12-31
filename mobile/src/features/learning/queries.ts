@@ -4,13 +4,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import type { CscaSubject } from "@web/lib/portal/csca";
+
 import { usePortalApi } from "@/api/PortalApi";
-import { useCscaHome } from "@/api/queries";
+import { useCscaHome, useCscaSubjects } from "@/api/queries";
 import { readCscaLessonV2, readCscaProgressV1, readCscaReviewV2, readCscaTestAttemptV1 } from "@/features/learning/csca/api";
 
 const key = (userKey: string, name: string, ...rest: unknown[]) => ["portal", userKey, name, ...rest] as const;
 
-export { useCscaHome };
+export { useCscaHome, useCscaSubjects };
 
 export function useCscaLesson(lessonId: string) {
   const { transport, userKey } = usePortalApi();
@@ -18,14 +20,14 @@ export function useCscaLesson(lessonId: string) {
   return useQuery({ queryKey: key(userKey, "csca-lesson", lessonId), queryFn: () => readCscaLessonV2(transport, lessonId), staleTime: 0, gcTime: 0 });
 }
 
-export function useCscaProgress() {
+export function useCscaProgress(subject: CscaSubject = "math") {
   const { transport, userKey } = usePortalApi();
-  return useQuery({ queryKey: key(userKey, "csca-progress"), queryFn: () => readCscaProgressV1(transport), staleTime: 0 });
+  return useQuery({ queryKey: key(userKey, "csca-progress", subject), queryFn: () => readCscaProgressV1(transport, subject), staleTime: 0 });
 }
 
-export function useCscaReviewBank() {
+export function useCscaReviewBank(subject: CscaSubject = "math") {
   const { transport, userKey } = usePortalApi();
-  return useQuery({ queryKey: key(userKey, "csca-review"), queryFn: () => readCscaReviewV2(transport), staleTime: 0, gcTime: 0 });
+  return useQuery({ queryKey: key(userKey, "csca-review", subject), queryFn: () => readCscaReviewV2(transport, subject), staleTime: 0, gcTime: 0 });
 }
 
 export function useCscaTestResult(attemptId: string | null) {

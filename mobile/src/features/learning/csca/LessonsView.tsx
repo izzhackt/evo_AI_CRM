@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import type { CscaHome } from "@web/lib/portal/csca";
+import type { CscaHome, CscaSubject } from "@web/lib/portal/csca";
 import { cscaContinueView, cscaExamRow, cscaPath } from "@web/lib/portal/csca-path";
 
 import { ContinueCard } from "@/features/learning/csca/ContinueCard";
@@ -12,15 +12,15 @@ import { PathView } from "@/features/learning/csca/PathView";
 import { QuickRows } from "@/features/learning/csca/QuickRows";
 import { useLang } from "@/i18n/LangProvider";
 
-export function LessonsView({ home, onOpenExam }: { home: CscaHome; onOpenExam: () => void }) {
+export function LessonsView({ home, subject = "math", onOpenExam }: { home: CscaHome; subject?: CscaSubject; onOpenExam: () => void }) {
   const { lang, t } = useLang();
   const c = t("csca");
   const view = useMemo(() => ({ next: cscaContinueView(home, lang, c), exam: cscaExamRow(home, lang, c), path: cscaPath(home, lang, c) }), [home, lang, c]);
   return (
     <View style={{ gap: 16 }} testID="csca-lessons">
-      <ContinueCard view={view.next} />
-      <QuickRows review={home.review} exam={view.exam} onOpenExam={onOpenExam} />
-      <PathView path={view.path} />
+      <ContinueCard view={view.next} subject={subject} />
+      <QuickRows review={home.review} exam={view.exam} subject={subject} onOpenExam={onOpenExam} />
+      <PathView path={view.path} subject={subject} />
     </View>
   );
 }

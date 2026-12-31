@@ -16,6 +16,7 @@ import {
   cscaWeakTopicLesson,
   testSavePayload,
   type CscaOptionId,
+  type CscaSubject,
   type CscaTopicNextLesson,
   type CscaTestAttempt,
   type CscaTestKind,
@@ -27,6 +28,7 @@ import {
   saveCscaTestAction,
   startCscaTestAction,
 } from "@/lib/portal/csca-actions";
+import { cscaTargetHref } from "@/lib/portal/csca-path";
 import { installAssessmentExitGuard } from "@/lib/student-assessment-exit-guard";
 
 import { durationLabel } from "./format";
@@ -95,6 +97,7 @@ export function TimedTestRunner({
   titles,
   initialResult,
   homeHref,
+  subject = "math",
   nextLessons,
 }: {
   form: TimedTestForm;
@@ -103,6 +106,7 @@ export function TimedTestRunner({
   titles: TitleMaps;
   initialResult: CscaTestAttempt | null;
   homeHref: string;
+  subject?: CscaSubject;
   /** Урок или практика каждой темы с уроками (§12): «Следующий шаг» итога. */
   nextLessons: Readonly<Record<string, CscaTopicNextLesson>>;
 }) {
@@ -428,7 +432,7 @@ export function TimedTestRunner({
     setNotice(null);
     setMinuteNotice("");
     setPhase("intro");
-    router.replace(`/portal/csca/math/test/${form.formId}`, { scroll: true });
+    router.replace(cscaTargetHref({ kind: "test", formId: form.formId }, subject), { scroll: true });
   }
 
   async function start() {
@@ -600,7 +604,7 @@ export function TimedTestRunner({
         actions={
           <>
             {weak ? (
-              <Link className="pt-btn cs-result-next" href={`/portal/csca/math/lesson/${weak.lessonId}`}>
+              <Link className="pt-btn cs-result-next" href={cscaTargetHref({ kind: "lesson", lessonId: weak.lessonId }, subject)}>
                 {formatPortalString(weak.kind === "lesson" ? strings.resultNextLesson : strings.resultNextPractice, {
                   title: ky ? weak.titleKy : weak.titleRu,
                 })}

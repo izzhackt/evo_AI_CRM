@@ -2,8 +2,9 @@
 // «Профиль»): «‹ Учёба», крупный заголовок «CSCA» с полным названием экзамена под ним и две вкладки: «Занятия» (первая и по
 // умолчанию с 31.12.2026: следующий шаг и путь к экзамену) и «Об экзамене» (обзор и календарь сессий, виден и без сети).
 // Вкладка не запоминается (решение владельца D7, 25.11.2026): ссылка с `?view=about` открывает «Об экзамене», любая другая
-// «Занятия». Внизу обеих вкладок строки «Программа экзамена» и «Лицензии и источники» и слова о том, что задания написаны
-// EVO. Один чтение-запрос `learning_track_home_v1` на экран (общий с карточкой на «Главной»).
+// «Занятия». Внизу обеих вкладок строки «Программа экзамена» и «Лицензии и источники» и оговорка об оценке EVO. Чтение
+// `learning_track_home_v1` по математике общее с карточкой на «Главной»; предмет выбирается над путём (31.12.2026), только
+// из открытых (`learning_csca_tracks_v1`), и запоминается на телефоне (subject-choice.ts).
 import { router, useLocalSearchParams } from "expo-router";
 import { FileText, NotebookPen, Scale } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +21,8 @@ import { OverviewSection } from "@/features/learning/csca/OverviewSection";
 import { CARD_PAD } from "@/features/learning/csca/parts";
 import { useStepParam } from "@/features/learning/csca/routes";
 import { SessionPicker } from "@/features/learning/csca/SessionPicker";
+import { useCscaSubjectChoice } from "@/features/learning/csca/subject-choice";
+import { SubjectPicker } from "@/features/learning/csca/SubjectPicker";
 import { useCscaHome } from "@/features/learning/queries";
 import { usePullRefresh } from "@/features/universities/use-pull-refresh";
 import { useLang } from "@/i18n/LangProvider";
@@ -37,11 +40,7 @@ export function CscaHomeScreen() {
   const { m, t } = useLang();
   const c = t("csca");
   useRefetchOnFocus();
-  const home = useCscaHome(true);
-  const { refreshing, pull } = usePullRefresh(home.refetch);
-  const data = home.data;
-  const track = data?.modules[0] ?? null;
-  const params = useLocalSearchParams<{ view?: string | string[] }>();
+  const params = useLocalSearchParams<{ view?: string | string[]; subject?: string | string[]; step?: string }>();
   const view = Array.isArray(params.view) ? params.view[0] : params.view;
   const [tab, setTab] = useState<CscaTab>(cscaTabFromParam(view));
   // Новая ссылка на уже открытый раздел (`?view=` сменился): вкладка подстраивается прямо при отрисовке, без эффекта.
@@ -50,6 +49,17 @@ export function CscaHomeScreen() {
     setSeenView(view);
     setTab(cscaTabFromParam(view));
   }
+  const choice = useCscaSubjectChoice(params);
+  // «Об экзамене» всегда по математике: сессии общие, а цель ученика лежит в ней.
+  const subject = tab === "about" ? "math" : choice.subject;
+  const mathHome = useCscaHome(true);
+  const subjectHome = useCscaHome(subject !== "math", subject);
+  const home = subject === "math" ? mathHome : subjectHome;
+  // Дата экзамена в строке под кнопкой одна для всех предметов.
+  const data = subject === "math" ? mathHome.data
+    : subjectHome.data && { ...subjectHome.data, targetSessionKey: mathHome.data?.targetSessionKey ?? null };
+  const track = data?.modules[0] ?? null;
+  const { refreshing, pull } = usePullRefresh(() => Promise.all([mathHome.refetch(), subject === "math" ? null : subjectHome.refetch(), choice.refetch()]));
   // Прокрутка к календарю сессий: строка «До экзамена» и ответ «Когда проходит экзамен?» ведут к нему, как якорь веба.
   const scroller = useRef<ScrollTarget>(null);
   // Другая вкладка читается с начала, откуда бы ни пришла смена (нажатие на вкладку или новая ссылка `?view=` у открытого экрана):
@@ -130,7 +140,7 @@ export function CscaHomeScreen() {
           <View testID="csca-about" onLayout={(event) => (offsets.current.about = event.nativeEvent.layout.y)}>
             <OverviewSection sessionsShown={sessionsShown} sessions={sessions} onOpenSessions={openSessions} />
           </View>
-        ) : !data ? (
+        ) : !data || choice.pending ? (
           home.status === "error" ? (
             <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="csca-error" />
           ) : (
@@ -144,7 +154,10 @@ export function CscaHomeScreen() {
             <EmptyBlock icon={NotebookPen} title={c.emptyTitle} />
           </HubCard>
         ) : (
-          <LessonsView home={data} onOpenExam={openSessions} />
+          <>
+            <SubjectPicker subjects={choice.subjects} current={subject} onPick={choice.pick} />
+            <LessonsView home={data} subject={subject} onOpenExam={openSessions} />
+          </>
         )}
         <View style={{ gap: 10 }} testID="csca-footer">
           <HubCard style={{ overflow: "hidden" }}>

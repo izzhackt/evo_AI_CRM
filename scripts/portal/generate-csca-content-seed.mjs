@@ -92,6 +92,9 @@ export const TEX_COMMANDS = new Set([
   "cdot", "times", "leq", "geq", "ne", "pm", "Rightarrow", "Leftrightarrow", "left", "right",
   "quad", "Delta", "parallel", "perp", "pi", "alpha", "beta", "theta", "mu", "sigma", "omega",
   "varphi", "approx", "circ", "ldots", "cap", "cup", "subseteq", "emptyset", "notin",
+  // Физика и химия (31.12.2026): единицы, векторы, средние, греческие буквы и стрелка реакции.
+  "mathrm", "vec", "bar", "lambda", "rho", "nu", "tau", "eta", "gamma", "varepsilon", "epsilon", "phi", "Phi",
+  "Omega", "Sigma", "propto", "angle", "rightarrow",
 ]);
 export const TEX_ESCAPES = new Set(["{", "}"]);
 
@@ -740,15 +743,15 @@ export function loadCscaContent(readText = (name) => readFileSync(resolve(root, 
 // ---------------------------------------------------------------------------
 // SQL.
 // ---------------------------------------------------------------------------
-function sqlString(value) {
+export function sqlString(value) {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function jsonbLiteral(value) {
+export function jsonbLiteral(value) {
   return `${sqlString(JSON.stringify(value))}::JSONB`;
 }
 
-function insert(table, columns, rows) {
+export function insert(table, columns, rows) {
   return [
     `INSERT INTO ${table} (${columns.join(", ")})`,
     "VALUES",

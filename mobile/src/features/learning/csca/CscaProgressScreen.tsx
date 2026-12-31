@@ -10,12 +10,14 @@ import { BookOpenCheck, Flame, Gauge, Redo2, Timer, type LucideIcon } from "luci
 import { Fragment, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import type { CscaSubject } from "@web/lib/portal/csca";
+
 import { loadErrorKey } from "@/api/queries";
 import { Chevron, HubCard, IconTile, RowLine, SectionHeading, font } from "@/features/hub/parts";
 import { Meter, PaceMeter } from "@/features/learning/csca/Meter";
 import { CARD_PAD, Divider, PillButton } from "@/features/learning/csca/parts";
 import { historyRows, keepCountTogether, paceFill, progressSections } from "@/features/learning/csca/progress-model";
-import { CSCA_TOPICS_FALLBACK } from "@/features/learning/csca/routes";
+import { cscaTopicsFallback, subjectParams, subjectRoute } from "@/features/learning/csca/routes";
 import { StateChip, TopicStrip } from "@/features/learning/csca/StateChip";
 import { useCscaHome, useCscaProgress } from "@/features/learning/queries";
 import { StackPage, SubHeader, useBack } from "@/features/learning/ui";
@@ -39,13 +41,13 @@ function StatItem({ icon, title, children }: { icon: LucideIcon; title: string; 
   );
 }
 
-export function CscaProgressScreen() {
+export function CscaProgressScreen({ subject = "math" }: { subject?: CscaSubject }) {
   const { lang, m, t, format } = useLang();
   const { tokens } = useTheme();
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
   const c = t("csca");
-  const progress = useCscaProgress();
-  const home = useCscaHome(true);
+  const progress = useCscaProgress(subject);
+  const home = useCscaHome(true, subject);
   const data = progress.data;
   const header = <SubHeader title={c.progressTitle} onBack={back} backLabel={c.backToHome} testID="progress-title" />;
   if (!data) {
@@ -102,7 +104,7 @@ export function CscaProgressScreen() {
           <Text variant="body" style={font.rowTitle} testID="progress-bank">
             {format(c.bankBody, { due: String(review.dueCount), active: String(review.activeCount), retired: String(review.retiredCount) })}
           </Text>
-          {review.dueCount > 0 ? <PillButton label={c.openReview} icon={Redo2} onPress={() => router.navigate("/csca/review")} testID="progress-review-link" /> : null}
+          {review.dueCount > 0 ? <PillButton label={c.openReview} icon={Redo2} onPress={() => router.navigate(subjectRoute("/csca/review", subject))} testID="progress-review-link" /> : null}
         </StatItem>
       </HubCard>
 
@@ -161,7 +163,7 @@ export function CscaProgressScreen() {
                   accessibilityRole="link"
                   accessibilityHint={row.formId ? c.testOpenResult : undefined}
                   disabled={!row.formId}
-                  onPress={() => row.formId && router.navigate({ pathname: "/csca/test/[formId]", params: { formId: row.formId, attempt: row.attemptId } })}
+                  onPress={() => row.formId && router.navigate({ pathname: "/csca/test/[formId]", params: { formId: row.formId, attempt: row.attemptId, ...subjectParams(subject) } })}
                   testID={`history-${row.attemptId}`}
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: Math.max(MIN_TARGET, 64), paddingHorizontal: CARD_PAD, paddingVertical: 10, backgroundColor: pressed ? tokens.bg : undefined })}
                 >

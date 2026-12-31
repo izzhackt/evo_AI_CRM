@@ -4253,6 +4253,15 @@ SQL
       -f /workspace/supabase/tests/platform_csca_learning.sql
   fi
 
+  # CSCA physics and chemistry stay closed until the owner's release row (31.12.2026):
+  # the lists are empty and lesson/test reads and writes by id answer 42501. Matched by
+  # name, not number, so a renumbering at merge keeps the hook.
+  if [[ "$(basename "$migration")" == *_platform_csca_subject_releases.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_csca_subject_releases.sql
+  fi
+
   # «Дописать и закрыть дела прямого импорта» (поручение владельца 17.10.2026):
   # matched by name, not number, so a renumbering at merge keeps the hook.
   # Members are modelled like production (coarse role NULL, the 244 bundles)

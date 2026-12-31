@@ -288,9 +288,8 @@ test("new CSCA strings exist in RU and KY and follow the section rules", () => {
     assert.ok(strings.ru[key] && strings.ky[key], key);
     assert.notEqual(strings.ru[key], strings.ky[key], key);
   }
-  for (const key of ["subjectsLabel", "subject.math", "subjectLater", "subjectTopics"]) {
-    assert.equal(key in strings.ru, false, `${key}: the subject strip is gone (critique F4)`);
-  }
+  // Ленты «предметы позже» больше нет (critique F4): выбор показывает только открытые предметы (31.12.2026).
+  for (const key of ["subjectLater", "subjectTopics"]) assert.equal(key in strings.ru, false, key);
   assert.match(strings.ru["nextStep.testWhy"], /темах, где уже есть уроки/u);
   assert.match(strings.ru.sectionWeight, /экзамена по математике/u);
   assert.doesNotMatch(strings.ru.ownWork, /здесь это/u);

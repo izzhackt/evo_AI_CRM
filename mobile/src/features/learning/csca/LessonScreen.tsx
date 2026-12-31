@@ -10,7 +10,7 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
-import type { CscaLessonView } from "@web/lib/portal/csca";
+import { cscaSubjectOfTrack, type CscaLessonView, type CscaSubject } from "@web/lib/portal/csca";
 import { formatPortalString } from "@web/lib/portal/i18n";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -21,7 +21,7 @@ import { siblingLessonLink } from "@/features/learning/csca/lesson-links";
 import { LessonSession } from "@/features/learning/csca/lesson-session";
 import { CARD_PAD, CSCA_BUTTON } from "@/features/learning/csca/parts";
 import { ReportSheet } from "@/features/learning/csca/ReportSheet";
-import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
+import { cscaTopicsFallback, openCscaTopics, subjectParams } from "@/features/learning/csca/routes";
 import { TheoryBlocks } from "@/features/learning/csca/TheoryBlocks";
 import { MathText } from "@/features/learning/math/MathText";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
@@ -42,7 +42,8 @@ function LessonBody({ view, lessonId }: { view: CscaLessonView; lessonId: string
   const { m, t, format } = useLang();
   const { transport } = usePortalApi();
   const invalidate = useInvalidateCsca();
-  const home = useCscaHome(true);
+  const subject = cscaSubjectOfTrack(view.module.track) ?? "math";
+  const home = useCscaHome(true, subject);
   const c = t("csca");
   const items = view.lesson.exercises;
   const [session] = useState(() => new LessonSession(transport, lessonId, items, view.draft, view.latestCompleted));
@@ -124,9 +125,9 @@ function LessonBody({ view, lessonId }: { view: CscaLessonView; lessonId: string
           ) : (
             <View style={{ gap: 8 }}>
               {sibling ? (
-                <Button label={sibling.kind === "practice" ? c.toPractice : c.toLesson} onPress={() => router.replace({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: sibling.lessonId } })} testID="lesson-to-sibling" style={CSCA_BUTTON} />
+                <Button label={sibling.kind === "practice" ? c.toPractice : c.toLesson} onPress={() => router.replace({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: sibling.lessonId, ...subjectParams(subject) } })} testID="lesson-to-sibling" style={CSCA_BUTTON} />
               ) : null}
-              <Button variant={sibling ? "ghost" : "primary"} label={c.backToTopics} onPress={openCscaTopics} testID="lesson-to-topics" style={CSCA_BUTTON} />
+              <Button variant={sibling ? "ghost" : "primary"} label={c.backToTopics} onPress={() => openCscaTopics(subject)} testID="lesson-to-topics" style={CSCA_BUTTON} />
               <Button variant="ghost" label={c.repeatCheck} onPress={() => session.restart()} testID="lesson-repeat" style={CSCA_BUTTON} />
             </View>
           )}
@@ -170,10 +171,10 @@ function LessonBody({ view, lessonId }: { view: CscaLessonView; lessonId: string
   );
 }
 
-export function LessonScreen({ lessonId }: { lessonId: string }) {
+export function LessonScreen({ lessonId, subject = "math" }: { lessonId: string; subject?: CscaSubject }) {
   useWarmMath();
   const { lang, m, t, format } = useLang();
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
   const c = t("csca");
   const lesson = useCscaLesson(lessonId);
   const view = lesson.data;

@@ -13,7 +13,7 @@ import { Flag } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AppState, Modal, Pressable, StyleSheet, View } from "react-native";
 
-import { formatClock, type CscaTestAttempt } from "@web/lib/portal/csca";
+import { formatClock, type CscaSubject, type CscaTestAttempt } from "@web/lib/portal/csca";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -22,7 +22,7 @@ import { StatusChip } from "@/features/hub/controls";
 import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { cscaDayLabelSafe } from "@/features/learning/csca/format";
 import { ItemCard } from "@/features/learning/csca/ItemCard";
-import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
+import { cscaTopicsFallback, openCscaTopics, subjectParams } from "@/features/learning/csca/routes";
 import { tint } from "@/features/learning/csca/tint";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
 import { usePageScroll, useRevealBlock, type PageScroll } from "@/features/learning/page-reveal";
@@ -58,11 +58,11 @@ function Loading({ lines = 4, testID }: { lines?: number; testID?: string }) {
   );
 }
 
-export function TestScreen({ formId, attemptId }: { formId: string; attemptId: string | null }) {
+export function TestScreen({ formId, attemptId, subject = "math" }: { formId: string; attemptId: string | null; subject?: CscaSubject }) {
   const { m, t } = useLang();
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
   const c = t("csca");
-  const home = useCscaHome(true);
+  const home = useCscaHome(true, subject);
   const shown = useCscaTestResult(attemptId);
   const form = home.data?.tests.find((x) => x.formId === formId) ?? null;
   const titleFor = (lang: "ru" | "ky") => (form ? (lang === "ky" ? form.metadata.title_ky : form.metadata.title_ru) : c.testTitle);
@@ -82,19 +82,19 @@ export function TestScreen({ formId, attemptId }: { formId: string; attemptId: s
       </StackPage>
     );
   }
-  return <TestFlow key={`${formId}:${attemptId ?? ""}`} formId={formId} knownDraft={form?.draft?.attemptId ?? null} initialResult={shown.data ?? null} form={form} />;
+  return <TestFlow key={`${formId}:${attemptId ?? ""}`} formId={formId} subject={subject} knownDraft={form?.draft?.attemptId ?? null} initialResult={shown.data ?? null} form={form} />;
 }
 
 type Form = NonNullable<ReturnType<typeof useCscaHome>["data"]>["tests"][number];
 
-function TestFlow({ formId, knownDraft, initialResult, form }: { formId: string; knownDraft: string | null; initialResult: CscaTestAttempt | null; form: Form | null }) {
+function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId: string; subject: CscaSubject; knownDraft: string | null; initialResult: CscaTestAttempt | null; form: Form | null }) {
   const { transport } = usePortalApi();
   const [session] = useState(() => new CscaTestSession(defaultEnv(transport), formId, knownDraft, initialResult));
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const invalidate = useInvalidateCsca();
   const { lang, m, t, format } = useLang();
   const c = t("csca");
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
 
   useWarmMath();
   useEffect(() => () => session.dispose(), [session]);
@@ -169,9 +169,9 @@ function TestFlow({ formId, knownDraft, initialResult, form }: { formId: string;
       scrollRef={scroller}
       onScrollY={page.onScrollY}
     >
-      {phase === "intro" || phase === "starting" ? <Intro form={form} state={state} onStart={() => void session.start()} /> : null}
+      {phase === "intro" || phase === "starting" ? <Intro form={form} subject={subject} state={state} onStart={() => void session.start()} /> : null}
       {phase === "running" || phase === "finishing" ? <Runner session={session} state={state} page={page} /> : null}
-      {phase === "result" && state.attempt ? <Result attempt={state.attempt} onRestart={() => session.restart()} /> : null}
+      {phase === "result" && state.attempt ? <Result attempt={state.attempt} subject={subject} onRestart={() => session.restart()} /> : null}
     </StackPage>
   );
 }
@@ -213,7 +213,7 @@ function Clock({ state }: { state: TestUiState }) {
   );
 }
 
-function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState; onStart: () => void }) {
+function Intro({ form, subject, state, onStart }: { form: Form | null; subject: CscaSubject; state: TestUiState; onStart: () => void }) {
   const { m, t, format } = useLang();
   const c = t("csca");
   if (!form) return null;
@@ -244,7 +244,7 @@ function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState
       </View>
       {state.error ? <InlineAlert message={errorText(state.error, c, m)} testID="test-start-error" /> : null}
       <Button label={state.phase === "starting" ? c.testStarting : form.draft ? c.testResume : c.testBegin} busy={state.phase === "starting"} onPress={onStart} style={BUTTON_SHAPE} testID="test-begin" />
-      <LinkButton label={c.backToTopics} onPress={openCscaTopics} disabled={state.phase === "starting"} testID="test-intro-topics" />
+      <LinkButton label={c.backToTopics} onPress={() => openCscaTopics(subject)} disabled={state.phase === "starting"} testID="test-intro-topics" />
     </View>
   );
 }
@@ -384,10 +384,10 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
 
 // ---- итог и разбор ---------------------------------------------------------------------------
 
-function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: () => void }) {
+function Result({ attempt, subject, onRestart }: { attempt: CscaTestAttempt; subject: CscaSubject; onRestart: () => void }) {
   const { lang, m, t, format } = useLang();
   const c = t("csca");
-  const home = useCscaHome(true);
+  const home = useCscaHome(true, subject);
   const [reporting, setReporting] = useState<string | null>(null);
   const result = attempt.result;
   const review = attempt.review;
@@ -396,8 +396,8 @@ function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: (
   const actions = resultActions(attempt, home.data, lang, c);
   const byItem = Object.fromEntries(attempt.items.map((it) => [it.itemKey, it]));
   const run = (action: (typeof actions)[number]) => {
-    if (action.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: action.lessonId } });
-    else if (action.kind === "topics") openCscaTopics();
+    if (action.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: action.lessonId, ...subjectParams(subject) } });
+    else if (action.kind === "topics") openCscaTopics(subject);
     else onRestart();
   };
   return (

@@ -7,7 +7,8 @@ import type { TitleMaps } from "@/components/portal/csca/TestResultView";
 import { getLocale } from "@/lib/i18n";
 import { getPortalStrings } from "@/lib/portal/i18n";
 import { cscaTopicNextLessons, isCscaUuid, type CscaHome, type CscaTestAttempt } from "@/lib/portal/csca";
-import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
+import { requireCscaStudentPortalActor, requireCscaSubject } from "@/lib/portal/csca-access";
+import { cscaHomeHref } from "@/lib/portal/csca-path";
 import { readCscaHome, readCscaTestAttempt } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
@@ -39,16 +40,17 @@ export default async function CscaTestPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ formId: string }>;
+  params: Promise<{ subject: string; formId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireCscaStudentPortalActor();
-  const [{ formId }, query] = await Promise.all([params, searchParams]);
+  const [{ subject: segment, formId }, query] = await Promise.all([params, searchParams]);
   if (!isCscaUuid(formId)) notFound();
+  const subject = await requireCscaSubject(segment);
   const attemptParam = typeof query.attempt === "string" && isCscaUuid(query.attempt) ? query.attempt : null;
   const [locale, home, attempt] = await Promise.all([
     getLocale(),
-    readCscaHome().catch(() => null),
+    readCscaHome(subject).catch(() => null),
     attemptParam ? readCscaTestAttempt(attemptParam).catch((): CscaTestAttempt | null => null) : Promise.resolve(null),
   ]);
   const strings = getPortalStrings("csca", locale);
@@ -56,7 +58,7 @@ export default async function CscaTestPage({
 
   const back = (
     <p className="cs-back-row">
-      <Link className="cs-back" href="/portal/csca?view=lessons">
+      <Link className="cs-back" href={cscaHomeHref(subject)}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -99,7 +101,8 @@ export default async function CscaTestPage({
         strings={strings}
         titles={titleMaps(home)}
         initialResult={result}
-        homeHref="/portal/csca"
+        homeHref={cscaHomeHref(subject)}
+        subject={subject}
         nextLessons={cscaTopicNextLessons(home.topics, home.lessons)}
       />
     </main>

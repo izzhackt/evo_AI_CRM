@@ -3,6 +3,7 @@
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect } from "react";
 
+import { cscaSubjectFromValue, type CscaSubject } from "@web/lib/portal/csca";
 import type { CscaTarget } from "@web/lib/portal/csca-path";
 
 import { go } from "@/features/portal/navigation";
@@ -22,15 +23,26 @@ function stepTarget(value: unknown): CscaTarget | null {
   return kind === "test" && id ? { kind, formId: id } : null;
 }
 
+/** Предмет из параметра `subject` маршрута; без него математика. */
+export const subjectFromParam = (value: string | string[] | undefined): CscaSubject =>
+  cscaSubjectFromValue(Array.isArray(value) ? value[0] : value) ?? "math";
+
+/** Параметр предмета для перехода; у математики его нет, адреса остаются прежними. */
+export const subjectParams = (subject: CscaSubject): { subject?: CscaSubject } => (subject === "math" ? {} : { subject });
+
+/** Экран без собственных параметров (повторение, прогресс): математика строкой, остальные с предметом. */
+export const subjectRoute = (pathname: "/csca/review" | "/csca/progress", subject: CscaSubject) =>
+  subject === "math" ? pathname : { pathname, params: { subject } };
+
 /**
  * Открыть шаг поверх главной CSCA. С якорем (`withAnchor`): шаг открывают и из другой вкладки (карточка CSCA в «Учёбе»), и без
  * якоря урок оказывался в стеке CSCA один - стрелка «CSCA» уводила на прошлую вкладку. С якорем под ним главная CSCA.
  */
-export function pushStep(target: CscaTarget): void {
+export function pushStep(target: CscaTarget, subject: CscaSubject = "math"): void {
   const anchor = { withAnchor: true } as const;
-  if (target.kind === "test") router.navigate({ pathname: "/csca/test/[formId]", params: { formId: target.formId } }, anchor);
-  else if (target.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: target.lessonId } }, anchor);
-  else router.navigate("/csca/review", anchor);
+  if (target.kind === "test") router.navigate({ pathname: "/csca/test/[formId]", params: { formId: target.formId, ...subjectParams(subject) } }, anchor);
+  else if (target.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: target.lessonId, ...subjectParams(subject) } }, anchor);
+  else router.navigate(subjectRoute("/csca/review", subject), anchor);
 }
 
 /**
@@ -38,9 +50,10 @@ export function pushStep(target: CscaTarget): void {
  * `step`, а она открывает шаг поверх себя: горит «Главная», «Назад» из шага ведёт на главную CSCA, а с неё - на «Главную».
  * Один переход сразу в шаг оставил бы под ним главную CSCA без метки: горела бы «Учёба», и «Назад» уводило бы в неё.
  */
-export function openNextStep(target: CscaTarget): void {
+export function openNextStep(target: CscaTarget, subject: CscaSubject = "math"): void {
+  // Карточка «Главной» только по математике, поэтому параметр `step` предмета не несёт.
   if (isOnHome()) go("/csca", { step: stepParam(target) });
-  else pushStep(target);
+  else pushStep(target, subject);
 }
 
 /**
@@ -62,10 +75,14 @@ export function useStepParam(): void {
 /** Куда вести «назад», когда стека нет (ссылка, перезапуск): к «Занятиям». */
 export const CSCA_TOPICS_FALLBACK = "/csca?view=lessons";
 
+/** То же для выбранного предмета. */
+export const cscaTopicsFallback = (subject: CscaSubject) =>
+  subject === "math" ? CSCA_TOPICS_FALLBACK : `${CSCA_TOPICS_FALLBACK}&subject=${subject}`;
+
 /**
  * «К темам»: вернуться к главной раздела на вкладке «Занятия». `dismissTo` разворачивает стек до уже открытой главной (а не
  * кладёт вторую копию поверх урока или теста) и меняет её параметр; если главной в стеке нет, заменяет текущий экран ею.
  */
-export function openCscaTopics(): void {
-  router.dismissTo({ pathname: "/csca", params: { view: "lessons" } });
+export function openCscaTopics(subject: CscaSubject = "math"): void {
+  router.dismissTo({ pathname: "/csca", params: { view: "lessons", ...subjectParams(subject) } });
 }

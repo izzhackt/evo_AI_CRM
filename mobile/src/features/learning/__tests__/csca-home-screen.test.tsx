@@ -4,11 +4,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Linking, ScrollView } from "react-native";
 
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
 import { CscaHomeScreen } from "@/features/learning/csca/CscaHomeScreen";
+import { CSCA_SUBJECT_STORAGE_KEY } from "@/features/learning/csca/subject-choice";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
@@ -55,7 +59,8 @@ async function open(home: unknown = homeAfter(), extra: Record<string, unknown> 
   return { ...view, calls };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
   setView(undefined);
   jest.mocked(router.navigate).mockClear();
   jest.mocked(router.setParams).mockClear();
@@ -143,12 +148,12 @@ describe("вкладки: как на вебе", () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
-  it("внизу обеих вкладок: «Все задания написаны EVO», программа экзамена и лицензии", async () => {
+  it("внизу обеих вкладок: оговорка об оценке EVO, программа экзамена и лицензии", async () => {
     setView("about");
     await open();
     await screen.findByTestId("csca-overview");
     const footer = () => within(screen.getByTestId("csca-footer"));
-    expect(footer().getByText(/Все задания написаны EVO/)).toBeTruthy();
+    expect(footer().getByText(getPortalStrings("csca", "ru").ownWork)).toBeTruthy();
     await waitFor(() => expect(footer().getByTestId("syllabus-link")).toBeTruthy());
     expect(footer().getByTestId("licenses-open")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
@@ -502,5 +507,53 @@ describe("«Об экзамене»: обзор", () => {
     expect(screen.getByTestId("overview-photo-hero")).toBeTruthy();
     expect(screen.queryByTestId("photo-credit-toggle")).toBeNull();
     expect(screen.queryByText(/Oli Liao|Pexels/, { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe("предмет: только открытые, выбор запоминается", () => {
+  const math = homeNext();
+  const physics = homeNext((raw) => {
+    raw.track = "csca-physics";
+  });
+  const byTrack = (args?: Record<string, unknown>) => (args?.p_track === "csca-physics" ? physics : math);
+  const tracks = (...list: string[]) => ({ learning_csca_tracks_v1: { tracks: list } });
+  const readTracks = (calls: { name: string; args?: Record<string, unknown> }[]) =>
+    calls.filter((call) => call.name === "learning_track_home_v1").map((call) => call.args?.p_track);
+
+  it("открыта одна математика: выбора нет", async () => {
+    await open(byTrack, tracks("csca-math"));
+    await screen.findByTestId("csca-lessons");
+    expect(screen.queryByTestId("csca-subject-group")).toBeNull();
+  });
+
+  it("выбор физики читает её путь, запоминается на телефоне и ведёт в уроки физики", async () => {
+    const { calls } = await open(byTrack, tracks("csca-math", "csca-physics"));
+    expect(await screen.findByTestId("csca-subject-math")).toHaveProp("accessibilityState", expect.objectContaining({ checked: true }));
+    await fireEvent.press(screen.getByTestId("csca-subject-physics"));
+    await waitFor(() => expect(readTracks(calls)).toContain("csca-physics"));
+    expect(router.setParams).toHaveBeenLastCalledWith({ subject: "physics" });
+    await waitFor(async () => expect(await AsyncStorage.getItem(CSCA_SUBJECT_STORAGE_KEY)).toBe("physics"));
+    await fireEvent.press(await screen.findByTestId("path-map"));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/progress", params: { subject: "physics" } });
+    await fireEvent.press(screen.getByTestId("next-step-action"));
+    expect(router.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ subject: "physics" }) }),
+      { withAnchor: true },
+    );
+  });
+
+  it("запомненная физика открывается сама", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const { calls } = await open(byTrack, tracks("csca-math", "csca-physics"));
+    await waitFor(() => expect(screen.getByTestId("csca-subject-physics")).toHaveProp("accessibilityState", expect.objectContaining({ checked: true })));
+    expect(readTracks(calls)).toContain("csca-physics");
+  });
+
+  it("запомненный, но закрытый предмет: открывается математика, чужой путь не читается", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const { calls } = await open(byTrack, tracks("csca-math"));
+    await screen.findByTestId("csca-lessons");
+    expect(screen.queryByTestId("csca-subject-group")).toBeNull();
+    expect(readTracks(calls)).not.toContain("csca-physics");
   });
 });

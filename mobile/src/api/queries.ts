@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCallback, useRef } from "react";
 import type { StudentCountryChoice } from "@web/lib/portal/country-choice";
+import type { CscaSubject } from "@web/lib/portal/csca";
 
 import { usePortalApi } from "@/api/PortalApi";
 import {
@@ -17,6 +18,7 @@ import {
   readPaymentCenter,
   readPayments,
   readCscaHome,
+  readCscaSubjects,
   readFavorites,
   readHomeApplication,
   readNotifications,
@@ -135,10 +137,17 @@ export function useHomeApplication() {
   return useQuery({ queryKey: key(userKey, "home-application"), queryFn: () => readHomeApplication(transport), enabled: tier === "approved" });
 }
 
-/** Карточка CSCA: читается только для Китая (`enabled` решает вызывающий). */
-export function useCscaHome(enabled: boolean) {
+/** Карточка CSCA: читается только для Китая (`enabled` решает вызывающий). Ключ математики прежний, у других предметов свой. */
+export function useCscaHome(enabled: boolean, subject: CscaSubject = "math") {
   const { transport, userKey } = usePortalApi();
-  return useQuery({ queryKey: key(userKey, "csca-home"), queryFn: () => readCscaHome(transport), enabled });
+  const queryKey = subject === "math" ? key(userKey, "csca-home") : key(userKey, "csca-home", subject);
+  return useQuery({ queryKey, queryFn: () => readCscaHome(transport, subject), enabled });
+}
+
+/** Открытые предметы CSCA (learning_csca_tracks_v1). */
+export function useCscaSubjects() {
+  const { transport, userKey } = usePortalApi();
+  return useQuery({ queryKey: key(userKey, "csca-subjects"), queryFn: () => readCscaSubjects(transport) });
 }
 
 export function usePreparations() {

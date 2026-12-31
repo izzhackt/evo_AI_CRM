@@ -5,7 +5,8 @@ import { StateChip, TopicStrip } from "@/components/portal/csca/StateChip";
 import { getLocale } from "@/lib/i18n";
 import { formatPortalString, getPortalStrings } from "@/lib/portal/i18n";
 import { cscaMomentDayLabel } from "@/lib/portal/csca";
-import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
+import { requireCscaStudentPortalActor, requireCscaSubject } from "@/lib/portal/csca-access";
+import { cscaHomeHref, cscaTargetHref } from "@/lib/portal/csca-path";
 import { readCscaHome, readCscaProgress } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
  * и модулей) одной волной. Только слова контракта: «оценка EVO», без
  * баллов, шкал 0..100 и порогов. Прогресс видит только сам студент.
  */
-export default async function CscaProgressPage() {
+export default async function CscaProgressPage({ params }: { params: Promise<{ subject: string }> }) {
   await requireCscaStudentPortalActor();
+  const subject = await requireCscaSubject((await params).subject);
   const [locale, progress, home] = await Promise.all([
     getLocale(),
-    readCscaProgress().catch(() => null),
-    readCscaHome().catch(() => null),
+    readCscaProgress(subject).catch(() => null),
+    readCscaHome(subject).catch(() => null),
   ]);
   const strings = getPortalStrings("csca", locale);
   const ky = locale === "ky";
@@ -32,7 +34,7 @@ export default async function CscaProgressPage() {
   const header = (
     <header className="cs-lesson-header">
       <p className="cs-back-row">
-        <Link className="cs-back" href="/portal/csca?view=lessons">
+        <Link className="cs-back" href={cscaHomeHref(subject)}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -108,7 +110,7 @@ export default async function CscaProgressPage() {
               retired: String(review.retiredCount),
             })}
           </p>
-          {review.dueCount > 0 ? <Link className="cs-inline-link" href="/portal/csca/math/review">{strings.openReview}</Link> : null}
+          {review.dueCount > 0 ? <Link className="cs-inline-link" href={cscaTargetHref({ kind: "review" }, subject)}>{strings.openReview}</Link> : null}
         </div>
       </section>
 
@@ -183,7 +185,7 @@ export default async function CscaProgressPage() {
                       <td>{strings[`completion.${test.completion}`]}</td>
                       <td>
                         {formId ? (
-                          <Link className="cs-inline-link" href={`/portal/csca/math/test/${formId}?attempt=${test.attemptId}`}>
+                          <Link className="cs-inline-link" href={`${cscaTargetHref({ kind: "test", formId }, subject)}?attempt=${test.attemptId}`}>
                             {strings.testOpenResult}
                           </Link>
                         ) : null}

@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 
 import { CscaLessonsView } from "@/components/portal/csca/LessonsView";
 import { CscaOverview } from "@/components/portal/csca/Overview";
 import { SessionPicker } from "@/components/portal/csca/SessionPicker";
+import { SubjectPicker } from "@/components/portal/csca/SubjectPicker";
 import { sessionLabels } from "@/components/portal/csca/session-labels";
 import { EmptyIcon } from "@/components/portal/home/HomeParts";
 import { getLocale } from "@/lib/i18n";
 import { getPortalStrings } from "@/lib/portal/i18n";
-import { cscaDayLabel } from "@/lib/portal/csca";
+import { CSCA_SUBJECT_COOKIE, cscaDayLabel, cscaSubjectFromValue } from "@/lib/portal/csca";
 import { CSCA_OVERVIEW } from "@/lib/portal/csca-overview";
 import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
 import { cscaTabFromParam } from "@/lib/portal/csca-path";
-import { readCscaHome } from "@/lib/portal/csca-source";
+import { readCscaHome, readCscaSubjects } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,18 +26,28 @@ export async function generateMetadata(): Promise<Metadata> {
  * «CSCA» (S5.1; 31.12.2026 по словам владельца «чтобы они прям учились»): заголовок и две вкладки-ссылки. Первая и по
  * умолчанию «Занятия» (путь и кнопка «Продолжить», learning_track_home_v1); «Об экзамене» (?view=about) — обзор из
  * src/content/csca/overview.json и календарь сессий csca.cn (обзор статичен и виден, даже если занятия не загрузились).
- * Прежняя ссылка ?view=lessons открывает «Занятия».
+ * Прежняя ссылка ?view=lessons открывает «Занятия». Предмет выбирается в ?subject= и запоминается в cookie; показываются
+ * только открытые предметы (learning_csca_tracks_v1).
  */
 export default async function CscaHomePage({
   searchParams,
-}: Readonly<{ searchParams: Promise<{ view?: string }> }>) {
+}: Readonly<{ searchParams: Promise<{ view?: string; subject?: string }> }>) {
   await requireCscaStudentPortalActor();
-  const [locale, home, params] = await Promise.all([
-    getLocale(),
-    readCscaHome().catch(() => null),
-    searchParams,
-  ]);
+  const [locale, params, cookieStore] = await Promise.all([getLocale(), searchParams, cookies()]);
   const view = cscaTabFromParam(params.view);
+  // «Об экзамене» всегда по математике: сессии общие, а цель ученика лежит в ней.
+  const wanted = view === "about" ? "math"
+    : cscaSubjectFromValue(params.subject ?? cookieStore.get(CSCA_SUBJECT_COOKIE)?.value) ?? "math";
+  const [subjects, wantedHome, mathHome] = await Promise.all([
+    readCscaSubjects(),
+    readCscaHome(wanted).catch(() => null),
+    wanted === "math" ? null : readCscaHome("math").catch(() => null),
+  ]);
+  const subject = subjects.includes(wanted) ? wanted : "math";
+  const home = wanted === "math" ? wantedHome
+    : subject === "math" ? mathHome
+      // Дата экзамена в строке под кнопкой одна для всех предметов.
+      : wantedHome && { ...wantedHome, targetSessionKey: mathHome?.targetSessionKey ?? null };
   const strings = getPortalStrings("csca", locale);
   const track = home?.modules[0] ?? null;
   const sessionsShown = home !== null && track !== null && home.sessions.length > 0;
@@ -81,11 +93,15 @@ export default async function CscaHomePage({
           <p className="pt-empty-body">{strings.emptyBody}</p>
         </div>
       ) : (
-        <CscaLessonsView home={home} locale={locale} strings={strings} />
+        <>
+          <SubjectPicker subjects={subjects} current={subject} strings={strings} />
+          <CscaLessonsView home={home} subject={subject} locale={locale} strings={strings} />
+        </>
       )}
 
       <footer className="cs-own">
         <p>{strings.ownWork}</p>
+        <Link className="pt-link" href="/portal/csca/licenses">{strings.licensesLink}</Link>
         {track ? (
           <a className="pt-link" href={track.metadata.syllabus_url} target="_blank" rel="noopener noreferrer">
             {strings.syllabusLink}

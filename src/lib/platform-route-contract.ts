@@ -69,10 +69,9 @@ const STUDENT_PORTAL_PAGE_ALLOWLIST = new Set([
   // PORT-4c: обучение и профессии (движок 198, сид 199).
   "/portal/english",
   "/portal/english/review",
-  // S5.1: CSCA (миграции 285, 286); урок и тест ниже по строгому uuid.
+  // S5.1: CSCA (миграции 285, 286); страницы предмета и урок с тестом ниже.
   "/portal/csca",
-  "/portal/csca/math/review",
-  "/portal/csca/math/progress",
+  "/portal/csca/licenses",
   // 417: бесплатные онлайн-уроки китайского; видимость решает страница (то же правило, что у пункта меню).
   "/portal/chinese",
   "/portal/professions",
@@ -114,8 +113,10 @@ const STUDENT_NOTIFICATION_DETAIL_PATH = /^\/portal\/notifications\/[0-9a-f]{8}-
 const STUDENT_DOCUMENT_NOTIFICATION_DETAIL_PATH = /^\/portal\/document-notifications\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STUDENT_PACKAGE_NOTIFICATION_DETAIL_PATH = /^\/portal\/package-notifications\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STUDENT_LESSON_DETAIL_PATH = /^\/portal\/english\/lesson\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const STUDENT_CSCA_LESSON_PATH = /^\/portal\/csca\/math\/lesson\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const STUDENT_CSCA_TEST_PATH = /^\/portal\/csca\/math\/test\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// CSCA: сегмент предмета из закрытого списка; открыт ли предмет, решает страница и база (иначе 404).
+const STUDENT_CSCA_SUBJECT_PATH = /^\/portal\/csca\/(?:math|physics|chemistry)\/(?:review|progress)$/;
+const STUDENT_CSCA_LESSON_PATH = /^\/portal\/csca\/(?:math|physics|chemistry)\/lesson\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const STUDENT_CSCA_TEST_PATH = /^\/portal\/csca\/(?:math|physics|chemistry)\/test\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STUDENT_PROFESSION_DETAIL_PATH = /^\/portal\/professions\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const STUDENT_DOCUMENT_VERSION_UPLOAD_PATH =
@@ -296,6 +297,7 @@ export function isConnectedStudentPortalPage(path: string): boolean {
     || STUDENT_PACKAGE_NOTIFICATION_DETAIL_PATH.test(path)
     || STUDENT_LESSON_DETAIL_PATH.test(path)
     || STUDENT_PROFESSION_DETAIL_PATH.test(path)
+    || STUDENT_CSCA_SUBJECT_PATH.test(path)
     || STUDENT_CSCA_LESSON_PATH.test(path)
     || STUDENT_CSCA_TEST_PATH.test(path);
 }

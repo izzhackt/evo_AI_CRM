@@ -3,6 +3,10 @@ import "server-only";
 import { createSupabaseServerClient } from "../supabase/server";
 import {
   CSCA_TRACK,
+  cscaSubjectOfKey,
+  cscaSubjectOfTrack,
+  cscaTrack,
+  parseCscaSubjects,
   parseCscaAnswerReceipt,
   parseCscaHome,
   parseCscaLessonAttempt,
@@ -26,6 +30,7 @@ import {
   type CscaProgress,
   type CscaReview,
   type CscaReviewReceipt,
+  type CscaSubject,
   type CscaTestAttempt,
   type CscaTestSaveReceipt,
 } from "./csca";
@@ -46,6 +51,13 @@ export class CscaSourceError extends Error {
   }
 }
 
+/** Трек по ключу задания; чужой ключ сервер всё равно отклонит. */
+function trackOfKey(itemKey: string) {
+  const subject = cscaSubjectOfKey(itemKey);
+  if (subject === null) throw new CscaSourceError("invalid");
+  return cscaTrack(subject);
+}
+
 async function rpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   const client = await createSupabaseServerClient();
   const response = await client.schema("platform").rpc(name, args);
@@ -61,21 +73,32 @@ function parsed<T>(parse: () => T): T {
   }
 }
 
-export async function readCscaHome(): Promise<CscaHome> {
-  const data = await rpc("learning_track_home_v1", { p_track: CSCA_TRACK });
+/** Открытые предметы; при сбое остаётся одна математика, как до выбора предметов. */
+export async function readCscaSubjects(): Promise<CscaSubject[]> {
+  try {
+    const data = await rpc("learning_csca_tracks_v1", {});
+    return parsed(() => parseCscaSubjects(data));
+  } catch {
+    return ["math"];
+  }
+}
+
+export async function readCscaHome(subject: CscaSubject = "math"): Promise<CscaHome> {
+  const data = await rpc("learning_track_home_v1", { p_track: cscaTrack(subject) });
   return parsed(() => parseCscaHome(data));
 }
 
-export async function readCscaModuleLessons(): Promise<CscaLessonSummary[]> {
-  const data = await rpc("learning_modules_v2", { p_track: CSCA_TRACK });
+export async function readCscaModuleLessons(subject: CscaSubject = "math"): Promise<CscaLessonSummary[]> {
+  const data = await rpc("learning_modules_v2", { p_track: cscaTrack(subject) });
   return parsed(() => parseCscaModuleLessons(data));
 }
 
-export async function readCscaLesson(lessonId: string): Promise<CscaLessonView> {
+export async function readCscaLesson(lessonId: string, subject?: CscaSubject): Promise<CscaLessonView> {
   const data = await rpc("learning_lesson_v2", { p_lesson_id: lessonId });
   const view = parsed(() => parseCscaLessonView(data));
-  // Уроки «Английского» этот экран не рисует: чужой трек = нет такого урока.
-  if (view.module.track !== CSCA_TRACK) throw new CscaSourceError("denied");
+  // Уроки «Английского» этот экран не рисует: чужой трек = нет такого урока. С предметом из адреса трек обязан совпасть.
+  const own = cscaSubjectOfTrack(view.module.track);
+  if (own === null || (subject && own !== subject)) throw new CscaSourceError("denied");
   return view;
 }
 
@@ -156,8 +179,8 @@ export async function completeCscaTest(input: {
   return parsed(() => parseCscaTestAttempt(data));
 }
 
-export async function readCscaReview(): Promise<CscaReview> {
-  const data = await rpc("learning_review_v2", { p_track: CSCA_TRACK });
+export async function readCscaReview(subject: CscaSubject = "math"): Promise<CscaReview> {
+  const data = await rpc("learning_review_v2", { p_track: cscaTrack(subject) });
   return parsed(() => parseCscaReview(data));
 }
 
@@ -167,7 +190,7 @@ export async function recordCscaReview(input: {
   requestId: string;
 }): Promise<CscaReviewReceipt> {
   const data = await rpc("record_learning_review_v1", {
-    p_track: CSCA_TRACK,
+    p_track: trackOfKey(input.itemKey),
     p_item_key: input.itemKey,
     p_answer: { selected: input.selected },
     p_request_id: input.requestId,
@@ -175,8 +198,8 @@ export async function recordCscaReview(input: {
   return parsed(() => parseCscaReviewReceipt(data));
 }
 
-export async function readCscaProgress(): Promise<CscaProgress> {
-  const data = await rpc("learning_track_progress_v1", { p_track: CSCA_TRACK });
+export async function readCscaProgress(subject: CscaSubject = "math"): Promise<CscaProgress> {
+  const data = await rpc("learning_track_progress_v1", { p_track: cscaTrack(subject) });
   return parsed(() => parseCscaProgress(data));
 }
 
@@ -186,7 +209,7 @@ export async function reportCscaItem(input: {
   requestId: string;
 }): Promise<{ reportId: string; itemKey: string }> {
   const data = await rpc("report_learning_item_v1", {
-    p_track: CSCA_TRACK,
+    p_track: trackOfKey(input.itemKey),
     p_item_key: input.itemKey,
     p_message: input.message,
     p_request_id: input.requestId,

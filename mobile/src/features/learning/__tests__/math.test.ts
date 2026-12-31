@@ -66,6 +66,9 @@ describe("TeX: разрезка и голосовая метка (порт CSCAT
     expect(speakTex("12 = 2 \\cdot 6")).toBe("12 equals 2 times 6");
     expect(speakTex("2^{-x}")).toBe("2 to the power minus x,");
     expect(speakTex("y_0")).toBe("y sub 0");
+    expect(speakTex("\\vec{F} = m\\vec{a}")).toBe("vector F equals m vector a");
+    expect(speakTex("v_\\mathrm{max}")).toBe("v sub m a x");
+    expect(speakTex("\\lambda\\nu")).toBe("lambda nu");
     expect(speakTex("\\left(\\frac{1}{2}\\right)^{-x}")).not.toContain("\\");
     expect(speakTex("\\frac{u'v - uv'}{v^2}")).toBe("the fraction u prime v minus u v prime over v squared end fraction,");
     expect(speakMathText("Find $\\log_2 8$.")).toBe("Find log base 2 of 8.");

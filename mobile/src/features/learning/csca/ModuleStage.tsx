@@ -5,11 +5,13 @@ import { router } from "expo-router";
 import { Fragment } from "react";
 import { View } from "react-native";
 
+import type { CscaSubject } from "@web/lib/portal/csca";
 import type { CscaModuleStage, CscaPathTopic } from "@web/lib/portal/csca-path";
 
 import { HubCard, font } from "@/features/hub/parts";
 import { Disclosure } from "@/features/learning/csca/Disclosure";
 import { CARD_PAD, Divider, PillButton } from "@/features/learning/csca/parts";
+import { subjectParams } from "@/features/learning/csca/routes";
 import { StateChip, TopicStrip } from "@/features/learning/csca/StateChip";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
@@ -29,7 +31,7 @@ export function Here() {
   );
 }
 
-function TopicRow({ topic, currentLessonId }: { topic: CscaPathTopic; currentLessonId: string | null }) {
+function TopicRow({ topic, currentLessonId, subject }: { topic: CscaPathTopic; currentLessonId: string | null; subject: CscaSubject }) {
   const { tokens } = useTheme();
   return (
     <View testID={`topic-${topic.topicKey}`} style={{ gap: 10, paddingHorizontal: CARD_PAD, paddingVertical: 14 }}>
@@ -45,7 +47,7 @@ function TopicRow({ topic, currentLessonId }: { topic: CscaPathTopic; currentLes
           return (
             <PillButton
               key={lesson.lessonId}
-              onPress={() => router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: lesson.lessonId } })}
+              onPress={() => router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: lesson.lessonId, ...subjectParams(subject) } })}
               testID={`lesson-${lesson.lessonKey}`}
               style={current ? { borderWidth: 2, borderColor: tokens.accent } : undefined}
             >
@@ -63,7 +65,7 @@ function TopicRow({ topic, currentLessonId }: { topic: CscaPathTopic; currentLes
   );
 }
 
-export function ModuleStage({ stage, currentLessonId }: { stage: CscaModuleStage; currentLessonId: string | null }) {
+export function ModuleStage({ stage, currentLessonId, subject }: { stage: CscaModuleStage; currentLessonId: string | null; subject: CscaSubject }) {
   const { t, format } = useLang();
   const c = t("csca");
   return (
@@ -95,7 +97,7 @@ export function ModuleStage({ stage, currentLessonId }: { stage: CscaModuleStage
         {stage.topics.map((topic, index) => (
           <Fragment key={topic.topicKey}>
             {index > 0 ? <Divider /> : null}
-            <TopicRow topic={topic} currentLessonId={currentLessonId} />
+            <TopicRow topic={topic} currentLessonId={currentLessonId} subject={subject} />
           </Fragment>
         ))}
         {stage.quiet.length > 0 ? (

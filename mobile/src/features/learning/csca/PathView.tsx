@@ -5,6 +5,7 @@ import { Check } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import type { CscaSubject } from "@web/lib/portal/csca";
 import type { CscaPath, CscaStageStatus, CscaTestStage } from "@web/lib/portal/csca-path";
 
 import { HubCard, SectionHeading, font } from "@/features/hub/parts";
@@ -12,6 +13,7 @@ import { cscaDayLabelSafe } from "@/features/learning/csca/format";
 import { Meter } from "@/features/learning/csca/Meter";
 import { Here, ModuleStage } from "@/features/learning/csca/ModuleStage";
 import { CARD_PAD, PillButton } from "@/features/learning/csca/parts";
+import { subjectParams, subjectRoute } from "@/features/learning/csca/routes";
 import { useLang } from "@/i18n/LangProvider";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -19,7 +21,7 @@ import { LinkButton, MIN_TARGET } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
 
 /** Диагностика и пробный тест: название, объём, прошлый результат и кнопка. Если тест и есть главный шаг, кнопка наверху. */
-function TestStage({ stage, primary }: { stage: CscaTestStage; primary: boolean }) {
+function TestStage({ stage, primary, subject }: { stage: CscaTestStage; primary: boolean; subject: CscaSubject }) {
   const { lang, t, format } = useLang();
   const c = t("csca");
   const last = stage.last;
@@ -35,7 +37,7 @@ function TestStage({ stage, primary }: { stage: CscaTestStage; primary: boolean 
       {last ? (
         <Pressable
           accessibilityRole="link"
-          onPress={() => router.navigate({ pathname: "/csca/test/[formId]", params: { formId: stage.formId, attempt: last.attemptId } })}
+          onPress={() => router.navigate({ pathname: "/csca/test/[formId]", params: { formId: stage.formId, attempt: last.attemptId, ...subjectParams(subject) } })}
           testID={`test-last-${stage.formKey}`}
           style={{ minHeight: MIN_TARGET, justifyContent: "center", alignSelf: "flex-start" }}
         >
@@ -46,7 +48,7 @@ function TestStage({ stage, primary }: { stage: CscaTestStage; primary: boolean 
       ) : null}
       {primary ? null : (
         <View style={{ marginTop: 6 }}>
-          <PillButton label={stage.action} onPress={() => router.navigate({ pathname: "/csca/test/[formId]", params: { formId: stage.formId } })} testID={`test-open-${stage.formKey}`} />
+          <PillButton label={stage.action} onPress={() => router.navigate({ pathname: "/csca/test/[formId]", params: { formId: stage.formId, ...subjectParams(subject) } })} testID={`test-open-${stage.formKey}`} />
         </View>
       )}
     </HubCard>
@@ -76,12 +78,12 @@ function StageRow({ status, last, children }: { status: CscaStageStatus; last: b
   );
 }
 
-export function PathView({ path }: { path: CscaPath }) {
+export function PathView({ path, subject }: { path: CscaPath; subject: CscaSubject }) {
   const { t, format } = useLang();
   const c = t("csca");
   return (
     <View style={{ gap: 10 }} testID="csca-path">
-      <SectionHeading title={c["path.heading"]} action={<LinkButton label={c["path.map"]} onPress={() => router.navigate("/csca/progress")} testID="path-map" />} />
+      <SectionHeading title={c["path.heading"]} action={<LinkButton label={c["path.map"]} onPress={() => router.navigate(subjectRoute("/csca/progress", subject))} testID="path-map" />} />
       <Text variant="secondary" tone="text2" style={font.sub} testID="path-progress">
         {format(c["path.topicsDone"], { done: String(path.topicsDone), total: String(path.topicsTotal) })}
       </Text>
@@ -90,9 +92,9 @@ export function PathView({ path }: { path: CscaPath }) {
         {path.stages.map((stage, index) => (
           <StageRow key={stage.kind === "test" ? stage.formId : `module-${stage.section}`} status={stage.status} last={index === path.stages.length - 1}>
             {stage.kind === "test"
-              ? <TestStage stage={stage} primary={stage.formId === path.currentTestId} />
+              ? <TestStage stage={stage} primary={stage.formId === path.currentTestId} subject={subject} />
               // Ключ по состоянию: модуль, ставший текущим после урока, открывается сам (раскрытие задаётся один раз).
-              : <ModuleStage key={stage.status === "current" ? "current" : "other"} stage={stage} currentLessonId={path.currentLessonId} />}
+              : <ModuleStage key={stage.status === "current" ? "current" : "other"} stage={stage} currentLessonId={path.currentLessonId} subject={subject} />}
           </StageRow>
         ))}
       </View>

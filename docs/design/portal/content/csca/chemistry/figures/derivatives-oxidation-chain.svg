@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 160" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="6" y="48" width="116" height="48" rx="8" fill="#ffffff" stroke="#6b6660" stroke-width="1.5"/>
+<text x="64" y="78" font-size="17" text-anchor="middle" fill="#191714">CH₃CH₂OH</text>
+<rect x="166" y="48" width="98" height="48" rx="8" fill="#ffffff" stroke="#6b6660" stroke-width="1.5"/>
+<text x="215" y="78" font-size="17" text-anchor="middle" fill="#191714">CH₃CHO</text>
+<rect x="308" y="48" width="106" height="48" rx="8" fill="#ffffff" stroke="#6b6660" stroke-width="1.5"/>
+<text x="361" y="78" font-size="17" text-anchor="middle" fill="#191714">CH₃COOH</text>
+<line x1="126" y1="62" x2="154" y2="62" stroke="#d70217" stroke-width="2"/>
+<polygon points="162,62 154,57 154,67" fill="#d70217"/>
+<text x="144" y="36" font-size="16" text-anchor="middle" fill="#d70217">[O]</text>
+<line x1="162" y1="84" x2="134" y2="84" stroke="#177245" stroke-width="2"/>
+<polygon points="126,84 134,79 134,89" fill="#177245"/>
+<text x="144" y="118" font-size="16" text-anchor="middle" fill="#177245">H₂, Ni</text>
+<line x1="268" y1="72" x2="296" y2="72" stroke="#d70217" stroke-width="2"/>
+<polygon points="304,72 296,67 296,77" fill="#d70217"/>
+<text x="286" y="36" font-size="16" text-anchor="middle" fill="#d70217">[O]</text>
+<text x="64" y="144" font-size="16" text-anchor="middle" fill="#191714">alcohol</text>
+<text x="215" y="144" font-size="16" text-anchor="middle" fill="#191714">aldehyde</text>
+<text x="361" y="144" font-size="16" text-anchor="middle" fill="#191714">acid</text>
+</svg>

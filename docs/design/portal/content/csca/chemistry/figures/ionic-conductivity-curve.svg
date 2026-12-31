@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Conductivity of barium hydroxide solution while dilute sulfuric acid is added</title>
+<line x1="50" y1="200" x2="372" y2="200" stroke="#191714" stroke-width="2"/>
+<polygon points="382,200 370,194 370,206" fill="#191714"/>
+<line x1="50" y1="200" x2="50" y2="44" stroke="#191714" stroke-width="2"/>
+<polygon points="50,34 44,46 56,46" fill="#191714"/>
+<path d="M50 70 L196 193 L346 72" fill="none" stroke="#d70217" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="196" cy="193" r="5" fill="#191714"/>
+<text x="196" y="176" font-size="19" fill="#191714" text-anchor="middle">P</text>
+<text x="20" y="24" font-size="17" fill="#191714">conductivity</text>
+<text x="315" y="228" font-size="17" fill="#191714" text-anchor="middle">V(H₂SO₄) added</text>
+<text x="40" y="218" font-size="17" fill="#6b6660" text-anchor="middle">O</text>
+</svg>

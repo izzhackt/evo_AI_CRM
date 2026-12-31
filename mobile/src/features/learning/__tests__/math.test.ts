@@ -8,7 +8,7 @@ import { splitMathText } from "@web/lib/portal/csca";
 const DIR = path.join(__dirname, "../../../test-fixtures/csca");
 /** Весь выпуск контента CSCA по предметам (уроки, задания, формы, темы): то, что студент увидит в приложении. */
 const CONTENT_ROOT = path.join(__dirname, "../../../../../docs/design/portal/content/csca");
-const SUBJECTS = ["math", "physics"];
+const SUBJECTS = ["math", "physics", "chemistry"];
 const CONTENT_DIRS = SUBJECTS.map((subject) => path.join(CONTENT_ROOT, subject));
 
 /** Все `.json` каталога и вложенных каталогов, по имени. */

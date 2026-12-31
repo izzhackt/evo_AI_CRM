@@ -7,7 +7,7 @@ import path from "node:path";
 import { parseSvgProfile, type SvgNode } from "@/features/learning/figure/svg-profile";
 
 const CONTENT = path.join(__dirname, "../../../../../docs/design/portal/content/csca");
-const SUBJECTS = ["math", "physics"];
+const SUBJECTS = ["math", "physics", "chemistry"];
 /** Пути рисунков всех предметов относительно `CONTENT`. */
 const files = SUBJECTS.flatMap((subject) =>
   readdirSync(path.join(CONTENT, subject, "figures")).filter((name) => name.endsWith(".svg")).sort().map((name) => `${subject}/figures/${name}`),
@@ -22,7 +22,7 @@ function nodes(node: SvgNode | string): SvgNode[] {
 const TEXT_ATTRIBUTES = new Set(["x", "y", "dx", "dy", "fill", "font-size", "font-style", "font-weight", "text-anchor"]);
 
 describe("рисунки выпуска контента CSCA", () => {
-  it("рисунки на месте: у математики не меньше 55 файлов, у физики рисунки есть", () => {
+  it("рисунки на месте: у математики не меньше 55 файлов, у физики и химии рисунки есть", () => {
     expect(files.filter((name) => name.startsWith("math/")).length).toBeGreaterThanOrEqual(55);
     for (const subject of SUBJECTS) expect(files.some((name) => name.startsWith(`${subject}/`))).toBe(true);
   });

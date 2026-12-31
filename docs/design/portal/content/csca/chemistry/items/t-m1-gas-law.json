@@ -1,0 +1,310 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-gas-law-001",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "boyle-law",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A gas occupies 6.0 L at 100 kPa. Its pressure is raised to 300 kPa at constant temperature. What is the new volume?",
+   "options": [
+    {"id": "a", "label": "0.50 L", "explain_ru": "Неверно: формула перевёрнута: 300 разделили на произведение 100 × 6.0.", "explain_ky": "Туура эмес: формула тескери алынган: 300 саны 100 × 6.0 көбөйтүндүсүнө бөлүнгөн."},
+    {"id": "b", "label": "2.0 L", "explain_ru": "Верно: давление выросло в 3 раза, поэтому объём уменьшился в 3 раза.", "explain_ky": "Туура: басым 3 эсе өстү, ошондуктан көлөм 3 эсе азайды."},
+    {"id": "c", "label": "4.0 L", "explain_ru": "Неверно: изменение давления нельзя просто вычитать из объёма.", "explain_ky": "Туура эмес: басымдын өзгөрүшүн көлөмдөн жөн эле кемитүүгө болбойт."},
+    {"id": "d", "label": "18 L", "explain_ru": "Неверно: это прямая пропорция, а при постоянной температуре объём и давление обратно пропорциональны.", "explain_ky": "Туура эмес: бул түз пропорция, ал эми туруктуу температурада көлөм менен басым тескери пропорциялуу."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "При постоянной температуре $p_1V_1=p_2V_2$.",
+    "100 × 6.0 = 300 × V₂.",
+    "V₂ = 2.0 л."
+   ],
+   "solution_ky": [
+    "Туруктуу температурада $p_1V_1=p_2V_2$.",
+    "100 × 6.0 = 300 × V₂.",
+    "V₂ = 2.0 л."
+   ],
+   "terms": [
+    {"en": "Boyle's law", "ru": "закон Бойля", "ky": "Бойл мыйзамы"},
+    {"en": "pressure", "ru": "давление", "ky": "басым"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-002",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "molar-volume",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "What volume does 0.25 mol of an ideal gas occupy at STP (0 °C, 101 kPa)? (Molar volume at STP: 22.4 L/mol)",
+   "options": [
+    {"id": "a", "label": "5.6 L", "explain_ru": "Верно: 0.25 × 22.4 = 5.6 л.", "explain_ky": "Туура: 0.25 × 22.4 = 5.6 л."},
+    {"id": "b", "label": "11.2 L", "explain_ru": "Неверно: это объём 0.50 моль.", "explain_ky": "Туура эмес: бул 0.50 моль газдын көлөмү."},
+    {"id": "c", "label": "22.4 L", "explain_ru": "Неверно: это объём 1 моль.", "explain_ky": "Туура эмес: бул 1 моль газдын көлөмү."},
+    {"id": "d", "label": "89.6 L", "explain_ru": "Неверно: молярный объём разделили на количество вещества вместо умножения.", "explain_ky": "Туура эмес: молярдык көлөм заттын санына көбөйтүлбөстөн, бөлүнгөн."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "V = $n\\cdot V_m$.",
+    "V = 0.25 × 22.4 = 5.6 л."
+   ],
+   "solution_ky": [
+    "V = $n\\cdot V_m$.",
+    "V = 0.25 × 22.4 = 5.6 л."
+   ],
+   "terms": [
+    {"en": "molar volume", "ru": "молярный объём", "ky": "молярдык көлөм"},
+    {"en": "standard temperature and pressure", "ru": "нормальные условия", "ky": "нормалдуу шарттар"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-003",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "charles-law",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A balloon holds 3.0 L of gas at 27 °C. It is heated to 127 °C at constant pressure. What is its new volume?",
+   "options": [
+    {"id": "a", "label": "2.3 L", "explain_ru": "Неверно: отношение температур перевёрнуто, а при нагревании объём должен расти.", "explain_ky": "Туура эмес: температуралардын катышы тескери алынган, ал эми ысыганда көлөм өсүшү керек."},
+    {"id": "b", "label": "3.0 L", "explain_ru": "Неверно: при нагревании при постоянном давлении объём газа увеличивается.", "explain_ky": "Туура эмес: туруктуу басымда ысытылган газдын көлөмү чоңоёт."},
+    {"id": "c", "label": "4.0 L", "explain_ru": "Верно: T₁ = 300 K, T₂ = 400 K, V₂ = 3.0 × 400/300 = 4.0 л.", "explain_ky": "Туура: T₁ = 300 K, T₂ = 400 K, V₂ = 3.0 × 400/300 = 4.0 л."},
+    {"id": "d", "label": "14 L", "explain_ru": "Неверно: вместо кельвинов подставили градусы Цельсия: 3.0 × 127/27.", "explain_ky": "Туура эмес: кельвиндин ордуна Цельсий градусу коюлган: 3.0 × 127/27."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Переводим температуры в кельвины: 300 K и 400 K.",
+    "При постоянном давлении $V_1/T_1=V_2/T_2$.",
+    "V₂ = 3.0 × 400/300 = 4.0 л."
+   ],
+   "solution_ky": [
+    "Температураларды кельвинге которобуз: 300 K жана 400 K.",
+    "Туруктуу басымда $V_1/T_1=V_2/T_2$.",
+    "V₂ = 3.0 × 400/300 = 4.0 л."
+   ],
+   "terms": [
+    {"en": "Charles's law (V/T = const)", "ru": "закон Гей-Люссака", "ky": "Гей-Люссак мыйзамы"},
+    {"en": "absolute temperature", "ru": "абсолютная температура", "ky": "абсолюттук температура"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-004",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "ideal-gas-pressure",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "2.0 mol of an ideal gas is kept in an 8.31 L container at 27 °C. What is the pressure? (R = 8.31 J/(mol·K))",
+   "options": [
+    {"id": "a", "label": "54 kPa", "explain_ru": "Неверно: температуру взяли в градусах Цельсия: 27 вместо 300.", "explain_ky": "Туура эмес: температура Цельсий градусу менен алынган: 300дүн ордуна 27."},
+    {"id": "b", "label": "300 kPa", "explain_ru": "Неверно: это давление 1 моль газа.", "explain_ky": "Туура эмес: бул 1 моль газдын басымы."},
+    {"id": "c", "label": "600 kPa", "explain_ru": "Верно: p = nRT/V = 2.0 × 8.31 × 300 / 8.31 = 600 кПа.", "explain_ky": "Туура: p = nRT/V = 2.0 × 8.31 × 300 / 8.31 = 600 кПа."},
+    {"id": "d", "label": "1200 kPa", "explain_ru": "Неверно: количество газа учли дважды.", "explain_ky": "Туура эмес: газдын саны эки жолу эсепке алынган."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "T = 27 + 273 = 300 K.",
+    "p = nRT/V, если V в литрах, p получается в килопаскалях.",
+    "p = 2.0 × 8.31 × 300 / 8.31 = 600 кПа."
+   ],
+   "solution_ky": [
+    "T = 27 + 273 = 300 K.",
+    "p = nRT/V, V литр менен алынса, p килопаскаль менен чыгат.",
+    "p = 2.0 × 8.31 × 300 / 8.31 = 600 кПа."
+   ],
+   "terms": [
+    {"en": "ideal gas law", "ru": "уравнение идеального газа", "ky": "идеалдуу газдын теңдемеси"},
+    {"en": "gas constant", "ru": "газовая постоянная", "ky": "газ турактуулугу"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-005",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "density-molar-mass",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A gas has a density of 1.25 g/L at STP (molar volume 22.4 L/mol). Which gas could it be? (H = 1, C = 12, N = 14, O = 16)",
+   "options": [
+    {"id": "a", "label": "CO₂", "explain_ru": "Неверно: M(CO₂) = 44 г/моль, плотность была бы около 1.96 г/л.", "explain_ky": "Туура эмес: M(CO₂) = 44 г/моль, тыгыздыгы болжол менен 1.96 г/л болмок."},
+    {"id": "b", "label": "O₂", "explain_ru": "Неверно: M(O₂) = 32 г/моль, плотность была бы около 1.43 г/л.", "explain_ky": "Туура эмес: M(O₂) = 32 г/моль, тыгыздыгы болжол менен 1.43 г/л болмок."},
+    {"id": "c", "label": "CH₄", "explain_ru": "Неверно: M(CH₄) = 16 г/моль, плотность была бы около 0.71 г/л.", "explain_ky": "Туура эмес: M(CH₄) = 16 г/моль, тыгыздыгы болжол менен 0.71 г/л болмок."},
+    {"id": "d", "label": "N₂", "explain_ru": "Верно: M = 1.25 × 22.4 = 28 г/моль, это N₂.", "explain_ky": "Туура: M = 1.25 × 22.4 = 28 г/моль, бул N₂."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Молярная масса равна массе 1 моль газа, то есть 22.4 л.",
+    "M = 1.25 × 22.4 = 28 г/моль.",
+    "Такую молярную массу имеет N₂."
+   ],
+   "solution_ky": [
+    "Молярдык масса 1 моль газдын, башкача айтканда 22.4 л газдын массасына барабар.",
+    "M = 1.25 × 22.4 = 28 г/моль.",
+    "Мындай молярдык массага N₂ ээ."
+   ],
+   "terms": [
+    {"en": "gas density", "ru": "плотность газа", "ky": "газдын тыгыздыгы"},
+    {"en": "molar mass", "ru": "молярная масса", "ky": "молярдык масса"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68752"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-006",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "gas-volume-ratio",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "N₂ + 3H₂ ⇌ 2NH₃. All volumes are measured at the same temperature and pressure. What volume of H₂ is consumed when 40 L of NH₃ forms?",
+   "options": [
+    {"id": "a", "label": "60 L", "explain_ru": "Верно: объёмы H₂ и NH₃ относятся как 3:2, поэтому 40 × 3/2 = 60 л.", "explain_ky": "Туура: H₂ жана NH₃ көлөмдөрүнүн катышы 3:2, ошондуктан 40 × 3/2 = 60 л."},
+    {"id": "b", "label": "27 L", "explain_ru": "Неверно: отношение перевёрнуто: 40 × 2/3.", "explain_ky": "Туура эмес: катыш тескери алынган: 40 × 2/3."},
+    {"id": "c", "label": "40 L", "explain_ru": "Неверно: коэффициенты H₂ и NH₃ разные, значит и объёмы не равны.", "explain_ky": "Туура эмес: H₂ жана NH₃ коэффициенттери ар башка, демек көлөмдөрү барабар эмес."},
+    {"id": "d", "label": "120 L", "explain_ru": "Неверно: умножили на 3, но не разделили на 2.", "explain_ky": "Туура эмес: 3кө көбөйтүшкөн, бирок 2ге бөлүшкөн эмес."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Для газов при одинаковых условиях объёмы относятся как коэффициенты.",
+    "V(H₂) : V(NH₃) = 3 : 2.",
+    "V(H₂) = 40 × 3/2 = 60 л."
+   ],
+   "solution_ky": [
+    "Бирдей шарттардагы газдардын көлөмдөрү коэффициенттердей катышта болот.",
+    "V(H₂) : V(NH₃) = 3 : 2.",
+    "V(H₂) = 40 × 3/2 = 60 л."
+   ],
+   "terms": [
+    {"en": "Avogadro's law", "ru": "закон Авогадро", "ky": "Авогадро мыйзамы"},
+    {"en": "ammonia", "ru": "аммиак", "ky": "аммиак"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68752"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-007",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "combined-gas-law",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A gas occupies 9.0 L at 1.0 atm and 27 °C. What volume does it occupy at 2.0 atm and 127 °C?",
+   "options": [
+    {"id": "a", "label": "4.5 L", "explain_ru": "Неверно: учли только давление, а температура тоже изменилась.", "explain_ky": "Туура эмес: басым гана эсепке алынган, ал эми температура да өзгөргөн."},
+    {"id": "b", "label": "6.0 L", "explain_ru": "Верно: V₂ = 9.0 × (1.0/2.0) × (400/300) = 6.0 л.", "explain_ky": "Туура: V₂ = 9.0 × (1.0/2.0) × (400/300) = 6.0 л."},
+    {"id": "c", "label": "21 L", "explain_ru": "Неверно: температуры взяты в градусах Цельсия, а не в кельвинах.", "explain_ky": "Туура эмес: температуралар кельвин менен эмес, Цельсий градусу менен алынган."},
+    {"id": "d", "label": "24 L", "explain_ru": "Неверно: отношение давлений перевёрнуто, а при большем давлении объём меньше.", "explain_ky": "Туура эмес: басымдардын катышы тескери алынган, ал эми басым чоң болгондо көлөм кичине болот."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "T₁ = 300 K, T₂ = 400 K.",
+    "$\\frac{p_1V_1}{T_1}=\\frac{p_2V_2}{T_2}$.",
+    "V₂ = 9.0 × (1.0/2.0) × (400/300) = 6.0 л."
+   ],
+   "solution_ky": [
+    "T₁ = 300 K, T₂ = 400 K.",
+    "$\\frac{p_1V_1}{T_1}=\\frac{p_2V_2}{T_2}$.",
+    "V₂ = 9.0 × (1.0/2.0) × (400/300) = 6.0 л."
+   ],
+   "terms": [
+    {"en": "combined gas law", "ru": "объединённый газовый закон", "ky": "бириккен газ мыйзамы"},
+    {"en": "volume", "ru": "объём", "ky": "көлөм"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-008",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "avogadro-law",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Two flasks of equal volume are at the same temperature and pressure. One contains helium, He, and the other contains oxygen, O₂. Which quantity is the same in both flasks?",
+   "options": [
+    {"id": "a", "label": "The mass of the gas", "explain_ru": "Неверно: при равном числе молей масса кислорода в 8 раз больше.", "explain_ky": "Туура эмес: молдордун саны барабар болгондо кычкылтектин массасы 8 эсе чоң."},
+    {"id": "b", "label": "The density of the gas", "explain_ru": "Неверно: объёмы равны, а массы разные, поэтому плотности тоже разные.", "explain_ky": "Туура эмес: көлөмдөр барабар, ал эми массалар ар башка, ошондуктан тыгыздыктар да ар башка."},
+    {"id": "c", "label": "The total number of atoms", "explain_ru": "Неверно: в молекуле O₂ два атома, а гелий одноатомный.", "explain_ky": "Туура эмес: O₂ молекуласында эки атом бар, ал эми гелий бир атомдуу."},
+    {"id": "d", "label": "The number of gas particles", "explain_ru": "Верно: по закону Авогадро в равных объёмах при равных условиях число частиц одинаково.", "explain_ky": "Туура: Авогадро мыйзамы боюнча бирдей шарттарда бирдей көлөмдөрдө бөлүкчөлөрдүн саны бирдей болот."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Равные объёмы газов при одинаковых T и p содержат равные количества вещества.",
+    "Значит, число частиц газа в колбах одинаково.",
+    "Массы, плотности и общее число атомов различаются, так как сами частицы разные."
+   ],
+   "solution_ky": [
+    "Бирдей T жана p шартында газдардын бирдей көлөмдөрүндө заттын саны бирдей болот.",
+    "Демек, колбалардагы газ бөлүкчөлөрүнүн саны бирдей.",
+    "Бөлүкчөлөр ар башка болгондуктан массалар, тыгыздыктар жана атомдордун жалпы саны айырмаланат."
+   ],
+   "terms": [
+    {"en": "Avogadro's law", "ru": "закон Авогадро", "ky": "Авогадро мыйзамы"},
+    {"en": "helium", "ru": "гелий", "ky": "гелий"},
+    {"en": "density", "ru": "плотность", "ky": "тыгыздык"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-009",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "gas-graph",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": "gas-law-graphs",
+   "stem_en": "A fixed amount of ideal gas is kept at constant pressure. Which graph shows how its volume V depends on its temperature T in kelvin?",
+   "options": [
+    {"id": "a", "label": "Graph I", "explain_ru": "Неверно: при постоянном давлении объём нагреваемого газа не остаётся постоянным.", "explain_ky": "Туура эмес: туруктуу басымда ысытылган газдын көлөмү туруктуу бойдон калбайт."},
+    {"id": "b", "label": "Graph II", "explain_ru": "Неверно: объём растёт с температурой, а здесь он убывает: так выглядит зависимость V от p.", "explain_ky": "Туура эмес: температура жогорулаганда көлөм өсөт, ал эми бул жерде азаят: V-нын p-дан көз карандылыгы ушундай болот."},
+    {"id": "c", "label": "Graph III", "explain_ru": "Неверно: прямая не проходит через начало координат: так выглядит график V от температуры в градусах Цельсия.", "explain_ky": "Туура эмес: түз сызык координата башталышынан өтпөйт: V-нын Цельсий градусундагы температурага графиги ушундай болот."},
+    {"id": "d", "label": "Graph IV", "explain_ru": "Верно: объём прямо пропорционален T, прямая выходит из начала координат.", "explain_ky": "Туура: көлөм T-га түз пропорциялуу, түз сызык координата башталышынан чыгат."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "При постоянном давлении отношение V/T постоянно (закон Гей-Люссака).",
+    "Прямой пропорциональности соответствует прямая, идущая из начала координат.",
+    "Такой вид имеет только график IV."
+   ],
+   "solution_ky": [
+    "Туруктуу басымда V/T катышы туруктуу (Гей-Люссак мыйзамы).",
+    "Түз пропорциялуулук координата башталышынан чыккан түз сызык менен сүрөттөлөт.",
+    "IV график гана ушундай."
+   ],
+   "terms": [
+    {"en": "Charles's law (V/T = const)", "ru": "закон Гей-Люссака", "ky": "Гей-Люссак мыйзамы"},
+    {"en": "direct proportionality", "ru": "прямая пропорциональность", "ky": "түз пропорциялуулук"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  }
+ ]
+}

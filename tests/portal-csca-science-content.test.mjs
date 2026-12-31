@@ -19,7 +19,7 @@ import { buildRows } from "../scripts/portal/generate-csca-content-seed.mjs";
 import { CSCA_TEXTBOOKS } from "../src/lib/portal/csca-credits.ts";
 import { parseCscaExplain, parseCscaLessonView, splitMathText } from "../src/lib/portal/csca.ts";
 
-const SUBJECTS = [["physics", 26]];
+const SUBJECTS = [["physics", 26], ["chemistry", 23]];
 
 test("the licences screen credits exactly the textbooks named in the content sources", () => {
   for (const [subject] of SUBJECTS) {

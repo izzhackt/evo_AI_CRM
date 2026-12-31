@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 import { PartnersScreen } from "@/components/staff/partners-next/PartnersScreen";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
@@ -16,14 +18,14 @@ export default async function PartnersPage({ searchParams }: {
 }) {
   const actor = await requireV3PageActor("/partners");
   const { partner } = await searchParams;
-  const requestedId = parseB2bId(partner);
-  const [board, requested] = await Promise.all([
+  const selectedId = parseB2bId(partner);
+  const [board, card] = await Promise.all([
     readB2bBoard(actor),
-    requestedId ? readB2bCard(actor, requestedId) : Promise.resolve(null),
+    selectedId ? readB2bCard(actor, selectedId) : Promise.resolve(null),
   ]);
-  // Без адреса партнёра открыт первый из списка (кто ждёт человека), а не пустая панель.
-  const selectedId = requestedId ?? (board.status === "ready" ? b2bFirstPartnerId(board.value.partners) : null);
-  const card = requested ?? (selectedId ? await readB2bCard(actor, selectedId) : null);
+  // Без адреса открывается первый из списка, и адрес сразу его называет: после «Одобрить» очередь меняется, а открытый партнёр — нет.
+  const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(board.value.partners);
+  if (first) redirect(`/partners?partner=${first}`);
   return (
     <PartnersScreen board={board} card={card} selectedId={selectedId} readOnly={actor.viewOnly || isStaffPreview(actor)}
       nowIso={new Date().toISOString()} />

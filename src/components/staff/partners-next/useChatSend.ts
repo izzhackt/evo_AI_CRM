@@ -8,7 +8,7 @@ import { B2B_ERROR_LABELS, B2B_REFUSAL_LABELS, type B2bChat, type B2bPending } f
 import { SEND_REFUSAL_COPY } from "@/lib/v3/whatsapp-chat";
 
 /** Отправка ответа в чат партнёра: только туда, где он сам написал; с двумя номерами выбирает человек. */
-export function useChatSend(partnerId: string, pending: B2bPending, chats: readonly B2bChat[]) {
+export function useChatSend(partnerId: string, pending: B2bPending, chats: readonly B2bChat[], onSent: () => void) {
   const router = useRouter();
   const [sending, startSending] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
@@ -33,6 +33,8 @@ export function useChatSend(partnerId: string, pending: B2bPending, chats: reado
         if (!["unknown", "queued", "sending", "unavailable"].includes(result.status)) sendKey.current = null;
       } else if (!result.recorded) {
         setNotice("Ушло. Отметка не сохранилась — нажмите «Уже отправлено».");
+      } else {
+        onSent();
       }
       router.refresh();
     });

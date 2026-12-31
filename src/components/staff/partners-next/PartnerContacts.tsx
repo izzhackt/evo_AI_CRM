@@ -23,14 +23,14 @@ export function PartnerContacts({ partnerId, contacts, readOnly }: Readonly<{
       <ContactForm partnerId={partnerId} trigger={<Button variant="ghost" size="icon" aria-label="Добавить контакт"><PlusIcon aria-hidden="true" /></Button>} />
     )}>
       {contacts.length === 0 ? <p className="t-body-compact text-fg-3">Контактов нет.</p> : (
-        <ul className="grid gap-3">
+        <ul className="-my-2 grid gap-1">
           {contacts.map((contact) => {
             const source = b2bSafeUrl(contact.sourceUrl);
             const person = [contact.personName, contact.roleTitle].filter(Boolean).join(", ");
             return (
-              <li key={contact.id} className="flex items-start gap-2.5 text-fg-2">
-                <span className="mt-0.5"><ChannelMark channel={contact.channel} /></span>
-                <div className="t-body-compact min-w-0 flex-1">
+              <li key={contact.id} className="flex min-h-11 items-start gap-2.5 text-fg-2">
+                <span className="mt-3.5"><ChannelMark channel={contact.channel} /></span>
+                <div className="t-body-compact min-w-0 flex-1 py-3">
                   <a className="[overflow-wrap:anywhere] text-accent-text underline underline-offset-4" href={contactHref(contact) ?? undefined}>{contact.value}</a>
                   {person ? <p className="break-words text-fg-2">{person}</p> : null}
                   {source ? <a className="t-meta text-fg-2 underline underline-offset-4" href={source} target="_blank" rel="noreferrer">источник</a> : null}

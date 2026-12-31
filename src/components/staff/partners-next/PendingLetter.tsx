@@ -14,10 +14,12 @@ import { useChatSend } from "./useChatSend";
  * Письмо, которое ждёт человека, — так, как его увидит партнёр: кому, тема, текст. Почта: одобрить → открыть в своей
  * почте → отметить отправленным. WhatsApp и Instagram: «Одобрить и отправить» в чат, номер которого виден до нажатия.
  */
-export function PendingLetter({ partnerId, pending, chats, contacts, readOnly, onEdit }: Readonly<{
+export function PendingLetter({ partnerId, pending, chats, contacts, readOnly, onEdit, onDone }: Readonly<{
   partnerId: string; pending: B2bPending; chats: readonly B2bChat[]; contacts: readonly B2bContact[]; readOnly: boolean; onEdit: () => void;
+  /** Шаг сделан, кнопка исчезнет: фокус забирает хозяин. */
+  onDone: () => void;
 }>) {
-  const chat = useChatSend(partnerId, pending, chats);
+  const chat = useChatSend(partnerId, pending, chats, onDone);
   const email = contacts.find((contact) => contact.channel === "email") ?? null;
   const toEmail = email ? [email.value, email.personName].filter(Boolean).join(" · ") : "нет адреса";
   return (
@@ -39,7 +41,7 @@ export function PendingLetter({ partnerId, pending, chats, contacts, readOnly, o
         </dd>
         {pending.subject ? <><dt className="text-fg-3">Тема</dt><dd className="t-item min-w-0 break-words text-fg">{pending.subject}</dd></> : null}
       </dl>
-      <div role="region" aria-label="Текст письма" tabIndex={0} className="max-h-52 overflow-y-auto border-t border-border pt-3 focus-visible:-outline-offset-2">
+      <div role="region" aria-label="Текст письма" tabIndex={0} className="max-h-52 overflow-y-auto border-t border-border pt-3 focus-visible:-outline-offset-2!">
         <p className="t-body max-w-[68ch] whitespace-pre-wrap break-words text-fg">{pending.body}</p>
       </div>
       {pending.refusal ? (
@@ -48,7 +50,7 @@ export function PendingLetter({ partnerId, pending, chats, contacts, readOnly, o
           {B2B_REFUSAL_LABELS[pending.refusal] ?? B2B_ERROR_LABELS.unavailable}
         </p>
       ) : null}
-      {readOnly ? null : <PendingActions pending={pending} email={email?.value ?? null} chat={chat} onEdit={onEdit} />}
+      {readOnly ? null : <PendingActions pending={pending} email={email?.value ?? null} chat={chat} onEdit={onEdit} onDone={onDone} />}
     </section>
   );
 }

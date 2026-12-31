@@ -8,7 +8,7 @@ export function PartnerList({ partners, selectedId, nowIso }: Readonly<{
 }>) {
   const groups = b2bGroups(partners);
   return (
-    <nav aria-label="Партнёры" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2">
+    <nav aria-label="Партнёры" tabIndex={0} className="min-h-0 flex-1 scroll-pt-11 overflow-y-auto focus-visible:-outline-offset-2!">
       {groups.length === 0 ? <p className="t-body-compact px-4 py-6 text-fg-2">Никого не нашли.</p> : null}
       {groups.map((group) => (
         <section key={group.key} aria-labelledby={`b2b-group-${group.key}`}>

@@ -5,7 +5,7 @@ export function PartnerSection({ id, title, action, children }: Readonly<{
   return (
     <section aria-labelledby={id} className="grid gap-2 border-b border-border px-5 py-4">
       <div className="-my-2 flex min-h-11 items-center justify-between gap-2">
-        <h3 id={id} className="t-item text-fg">{title}</h3>
+        <h3 id={id} tabIndex={-1} className="t-item text-fg outline-none">{title}</h3>
         {action ? <div className="-mr-3">{action}</div> : null}
       </div>
       {children}

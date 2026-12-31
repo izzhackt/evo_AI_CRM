@@ -25,7 +25,7 @@ export function PartnerDetails({ card, readOnly, nowIso }: Readonly<{ card: B2bC
   const known = facts.filter(([, value]) => value !== null);
   return (
     <aside aria-label="Карточка партнёра" tabIndex={0}
-      className="min-h-0 min-w-0 overflow-y-auto border-l border-border bg-surface focus-visible:-outline-offset-2 @max-5xl:max-h-80 @max-5xl:border-t">
+      className="min-h-0 min-w-0 overflow-y-auto border-l border-border bg-surface focus-visible:-outline-offset-2! @max-5xl:border-t">
       <PartnerSection id="b2b-stage-title" title="Этап"><StageControl partner={partner} readOnly={readOnly} /></PartnerSection>
       <PartnerContacts partnerId={partner.id} contacts={card.contacts} readOnly={readOnly} />
       <PartnerChats partnerId={partner.id} chats={card.chats} readOnly={readOnly} />

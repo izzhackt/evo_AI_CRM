@@ -16,12 +16,12 @@ import { InlineForm } from "./InlineForm";
 type FormProps = Readonly<{ partnerId: string; onClose: () => void }>;
 
 /** Черновик: новый или правка того, что ждёт одобрения. После сохранения его ещё нужно одобрить. */
-export function WriteForm({ partnerId, onClose, channel: initial, kind, draft }: FormProps & Readonly<{
-  channel: B2bMessageChannel; kind: B2bMessageKind; draft: B2bPending | null;
+export function WriteForm({ partnerId, onClose, channel: initial, kind, draft, blocked }: FormProps & Readonly<{
+  channel: B2bMessageChannel; kind: B2bMessageKind; draft: B2bPending | null; blocked: string | null;
 }>) {
   const [channel, setChannel] = useState<B2bMessageChannel>(draft?.channel ?? initial);
   return (
-    <InlineForm title={draft ? "Изменить черновик" : "Новое письмо"} submit="Сохранить черновик" operation="draft.save" onClose={onClose}
+    <InlineForm title={draft ? "Изменить черновик" : "Новое письмо"} submit="Сохранить черновик" operation="draft.save" onClose={onClose} blocked={blocked}
       payload={(form) => ({ partnerId, ...filled(form, ["channel", "kind", "subject", "body"]) })}>
       <div className="grid gap-3 @3xl:grid-cols-2">
         <Field id="b2b-draft-channel" label="Куда">

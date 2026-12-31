@@ -24,7 +24,7 @@ export function PartnerRow({ partner, selected, nowIso }: Readonly<{ partner: B2
   return (
     <li className="border-b border-border">
       <Link href={`/partners?partner=${partner.id}`} aria-current={selected ? "true" : undefined}
-        className={cn("flex gap-3 px-4 py-3 focus-visible:-outline-offset-2", selected ? "bg-accent-weak" : "hover:bg-surface-2")}>
+        className={cn("flex gap-3 px-4 py-3 focus-visible:-outline-offset-2!", selected ? "bg-accent-weak" : "hover:bg-surface-2")}>
         <KindTile kind={partner.kind} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">

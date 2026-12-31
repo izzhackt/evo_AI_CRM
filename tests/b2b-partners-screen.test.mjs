@@ -114,6 +114,16 @@ test("«Не писать» removes composing and offers to lift the mark; an un
   assert.equal(open.includes("javascript:"), false);
 });
 
+test("a reminder is written by mail even when there is a chat", () => {
+  const feed = [{ id: id(6), at: NOW, channel: "whatsapp", direction: "out", kind: null, subject: null, body: "Ждём вас", author: "staff", conversationId: id(7), chatLabel: null }];
+  const { PartnerConversation } = load("src/components/staff/partners-next/PartnerConversation.tsx");
+  const find = (node) => !node || typeof node !== "object" ? null : Array.isArray(node) ? node.map(find).find(Boolean)
+    : node.props?.kind && node.props?.channel ? node.props : find(node.props?.children);
+  const dock = (items) => find(PartnerConversation({ card: card({ feed: items, chats: [chat(7, "+996000000007")] }).value, readOnly: false, nowIso: NOW }));
+  assert.deepEqual([dock(feed).kind, dock(feed).channel], ["reminder", "email"]);
+  assert.deepEqual([dock([{ ...feed[0], direction: "in" }]).kind, dock([{ ...feed[0], direction: "in" }]).channel], ["reply", "whatsapp"]);
+});
+
 test("one red action at a time: the next step of the letter, otherwise writing", () => {
   const red = (html) => [...html.matchAll(/<(?:button|a)[^>]*data-variant="default"[^>]*>([\s\S]*?)<\/(?:button|a)>/g)].map((match) => match[1].replace(/<[^>]+>/g, ""));
   assert.deepEqual(red(render({})), ["Написать"]);

@@ -240,9 +240,13 @@ SELECT pg_temp.b_ingest(pg_temp.b_msg('client-1', pg_temp.b_digits(41))) AS b_cl
 SELECT pg_temp.b_assert(pg_temp.b_lead_of(pg_temp.b_digits(41)) IS NOT NULL, 'an ordinary chat still becomes a lead');
 SELECT pg_temp.b_assert((pg_temp.b_board() -> 'partners') @> jsonb_build_array(jsonb_build_object(
   'id', pg_temp.b_partner('Школа «Пример»'), 'awaitingUs', TRUE)), 'the board says they wait for our answer');
-SELECT pg_temp.b_assert((SELECT r ->> 'lastText' IN ('Здравствуйте, это школа', 'Привет') AND r -> 'lastFromUs' = 'false'::JSONB
-    AND r ->> 'lastAt' IS NOT NULL FROM jsonb_array_elements(pg_temp.b_board() -> 'partners') AS r
-  WHERE r ->> 'id' = pg_temp.b_partner('Школа «Пример»')::TEXT), 'the list row shows the last message and whose it is');
+-- Строка списка: последнее сообщение, чьё оно и когда; у молчащего партнёра пусто.
+CREATE FUNCTION pg_temp.b_last(p_name TEXT) RETURNS TEXT LANGUAGE SQL AS $$
+  SELECT concat_ws('|', COALESCE(r ->> 'lastText', '-'), r ->> 'lastFromUs', CASE WHEN r ->> 'lastAt' IS NULL THEN 'never' ELSE 'dated' END)
+  FROM jsonb_array_elements(pg_temp.b_board() -> 'partners') AS r WHERE r ->> 'id' = pg_temp.b_partner(p_name)::TEXT
+$$;
+SELECT pg_temp.b_assert(pg_temp.b_last('Школа «Пример»') = 'Привет|false|dated', 'the list row shows the newest message: '
+  || pg_temp.b_last('Школа «Пример»'));
 
 -- ---------------------------------------------------------------------------
 -- 5. WhatsApp и Instagram: только ответ написавшему первым, напоминания — только почтой.
@@ -288,6 +292,8 @@ SELECT pg_temp.b_assert((pg_temp.b_row('Школа «Пример»')).next_remi
 
 SELECT pg_temp.b_assert(pg_temp.b_do('note.add', jsonb_build_object('partnerId', pg_temp.b_partner('Школа «Пример»'),
   'body', 'Позвонить после каникул')) ->> 'status' = 'saved', 'a staff note');
+SELECT pg_temp.b_assert(pg_temp.b_last('Школа «Пример»') = 'Добрый день!|true|dated', 'our answer is the last word, a newer note is not: '
+  || pg_temp.b_last('Школа «Пример»'));
 SELECT pg_temp.b_assert(pg_temp.b_do('contact.add', jsonb_build_object('partnerId', pg_temp.b_partner('Школа «Пример»'),
   'channel', 'whatsapp', 'value', '+996000051302')) ->> 'status' = 'saved', 'a second number');
 SELECT pg_temp.b_ingest(pg_temp.b_msg('b2b-wa-3', '996000051302', 'Это менеджер школы, ответьте мне')) AS b_wa3 \gset
@@ -611,6 +617,8 @@ SELECT pg_temp.b_assert((pg_temp.b_card(pg_temp.b_partner('Курсы «Поку
   AND NOT (pg_temp.b_card(pg_temp.b_partner('Курсы «Покупатель»')) -> 'feed')
     @> jsonb_build_array(jsonb_build_object('conversationId', pg_temp.b_conversation(pg_temp.b_digits(41)))),
   'the card says so and shows none of its messages');
+SELECT pg_temp.b_assert(pg_temp.b_last('Курсы «Покупатель»') = '-|false|never', 'nor does the list: '
+  || pg_temp.b_last('Курсы «Покупатель»'));
 SELECT pg_temp.b_ingest(pg_temp.b_msg('client-2', pg_temp.b_digits(41), 'Не пишите мне')) AS b_client2 \gset
 SELECT pg_temp.b_assert(NOT (pg_temp.b_row('Курсы «Покупатель»')).do_not_contact
   AND (pg_temp.b_row('Курсы «Покупатель»')).stage = 'found', 'a client''s message never stops or moves a partner');

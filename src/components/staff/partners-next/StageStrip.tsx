@@ -21,7 +21,7 @@ export function StageStrip({ partners, value, onChange }: Readonly<{
           {index > 0 && stage !== "declined" ? <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" /> : null}
           <button type="button" aria-pressed={active} disabled={total === 0 && !active} onClick={() => onChange(active ? null : stage)}
             className={cn(
-              "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center rounded-ctl px-1 transition-colors duration-150 disabled:cursor-default motion-reduce:transition-none",
+              "flex min-h-14 flex-auto flex-col items-center justify-center rounded-ctl px-1 transition-colors duration-150 disabled:cursor-default motion-reduce:transition-none",
               active ? "bg-accent-weak" : "enabled:hover:bg-surface-2",
             )}>
             <span className={cn("t-section tabular-nums", total === 0 ? "text-fg-3" : "text-fg")}>{total}</span>

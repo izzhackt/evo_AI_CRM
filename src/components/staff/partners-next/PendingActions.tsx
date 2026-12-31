@@ -7,10 +7,10 @@ import type { ChatSend } from "./useChatSend";
 import { useB2bCommand } from "./useB2bCommand";
 
 /** Одно красное действие — следующий шаг письма; рядом правка и отмена. */
-export function PendingActions({ pending, email, chat, onEdit }: Readonly<{
-  pending: B2bPending; email: string | null; chat: ChatSend; onEdit: () => void;
+export function PendingActions({ pending, email, chat, onEdit, onDone }: Readonly<{
+  pending: B2bPending; email: string | null; chat: ChatSend; onEdit: () => void; onDone: () => void;
 }>) {
-  const { run, busy, message } = useB2bCommand();
+  const { run, busy, message, setMessage } = useB2bCommand();
   const draft = pending.status === "draft";
   const blocked = pending.refusal !== null;
   const locked = busy || chat.sending;
@@ -20,20 +20,20 @@ export function PendingActions({ pending, email, chat, onEdit }: Readonly<{
     <>
       <div className="flex flex-wrap gap-2">
         {mail ? (
-          draft ? <Button onClick={() => run("draft.approve", { messageId: pending.id })} disabled={busy || blocked}>Одобрить</Button>
+          draft ? <Button onClick={() => run("draft.approve", { messageId: pending.id }, onDone)} disabled={busy || blocked}>Одобрить</Button>
             : email && !blocked ? <Button asChild><a href={b2bMailto(email, pending.subject, pending.body)}>Открыть письмо</a></Button> : null
         ) : (
-          <Button onClick={chat.send} disabled={locked || !chat.target || blocked}>
+          <Button onClick={() => { setMessage(null); chat.send(); }} disabled={locked || !chat.target || blocked}>
             {chat.sending ? "Отправляем…" : draft ? "Одобрить и отправить" : "Отправить в чат"}
           </Button>
         )}
         {draft ? <Button variant="outline" onClick={onEdit} disabled={locked}>Изменить</Button> : (
           // Неясный исход чата проверяют в Inbox: ушло — отмечают здесь, повторно не отправляя.
-          <Button variant="outline" onClick={() => run("message.sent", { messageId: pending.id, via: mail ? "manual" : "inbox" })} disabled={locked}>
+          <Button variant="outline" onClick={() => run("message.sent", { messageId: pending.id, via: mail ? "manual" : "inbox" }, onDone)} disabled={locked}>
             {mail ? "Отметить отправленным" : "Уже отправлено"}
           </Button>
         )}
-        <Button variant="ghost" onClick={() => run("draft.discard", { messageId: pending.id })} disabled={locked}>Отменить</Button>
+        <Button variant="ghost" onClick={() => run("draft.discard", { messageId: pending.id }, onDone)} disabled={locked}>Отменить</Button>
       </div>
       {alert ? <p role="alert" className="t-body-compact text-danger">{alert}</p> : null}
     </>

@@ -76,6 +76,31 @@ test("exit guard reads live state, cancels unsafe exits and removes every listen
   }
 });
 
+test("exit guard: a form that stays on the page is not an exit", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const listeners = {};
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { location: { href: "http://127.0.0.1/portal" }, history: { state: null }, addEventListener() {}, removeEventListener() {} } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { addEventListener: (type, listener) => { listeners[type] = listener; }, removeEventListener() {} } });
+  let notices = 0;
+  let cleanup;
+  try {
+    cleanup = installAssessmentExitGuard({ blocked: () => true, notify: () => notices++ });
+    const submits = (staysOnPage) => {
+      let stopped = false;
+      listeners.submit({ target: { hasAttribute: (name) => staysOnPage && name === "data-stays-on-page" }, preventDefault: () => { stopped = true; }, stopImmediatePropagation() {} });
+      return !stopped;
+    };
+    assert.equal(submits(true), true);
+    assert.equal(submits(false), false);
+    assert.equal(notices, 1);
+  } finally {
+    cleanup?.();
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow); else delete globalThis.window;
+    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument); else delete globalThis.document;
+  }
+});
+
 test("draft normalization is an explicit projection with no metadata or question keys", () => {
   const normalized = normalizeAssessmentAttempt(draft);
   assert.equal(normalized.metadata.secretKey, undefined);

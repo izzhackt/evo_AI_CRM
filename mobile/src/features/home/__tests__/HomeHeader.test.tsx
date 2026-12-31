@@ -20,7 +20,7 @@ jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhos
 jest.mock("expo-router", () => ({
   router: { navigate: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
-  // Кнопка карточки CSCA открывает шаг с начала стека раздела (`useResetSection`).
+  // Кнопка карточки CSCA открывает шаг с начала стека раздела (`useEnterSection`).
   useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
 }));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());

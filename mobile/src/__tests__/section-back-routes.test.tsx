@@ -32,6 +32,7 @@ import { LangProvider } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
 import type { RpcTransport } from "@/lib/rpc";
 import { reportTopNoticeHeight } from "@/shell/top-chrome";
+import { holdSection } from "@/shell/held-sections";
 import { useOpenSection } from "@/shell/open-section";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
@@ -168,6 +169,9 @@ function StudyHub() {
       </Pressable>
       <Pressable testID="open-universities" onPress={() => open("universities", "/universities")}>
         <Text>universities</Text>
+      </Pressable>
+      <Pressable testID="open-csca" onPress={() => open("csca", "/csca")}>
+        <Text>csca</Text>
       </Pressable>
     </>
   );
@@ -445,6 +449,27 @@ describe("раздел из оглавления открывается с на�
     expect(stackOf(view.getRouterState() as never, "english")).toEqual(["index"]);
     expect(await pressBack()).toBe("TabBar");
     expect(view.getPathname()).toBe("/study");
+  });
+
+  it("раздел с неотправленными ответами не сводят: вкладка открывается там, где студент остановился; отпущенный снова открывается с начала", async () => {
+    const view = await mount("/study");
+    await fireEvent.press(screen.getByTestId("open-csca"));
+    await open("/csca/lesson/l1");
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(["index", "lesson/[lessonId]"]);
+    await open("/home");
+    await open("/study");
+    const release = holdSection("csca");
+    try {
+      await fireEvent.press(screen.getByTestId("open-csca"));
+      expect(view.getPathname()).toBe("/csca/lesson/l1");
+      expect(stackOf(view.getRouterState() as never, "csca")).toEqual(["index", "lesson/[lessonId]"]);
+    } finally {
+      release();
+    }
+    await open("/study");
+    await fireEvent.press(screen.getByTestId("open-csca"));
+    expect(view.getPathname()).toBe("/csca");
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(["index"]);
   });
 
   // Код-ревью #1636, мутация M12: заглушка `StudyHub` выше сама зовёт `useOpenSection`, и карточка «Университеты» настоящей «Учёбы»

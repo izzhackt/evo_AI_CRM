@@ -138,8 +138,10 @@ export function TimedTestRunner({
   const dirtyRef = useRef(false);
   const savingRef = useRef<Promise<void> | null>(null);
   const retryRef = useRef<SaveRequest | null>(null);
-  // Сервер не принял ответ так, как он на экране (конфликт, отказ, тест завершён в другом месте): уход сам не продолжается.
-  const saveRejectedRef = useRef(false);
+  // Сколько раз сервер не принял ответ так, как он на экране (конфликт, отказ, тест завершён в другом месте), и разбирается ли
+  // такой ответ сейчас (перечитываем попытку): в обоих случаях уход сам не продолжается.
+  const rejectionsRef = useRef(0);
+  const settlingRejectionRef = useRef(false);
   const lastSaveAtRef = useRef(0);
   const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizingRef = useRef(false);
@@ -260,6 +262,8 @@ export function TimedTestRunner({
         offsetRef.current = laterClockOffset(offsetRef.current, clockOffsetMs(response.receipt.serverNow, receivedAt));
         // Пока шёл запрос, ученик мог выбрать ещё: тогда «Сохранено» неправда.
         setSaveStatus(dirtyRef.current ? "saving" : "saved");
+        // «Ещё не сохранён» перестало быть правдой: теперь из теста можно выйти.
+        if (!dirtyRef.current) setNotice((shown) => (shown === strings.testExitBlocked ? strings.testExitSaved : shown));
         return;
       }
       if (response.code === "unavailable") {
@@ -270,26 +274,32 @@ export function TimedTestRunner({
         return;
       }
       retryRef.current = null;
-      if (response.code !== "deadline_passed") saveRejectedRef.current = true;
-      if (response.code === "conflict") {
-        setNotice(strings.errorConflict);
-        await reloadAttempt();
-        setSaveStatus("saved");
-        return;
-      }
-      if (response.code === "test_completed") {
-        setSaveStatus("idle");
-        await reloadAttempt();
-        return;
-      }
       if (response.code === "deadline_passed") {
         // Срок держит сервер: отправляем то, что сохранено до срока.
         setSaveStatus("idle");
         void finalizeRef.current();
         return;
       }
-      setSaveStatus("idle");
-      setError(response.code === "denied" ? strings.errorDenied : strings.errorInvalid);
+      // Дальше сервер не принял ответ так, как он на экране.
+      rejectionsRef.current += 1;
+      settlingRejectionRef.current = true;
+      try {
+        if (response.code === "conflict") {
+          setNotice(strings.errorConflict);
+          await reloadAttempt();
+          setSaveStatus("saved");
+          return;
+        }
+        if (response.code === "test_completed") {
+          setSaveStatus("idle");
+          await reloadAttempt();
+          return;
+        }
+        setSaveStatus("idle");
+        setError(response.code === "denied" ? strings.errorDenied : strings.errorInvalid);
+      } finally {
+        settlingRejectionRef.current = false;
+      }
     })();
     savingRef.current = run;
     try {
@@ -537,10 +547,12 @@ export function TimedTestRunner({
       // повторить за ученика нельзя, о них говорим «нажмите ещё раз». Раньше переход просто останавливался с «дождитесь проверки
       // ответа», хотя проверки здесь нет (проход ученика). Если сервер ответ не принял, остаёмся: видно сообщение об этом.
       notify: (destination) => {
-        saveRejectedRef.current = false;
+        // Отказ сервера ещё разбирается: его сообщение на экране, уходить рано.
+        if (settlingRejectionRef.current) return;
+        const rejections = rejectionsRef.current;
         setNotice(destination ? strings.testExitSaving : strings.saveSaving);
         void Promise.race([flush({ settle: true }), wait(5_000)]).then(() => {
-          if (saveRejectedRef.current || finalizingRef.current) {
+          if (rejectionsRef.current !== rejections || finalizingRef.current) {
             setNotice((shown) => (shown === strings.testExitSaving || shown === strings.saveSaving ? null : shown));
           } else if (blocked()) setNotice(strings.testExitBlocked);
           else if (destination) router.push(destination);

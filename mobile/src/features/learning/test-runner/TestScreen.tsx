@@ -37,6 +37,7 @@ import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
 import { useIsFocused } from "@/lib/focus";
+import { holdSection } from "@/shell/held-sections";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
@@ -156,12 +157,14 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
     page.toTop();
   }, [stage, page]);
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  // Спрашиваем, когда ученик уходит с самого экрана теста или когда ответы сейчас не отправить (нет связи). С другой вкладки
-  // раздел CSCA открывают с начала (его стек сводится к корню): защита экрана не на виду всплывала поверх главной CSCA, а
-  // «Остаться» клало поверх теста вторую главную. Остальное при таком закрытии досылает `dispose()`, тест идёт дальше.
+  // Пока сервер не подтвердил ответы, раздел удерживается: с «Учёбы» и «Главной» он откроется на этом тесте, а не с начала
+  // (закрытый тест досылает ответы только один раз, без связи они пропали бы).
+  const unconfirmed = state.saveStatus === "pending" || state.saveStatus === "saving" || state.saveStatus === "retrying";
+  useEffect(() => (running && unconfirmed ? holdSection("csca") : undefined), [running, unconfirmed]);
+  // Спрашиваем только когда ученик уходит с самого экрана теста: вопрос с другой вкладки всплывал бы поверх чужого экрана.
   const focused = useIsFocused();
   const unsent = state.saveStatus === "retrying";
-  usePreventRemove(running && (focused || unsent) && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), unsent, m));
+  usePreventRemove(running && focused && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), unsent, m));
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !running });
   }, [navigation, running]);

@@ -28,7 +28,7 @@ import { ProgressLine } from "@/features/hub/parts";
 import { openNextStep } from "@/features/learning/csca/routes";
 import { APPLICATION_ROUTE, go, goStamped, openLink } from "@/features/portal/navigation";
 import { useLang } from "@/i18n/LangProvider";
-import { useResetSection } from "@/shell/open-section";
+import { useEnterSection } from "@/shell/open-section";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
@@ -411,14 +411,14 @@ export function DatesCard({ items, today }: { items: readonly HomeDateItem[]; to
  */
 export function CscaCard({ view, primary }: { view: CscaHomeCardView; primary: boolean }) {
   // Шаг занятий открывается с начала стека CSCA: прежний урок не остаётся под новым, «назад» ведёт на главную CSCA.
-  const resetSection = useResetSection();
+  const enterSection = useEnterSection();
   const open = () => {
-    if (!view.target) {
+    const target = view.target;
+    if (!target) {
       openLink(view.href);
       return;
     }
-    resetSection("csca");
-    openNextStep(view.target);
+    enterSection("csca", () => openNextStep(target));
   };
   return (
     <View style={{ gap: 12 }}>

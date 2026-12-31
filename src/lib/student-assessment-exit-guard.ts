@@ -18,7 +18,12 @@ export function installAssessmentExitGuard({ blocked, notify }: GuardOptions): (
     if (link.href.split("#")[0] === window.location.href.split("#")[0]) return;
     if (blocked()) stop(event, link.href);
   };
-  const submit = (event: SubmitEvent) => { if (blocked()) stop(event); };
+  const submit = (event: SubmitEvent) => {
+    // A form that never leaves the page (an item report) is not an exit.
+    const form = event.target as Element | null;
+    if (form?.hasAttribute?.("data-stays-on-page")) return;
+    if (blocked()) stop(event);
+  };
   const unload = (event: BeforeUnloadEvent) => {
     if (!blocked()) return;
     event.preventDefault();

@@ -15,7 +15,7 @@
 -- Задания, переделанные из учебников с CC BY 4.0, получают provenance adapted_cc_by.
 BEGIN;
 
-DO $a513_anchors$
+DO $csca_releases_anchors$
 BEGIN
   IF to_regprocedure('platform_private.learning_track_modules(text)') IS NULL
     OR to_regprocedure('platform_private.learning_track_item(text,text)') IS NULL
@@ -28,19 +28,19 @@ BEGIN
     OR to_regprocedure('platform.learning_test_attempt_v1(uuid)') IS NULL
     OR to_regclass('platform_private.learning_track_releases') IS NOT NULL
   THEN
-    RAISE EXCEPTION 'a513_csca_releases_anchor_drift';
+    RAISE EXCEPTION 'csca_releases_anchor_drift';
   END IF;
 END
-$a513_anchors$;
+$csca_releases_anchors$;
 
-CREATE FUNCTION pg_temp.a513_replace(p_signature TEXT, p_old TEXT, p_new TEXT)
+CREATE FUNCTION pg_temp.csca_releases_replace(p_signature TEXT, p_old TEXT, p_new TEXT)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE body TEXT; matches INTEGER;
 BEGIN
   body := pg_get_functiondef(to_regprocedure(p_signature));
   matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
   IF body IS NULL OR matches IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'a513_replace_drift: % found %', p_signature, matches;
+    RAISE EXCEPTION 'csca_releases_replace_drift: % found %', p_signature, matches;
   END IF;
   EXECUTE replace(body, p_old, p_new);
 END $$;
@@ -85,43 +85,43 @@ RETURNS platform_private.learning_items LANGUAGE SQL STABLE SET search_path = ''
 $$;
 
 -- Урок по id.
-SELECT pg_temp.a513_replace('platform.learning_lesson_v2(uuid)',
+SELECT pg_temp.csca_releases_replace('platform.learning_lesson_v2(uuid)',
 $old$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
 $old$,
 $new$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
-  -- 513: урок закрытого предмета студенту недоступен, как и несуществующий.
+  -- Урок закрытого предмета студенту недоступен, как и несуществующий.
   IF NOT platform_private.learning_track_open(module.track) THEN
     RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
   END IF;
 $new$);
 
 -- Прежнее чтение урока (198, «Английский») тоже отдаёт урок по id.
-SELECT pg_temp.a513_replace('platform.learning_lesson_v1(uuid)',
+SELECT pg_temp.csca_releases_replace('platform.learning_lesson_v1(uuid)',
 $old$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
 $old$,
 $new$  SELECT * INTO module FROM platform_private.learning_modules WHERE id = lesson.module_id;
-  -- 513: урок закрытого предмета студенту недоступен, как и несуществующий.
+  -- Урок закрытого предмета студенту недоступен, как и несуществующий.
   IF NOT platform_private.learning_track_open(module.track) THEN
     RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
   END IF;
 $new$);
 
 -- Выбранная дата экзамена хранится по предмету: у закрытого не записывается.
-SELECT pg_temp.a513_replace('platform.set_learning_target_session_v1(text,text)',
+SELECT pg_temp.csca_releases_replace('platform.set_learning_target_session_v1(text,text)',
 $old$  PERFORM platform_private.require_csca_track(p_track);
 $old$,
 $new$  PERFORM platform_private.require_csca_track(p_track);
-  -- 513: закрытый предмет студенту недоступен.
+  -- Закрытый предмет студенту недоступен.
   IF NOT platform_private.learning_track_open(p_track) THEN
     RAISE EXCEPTION 'Learning is unavailable' USING ERRCODE = '42501';
   END IF;
 $new$);
 
 -- Запись урока: старт, ответ, завершение.
-SELECT pg_temp.a513_replace('platform_private.write_learning_lesson(text,uuid,uuid,bigint,uuid,jsonb,uuid)',
+SELECT pg_temp.csca_releases_replace('platform_private.write_learning_lesson(text,uuid,uuid,bigint,uuid,jsonb,uuid)',
 $old$  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'learning:' || actor.membership_id::TEXT$old$,
-$new$  -- 513: все операции с уроком закрытого предмета отклоняются.
+$new$  -- Все операции с уроком закрытого предмета отклоняются.
   IF NOT platform_private.learning_track_open(platform_private.learning_lesson_track(COALESCE(p_lesson_id,
     (SELECT own.lesson_id FROM platform.learning_lesson_attempts own WHERE own.id = p_attempt_id
       AND own.organization_id = actor.organization_id AND own.student_membership_id = actor.membership_id))))
@@ -132,10 +132,10 @@ $new$  -- 513: все операции с уроком закрытого пре
     'learning:' || actor.membership_id::TEXT$new$);
 
 -- Запись теста: старт, сохранение, завершение.
-SELECT pg_temp.a513_replace('platform_private.write_learning_test(text,uuid,uuid,bigint,jsonb,jsonb,jsonb,uuid)',
+SELECT pg_temp.csca_releases_replace('platform_private.write_learning_test(text,uuid,uuid,bigint,jsonb,jsonb,jsonb,uuid)',
 $old$  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'learning-test:' || actor.membership_id::TEXT$old$,
-$new$  -- 513: все операции с тестом закрытого предмета отклоняются.
+$new$  -- Все операции с тестом закрытого предмета отклоняются.
   IF NOT platform_private.learning_track_open((SELECT module.track FROM platform_private.learning_test_forms own_form
     JOIN platform_private.learning_modules module ON module.id = own_form.module_id
     WHERE own_form.id = COALESCE(p_form_id, (SELECT own.form_id FROM platform.learning_test_attempts own
@@ -148,10 +148,10 @@ $new$  -- 513: все операции с тестом закрытого пре
     'learning-test:' || actor.membership_id::TEXT$new$);
 
 -- Чтение попытки теста по id.
-SELECT pg_temp.a513_replace('platform.learning_test_attempt_v1(uuid)',
+SELECT pg_temp.csca_releases_replace('platform.learning_test_attempt_v1(uuid)',
 $old$  PERFORM platform_private.learning_tests_settle(actor.organization_id, actor.membership_id);
 $old$,
-$new$  -- 513: попытка закрытого предмета не читается.
+$new$  -- Попытка закрытого предмета не читается.
   IF NOT platform_private.learning_track_open((SELECT module.track FROM platform.learning_test_attempts own
     JOIN platform_private.learning_test_forms own_form ON own_form.id = own.form_id
     JOIN platform_private.learning_modules module ON module.id = own_form.module_id
@@ -180,7 +180,7 @@ ALTER TABLE platform_private.learning_items DROP CONSTRAINT learning_items_prove
 ALTER TABLE platform_private.learning_items ADD CONSTRAINT learning_items_provenance_check
   CHECK (provenance IN ('evo_authored', 'adapted_cc_by'));
 
-DO $a513_applied$
+DO $csca_releases_applied$
 DECLARE routine REGPROCEDURE;
 BEGIN
   FOREACH routine IN ARRAY ARRAY[
@@ -197,7 +197,7 @@ BEGIN
       OR has_function_privilege('anon', routine, 'EXECUTE')
       OR has_function_privilege('service_role', routine, 'EXECUTE')
     THEN
-      RAISE EXCEPTION 'a513_routine_hygiene: %', routine;
+      RAISE EXCEPTION 'csca_releases_routine_hygiene: %', routine;
     END IF;
   END LOOP;
   IF NOT has_function_privilege('authenticated', 'platform.learning_csca_tracks_v1()', 'EXECUTE')
@@ -207,10 +207,10 @@ BEGIN
     OR platform_private.learning_track_open('csca-chemistry')
     OR NOT platform_private.learning_track_open('english')
   THEN
-    RAISE EXCEPTION 'a513_release_drift';
+    RAISE EXCEPTION 'csca_releases_drift';
   END IF;
 END
-$a513_applied$;
+$csca_releases_applied$;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

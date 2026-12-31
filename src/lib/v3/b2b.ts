@@ -109,6 +109,10 @@ export type B2bBoardPartner = Readonly<{
   pending: "draft" | "approved" | null;
   awaitingUs: boolean;
   reminderDue: boolean;
+  /** Последнее письмо или сообщение (не заметка): когда, чьё и начало текста. */
+  lastAt: string | null;
+  lastFromUs: boolean;
+  lastText: string | null;
 }>;
 
 export type B2bBoard = Readonly<{ newToday: number; newLimit: number; partners: readonly B2bBoardPartner[] }>;
@@ -189,6 +193,47 @@ export type B2bCard = Readonly<{
   log: readonly B2bLogEntry[];
 }>;
 
+/** Что человек должен сделать с партнёром прямо сейчас; порядок — очерёдность в списке «Ждут вас». */
+export const B2B_TODOS = ["send", "approve", "reply", "remind"] as const;
+export type B2bTodo = (typeof B2B_TODOS)[number];
+export const B2B_TODO_LABELS: Readonly<Record<B2bTodo, string>> = {
+  send: "Отправить письмо",
+  approve: "Одобрить черновик",
+  reply: "Ответить",
+  remind: "Напомнить",
+};
+
+export function b2bTodo(partner: B2bBoardPartner): B2bTodo | null {
+  if (partner.doNotContact) return null;
+  if (partner.pending === "approved") return "send";
+  if (partner.pending === "draft") return "approve";
+  if (partner.awaitingUs) return "reply";
+  return partner.reminderDue ? "remind" : null;
+}
+
+export type B2bGroup = Readonly<{ key: "todo" | B2bStage; label: string; partners: readonly B2bBoardPartner[] }>;
+
+/** Список экрана: сначала «Ждут вас» по очерёдности, затем остальные по этапам. Каждый партнёр — один раз, пустых групп нет. */
+export function b2bGroups(partners: readonly B2bBoardPartner[]): readonly B2bGroup[] {
+  const todo = B2B_TODOS.flatMap((step) => partners.filter((partner) => b2bTodo(partner) === step));
+  const rest = partners.filter((partner) => b2bTodo(partner) === null);
+  return [
+    { key: "todo" as const, label: "Ждут вас", partners: todo },
+    ...B2B_STAGES.map((stage) => ({ key: stage, label: B2B_STAGE_LABELS[stage], partners: rest.filter((partner) => partner.stage === stage) })),
+  ].filter((group) => group.partners.length > 0);
+}
+
+/** Кого открыть, если в адресе никого нет: первую строку списка. */
+export function b2bFirstPartnerId(partners: readonly B2bBoardPartner[]): string | null {
+  return b2bGroups(partners)[0]?.partners[0]?.id ?? null;
+}
+
+/** Что писать сейчас: ответ, если последнее слово за партнёром; напоминание, если мы уже писали; иначе предложение. */
+export function b2bNextMessageKind(feed: readonly B2bFeedItem[]): B2bMessageKind {
+  const last = [...feed].reverse().find((item) => item.direction !== "internal");
+  return !last ? "offer" : last.direction === "in" ? "reply" : "reminder";
+}
+
 type Row = Record<string, unknown>;
 function isRow(value: unknown): value is Row {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -223,6 +268,7 @@ function parseBoardPartner(row: Row): B2bBoardPartner | null {
     id, name, kind, stage, city: text(row.city), priority: member(row.priority, B2B_PRIORITIES) ?? "normal",
     doNotContact: row.doNotContact === true, pending: member(row.pending, ["draft", "approved"] as const),
     awaitingUs: row.awaitingUs === true, reminderDue: row.reminderDue === true,
+    lastAt: text(row.lastAt), lastFromUs: row.lastFromUs === true, lastText: text(row.lastText),
   };
 }
 

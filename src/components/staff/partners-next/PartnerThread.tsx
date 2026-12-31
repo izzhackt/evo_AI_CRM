@@ -1,0 +1,35 @@
+import { MailIcon } from "lucide-react";
+
+import { EmptyState } from "@/components/kit";
+import type { B2bFeedItem } from "@/lib/v3/b2b";
+import { chatDayKey, chatDayLabel } from "@/lib/v3/whatsapp-chat";
+
+import { ThreadMessage } from "./ThreadMessage";
+import { ThreadScroll } from "./ThreadScroll";
+
+/** Письма, чаты, записанные ответы и заметки одной лентой с разделителями дней; открыта на последнем сообщении. */
+export function PartnerThread({ items, nowIso }: Readonly<{ items: readonly B2bFeedItem[]; nowIso: string }>) {
+  if (items.length === 0) {
+    return (
+      <div className="flex min-h-40 flex-1 items-center justify-center">
+        <EmptyState icon={MailIcon} title="Ещё не писали" description="Начните с письма на почту: в WhatsApp и Instagram отвечаем тем, кто написал первым." />
+      </div>
+    );
+  }
+  return (
+    <ThreadScroll count={items.length}>
+      <ol className="mx-auto flex min-h-full max-w-[44rem] flex-col justify-end gap-3 px-5 py-5" aria-label="Переписка">
+        {items.map((item, index) => {
+          const day = chatDayKey(item.at);
+          const first = index === 0 || chatDayKey(items[index - 1].at) !== day;
+          return (
+            <li key={item.id} className="flex flex-col gap-3">
+              {first ? <p className="t-meta self-center py-1 text-fg-2">{chatDayLabel(item.at, nowIso)}</p> : null}
+              <ThreadMessage item={item} />
+            </li>
+          );
+        })}
+      </ol>
+    </ThreadScroll>
+  );
+}

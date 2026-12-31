@@ -240,6 +240,9 @@ SELECT pg_temp.b_ingest(pg_temp.b_msg('client-1', pg_temp.b_digits(41))) AS b_cl
 SELECT pg_temp.b_assert(pg_temp.b_lead_of(pg_temp.b_digits(41)) IS NOT NULL, 'an ordinary chat still becomes a lead');
 SELECT pg_temp.b_assert((pg_temp.b_board() -> 'partners') @> jsonb_build_array(jsonb_build_object(
   'id', pg_temp.b_partner('Школа «Пример»'), 'awaitingUs', TRUE)), 'the board says they wait for our answer');
+SELECT pg_temp.b_assert((SELECT r ->> 'lastText' IN ('Здравствуйте, это школа', 'Привет') AND r -> 'lastFromUs' = 'false'::JSONB
+    AND r ->> 'lastAt' IS NOT NULL FROM jsonb_array_elements(pg_temp.b_board() -> 'partners') AS r
+  WHERE r ->> 'id' = pg_temp.b_partner('Школа «Пример»')::TEXT), 'the list row shows the last message and whose it is');
 
 -- ---------------------------------------------------------------------------
 -- 5. WhatsApp и Instagram: только ответ написавшему первым, напоминания — только почтой.

@@ -1,7 +1,11 @@
-import { Button } from "@/components/ui/button";
-import { B2B_CHANNEL_LABELS, b2bMailtoAddress, b2bSafeUrl, type B2bContact } from "@/lib/v3/b2b";
+import { PlusIcon } from "lucide-react";
 
-import { ContactForm } from "./MessageForms";
+import { Button } from "@/components/ui/button";
+import { b2bMailtoAddress, b2bSafeUrl, type B2bContact } from "@/lib/v3/b2b";
+
+import { ContactForm } from "./ContactForm";
+import { ChannelMark } from "./PartnerIcons";
+import { PartnerSection } from "./PartnerSection";
 import { RemoveContact } from "./RemoveContact";
 
 function contactHref(contact: B2bContact): string | null {
@@ -10,33 +14,33 @@ function contactHref(contact: B2bContact): string | null {
   return `https://www.instagram.com/${contact.value.replace(/^@/, "").replace(/^.*instagram\.com\//i, "").split(/[/?]/)[0]}/`;
 }
 
-/** Контакты организации: канал, значение, кто это и где найдено. */
+/** Контакты организации: знак канала, адрес, кто это и где найдено. */
 export function PartnerContacts({ partnerId, contacts, readOnly }: Readonly<{
   partnerId: string; contacts: readonly B2bContact[]; readOnly: boolean;
 }>) {
   return (
-    <section aria-labelledby="b2b-contacts" className="grid gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id="b2b-contacts" className="t-caption text-fg-3">Контакты</h3>
-        {readOnly ? null : <ContactForm partnerId={partnerId} trigger={<Button variant="ghost">Добавить контакт</Button>} />}
-      </div>
+    <PartnerSection id="b2b-contacts" title="Контакты" action={readOnly ? null : (
+      <ContactForm partnerId={partnerId} trigger={<Button variant="ghost" size="icon" aria-label="Добавить контакт"><PlusIcon aria-hidden="true" /></Button>} />
+    )}>
       {contacts.length === 0 ? <p className="t-body-compact text-fg-3">Контактов нет.</p> : (
-        <ul className="grid gap-1">
+        <ul className="grid gap-3">
           {contacts.map((contact) => {
             const source = b2bSafeUrl(contact.sourceUrl);
             const person = [contact.personName, contact.roleTitle].filter(Boolean).join(", ");
             return (
-              <li key={contact.id} className="t-body-compact flex flex-wrap items-baseline gap-x-2 text-fg">
-                <span className="text-fg-3">{B2B_CHANNEL_LABELS[contact.channel]}</span>
-                <a className="break-all text-accent-text underline underline-offset-4" href={contactHref(contact) ?? undefined}>{contact.value}</a>
-                {person ? <span>{person}</span> : null}
-                {source ? <a className="text-fg-3 underline underline-offset-4" href={source} target="_blank" rel="noreferrer">источник</a> : null}
+              <li key={contact.id} className="flex items-start gap-2.5 text-fg-2">
+                <span className="mt-0.5"><ChannelMark channel={contact.channel} /></span>
+                <div className="t-body-compact min-w-0 flex-1">
+                  <a className="[overflow-wrap:anywhere] text-accent-text underline underline-offset-4" href={contactHref(contact) ?? undefined}>{contact.value}</a>
+                  {person ? <p className="break-words text-fg-2">{person}</p> : null}
+                  {source ? <a className="t-meta text-fg-2 underline underline-offset-4" href={source} target="_blank" rel="noreferrer">источник</a> : null}
+                </div>
                 {readOnly ? null : <RemoveContact partnerId={partnerId} contactId={contact.id} value={contact.value} />}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </PartnerSection>
   );
 }

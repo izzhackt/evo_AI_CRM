@@ -1,7 +1,7 @@
 import { PartnersScreen } from "@/components/staff/partners-next/PartnersScreen";
 import { isStaffPreview } from "@/lib/platform-access";
 import { requireV3PageActor } from "@/lib/platform-guards";
-import { parseB2bId } from "@/lib/v3/b2b";
+import { b2bFirstPartnerId, parseB2bId } from "@/lib/v3/b2b";
 import { readB2bBoard, readB2bCard } from "@/lib/v3/b2b-source";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,14 @@ export default async function PartnersPage({ searchParams }: {
 }) {
   const actor = await requireV3PageActor("/partners");
   const { partner } = await searchParams;
-  const selectedId = parseB2bId(partner);
-  const [board, card] = await Promise.all([
+  const requestedId = parseB2bId(partner);
+  const [board, requested] = await Promise.all([
     readB2bBoard(actor),
-    selectedId ? readB2bCard(actor, selectedId) : Promise.resolve(null),
+    requestedId ? readB2bCard(actor, requestedId) : Promise.resolve(null),
   ]);
+  // Без адреса партнёра открыт первый из списка (кто ждёт человека), а не пустая панель.
+  const selectedId = requestedId ?? (board.status === "ready" ? b2bFirstPartnerId(board.value.partners) : null);
+  const card = requested ?? (selectedId ? await readB2bCard(actor, selectedId) : null);
   return (
     <PartnersScreen board={board} card={card} selectedId={selectedId} readOnly={actor.viewOnly || isStaffPreview(actor)}
       nowIso={new Date().toISOString()} />

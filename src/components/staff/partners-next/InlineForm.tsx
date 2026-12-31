@@ -18,7 +18,7 @@ export function InlineForm({ title, submit, operation, payload, onClose, blocked
   const { run, busy, message } = useB2bCommand();
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} aria-labelledby="b2b-compose" className="grid gap-3 px-5 py-4"
+    <form ref={form} aria-labelledby="b2b-compose" className="mx-auto grid max-w-[44rem] gap-3 px-5 py-4"
       onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}
       onSubmit={(event) => {
         event.preventDefault();

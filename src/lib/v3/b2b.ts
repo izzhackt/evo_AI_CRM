@@ -197,8 +197,8 @@ export type B2bCard = Readonly<{
 export const B2B_TODOS = ["send", "approve", "reply", "remind"] as const;
 export type B2bTodo = (typeof B2B_TODOS)[number];
 export const B2B_TODO_LABELS: Readonly<Record<B2bTodo, string>> = {
-  send: "Отправить письмо",
-  approve: "Одобрить черновик",
+  send: "Отправить",
+  approve: "Одобрить",
   reply: "Ответить",
   remind: "Напомнить",
 };

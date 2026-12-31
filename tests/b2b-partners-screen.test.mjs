@@ -38,6 +38,7 @@ function load(path) {
 }
 
 const { PartnersScreen } = load("src/components/staff/partners-next/PartnersScreen.tsx");
+const { PartnerDetailsBody } = load("src/components/staff/partners-next/PartnerDetails.tsx");
 const { b2bFirstPartnerId, b2bGroups, b2bNextMessageKind, b2bTodo } = load("src/lib/v3/b2b.ts");
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 const NOW = "2026-12-31T06:00:00.000Z";
@@ -63,7 +64,9 @@ const card = (over = {}, partner = {}) => ({ status: "ready", value: {
 const render = (props) => renderToStaticMarkup(createElement(PartnersScreen, {
   board, card: card(), selectedId: id(2), readOnly: false, nowIso: NOW, ...props,
 }));
-// Подписи кнопок действий (`data-slot`). «?» и «Убрать контакт» открывают всплывающее; полоса этапов — фильтр, а не действие.
+// Карточка партнёра живёт в выезжающей панели: до открытия её на экране нет, поэтому рисуем содержимое отдельно.
+const details = (value, readOnly = false) => renderToStaticMarkup(createElement(PartnerDetailsBody, { card: value.value, readOnly, nowIso: NOW }));
+// Подписи кнопок действий (`data-slot`). «?» и «Убрать контакт» открывают всплывающее; заголовок группы сворачивает список.
 const buttons = (html) => [...html.matchAll(/<button([^>]*data-slot="[^"]+"[^>]*)>([\s\S]*?)<\/button>/g)]
   .filter(([, attributes]) => !attributes.includes('data-slot="popover-trigger"'))
   .map(([, attributes, inner]) => /aria-label="([^"]+)"/.exec(attributes)?.[1] ?? inner.replace(/<[^>]+>/g, ""));
@@ -96,11 +99,14 @@ test("a new message starts as what the thread asks for", () => {
   assert.equal(b2bNextMessageKind([item("out"), item("in"), item("internal")]), "reply", "a note is not the last word");
 });
 
-test("read-only view writes nothing: the only button opens the journal", () => {
-  const html = render({ readOnly: true, card: card({ pending: pending({ status: "approved" }),
-    chats: [chat(7, "+996000000007", { linked: false, leadStage: "new", lastInboundMessageId: null })] }) });
-  assert.deepEqual(buttons(html), ["Журнал"]);
-  assert.equal(html.includes("Убрать контакт"), false);
+test("read-only view writes nothing: the only button opens the card, and the card has none", () => {
+  const value = card({ pending: pending({ status: "approved" }),
+    chats: [chat(7, "+996000000007", { linked: false, leadStage: "new", lastInboundMessageId: null })] });
+  const html = render({ readOnly: true, card: value });
+  assert.deepEqual(buttons(html), ["О партнёре"]);
+  assert.deepEqual(buttons(details(value, true)), []);
+  assert.equal(details(value, true).includes("Убрать контакт"), false);
+  assert.equal(details(value).includes("Убрать контакт"), true);
   assert.equal(html.includes("<select"), false, "the stage is a word, not a control");
   assert.equal(/mailto:info@example.com\?/.test(html), false, "no ready letter in read-only mode");
 });
@@ -111,7 +117,8 @@ test("«Не писать» removes composing and offers to lift the mark; an un
   assert.equal(buttons(open).includes("Написать"), true);
   assert.equal(buttons(stopped).includes("Написать"), false);
   assert.equal(buttons(stopped).includes("Разрешить писать"), true);
-  assert.equal(open.includes("javascript:"), false);
+  assert.equal(details(card()).includes("javascript:"), false);
+  assert.match(details(card()), /href="https:\/\/example.com\/"/);
 });
 
 test("a reminder is written by mail even when there is a chat", () => {
@@ -150,18 +157,28 @@ test("a refusal known in advance disables approving and sending", () => {
 test("a chat answer says which number it goes to; with two numbers a person picks", () => {
   const reply = pending({ channel: "whatsapp", kind: "reply" });
   const one = render({ card: card({ chats: [chat(7, "+996000000007")], pending: reply }) });
-  assert.match(one, /Уйдёт в чат \+996000000007/);
+  assert.match(one, /чат WhatsApp \+996000000007/);
   assert.equal(one.includes("Уйдёт в чат\""), false, "one number: nothing to pick");
   const two = render({ card: card({ chats: [chat(8, "+996000000008"), chat(7, "+996000000007")], pending: reply }) });
   assert.match(two, /<select[^>]*aria-label="Уйдёт в чат"[^>]*>[\s\S]*\+996000000008[\s\S]*\+996000000007/);
   const none = render({ card: card({ chats: [chat(7, "+996000000007", { linked: false })], pending: reply }) });
   assert.match(none, /<button[^>]*data-slot[^>]*disabled=""/, "nothing to send into");
-  const client = render({ card: card({ chats: [chat(7, "+996000000007", { excluded: true })], pending: reply }) });
-  assert.match(client, /клиент: его сообщений здесь нет/);
+  const clientCard = card({ chats: [chat(7, "+996000000007", { excluded: true })], pending: reply });
+  const client = render({ card: clientCard });
+  assert.match(details(clientCard), /клиент: его сообщений здесь нет/);
   assert.match(client, /<button[^>]*data-slot[^>]*disabled=""/, "a client's chat is not a partner reply target");
   const approved = render({ card: card({ chats: [chat(7, "+996000000007")], pending: { ...reply, status: "approved" } }) });
   assert.match(approved, />Отправить в чат</);
   assert.match(approved, />Уже отправлено</, "an unclear outcome can be recorded without sending again");
+});
+
+test("a chat not yet linked asks a person at once; a linked one is only in the card", () => {
+  const unclaimed = card({ chats: [chat(7, "+996000000007", { linked: false })] });
+  assert.equal(buttons(render({ card: unclaimed })).includes("Это партнёр"), true);
+  assert.equal(details(unclaimed).includes("+996000000007"), false);
+  const linked = card({ chats: [chat(7, "+996000000007")] });
+  assert.equal(render({ card: linked }).includes("+996000000007"), false);
+  assert.equal(details(linked).includes("+996000000007"), true);
 });
 
 test("honest states: nothing loaded, no partners, a missing card", () => {

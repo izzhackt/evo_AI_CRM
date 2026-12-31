@@ -3,12 +3,13 @@
 import { Button } from "@/components/ui/button";
 import { b2bMailto, type B2bPending } from "@/lib/v3/b2b";
 
+import { DockMenu, type DockMore } from "./DockMenu";
 import type { ChatSend } from "./useChatSend";
 import { useB2bCommand } from "./useB2bCommand";
 
-/** Одно красное действие — следующий шаг письма; рядом правка и отмена. */
-export function PendingActions({ pending, email, chat, onEdit, onDone }: Readonly<{
-  pending: B2bPending; email: string | null; chat: ChatSend; onEdit: () => void; onDone: () => void;
+/** Одно красное действие — следующий шаг письма; рядом один сосед, редкое — под «Ещё». */
+export function PendingActions({ pending, email, chat, onEdit, onDone, more }: Readonly<{
+  pending: B2bPending; email: string | null; chat: ChatSend; onEdit: () => void; onDone: () => void; more: DockMore;
 }>) {
   const { run, busy, message, setMessage } = useB2bCommand();
   const draft = pending.status === "draft";
@@ -33,7 +34,7 @@ export function PendingActions({ pending, email, chat, onEdit, onDone }: Readonl
             {mail ? "Отметить отправленным" : "Уже отправлено"}
           </Button>
         )}
-        <Button variant="ghost" onClick={() => run("draft.discard", { messageId: pending.id }, onDone)} disabled={locked}>Отменить</Button>
+        <DockMenu {...more} disabled={locked} onDiscard={() => run("draft.discard", { messageId: pending.id }, onDone)} />
       </div>
       {alert ? <p role="alert" className="t-body-compact text-danger">{alert}</p> : null}
     </>

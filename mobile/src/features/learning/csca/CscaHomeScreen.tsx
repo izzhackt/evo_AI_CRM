@@ -136,6 +136,8 @@ export function CscaHomeScreen() {
           ]}
           testIDPrefix="csca-tab"
         />
+        {/* Выбор предмета стоит и при загрузке, ошибке или пустом предмете: иначе запомненный предмет запер бы ученика. */}
+        {tab === "lessons" ? <SubjectPicker subjects={choice.subjects} current={subject} onPick={choice.pick} /> : null}
         {tab === "about" ? (
           <View testID="csca-about" onLayout={(event) => (offsets.current.about = event.nativeEvent.layout.y)}>
             <OverviewSection sessionsShown={sessionsShown} sessions={sessions} onOpenSessions={openSessions} />
@@ -154,10 +156,7 @@ export function CscaHomeScreen() {
             <EmptyBlock icon={NotebookPen} title={c.emptyTitle} />
           </HubCard>
         ) : (
-          <>
-            <SubjectPicker subjects={choice.subjects} current={subject} onPick={choice.pick} />
-            <LessonsView home={data} subject={subject} onOpenExam={openSessions} />
-          </>
+          <LessonsView home={data} subject={subject} onOpenExam={openSessions} />
         )}
         <View style={{ gap: 10 }} testID="csca-footer">
           <HubCard style={{ overflow: "hidden" }}>

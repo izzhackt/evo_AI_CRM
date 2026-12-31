@@ -68,6 +68,9 @@ export default async function CscaHomePage({
         </Link>
       </nav>
 
+      {/* Выбор предмета стоит и при ошибке или пустом предмете: иначе запомненный предмет запер бы ученика. */}
+      {view === "lessons" ? <SubjectPicker subjects={subjects} current={subject} strings={strings} /> : null}
+
       {view === "about" ? (
         <CscaOverview
           locale={locale}
@@ -93,10 +96,7 @@ export default async function CscaHomePage({
           <p className="pt-empty-body">{strings.emptyBody}</p>
         </div>
       ) : (
-        <>
-          <SubjectPicker subjects={subjects} current={subject} strings={strings} />
-          <CscaLessonsView home={home} subject={subject} locale={locale} strings={strings} />
-        </>
+        <CscaLessonsView home={home} subject={subject} locale={locale} strings={strings} />
       )}
 
       <footer className="cs-own">

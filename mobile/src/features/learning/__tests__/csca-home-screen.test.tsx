@@ -549,6 +549,16 @@ describe("предмет: только открытые, выбор запоми
     expect(readTracks(calls)).toContain("csca-physics");
   });
 
+  it("путь предмета не загрузился: выбор остаётся на виду, можно вернуться к математике", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const answer = (args?: Record<string, unknown>) => (args?.p_track === "csca-physics" ? failure("XX000", 500) : math);
+    await open(answer, tracks("csca-math", "csca-physics"));
+    await screen.findByTestId("csca-error");
+    await fireEvent.press(screen.getByTestId("csca-subject-math"));
+    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
+    expect(screen.queryByTestId("csca-error")).toBeNull();
+  });
+
   it("запомненный, но закрытый предмет: открывается математика, чужой путь не читается", async () => {
     await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
     const { calls } = await open(byTrack, tracks("csca-math"));

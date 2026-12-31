@@ -1974,6 +1974,29 @@
   border-bottom: 0;
 }
 
+/* Телефон: таблица урока помещается без горизонтальной прокрутки: заголовки переносятся, поля уже. */
+@media (max-width: 480px) {
+  .cs-table th,
+  .cs-table td {
+    padding: 9px 5px;
+    vertical-align: top;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  .cs-table tr > :first-child {
+    padding-inline-start: 0;
+  }
+
+  .cs-table tr > :last-child {
+    padding-inline-end: 0;
+  }
+
+  .cs-table thead th {
+    white-space: normal;
+  }
+}
+
 .cs-example {
   display: flex;
   flex-direction: column;

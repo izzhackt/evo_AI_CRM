@@ -267,8 +267,12 @@ export function TimedTestRunner({
         offsetRef.current = laterClockOffset(offsetRef.current, clockOffsetMs(response.receipt.serverNow, receivedAt));
         // Пока шёл запрос, ученик мог выбрать ещё: тогда «Сохранено» неправда.
         setSaveStatus(dirtyRef.current ? "saving" : "saved");
-        // «Ещё не сохранён» перестало быть правдой: теперь из теста можно выйти.
-        if (!dirtyRef.current) setNotice((shown) => (shown === strings.testExitBlocked ? strings.testExitSaved : shown));
+        // «Ещё не сохранён» перестало быть правдой: теперь из теста можно выйти. Как и «последние ответы не отправлены» после
+        // досрочного завершения без связи.
+        if (!dirtyRef.current) {
+          setNotice((shown) => (shown === strings.testExitBlocked ? strings.testExitSaved : shown));
+          setError((shown) => (shown === strings.finishUnsent ? null : shown));
+        }
         return;
       }
       if (response.code === "unavailable") {

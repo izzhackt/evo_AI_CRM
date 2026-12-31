@@ -156,11 +156,12 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
     page.toTop();
   }, [stage, page]);
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  // Спрашиваем только когда ученик уходит с самого экрана теста. С другой вкладки раздел CSCA открывают с начала (его стек
-  // сводится к корню): защита экрана не на виду всплывала поверх главной CSCA, а «Остаться» клало поверх теста вторую главную.
-  // Ответы при таком закрытии досылает `dispose()`, тест идёт дальше и виден на главной.
+  // Спрашиваем, когда ученик уходит с самого экрана теста или когда ответы сейчас не отправить (нет связи). С другой вкладки
+  // раздел CSCA открывают с начала (его стек сводится к корню): защита экрана не на виду всплывала поверх главной CSCA, а
+  // «Остаться» клало поверх теста вторую главную. Остальное при таком закрытии досылает `dispose()`, тест идёт дальше.
   const focused = useIsFocused();
-  usePreventRemove(running && focused && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), m));
+  const unsent = state.saveStatus === "retrying";
+  usePreventRemove(running && (focused || unsent) && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), unsent, m));
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !running });
   }, [navigation, running]);
@@ -182,9 +183,9 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
   );
 }
 
-/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. */
-function confirmLeave(session: CscaTestSession, back: () => void, m: (key: MobileStringKey) => string) {
-  Alert.alert(m("learn.testExitTitle"), m("learn.testExitBody"), [
+/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. Без связи вопрос честно говорит, что не всё ушло. */
+function confirmLeave(session: CscaTestSession, back: () => void, unsent: boolean, m: (key: MobileStringKey) => string) {
+  Alert.alert(m("learn.testExitTitle"), m(unsent ? "learn.testExitUnsent" : "learn.testExitBody"), [
     { text: m("learn.testExitStay"), style: "cancel" },
     {
       text: m("learn.testExitLeave"),

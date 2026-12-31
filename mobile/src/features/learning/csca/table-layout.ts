@@ -2,7 +2,8 @@
 // четырёх столбцов, как на вебе, каждый столбец получает ширину по самой длинной ячейке, и таблица шире экрана прокручивается
 // вбок. До трёх столбцов прокрутки нет: столбцы делят ширину поровну, но не уже своего самого длинного слова (iOS не умеет
 // переносить по слогам и рвала слово посередине), а если слова всё равно не помещаются, строки показываются карточками.
-// Ширину текста считают доли кегля по группам знаков шрифта Golos: расчёт чистый и не ждёт отрисовки.
+// Ширину текста считают доли кегля по группам знаков шрифта Golos с учётом размера текста в настройках телефона: расчёт чистый
+// и не ждёт отрисовки.
 import { splitMathText, type CscaCell, type CscaTheoryBlock } from "@web/lib/portal/csca";
 
 export type TableBlock = Extract<CscaTheoryBlock, { kind: "table" }>;
@@ -16,6 +17,8 @@ const MAX_COLUMN = 220;
 /** Ширина одного знака текста ячейки (шрифт 15 pt), pt. */
 const CHAR = 8;
 
+/** Во сколько раз текст ячейки растёт по настройке телефона самое большее (`Text`: `secondary` и `caption`). */
+export const MAX_CELL_SCALE = 2;
 /** Кегли ячейки (`secondary`) и шапки (`caption`, жирный) из токенов темы. */
 const BODY_SIZE = 15;
 const HEAD_SIZE = 13.5;
@@ -29,11 +32,11 @@ function textWidth(word: string, size: number): number {
 }
 
 /** Ширина самого длинного неразрывного куска ячейки вместе с полями: уже столбец быть не может. */
-export function wordWidth(cell: CscaCell, lang: "ru" | "ky", size: number = BODY_SIZE): number {
-  if ("tex" in cell) return formulaLength(cell.tex) * CHAR + 2 * CELL_PADDING;
+export function wordWidth(cell: CscaCell, lang: "ru" | "ky", size: number = BODY_SIZE, scale = 1): number {
+  if ("tex" in cell) return formulaLength(cell.tex) * CHAR * scale + 2 * CELL_PADDING;
   const words = splitMathText(cell[lang]).flatMap((part) =>
     part.math ? [formulaLength(part.value) * CHAR] : part.value.split(/\s+|(?<=[-/])/u).map((word) => textWidth(word, size)));
-  return Math.ceil(Math.max(0, ...words) * 1.04) + 2 * CELL_PADDING;
+  return Math.ceil(Math.max(0, ...words) * 1.04 * scale) + 2 * CELL_PADDING;
 }
 
 /** Делит ширину так, что каждый столбец не уже своего минимума, а остальные равны. Сумма минимумов не больше ширины. */
@@ -57,12 +60,12 @@ function formulaLength(tex: string): number {
 }
 
 /** Оценка ширины ячейки в pt вместе с полями. */
-export function cellWidth(cell: CscaCell, lang: "ru" | "ky"): number {
-  if ("tex" in cell) return formulaLength(cell.tex) * CHAR + 2 * CELL_PADDING;
+export function cellWidth(cell: CscaCell, lang: "ru" | "ky", scale = 1): number {
+  if ("tex" in cell) return formulaLength(cell.tex) * CHAR * scale + 2 * CELL_PADDING;
   // Слова переносятся: ширину задаёт самое длинное слово, но не больше половины длины строки (вторая половина уйдёт на перенос).
   const text = cell[lang];
   const longestWord = Math.max(...text.split(/\s+/u).map((word) => word.length));
-  return Math.max(longestWord, Math.ceil(text.length / 2)) * CHAR + 2 * CELL_PADDING;
+  return Math.max(longestWord, Math.ceil(text.length / 2)) * CHAR * scale + 2 * CELL_PADDING;
 }
 
 export type TableLayout = Readonly<{
@@ -74,19 +77,23 @@ export type TableLayout = Readonly<{
   cards: boolean;
 }>;
 
-/** `available` - ширина рамки таблицы на экране (0, пока она не известна: тогда таблица рисуется по содержимому). */
-export function tableLayout(block: TableBlock, lang: "ru" | "ky", available: number): TableLayout {
+/**
+ * `available` - ширина рамки таблицы на экране (0, пока она не известна: тогда таблица рисуется по содержимому), `fontScale` -
+ * размер текста из настроек телефона.
+ */
+export function tableLayout(block: TableBlock, lang: "ru" | "ky", available: number, fontScale = 1): TableLayout {
   const columns = block.header.length;
+  const scale = Math.min(fontScale, MAX_CELL_SCALE);
   const mins = block.header.map((_, column) =>
-    Math.max(wordWidth(block.header[column], lang, HEAD_SIZE), ...block.rows.map((row) => wordWidth(row[column], lang))));
+    Math.max(wordWidth(block.header[column], lang, HEAD_SIZE, scale), ...block.rows.map((row) => wordWidth(row[column], lang, BODY_SIZE, scale))));
   if (columns < TABLE_SCROLL_FROM) {
     if (available <= 0 || mins.every((min) => min <= available / columns)) return { widths: null, scroll: false, cards: false };
     const fits = mins.reduce((sum, width) => sum + width, 0) <= available;
     return fits ? { widths: share(mins, available), scroll: false, cards: false } : { widths: null, scroll: false, cards: true };
   }
   const natural = block.header.map((_, column) => {
-    const widest = Math.max(cellWidth(block.header[column], lang), ...block.rows.map((row) => cellWidth(row[column], lang)));
-    return Math.max(mins[column], Math.min(MAX_COLUMN, Math.max(MIN_COLUMN, Math.ceil(widest))));
+    const widest = Math.max(cellWidth(block.header[column], lang, scale), ...block.rows.map((row) => cellWidth(row[column], lang, scale)));
+    return Math.max(mins[column], Math.min(MAX_COLUMN * scale, Math.max(MIN_COLUMN * scale, Math.ceil(widest))));
   });
   const total = natural.reduce((sum, width) => sum + width, 0);
   // Таблица уже экрана: растягиваем столбцы пропорционально, прокрутка не нужна.

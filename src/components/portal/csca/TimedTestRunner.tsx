@@ -138,6 +138,8 @@ export function TimedTestRunner({
   const dirtyRef = useRef(false);
   const savingRef = useRef<Promise<void> | null>(null);
   const retryRef = useRef<SaveRequest | null>(null);
+  // Сервер не принял ответ так, как он на экране (конфликт, отказ, тест завершён в другом месте): уход сам не продолжается.
+  const saveRejectedRef = useRef(false);
   const lastSaveAtRef = useRef(0);
   const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizingRef = useRef(false);
@@ -268,6 +270,7 @@ export function TimedTestRunner({
         return;
       }
       retryRef.current = null;
+      if (response.code !== "deadline_passed") saveRejectedRef.current = true;
       if (response.code === "conflict") {
         setNotice(strings.errorConflict);
         await reloadAttempt();
@@ -308,6 +311,8 @@ export function TimedTestRunner({
    */
   const scheduleSave = useCallback(() => {
     dirtyRef.current = true;
+    // Новый ответ: прежнее «можно уйти» или «не сохранён» больше не про него.
+    setNotice((shown) => (shown === strings.testExitSaved || shown === strings.testExitBlocked ? null : shown));
     if (retryRef.current) return;
     setSaveStatus("pending");
     if (batchTimerRef.current) clearTimeout(batchTimerRef.current);
@@ -316,7 +321,7 @@ export function TimedTestRunner({
       batchTimerRef.current = null;
       void flush();
     }, Math.max(SAVE_ON_CHOICE_MS, SAVE_ON_MOVE_MS - sinceLast));
-  }, [flush]);
+  }, [flush, strings]);
 
   const finalize = useCallback(async () => {
     if (finalizingRef.current) return;
@@ -528,14 +533,18 @@ export function TimedTestRunner({
     const blocked = () => finalizingRef.current || savingRef.current !== null || dirtyRef.current || retryRef.current !== null;
     return installAssessmentExitGuard({
       blocked,
-      // Уход сразу после ответа: ждём, пока ответ сохранится, и переходим сами. Раньше переход просто останавливался с
-      // «дождитесь проверки ответа», хотя проверки здесь нет, и надо было нажать ещё раз (проход ученика).
+      // Уход сразу после ответа: ждём, пока ответ сохранится. Переход по ссылке продолжаем сами; «назад» и выход из аккаунта
+      // повторить за ученика нельзя, о них говорим «нажмите ещё раз». Раньше переход просто останавливался с «дождитесь проверки
+      // ответа», хотя проверки здесь нет (проход ученика). Если сервер ответ не принял, остаёмся: видно сообщение об этом.
       notify: (destination) => {
-        setNotice(strings.testExitSaving);
+        saveRejectedRef.current = false;
+        setNotice(destination ? strings.testExitSaving : strings.saveSaving);
         void Promise.race([flush({ settle: true }), wait(5_000)]).then(() => {
-          if (blocked()) setNotice(strings.testExitBlocked);
+          if (saveRejectedRef.current || finalizingRef.current) {
+            setNotice((shown) => (shown === strings.testExitSaving || shown === strings.saveSaving ? null : shown));
+          } else if (blocked()) setNotice(strings.testExitBlocked);
           else if (destination) router.push(destination);
-          else setNotice(null);
+          else setNotice(strings.testExitSaved);
         });
       },
     });

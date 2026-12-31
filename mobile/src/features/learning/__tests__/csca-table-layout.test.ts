@@ -60,6 +60,20 @@ describe("раскладка таблицы теории", () => {
     }
   });
 
+  it("крупный текст в настройках телефона (до 2x): слова всё так же не рвутся", () => {
+    for (const fontScale of [1.15, 1.3, 2]) {
+      for (const { where, block } of contentTables()) {
+        const layout = tableLayout(block, "ru", PHONE_360, fontScale);
+        if (layout.cards) continue;
+        block.header.forEach((head, column) => {
+          const need = Math.max(wordWidth(head, "ru", 13.5, fontScale), ...block.rows.map((row) => wordWidth(row[column], "ru", 15, fontScale)));
+          const width = layout.widths ? layout.widths[column] : PHONE_360 / block.header.length;
+          expect([where, fontScale, column, width >= need]).toEqual([where, fontScale, column, true]);
+        });
+      }
+    }
+  });
+
   it("слова трёх столбцов не помещаются: строки карточками; помещаются неравными долями: без карточек", () => {
     const long = table(3);
     long.header = [text("Классификация"), text("Преобразование"), text("Дегидрирование")];

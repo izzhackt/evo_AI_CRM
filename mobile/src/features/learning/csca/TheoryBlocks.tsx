@@ -5,7 +5,7 @@
 // английским голосом, объяснения языком устройства. Таблица шире экрана прокручивается вбок, как на вебе.
 // Новый вид (01.12.2026, как «Учёба»): серые блоки внутри карточки радиусом 14, заголовки блоков начертаниями «Учёбы».
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import type { CscaCell, CscaFigure, CscaTheoryBlock } from "@web/lib/portal/csca";
@@ -54,7 +54,8 @@ function TableView({ block, testID }: { block: TableBlock; testID: string }) {
   const { lang } = useLang();
   const { tokens } = useTheme();
   const [available, setAvailable] = useState(0);
-  const layout = tableLayout(block, lang, available);
+  const { fontScale } = useWindowDimensions();
+  const layout = tableLayout(block, lang, available, fontScale);
   const caption = lang === "ky" ? block.caption_ky : block.caption_ru;
   const grid = (
     <View>

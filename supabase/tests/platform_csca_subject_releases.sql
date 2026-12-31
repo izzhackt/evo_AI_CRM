@@ -9,7 +9,8 @@
 --         a lesson (both reads), a test and their writes by id answer 42501, an error
 --         report and the exam date of the subject too;
 --   (ii)  opened by one release row: the same calls work end to end;
---   (iii) closed again: the started lesson and test cannot be read or written;
+--   (iii) closed again: the started lesson and test cannot be read or written, and the older
+--         module error bank refuses;
 --   (iv)  mathematics is never affected, staff are refused, the release table has no grants.
 BEGIN;
 
@@ -181,6 +182,13 @@ SELECT pg_temp.r_assert(
   jsonb_array_length(platform.learning_review_v2('csca-physics') -> 'items') = 0
     AND platform.learning_review_v2('csca-physics') ->> 'activeCount' = '1',
   'the wrong answer is banked (due tomorrow)');
+SELECT pg_temp.r_assert(
+  platform.complete_learning_lesson_v1(:'r_attempt', 2, pg_temp.r_id(914)) ->> 'status' = 'completed',
+  'the lesson completes');
+SELECT pg_temp.r_assert(
+  jsonb_array_length(platform.learning_review_v1(pg_temp.r_id(700)) -> 'items') = 1
+    AND platform.learning_review_check_v1(pg_temp.r_id(721), '{"selected": "b"}') ->> 'correct' = 'false',
+  'the older module error bank serves the opened subject');
 RESET ROLE;
 
 -- ===========================================================================
@@ -198,6 +206,10 @@ SELECT pg_temp.r_assert(
     AND pg_temp.r_error(format('SELECT platform.save_learning_test_v1(%L, 1, %L, %L, %L, %L)',
       :'r_test', '{}', '[]', '{}', pg_temp.r_id(922))) = '42501',
   'after closing, the started lesson and test can be neither read nor written');
+SELECT pg_temp.r_assert(
+  pg_temp.r_error(format('SELECT platform.learning_review_v1(%L)', pg_temp.r_id(700))) = '42501'
+    AND pg_temp.r_error(format('SELECT platform.learning_review_check_v1(%L, %L)', pg_temp.r_id(721), '{"selected": "b"}')) = '42501',
+  'after closing, the older module error bank answers 42501 too');
 RESET ROLE;
 
 -- ===========================================================================

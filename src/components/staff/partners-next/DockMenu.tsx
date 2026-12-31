@@ -16,7 +16,6 @@ export type DockMore = Readonly<{
 export function DockMenu({ onReply, onNote, onStop, onDiscard, disabled = false }: DockMore & Readonly<{ onDiscard?: () => void; disabled?: boolean }>) {
   // Поле открывается, когда меню уже закрылось: пока меню открыто, оно держит фокус у себя, и курсор не попал бы в поле.
   const next = useRef<(() => void) | null>(null);
-  const field = (open: () => void) => () => { next.current = open; };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -30,8 +29,8 @@ export function DockMenu({ onReply, onNote, onStop, onDiscard, disabled = false 
           next.current = null;
           open();
         }}>
-        {onReply ? <DropdownMenuItem onSelect={field(onReply)}>Записать ответ</DropdownMenuItem> : null}
-        <DropdownMenuItem onSelect={field(onNote)}>Добавить заметку</DropdownMenuItem>
+        {onReply ? <DropdownMenuItem onSelect={() => { next.current = onReply; }}>Записать ответ</DropdownMenuItem> : null}
+        <DropdownMenuItem onSelect={() => { next.current = onNote; }}>Добавить заметку</DropdownMenuItem>
         {onDiscard || onStop ? <DropdownMenuSeparator /> : null}
         {onDiscard ? <DropdownMenuItem onSelect={onDiscard}>Отменить письмо</DropdownMenuItem> : null}
         {onStop ? <DropdownMenuItem onSelect={onStop}>Больше не писать</DropdownMenuItem> : null}

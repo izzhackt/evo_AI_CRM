@@ -38,6 +38,7 @@ import type { MobileStringKey } from "@/i18n";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
 import { useIsFocused } from "@/lib/focus";
 import { holdSection } from "@/shell/held-sections";
+import { switchToSection } from "@/shell/open-section";
 import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
@@ -160,7 +161,10 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
   // Пока сервер не подтвердил ответы, раздел удерживается: с «Учёбы» и «Главной» он откроется на этом тесте, а не с начала
   // (закрытый тест досылает ответы только один раз, без связи они пропали бы).
   const unconfirmed = state.saveStatus === "pending" || state.saveStatus === "saving" || state.saveStatus === "retrying";
-  useEffect(() => (running && unconfirmed ? holdSection("csca") : undefined), [running, unconfirmed]);
+  useEffect(
+    () => (running && unconfirmed ? holdSection("csca", () => switchToSection(navigation, "csca")) : undefined),
+    [running, unconfirmed, navigation],
+  );
   // Спрашиваем только когда ученик уходит с самого экрана теста: вопрос с другой вкладки всплывал бы поверх чужого экрана.
   const focused = useIsFocused();
   const unsent = state.saveStatus === "retrying";

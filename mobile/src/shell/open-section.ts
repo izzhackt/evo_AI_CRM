@@ -6,7 +6,7 @@
 // («Профиль», «Оплата») и у ещё не открытых сводить нечего. Раздел с неотправленными ответами (`held-sections.ts`) не сводят.
 import { router, useNavigation, type Href } from "expo-router";
 
-import { isSectionHeld } from "@/shell/held-sections";
+import { showHeldSection } from "@/shell/held-sections";
 import { inboxStackOf, inboxToListActions, type InboxStackAction } from "@/shell/inbox-stack";
 
 type TabsState = Readonly<{ type?: string; routes: readonly Readonly<{ name: string; state?: unknown }>[] }>;
@@ -26,6 +26,11 @@ function tabsOf(navigation: NavigationLike | undefined): NavigationLike | null {
   return null;
 }
 
+/** Переключиться на вкладку раздела, не трогая его стек (удерживаемый раздел). */
+export function switchToSection(navigation: unknown, section: string): void {
+  tabsOf(navigation as NavigationLike)?.navigate?.(section as never);
+}
+
 /** Состояние этого навигатора. */
 export function tabsStateOf(navigation: NavigationLike | undefined): TabsState | null {
   return (tabsOf(navigation)?.getState?.() as TabsState | undefined) ?? null;
@@ -43,11 +48,7 @@ export function sectionResetActions(tabs: TabsState | null, section: string): re
 export function useEnterSection(): (section: string, open: () => void) => void {
   const navigation = useNavigation() as unknown as NavigationLike;
   return (section, open) => {
-    const tabs = tabsOf(navigation);
-    if (tabs?.navigate && isSectionHeld(section)) {
-      tabs.navigate(section as never);
-      return;
-    }
+    if (showHeldSection(section)) return;
     for (const action of sectionResetActions(tabsStateOf(navigation), section)) navigation.dispatch(action as never);
     open();
   };

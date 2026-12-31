@@ -200,7 +200,12 @@ export function TimedTestRunner({
   const reloadAttempt = useCallback(async (): Promise<CscaTestAttempt | null> => {
     const current = attemptRef.current;
     if (!current) return null;
-    const response = await readCscaTestAttemptAction(current.attemptId);
+    let response: Awaited<ReturnType<typeof readCscaTestAttemptAction>>;
+    try {
+      response = await readCscaTestAttemptAction(current.attemptId);
+    } catch {
+      return null; // нет связи
+    }
     const receivedAt = monoNow();
     if (!response.ok) return null;
     if (response.attempt.status === "completed") {
@@ -280,13 +285,20 @@ export function TimedTestRunner({
         void finalizeRef.current();
         return;
       }
-      // Дальше сервер не принял ответ так, как он на экране.
+      // Дальше сервер не принял ответ так, как он на экране: прежние слова об уходе («ещё не сохранён») уже не про это.
+      setNotice((shown) => (shown === strings.testExitBlocked || shown === strings.testExitSaved ? null : shown));
       rejectionsRef.current += 1;
       settlingRejectionRef.current = true;
       try {
         if (response.code === "conflict") {
           setNotice(strings.errorConflict);
-          await reloadAttempt();
+          if ((await reloadAttempt()) === null) {
+            // Сохранённую версию не прочитать: тот же запрос повторится, а с ним и чтение. Уход пока остановлен.
+            retryRef.current = request;
+            setSaveStatus("retrying");
+            batchTimerRef.current = setTimeout(() => void flushRef.current(), RETRY_MS);
+            return;
+          }
           setSaveStatus("saved");
           return;
         }
@@ -341,6 +353,7 @@ export function TimedTestRunner({
     setPhase("finishing");
     setConfirming(false);
     setError(null);
+    setNotice((shown) => (shown === strings.testExitBlocked || shown === strings.testExitSaved ? null : shown));
     try {
       // Сначала несохранённое (§7.4): повтор после сбоя, текущее состояние и
       // время на задании. Пока сервер принимает сохранения, тест не

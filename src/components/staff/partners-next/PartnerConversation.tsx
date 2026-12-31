@@ -21,7 +21,7 @@ export function PartnerConversation({ card, readOnly, nowIso }: Readonly<{ card:
   return (
     <article aria-labelledby="b2b-partner" className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-bg @max-2xl:min-h-[28rem]">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-surface px-5 py-3">
-        <div className="min-w-0 flex-1 basis-52">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 id="b2b-partner" className="t-section break-words text-fg">{partner.name}</h2>
           <p className="t-body-compact text-fg-2">{[B2B_KIND_LABELS[partner.kind], partner.city].filter(Boolean).join(" · ")}</p>
         </div>

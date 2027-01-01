@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the EVO B2B Gmail sync every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Persistent=true
+Unit=evo-b2b-gmail-sync.service
+
+[Install]
+WantedBy=timers.target

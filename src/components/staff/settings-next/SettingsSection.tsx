@@ -1,3 +1,4 @@
+import { B2bGmailNext } from "./B2bGmailNext";
 import { PaymentDetailsNext } from "./PaymentDetailsNext";
 import { CountryCuratorsNext } from "./CountryCuratorsNext";
 import { DeletionNext } from "./DeletionNext";
@@ -26,7 +27,14 @@ function SectionBody(props: SettingsNextProps) {
     if (staffView === "departments") return <DepartmentsNext departments={data.departments} selectedDepartmentId={selectedDepartmentId} />;
     return <StaffNext data={data} roles={roles} organizationId={organizationId} selectedMemberId={selectedMemberId} />;
   }
-  if (section === "integrations") return <IntegrationsNext rows={props.integrations} whatsapp={props.whatsapp} nowIso={props.nowIso} />;
+  if (section === "integrations") {
+    return (
+      <>
+        <IntegrationsNext rows={props.integrations} whatsapp={props.whatsapp} nowIso={props.nowIso} />
+        {props.b2bGmail ? <B2bGmailNext {...props.b2bGmail} /> : null}
+      </>
+    );
+  }
   if (section === "telephony" && props.telephony) return <TelephonyNext {...props.telephony} nowIso={props.nowIso} />;
   if (section === "reports" && props.reports) return <ReportsNext {...props.reports} />;
   if (section === "curators" && props.countryCurators) return <CountryCuratorsNext {...props.countryCurators} />;

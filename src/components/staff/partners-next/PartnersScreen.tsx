@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EmptyState, HelpTip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { B2bBoard, B2bCard, B2bKind } from "@/lib/v3/b2b";
+import type { B2bGmailSend } from "@/lib/v3/b2b-gmail";
 import type { B2bRead } from "@/lib/v3/b2b-source";
 import { aiAgentHref } from "@/lib/v3/ai-agents-view";
 
@@ -15,10 +16,12 @@ import { PartnersWorkspace } from "./PartnersWorkspace";
 const HELP = "Вузы, школы, агентства и другие организации-партнёры. В «Воронке продаж» они стоят в колонке «Сотрудничество», но в числа и отчёты отдела продаж не входят. "
   + "Первое письмо — почтой: «Открыть в почте», отправьте у себя и нажмите «Отметить отправленным». В WhatsApp и Instagram только отвечаем тем, кто написал.";
 
-function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about: boolean, readOnly: boolean, nowIso: string) {
+function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about: boolean, readOnly: boolean, nowIso: string,
+  gmail: B2bGmailSend | null) {
   // Ключ по партнёру: начатый текст и сообщения об ошибках не переезжают в другую карточку.
   if (card?.status === "ready") {
-    return <PartnerConversation key={card.value.partner.id} card={card.value} kind={kind} about={about} readOnly={readOnly} nowIso={nowIso} />;
+    return <PartnerConversation key={card.value.partner.id} card={card.value} kind={kind} about={about} gmail={gmail} readOnly={readOnly}
+      nowIso={nowIso} />;
   }
   const missing = !card || card.status === "missing";
   return (
@@ -29,8 +32,10 @@ function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about:
 }
 
 /** «Партнёры» на высоту окна: слева кто ждёт человека и поручение агенту, справа переписка и следующее письмо. */
-export function PartnersScreen({ board, card, selectedId, kind = null, about = false, readOnly, nowIso, agent = null, funnelHref = null }: Readonly<{
+export function PartnersScreen({ board, card, selectedId, kind = null, about = false, gmail = null, readOnly, nowIso, agent = null,
+  funnelHref = null }: Readonly<{
   board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null;
+  gmail?: B2bGmailSend | null;
   /** Фильтр списка по виду организации из адреса. */
   kind?: B2bKind | null; about?: boolean; readOnly: boolean; nowIso: string;
   agent?: PartnerAgentState | null;
@@ -65,7 +70,7 @@ export function PartnersScreen({ board, card, selectedId, kind = null, about = f
         {ready && !empty ? (
           <PartnersWorkspace partners={ready.partners} selectedId={selectedId} kind={kind} nowIso={nowIso} title={title} command={command}
             view={{ about, letters: card?.status === "ready" ? card.value.feed.length : undefined }}>
-            {openPartner(card, kind, about, readOnly, nowIso)}
+            {openPartner(card, kind, about, readOnly, nowIso, gmail)}
           </PartnersWorkspace>
         ) : (
           <>

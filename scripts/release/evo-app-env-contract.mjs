@@ -149,6 +149,18 @@ const AI_AGENTS_BUDGET = /^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/u;
 // Дневной лимит WhatsApp: те же две цифры после точки, но строго больше нуля и не больше 1000 (как в приложении:
 // src/lib/ai-agents/daily-cap.ts не принимает ноль и мусор, а откатывается на $10).
 const AI_AGENTS_DAILY_BUDGET = /^(?:0|[1-9]\d{0,3})(?:\.\d{1,2})?$/u;
+// «Gmail для B2B» (deploy/b2b-gmail/README.md), также optional: все три имени или ни одного; пусто — ящик выключен.
+//  - EVO_B2B_GMAIL_CLIENT_ID / _CLIENT_SECRET: OAuth client Google режима Personal.
+//  - EVO_B2B_GMAIL_TOKEN_KEY: 32 случайных байта в base64, своё значение: им зашифрован refresh-токен в базе.
+//  - EVO_B2B_GMAIL_TEST_BASE_URL (поддельный Google для проверок) на боевом сервере запрещён.
+const GMAIL_NAMES = Object.freeze([
+  "EVO_B2B_GMAIL_CLIENT_ID",
+  "EVO_B2B_GMAIL_CLIENT_SECRET",
+  "EVO_B2B_GMAIL_TOKEN_KEY",
+]);
+const GMAIL_CLIENT_ID = /^[A-Za-z0-9._-]{5,200}\.apps\.googleusercontent\.com$/u;
+const GMAIL_CLIENT_SECRET = /^[\x21-\x7e]{16,200}$/u;
+const GMAIL_TOKEN_KEY = /^[A-Za-z0-9+/]{43}=$/u;
 const FORBIDDEN_SUCCESSOR_RUNTIME_VALUES = Object.freeze([
   "AUTH_SECRET",
   "EVO_SECRET_ENCRYPTION_KEY",
@@ -597,6 +609,22 @@ function validateAiAgentsConfiguration(entries) {
   }
 }
 
+function validateGmailConfiguration(entries) {
+  const value = (name) => entries.get(name) ?? "";
+  if (value("EVO_B2B_GMAIL_TEST_BASE_URL") !== "") fail("optional_feature_configuration_invalid");
+  const [clientId, clientSecret, tokenKey] = GMAIL_NAMES.map(value);
+  if (clientId === "" && clientSecret === "" && tokenKey === "") return;
+  if (!GMAIL_CLIENT_ID.test(clientId) || !GMAIL_CLIENT_SECRET.test(clientSecret) || !GMAIL_TOKEN_KEY.test(tokenKey)) {
+    fail("optional_feature_configuration_invalid");
+  }
+  // Секреты свои: утечка одного не открывает другое.
+  for (const secretName of GMAIL_NAMES.slice(1)) {
+    for (const [name, other] of entries) {
+      if (name !== secretName && other === value(secretName)) fail("optional_feature_configuration_invalid");
+    }
+  }
+}
+
 export function validateAppEnvironmentContract({
   exampleText,
   actualText,
@@ -611,7 +639,8 @@ export function validateAppEnvironmentContract({
       !OPTIONAL_AUTOSEND_NAMES.includes(name) &&
       !OPTIONAL_TELEPHONY_NAMES.includes(name) &&
       !OPTIONAL_WAZZUP_NAMES.includes(name) &&
-      !OPTIONAL_AI_AGENTS_NAMES.includes(name)
+      !OPTIONAL_AI_AGENTS_NAMES.includes(name) &&
+      !GMAIL_NAMES.includes(name)
     ) {
       fail("required_env_name_missing");
     }
@@ -644,6 +673,7 @@ export function validateAppEnvironmentContract({
   validateTelephonyConfiguration(actualEntries);
   validateWazzupConfiguration(actualEntries);
   validateAiAgentsConfiguration(actualEntries);
+  validateGmailConfiguration(actualEntries);
   return Object.freeze({ ok: true, code: "valid" });
 }
 

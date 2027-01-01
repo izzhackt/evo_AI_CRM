@@ -66290,6 +66290,19 @@ Review fixes of 02.01: a confirmed lab answer built on such a page is not served
 Validation impact: new SQL suite in the authorization chain; one browser test for the mark.
 Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release. This part goes after the chat-assistant change (PR 1964) and is built on its branch.
 
+## 2027-01-02 · «Gmail для B2B»: подключение ящика партнёров (ветка `feat/b2b-gmail`)
+
+- Scope: план исправления агентов §6.2, п. 3: один ящик `evoadmissions@gmail.com` для «Партнёров»: вход в настройках,
+  синхронизация, отправка по нажатию человека. Ничего не включено: нужны ключи и вход владельца.
+- Decision: без пакета googleapis (семь HTTP-вызовов в `src/lib/integrations/gmail/`); refresh-токен шифротекстом с ключом
+  сервера; в базе только письма с адресом партнёра; письма из ящика агенту не видны, пока владелец не решил про правило
+  Google об ИИ с 01.02.2027; «Отключить» удаляет загруженные из ящика письма; подключает только администратор, отправляет
+  тот, кто по базе отвечает партнёрам.
+- Architecture: миграция 542 `platform_b2b_gmail`, задание `b2b-gmail-sync` по таймеру (установка —
+  отдельное разрешение), три новые переменные `EVO_B2B_GMAIL_*` (все или ни одной).
+- External: Google Cloud, OAuth client режима Personal, Gmail API; бесплатно, шаги в `deploy/b2b-gmail/README.md`.
+- Validation: поддельный Google и выдуманные письма, SQL-набор `platform_b2b_gmail.sql`; настоящий Google не вызывался.
+
 ## 2027-01-02 · Лид в «Сотрудничестве» и партнёр — одна запись (ветка `feat/b2b-partner-link`)
 
 - Scope: план ИИ-агентов 6.2 п. 1. Переход лида на этап `partnership` в той же транзакции создаёт карточку партнёра или связывает
@@ -66315,6 +66328,6 @@ Reviewer notes: production has no page under review on 2027-01-02, so results do
 - Не сделано: лиды, уже стоящие на этапе, задним числом не связываются (свяжутся при следующем переходе на этап);
   исправленный в лиде адрес на карточку сам не добавляется. Адрес, занесённый человеком или импортом, открыт, даже если он
   есть и у клиента. Чат, закрытый семейным правилом, с карточки партнёра кнопкой не открыть (он остаётся в Inbox).
-- Merge order: миграция 543 — после 537–541 (Closer) и 542 (Gmail).
+- Merge order: миграция 547 — после 542 (Gmail) и 543–546 (курсы).
 - Validation: SQL-набор `platform_b2b_partner_leads.sql` в раннере (повторное применение отказывает), остальные B2B-наборы, тесты
   доски в браузере, снимки `docs/design/v3/references/2027-01-02-b2b-partner-link/`.

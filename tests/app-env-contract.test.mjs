@@ -1306,3 +1306,30 @@ test("ai agents env: the Claude API key is distinct from every other secret in t
   // The same value in a field that is documented as a copy of nothing else is fine.
   assert.deepEqual(check(text({ EVO_ANTHROPIC_API_KEY: secret })), { ok: true, code: "valid" });
 });
+
+const GMAIL_ENV = {
+  EVO_B2B_GMAIL_CLIENT_ID: "123456-synthetic.apps.googleusercontent.com",
+  EVO_B2B_GMAIL_CLIENT_SECRET: "synthetic-client-secret-0001",
+  EVO_B2B_GMAIL_TOKEN_KEY: Buffer.alloc(32, 7).toString("base64"),
+};
+
+test("b2b gmail env: three names documented empty, all or none, its own secrets, no fake Google in production", () => {
+  const { shipped, text, check } = telephonyHarness();
+  for (const name of Object.keys(GMAIL_ENV)) assert.match(shipped, new RegExp(`^${name}=$`, "mu"), name);
+  const valid = { ok: true, code: "valid" };
+  assert.deepEqual(check(text()), valid, "an env from before this change still releases");
+  assert.deepEqual(check(text(GMAIL_ENV)), valid);
+  const refused = [
+    { EVO_B2B_GMAIL_CLIENT_ID: "" },
+    { EVO_B2B_GMAIL_CLIENT_SECRET: "" },
+    { EVO_B2B_GMAIL_TOKEN_KEY: "" },
+    { EVO_B2B_GMAIL_CLIENT_ID: "not-a-google-client" },
+    { EVO_B2B_GMAIL_TOKEN_KEY: "too-short" },
+    { EVO_B2B_GMAIL_CLIENT_SECRET: GMAIL_ENV.EVO_B2B_GMAIL_TOKEN_KEY },
+    { EVO_PLATFORM_P7B_OBSERVABILITY_SECRET: GMAIL_ENV.EVO_B2B_GMAIL_CLIENT_SECRET },
+    { EVO_B2B_GMAIL_TEST_BASE_URL: "http://127.0.0.1:9999" },
+  ];
+  for (const change of refused) {
+    assert.throws(() => check(text({ ...GMAIL_ENV, ...change })), /optional_feature_configuration_invalid/u, JSON.stringify(Object.keys(change)));
+  }
+});

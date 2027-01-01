@@ -398,7 +398,7 @@ test("меню «Колонки»: колонки `meta.wide` не перечи�
   assert.match(table, /const \{ watchBlock, columns: menuColumns \} = useColumnMenu\(table\.getAllLeafColumns\(\)\);/);
   assert.match(table, /<div ref=\{watchBlock\} className=\{cn\("@container/, "меряется тот же блок, у которого контейнерный запрос");
   assert.match(table, /columns=\{columnMenu \? menuColumns : undefined\}/);
-  assert.match(read("DESIGN.md"), /меню «Колонки» её не перечисляет/);
+  assert.match(read("docs/design/crm-ui-reference.md"), /меню «Колонки» её не перечисляет/);
 });
 
 test("StatTile: корень плитки — containing block для скрытой подписи «нет данных» (иначе на телефоне страница ползёт вбок)", () => {
@@ -410,18 +410,18 @@ test("StatTile: корень плитки — containing block для скрыт
   }
 });
 
-test("DetailSheet: фокус при открытии — на название, рамка области внутри; DESIGN.md называет итоговые свойства набора", () => {
+test("DetailSheet: фокус при открытии — на название, рамка области внутри; справочник экранов называет итоговые свойства набора", () => {
   const sheet = read("src/components/kit/DetailSheet.tsx");
   assert.match(sheet, /onOpenAutoFocus=\{\(event\) => \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?heading\.current\?\.focus\(\{ preventScroll: true \}\)/, "фокус уходит на название, а не на область с tabIndex=0");
   assert.match(sheet, /<SheetTitle ref=\{heading\} tabIndex=\{-1\}[^>]*focus-visible:outline-none!/, "название принимает фокус скриптом и рамки не рисует");
   assert.match(sheet, /className: "focus-visible:-outline-offset-2! focus-visible:shadow-none!"/, "рамка прокручиваемой области — внутри панели");
   assert.match(sheet, /panel\.contains\(document\.activeElement\)\) return;/, "кто уже поставил фокус внутрь панели, того не трогаем");
-  const design = read("DESIGN.md");
-  assert.match(design, /DetailSheet\(\{[^\n]*onOpenChange\?, onCloseAutoFocus\?, footer\?/, "DESIGN.md: onCloseAutoFocus у DetailSheet");
+  const design = read("docs/design/crm-ui-reference.md");
+  assert.match(design, /DetailSheet\(\{[^\n]*onOpenChange\?, onCloseAutoFocus\?, footer\?/, "справочник экранов: onCloseAutoFocus у DetailSheet");
   assert.match(design, /`event\.preventDefault\(\)` оставляет фокус и прокрутку на месте/);
-  assert.match(design, /SectionTabs\(\{[^\n]*className\?, focusable\? \}\)/, "DESIGN.md: focusable у SectionTabs");
+  assert.match(design, /SectionTabs\(\{[^\n]*className\?, focusable\? \}\)/, "справочник экранов: focusable у SectionTabs");
   assert.match(design, /`focusable` \(только для ряда ссылок\)/);
-  assert.match(design, /DataTable<T>\(\{[^\n]*onRowClick\?, getRowLabel\?,/, "DESIGN.md: getRowLabel у DataTable");
+  assert.match(design, /DataTable<T>\(\{[^\n]*onRowClick\?, getRowLabel\?,/, "справочник экранов: getRowLabel у DataTable");
   assert.match(design, /`meta\.opensRow: true`/);
   assert.match(design, /`meta\.wide`/);
 });
@@ -494,7 +494,7 @@ test("шапка `WidgetCard`: у заголовка нет запасных 12r
   assert.match(card, /<div className="flex min-w-0 flex-\[1_1_auto\] items-center gap-1\.5">/u, "заголовок занимает ровно свою ширину; при нехватке места переносится действие, а не сжимается заголовок");
   assert.doesNotMatch(card, /12rem/u, "ни в разметке, ни в комментарии запасной ширины заголовка нет");
   assert.match(card, /flex flex-wrap items-start justify-between gap-x-3 gap-y-2/u, "шапка по-прежнему переносится");
-  const design = read("DESIGN.md");
+  const design = read("docs/design/crm-ui-reference.md");
   assert.doesNotMatch(design, /заголовок не уже 12rem/u, "каталог не обещает запасных 12rem");
   assert.match(design, /заголовок занимает ровно столько места, сколько ему нужно, и действие уходит под заголовок справа, только когда рядом с ним не хватает места/u);
   assert.match(design, /короткие действия и бейджи остаются рядом/u);
@@ -506,8 +506,8 @@ test("`DataTable`: область прокрутки позиционирова�
   assert.match(read("src/components/staff/students-next/StudentCells.tsx"), /className="sr-only"[^>]*>Нет</u, "ячейка «Сигналы» кладёт `sr-only` в ячейку, у которой нет своего `relative`: опора — область таблицы");
 });
 
-test("DESIGN.md: карточка лида не называет очередь «Студенты» прежней — она в разделе потока students, остальное в подразделе card-tabs", () => {
-  const design = read("DESIGN.md");
+test("справочник экранов: карточка лида не называет очередь «Студенты» прежней — она в разделе потока students, остальное в подразделе card-tabs", () => {
+  const design = read("docs/design/crm-ui-reference.md");
   assert.doesNotMatch(design, /Очередь «Студенты» и EVO Docs пока прежние/u);
   assert.doesNotMatch(design, /закрытый лид — следующий раздел/u);
   assert.match(design, /Очередь «Студенты» — раздел «Новый вид: «Студенты»\nи «Университеты»» ниже; остальные вкладки и закрытый лид — его подраздел «Остальные вкладки карточки»\./u);

@@ -332,7 +332,7 @@ test("колонки выбора и «Скачать» узкие (`meta.fit`),
   assert.match(columns, /meta: \{ label: "Скачать", mobile: "hide", align: "end", fit: true \}/u);
   assert.doesNotMatch(columns, /disabled=\{exportableVersions\.length === 0\}/u, "отключённого флажка «выбрать все» нет");
   assert.match(read("src/components/staff/knowledge/next/FilesNext.tsx"), /selectable: exportable\.length > 0, downloadable: model\.entries\.some\(/u);
-  assert.match(read("DESIGN.md"), /meta: \{ label\?, mobile\?: "title" \| "hide", align\?: "end", opensRow\?, wide\?, fit\? \}/u, "каталог набора назвал новое свойство");
+  assert.match(read("docs/design/crm-ui-reference.md"), /meta: \{ label\?, mobile\?: "title" \| "hide", align\?: "end", opensRow\?, wide\?, fit\? \}/u, "каталог набора назвал новое свойство");
 });
 
 test("подписи «Документов»: число записей папки — под названием, размер — у файла (null не рисуется), в панели файла студента размер один раз", () => {

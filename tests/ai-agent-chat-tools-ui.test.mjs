@@ -1,4 +1,4 @@
-// Помощник в чате (миграции 522, 523): что окно берёт из ответа агента — факты и вузы как источники, шаг сотруднику, пакет, анкета клиента —
+// Помощник в чате (миграции 530, 531): что окно берёт из ответа агента — факты и вузы как источники, шаг сотруднику, пакет, анкета клиента —
 // и отметка страницы «Базы знаний». Окно — настоящие InboxChat и InboxAiAssistant в Chromium; сервер подменён. Все данные выдуманы.
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agent-chat-tools-ui.test.mjs
@@ -133,7 +133,7 @@ createRoot(document.getElementById("root")).render(window.__PAGE
   ? <KnowledgeAssistantMark nodeId="${ID(5)}" version={0} />
   : <InboxChat conversationId="${ID(1)}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
       storageScope="test" mediaAttachmentContext={null} assistant={{ featureOn: true }}
-      chat={{ messages: [], hasOlder: false, attempts: [], latestInboundMessageId: "${ID(2)}", replyAccess: "allowed", readAt: "${NOW}", pulse: "1" }} />);
+      chat={{ messages: [], hasOlder: false, attempts: [], latestInboundMessageId: "${ID(2)}", replyAccess: "allowed", readAt: "${NOW}", pulse: "1", ...window.__CHAT }} />);
 document.documentElement.dataset.ready = "true";`;
 const BROWSER_STUBS = [
   [/platform-provider-actions$/, `const call = async (input) => { (window.__sent ??= []).push(input); return { status: "sent", workItemId: null, attemptId: null, messageId: null }; };
@@ -262,6 +262,56 @@ test("пакет из одних файлов: после добавления �
   await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
   await page.getByTestId("v3-inbox-attachment").waitFor();
   assert.equal(await page.getByLabel(FIELD).evaluate((field) => field === document.activeElement), true);
+});
+
+test("«/» в поле: список, который обновило окно помощника, виден сразу, а не прежний", async (t) => {
+  const old = { id: PACK, title: "Ханчжоу Пример", body: "Старая цена", files: [] };
+  const page = await open(t, { __VIEW: VIEW(), __REPLIES: [old] });
+  if (!page) return;
+  const field = page.getByLabel(FIELD);
+  await field.pressSequentially("/");
+  await page.getByRole("option").getByText("Старая цена").waitFor();
+  await field.fill("");
+  await age(page);
+  await page.evaluate((reply) => { window.__REPLIES = [reply]; }, { ...old, body: "Новая цена" });
+  await openWindow(page);
+  await button(page).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
+  await field.pressSequentially("/");
+  await page.getByRole("option").getByText("Новая цена").waitFor();
+  assert.equal(await page.evaluate(() => window.__loads), 2, "третьего чтения не нужно: список свежий");
+  await field.press("Enter");
+  assert.equal(await field.inputValue(), "Новая цена");
+});
+
+test("поле снова пустое — и текст, и файлы: пакет можно добавить ещё раз; пока файл приложен — нет", async (t) => {
+  const page = await open(t, { __VIEW: VIEW() });
+  if (!page) return;
+  await openWindow(page);
+  await button(page).click();
+  await page.getByTestId("v3-inbox-attachment").waitFor();
+  await page.getByLabel(FIELD).fill("");
+  await openWindow(page);
+  await button(page).getByText("Пакет уже в поле").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("v3-inbox-attachment").getByRole("button").first().click();
+  await page.getByTestId("v3-inbox-attachment").waitFor({ state: "detached" });
+  await openWindow(page);
+  await button(page).getByText("Добавить пакет в поле").waitFor();
+});
+
+test("в Instagram пакет без текста не предлагается, пакет с текстом — да", async (t) => {
+  const files = [{ id: FILE, name: "photo_01.jpeg" }];
+  for (const [body, shown] of [["", 0], ["Вот вуз", 1]]) {
+    const page = await open(t, { __CHAT: { channel: "instagram" }, __VIEW: VIEW(), __REPLIES: [{ id: PACK, title: "Ханчжоу Пример", body, files }] });
+    if (!page) return;
+    await openWindow(page);
+    await page.waitForFunction(() => window.__loads > 0);
+    if (shown) await button(page).waitFor();
+    await page.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
+    assert.equal(await page.getByTestId("v3-ai-package").count(), shown);
+  }
 });
 
 test("пакета нет в списке сотрудника (ответ сохранил коллега): ни строки пакета, ни кнопки", async (t) => {

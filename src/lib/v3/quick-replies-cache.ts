@@ -12,8 +12,10 @@ let bySource = new WeakMap<Loader, Cached>();
 export const QUICK_REPLIES_TTL_MS = 60_000;
 
 export const cachedQuickReplies = (loader: Loader): Cached | undefined => bySource.get(loader);
-export function rememberQuickReplies(loader: Loader, replies: readonly QuickReply[]): void {
-  bySource.set(loader, { at: Date.now(), replies });
+export function rememberQuickReplies(loader: Loader, replies: readonly QuickReply[]): Cached {
+  const cached = { at: Date.now(), replies };
+  bySource.set(loader, cached);
+  return cached;
 }
 /** Список не старше минуты, иначе читается заново. Не прочитался — пусто: устаревший не отдаётся. */
 export async function readQuickReplies(loader: Loader): Promise<readonly QuickReply[]> {

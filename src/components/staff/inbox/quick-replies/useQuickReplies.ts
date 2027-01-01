@@ -15,7 +15,7 @@ import { quickReplyOptionId } from "./QuickReplyMenu";
 /** Откуда читать список: серверное действие своей страницы. */
 export type QuickRepliesLoader = () => Promise<QuickReply[]>;
 
-type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; replies: readonly QuickReply[] }>;
+type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; at: number; replies: readonly QuickReply[] }>;
 
 const NONE: readonly QuickReply[] = [];
 
@@ -42,7 +42,7 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [load, setLoad] = useState<Load>(() => {
     const cached = cachedQuickReplies(loader);
-    return cached && Date.now() - cached.at < QUICK_REPLIES_TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" };
+    return cached && Date.now() - cached.at < QUICK_REPLIES_TTL_MS ? { state: "ready", ...cached } : { state: "idle" };
   });
   const [cursor, setCursor] = useState<{ query: string; index: number }>({ query: "", index: 0 });
   const pendingCaret = useRef<number | null>(null);
@@ -65,16 +65,18 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   }
 
   useEffect(() => {
+    if (!wanted || load.state === "failed") return;
+    // Общий список мог обновить помощник: свой сравнивается с ним, а не живёт по его времени.
     const cached = cachedQuickReplies(loader);
-    const stale = load.state === "ready" && cached !== undefined && Date.now() - cached.at >= QUICK_REPLIES_TTL_MS;
-    if (!wanted || (load.state !== "idle" && !stale)) return;
+    const fresh = cached && Date.now() - cached.at < QUICK_REPLIES_TTL_MS ? cached : null;
+    if (load.state === "ready" && (fresh ? load.at === fresh.at : Date.now() - load.at < QUICK_REPLIES_TTL_MS)) return;
     let current = true;
-    loader().then(
-      (list) => { rememberQuickReplies(loader, list); if (current) setLoad({ state: "ready", replies: list }); },
+    (fresh ? Promise.resolve(fresh) : loader().then((list) => rememberQuickReplies(loader, list))).then(
+      (list) => { if (current) setLoad({ state: "ready", ...list }); },
       () => { if (current) setLoad((previous) => (previous.state === "ready" ? previous : { state: "failed" })); },
     );
     return () => { current = false; };
-  }, [wanted, load.state, loader]);
+  }, [wanted, load, loader]);
 
   // После вставки курсор встаёт за текст: поле управляемое, поэтому ставим его, когда значение уже в поле.
   useLayoutEffect(() => {

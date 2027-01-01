@@ -48,7 +48,7 @@ test("the list answer is parsed strictly: shape, dates, ids, topics, texts and c
   assert.equal(ok?.today, "2026-11-28");
   assert.deepEqual(ok?.counts, { active: 2 });
   const bad = (patch) => assert.equal(parseCompanyFacts({ ...DATA([FACT(1)]), ...patch }), null);
-  // Цены: три поля миграции 530; база без них — пустые поля, а не ошибка.
+  // Цены: три поля миграции 532; база без них — пустые поля, а не ошибка.
   assert.deepEqual([ok.facts[0].clientPrice, ok.facts[0].internalPrice, ok.facts[0].clientWordingRu], [null, null, null]);
   const priced = parseCompanyFacts(DATA([FACT(1, { clientPrice: "от 1 000 $", internalPrice: "900 $", clientWordingRu: "Стоимость от 1 000 $" })])).facts[0];
   assert.deepEqual([priced.clientPrice, priced.internalPrice, priced.clientWordingRu], ["от 1 000 $", "900 $", "Стоимость от 1 000 $"]);

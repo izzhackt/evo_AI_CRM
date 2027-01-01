@@ -31,7 +31,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
-    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (531): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
+    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "assistant-knowledge.ts", // разбор ответа и подписи отметки, без Supabase
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "b2b.ts", // «Партнёры»: разбор ответов, коды и слова, без Supabase
@@ -230,7 +230,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agent-source.ts", // «ИИ-агент» P1 (06.10.2026)
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
-    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (531): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
+    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "calendar-source.ts",
     "case-agreement-source.ts",

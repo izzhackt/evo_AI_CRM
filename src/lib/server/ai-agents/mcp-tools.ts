@@ -604,7 +604,7 @@ const AUTOPILOT_STOPPED_MESSAGE =
  */
 const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
   "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary", "marketing_report",
-  "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "admissions_report",
+  "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "admissions_report", "expenses_report",
 ]);
 
 /**

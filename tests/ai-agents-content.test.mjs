@@ -127,8 +127,8 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
-  // У «Директора» отчёты ОП и ОЗО и разделы «Маркетинг» и «B2B», поэтому его предел выше прежних 1500 слов.
-  const ranges = { director: [800, 3000], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
+  // У «Директора» отчёты ОП и ОЗО и разделы «Маркетинг», «B2B» и «Затраты», поэтому его предел выше прежних 1500 слов.
+  const ranges = { director: [800, 3200], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
@@ -345,6 +345,7 @@ test("инструменты в промптах существуют в рее�
     "by_stage", "by_kind", "waiting_for_us", "first_time", "partnership_leads",
     // marketing_report.
     "leads_with_contract", "cost_per_lead", "cost_per_contract", "at_least", "small_sample", "spend_covers_period",
+    "total_kgs", "without_rate_currencies", "previous_period", "previous_without_rate_currencies", "categories_without_entries",
   ]) known.add(extra);
   const unknown = new Set();
   for (const { text } of allTexts()) {

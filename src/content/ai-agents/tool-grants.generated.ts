@@ -30,6 +30,7 @@ export const AI_AGENT_TOOL_GRANTS: Readonly<Record<AiAgentKey, readonly AiAgentT
     "post_digest",
     "notify_staff",
     "marketing_report",
+    "expenses_report",
   ],
   "sales": [
     "get_lead_dossier",

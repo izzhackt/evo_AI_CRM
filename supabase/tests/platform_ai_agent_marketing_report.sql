@@ -25,7 +25,7 @@ $amr_auth_role$;
 \echo AMR_SUITE_START
 
 CREATE FUNCTION pg_temp.amr_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
-  SELECT ('52200000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
+  SELECT ('52400000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
 $$;
 CREATE FUNCTION pg_temp.amr_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN

@@ -1,7 +1,7 @@
 "use client";
 
 import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
-import { createContext, useActionState, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from "react";
+import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
 import { AmountInput } from "../blocks/AmountInput";
+import { DateWarning } from "../blocks/DateWarning";
 import { casePaymentOverpayment } from "../blocks/overpayment";
 import { SaveConfirm, useSaveConfirm } from "../blocks/SaveConfirm";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
@@ -215,6 +216,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
   const router = useRouter();
   const { rates } = usePaymentDesk();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const dayWarningId = useId();
   const [now] = useState(nowBishkekLocalInput);
   const [obligationId, setObligationId] = useState(locked?.id ?? agreement.tranches.find((item) => item.outstandingMinor !== "0")?.id ?? agreement.tranches[0]?.id ?? "");
   const receiptRef = useRef<HTMLInputElement>(null);
@@ -289,7 +291,9 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
         <div className="grid gap-3 @2xl:grid-cols-[9.5rem_9.5rem_minmax(0,1fr)]">
           <label className="block">
             <span className={fieldLabelCls}>{words.date}</span>
-            <input type="date" required value={day} max={now.slice(0, 10)} onChange={(event) => setDay(event.target.value)} className={inputCls} />
+            <input type="date" required value={day} max={now.slice(0, 10)} onChange={(event) => setDay(event.target.value)} className={inputCls}
+              aria-describedby={dayWarningId} />
+            <DateWarning id={dayWarningId} value={day} kind="received" />
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}{obligation ? ` (${obligation.currency})` : ""}</span>
@@ -330,6 +334,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
 }>) {
   const { rates } = usePaymentDesk();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const dueWarningId = useId();
   const usual = agreement.costCurrency ?? agreement.tranches[0]?.currency ?? "";
   // Валюта договора вне списка (рубли, старый `SOM`) не подменяется: сотрудник выбирает сам.
   const [currency, setCurrency] = useState(isMoneyCurrency(usual) ? usual : "");
@@ -346,7 +351,9 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
         <div className="grid gap-3 @2xl:grid-cols-3">
           <label className="block">
             <span className={fieldLabelCls}>{words.date}</span>
-            <input name="due_on" type="date" value={due} onChange={(event) => setDue(event.target.value)} className={inputCls} />
+            <input name="due_on" type="date" value={due} onChange={(event) => setDue(event.target.value)} className={inputCls}
+              aria-describedby={dueWarningId} />
+            <DateWarning id={dueWarningId} value={due} kind="plan" />
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}</span>

@@ -93,18 +93,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE cardinality(platform_private.b2b_contact_keys(x.channel, x.value)) > 0
 $$;
 
--- Номер или почта лида записаны у клиента без его карточки: анкета дела (ученик, родители, экстренный контакт), отчёт
--- продаж (покупатель, «Родители», телефон родителя), «Родители» и «Доп. телефоны» в карточке лида клиента. Поля
--- свободные: сверяются последние 9 цифр номера и почта как часть текста.
-CREATE FUNCTION platform_private.b2b_recorded_client(p_organization_id UUID, p_lead_id UUID)
-RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  WITH x AS MATERIALIZED (
-    SELECT DISTINCT c.family, CASE c.family WHEN 'email' THEN k.key
-      ELSE right(regexp_replace(k.key, '[^0-9]', '', 'g'), 9) END AS needle
-    FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id) AS c, unnest(c.keys) AS k(key)
-    WHERE c.family = 'email' OR (c.family = 'phone' AND length(regexp_replace(k.key, '[^0-9]', '', 'g')) >= 9)
-  ), kin AS MATERIALIZED (
-    SELECT lower(v.value) AS words, regexp_replace(v.value, '[^0-9]', '', 'g') AS digits FROM (
+-- Что записано о клиентах и их семьях свободным текстом, мимо их карточки: анкета дела (ученик, родители, экстренный
+-- контакт), отчёт продаж (покупатель, «Родители», телефон родителя), «Родители» и «Доп. телефоны» в карточке лида
+-- клиента. Одной строкой: каждое значение и следом его цифры. Список партнёров читает её один раз на все карточки.
+CREATE FUNCTION platform_private.b2b_recorded_text(p_organization_id UUID)
+RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE(string_agg(lower(v.value) || E'\n' || regexp_replace(v.value, '[^0-9]', '', 'g'), E'\n'), '') FROM (
       SELECT f.value FROM platform.student_profile_fields AS f
       WHERE f.organization_id = p_organization_id AND f.field_key IN ('father_mobile_phone', 'mother_mobile_phone',
         'emergency_contact_phone_email', 'father_personal_email', 'father_work_email', 'mother_personal_email',
@@ -120,11 +114,19 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       WHERE sc.organization_id = p_organization_id AND w.value <> ''
         AND (g.lifecycle_state = 'converted' OR EXISTS (SELECT 1 FROM platform.student_cases AS s
           WHERE s.organization_id = g.organization_id AND s.canonical_client_id = g.client_id AND s.state <> 'closed'))
-    ) AS v WHERE v.value <> ''
-  )
-  SELECT EXISTS (SELECT 1 FROM x JOIN kin ON CASE x.family
-    WHEN 'email' THEN position(x.needle IN kin.words) > 0
-    ELSE position(x.needle IN kin.digits) > 0 END)
+  ) AS v WHERE v.value <> ''
+$$;
+
+-- Номер или почта лида есть в этом тексте: сверяются последние 9 цифр номера и почта целиком, как часть строки.
+CREATE FUNCTION platform_private.b2b_recorded_client(p_organization_id UUID, p_lead_id UUID, p_recorded TEXT)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id) AS c,
+      unnest(c.keys) AS k(key)
+    WHERE CASE c.family
+      WHEN 'email' THEN position(k.key IN p_recorded) > 0
+      WHEN 'phone' THEN length(regexp_replace(k.key, '[^0-9]', '', 'g')) >= 9
+        AND position(right(regexp_replace(k.key, '[^0-9]', '', 'g'), 9) IN p_recorded) > 0
+      ELSE FALSE END)
 $$;
 
 -- Лид человека, который уже ученик или клиент с продажей, или его семьи: клиентский чат этого лида; сам клиент лида;
@@ -132,12 +134,13 @@ $$;
 -- написаниях и по номерам чатов клиента (пишет он не всегда с номера из карточки); человек со строкой в отчёте продаж,
 -- в том числе связанной с другим его лидом; номер или почта из анкеты, отчёта и карточки клиента (b2b_recorded_client).
 -- Такому партнёр из воронки не открывает ни чатов, ни номера, ни почты.
-CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID)
+CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID, p_recorded TEXT DEFAULT NULL)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform.communication_conversations AS c
       WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id
         AND platform_private.b2b_client_chat(c.organization_id, c.id))
-    OR platform_private.b2b_recorded_client(p_organization_id, p_lead_id)
+    OR platform_private.b2b_recorded_client(p_organization_id, p_lead_id,
+      COALESCE(p_recorded, platform_private.b2b_recorded_text(p_organization_id)))
     OR EXISTS (WITH x AS MATERIALIZED (SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id))
       SELECT 1 FROM (
         SELECT l.client_id AS id FROM platform.leads AS l
@@ -169,13 +172,13 @@ $$;
 
 -- Что закрыто агенту: скрытая карточка и карточка из воронки, чей человек уже клиент или его семья, — пока человек не
 -- подтвердил партнёрство (этап «partner»). Её название — имя клиента.
-CREATE FUNCTION platform_private.b2b_agent_hidden(p_organization_id UUID, p_partner_id UUID)
+CREATE FUNCTION platform_private.b2b_agent_hidden(p_organization_id UUID, p_partner_id UUID, p_recorded TEXT DEFAULT NULL)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT platform_private.b2b_partner_hidden(p_organization_id, p_partner_id)
     OR EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
       JOIN platform_private.b2b_partners AS p ON p.organization_id = x.organization_id AND p.id = x.partner_id
       WHERE x.organization_id = p_organization_id AND x.partner_id = p_partner_id AND x.created_partner
-        AND p.stage <> 'partner' AND platform_private.b2b_client_lead(x.organization_id, x.lead_id))
+        AND p.stage <> 'partner' AND platform_private.b2b_client_lead(x.organization_id, x.lead_id, p_recorded))
 $$;
 
 -- Лид этого чата, побывавший в «Сотрудничестве», открывает чат, только пока он там. Чат, привязанный по этапу или
@@ -620,7 +623,8 @@ SELECT pg_temp.b2b_leads_replace('platform.ai_agent_tool_get_partner_v1(uuid,tex
 SELECT pg_temp.b2b_leads_replace('platform.ai_agent_tool_list_partners_v1(uuid,text,jsonb)',
   $old$AND (v_query IS NULL OR v_query = '' OR position(v_query IN p.name_key) > 0)$old$,
   $new$AND (v_query IS NULL OR v_query = '' OR position(v_query IN p.name_key) > 0)
-      AND NOT platform_private.b2b_agent_hidden(p.organization_id, p.id)$new$);
+      AND NOT platform_private.b2b_agent_hidden(p.organization_id, p.id,
+        (SELECT platform_private.b2b_recorded_text(p_organization_id)))$new$);
 SELECT pg_temp.b2b_leads_replace('platform_private.b2b_refusal(uuid,uuid,text,text,uuid)',
   $old$IF partner.do_not_contact THEN RETURN 'do_not_contact'; END IF;$old$,
   $new$IF partner.do_not_contact THEN RETURN 'do_not_contact'; END IF;
@@ -684,7 +688,7 @@ DECLARE f RECORD;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_catalog.pg_proc p
     WHERE p.pronamespace = 'platform_private'::regnamespace AND p.proname IN ('b2b_partner_hidden', 'b2b_partner_untouched',
-      'b2b_client_lead', 'b2b_recorded_client', 'b2b_agent_hidden', 'b2b_contact_open', 'b2b_allowed_emails', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
+      'b2b_client_lead', 'b2b_recorded_text', 'b2b_recorded_client', 'b2b_agent_hidden', 'b2b_contact_open', 'b2b_allowed_emails', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
       'b2b_diverting_partner', 'b2b_lead_contacts', 'b2b_link_lead_chats', 'b2b_link_lead_partner', 'b2b_lead_entered_partnership')
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent',

@@ -462,8 +462,7 @@ SELECT pg_temp.f_assert((SELECT pc.linked_by = 'auto' AND pc.partner_id = :'f_x'
   AND (pg_temp.f_lead_of('996000053042')).id IS NULL, 'the new chat goes to the partner, not to sales');
 SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.open_conversation_lead_v1(%L, %L, %L)', pg_temp.f_org(),
     pg_temp.f_chat_of('996000053042'), pg_temp.f_rq())) ? 'error'), 'the admin opens a lead from the chat');
-SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053042', 'new', 1, 3) ? 'error')
-  AND NOT (pg_temp.f_move('996000053042', 'partnership') ? 'error'), 'and it is moved');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053042', 'partnership', 1) ? 'error'), 'and it is moved');
 SELECT pg_temp.f_assert(pg_temp.f_linked('996000053042') = :'f_x'::UUID
   AND position('Вопрос дедушки' IN pg_temp.f_agent(:'f_x')::TEXT) > 0, 'open while the person is nobody''s family');
 UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
@@ -634,6 +633,15 @@ SELECT platform_private.create_or_link_lead(pg_temp.f_org(), l.client_id, pg_tem
     'direct_chat_lead', 'b2bl:kin12', 'webhook_verified', statement_timestamp(), NULL, 'b2bl:kin12') AS f_kin12
   FROM platform.leads AS l WHERE l.id = :'f_kin11' \gset
 SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin12', 'Покупатель Повторный'), 'another lead of a buyer in the report');
+-- Карточка уже заведена, а номер записали у клиента позже: из списка агента она уходит.
+SELECT pg_temp.f_new_lead('Репетитор Позже Семья', '+996000053073') AS f_kin13 \gset
+SELECT pg_temp.f_assert(pg_temp.f_carded(:'f_kin13', 'Репетитор Позже Семья')
+  AND pg_temp.f_names('Репетитор Позже Семья'), 'not family yet: carded and listed');
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.sales_register(organization_id, report_month, fields, parent_phone)
+  VALUES (pg_temp.f_org(), DATE '2027-01-01', '{}'::JSONB, '+996 000 05-30-73');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(NOT pg_temp.f_names('Репетитор Позже Семья'), 'recorded later: gone from the agent''s list');
 
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset

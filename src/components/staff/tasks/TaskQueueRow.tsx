@@ -33,7 +33,7 @@ export type TaskRowPermissions = Readonly<{
   staffEdit: boolean;
   caseManage: boolean;
   caseAssign: boolean;
-  /** false — база ещё не умеет возвращать закрытую задачу по студенту (до миграции 514). */
+  /** false — база ещё не умеет возвращать закрытую задачу по студенту (до миграции 516). */
   caseReopen?: boolean;
 }>;
 

@@ -109,7 +109,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   }
   // Строка и панель называют клиента всегда, когда его даёт база; «Позвонить» — только пока база открыла набор этому сотруднику.
   // Чтение не удалось — задача остаётся без клиента.
-  // Результат и «Вернуть» у закрытой задачи по студенту — только когда база это умеет (миграция 514): спрашиваем о задаче
+  // Результат и «Вернуть» у закрытой задачи по студенту — только когда база это умеет (миграция 516): спрашиваем о задаче
   // панели, а без неё — о первой закрытой в списке.
   const closedTarget = caseTaskTarget && !taskIsOpen(caseTaskTarget.task.state) ? caseTaskTarget.task : null;
   const closedCase = closedTarget ?? board.finished?.find((task) => task.kind === "case");

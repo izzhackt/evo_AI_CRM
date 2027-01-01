@@ -30,7 +30,7 @@ export type TaskSheetData =
       capabilities: CalendarTaskCapabilities;
       /** Результат выполненной задачи; `null` — прочитать не удалось. */
       outcomes: readonly TaskSheetOutcome[] | null;
-      /** Можно ли вернуть закрытую задачу: база это уже умеет (миграция 514). */
+      /** Можно ли вернуть закрытую задачу: база это уже умеет (миграция 516). */
       reopenable: boolean;
     }>);
 

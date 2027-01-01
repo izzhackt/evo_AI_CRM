@@ -106,7 +106,7 @@ test("повторная загрузка не дублирует события
   assert.ok(merged[0].at < merged[1].at);
 });
 
-test("причина передачи появилась после выката базы (514): открытый чат меняет строку, а не добавляет вторую", () => {
+test("причина передачи появилась после выката базы (518): открытый чат меняет строку, а не добавляет вторую", () => {
   const handover = (payload) => parseLeadTimelineEvents([row("owner_changed", "2026-10-06T08:00:00.000Z", { ownerName: "Айгерим Синтетическая", ...payload })]);
   const merged = mergeLeadTimelineEvents(handover({}), handover({ reason: "Уходит в отпуск" }));
   assert.equal(merged.length, 1);

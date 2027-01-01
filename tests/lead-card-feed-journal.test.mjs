@@ -1,5 +1,5 @@
 // Лента карточки лида без переписки (проверка CRM 31.12.2026, п. 6 и 16): этап, ответственный с причиной передачи и задачи —
-// те же события, что в ленте чата (432, 514). Настоящие `leadWorkParts` и строки ленты на синтетике.
+// те же события, что в ленте чата (432, 518). Настоящие `leadWorkParts` и строки ленты на синтетике.
 //
 //   node --experimental-strip-types --test tests/lead-card-feed-journal.test.mjs
 import assert from "node:assert/strict";

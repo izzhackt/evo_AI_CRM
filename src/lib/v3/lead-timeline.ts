@@ -39,7 +39,7 @@ export function parseLeadTimelineEvents(raw: unknown): readonly LeadTimelineEven
     const actorName = textOrNull(row.actorName);
     const text = leadTimelineLine(code, payload, actorName);
     if (text === null) continue;
-    // Причина передачи (516) в ключ не входит: открытый чат, прочитавший событие без неё, получит ту же строку, а не вторую.
+    // Причина передачи (518) в ключ не входит: открытый чат, прочитавший событие без неё, получит ту же строку, а не вторую.
     const same = payload.reason ? leadTimelineLine(code, { ...payload, reason: null }, actorName) : text;
     events.push(Object.freeze({ key: `e:${code}:${at}:${textOrNull(row.actorMembershipId) ?? ""}:${same}`, at, code, text, actorName, result: code === "task_done" ? payload.result ?? null : null }));
   }

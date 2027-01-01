@@ -27,7 +27,7 @@ export function TaskLineActions({ task, client, call, person }: Readonly<{
   const open = taskIsOpen(task.status);
   const can = taskRowAbilities(task, table.permissions, true, new Date(table.nowIso));
   const dial = open && client && table.dial?.status === "ready" ? table.dial : null;
-  // Закрытую задачу по студенту возвращаем только на базе, которая это умеет (миграция 514).
+  // Закрытую задачу по студенту возвращаем только на базе, которая это умеет (миграция 516).
   const act = can.complete && (open || task.kind !== "case" || table.permissions.caseReopen !== false);
   const links = [
     { label: "Открыть задачу", href: table.panelHref(task) },

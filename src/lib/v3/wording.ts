@@ -2555,7 +2555,7 @@ export function leadTimelineLine(
       const owner = payload.ownerName?.trim();
       const removed = payload.ownerRemoved === "true";
       if (!owner && !removed) return null;
-      // Причину передачи пишет сотрудник (514). Постоянный код вместо слов («sales_workflow_update») на экран не идёт.
+      // Причину передачи пишет сотрудник (518). Постоянный код вместо слов («sales_workflow_update») на экран не идёт.
       const reason = payload.reason?.trim();
       const said = reason && !/^[a-z0-9]+(?:[_.:-][a-z0-9]+)+$/u.test(reason) ? ` · причина: ${reason}` : "";
       return `Ответственный: ${owner ? shortPersonName(owner) : "не назначен"}${said}`;

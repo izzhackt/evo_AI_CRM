@@ -853,7 +853,7 @@ test("результат задачи: спрашиваем базу о свое
   assert.equal(await read(null, { code: "42883" }), "unsupported");
 });
 
-test("прежняя база (до миграции 514): задача по студенту выглядит как раньше — без «Вернуть», результата и ошибки", async (t) => {
+test("прежняя база (до миграции 516): задача по студенту выглядит как раньше — без «Вернуть», результата и ошибки", async (t) => {
   stopClock(t);
   const row = CASES[0];
   const unsupported = { "src/lib/v3/case-task-result-source.ts": { readCaseTaskResult: async () => "unsupported" } };

@@ -12,19 +12,23 @@ import { build } from "esbuild";
 
 import {
   B2B_CONTACT_CHANNELS, B2B_KINDS, B2B_LOG_LABELS, B2B_MESSAGE_CHANNELS, B2B_MESSAGE_KINDS, B2B_OPERATIONS, B2B_PRIORITIES,
-  B2B_REFUSAL_LABELS, B2B_STAGES, b2bMailto, b2bMailtoAddress, b2bSafeUrl, parseB2bBoard, parseB2bCard, parseB2bCommandResult,
+  B2B_REFUSAL_LABELS, B2B_STAGES, b2bHref, b2bMailto, b2bMailtoAddress, b2bSafeUrl, parseB2bBoard, parseB2bCard,
+  parseB2bCommandResult, parseB2bKind, parseB2bLetters,
 } from "../src/lib/v3/b2b.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const migrations = root("supabase/migrations");
-const sql = readFileSync(join(migrations, readdirSync(migrations).find((name) => name.endsWith("_platform_b2b_partners.sql"))), "utf8");
+const migration = (suffix) => readFileSync(join(migrations, readdirSync(migrations).find((name) => name.endsWith(suffix))), "utf8");
+const sql = migration("_platform_b2b_partners.sql");
+const history = migration("_platform_b2b_history.sql");
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 
-/** Значения `CHECK (<column> IN (...))` у колонки таблицы раздела. */
+/** Значения `CHECK (<column> IN (...))` у колонки таблицы раздела: последнее определение по порядку миграций. */
 function allowed(table, column) {
   const body = new RegExp(`CREATE TABLE platform_private\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`, "u").exec(sql)?.[1];
   assert.ok(body, `table ${table}`);
-  const list = new RegExp(`\\b${column}\\s+IN\\s*\\(([^)]*)\\)`, "u").exec(body)?.[1];
+  const replaced = new RegExp(`ALTER TABLE platform_private\\.${table} ADD CONSTRAINT ${table}_${column}_check CHECK \\(${column} IN\\s*\\(([^)]*)\\)`, "u").exec(history)?.[1];
+  const list = replaced ?? new RegExp(`\\b${column}\\s+IN\\s*\\(([^)]*)\\)`, "u").exec(body)?.[1];
   assert.ok(list, `${table}.${column}`);
   return [...list.matchAll(/'([a-z_]+)'/gu)].map((match) => match[1]).sort();
 }
@@ -44,15 +48,18 @@ test("every refusal the database can give and every journaled operation has word
   const codes = [...refusal.matchAll(/RETURN '([a-z_]+)'/gu)].map((match) => match[1]);
   assert.ok(codes.length >= 12, codes.join());
   for (const code of codes) assert.ok(B2B_REFUSAL_LABELS[code], code);
-  for (const operation of B2B_OPERATIONS) assert.ok(B2B_LOG_LABELS[`b2b.${operation}`], operation);
+  // В названии действия журнала подчёркиваний не бывает (ограничение audit_events).
+  for (const operation of B2B_OPERATIONS) assert.ok(B2B_LOG_LABELS[`b2b.${operation.replaceAll("_", ".")}`], operation);
+  assert.ok(B2B_LOG_LABELS["b2b.import"]);
 });
 
 test("the board and the card: unknown keys are ignored, broken rows are dropped", () => {
   const partner = { id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", extra: 1, priority: "urgent", pending: "draft",
-    lastAt: "2026-12-30T10:00:00Z", lastFromUs: true, lastText: "Здравствуйте!" };
+    lastAt: "2026-12-30T10:00:00Z", lastFromUs: true, lastText: "Здравствуйте!", country: "Китай", addresses: ["a@example.invalid", 7, ""] };
   assert.deepEqual(parseB2bBoard({ newToday: 2, newLimit: 10, more: true, partners: [partner, { ...partner, kind: "bank" }, null] }), {
     newToday: 2, newLimit: 10, partners: [{
-      id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", city: null, priority: "normal", doNotContact: false,
+      id: id(1), name: "Школа «Пример»", kind: "school", stage: "found", city: null, country: "Китай",
+      addresses: ["a@example.invalid"], priority: "normal", doNotContact: false,
       pending: "draft", awaitingUs: false, reminderDue: false,
       lastAt: "2026-12-30T10:00:00Z", lastFromUs: true, lastText: "Здравствуйте!",
     }],
@@ -68,10 +75,21 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
   assert.equal(card.partner.source, "manual");
   assert.deepEqual(card.contacts.map((item) => item.id), [id(2)]);
   assert.deepEqual(card.feed.map((item) => [item.id, item.author]), [[id(4), "partner"]]);
+  assert.deepEqual(card.feed.map((item) => [item.sender, item.recipients, item.attachments]), [[null, null, []]]);
+  assert.deepEqual([card.feedTotal, card.awaitingSince, card.partner.country], [1, null, null], "a card without paging fields still reads");
   assert.equal(card.pending, null, "a sent message is not waiting for anyone");
   assert.deepEqual([card.chats, card.log], [[], []]);
   assert.equal(parseB2bCommandResult({ status: "refused", reason: "too_early" }).refusal, "too_early");
   assert.equal(parseB2bCommandResult({ status: "nope" }), null);
+});
+
+test("the address carries the filter, the card and how many messages are shown; junk is ignored", () => {
+  assert.equal(b2bHref({}), "/partners");
+  assert.equal(b2bHref({ partner: id(1), kind: "university", about: true, letters: 130 }),
+    `/partners?partner=${id(1)}&kind=university&view=about&letters=130`);
+  assert.equal(b2bHref({ partner: id(1), letters: 30 }), `/partners?partner=${id(1)}`);
+  assert.deepEqual([parseB2bKind("government"), parseB2bKind("bank"), parseB2bKind(["school"])], ["government", null, null]);
+  assert.deepEqual([undefined, "5", "130", "9999", "1e9", ["200"]].map(parseB2bLetters), [30, 30, 130, 5000, 30, 30]);
 });
 
 test("a stored address cannot add a hidden copy to the letter", () => {
@@ -182,6 +200,7 @@ test("send: approve, then the ordinary manual reply in the chat the person saw, 
   const { calls, sent } = world({ rpc: cardRpc() });
   assert.deepEqual(await send(), { ok: true, status: "sent", recorded: true });
   assert.deepEqual(calls.map((call) => call.args.p_operation ?? call.fn), ["b2b_partner_v1", "draft.approve", "message.sent"]);
+  assert.deepEqual(calls[0].args, { p_organization_id: ORG, p_partner_id: PARTNER, p_feed_limit: 30 });
   assert.deepEqual(calls[2].args.p_payload, { messageId: MESSAGE, via: "inbox" });
   assert.deepEqual(sent, [{ conversationId: CHAT, sourceMessageId: INBOUND, requestId: REQUEST, text: "Здравствуйте!" }]);
 });

@@ -11,6 +11,28 @@ export type FeedEntry =
   | Readonly<{ kind: "call"; key: string; call: InboxCall }>
   | Readonly<{ kind: "note"; key: string; note: InboxNote }>;
 
+/** Сколько после нажатия отправленные сообщения ещё считаются «тем же пакетом», что и неушедшие файлы браузера. */
+const SAME_SEND_MS = 5 * 60_000;
+
+/**
+ * Файлы пакета, которые знает только этот браузер, помнят время нажатия, а сообщения перед ними получают время отправки.
+ * Чтобы такие файлы не вставали выше уже отправленных, они стоят после них.
+ */
+function queuedFileAt(bubble: OutgoingBubble, messages: readonly InboxChatMessage[], bubbles: readonly OutgoingBubble[]): string {
+  if (!bubble.isFile || bubble.key !== bubble.localRequestId) return bubble.at;
+  const from = Date.parse(bubble.at);
+  const sent = [
+    ...messages.filter((message) => !message.inbound).map((message) => message.createdAt),
+    ...bubbles.filter((other) => other.key !== other.localRequestId).map((other) => other.at),
+  ];
+  const latest = sent.reduce((found, at) => {
+    const time = Date.parse(at);
+    return time > found && time - from < SAME_SEND_MS ? time : found;
+  }, from);
+  // На миллисекунду позже: при равном времени очередь браузера иначе встала бы перед файлом, который уходит сейчас.
+  return latest > from ? new Date(latest + 1).toISOString() : bubble.at;
+}
+
 /**
  * Лента: сообщения, очередь отправки, события CRM, звонки и заметки по лиду по времени, с разделителями дней. Пока выше есть
  * ещё не загруженные сообщения, ни отправки, ни события, ни звонки, ни заметки старше самого раннего загруженного сообщения не
@@ -31,7 +53,7 @@ export function feedEntries(
   const visibleNotes = hasOlder && oldest ? notes.filter((note) => Date.parse(note.at) >= Date.parse(oldest)) : notes;
   const timeline: Array<Readonly<{ at: string; entry: FeedEntry }>> = [
     ...messages.map((message) => ({ at: message.createdAt, entry: { kind: "message", key: `m:${message.id}`, message } as FeedEntry })),
-    ...visibleBubbles.map((bubble) => ({ at: bubble.at, entry: { kind: "outgoing", key: `o:${bubble.key}`, bubble } as FeedEntry })),
+    ...visibleBubbles.map((bubble) => ({ at: queuedFileAt(bubble, messages, bubbles), entry: { kind: "outgoing", key: `o:${bubble.key}`, bubble } as FeedEntry })),
     ...leadTimelineInView(events, oldest, hasOlder).map((event) => ({ at: event.at, entry: { kind: "event", key: event.key, event } as FeedEntry })),
     ...visibleCalls.map((call) => ({ at: call.startedAt, entry: { kind: "call", key: `c:${call.callId}`, call } as FeedEntry })),
     ...visibleNotes.map((note) => ({ at: note.at, entry: { kind: "note", key: `n:${note.id}`, note } as FeedEntry })),

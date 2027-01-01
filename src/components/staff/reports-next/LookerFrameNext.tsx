@@ -13,6 +13,9 @@ import { LOOKER_FRAME_SANDBOX } from "@/lib/looker-report-link";
  */
 const WIDE = "(min-width: 768px)";
 
+/** Холст отчёта в пикселях и полоса страниц Google под ним: отчёт масштабируется по ширине окна. */
+export type ReportCanvas = Readonly<{ width: number; height: number; footer: number }>;
+
 function subscribe(onChange: () => void): () => void {
   const query = window.matchMedia(WIDE);
   query.addEventListener("change", onChange);
@@ -41,8 +44,10 @@ function LookerWindow({ src, title }: Readonly<{ src: string; title: string }>) 
   );
 }
 
-export function LookerFrameNext({ src, title, openUrl }: Readonly<{ src: string; title: string; openUrl: string }>) {
+export function LookerFrameNext({ src, title, openUrl, canvas }: Readonly<{ src: string; title: string; openUrl: string; canvas?: ReportCanvas }>) {
   const wide = useSyncExternalStore(subscribe, wideNow, wideOnServer);
+  // С холстом окно не ниже отчёта во всю ширину (`cqw` — ширина блока): иначе на широком экране низ отчёта обрезался бы.
+  const height = canvas ? `max(37.5rem, calc(100dvh - 17rem), calc(${((canvas.height / canvas.width) * 100).toFixed(3)}cqw + ${canvas.footer}px))` : undefined;
   return (
     <>
       <div className="grid justify-items-center gap-3 px-4 py-8 text-center md:hidden" data-testid="v3-looker-phone">
@@ -54,8 +59,10 @@ export function LookerFrameNext({ src, title, openUrl }: Readonly<{ src: string;
           </a>
         </Button>
       </div>
-      <div className="relative hidden h-[max(37.5rem,calc(100dvh_-_17rem))] md:block" data-testid="v3-looker-window">
-        {wide ? <LookerWindow key={src} src={src} title={title} /> : null}
+      <div className="@container hidden md:block">
+        <div className="relative h-[max(37.5rem,calc(100dvh_-_17rem))]" style={height ? { height } : undefined} data-testid="v3-looker-window">
+          {wide ? <LookerWindow key={src} src={src} title={title} /> : null}
+        </div>
       </div>
     </>
   );

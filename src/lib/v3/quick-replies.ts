@@ -20,6 +20,25 @@ export function quickReplyFileCaption(name: string, pack?: string): string {
   return `${QUICK_REPLY_FILE_PREFIX}${Array.from(pack).slice(0, 80).join("")} · ${name}`;
 }
 
+/** Что лежит за подписью файла: название пакета (если его называет подпись), имя файла и вид по расширению. */
+export type QuickReplyFileCaption = Readonly<{ pack: string | null; name: string; kind: "photo" | "video" | "document" }>;
+const FILE_CAPTION_EXTENSION = /\.(?:jpe?g|png|mp4|pdf)$/iu;
+
+/**
+ * Обратное к `quickReplyFileCaption`, только для показа. Узнаёт ровно эту форму: начало «📎 », одна строка, расширение
+ * файла пакета. Набранный человеком текст и метка Wazzup «📎 Фото — откройте в …» сюда не подходят и остаются на экране.
+ */
+export function parseQuickReplyFileCaption(body: string): QuickReplyFileCaption | null {
+  if (!body.startsWith(QUICK_REPLY_FILE_PREFIX) || body.includes("\n") || !FILE_CAPTION_EXTENSION.test(body)) return null;
+  const rest = body.slice(QUICK_REPLY_FILE_PREFIX.length);
+  const cut = rest.lastIndexOf(" · ");
+  const name = cut < 0 ? rest : rest.slice(cut + 3);
+  if (name === "") return null;
+  const lower = name.toLowerCase();
+  const kind = lower.endsWith(".pdf") ? "document" : lower.endsWith(".mp4") ? "video" : "photo";
+  return Object.freeze({ pack: cut < 0 ? null : rest.slice(0, cut), name, kind });
+}
+
 /** Файл пакета, который прикладывается к сообщению. */
 export type QuickReplyAttachment = Readonly<{ id: string; name: string }>;
 /**

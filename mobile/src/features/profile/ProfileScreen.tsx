@@ -26,6 +26,7 @@ import { openExternal, SUPPORT_URL } from "@/features/profile/external";
 import { LicensesScreen } from "@/features/profile/LicensesScreen";
 import { PasswordCard } from "@/features/profile/PasswordCard";
 import { PrivacyScreen } from "@/features/profile/PrivacyScreen";
+import { useConsultationJump } from "@/features/profile/use-consultation-jump";
 import { useOwnApplication, useOwnLogin, useOwnProfile, useSaveLanguage } from "@/features/profile/use-profile";
 import { applicationAnswers } from "@/features/registration/answers";
 import { useLang } from "@/i18n/LangProvider";
@@ -100,6 +101,7 @@ export function ProfileScreen() {
   const [licensesOpen, setLicensesOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
+  const consultation = useConsultationJump(!profile.isPending && !login.isPending && !application.isPending, () => setPart("data"));
   const name = profile.data?.displayName ?? (state.kind === "active" ? state.session.authority.displayName : "");
   const version = Constants.expoConfig?.version ?? "";
   const timeline = t("timeline");
@@ -199,6 +201,7 @@ export function ProfileScreen() {
         <ListRow icon={ListChecks} title={web.testsLink} onPress={() => go("/tests")} testID="profile-tests-link" />
       </HubCard>
 
+      {consultation.mark}
       <ConsultationCard />
     </>
   );
@@ -264,7 +267,7 @@ export function ProfileScreen() {
   );
 
   return (
-    <Screen topInset={false} tabBar onRefresh={() => void refresh()} refreshing={refreshing}>
+    <Screen topInset={false} tabBar onRefresh={() => void refresh()} refreshing={refreshing} scrollRef={consultation.scrollRef}>
       <View style={{ gap: 16 }} testID="profile-screen">
         <View style={{ marginBottom: -10 }}>
           <SectionBackRow section="profile" />

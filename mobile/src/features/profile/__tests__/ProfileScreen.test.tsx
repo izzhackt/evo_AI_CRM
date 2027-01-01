@@ -1,13 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { router } from "expo-router";
-import { AccessibilityInfo, Linking } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { AccessibilityInfo, Linking, ScrollView } from "react-native";
 
 import { getPortalStrings } from "@web/lib/portal/i18n";
 
 import { ProfileScreen } from "@/features/profile/ProfileScreen";
 import { saved } from "@/test-fixtures/home";
-import { renderPortal, testApi } from "@/test-fixtures/render";
+import { PortalShell, renderPortal, testApi } from "@/test-fixtures/render";
 import { validDraft } from "@/test-fixtures/registration";
 import { OVERVIEW_ROW, PAYMENT_ROW } from "@/test-fixtures/rpc-rows";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
@@ -18,7 +18,7 @@ const mockSession = {
   signOut: jest.fn(async () => undefined),
 };
 jest.mock("@/session/SessionProvider", () => ({ useSession: () => mockSession }));
-jest.mock("expo-router", () => ({ router: { navigate: jest.fn() } }));
+jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "2.0.0" } } }));
 jest.mock("@/shell/TabBar", () => ({ TAB_BAR_CLEARANCE: 0 }));
 
@@ -96,6 +96,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockSession.signOut.mockClear();
   (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
+  (useLocalSearchParams as jest.Mock).mockReturnValue({});
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 });
 afterEach(() => openURL.mockRestore());
@@ -111,6 +112,29 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("Версия 2.0.0")).toBeTruthy();
     // на вебе телефона в профиле нет: поля ввода телефона тоже нет
     expect(screen.queryByLabelText(/телефон/i)).toBeNull();
+  });
+
+  it("ссылка «к консультации» из чата Эви: «Данные» и прокрутка к карточке один раз, повторное нажатие - снова", async () => {
+    const params = useLocalSearchParams as jest.Mock;
+    const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
+    const api = testApi(fakeTransport(handlers()).transport, { tier: "approved" });
+    const { rerender, client } = await renderPortal(<ProfileScreen />, api);
+    await openSettings();
+    const open = async (at: string, y: number) => {
+      params.mockReturnValue({ to: "consultation", at });
+      await rerender(<PortalShell api={api} client={client}><ProfileScreen /></PortalShell>);
+      await fireEvent(await screen.findByTestId("profile-consultation-mark"), "layout", { nativeEvent: { layout: { x: 0, y, width: 358, height: 0 } } });
+    };
+    scrollTo.mockClear();
+    await open("1", 420);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 420, animated: false });
+    // открыта часть «Данные» с карточкой, отметка убрана: прокрутка не повторяется сама
+    expect(screen.getByTestId("consult-cta")).toBeTruthy();
+    expect(screen.queryByTestId("profile-consultation-mark")).toBeNull();
+    await open("2", 500);
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 500, animated: false });
   });
 
   it("«Мои данные» (#1360): у клиента на сопровождении телефон и имя меняет куратор, ссылка ведёт в чат", async () => {

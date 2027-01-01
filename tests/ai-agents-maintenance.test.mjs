@@ -97,6 +97,19 @@ const mutating = (claude) => claude.calls.filter((call) => call.method !== "GET"
 
 /* ------------------------------------------------------------------ включение */
 
+test("авторежим идёт в проходе только для включённых кураторов, счётчики — в строке журнала", async () => {
+  const day = { status: "ok", mode: "dry_run", day: "2026-10-22", messages: 1, tasks: 2, proposals: 0, skipped: 3, judgement: [], launch: null };
+  const { run, service, cleanup } = setup({ servicePatch: { ai_agent_autopilot_run_v1: () => ({ data: day }) } });
+  try {
+    const report = await run();
+    assert.deepEqual(service.called("ai_agent_autopilot_run_v1").map((call) => call.args.p_agent_key), ["curator-my"]);
+    assert.equal(report.log.autopilot_ran, 1);
+    assert.equal(report.log.autopilot_messages, 1);
+    assert.equal(report.log.autopilot_tasks, 2);
+    assert.equal(report.log.autopilot_runs, 0);
+  } finally { cleanup(); }
+});
+
 test("без ключа Claude API проход ничего не делает: одна строка disabled, код 0, ни одного вызова", async () => {
   const { run, service, claude, cleanup } = setup({ noKey: true });
   try {

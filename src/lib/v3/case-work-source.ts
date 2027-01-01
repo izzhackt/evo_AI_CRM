@@ -6,6 +6,7 @@ import type { CaseWorkAgent, CaseWorkChat, CaseWorkRead, CaseWorkRow, CaseWorkTa
 import { caseChatWork, caseOpenTasks } from "@/components/staff/profile/case-work-view";
 
 import { aiAgentsOffFor } from "../ai-agents/power";
+import { readAgentCaseProposals } from "../platform-agent-proposals";
 import { readAgentSuggestion } from "../platform-agent-suggestions";
 import { hasOpenAccountDeletionRequestForCase } from "../platform-account-deletion";
 import { readAiAgentsPower } from "./ai-agents-source";
@@ -13,10 +14,11 @@ import { readCaseAiConsent } from "./ai-consent-source";
 import { readCaseAttentionFlags } from "../platform-admissions";
 import type { AdmissionsAttention } from "../platform-admissions-playbook-contract";
 import { getPlatformAdmissionsTaskWorkspace } from "../platform-admissions-workspace";
-import { isStaffPreview, staffHasPermission } from "../platform-access";
+import { isStaffPreview, staffCan, staffHasPermission } from "../platform-access";
 import type { ActivePlatformActor } from "../platform-auth";
 import { readStudentCaseQueue, STUDENT_CASE_QUEUE_PAGE_SIZE_MAX, STUDENT_CASE_QUEUE_QUERY_MAX_LENGTH } from "../platform-student-case-queue";
 import { dayInOrganizationTimezone } from "../platform-task-deadline";
+import { agentProposalView } from "./agent-proposal-view";
 import { CaseChatReadError, readCaseChatPage } from "./case-chat-source";
 
 export type CaseWorkTarget = Readonly<{
@@ -75,15 +77,22 @@ async function readCaseChat(actor: ActivePlatformActor, target: CaseWorkTarget):
 }
 
 /**
- * Предложение агента по шагу (шапка, любая вкладка). Права решает база тем же правом чтения дела: отказ или сбой не роняют
- * страницу — предложения просто нет.
+ * Предложения агента по делу (шапка, любая вкладка): шаг и «Предложения агента» (документ, сроки, вуз, этап). Права решает
+ * база тем же правом чтения дела: отказ или сбой не роняют страницу — предложения просто нет.
  */
 async function readCaseAgent(actor: ActivePlatformActor, target: CaseWorkTarget): Promise<CaseWorkAgent> {
-  const suggestion = await readAgentSuggestion(actor, target.studentCaseId);
+  const [suggestion, proposals] = await Promise.all([
+    readAgentSuggestion(actor, target.studentCaseId),
+    readAgentCaseProposals(actor, target.studentCaseId),
+  ]);
   return Object.freeze({
     suggestion: suggestion.kind === "ready" ? suggestion.value : null,
     suggestionRead: suggestion.kind,
     nextStepRequestId: randomUUID(),
+    proposals: proposals.kind === "ready" ? proposals.proposals.map(agentProposalView) : [],
+    proposalsRead: proposals.kind,
+    proposalsEditable: !isStaffPreview(actor) && !actor.viewOnly
+      && (staffCan(actor, "admissions.write") || staffCan(actor, "documents.write")),
   });
 }
 

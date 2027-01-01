@@ -231,7 +231,7 @@ const STUBS = {
   "navigation": `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} });
     export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`,
   "pulse": `export function useInboxPulse() { return { stalled: false, resume() {} }; }`,
-  "media": `export function InboxMessageMedia() { return null; }`,
+  "media": `export function InboxMessageMedia() { return null; } export function MediaAttachmentForm() { return null; }`,
   // Окно ИИ: тесту важно только, появилось ли оно.
   "ai": `export function InboxAiAssistant({ autoreply }) { window.__aiShown = true; window.__aiAutoreply = autoreply; return null; }`,
 };

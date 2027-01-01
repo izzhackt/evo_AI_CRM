@@ -64,7 +64,7 @@ function SubmitButton() {
   );
 }
 
-function MediaAttachmentForm({
+export function MediaAttachmentForm({
   media,
   context,
   requestId,

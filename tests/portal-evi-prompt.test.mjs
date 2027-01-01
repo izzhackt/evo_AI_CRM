@@ -4,6 +4,10 @@ import test from "node:test";
 
 import { EVI_LIMITS, parseEviReply } from "../src/lib/portal/evi.ts";
 import { EVI_MODEL, EVI_OPENING, eviCatalogDossier, eviOpening, eviReplySchema, eviSystemPrompt } from "../src/lib/server/evi/prompt.ts";
+import { AUDIENCE_KNOWLEDGE } from "../src/lib/server/evi/knowledge/audience.ts";
+import { EVO_KNOWLEDGE } from "../src/lib/server/evi/knowledge/evo.ts";
+import { getPortalStrings } from "../src/lib/portal/i18n.ts";
+import { STUDY_COUNTRY_CODES, studyCountryName } from "../src/lib/study-countries.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -24,74 +28,77 @@ test("Эви runs on Claude Sonnet 5.5 and sees every catalogue card, sorted, wi
     assert.equal(dossier.split(`\n${field}: `).length - 1, 24, field);
   }
   assert.doesNotMatch(dossier, /scale\.|undefined/u, "scale names come from the cabinet dictionary");
-  // Шкалы названы словами результата теста — теми же, что в вопросах промта.
-  for (const label of ["Практическая работа", "Динамичная работа", "Изучение и знания"]) {
-    assert.ok(dossier.includes(label) && PROMPT.split(label).length > 2, label);
-  }
+  // Шкалы названы словами результата теста — этими словами ученик видит свой результат.
+  for (const label of ["Практическая работа", "Динамичная работа", "Изучение и знания"]) assert.ok(dossier.includes(label), label);
   assert.doesNotMatch(dossier, /Производство|Приключения|Эрудиция/u);
   // Порядок карточек из базы не меняет текст: промт кешируется побайтно.
   assert.equal(eviSystemPrompt([...CARDS].reverse(), "ru"), PROMPT);
 });
 
-test("the prompt is filled in completely, in the cabinet's language, with the limits the reply parser enforces", () => {
+test("the prompt is filled in completely, in the portal's language, with the limits the reply parser enforces", () => {
   const ky = eviSystemPrompt(CARDS, "ky");
-  for (const prompt of [PROMPT, ky]) assert.doesNotMatch(prompt, /\{\{[A-Z_]*\}\}/u, "every placeholder is filled");
-  assert.match(PROMPT, /Пиши по-русски;/u);
-  assert.match(ky, /Пиши по-кыргызски;/u);
-  // Досье написано по-русски; пересказ — на языке ответа, а не «по-кыргызски» в русском кабинете.
-  assert.match(PROMPT, /Досье пересказывай своими словами на языке ответа/u);
-  assert.doesNotMatch(PROMPT, /по-кыргызски пересказывай/u);
-  // Раздел вузов и названия профессий — как в кабинете этого языка.
-  assert.equal(PROMPT.split("«Где учиться в EVO»").length - 1, 4);
-  assert.equal(ky.split("«EVO менен кайда окуса болот»").length - 1, 4);
-  assert.equal(ky.split("\nПо-кыргызски: ").length - 1, 24);
-  assert.doesNotMatch(PROMPT, /\nПо-кыргызски: /u);
-  assert.match(PROMPT, new RegExp(`"message": строка 1–${EVI_LIMITS.maxAssistantChars} символов`, "u"));
-  assert.match(PROMPT, new RegExp(`"options": 0–${EVI_LIMITS.maxOptions} разных непустых строк, каждая до ${EVI_LIMITS.maxOptionChars} символов`, "u"));
-  assert.match(PROMPT, new RegExp(`"why" — 1–${EVI_LIMITS.maxWhyChars} символов`, "u"));
-  assert.match(PROMPT, new RegExp(`\\{"step": N, "total": ${EVI_LIMITS.maxQuestions}\\}`, "u"));
+  for (const [locale, prompt] of [["ru", PROMPT], ["ky", ky]]) {
+    assert.doesNotMatch(prompt, /\{\{[A-Z_]*\}\}/u, "every placeholder is filled");
+    // Раздел вузов и кнопки приветствия — как в портале этого языка.
+    const strings = getPortalStrings("professions", locale);
+    for (const value of [strings.studyInEvoHeading, strings["evi.starterUnsure"], strings["evi.starterIdea"], strings["evi.starterStudy"]]) {
+      assert.ok(prompt.includes(value), `${locale}: ${value}`);
+    }
+  }
+  // Эви отвечает на языке ученика: кыргызские названия профессий есть в досье при любом языке Портала.
+  for (const prompt of [PROMPT, ky]) assert.equal(prompt.split("\nПо-кыргызски: ").length - 1, 24);
+  // Пределы в промте — те же, что проверяет разбор ответа.
+  const { maxAssistantChars, maxOptions, maxOptionChars, maxWhyChars, maxLinks, maxTurns } = EVI_LIMITS;
+  for (const limit of [`1–${maxAssistantChars}`, `2–${maxOptions}`, `до ${maxOptionChars}`, `1–${maxWhyChars}`, `До ${maxLinks} `, `до ${maxTurns} `]) {
+    assert.ok(PROMPT.includes(limit), limit);
+  }
   assert.ok(PROMPT.length < 60_000, `prompt is ${PROMPT.length} characters`);
+});
+
+test("what Эви knows about EVO is in the prompt: the product's countries, the narrow guarantee, no prices", () => {
+  assert.ok(PROMPT.includes(EVO_KNOWLEDGE) && PROMPT.includes(AUDIENCE_KNOWLEDGE));
+  // Страны — из общего списка продукта: ни одна не пропущена, лишнего (Кипра) нет.
+  const countries = EVO_KNOWLEDGE.split("\n").find((line) => line.startsWith("- Страны:")) ?? "";
+  for (const code of STUDY_COUNTRY_CODES) assert.ok(countries.includes(studyCountryName(code, "ru")), code);
+  assert.doesNotMatch(EVO_KNOWLEDGE, /Кипр/u);
+  // Правило владельца 28.12.2026: гарантия поступления только по Китаю, визу не гарантирует никто; обещаний и сумм нет.
+  assert.match(EVO_KNOWLEDGE, /гаранти[^.\n]*Китаю/iu);
+  assert.match(EVO_KNOWLEDGE, /виз[^.\n]*не гарантирует/iu);
+  assert.doesNotMatch(EVO_KNOWLEDGE, /гарантируем|100 ?%|\$|USD|\d+ ?(тыс|000) ?сом/iu);
 });
 
 test("both reply samples in the prompt pass the same parser as the model's real replies", () => {
   const samples = PROMPT.split("\n").filter((line) => line.startsWith('{"message":')).map((line) => JSON.parse(line));
   assert.equal(samples.length, 2);
-  const [question, result] = samples.map((sample) => parseEviReply(sample, new Set(KEYS)));
-  assert.ok(question && result);
-  assert.deepEqual(question.progress, { step: 4, total: EVI_LIMITS.maxQuestions });
-  assert.equal(question.picks, null);
+  const [talk, result] = samples.map((sample) => parseEviReply(sample, new Set(KEYS)));
+  assert.ok(talk && result);
+  assert.equal(talk.picks, null);
   assert.equal(result.picks?.length, 3);
-  assert.equal(result.progress, null);
-  // Образцы проходят и схему ответа: ровно шесть полей, ключи карточек — из каталога.
+  assert.deepEqual([talk.links, result.links], [[], []]);
+  // Образцы проходят и схему ответа: ровно её поля, ключи карточек — из каталога.
   const schema = eviReplySchema(KEYS);
   for (const sample of samples) assert.deepEqual(Object.keys(sample).sort(), [...schema.required].sort());
 });
 
-test("the deep match is required and stays hidden: every card is checked in thinking, the student gets only JSON", () => {
-  assert.match(PROMPT, /Рассуждай скрыто, ученику — только JSON\./u);
-  assert.match(PROMPT, /## 5\. Итог: полный прогон по каталогу\nОбязательно, в мыслях:/u);
-  assert.match(PROMPT, /ВСЕ карточки каталога по порядку, строка на каждую/u);
+test("the areas of the result cover the catalogue exactly once, and the prompt never asks to show the reasoning", () => {
   // Просьба вывести рассуждение в ответ — повод для отказа модели (reasoning_extraction): её в промте нет.
   assert.doesNotMatch(PROMPT, /(напиши|покажи|выведи)\s+(своё\s+)?рассуждени/iu);
-  // Карта областей для разнообразия тройки покрывает каталог ровно один раз.
-  const areas = /Области: ([^\n]+?)\. Мечта ученика/u.exec(PROMPT)?.[1] ?? "";
+  const areas = /Области: ([^\n]+?)\./u.exec(PROMPT)?.[1] ?? "";
   for (const key of KEYS) assert.equal(areas.split(new RegExp(`(?<![a-z-])${key}(?![a-z-])`, "u")).length - 1, 1, key);
 });
 
-test("the prompt keeps the cabinet's rules: catalogue only, no numbers or promises, no data reminders", () => {
-  assert.match(PROMPT, /ровно три профессии, только из каталога ниже/u);
-  assert.match(PROMPT, /Никаких процентов совпадения, баллов, рейтингов, «идеально подходит», чисел зарплат, гарантий поступления, вузов и фактов не из досье\./u);
-  assert.match(PROMPT, /никаких напоминаний про данные, конфиденциальность, ИИ\./u);
-  assert.match(PROMPT, /Не спрашивай имя, телефон, адрес, документы, оценки цифрами/u);
-  assert.match(PROMPT, /"eureka" не пиши никогда: её ставит сервер\./u);
+test("the prompt names every field of the reply, and a crisis keeps its rule: the emergency number", () => {
+  for (const field of eviReplySchema(KEYS).required) assert.ok(PROMPT.includes(`"${field}"`), field);
+  assert.match(PROMPT, /скорую 103\b/u);
 });
 
 test("the reply schema matches the parser: six required fields, closed objects, card keys from the catalogue", () => {
   const schema = eviReplySchema(KEYS);
-  assert.deepEqual([...schema.required], ["message", "mood", "options", "multi", "results", "progress"]);
-  const objects = [schema, schema.properties.results.anyOf[0].items, schema.properties.progress.anyOf[0]];
+  assert.deepEqual([...schema.required], ["message", "mood", "options", "multi", "results", "links"]);
+  const objects = [schema, schema.properties.results.anyOf[0].items, schema.properties.links.items];
   for (const object of objects) assert.equal(object.additionalProperties, false);
   assert.deepEqual([...schema.properties.results.anyOf[0].items.properties.cardKey.enum], [...KEYS].sort());
+  assert.deepEqual([...schema.properties.links.items.properties.kind.enum], ["university", "country", "curator"]);
   // Ограничения длины и количества схема не выражает (structured outputs их не поддерживают) — их держит parseEviReply.
   assert.doesNotMatch(JSON.stringify(schema), /minLength|maxLength|minimum|maximum|minItems|maxItems/u);
 });
@@ -115,10 +122,4 @@ test("a student who passed the interest test: Эви gets the result in words, i
   assert.doesNotMatch(flat, /ведущие — /u);
   // Системный промт одинаков для всех: результат теста живёт только в заметке.
   assert.doesNotMatch(PROMPT, /ведущие — /u);
-  assert.match(PROMPT, /## 2а\. Если ученик прошёл тест интересов/u);
-  // Разговор главнее теста; тест — не больше одной опоры и не единственная; отвергнутый тест — ни опора, ни минус.
-  assert.match(PROMPT, /Ученик прямо выбрал другое — верь разговору: этот интерес теста уже не опора\./u);
-  assert.match(PROMPT, /у карточки не больше одной такой опоры и не единственная/u);
-  assert.match(PROMPT, /тест не опора и не минус, его не оценивай\./u);
-  assert.match(PROMPT, /В заметке «явных ведущих тест не выделил» — работай как без теста\./u);
 });

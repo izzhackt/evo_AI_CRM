@@ -3,12 +3,15 @@ import { SearchXIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { isAutopilotKey } from "@/lib/ai-agents/autopilot";
 import { spentTodayCents } from "@/lib/ai-agents/daily-cap";
 import { aiAgentHref } from "@/lib/v3/ai-agents-view";
 
 import type { TabRead } from "@/components/staff/ai-agents/AgentBody";
 import { AgentSetup } from "@/components/staff/ai-agents/AgentSetup";
 import type { NextAgentPageProps } from "./agent-defaults";
+import { AutopilotCard } from "./autopilot/AutopilotCard";
+import { AutopilotList } from "./autopilot/AutopilotList";
 import type { AgentGate } from "./agent-gate";
 import { BrainPanel } from "./brain/BrainPanel";
 import { AgentAlert, NextNotReady, NextUnavailable } from "./NextNotices";
@@ -36,8 +39,18 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
         : <AgentAlert tone="muted" testId="v3-aia-blocked-note">{blockedNote}</AgentAlert>;
 
   switch (tab) {
-    case "overview":
-      return <NextOverview detail={detail} digests={props.digests?.status === "available" ? props.digests.data.digests : []} now={now} canRun={canRun} setup={setup} canMakeTasks={Boolean(props.canMakeTasks) && !preview} />;
+    case "overview": {
+      // Авторежим куратора: миграции ещё нет в базе — карточки нет, сбой чтения говорится словами.
+      const auto = props.autopilot;
+      if (auto?.status === "available" && isAutopilotKey(key) && props.autopilotList) {
+        return <AutopilotList agentKey={key} view={auto.data} list={props.autopilotList} />;
+      }
+      const autopilot = auto && isAutopilotKey(key)
+        ? auto.status === "available" ? <AutopilotCard agentKey={key} view={auto.data} canEdit={canEdit} agentEnabled={detail.enabled} />
+          : auto.status === "not_ready" ? null : failure(auto, "авторежим", aiAgentHref(key, { tab: "overview" }))
+        : null;
+      return <NextOverview detail={detail} digests={props.digests?.status === "available" ? props.digests.data.digests : []} now={now} canRun={canRun} setup={setup} autopilot={autopilot} canMakeTasks={Boolean(props.canMakeTasks) && !preview} />;
+    }
     case "command":
       // «Чат» рисует полноэкранная рамка `NextChat` (холст «Чат C v2»), а не тело вкладки.
       return null;

@@ -16,10 +16,10 @@
 
 BEGIN;
 
-DO $a525_guard$
+DO $a527_guard$
 BEGIN
   IF to_regprocedure('platform_private.ai_channel_enabled(uuid,uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a525_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a527_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])') IS NULL
     OR to_regprocedure('platform_private.whatsapp_wazzup_send_allowed(uuid,uuid)') IS NULL
@@ -31,24 +31,24 @@ BEGIN
     OR to_regclass('platform_private.b2b_partner_conversations') IS NULL
     OR to_regclass('platform_private.b2b_partner_contacts') IS NULL
     OR to_regclass('platform_private.wazzup_send_bindings') IS NULL THEN
-    RAISE EXCEPTION 'a525_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a527_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   IF pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname = 'wazzup_operator_events_action_check'))
     IS DISTINCT FROM 'CHECK ((action = ANY (ARRAY[''transport.configure''::text, ''channel.bind''::text, ''key.provision''::text, ''send.configure''::text, ''instagram.bind''::text])))' THEN
-    RAISE EXCEPTION 'a525_operator_actions_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a527_operator_actions_drift' USING ERRCODE = '55000';
   END IF;
 END
-$a525_guard$;
+$a527_guard$;
 
 -- Подстановка в живое определение: ровно p_count совпадений, иначе откат всей миграции.
-CREATE FUNCTION pg_temp.a525_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
+CREATE FUNCTION pg_temp.a527_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE body TEXT; matches INTEGER;
 BEGIN
   body := pg_get_functiondef(to_regprocedure(p_signature));
   matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
   IF body IS NULL OR matches IS DISTINCT FROM p_count THEN
-    RAISE EXCEPTION 'a525_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a527_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(body, p_old, p_new);
 END $$;
@@ -127,10 +127,10 @@ ALTER TABLE platform_private.wazzup_operator_events ADD CONSTRAINT wazzup_operat
 
 -- Смена пути WhatsApp сбрасывает оба разрешения: отправки и автоответов. Выключение отправки тоже снимает разрешение
 -- автоответов: включить обратно отправку сотрудников не значит снова разрешить ночь.
-SELECT pg_temp.a525_replace('platform.whatsapp_transport_configure_v1(uuid,text,boolean,boolean,uuid)',
+SELECT pg_temp.a527_replace('platform.whatsapp_transport_configure_v1(uuid,text,boolean,boolean,uuid)',
   'send_enabled = FALSE, version = s.version + 1',
   'send_enabled = FALSE, ai_autosend_enabled = FALSE, version = s.version + 1');
-SELECT pg_temp.a525_replace('platform.whatsapp_transport_send_v1(uuid,boolean,uuid)',
+SELECT pg_temp.a527_replace('platform.whatsapp_transport_send_v1(uuid,boolean,uuid)',
   'SET send_enabled = p_enabled, version = s.version + 1',
   'SET send_enabled = p_enabled, ai_autosend_enabled = s.ai_autosend_enabled AND p_enabled, version = s.version + 1');
 
@@ -327,7 +327,7 @@ CREATE TRIGGER ai_autosend_log_channel BEFORE INSERT ON platform_private.ai_auto
 -- ---------------------------------------------------------------------------
 -- 4.1 Правила решения (275–277): общий выключатель, канал, партнёры; для отправки (не тихий режим) — путь и разрешение;
 --     согласие без запрета Instagram (его закрывает переключатель канала); личный чат Wazzup; комментарий под постом.
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   $old$    RETURN 'disabled';
   END IF;$old$,
   $new$    RETURN 'disabled';
@@ -341,7 +341,7 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private
   IF platform_private.ai_autosend_partner_chat(p_log.organization_id, p_log.conversation_id) THEN
     RETURN 'b2b_chat';
   END IF;$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   $old$  IF NOT platform_private.whatsapp_send_allowed(p_log.organization_id, p_log.conversation_id) THEN
     RETURN 'receive_only';
   END IF;$old$,
@@ -352,9 +352,9 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private
       RETURN v_reason;
     END IF;
   END IF;$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   'platform_private.ai_agent_conversation_ai_allowed(', 'platform_private.ai_assistant_consent_allowed(');
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   $old$  v_reason := platform_private.ai_autosend_text_reason(p_text);
   IF v_reason IS NOT NULL THEN
     RETURN v_reason;
@@ -367,14 +367,14 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private
     RETURN 'duplicate_of_unresolved';
   END IF;$new$);
 -- Тот же разрешающий путь без запрета Instagram: его закрывает переключатель канала выше.
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   $old$  IF v_conv.waha_session_name <> 'crm_primary' OR NOT EXISTS (SELECT 1 FROM platform_private.waha_direct_chat_bindings b
     WHERE b.organization_id = v_conv.organization_id AND b.conversation_id = v_conv.id
       AND b.waha_session_name = 'crm_primary') THEN$old$,
   $new$  IF NOT platform_private.ai_autosend_direct_chat(v_conv.organization_id, v_conv.id) THEN$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   $old$    RETURN 'history_message';
   END IF;$old$,
   $new$    RETURN 'history_message';
@@ -384,12 +384,12 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private
   END IF;$new$);
 
 -- 4.2 Авторизация (276): ответ CRM о сессии нужен только пути WAHA.
-SELECT pg_temp.a525_replace('platform.ai_autosend_authorize_v1(uuid,uuid,text,uuid)',
+SELECT pg_temp.a527_replace('platform.ai_autosend_authorize_v1(uuid,uuid,text,uuid)',
   'p_provider_status <> ''WORKING''',
   'NOT platform_private.ai_autosend_provider_ready(p_organization_id, p_provider_status)', 2);
 
 -- 4.3 Захват работы: проверка прямо перед отправкой.
-SELECT pg_temp.a525_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,integer,text,uuid)',
+SELECT pg_temp.a527_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,integer,text,uuid)',
   '  -- 325: WhatsApp подключён только на чтение: работа остаётся в очереди нетронутой (ворота отправки).',
   $new$  -- Ночной режим: автоответ проходит все правила ещё раз прямо перед отправкой.
   IF platform_private.ai_autosend_claim_blocked(p_organization_id, p_work_item_id) THEN
@@ -399,36 +399,36 @@ SELECT pg_temp.a525_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,
   -- 325: WhatsApp подключён только на чтение: работа остаётся в очереди нетронутой (ворота отправки).$new$);
 
 -- 4.4 «Отправлено» и уборка знают подтверждения Wazzup.
-SELECT pg_temp.a525_replace('platform.ai_autosend_record_v1(uuid,uuid,text,text,uuid)',
+SELECT pg_temp.a527_replace('platform.ai_autosend_record_v1(uuid,uuid,text,text,uuid)',
   $old$    WHERE b.organization_id = v_row.organization_id AND b.durable_work_item_id = v_row.work_item_id) THEN$old$,
   $new$    WHERE b.organization_id = v_row.organization_id AND b.durable_work_item_id = v_row.work_item_id)
     AND NOT EXISTS (SELECT 1 FROM platform_private.wazzup_send_bindings w
     WHERE w.organization_id = v_row.organization_id AND w.durable_work_item_id = v_row.work_item_id) THEN$new$);
-SELECT pg_temp.a525_replace('platform_ai_agent.maintenance_v1()',
+SELECT pg_temp.a527_replace('platform_ai_agent.maintenance_v1()',
   $old$        WHERE pb.organization_id = l.organization_id AND pb.durable_work_item_id = l.work_item_id LIMIT 1) b ON TRUE$old$,
   $new$        WHERE pb.organization_id = l.organization_id AND pb.durable_work_item_id = l.work_item_id
         UNION ALL SELECT wb.durable_work_item_id FROM platform_private.wazzup_send_bindings wb
         WHERE wb.organization_id = l.organization_id AND wb.durable_work_item_id = l.work_item_id LIMIT 1) b ON TRUE$new$);
 
 -- 4.5 Эхо своего ночного ответа — не ответ продавца.
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
   $old$            AND a.kind = 'ai_autosend'))$old$,
   $new$            AND a.kind = 'ai_autosend')
         AND NOT platform_private.ai_autosend_echo(m.organization_id, m.id))$new$);
 -- Wazzup не подтверждает неизвестный итог (сверка чтением есть только у WAHA): «unknown» держит чат, только пока свежий.
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
   $old$(s.status = 'unknown' AND NOT s.readback_settled))$old$,
   $new$(s.status = 'unknown' AND NOT s.readback_settled
           AND (COALESCE(s.claimed_at, s.authorized_at) > p_since OR NOT EXISTS (SELECT 1 FROM platform.communication_conversations wc
             WHERE wc.organization_id = p_organization_id AND wc.id = p_conversation_id
               AND wc.wazzup_channel_id IS NOT NULL))))$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_message_view(platform.communication_messages)',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_message_view(platform.communication_messages)',
   $old$    WHEN p_message.direction = 'inbound' THEN 'client'$old$,
   $new$    WHEN p_message.direction = 'inbound' THEN 'client'
     WHEN platform_private.ai_autosend_echo(p_message.organization_id, p_message.id) THEN 'autoreply'$new$);
 
 -- 4.6 Причины пропуска словами.
-SELECT pg_temp.a525_replace('platform_private.ai_autosend_reason_ru(text)',
+SELECT pg_temp.a527_replace('platform_private.ai_autosend_reason_ru(text)',
   $old$    ELSE 'Пропущено агентом'$old$,
   $new$    WHEN 'agents_off' THEN 'Все ИИ-агенты выключены'
     WHEN 'channel_off' THEN 'Помощник выключен для этого канала'
@@ -440,31 +440,31 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_reason_ru(text)',
     ELSE 'Пропущено агентом'$new$);
 
 -- 4.7 Очередь ночных решений: вместо запрета Instagram — переключатель канала.
-SELECT pg_temp.a525_replace('platform_ai_agent.autosend_due_v1(jsonb)',
+SELECT pg_temp.a527_replace('platform_ai_agent.autosend_due_v1(jsonb)',
   'OR platform_private.wazzup_is_instagram_conversation(v_msg.organization_id, v_conv.id) THEN',
   'OR NOT platform_private.ai_channel_enabled(v_msg.organization_id, v_conv.id) THEN');
-SELECT pg_temp.a525_replace('platform_ai_agent.autosend_due_v1(jsonb)',
+SELECT pg_temp.a527_replace('platform_ai_agent.autosend_due_v1(jsonb)',
   'ELSE ''instagram'' END', 'ELSE ''channel_off'' END');
 
 -- 4.8 Выключенный канал: опрос новых сообщений, память чата, «Помочь с ответом» и сводка.
-SELECT pg_temp.a525_replace('platform_ai_agent.inbound_since_v1(timestamp with time zone,uuid,integer)',
+SELECT pg_temp.a527_replace('platform_ai_agent.inbound_since_v1(timestamp with time zone,uuid,integer)',
   $old$      AND (c.wazzup_channel_id IS NULL OR platform_private.ai_assistant_transport_allowed(c.organization_id, c.id))$old$,
   -- Канал проверяется по найденной строке: так функция не вызывается для каждого чата без новых сообщений.
   $new$      AND (c.wazzup_channel_id IS NULL OR platform_private.ai_assistant_transport_allowed(c.organization_id, c.id))
       AND platform_private.ai_channel_enabled(hit.organization_id, hit.conversation_id)$new$);
-SELECT pg_temp.a525_replace('platform.ai_agent_ticket_v1(uuid,text,uuid,uuid)',
+SELECT pg_temp.a527_replace('platform.ai_agent_ticket_v1(uuid,text,uuid,uuid)',
   '  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: билет окна не выдаётся.',
   $new$  -- Ночной режим: помощник выключен для этого канала.
   IF p_purpose = 'answer' AND NOT platform_private.ai_channel_enabled(p_organization_id, p_conversation_id) THEN
     RAISE EXCEPTION 'ai_channel_off' USING ERRCODE = '42501';
   END IF;
   -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: билет окна не выдаётся.$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_ticket_allowed(platform_private.ai_tickets)',
+SELECT pg_temp.a527_replace('platform_private.ai_ticket_allowed(platform_private.ai_tickets)',
   '      -- 325: чат Wazzup без разрешения владельца окну ИИ недоступен.',
   $new$      -- Ночной режим: помощник выключен для этого канала.
       AND platform_private.ai_channel_enabled(p_ticket.organization_id, p_ticket.conversation_id)
       -- 325: чат Wazzup без разрешения владельца окну ИИ недоступен.$new$);
-SELECT pg_temp.a525_replace('platform_private.ai_memory_poke(uuid,boolean,integer)',
+SELECT pg_temp.a527_replace('platform_private.ai_memory_poke(uuid,boolean,integer)',
   '  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: сводка и интерес не собираются.',
   $new$  -- Ночной режим: помощник выключен для этого канала.
   IF NOT platform_private.ai_channel_enabled(
@@ -472,21 +472,21 @@ SELECT pg_temp.a525_replace('platform_private.ai_memory_poke(uuid,boolean,intege
     RETURN jsonb_build_object('conversationId', p_conversation_id, 'status', 'skipped', 'reason', 'ai_channel_off');
   END IF;
   -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: сводка и интерес не собираются.$new$);
-SELECT pg_temp.a525_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
+SELECT pg_temp.a527_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
   'IF NOT platform_private.ai_assistant_transport_allowed(v_org, p_conversation_id) THEN',
   'IF NOT platform_private.ai_assistant_transport_allowed(v_org, p_conversation_id)
     OR NOT platform_private.ai_channel_enabled(v_org, p_conversation_id) THEN');
-SELECT pg_temp.a525_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
+SELECT pg_temp.a527_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
   '''reason'', ''wazzup_ai_off'');',
   '''reason'', CASE WHEN platform_private.ai_channel_enabled(v_org, p_conversation_id) THEN ''wazzup_ai_off'' ELSE ''ai_channel_off'' END);');
-SELECT pg_temp.a525_replace('platform.ai_agent_memory_v1(uuid,uuid)',
+SELECT pg_temp.a527_replace('platform.ai_agent_memory_v1(uuid,uuid)',
   $old$v_gate AND v_allowed$old$,
   $new$v_gate AND v_allowed AND platform_private.ai_channel_enabled(p_organization_id, p_conversation_id)$new$, 3);
-SELECT pg_temp.a525_replace('platform.ai_agent_memory_v1(uuid,uuid)',
+SELECT pg_temp.a527_replace('platform.ai_agent_memory_v1(uuid,uuid)',
   $old$CASE WHEN v_memory.interest IS NOT NULL OR v_memory.summary IS NOT NULL THEN$old$,
   $new$CASE WHEN platform_private.ai_channel_enabled(p_organization_id, p_conversation_id)
       AND (v_memory.interest IS NOT NULL OR v_memory.summary IS NOT NULL) THEN$new$);
-SELECT pg_temp.a525_replace('platform.ai_agent_answer_current_v1(uuid,uuid,text)',
+SELECT pg_temp.a527_replace('platform.ai_agent_answer_current_v1(uuid,uuid,text)',
   '  SELECT * INTO v_answer FROM platform_private.ai_answers a',
   $new$  -- Ночной режим: помощник выключен для этого канала — старый черновик не показывается.
   IF NOT platform_private.ai_channel_enabled(p_organization_id, p_conversation_id) THEN
@@ -494,18 +494,18 @@ SELECT pg_temp.a525_replace('platform.ai_agent_answer_current_v1(uuid,uuid,text)
       'consentRecorded', v_settings.gemini_consent_at IS NOT NULL, 'studentAiAllowed', TRUE);
   END IF;
   SELECT * INTO v_answer FROM platform_private.ai_answers a$new$);
-SELECT pg_temp.a525_replace('platform.ai_agent_answer_insert_v1(uuid,uuid,text)',
+SELECT pg_temp.a527_replace('platform.ai_agent_answer_insert_v1(uuid,uuid,text)',
   '  v_settings := platform_private.ai_settings_row(p_organization_id);',
   $new$  -- Ночной режим: помощник выключен для этого канала — черновик не вставляется.
   IF NOT platform_private.ai_channel_enabled(p_organization_id, v_answer.conversation_id) THEN
     RAISE EXCEPTION 'ai_channel_off' USING ERRCODE = '42501';
   END IF;
   v_settings := platform_private.ai_settings_row(p_organization_id);$new$);
-SELECT pg_temp.a525_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
+SELECT pg_temp.a527_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
   $old$    AND platform_private.ai_agent_conversation_ai_allowed(c.organization_id, c.id)$old$,
   $new$    AND platform_private.ai_assistant_consent_allowed(c.organization_id, c.id)
     AND platform_private.ai_channel_enabled(c.organization_id, c.id)$new$);
-SELECT pg_temp.a525_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
+SELECT pg_temp.a527_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
   'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
 
 -- ---------------------------------------------------------------------------
@@ -530,15 +530,15 @@ GRANT EXECUTE ON FUNCTION platform.ai_agent_channels_v1(UUID), platform.ai_agent
   TO authenticated;
 GRANT EXECUTE ON FUNCTION platform.whatsapp_transport_ai_autosend_v1(UUID, BOOLEAN, UUID) TO service_role;
 
-DO $a525_verify$
+DO $a527_verify$
 BEGIN
   IF EXISTS (SELECT 1 FROM platform_private.ai_settings s WHERE s.instagram_enabled) THEN
-    RAISE EXCEPTION 'a525_instagram_on';
+    RAISE EXCEPTION 'a527_instagram_on';
   END IF;
   IF EXISTS (SELECT 1 FROM platform_private.whatsapp_transport_state s WHERE s.ai_autosend_enabled) THEN
-    RAISE EXCEPTION 'a525_autosend_on';
+    RAISE EXCEPTION 'a527_autosend_on';
   END IF;
 END
-$a525_verify$;
+$a527_verify$;
 
 COMMIT;

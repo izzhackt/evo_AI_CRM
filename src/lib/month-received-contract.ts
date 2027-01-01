@@ -5,7 +5,7 @@
  * ответ другой формы — ошибка, а не ноль.
  */
 export type MonthReceivedTotal = Readonly<{ currency: string; receivedMinor: string; studentCount: number }>;
-/** «Получено за месяц» по странам назначения (513): страна как записана в деле или продаже, '' — не указана. */
+/** «Получено за месяц» по странам назначения: страна как записана в деле или продаже, '' — не указана. */
 export type MonthReceivedCountry = Readonly<{ country: string; currency: string; receivedMinor: string }>;
 export type MonthReceived = Readonly<{
   year: number; month: number; totals: readonly MonthReceivedTotal[];

@@ -25,7 +25,7 @@ export type StudentDebtRow = Readonly<{
   hasUnconvertedPayments: boolean;
 }>;
 export type StudentDebtTotal = Readonly<{ currency: string; costMinor: number; paidMinor: number; debtMinor: number; rowCount: number }>;
-/** Долг по странам назначения (513): страна как записана в деле или продаже, '' — не указана. */
+/** Долг по странам назначения: страна как записана в деле или продаже, '' — не указана. */
 export type StudentDebtCountry = Readonly<{ country: string; currency: string; debtMinor: number }>;
 export type StudentDebts = Readonly<{
   rows: readonly StudentDebtRow[]; totals: readonly StudentDebtTotal[]; rowCount: number; truncated: boolean;

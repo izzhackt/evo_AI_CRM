@@ -62,7 +62,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "department-reports-source.ts", // «Отделы» во вкладке «Отчётов» (411, 08.12.2026): platform.department_reports_v1, session
     "department-reports-view.ts", // 08.12.2026: чистые правила вкладки «Отделы» без Supabase
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
-    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1 (513), session
+    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1, session
     "finance-dashboard.ts", // дашборд «Финансового отчёта» (31.12.2026): чистая раскладка готовых чтений, без Supabase
     "finance-entry-source.ts",
     "funnel-broadcast-contract.ts", // «Рассылка» из воронки (483, 27.12.2026): договор сервера и браузера, без Supabase
@@ -103,8 +103,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
     "navigation.ts",
-    "onec-export-actions.ts", // выгрузка в 1С (514, 31.12.2026): кнопка «Скачать для 1С», RPC сотрудника от его имени
-    "onec-export-source.ts", // «выгружено до» для 1С (514), session
+    "onec-export-actions.ts", // выгрузка в 1С (31.12.2026): кнопка «Скачать для 1С», RPC сотрудника от его имени
+    "onec-export-source.ts", // «выгружено до» для 1С, session
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): replaced by
@@ -244,7 +244,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "country-curators-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "department-reports-source.ts", // 411 (08.12.2026)
     "document-suggestions-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
-    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1 (513), session
+    "finance-dashboard-source.ts", // дашборд «Финансового отчёта» (31.12.2026): platform.finance_schedule_v1, session
     "finance-entry-source.ts",
     "funnel-source.ts",
     "inbox-calls-source.ts", // звонки в чате «WhatsApp» (26.12.2026): ворота перед telephony-lead-calls-source.ts
@@ -264,7 +264,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
-    "onec-export-source.ts", // выгрузка в 1С (514, 31.12.2026)
+    "onec-export-source.ts", // выгрузка в 1С (31.12.2026)
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): see the file

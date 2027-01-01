@@ -22,7 +22,7 @@ export type OverviewInputs = Readonly<{
   payments: MonthReceivedRead;
   departments: DepartmentReportsRead;
   debts: StudentDebtsRead;
-  /** График платежей (513): просрочка — сигнал; нет чтения — строки нет. */
+  /** График платежей: просрочка — сигнал; нет чтения — строки нет. */
   schedule?: FinanceScheduleRead;
   portal: PortalUsageRead;
 }>;

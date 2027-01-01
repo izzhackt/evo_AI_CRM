@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { HelpTip } from "@/components/kit";
+import { StatusChip } from "@/components/staff/blocks/StatusChip";
 import type { FinanceDashboard, Money, MoneyBlock } from "@/lib/v3/finance-dashboard";
 
 import { amount, DEBT_RULE } from "./StudentDebtsNext";
@@ -55,13 +56,16 @@ export function FinanceTiles({ dashboard }: Readonly<{ dashboard: FinanceDashboa
         {expected.status === "failed" ? failed : <>
           <MoneyFigures block={expected} empty={`В ближайшие ${expected.days} дней по графику ничего не ждём`} />
           {expected.lines.length > 0 ? <p className="mt-2 t-meta text-fg-2">за {expected.days} дней вперёд · студентов: {expected.students}</p> : null}
-          {expected.undated.length > 0 ? <p className="mt-2 t-meta tabular-nums text-fg-2" data-testid="finance-undated">Без срока: {list(expected.undated)}</p> : null}
+          {/* Платежи без даты не станут ни ожидаемыми, ни просроченными: это видно сразу. */}
+          {expected.undated.length > 0 ? <p className="mt-2 tabular-nums" data-testid="finance-undated"><StatusChip label={`Без срока: ${list(expected.undated)}`} tone="warn" wrap /></p> : null}
         </>}
       </Tile>
       <Tile label="Просрочено" help={HELP.overdue} testId="finance-overdue">
         {overdue.status === "failed" ? failed : <>
           <MoneyFigures block={overdue} tone="danger" empty="Просроченных платежей нет" />
           {overdue.students > 0 ? <p className="mt-2 t-meta text-fg-2">студентов: {overdue.students}</p> : null}
+          {overdue.lines.length === 0 && expected.status !== "failed" && expected.undated.length > 0
+            ? <p className="mt-2 t-meta text-fg-2">Платежи без срока просроченными не считаются.</p> : null}
         </>}
       </Tile>
       <Tile label="Долг по договорам" help={DEBT_RULE} testId="finance-debt">

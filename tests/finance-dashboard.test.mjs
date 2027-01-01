@@ -147,6 +147,10 @@ test("the schedule answer is read strictly, extra keys are tolerated", () => {
   const schedule = parseFinanceSchedule(rawSchedule(), ORG);
   assert.deepEqual(schedule.rates, { USD: 88, EUR: 102 });
   assert.equal(schedule.talk.length, 2);
+  // Просроченные и ближайшие ограничены порознь, по 100: вместе до 200 строк.
+  const rows = (n) => ({ talk: Array.from({ length: n }, () => rawSchedule().talk[0]), talk_count: n });
+  assert.equal(parseFinanceSchedule(rawSchedule(rows(200)), ORG).talk.length, 200);
+  assert.throws(() => parseFinanceSchedule(rawSchedule(rows(201)), ORG));
   const [first, second] = rawSchedule().totals;
   for (const bad of [{ schema_version: 2 }, { organization_id: CASE_A }, { today: "31.12.2026" }, { talk_count: 1 }, { overdue_students: -1 },
     { totals: [first, first] }, { totals: [{ ...second, overdue_minor: "0" }] }, { talk: [{ ...rawSchedule().talk[0], amount_minor: 0 }] },
@@ -195,6 +199,8 @@ test("the screen: four figures, who to talk to with a link to «Деньги», 
   assert.match(empty, /Ближайший срок — 10\.01\./u);
   assert.match(empty, /Без срока 5\s000 USD: такие платежи сюда не попадают, поставьте срок в деле\./u);
   assert.match(empty, /Просроченных платежей нет/u);
+  assert.match(empty, /Без срока: 5\s000 USD/u);
+  assert.match(empty, /Платежи без срока просроченными не считаются\./u);
 
   const failed = text(render(financeDashboard({ today: "2026-12-31", received: { status: "unavailable" }, debts: { status: "unavailable" }, schedule: { status: "unavailable" } })));
   assert.match(failed, /Не загрузилось/u);

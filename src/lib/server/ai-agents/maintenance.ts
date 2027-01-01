@@ -16,6 +16,7 @@ import {
   type AiAgentsRuntimeDeps,
   type ServiceClient,
 } from "./deps.ts";
+import { drainAiAgentEvents } from "./event-queue.ts";
 import { readOrganizationId } from "./env.ts";
 import {
   anthropicRequestIdField,
@@ -289,6 +290,18 @@ export async function runAiAgentsMaintenance(
       log.open_failed = closed.failed;
       failures += 1;
       seen.requestId ??= closed.requestId;
+    }
+
+    // 4. Очередь событий: то, что ждало конца запуска или нового окна, не ждёт следующего сообщения.
+    if (!shouldStop()) {
+      const drained = await drainAiAgentEvents({ anthropic, client, organizationId, deps });
+      log.events_queue = drained.queue === "ok" ? "ok" : drained.queue === "missing" ? "unavailable" : "unreadable";
+      log.events_started = drained.started;
+      if (drained.queue === "failed") failures += 1;
+      if (drained.failed > 0) {
+        log.events_failed = drained.failed;
+        failures += 1;
+      }
     }
 
     if (shouldStop()) log.budget_exhausted = true;

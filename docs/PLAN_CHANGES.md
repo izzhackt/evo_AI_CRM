@@ -65965,3 +65965,21 @@ Reviewer notes: pending independent review on the exact PR head.
   ошибки на вкладке «История», поэтому чиним вперёд.
 - Validation: типы и линт, `npm run verify`, SQL-наборы новых миграций на одноразовой базе, проход по стенду с выдуманными
   данными на 1440 и 1024 px, после выпуска — проверка ревизии образа и ответа сайтов.
+
+## 2027-01-01 - Event runs of agents: one at a time, own chat only, missed events queued
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture; acceptance criteria.
+
+Affected plan section: AI agents, event triggers (website lead, incoming WhatsApp).
+
+Reason: MCP tools identify the agent, not the run, so parallel event runs of one agent could read each other's chats; lists and search were not limited at all; messages that arrived during a run, in the same five-minute window or over the daily cap were dropped.
+
+Decision: one open event run per agent (a run that failed without a confirmed session still counts for an hour); during it only the event's chat, lead, case and client plus references without client data are open; events wait in `ai_agent_event_queue` and are claimed on the next event or maintenance pass; a wake-up without a chat id queues unanswered chats instead of starting an organisation-wide run. No switch is turned on by this change.
+
+Validation impact: SQL suite `platform_ai_agent_event_queue.sql` in the migration boundary; dispatch, maintenance, MCP and webhook tests updated.
+
+Reviewer notes: while an event run is open, a staff «Поручить» to the same agent is limited the same way (tools cannot tell runs apart).

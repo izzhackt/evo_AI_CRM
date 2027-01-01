@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { dispatchAiAgentEvent, eventDedupeKey, scheduleAiAgentEvent } from "../src/lib/server/ai-agents/dispatch.ts";
-import { fakeClaude, fakeRpc, runtimeDeps, claudeError, NOW, ORG } from "./ai-agents-fakes.mjs";
+import { eventQueue, fakeClaude, fakeRpc, runtimeDeps, claudeError, NOW, ORG } from "./ai-agents-fakes.mjs";
 
 const REQUEST_ID = "9f3c1d52-7a84-4e0b-9c61-2d5b8e7a4f10";
 const RUN = "77777777-7777-4777-8777-777777777777";
@@ -29,8 +29,9 @@ const TARGET = {
 // проверяет tests/ai-agents-daily-cap.test.mjs.
 const NO_SPEND = () => ({ data: { day: "2026-10-22", dayStart: "2026-10-21T18:00:00+00:00", spentCents: 0, open: [] } });
 
-function setup({ targets = [TARGET], reserve, sessions, env, update, events, isTest } = {}) {
+function setup({ targets = [TARGET], reserve, sessions, env, update, events, isTest, queue = eventQueue() } = {}) {
   const service = fakeRpc({
+    ...queue.handlers,
     ...(isTest === undefined ? {} : { ai_agent_runtime_event_lead_is_test_v1: typeof isTest === "function" ? isTest : () => ({ data: isTest }) }),
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: targets }),
     ai_agent_runtime_daily_spend_v1: NO_SPEND,
@@ -42,7 +43,7 @@ function setup({ targets = [TARGET], reserve, sessions, env, update, events, isT
     ...(events ? { "POST /v1/sessions/:s/events": events } : {}),
   });
   const { deps, logs } = runtimeDeps({ claude, service, env });
-  return { service, claude, deps, logs };
+  return { service, claude, deps, logs, queue };
 }
 
 test("dispatch: заявка сайта — резерв, сессия с событием и запись running", async () => {
@@ -92,10 +93,6 @@ test("dispatch: WhatsApp — дедупликация окном 5 минут, �
   assert.notEqual(key(early), key(nextWindow));
   assert.equal(eventDedupeKey({ kind: "website_lead", ref: REQUEST_ID }, NOW), `wl:${REQUEST_ID}`);
 
-  const { service, claude, deps } = setup();
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: null }, deps), { started: 1 });
-  assert.equal(service.called("ai_agent_runtime_run_reserve_v1")[0].args.p_dedupe_key, key(NOW));
-  assert.match(claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text, /list_conversations/u);
 });
 
 const CHAT_A = "3b1f6a52-0c4e-4d8a-9a17-5e2c7f9d1a01";
@@ -146,6 +143,7 @@ test("dispatch: заявка сайта — запуск привязан к з�
   const LEAD = "5c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5";
   const { claude } = setup();
   const withTrigger = fakeRpc({
+    ...eventQueue().handlers,
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
     ai_agent_runtime_daily_spend_v1: NO_SPEND,
     ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
@@ -169,11 +167,69 @@ test("dispatch: запись события на запуск не удалас�
   assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
 });
 
-test("dispatch: событие без id (обход по таймеру) к событию не привязывается", async () => {
-  const { service, deps } = setup();
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: null }, deps), { started: 1 });
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: "не-uuid" }, deps), { started: 1 });
-  assert.equal(service.called("ai_agent_runtime_run_trigger_v1").length, 0);
+test("dispatch: догрузка без id чата — неотвеченные чаты идут через очередь, каждый запуск привязан к своему чату", async () => {
+  for (const ref of [null, "не-uuid"]) {
+    const queue = eventQueue({ sweep: [CHAT_A, CHAT_B] });
+    const { service, claude, deps } = setup({ queue });
+    assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref }, deps), { started: 1 });
+    assert.equal(service.called("ai_agent_runtime_event_sweep_v1").length, 1);
+    assert.equal(service.called("ai_agent_runtime_event_defer_v1").length, 0);
+    const text = claude.callsFor("POST", "/v1/sessions")[0].body.initial_events[0].content[0].text;
+    assert.ok(text.includes(CHAT_A) && !text.includes(CHAT_B), "за проход — один запуск агента, только про свой чат");
+    assert.doesNotMatch(text, /list_conversations|list_leads/u, "запуск по событию не обходит базу");
+    assert.deepEqual(service.called("ai_agent_runtime_run_trigger_v1").map((call) => call.args.p_ref), [CHAT_A]);
+    assert.deepEqual(queue.rows.map((row) => row.ref), [CHAT_B], "второй чат ждёт в очереди");
+  }
+});
+
+test("dispatch: агент занят — законченный запуск закрывается, и событие берётся из очереди второй раз", async () => {
+  const queue = eventQueue({ busy: ["sales"] });
+  const service = fakeRpc({
+    ...queue.handlers,
+    ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
+    ai_agent_runtime_daily_spend_v1: NO_SPEND,
+    ai_agent_runtime_run_reserve_v1: () => ({ data: { reserved: true, runId: RUN } }),
+    ai_agent_runtime_runs_open_v1: () => ({ data: [
+      { runId: RUN_OLD, agentKey: "sales", sessionId: "sesn_old", status: "running", startedAt: new Date(NOW - 5 * 60_000).toISOString(), lastReconciledAt: null },
+    ] }),
+    ai_agent_runtime_run_update_v1: () => ({ data: { ok: true } }),
+  });
+  const claude = fakeClaude({
+    "GET /v1/sessions/sesn_old": { id: "sesn_old", status: "idle", usage: { input_tokens: 5, output_tokens: 1 } },
+    "GET /v1/sessions/:s/events": { data: [], next_page: null },
+    "POST /v1/sessions": () => ({ id: "sesn_new", status: "running" }),
+  });
+  const { deps } = runtimeDeps({ claude, service });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_A }, deps), { started: 1 });
+  assert.equal(service.called("ai_agent_runtime_event_claim_v1").length, 2);
+  assert.equal(service.called("ai_agent_runtime_run_update_v1")[0].args.p_run_id, RUN_OLD, "старый запуск закрыт по сессии");
+});
+
+test("dispatch: агент занят по-настоящему — событие остаётся в очереди, сессия не создаётся", async () => {
+  const queue = eventQueue();
+  queue.handlers.ai_agent_runtime_event_claim_v1 = () => ({ data: { items: [], busy: ["sales"] } });
+  const { service, claude, deps } = setup({ queue });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_A }, deps), { started: 0 });
+  assert.deepEqual(queue.rows.map((row) => row.ref), [CHAT_A]);
+  assert.equal(service.called("ai_agent_runtime_run_reserve_v1").length, 0);
+  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 0);
+});
+
+test("dispatch: очередь не записалась — событие запускается сразу и не теряется", async () => {
+  const queue = eventQueue();
+  delete queue.handlers.ai_agent_runtime_event_defer_v1;
+  const { service, claude, deps, logs } = setup({ queue });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: REQUEST_ID }, deps), { started: 1 });
+  assert.equal(service.called("ai_agent_runtime_run_reserve_v1").length, 1);
+  assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
+  assert.ok(logs.some((entry) => entry.op === "dispatch_defer" && entry.status === "error"));
+});
+
+test("dispatch: заявка сайта без id заявки не запускается", async () => {
+  const { service, claude, deps } = setup();
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "website_lead", ref: null }, deps), { started: 0 });
+  assert.equal(service.called("ai_agent_runtime_run_reserve_v1").length, 0);
+  assert.equal(claude.calls.length, 0);
 });
 
 test("dispatch: резерв отказал (повтор или уже идёт запуск) — сессия не создаётся", async () => {
@@ -191,6 +247,7 @@ test("dispatch: резерв отказал (повтор или уже идёт
 test("dispatch: прошлый запуск по событию закончился, но не закрыт — закрывается по сессии, резерв повторяется и сессия стартует", async () => {
   let reserveCalls = 0;
   const service = fakeRpc({
+    ...eventQueue().handlers,
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
     ai_agent_runtime_daily_spend_v1: NO_SPEND,
     ai_agent_runtime_run_reserve_v1: () => {
@@ -208,7 +265,7 @@ test("dispatch: прошлый запуск по событию закончил
     "POST /v1/sessions": () => ({ id: "sesn_new", status: "running" }),
   });
   const { deps } = runtimeDeps({ claude, service });
-  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: null }, deps), { started: 1 });
+  assert.deepEqual(await dispatchAiAgentEvent({ kind: "whatsapp_inbound", ref: CHAT_A }, deps), { started: 1 });
 
   assert.equal(reserveCalls, 2);
   const updates = service.called("ai_agent_runtime_run_update_v1").map((call) => [call.args.p_run_id, call.args.p_patch.status]);
@@ -220,6 +277,7 @@ test("dispatch: прошлый запуск по событию закончил
 test("dispatch: запуск по событию действительно идёт — после сверки резерв отказывает снова, сессия не создаётся", async () => {
   let reserveCalls = 0;
   const service = fakeRpc({
+    ...eventQueue().handlers,
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: [TARGET] }),
     ai_agent_runtime_daily_spend_v1: NO_SPEND,
     ai_agent_runtime_run_reserve_v1: () => { reserveCalls += 1; return { data: { reserved: false, reason: "run_in_progress", existingRunId: RUN_OLD } }; },

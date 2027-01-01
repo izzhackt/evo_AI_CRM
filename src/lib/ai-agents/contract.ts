@@ -351,6 +351,11 @@ export const AI_AGENT_RUNTIME_RPC = {
   eventLeadIsTest: "ai_agent_runtime_event_lead_is_test_v1",
   /** Миграция 420: запись события (заявка сайта, беседа WhatsApp) на запуск по событию; возвращает лид события. */
   runTrigger: "ai_agent_runtime_run_trigger_v1",
+  /** Миграция `platform_ai_agent_event_queue`: отложенные события. Кладём то, что не стартовало, берём по одному на свободного агента, догрузку без id чата
+   * раскладываем по неотвеченным чатам. */
+  eventDefer: "ai_agent_runtime_event_defer_v1",
+  eventClaim: "ai_agent_runtime_event_claim_v1",
+  eventSweep: "ai_agent_runtime_event_sweep_v1",
   /** Миграция 420: беседа входящего сообщения WAHA по его id; приём передаёт её в событие агентов. */
   wahaMessageConversation: "ai_agent_runtime_waha_message_conversation_v1",
   draftGet: "ai_agent_runtime_draft_get_v1",

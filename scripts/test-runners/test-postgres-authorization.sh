@@ -9326,6 +9326,32 @@ SQL
       exit 1
     fi
   fi
+  # «ИИ-агенты»: запуск по событию видит только свой чат, пропущенные события ждут в очереди. Matched by name, not number.
+  # Right after the migration: a second apply refuses (event_queue_already_applied), then the suite, insisting on its marker:
+  # one open event run per agent, the scope of that run, the queue (claim, covered, answered, disabled, aged) and the sweep.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_event_queue.sql ]]; then
+    event_queue_again_log="$(mktemp -t evo-event-queue-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$event_queue_again_log" 2>&1; then
+      echo "the event queue migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "event_queue_already_applied" "$event_queue_again_log"; then
+      echo "a second apply of the event queue migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$event_queue_again_log" >&2
+      exit 1
+    fi
+    rm -f "$event_queue_again_log"
+    event_queue_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_event_queue.sql </dev/null)"
+    printf '%s\n' "$event_queue_log"
+    if ! grep -q 'AIQ_AI_AGENT_EVENT_QUEUE_SUITE_PASSED' <<<"$event_queue_log"; then
+      echo "platform_ai_agent_event_queue.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.

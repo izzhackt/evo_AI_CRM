@@ -17,7 +17,7 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const ORIGIN = "http://localhost:4173";
 
 const ENTRY = `
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChineseLessonForm } from "./src/components/staff/marketing-next/ChineseLessonForm.tsx";
 import { DepartmentsNext } from "./src/components/staff/settings-next/DepartmentsNext.tsx";
@@ -31,8 +31,12 @@ import { TeamChatMessageRow } from "./src/components/staff/team-chat/TeamChatMes
 import { useAdmissionsBoard } from "./src/components/staff/admissions-board/useAdmissionsBoard.ts";
 import { ApplicationDecision } from "./src/components/staff/admissions/StudentApplications.tsx";
 import { FinanceEntryForm } from "./src/components/staff/profile/FinanceEntryForms.tsx";
+import { ManualLeadFields } from "./src/components/staff/ManualLeadFields.tsx";
+import { NextStepEditor } from "./src/components/staff/students/NextStepEditor.tsx";
 import { useDirtyGuard } from "./src/components/staff/ai-agents/useDirtyGuard.ts";
 import { ViewAsMenu } from "./src/components/staff/view-as/ViewAsMenu.tsx";
+import { ViewOnlyNotice } from "./src/components/staff/view-as/ViewOnlyNotice.tsx";
+import { InboxAiAssistant } from "./src/components/staff/inbox/InboxAiAssistant.tsx";
 import { LoginForm } from "./src/components/AuthForms.tsx";
 import { InboxMessageMedia } from "./src/components/staff/inbox/InboxMessageMedia.tsx";
 import { ApplicationCreateDialog } from "./src/components/staff/profile/ApplicationCreateDialog.tsx";
@@ -45,6 +49,11 @@ function RoleFormProbe() {
     createElement("textarea", { name: "reason", "aria-label": "Причина" }),
     createElement("input", { type: "checkbox", name: "confirm_impact", value: "yes", "aria-label": "Проверено" })));
 }
+// Поля «Добавить лида» внутри своей формы, как в окне.
+function ManualLeadProbe() {
+  return createElement("form", null, createElement(ManualLeadFields, { idPrefix: "lead", problems: {}, ownerId: "m-1",
+    owners: [{ id: "m-1", displayName: "Айдай Примерова" }], channelUnknown: false }));
+}
 // Страница с несохранённым полем: ссылка окна «Новая задача», обычная ссылка и «Смотреть как».
 function GuardProbe() {
   useDirtyGuard(true, "Уйти без сохранения?");
@@ -55,6 +64,19 @@ function GuardProbe() {
     createElement(ViewAsMenu, { people: [{ id: "p-1", name: "Айдай Примерова" }], viewing: null, rail: false,
       pickAction: () => { record("pick"); }, exitAction: () => {} }, "Меню"));
 }
+// Под «Смотреть как»: несохранённое поле и кнопка, которая пишет в наш маршрут.
+function ViewOnlyProbe() {
+  useDirtyGuard(true, "Уйти без сохранения?");
+  return createElement("div", null,
+    createElement("button", { type: "button", onClick: () => { void fetch("/api/v3/contract", { method: "POST" }).then(() => window.__calls.push({ name: "answered", args: [] })); } }, "Сохранить"),
+    createElement(ViewOnlyNotice));
+}
+// Окно помощника в чате: кнопка живёт в месте, которое даёт строка поля ответа.
+function AssistantProbe() {
+  const [slot, setSlot] = useState(null);
+  return createElement("div", null, createElement("div", { ref: setSlot }), createElement(InboxAiAssistant, {
+    conversationId: "c-1", latestInboundMessageId: null, config: { featureOn: true }, triggerSlot: slot, fieldHasText: false, onInsert: () => {} }));
+}
 // Движок доски поступления без вёрстки: перемещение, «Отменить», строка итога и этап узкого вида.
 function BoardProbe(props) {
   const board = useAdmissionsBoard(props);
@@ -64,7 +86,7 @@ function BoardProbe(props) {
     createElement("p", { role: "status" }, board.moveText ?? ""),
     createElement("span", { "data-narrow": "" }, board.narrowStage));
 }
-const COMPONENTS = { ApplicationCreateDialog, ProfileAdmissionsWorkspacePanel, InboxMessageMedia, LoginForm, ProfileDocumentsClient, RoleFormProbe, ApplicationDecision, BoardProbe, ChineseLessonForm, FinanceEntryForm, GuardProbe, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
+const COMPONENTS = { AssistantProbe, ViewOnlyProbe, ManualLeadProbe, NextStepEditor, ApplicationCreateDialog, ProfileAdmissionsWorkspacePanel, InboxMessageMedia, LoginForm, ProfileDocumentsClient, RoleFormProbe, ApplicationDecision, BoardProbe, ChineseLessonForm, FinanceEntryForm, GuardProbe, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
 const app = createRoot(document.getElementById("root"));
 const noop = () => {};
 window.__mount = (name, props) => app.render(createElement(COMPONENTS[name], {
@@ -607,6 +629,51 @@ test("a refused payment keeps the chosen obligation and amount", async (t) => {
   assert.deepEqual(errors, []);
 });
 
+test("a past or far date is pointed out under the step, new-lead and payment fields and never blocks (№41)", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, errors } = kit;
+
+  await mount("NextStepEditor", { today: "2027-01-01", requestId: "60000000-0000-4000-8000-000000000005",
+    row: { studentCaseId: "60000000-0000-4000-8000-000000000004", nextAction: "Позвонить", nextActionDueOn: "2026-12-01", admissionsVersion: "1" } });
+  const step = page.locator("input[type=date]");
+  await page.getByText("Дата в прошлом").waitFor();
+  await step.fill("2999-12-31");
+  await page.getByText("Проверьте год").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Сохранить" }).isEnabled(), true, "предупреждение не запрещает");
+  await step.fill("");
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  assert.equal(await step.getAttribute("aria-invalid"), "true");
+  assert.match(await step.evaluate((input) => input.getAttribute("aria-describedby").split(" ")
+    .map((id) => document.getElementById(id).textContent).join("")), /Выберите дату или другой срок\./u);
+
+  await mount("ManualLeadProbe", {});
+  await page.getByText("Следующее действие").click();
+  await page.locator("input[name=due_date]").fill("2020-01-01");
+  await page.getByText("Дата в прошлом").waitFor();
+  await page.locator("input[name=due_date]").fill("2999-01-01");
+  await page.getByText("Проверьте год").waitFor();
+
+  await page.evaluate(() => { window.__answers = { saveFinanceEntryAction: (previous) => ({ ...previous, status: "invalid" }) }; });
+  await mount("FinanceEntryForm", { operation: "payment", requestId: "60000000-0000-4000-8000-000000000006",
+    workspace: { caseId: "60000000-0000-4000-8000-000000000004", events: [], canCreate: true, canRecord: true, canReadEvents: true,
+      obligations: [{ id: "60000000-0000-4000-8000-00000000000a", label: "Платёж", currency: "USD", amountMinor: "100000",
+        outstandingMinor: "100000", dueAt: null }] } });
+  await page.locator("summary").click();
+  // Прошлый день у полученной оплаты — норма, странный год — нет.
+  await page.locator("input[name=at]").fill("2026-12-01T10:00");
+  assert.equal(await page.getByText("Проверьте год").count(), 0);
+  await page.locator("input[name=at]").fill("0027-01-01T10:00");
+  await page.getByText("Проверьте год").waitFor();
+  for (const [name, value] of [["source", "касса"], ["evidence", "чек 7"], ["amount", "250"], ["reason", "по договору"]]) {
+    await page.locator(`input[name=${name}]`).fill(value);
+  }
+  await page.locator("fieldset button").click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await page.getByText("Проверьте год").count(), 1, "отказ оставил набранное — и предупреждение о нём");
+  assert.deepEqual(errors, []);
+});
+
 test("unsaved fields: «Смотреть как» asks first, the in-place «Создать задачу» link does not", async (t) => {
   const kit = await open(t);
   if (!kit) return;
@@ -809,5 +876,41 @@ test("«Партнёр и решение» of a university row posts that applic
   await mount("ProfileAdmissionsWorkspacePanel", { ...props, actor: { ...props.actor, systemRole: "staff" } });
   await row.getByRole("button", { name: "Ещё: Вымышленный университет" }).waitFor({ state: "detached" });
   assert.match(await row.textContent(), /Партнёр: Партнёр Выдуманный/);
+  assert.deepEqual(errors, []);
+});
+
+test("while viewing as someone, a refused write says «Только просмотр», and «Понятно» reloads without asking about drafts", async (t) => {
+  const kit = await open(t, { routes: {
+    "/api/v3/contract": (route) => route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"view_as_read_only"}' }),
+  } });
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  const questions = [];
+  page.on("dialog", (dialog) => { questions.push(dialog.type()); void dialog.dismiss(); });
+  await mount("ViewOnlyProbe", {});
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  const notice = page.getByRole("dialog", { name: "Только просмотр: изменения недоступны." });
+  await notice.waitFor();
+  assert.equal((await calls("answered")).length, 0, "the component never sees the refusal");
+
+  await Promise.all([page.waitForEvent("load"), notice.getByRole("button", { name: "Понятно" }).click()]);
+  assert.deepEqual(questions, []);
+  assert.equal(await page.evaluate(() => window.__calls === undefined), true, "the page was loaded again");
+  assert.deepEqual(errors, []);
+});
+
+test("while viewing as someone, the chat assistant says it is not called here and offers no retry", async (t) => {
+  const view = { consentRecorded: true, lastMessageDirection: "inbound", latestInboundMessageId: AIGERIM, answer: null };
+  const kit = await open(t, { routes: {
+    "/api/v3/ai-agent/conversations/c-1/answer": (route) => route.request().method() === "POST"
+      ? route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"view_as_read_only"}' })
+      : route.fulfill({ contentType: "application/json", body: JSON.stringify({ featureOn: true, view }) }),
+  } });
+  if (!kit) return;
+  const { page, mount, errors } = kit;
+  await mount("AssistantProbe", {});
+  await page.getByRole("button", { name: "Помочь с ответом — открыть помощника" }).click();
+  await page.getByText("В просмотре роли помощник не вызывается.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Попробовать снова" }).count(), 0);
   assert.deepEqual(errors, []);
 });

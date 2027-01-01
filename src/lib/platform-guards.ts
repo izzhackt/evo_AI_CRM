@@ -11,6 +11,7 @@ import {
 import {
   platformHomeRoute,
 } from "./platform-route-contract";
+import { reportViewAsRefusal } from "./view-as.ts";
 
 export { platformHomeRoute };
 
@@ -36,14 +37,18 @@ export async function requirePlatformCapability(
   return actor;
 }
 
-/** UI permission hints cannot replace the object RPC check. Preview and «Смотреть как» never write. */
+/**
+ * UI permission hints cannot replace the object RPC check. Preview and «Смотреть как» never write.
+ * Под чужими глазами страница говорит «Только просмотр» и не уходит на «нет доступа» (view-as/ViewOnlyNotice).
+ */
 export async function requirePlatformMutationCapability(
   capability: FixedRoleCapability,
   from: string,
 ): Promise<ActivePlatformActor> {
+  // Отметка — до проверки права: под чужими глазами ни один уход отсюда не должен дойти до экрана.
+  if ((await requirePlatformStaffActor()).viewOnly) await reportViewAsRefusal();
   const actor = await requirePlatformCapability(capability, from);
-  if (isStaffPreview(actor)) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
-  if (actor.viewOnly) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
+  if (isStaffPreview(actor) || actor.viewOnly) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
   return actor;
 }
 

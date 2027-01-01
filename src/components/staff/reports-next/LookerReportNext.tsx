@@ -17,14 +17,17 @@ const REPORT_SETTINGS_HREF = "/settings?section=reports";
  * Отчёт Looker Studio в «Новом виде» — один блок на «Маркетинг → Отчёты» и «Финансы». CRM цифр не рисует: окно отчёта Google,
  * кнопка «Открыть в новой вкладке» и строка о доступе (изнутри CRM не определить, что Google отказал окну, поэтому она
  * постоянная). Адрес окна по-прежнему собирается здесь из идентификаторов (`lookerEmbedUrl`), что бы ни лежало в строке базы.
- * Откуда цифры — строка страницы (`meta` шапки); нет ссылки или чтение не удалось — честное пустое состояние, без нулей.
+ * Откуда цифры — строка страницы (`meta` шапки), а где на странице есть и другие данные («Финансовый отчёт») — строка внутри
+ * карточки (`source`); нет ссылки или чтение не удалось — честное пустое состояние, без нулей.
  */
-export function LookerReportNext({ reportKey, read, canManage, retryHref, adminNote }: Readonly<{
+export function LookerReportNext({ reportKey, read, canManage, retryHref, source, adminNote }: Readonly<{
   reportKey: ReportKey;
   read: ReportLinkRead;
   canManage: boolean;
   /** Адрес этой же страницы для «Обновить». */
   retryHref: string;
+  /** Откуда цифры отчёта: видимая строка в карточке. */
+  source?: string;
   /** Напоминание только администратору: снятие роли в CRM не закрывает отчёт в Google. */
   adminNote?: string;
 }>) {
@@ -52,6 +55,7 @@ export function LookerReportNext({ reportKey, read, canManage, retryHref, adminN
           </p>
         ) : undefined}
       >
+        {source ? <p className="px-5 pb-3 t-body-compact text-fg-2">{source}</p> : null}
         {frame ? (
           <LookerFrameNext src={frame.embed} title={`Отчёт Looker Studio: ${REPORT_TITLE[reportKey]}`} openUrl={frame.open} />
         ) : read.status === "available" && !link?.configured ? (

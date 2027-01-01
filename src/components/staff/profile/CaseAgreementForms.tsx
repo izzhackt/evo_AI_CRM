@@ -1,12 +1,14 @@
 "use client";
 import { UPLOAD_MAX_BYTES, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_DOCUMENT_ACCEPT } from "@/lib/portal/upload-limits";
-import { useActionState, useRef, useState, type ChangeEvent, type RefObject } from "react";
+import { useActionState, useId, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/native-select";
 import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { moneyCurrencyChoices } from "@/lib/money-currencies";
 import { AmountInput } from "../blocks/AmountInput";
+import { DateWarning } from "../blocks/DateWarning";
+import { WarnedDateInput } from "../blocks/WarnedDateInput";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import {
   saveCaseTrancheAction,
@@ -314,7 +316,8 @@ function TrancheEditor({
           </div>
           <label className="block">
             <span className={fieldLabelCls}>Срок</span>
-            <input name="due_on" type="date" defaultValue={tranche?.dueOn ?? ""} className={inputCls} />
+            {/* Срок уже оплаченного платежа в прошлом — норма: спрашиваем только о странном годе. */}
+            <WarnedDateInput kind={tranche?.outstandingMinor === "0" ? "record" : "plan"} name="due_on" defaultValue={tranche?.dueOn ?? ""} className={inputCls} />
           </label>
           {tranche && canArchive ? (
             <label className="flex min-h-11 items-center gap-2 t-body-compact text-fg-2">
@@ -414,6 +417,7 @@ function PaymentForm({
   // Действие принимает одно поле `at` (день и время по Бишкеку) - видимое поле дня без имени, `at` собирается из него.
   const [now] = useState(nowBishkekLocalInput);
   const [paidDay, setPaidDay] = useState(now.slice(0, 10));
+  const paidDayWarningId = useId();
   const [receiptStatus, setReceiptStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const obligation = tranches.find((item) => item.id === obligationId);
 
@@ -521,8 +525,10 @@ function PaymentForm({
               value={paidDay}
               max={now.slice(0, 10)}
               onChange={(event) => setPaidDay(event.target.value)}
+              aria-describedby={paidDayWarningId}
               className={inputCls}
             />
+            <DateWarning id={paidDayWarningId} value={paidDay} kind="received" />
           </label>
           <div>
             <span className={fieldLabelCls}>Чек · PDF, JPEG, PNG до 25 МБ, необязательно</span>

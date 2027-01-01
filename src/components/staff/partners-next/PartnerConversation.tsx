@@ -6,6 +6,7 @@ import {
   B2B_FEED_STEP, B2B_KIND_LABELS, B2B_STAGE_LABELS, b2bHref, b2bNextMessageKind, b2bThreadSubject, type B2bCard, type B2bKind,
   type B2bMessageChannel, type B2bMessageKind,
 } from "@/lib/v3/b2b";
+import type { B2bGmailSend } from "@/lib/v3/b2b-gmail";
 
 import { PartnerDetails } from "./PartnerDetails";
 import { PartnerDock } from "./PartnerDock";
@@ -20,8 +21,8 @@ function defaultChannel(card: B2bCard, kind: B2bMessageKind): B2bMessageChannel 
 }
 
 /** Открытый партнёр: кто это, вся переписка и внизу следующий шаг. Этап и остальное — под «О партнёре». */
-export function PartnerConversation({ card, kind: filter = null, about = false, readOnly, nowIso }: Readonly<{
-  card: B2bCard; kind?: B2bKind | null; /** Вместо переписки открыта карточка (`?view=about`). */ about?: boolean;
+export function PartnerConversation({ card, kind: filter = null, about = false, gmail = null, readOnly, nowIso }: Readonly<{
+  card: B2bCard; gmail?: B2bGmailSend | null; kind?: B2bKind | null; /** Вместо переписки открыта карточка (`?view=about`). */ about?: boolean;
   readOnly: boolean; nowIso: string;
 }>) {
   const { partner } = card;
@@ -52,7 +53,7 @@ export function PartnerConversation({ card, kind: filter = null, about = false, 
       )}
       {/* Письмо под карточкой спрятано, а не снято: начатый текст и ключ отправки остаются. */}
       <div hidden={about} className="contents">
-        <PartnerDock partner={partner} contacts={card.contacts} pending={card.pending} chats={card.chats} channel={defaultChannel(card, kind)}
+        <PartnerDock partner={partner} contacts={card.contacts} pending={card.pending} chats={card.chats} gmail={gmail} channel={defaultChannel(card, kind)}
           kind={kind} thread={b2bThreadSubject(card.feed)} awaitingSince={card.awaitingSince}
           tall={card.feed.length === 0 && card.pending !== null} readOnly={readOnly} />
       </div>

@@ -11,6 +11,7 @@ import { useActionState, useEffect, useId, useState, type ReactNode } from "reac
 import { Icon } from "@/components/icons";
 import { btnGhostCls, cn, inputCls, fieldLabelCls } from "@/components/ui";
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import {
   changePlatformUniversityApplicationAction,
   updateApplicationPartnerDetailsAction,
@@ -188,7 +189,7 @@ function ApplicationStatusForm({
   const needsNote = nextStatus === "rejected" || nextStatus === "withdrawn";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -211,7 +212,7 @@ function ApplicationStatusForm({
         </label>
         {needsEvidence ? (
           <label>
-            <span className={fieldLabelCls}>Ссылка на подтверждение</span>
+            <span className={fieldLabelCls}>Ссылка или номер подтверждения</span>
             <input name="evidence_reference" required maxLength={1000} className={inputCls} />
           </label>
         ) : (
@@ -251,7 +252,7 @@ function ApplicationDetailsForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value={state.version ?? application.version} />
@@ -307,7 +308,7 @@ function ApplicationPartnerFacts({
   });
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -383,7 +384,7 @@ function FinanceStopCreateForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="payment_obligation_id" value={obligationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -446,7 +447,7 @@ function FinanceStopResolveForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-2 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-2 space-y-3" aria-busy={pending}>
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="stop_factor_id" value={stopFactorId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -493,7 +494,7 @@ function ApplicationIntakeForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value={state.version ?? application.version} />
@@ -539,7 +540,7 @@ const MENU_ITEM = "flex min-h-11 w-full items-center rounded-nav px-3 text-start
 
 /** Внешняя ссылка партнёра становится ссылкой только по http(s); остальное — текстом. */
 function webLink(value: string | null | undefined): string | null {
-  return value && /^https?:\/\//iu.test(value) ? value : null;
+  return value && /^https?:\/\/\S+$/iu.test(value) ? value : null;
 }
 
 /**
@@ -602,6 +603,8 @@ function UniversityRowItem({
     requestAnimationFrame(() => document.getElementById(menu.triggerId)?.focus());
   };
   const partnerLink = webLink(details?.externalLink);
+  const evidence = application?.latestEvidenceReference ?? null;
+  const evidenceLink = webLink(evidence);
   const partner = [
     details?.partnerContact ? `Партнёр: ${details.partnerContact}` : null,
     details?.externalLink && !partnerLink ? `Ссылка: ${details.externalLink}` : null,
@@ -609,7 +612,7 @@ function UniversityRowItem({
     details?.decisionNote ?? null,
   ].filter((part): part is string => part !== null);
   const meta = [...row.facts, row.addedBy ? `Добавил: ${row.addedBy}` : null].filter((part): part is string => part !== null);
-  const more = Boolean(application?.latestEvidenceReference) || partner.length > 0 || partnerLink !== null;
+  const more = Boolean(evidence) || partner.length > 0 || partnerLink !== null;
 
   const panels = writable && application ? (
     [
@@ -674,9 +677,15 @@ function UniversityRowItem({
         </div>
         {more ? (
           <div className="min-w-0 space-y-0.5 [grid-area:more]">
-            {application?.latestEvidenceReference ? (
-              <p className="break-words t-meta text-fg-2">Подтверждение: {application.latestEvidenceReference}</p>
-            ) : null}
+            {evidenceLink ? (
+              <p className="flex flex-wrap items-center gap-x-1 t-meta text-fg-2">
+                <span>Подтверждение:</span>
+                <a href={evidenceLink} target="_blank" rel="noopener noreferrer" className="-my-1.5 inline-flex min-h-11 min-w-0 items-center break-all underline underline-offset-4 hover:text-fg">
+                  {evidenceLink}
+                  <span className="sr-only"> (откроется в новой вкладке)</span>
+                </a>
+              </p>
+            ) : evidence ? <p className="break-words t-meta text-fg-2">Подтверждение: {evidence}</p> : null}
             {partner.length ? <p className="break-words t-meta text-fg-2">{partner.join(" · ")}</p> : null}
             {partnerLink ? (
               <a href={partnerLink} target="_blank" rel="noopener noreferrer" className="-my-1.5 inline-flex min-h-11 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg">

@@ -316,7 +316,7 @@ test("a prior Sales unknown survives Admin override handoff into active Admissio
   ).toBeVisible();
   await expect(
     page.getByTestId("canonical-student-case-handoff"),
-  ).toContainText(/Исключение Admin|Admin өзгөчө чечими|Admin exception/u);
+  ).toContainText(/Исключение администратора|Admin өзгөчө чечими|Admin exception/u);
   await expect(
     page.getByTestId("canonical-handoff-override-reason"),
   ).toHaveText(

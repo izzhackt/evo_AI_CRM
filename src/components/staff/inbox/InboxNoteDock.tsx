@@ -23,12 +23,12 @@ export function InboxNoteToggle({ open, onToggle }: Readonly<{ open: boolean; on
   );
 }
 
-export function InboxNotePanel({ leadId, requestId }: Readonly<{ leadId: string; requestId: string }>) {
+export function InboxNotePanel({ leadId, requestId, guardLeave = false }: Readonly<{ leadId: string; requestId: string; guardLeave?: boolean }>) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { panel.current?.querySelector("textarea")?.focus(); }, []);
   return (
     <div ref={panel} className="shrink-0 border-t border-border bg-surface-2 px-3 pt-2 @2xl:px-4" data-testid="v3-inbox-note-panel">
-      <LeadNoteComposer subject={{ leadId, studentCaseId: null }} requestId={requestId} />
+      <LeadNoteComposer subject={{ leadId, studentCaseId: null }} requestId={requestId} guardLeave={guardLeave} />
     </div>
   );
 }

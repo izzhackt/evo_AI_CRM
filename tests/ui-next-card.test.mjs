@@ -191,7 +191,7 @@ test("пояснения ушли за «?»: на экране нет подс�
   assert.doesNotMatch(dial, /v3-dial-hint/u);
   assert.match(dial, /<button[^>]*aria-label="Пояснение: набор номера"/u);
   // Номер и есть кнопка звонка: имя для читалки — «Позвонить <номер>».
-  assert.match(dial, /<button[^>]*aria-label="Позвонить \+996 000 000 002"[^>]*data-testid="v3-dial-button"/u);
+  assert.match(dial, /<button[^>]*aria-label="Позвонить \+996 000 00 00 02"[^>]*data-testid="v3-dial-button"/u);
   for (const name of CASES) {
     const visible = text(page(name));
     for (const word of ["Открыть документы", "Открыть вузы и программы", "Открыть переписку", "Открыть договор и оплату"]) {

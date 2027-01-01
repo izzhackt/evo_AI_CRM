@@ -1484,7 +1484,7 @@ test("real contract, payment and handoff open one Supabase Student 360 with role
   const contractForm = page.getByTestId("v3-gate-contract-form");
   await expect(contractForm).toBeVisible();
   await contractForm.locator('input[name="amount"]').fill("1000.00");
-  await contractForm.locator('input[name="currency"]').fill("KGS");
+  await contractForm.locator('select[name="currency"]').selectOption("KGS");
   await contractForm.locator('input[name="due_date"]').fill("2099-09-10");
   await contractForm
     .locator('input[name="evidence_reference"]')

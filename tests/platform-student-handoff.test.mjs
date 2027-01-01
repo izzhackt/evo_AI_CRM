@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 import {
   getPlatformLeadAdmissionsGate,
@@ -459,15 +460,14 @@ test("repositories fail before RPC for wrong roles and invalid exact mutation sh
     (failure) => failure instanceof PlatformStudentHandoffRepositoryError &&
       failure.reason === "forbidden",
   );
-  await assert.rejects(
-    () => mutatePlatformLeadAdmissionsGate(
-      actor("admin"),
-      gateInput({ amount: null }),
-      dependencies,
-    ),
-    (failure) => failure instanceof PlatformStudentHandoffRepositoryError &&
-      failure.reason === "invalid",
-  );
+  // Валюта первого платежа — только из списка продаж: любые три буквы не проходят.
+  for (const input of [gateInput({ amount: null }), gateInput({ currency: "ABC" }), gateInput({ currency: "kgs" })]) {
+    await assert.rejects(
+      () => mutatePlatformLeadAdmissionsGate(actor("admin"), input, dependencies),
+      (failure) => failure instanceof PlatformStudentHandoffRepositoryError &&
+        failure.reason === "invalid",
+    );
+  }
   assert.equal(called, false);
 });
 
@@ -618,4 +618,36 @@ test("V3 profile exposes the gate through the reviewed server-action contract; t
     source,
     /localStorage|sessionStorage|fetch\(|XMLHttpRequest|fallback/i,
   );
+});
+
+test("the gate form takes kopecks with a comma; an amount that is not a number never reaches the database", async () => {
+  const sent = [];
+  const compiled = { exports: {} };
+  const stubs = {
+    "node:crypto": { randomUUID: () => REQUEST_ID },
+    "next/cache": { revalidatePath: () => {} },
+    "./platform-guards": { requirePlatformMutationCapability: async () => ({ organizationId: ORGANIZATION_ID }) },
+    "./platform-student-handoff": {
+      mutatePlatformLeadAdmissionsGate: async (_actor, input) => { sent.push(input.amount); return { leadId: LEAD_ID, gateVersion: "2", changedAt: AT }; },
+      parsePlatformStudentHandoffUuid: (value) => value || null,
+      PlatformStudentHandoffRepositoryError,
+    },
+    "./platform-sales-register-contract": { SALES_CURRENCIES: ["USD", "EUR", "KGS", "RUB"] },
+    // Настоящий разбор полей действия; здесь ему хватает повторяющих его пар «имя — значение».
+    "./server/action-form-fields": { exactActionStringFields: (form) => new Map(form) },
+  };
+  const code = ts.transpileModule(readFileSync(new URL("../src/lib/platform-student-handoff-actions.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function("require", "module", "exports", code)((name) => stubs[name], compiled, compiled.exports);
+  const submit = async (amount) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ lead_id: LEAD_ID, expected_gate_version: "1", request_id: REQUEST_ID, action: "confirm_contract",
+      amount, currency: "USD", due_date: "2026-09-10", received_date: "", evidence_reference: "Договор Т-1", reason: "" })) form.append(key, value);
+    return (await compiled.exports.mutatePlatformLeadAdmissionsGateAction({ status: "idle" }, form)).status;
+  };
+  assert.equal(await submit("1000,50"), "saved");
+  assert.equal(await submit("1000.50"), "saved");
+  assert.deepEqual(sent, [1000.5, 1000.5]);
+  for (const junk of ["1 000", "1,000.50", "-5", "0", "много"]) assert.equal(await submit(junk), "invalid", junk);
+  assert.equal(sent.length, 2);
 });

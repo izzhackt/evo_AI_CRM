@@ -33,7 +33,8 @@ test("no staff route collides with another top-level route, group or public file
   for (const segment of segments) {
     assert.equal(others.includes(segment), false, `${segment}: also a top-level folder of src/app`);
     assert.equal(existsSync(join(PUBLIC, segment)), false, `${segment}: also in public/`);
-    assert.equal(["portal", "api", "login", "auth", "apply", "metrics", "platform-pending"].includes(segment), false, segment);
+    // `platform-pending` — теперь страница сотрудников (тупик неизвестного адреса внутри оболочки).
+    assert.equal(["portal", "api", "login", "auth", "apply", "metrics"].includes(segment), false, segment);
   }
   assert.equal(existsSync(join(APP, "(staff)", "page.tsx")), false, "`/` belongs to src/app/page.tsx");
 });

@@ -24,6 +24,7 @@ import type { AdmissionsDirection } from "@/lib/platform-admissions-playbook-con
 import type { CaseDirectionChange } from "@/lib/platform-case-direction-change";
 import type { CasePaymentDetail } from "@/lib/platform-case-payment-detail";
 import type { CaseDocumentDetail, CaseEventAuthor } from "@/lib/platform-case-history-detail";
+import type { CaseClosureDetail, CaseStageChange } from "@/lib/platform-case-event-detail";
 import type {
   PlatformCaseContractWorkspace,
   PlatformContractRetryOperation,
@@ -143,6 +144,10 @@ export type ProfileEvent = Readonly<{
   author?: CaseEventAuthor | null;
   /** Событие документа (388), только у читателя с правом на документы: момент, название пункта, решение проверки. */
   documentDetail?: CaseDocumentDetail;
+  /** Только у переноса по доске: коды этапов «из какого → в какой»; строку строит `caseEventDetailLine`. */
+  stageChange?: CaseStageChange;
+  /** Только у смены состояния дела: коды нового состояния и итога; закрытие читается «Дело закрыто: …». */
+  closure?: CaseClosureDetail;
 }>;
 
 /** Настоящие данные. */
@@ -255,6 +260,8 @@ export type ProfileAdmissionsWorkspace = Readonly<{
   direction: AdmissionsDirection | null;
   /** Ключ списка документов дела (`documentChecklistKey`: CN, MY или страна Европы IT/CZ/PL); null — списка нет. */
   documentListKey?: DocumentChecklistKey | null;
+  /** Страна дела кодом из списка стран продукта (целевая страна, иначе направление); null — не одна из них. */
+  countryCode?: string | null;
   applications: readonly PlatformApplicationQueueRow[];
   /** «Набор» of each application by id; null when the read is unavailable. */
   applicationIntakes: Readonly<Record<string, string | null>> | null;
@@ -357,8 +364,13 @@ export type ProfileDraft = Readonly<{
   payments: readonly Payment[];
   paid: string | null;
   remaining: string | null;
-  /** Доля оплаченного, 0–100. null — считать не из чего. */
+  /** Доля оплаченного, 0–100, для шапки и «Хода дела»: от стоимости договора, без неё — по графику. null — считать не из чего. */
   paidPercent: number | null;
+  /** Откуда `paidPercent`; «schedule» подписывается словом «по графику», «mixed» — разные валюты, процента нет. */
+  paidBasis: "contract" | "schedule" | "mixed" | null;
+  /** Остаток и переплата в том же основании, что процент (`remaining` — всегда по графику, для «Всего · оплачено · остаток»). */
+  paidRemaining: string | null;
+  overpaid: string | null;
   admissions: ProfileAdmissionsWorkspace | null;
   /** Full BW6 contract/report workspace; absent for leads and Sales views. */
   contract: ProfileContractSnapshot | null;
@@ -455,10 +467,12 @@ export function profileTabAccess(
  *
  * Документы и договор заводятся на дело студента. Пока человек лид, дела нет —
  * и этих вкладок нет тоже: ни пустых, ни с объяснением, почему они пустые.
- * То же для остальных вкладок лида: «История» — журнал дела, у лида без дела
- * его нет (события лида — «Лента» на «Обзоре»); «Анкета» лида есть, только
- * если в ней что-то лежит (`leadAnketa`, `leadAnketaHasContent`); «Договор и
- * оплата» — только с формами подтверждения вручную.
+ * То же для остальных вкладок лида: «История» — журнал дела, его нет у лида без
+ * дела и у того, кто само дело не читает (`hasAdmissions`; продажи у переданного
+ * лида — события лида в «Ленте» на «Обзоре»), а пустая вкладка сказала бы, что
+ * событий не было; «Анкета» лида есть, только если в ней что-то лежит
+ * (`leadAnketa`, `leadAnketaHasContent`); «Договор и оплата» — только с формами
+ * подтверждения вручную.
  */
 export function tabsFor(
   student: boolean,
@@ -471,7 +485,7 @@ export function tabsFor(
     if (tab.key === "anketa") return student ? access.studentProfile : leadAnketa;
     if (tab.key === "money") return student ? access.finance || access.contract || access.gateForms === true : access.gateForms === true;
     if (tab.key === "route") return student && hasAdmissions;
-    if (tab.key === "history") return student;
+    if (tab.key === "history") return student && hasAdmissions;
     return true;
   });
 }

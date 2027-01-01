@@ -9,6 +9,7 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@/lib/platform-closure";
+import { readTestLeadIds } from "@/lib/platform-lead-test";
 import { closureWords } from "@/lib/v3/wording";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { readFunnelPhotos } from "@/lib/v3/lead-photos-source";
@@ -20,7 +21,7 @@ import {
 import type { PipelineQuery } from "@/lib/v3/pipeline-query";
 import { parseStageView } from "@/lib/v3/pipeline-stage-ticks";
 import { unsortedForBoard } from "@/lib/v3/sales-unsorted";
-import { readSalesUnsorted } from "@/lib/v3/sales-unsorted-source";
+import { readSalesUnsorted, readSalesUnsortedPhoneMatches } from "@/lib/v3/sales-unsorted-source";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Воронка продаж" };
@@ -71,11 +72,14 @@ export default async function PipelinePart({
     assignment: query.assignment,
     ownerMembershipId: query.owner,
   });
-  const [{ board, ownerOptions, canCreateLead }, unsortedRead] = await Promise.all([
+  const [{ board, ownerOptions, canCreateLead }, unsortedRead, unsortedByPhone] = await Promise.all([
     readPipelineWorkspace(actor, filters),
     readSalesUnsorted(),
+    readSalesUnsortedPhoneMatches(query.q),
   ]);
-  const unsorted = unsortedForBoard(unsortedRead, { due: query.due, assignment: query.assignment, owner: query.owner, query: query.q });
+  // Что нашла база по этому запросу (лиды доски и номера колонки): такой лид «Неразобранного» остаётся в своей колонке.
+  const unsorted = unsortedForBoard(unsortedRead, { due: query.due, assignment: query.assignment, owner: query.owner, query: query.q },
+    new Set([...unsortedByPhone, ...board.leads.map((lead) => lead.id)]));
   // Фото лидов и чатов «Неразобранного»; `null` — фото не положены или не прочитались, тогда доска без места под них.
   const photos = await readFunnelPhotos(actor, board.leads.map((lead) => lead.id), unsorted?.rows.map((row) => row.conversationId) ?? []);
   const leads = photos ? board.leads.map((lead) => ({ ...lead, photoUrl: photos.byLead.get(lead.id) ?? null })) : board.leads;
@@ -108,6 +112,7 @@ export default async function PipelinePart({
         leads={leads}
         canMove={canCreateLead && !actor.viewOnly}
         ownerOptions={ownerRows}
+        viewerId={actor.membershipId}
         today={dayInOrganizationTimezone(new Date())}
         unsorted={unsorted && { ...unsorted, rows: unsortedRows, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
         hasUnsorted={unsortedRead !== null}
@@ -139,6 +144,8 @@ async function closedLeadsPart(actor: ActivePlatformActor, params: SearchParams)
   } catch {
     page = null;
   }
+  // Тестовые лиды стоят в списке с меткой «Тест», но в числе над ним их нет (№46).
+  const testIds = page ? await readTestLeadIds(actor, page.rows.map((row) => row.leadId)) : null;
   const here = cursor ? `${CLOSED_VIEW_PATH}&cursor=${encodeURIComponent(cursor)}` : CLOSED_VIEW_PATH;
   const list = (
     <ClosedLeadsList
@@ -149,9 +156,10 @@ async function closedLeadsPart(actor: ActivePlatformActor, params: SearchParams)
       nextHref={page?.nextCursor ? `${CLOSED_VIEW_PATH}&cursor=${encodeURIComponent(page.nextCursor)}` : null}
       paged={cursor !== null}
       leadHref={(leadId) => `/profile?id=${leadId}&returnTo=${encodeURIComponent(here)}`}
+      testIds={testIds}
     />
   );
-  const closedCount = page && cursor === null && page.nextCursor === null ? page.rows.length : null;
+  const closedCount = page && cursor === null && page.nextCursor === null ? page.rows.filter((row) => !testIds?.has(row.leadId)).length : null;
   // «Новый вид» (переключатель администратора): тот же список, рамка нового вида с возвратом к доске.
   return <PipelineClosedNextLazy title={closureWords.lead.closedListTitle} count={closedCount} backLabel={closureWords.lead.backToBoard}>{list}</PipelineClosedNextLazy>;
 }

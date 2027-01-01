@@ -31,6 +31,7 @@ import {
   type AiAgentsListResult,
 } from "../ai-agents/contract.ts";
 import { AI_BRAIN_FOLDER, isAiBrainFolder } from "../ai-agents/brain.ts";
+import { stripAiAgentPartner } from "../ai-agents/partner-context.ts";
 
 /*
  * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md
@@ -813,7 +814,7 @@ export function aiAgentConsoleRestore(
 ): AiAgentConsoleRestore {
   const working = aiAgentRunIsActive(run.status);
   const seed: AiAgentUiEvent[] = [];
-  const prompt = run.promptPreview?.trim();
+  const prompt = stripAiAgentPartner(run.promptPreview?.trim() ?? "");
   if (prompt) seed.push({ id: `restore:${run.id}:user`, at: run.startedAt, kind: "user", text: prompt });
   if (!working) {
     const at = run.endedAt ?? run.startedAt;
@@ -928,7 +929,7 @@ export function conversationStatusWord(status: AiAgentRunStatus): ConversationSt
   }
 }
 
-export const conversationPrompt = (row: Pick<AiAgentConversationRow, "promptPreview">): string => row.promptPreview?.trim() || "Разговор без текста";
+export const conversationPrompt = (row: Pick<AiAgentConversationRow, "promptPreview">): string => stripAiAgentPartner(row.promptPreview?.trim() ?? "") || "Разговор без текста";
 
 export const lowerFirst = (value: string): string => (value ? value.charAt(0).toLowerCase() + value.slice(1) : value);
 
@@ -1099,7 +1100,7 @@ const RECORD_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
  * имя инструмента — его названием («funnel_stats» → «Воронка»). Их пишет и сам агент.
  */
 export function runTextForPeople(markdown: string): string {
-  return markdown
+  return stripAiAgentPartner(markdown)
     .replace(/\s*\([^()]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[^()]*\)/giu, "")
     .replace(RECORD_ID, "…")
     .replace(/`?\b([a-z]+(?:_[a-z]+)+)\b`?/gu, (match, name: string) => {
@@ -1165,6 +1166,10 @@ export const AI_AGENT_STARTERS: Readonly<Record<AiAgentKey, readonly string[]>> 
   "curator-eu": ["У каких студентов просрочены документы или задачи?"],
   "curator-ae": ["У каких студентов просрочены документы или задачи?"],
   "curator-tr": ["У каких студентов просрочены документы или задачи?"],
+  b2b: [
+    "Найди 20 частных школ Бишкека и подготовь им предложения",
+    "Кто из партнёров ждёт ответа? Подготовь черновики",
+  ],
 };
 
 /* ----------------------------------------------------------------- слова ошибок */
@@ -1216,6 +1221,7 @@ export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   agent_disabled: "Агент выключен — включите его в настройках.",
   agent_not_synced: "Агент ещё не синхронизирован с Claude. CRM делает это сама; если не вышло, администратор повторит в «Настройках».",
   run_in_progress: "Агент уже работает над поручением — дождитесь конца.",
+  daily_limit: "Суточный лимит агента на сегодня исчерпан — поручите завтра.",
   invalid_input: "Проверьте данные и повторите.",
   invalid_patch: "Проверьте значения настроек и повторите.",
   duplicate: "Это поручение уже отправлено.",
@@ -1255,6 +1261,7 @@ export function mapAiAgentsDbError(error: Readonly<{ code?: string | null; messa
     [/agent_not_synced/u, "agent_not_synced"],
     [/agent_disabled/u, "agent_disabled"],
     [/run_in_progress/u, "run_in_progress"],
+    [/daily_limit/u, "daily_limit"],
   ];
   for (const [pattern, mapped] of table) if (pattern.test(message)) return mapped;
   if (code === "42501") return "forbidden";

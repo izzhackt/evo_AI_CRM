@@ -6,6 +6,7 @@ import { dayDelta } from "../../components/staff/calendar/types.ts";
 import { dueWordOf, formatQueueDay, type DueWordView } from "../../components/staff/queue/due-bucket.ts";
 import { queueHref } from "../../components/staff/queue/queue-url.ts";
 import { dayInOrganizationTimezone, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
+import { formatWaitShort, waitingMinutes } from "./inbox-wait.ts";
 import { TODAY_BANDS, TODAY_HORIZON_DAYS, compareTodayItems, type TodayBand, type TodayDue, type TodayItem, type TodaySection } from "./today-queue.ts";
 import type { TodayBoard, TodayDepartment, TodayList } from "./today-team.ts";
 
@@ -151,8 +152,11 @@ export type TodayWord = DueWordView & Readonly<{
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const plain = (text: string): TodayWord => ({ text, tone: "upcoming", title: null, dateTime: null });
 
-/** Срок: «прошёл 3 дн», «сегодня 15:00», «завтра». Открыта группа «Сегодня» — только время: день у всех строк один. */
-function dueWord(due: TodayDue, now: Date, group: TodayBand | null): TodayWord | null {
+/**
+ * Срок: «прошёл 3 дн», «сегодня 15:00», «завтра». Открыта группа «Сегодня» — только время: день у всех строк один.
+ * «Прошёл» говорит только задача (`task`); прошедший срок шага лида — просто его дата.
+ */
+function dueWord(due: TodayDue, now: Date, group: TodayBand | null, task: boolean): TodayWord | null {
   const { day, minutes } = projectPlatformTaskDeadline(due.dueOn, due.dueAt, now);
   const view = dueWordOf(due, now);
   if (day === null || view === null) return null;
@@ -160,18 +164,24 @@ function dueWord(due: TodayDue, now: Date, group: TodayBand | null): TodayWord |
   const time = minutes === null ? null : clock(minutes);
   const date = { title: [formatQueueDay(day, today), time].filter(Boolean).join(" "), dateTime: due.dueAt ?? day };
   if (view.tone === "today" && group === "today") return time ? { text: time, tone: "upcoming", ...date } : null;
+  if (view.tone === "overdue" && !task) return { text: date.title, tone: "upcoming", ...date };
   if (day !== today || time === null) return { ...view, ...date };
   return { text: view.tone === "overdue" ? `прошёл в ${time}` : `${view.text} ${time}`, tone: view.tone, ...date };
 }
 
-/** Сколько ждёт: «ждёт 5 дн», «пришло сегодня»; неизвестно — просто «ждёт», а в открытой группе и этого слова нет. */
+/**
+ * Сколько ждёт: пока не прошли сутки — часы и минуты, как в Inbox («ждёт 4 ч»), дальше «ждёт 5 дн»; известен только день —
+ * «пришло сегодня»; неизвестно — просто «ждёт», а в открытой группе и этого слова нет.
+ */
 function waitWord({ since, waitingDays }: TodayItem, now: Date, group: TodayBand | null): TodayWord | null {
   const today = dayInOrganizationTimezone(now);
   const moment = since ? new Date(since) : null;
   const day = moment && Number.isFinite(moment.getTime()) ? dayInOrganizationTimezone(moment) : null;
   const days = day ? dayDelta(day, today) : waitingDays;
   if (days === null) return group === null ? plain("ждёт") : null;
-  return { ...plain(days > 0 ? `ждёт ${days} дн` : "пришло сегодня"), title: day ? formatQueueDay(day, today) : null, dateTime: day ? since : null };
+  const minutes = day && since ? waitingMinutes(since, now.getTime()) : null;
+  const text = minutes !== null && minutes < 24 * 60 ? `ждёт ${formatWaitShort(minutes)}` : days > 0 ? `ждёт ${days} дн` : "пришло сегодня";
+  return { ...plain(text), title: day ? formatQueueDay(day, today) : null, dateTime: day ? since : null };
 }
 
 /** Клиент задачи-перезвона: задача его не называет, имя и этап читает страница (`readTodayTaskLeads`). Без открытого лида — только имя. */
@@ -194,6 +204,6 @@ export function todayRowWords(item: TodayItem, now: Date, { lead, group }: Reado
     name: lead?.name ?? item.who?.name ?? item.title,
     note: todayNote(item, lead),
     stage: item.stage ?? lead?.stage ?? null,
-    word: item.band === "no_step" ? (still ? plain(still) : null) : item.due ? dueWord(item.due, now, group) : waitWord(item, now, group),
+    word: item.band === "no_step" ? (still ? plain(still) : null) : item.due ? dueWord(item.due, now, group, item.source === "tasks") : waitWord(item, now, group),
   };
 }

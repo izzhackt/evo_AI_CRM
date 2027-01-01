@@ -14,11 +14,11 @@ export const contractsWord = (count: number) => plural(count, "договор", 
 
 const BASIS_ORDER: readonly LeadChannelBasis[] = ["utm", "referrer", "staff", "corrected", "unknown"];
 
-/** Чем подтверждён канал: «по метке 3 · со слов клиента 2»; анкеты платформы и ИИ-помощник названы отдельно. */
+/** Чем подтверждён канал: «по метке 3 · со слов клиента 2»; анкеты из Портала и ИИ-помощник названы отдельно. */
 export function channelBasisLine(row: CohortChannelRow, cabinetForms: number): string | null {
   const parts = BASIS_ORDER.filter((key) => row.basis[key] > 0 && !(row.channel === "unknown" && key === "unknown"))
     .map((key) => `${LEAD_CHANNEL_BASES[key]} ${n(row.basis[key])}`);
-  if (row.channel === "unknown" && cabinetForms > 0) parts.push(`из них анкеты на платформе ${n(cabinetForms)}`);
+  if (row.channel === "unknown" && cabinetForms > 0) parts.push(`из них анкеты в Портале ${n(cabinetForms)}`);
   if (row.aiAssistant > 0) parts.push(`${LEAD_CHANNEL_AI_NOTE} ${n(row.aiAssistant)}`);
   return parts.length ? parts.join(" · ") : null;
 }

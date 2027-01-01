@@ -243,6 +243,8 @@ const NEXT_SCENARIOS = {
   "next-sales-ticks-closed-search": { page: "sales", search: `stage=all.closed&q=${encodeURIComponent("Тимур")}` },
   "next-sales-ticks-search-other": { page: "sales", search: `stage=region.partnership&q=${encodeURIComponent("Айжан")}` },
   "next-sales-search-keeps": { page: "sales", search: `stage=new.qualified&due=overdue&owner=eeeeeeee-1111-4111-8111-000000000001&q=${encodeURIComponent("Тимур")}` },
+  "next-sales-seller": { page: "sales", search: "", actor: "seller" },
+  "next-sales-seller-own": { page: "sales", search: "owner=aaaaaaaa-1111-4111-8111-000000000001", actor: "seller" },
   "next-sales-unsorted-mine": { page: "sales", search: "assignment=mine", unsorted: true },
   // Поиск нашёл чат только в «Неразобранном», а этап не отмечен; чатов в базе больше, чем отдано строк.
   "next-sales-ticks-search-unsorted": { page: "sales", search: `stage=new.qualified&q=${encodeURIComponent("стоит Малайзия")}`, unsorted: true },
@@ -325,7 +327,7 @@ function salesFilters(node, search) {
   const view = parseStageView(new URLSearchParams(search).get("stage"));
   const { dated } = pipelineStageView(props, view);
   return [{ key: "stage", options: stageTickRows(props, view, props.hasUnsorted) },
-    ...pipelineFilterMenus({ query: props.query, stage: stageViewParam(view), dated, truncated: props.truncated, owners: props.ownerOptions })];
+    ...pipelineFilterMenus({ query: props.query, stage: stageViewParam(view), dated, truncated: props.truncated, owners: props.ownerOptions, viewerId: props.viewerId })];
 }
 
 function findProps(node, type) {
@@ -1274,10 +1276,10 @@ async function hydrateUndo() {
       await waitOffer(page);
       const dragged = await state(page, 1);
       common("drag offer 1440", dragged);
-      check(dragged.offer === `${movedText("Айжан Примерова", "Документы")} Отменить`, `drag offer names the case: ${dragged.offer}`);
-      check(dragged.column === "Документы", "the dragged card sits in «Документы»");
+      check(dragged.offer === `${movedText("Айжан Примерова", "Сбор документов / Документы")} Отменить`, `drag offer names the case: ${dragged.offer}`);
+      check(dragged.column === "Сбор документов / Документы", "the dragged card sits in «Сбор документов / Документы»");
       check(dragged.focus !== "undo", "a drag does not move focus to «Отменить»");
-      check(dragged.status.includes(movedText("Айжан Примерова", "Документы")), "the move is announced politely");
+      check(dragged.status.includes(movedText("Айжан Примерова", "Сбор документов / Документы")), "the move is announced politely");
       check(dragged.lastCall && dragged.lastCall.expectedVersion === undefined, "an ordinary move sends no version");
       await shot(page, "drag-offer", 1440);
       await undoButton(page).click();
@@ -1293,13 +1295,13 @@ async function hydrateUndo() {
       check(undone.alert === null, "no error after a clean undo");
       await shot(page, "undone", 1440);
 
-      await menuMove(page, 4, "Готовы к подаче");
+      await menuMove(page, 4, "Подача / Готовы к подаче");
       await waitOffer(page);
       await offerFocused(page);
       const menu = await state(page, 4);
       common("menu offer 1440", menu);
       check(menu.focus === "undo", `a menu move puts focus on «Отменить» (${menu.focus})`);
-      check(menu.offer === `${movedText("Элина Демо", "Готовы к подаче")} Отменить`, `menu offer names the case: ${menu.offer}`);
+      check(menu.offer === `${movedText("Элина Демо", "Подача / Готовы к подаче")} Отменить`, `menu offer names the case: ${menu.offer}`);
       await shot(page, "menu-offer", 1440);
       // Другой сотрудник переместил дело, пока строка «Отменить» открыта; ответ сервера — через 700 мс.
       await page.evaluate((id) => globalThis.__boardsFixture.moveElsewhere(id, "awaiting_decision"), caseId(4));
@@ -1307,15 +1309,15 @@ async function hydrateUndo() {
       await page.keyboard.press("Enter");
       await page.waitForTimeout(200);
       const waiting = await state(page, 4);
-      check(waiting.column === "Готовы к подаче", `the card waits for the server, no jump back (${waiting.column})`);
+      check(waiting.column === "Подача / Готовы к подаче", `the card waits for the server, no jump back (${waiting.column})`);
       check(waiting.pending === true, "«Отменить» carries the wait (disabled)");
       await page.getByRole("alert").waitFor();
       await page.evaluate(() => { globalThis.__boardsFixture.delayMs = 0; });
       await page.waitForTimeout(150);
       const conflict = await state(page, 4);
       common("conflict 1440", conflict);
-      check(conflict.alert === `${REFUSED} Сейчас дело «Элина Демо» — в «Ожидаем решения».`, `conflict line names where the case is: ${conflict.alert}`);
-      check(conflict.column === "Ожидаем решения", `the card sits where the server says (${conflict.column})`);
+      check(conflict.alert === `${REFUSED} Сейчас дело «Элина Демо» — в «Ожидание / Ожидаем решения».`, `conflict line names where the case is: ${conflict.alert}`);
+      check(conflict.column === "Ожидание / Ожидаем решения", `the card sits where the server says (${conflict.column})`);
       check(conflict.offer === null, "the refused undo leaves no «Отменить»");
       check(conflict.shownStatus.length === 0, `one line for the event, no second notice (${conflict.shownStatus})`);
       check(!conflict.status.some((text) => text.includes("отменено")), "no success claimed");
@@ -1350,16 +1352,16 @@ async function hydrateUndo() {
     // 2. Телефон 390: только меню; отмена после смены этапа в выборе, затем отказ после чужого перемещения в шаг визы.
     {
       const { context, page, console_ } = await open({ width: 390, height: 844 }, true);
-      await menuMove(page, 1, "Документы");
+      await menuMove(page, 1, "Сбор документов / Документы");
       await waitOffer(page);
       await offerFocused(page);
       const offer = await state(page, 1);
       common("menu offer 390", offer);
       check(offer.focus === "undo", `focus on «Отменить» at 390 (${offer.focus})`);
       check(!offer.cardVisible, "the moved card left the shown stage");
-      check(offer.offer === `${movedText("Айжан Примерова", "Документы")} Отменить`, `the offer names the case at 390: ${offer.offer}`);
+      check(offer.offer === `${movedText("Айжан Примерова", "Сбор документов / Документы")} Отменить`, `the offer names the case at 390: ${offer.offer}`);
       await shot(page, "menu-offer", 390);
-      // Сотрудник открыл «Документы», чтобы увидеть карточку, и отменил оттуда.
+      // Сотрудник открыл «Сбор документов / Документы», чтобы увидеть карточку, и отменил оттуда.
       await page.locator('[data-testid="v3-admissions-pipeline-board"] select').selectOption("documents");
       await card(page, 1).waitFor({ state: "visible" });
       await undoButton(page).click();
@@ -1373,7 +1375,7 @@ async function hydrateUndo() {
       check(undone.focus === "card:moved", `focus on the card at 390 (${undone.focus})`);
       check(undone.shownStatus.includes(undoneText("Айжан Примерова", "Новые")), `the undo result is shown at 390 (${undone.shownStatus})`);
       await shot(page, "undone", 390);
-      await menuMove(page, 1, "Документы");
+      await menuMove(page, 1, "Сбор документов / Документы");
       await waitOffer(page);
       await page.evaluate((id) => globalThis.__boardsFixture.moveElsewhere(id, "visa"), caseId(1));
       await undoButton(page).click();
@@ -1381,9 +1383,9 @@ async function hydrateUndo() {
       await page.waitForTimeout(150);
       const conflict = await state(page, 1);
       common("conflict 390", conflict);
-      check(conflict.alert === `${REFUSED} Сейчас дело «Айжан Примерова» — в «Оформление визы».`, `conflict line at 390: ${conflict.alert}`);
-      check(conflict.column === "Оформление визы", `one board: the card sits in the visa step the server named (${conflict.column})`);
-      check(conflict.picker === "visa", `the picker follows the card to «Оформление визы» (${conflict.picker})`);
+      check(conflict.alert === `${REFUSED} Сейчас дело «Айжан Примерова» — в «Виза / Оформление визы».`, `conflict line at 390: ${conflict.alert}`);
+      check(conflict.column === "Виза / Оформление визы", `one board: the card sits in the visa step the server named (${conflict.column})`);
+      check(conflict.picker === "visa", `the picker follows the card to «Виза / Оформление визы» (${conflict.picker})`);
       check(conflict.alertLinks.length === 0 && conflict.hintLinks === 0, `no link to another section: the board is one (${conflict.alertLinks})`);
       check(conflict.shownStatus.length === 0, `no second notice at 390 (${conflict.shownStatus})`);
       check(conflict.focus === "card:moved", `focus on the card where the server put it at 390 (${conflict.focus})`);
@@ -1394,10 +1396,10 @@ async function hydrateUndo() {
     }
     // 3. Только клавиатура, 1440 и 390: кольцо на «Отменить», на вернувшейся карточке и на цели после отказа.
     for (const { width, height, mobile, n, name, from, to, elsewhere, expect } of [
-      { width: 1440, height: 900, mobile: false, n: 5, name: "Бекзат Тестов", from: "Документы", to: "Готовы к подаче",
-        elsewhere: "awaiting_decision", expect: { focus: "card:moved", column: "Ожидаем решения", where: "Сейчас дело «Бекзат Тестов» — в «Ожидаем решения»." } },
-      { width: 390, height: 844, mobile: true, n: 2, name: "Тимур Образцов", from: "Новые", to: "Документы",
-        elsewhere: "visa", expect: { focus: "card:moved", column: "Оформление визы", where: "Сейчас дело «Тимур Образцов» — в «Оформление визы»." } },
+      { width: 1440, height: 900, mobile: false, n: 5, name: "Бекзат Тестов", from: "Сбор документов / Документы", to: "Подача / Готовы к подаче",
+        elsewhere: "awaiting_decision", expect: { focus: "card:moved", column: "Ожидание / Ожидаем решения", where: "Сейчас дело «Бекзат Тестов» — в «Ожидание / Ожидаем решения»." } },
+      { width: 390, height: 844, mobile: true, n: 2, name: "Тимур Образцов", from: "Новые", to: "Сбор документов / Документы",
+        elsewhere: "visa", expect: { focus: "card:moved", column: "Виза / Оформление визы", where: "Сейчас дело «Тимур Образцов» — в «Виза / Оформление визы»." } },
     ]) {
       const { context, page, console_ } = await open({ width, height }, mobile);
       await keyboardMove(page, n, to, `kbd ${width}`);

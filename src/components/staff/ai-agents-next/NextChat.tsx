@@ -29,7 +29,7 @@ export function NextChat({ props, gate, alerts }: Readonly<{ props: NextAgentPag
       <div className="flex min-h-0 min-w-0 flex-1" data-testid="v3-aia-agent" data-tab="command">
         <CommandWorkspace
           agentKey={key} agentTitle={detail.title} autoSend={detail.autoSend && !off} canRun={gate.canRun} blockedNote={gate.blockedNote}
-          noteAbove={!runtimeConfigured} canDirect={canManage && !preview && !off} canMakeTasks={Boolean(props.canMakeTasks) && !preview} now={now}
+          noteAbove={!runtimeConfigured} canDirect={canManage && !preview && !off && key !== "b2b"} canMakeTasks={Boolean(props.canMakeTasks) && !preview} now={now}
           conversations={props.conversations ?? []} resume={off && props.resume ? { ...props.resume, sendAuthority: false } : props.resume} starters={AI_AGENT_STARTERS[key]}
           nextStep={gate.step ? <SetupAction step={gate.step} agentKey={key} configVersion={detail.configVersion} /> : null}
           glyph={hubGlyph(detail)} roleLine={aiAgentRoleLine(detail.roleLine)} agents={props.chat?.agents} drafts={props.chat?.drafts}

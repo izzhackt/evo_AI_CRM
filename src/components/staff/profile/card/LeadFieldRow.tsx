@@ -8,7 +8,7 @@ import { LeadFieldMultiSelect } from "./LeadFieldMultiSelect";
 import { LeadSelect } from "./LeadSelect";
 
 /** Строка карточки: подпись и поле (14 px: CRM только для компьютера). Без права правки — только значение, пустое не показывается. */
-export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChange, extra }: Readonly<{
+export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChange, extra, issue = null, warning = null }: Readonly<{
   spec: LeadFieldSpec;
   values: LeadFieldValues;
   /** Форма-хозяин полей: Enter в поле сохраняет. */
@@ -17,6 +17,9 @@ export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChang
   disabled: boolean;
   onChange: (key: string, value: string) => void;
   extra?: React.ReactNode;
+  /** Почему значение не сохранить (красным под полем) и подсказка без запрета (жёлтым). */
+  issue?: string | null;
+  warning?: string | null;
 }>) {
   const value = values[spec.key] ?? "";
   const currency = spec.currencyKey ? values[spec.currencyKey] ?? "" : "";
@@ -27,11 +30,13 @@ export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChang
     return (
       <div className={cn(FIELD_ROW, "items-baseline py-1")}>
         <dt className="t-caption text-fg-2">{spec.label}</dt>
-        <dd className="min-w-0 break-words t-body-compact text-fg">{currency ? `${word} ${currency}` : word}</dd>
+        <dd className={cn("min-w-0 break-words t-body-compact text-fg", spec.kind === "money" && "whitespace-nowrap")}>{currency ? `${word} ${currency}` : word}</dd>
       </div>
     );
   }
   const set = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => onChange(spec.key, event.target.value);
+  const note = issue ?? warning;
+  const checked = { "aria-invalid": issue ? true : undefined, "aria-describedby": note ? `${id}-note` : undefined };
   return (
     <div className={FIELD_ROW}>
       <label htmlFor={id} className={FIELD_LABEL}>{spec.label}</label>
@@ -66,10 +71,12 @@ export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChang
             value={value}
             disabled={disabled}
             onChange={set}
+            {...checked}
           />
         )}
         {spec.kind === "money" && spec.currencyKey ? (
           <LeadSelect wrapperClassName="w-[4.25rem] shrink-0" aria-label={`Валюта: ${spec.label}`} form={formId} value={currency} disabled={disabled}
+            {...checked}
             className={cn("pr-5", currency === "" && "text-fg-3")} onChange={(event) => onChange(spec.currencyKey!, event.target.value)}>
             <option value="">—</option>
             {spec.options?.map(([code, word]) => <option key={code} value={code}>{word}</option>)}
@@ -77,6 +84,7 @@ export function LeadFieldRow({ spec, values, formId, readOnly, disabled, onChang
         ) : null}
         {extra}
       </div>
+      {note ? <p id={`${id}-note`} role={issue ? "alert" : undefined} className={cn("col-start-2 t-meta", issue ? "text-danger" : "text-warn")}>{note}</p> : null}
     </div>
   );
 }

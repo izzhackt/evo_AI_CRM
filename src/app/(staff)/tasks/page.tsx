@@ -8,8 +8,9 @@ import { staffTaskUuid } from "@/lib/platform-staff-task-contract";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { readStaffTaskWorkspace, taskQueueAccess } from "@/lib/v3/staff-task-source";
 import { buildTaskBoard, pileFromAddress } from "@/lib/v3/task-piles";
-import { parseTaskQueueFilters, taskQueueParams } from "@/lib/v3/task-queue";
+import { parseTaskQueueFilters, taskIsOpen, taskQueueParams } from "@/lib/v3/task-queue";
 import { readCalendarTaskTarget } from "@/lib/v3/calendar-source";
+import { readCaseTaskResult } from "@/lib/v3/case-task-result-source";
 import { isTeamChatChannel, staffCanAccessChatChannel, type TeamChatMessage } from "@/lib/platform-team-chat";
 import { readTeamChatPage, TeamChatReadError } from "@/lib/server/platform-team-chat-repository";
 import { readStaffTaskChatSource, readStaffTaskContext, readStaffTaskLeadContext, readLeadTaskLinks, type StaffTaskContext } from "@/lib/server/platform-staff-task-repository";
@@ -69,22 +70,22 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const now = new Date();
   const day = dayInOrganizationTimezone(now);
   const retryHref = queueHref("/tasks", taskQueueParams(filters));
+  // Ссылка на удалённую или чужую задачу не роняет список: панели нет, над списком — одна строка. Задачу по студенту
+  // читаем до списка: по чужому делу сам список читаться не должен.
+  const caseTaskTarget = taskId && taskKind === "case" && selectedCaseId
+    ? await readCalendarTaskTarget(actor, selectedCaseId, taskId).catch(() => null) : null;
+  const caseTaskMissing = Boolean(taskId) && taskKind === "case" && !caseTaskTarget;
   let workspace;
   try {
     workspace = await readStaffTaskWorkspace(actor, {
       view: filters.view, list: !sourceLead, finished: initialPile === "done", today: day, window: filters.window,
-      taskId: taskKind === "staff" ? taskId : null, selectedCaseId,
+      taskId: taskKind === "staff" ? taskId : null, selectedCaseId: caseTaskMissing ? null : selectedCaseId,
     });
   } catch {
     return failure("Не удалось загрузить задачи и доступных сотрудников.", retryHref);
   }
-  if (taskId && taskKind === "staff" && !workspace.selectedTask) notFound();
+  const staffTaskMissing = Boolean(taskId) && taskKind === "staff" && !workspace.selectedTask;
   if (selectedCaseId && !taskId && !workspace.selectedCase) notFound();
-  let caseTaskTarget: Awaited<ReturnType<typeof readCalendarTaskTarget>> | null = null;
-  if (taskId && taskKind === "case" && selectedCaseId) {
-    try { caseTaskTarget = await readCalendarTaskTarget(actor, selectedCaseId, taskId); }
-    catch { notFound(); }
-  }
   const selected = workspace.selectedTask;
   let taskContext: StaffTaskContext | null = null;
   let contextUnavailable = false;
@@ -108,15 +109,23 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   }
   // Строка и панель называют клиента всегда, когда его даёт база; «Позвонить» — только пока база открыла набор этому сотруднику.
   // Чтение не удалось — задача остаётся без клиента.
-  const [{ clients, complete: clientsRead }, dial, panelLead] = await Promise.all([
+  // Результат и «Вернуть» у закрытой задачи по студенту — только когда база это умеет (миграция 516): спрашиваем о задаче
+  // панели, а без неё — о первой закрытой в списке.
+  const closedTarget = caseTaskTarget && !taskIsOpen(caseTaskTarget.task.state) ? caseTaskTarget.task : null;
+  const closedCase = closedTarget ?? board.finished?.find((task) => task.kind === "case");
+  const [{ clients, complete: clientsRead }, dial, panelLead, caseRead] = await Promise.all([
     readQueueTaskLeads(actor, [...board.open, ...(board.finished ?? [])]),
     workspace.canReadStaffTasks && !sourceLead ? readDialOptions(actor) : null,
     selected && taskContext?.leadId ? readLeadRef(actor, taskContext.leadId) : taskContext?.client ? callClientRef(taskContext.client) : null,
+    closedCase?.studentCaseId ? readCaseTaskResult(actor, closedCase.studentCaseId, closedCase.id).catch(() => undefined) : null,
   ]);
+  const caseReopen = caseRead !== "unsupported";
+  // Результат показываем только у выполненной; `undefined` — прочитать не удалось.
+  const caseResult = closedTarget?.state === "done" && caseRead !== "unsupported" ? caseRead : null;
   const taskLead = panelLead ? { ...panelLead, mapped: dial?.status === "ready" ? dial.mapped : null } : null;
   const staffAllowed = !preview && staffHasPermission(actor, "staff.task.create") && !sourceLeadId;
   const composerProps = {
-    participants: workspace.assignees, actorMembershipId: actor.membershipId, actor, day, staffAllowed,
+    participants: staffTaskMissing ? null : workspace.assignees, actorMembershipId: actor.membershipId, actor, day, staffAllowed,
     caseAllowed: !isStaffPreview(actor) && workspace.canReadCases && staffHasPermission(actor, "task.create"),
     initialCase: workspace.selectedCase ? { id: workspace.selectedCase.id, name: workspace.selectedCase.name } : null,
     initialCaseAssignees: workspace.caseAssignees,
@@ -135,14 +144,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     sourceHref: selectedSourceHref, sourceUnavailable, outcomes: contextUnavailable ? null : taskContext?.outcomes ?? [],
   }) : caseTaskTarget ? caseSheetData({
     task: caseTaskTarget.task, caseId: selectedCaseId!, assignees: caseTaskTarget.assignees, capabilities: caseTaskTarget.capabilities,
-    day, nowIso: now.toISOString(),
+    day, nowIso: now.toISOString(), result: caseResult, resultUnavailable: caseResult === undefined, reopenable: caseReopen,
   }) : null;
   return <TasksNextLazy
     board={board} clients={clients} clientsRead={clientsRead} dial={dial} teamView={access.teamView} day={day} nowIso={now.toISOString()}
     access={{ staffTasks: workspace.canReadStaffTasks, caseTasks: workspace.canReadCaseTasks, sales: staffCanAccessRoute(actor, "/pipeline") }}
     initialPile={initialPile} initialQuery={filters.query} window={filters.window} composer={composerProps} composerKey={sourceMessage?.id ?? "standalone"}
-    canCreate={canCreate} urlIntent={openIntent ?? single(params, "create") ?? null} permissions={permissions}
-    sheet={sheet} moveOpen={moveOpen}
+    canCreate={canCreate} urlIntent={openIntent ?? single(params, "create") ?? null} permissions={{ ...permissions, caseReopen }}
+    sheet={sheet} moveOpen={moveOpen} taskUnavailable={staffTaskMissing || caseTaskMissing}
     sourceMessage={sourceMessage ? { id: sourceMessage.id, channelKey: sourceMessage.channelKey, authorName: sourceMessage.authorName, body: sourceMessage.body } : null}
     sourceLead={sourceLead} leadTasks={leadTasks}
   />;

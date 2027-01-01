@@ -92,6 +92,7 @@ export function TaskBoardPage(props: TasksNextProps) {
         <p role="status" aria-live="polite" className="sr-only">{completions.message}</p>
         {dial?.status === "ready" ? <DialListHint /> : null}
         {props.sheet || calling ? null : <QueueKeys />}
+        {props.taskUnavailable ? <p role="status" className="v3-soft-card px-5 py-3 t-body-compact text-fg">Задача не найдена или недоступна.</p> : null}
         {props.sourceMessage ? <TaskMessageCard message={props.sourceMessage} /> : null}
         <TaskPileRow items={state.items} current={searching ? null : pile} />
         <section aria-labelledby="task-pile-title" className="grid min-w-0 gap-3 pt-1">

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { PossibleDuplicatesNotice } from "@/components/staff/blocks/PossibleDuplicatesNotice";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { decideStudentApplicationAction } from "@/lib/student-application-actions";
 import {
   type StudentApplication,
@@ -60,10 +61,13 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
   const locked = pending || currentResult === "saved" || currentResult === "conflict";
   const formRef = useRef<HTMLFormElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
-  // «Всё равно одобрить»: тот же запрос с отметкой; после отправки форма сбрасывает отметку сама.
+  // Отказ не сбрасывает выбор: иначе «Отклонить» после сбоя ушло бы одобрением.
+  const keepForm = useCallback((form: HTMLFormElement | null) => { formRef.current = form; return keepFormValues(form); }, []);
+  // «Всё равно одобрить»: тот же запрос с отметкой на одну отправку.
   function approveAnyway() {
     if (confirmRef.current) confirmRef.current.value = "1";
     formRef.current?.requestSubmit();
+    if (confirmRef.current) confirmRef.current.value = "";
   }
   function change(values: Partial<typeof draft>) {
     setDraft((previous) => ({ ...previous, ...values, requestId: crypto.randomUUID() }));
@@ -78,7 +82,7 @@ export function ApplicationDecision({ application, requestId, quiet = false, fla
     : currentResult === "conflict" ? words.conflict
     : currentResult === "unavailable" ? "Не удалось подтвердить сохранение. Повторите отправку с теми же данными."
     : "";
-  return <form ref={formRef} action={action} className={flat ? "space-y-4 border-t border-border pt-4" : "space-y-4 rounded-[10px] border border-border bg-surface p-4"} aria-label={words.label} aria-busy={pending}>
+  return <form ref={keepForm} action={action} className={flat ? "space-y-4 border-t border-border pt-4" : "space-y-4 rounded-[10px] border border-border bg-surface p-4"} aria-label={words.label} aria-busy={pending}>
     <input ref={confirmRef} type="hidden" name="confirm_duplicate" defaultValue="" />
     <input type="hidden" name="application_id" value={application.id} />
     <input type="hidden" name="expected_revision" value={application.revision} />

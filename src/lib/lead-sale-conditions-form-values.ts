@@ -45,9 +45,10 @@ export function decimal(minor: string): string {
   const value = Number(minor);
   return Number.isSafeInteger(value) ? `${Math.floor(value / 100)}.${String(value % 100).padStart(2, "0")}` : "";
 }
+/** Сумма из поля → минимальные единицы: «1 500», «1500,5»; пробелы разрядов не мешают. Не сумма — «invalid». */
 export function toMinor(value: string): string {
-  if (value.trim() === "") return "";
-  const normalized = value.trim().replace(",", ".");
+  const normalized = value.replace(/\s/gu, "").replace(",", ".");
+  if (normalized === "") return "";
   if (!/^\d{1,11}(\.\d{1,2})?$/.test(normalized)) return "invalid";
   const [whole, cents = ""] = normalized.split(".");
   return String(BigInt(whole) * BigInt(100) + BigInt(cents.padEnd(2, "0")));

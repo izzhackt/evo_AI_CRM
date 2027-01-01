@@ -126,6 +126,19 @@ test("one empty state: an empty checklist", () => {
   }
 });
 
+test("before the Portal opens an empty case with a country list says the list will assemble, and does not open the forms by itself", () => {
+  const html = rendered.get("portal-closed");
+  assert.match(html, />Список соберётся сам после открытия Портала\.<\/p>/u);
+  assert.doesNotMatch(html, /Чек-лист пока пуст|Чек-лист пуст/u, "no «add them by hand» advice: a hand-added item would cancel the list");
+  assert.match(html, /<div id="case-documents-add" hidden="" /u, "the forms wait behind «+ Документ»");
+  assert.match(html, /data-testid="v3-document-add-toggle"/u);
+  assert.match(html, /Если добавить пункт сейчас, готовый список не соберётся\./u, "the risk is said inside the forms");
+  // Пункт уже был (убран в архив) — база список не соберёт: прежняя подсказка и открытые формы.
+  const removed = rendered.get("portal-closed-removed");
+  assert.doesNotMatch(removed, /Список соберётся сам|готовый список не соберётся/u);
+  assert.match(removed, /<div id="case-documents-add" class=/u);
+});
+
 test("role preview stays read-only: no upload, no decision, no checklist change", () => {
   const html = rendered.get("preview");
   assert.match(html, /В режиме этой роли документы доступны только для просмотра\./u);

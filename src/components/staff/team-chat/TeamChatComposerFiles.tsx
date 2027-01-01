@@ -10,7 +10,7 @@ import { uploadTeamChatAttachment } from "@/lib/team-chat-attachment-client";
 import { formatVoiceClock } from "@/lib/voice-recorder-state";
 import styles from "./team-chat.module.css";
 
-export type StagedUpload = Readonly<{ key: string; name: string; state: "uploading" | "failed"; message: string | null; file: File; voiceMs: number | null }>;
+export type StagedUpload = Readonly<{ key: string; name: string; state: "uploading" | "failed"; message: string | null; retryable: boolean; file: File; voiceMs: number | null }>;
 
 /** Загрузка вложений нового сообщения: свой список «загружается / не загрузилось»; готовые вложения кладёт в черновик `onUploaded`. */
 export function useTeamChatUploads({ channel, count, onUploaded, onVoiceUploaded }: Readonly<{
@@ -23,14 +23,14 @@ export function useTeamChatUploads({ channel, count, onUploaded, onVoiceUploaded
   async function run(item: StagedUpload, voice: boolean) {
     const result = await uploadTeamChatAttachment({ channel, requestId: item.key, file: item.file, voice, durationMs: item.voiceMs });
     if (result.ok) { patch(item.key, null); onUploaded(result.attachment); if (voice) onVoiceUploaded(); }
-    else patch(item.key, { state: "failed", message: result.message });
+    else patch(item.key, { state: "failed", message: result.message, retryable: result.retryable });
   }
   function add(files: readonly File[], voice?: RecordedVoice) {
     setNotice(null);
     const room = TEAM_CHAT_ATTACHMENTS_PER_MESSAGE - count - uploads.length;
     if (room < files.length) setNotice(`К сообщению можно добавить не больше ${TEAM_CHAT_ATTACHMENTS_PER_MESSAGE} файлов.`);
     for (const file of files.slice(0, Math.max(0, room))) {
-      const item: StagedUpload = { key: crypto.randomUUID(), name: file.name, state: "uploading", message: null, file, voiceMs: voice?.durationMs ?? null };
+      const item: StagedUpload = { key: crypto.randomUUID(), name: file.name, state: "uploading", message: null, retryable: false, file, voiceMs: voice?.durationMs ?? null };
       setUploads((list) => [...list, item]);
       void run(item, voice !== undefined);
     }
@@ -59,7 +59,7 @@ export function TeamChatStagedFiles({ attachments, uploads, locked, onRemove, on
       <span className={item.state === "failed" ? styles.stagedProblem : styles.muted} role={item.state === "failed" ? "alert" : "status"}>
         {item.state === "failed" ? item.message : "Загружается…"}
       </span>
-      {item.state === "failed" ? <button type="button" className={styles.textButton} onClick={() => onRetry(item.key)}>Повторить</button> : null}
+      {item.state === "failed" && item.retryable ? <button type="button" className={styles.textButton} onClick={() => onRetry(item.key)}>Повторить</button> : null}
       <button type="button" className={styles.iconButton} disabled={item.state === "uploading"} aria-label={`Убрать ${item.name}`} onClick={() => onDismiss(item.key)}><X size={18} aria-hidden="true" /></button>
     </li>)}
   </ul>;

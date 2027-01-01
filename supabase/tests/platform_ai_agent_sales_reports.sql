@@ -548,14 +548,17 @@ SELECT pg_temp.sr_assert((SELECT bool_and(pg_temp.sr_tool(t.tool, 'sales', t.arg
   'another agent or a browser role reached a director report');
 SELECT pg_temp.sr_assert(pg_temp.sr_call('authenticated', :'sr_none', format('platform.student_debts_v2(%L::UUID)', pg_temp.sr_id(1))) ->> 'error' = '42501'
   AND pg_temp.sr_call('authenticated', :'sr_none', format('platform.telephony_report_v1(%L::UUID, ''2026-10-01'', ''2026-10-31'')', pg_temp.sr_id(1))) ->> 'error' = '42501'
-  AND pg_temp.sr_call('authenticated', :'sr_none', format('platform.reports_month_received_v1(%L::UUID, 2026, 10)', pg_temp.sr_id(1))) ->> 'error' = '42501',
+  AND pg_temp.sr_call('authenticated', :'sr_none', format('platform.reports_month_received_v1(%L::UUID, 2026, 10)', pg_temp.sr_id(1))) ->> 'error' = '42501'
+  AND pg_temp.sr_call('authenticated', :'sr_none', format('platform.staff_waiting_chats_v1(%L::UUID)', pg_temp.sr_id(1))) ->> 'error' = '42501',
   'a screen report opened for an employee without the right');
 SELECT pg_temp.sr_assert(pg_temp.sr_call('authenticated', :'sr_admin', format(
     'platform_private.student_debts_core_v1(%L::UUID)', pg_temp.sr_id(1))) ->> 'error' = '42501'
   AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
     'platform_private.telephony_report_core_v1(%L::UUID, ''2026-10-01'', ''2026-10-31'', TRUE, NULL::UUID)', pg_temp.sr_id(1))) ->> 'error' = '42501'
   AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
-    'platform_private.reports_month_received_core_v1(%L::UUID, 2026, 10)', pg_temp.sr_id(1))) ->> 'error' = '42501',
+    'platform_private.reports_month_received_core_v1(%L::UUID, 2026, 10)', pg_temp.sr_id(1))) ->> 'error' = '42501'
+  AND pg_temp.sr_call('authenticated', :'sr_admin', format(
+    '(SELECT count(*) FROM platform_private.waiting_chats_core_v1(%L::UUID, NULL))', pg_temp.sr_id(1))) ->> 'error' = '42501',
   'a report core is callable');
 SELECT pg_temp.sr_assert((pg_temp.sr_scope('sales_report') #>> '{ok,scoped}') = 'false', 'no event: reports are open');
 INSERT INTO platform_private.ai_agent_runs(organization_id, agent_key, trigger_kind, status, trigger_ref)

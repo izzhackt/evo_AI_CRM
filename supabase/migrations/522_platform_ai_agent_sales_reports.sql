@@ -9,8 +9,8 @@
 --     компании — «без движения по этапам больше 7 дней», и не было ни движения по этапам, ни конверсии как на экране.
 --
 -- Что делает:
---   1. `telephony_report_v1`, `student_debts_v2` и `reports_month_received_v1` разделены на закрытое ядро и обёртку с
---      прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
+--   1. `telephony_report_v1`, `student_debts_v2`, `reports_month_received_v1` и «Ждут» (`staff_waiting_chats_v1`) разделены
+--      на закрытое ядро и обёртку с прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
 --   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
 --      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
@@ -41,6 +41,7 @@ BEGIN
     OR to_regprocedure('platform_private.marketing_cohort(uuid,date,date)') IS NULL
     OR to_regprocedure('platform_private.lead_is_partner(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.b2b_partner_chat(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform.staff_waiting_chats_v1(uuid)') IS NULL
     OR to_regprocedure('platform_private.telephony_work_seconds_between(timestamptz,timestamptz,smallint[],time,time)') IS NULL THEN
     RAISE EXCEPTION 'agent_sales_reports_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
@@ -241,6 +242,113 @@ COMMENT ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, 
   'Расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
 COMMENT ON FUNCTION platform_private.student_debts_core_v1(UUID, INTEGER) IS
   'Расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
+
+-- ---------------------------------------------------------------------------
+-- 2в. «Сегодня» → «Ждут» (486): какие чаты ждут ответа и чьи они — общее ядро. Экран передаёт переписки, которые читает
+--     сотрудник, инструмент директора — все; проверки прав и видимости остаются в экранной функции.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform_private.waiting_chats_core_v1(p_organization_id UUID, p_conversation_ids UUID[])
+RETURNS TABLE(id UUID, queue platform.communication_queue, subject TEXT, student_case_id UUID, canonical_client_id UUID,
+  canonical_lead_id UUID, current_curator_membership_id UUID, wazzup_channel_id UUID, waiting_since TIMESTAMPTZ,
+  case_id UUID, case_curator UUID, section TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $core$
+  WITH waiting AS MATERIALIZED (
+    SELECT c.id, c.queue, c.subject, c.student_case_id, c.canonical_client_id, c.canonical_lead_id,
+      c.current_curator_membership_id, c.wazzup_channel_id, unanswered.created_at AS waiting_since
+    FROM platform.communication_conversations AS c
+    JOIN LATERAL (
+      SELECT m.direction FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS latest ON latest.direction = 'inbound'
+    LEFT JOIN LATERAL (
+      SELECT m.created_at, m.id FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS answered ON TRUE
+    JOIN LATERAL (
+      SELECT m.created_at FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
+        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
+      ORDER BY m.created_at, m.id
+      LIMIT 1
+    ) AS unanswered ON TRUE
+    WHERE c.organization_id = p_organization_id AND (p_conversation_ids IS NULL OR c.id = ANY (p_conversation_ids))
+  )
+  -- Клиент уже студент: дело переписки или незакрытое дело клиента (как в 470: студент — не новое обращение).
+  SELECT w.*, student.id AS case_id, student.current_curator_membership_id AS case_curator,
+    CASE WHEN student.id IS NOT NULL OR w.queue = 'curator' THEN 'admissions' ELSE 'sales' END AS section
+  FROM waiting AS w
+  LEFT JOIN LATERAL (
+    SELECT s.id, s.current_curator_membership_id FROM platform.student_cases AS s
+    WHERE s.organization_id = p_organization_id
+      AND (s.id = w.student_case_id
+        OR (w.student_case_id IS NULL AND s.canonical_client_id = w.canonical_client_id AND s.state <> 'closed'))
+    ORDER BY s.created_at DESC, s.id
+    LIMIT 1
+  ) AS student ON TRUE
+$core$;
+
+DO $asr_waiting$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE;
+  body := pg_temp.asr_once(body, $old$  waiting AS MATERIALIZED (
+    SELECT c.id, c.queue, c.subject, c.student_case_id, c.canonical_client_id, c.canonical_lead_id,
+      c.current_curator_membership_id, c.wazzup_channel_id, unanswered.created_at AS waiting_since
+    FROM platform.communication_conversations AS c
+    JOIN LATERAL (
+      SELECT m.direction FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS latest ON latest.direction = 'inbound'
+    LEFT JOIN LATERAL (
+      SELECT m.created_at, m.id FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS answered ON TRUE
+    JOIN LATERAL (
+      SELECT m.created_at FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
+        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
+      ORDER BY m.created_at, m.id
+      LIMIT 1
+    ) AS unanswered ON TRUE
+    WHERE c.organization_id = p_organization_id AND c.id IN (SELECT r.id FROM readable AS r)
+  ),
+  -- Клиент уже студент: дело переписки или незакрытое дело клиента (как в 470: студент — не новое обращение).
+  located AS MATERIALIZED (
+    SELECT w.*, student.id AS case_id, student.current_curator_membership_id AS case_curator,
+      CASE WHEN student.id IS NOT NULL OR w.queue = 'curator' THEN 'admissions' ELSE 'sales' END AS section
+    FROM waiting AS w
+    LEFT JOIN LATERAL (
+      SELECT s.id, s.current_curator_membership_id FROM platform.student_cases AS s
+      WHERE s.organization_id = p_organization_id
+        AND (s.id = w.student_case_id
+          OR (w.student_case_id IS NULL AND s.canonical_client_id = w.canonical_client_id AND s.state <> 'closed'))
+      ORDER BY s.created_at DESC, s.id
+      LIMIT 1
+    ) AS student ON TRUE
+  ),
+$old$, $new$  -- «Кто ждёт и чей это чат» — общий расчёт с отчётом агента «Директор»: среди переписок, которые читает сотрудник.
+  located AS MATERIALIZED (
+    SELECT * FROM platform_private.waiting_chats_core_v1(p_organization_id, ARRAY(SELECT r.id FROM readable AS r))
+  ),
+$new$, 'waiting.chats');
+  EXECUTE 'CREATE OR REPLACE FUNCTION platform.staff_waiting_chats_v1(p_organization_id UUID) RETURNS JSONB '
+    || 'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
+END
+$asr_waiting$;
+
+REVOKE ALL ON FUNCTION platform_private.waiting_chats_core_v1(UUID, UUID[])
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.waiting_chats_core_v1(UUID, UUID[]) IS
+  'Кто ждёт ответа и чей это чат (486) без проверки прав; зовут только staff_waiting_chats_v1 и инструмент агента sales_activity.';
 
 -- Имена менеджеров как в меню «Отчёта продаж» (499): таблица владельца, иначе самое частое написание по всем записям.
 -- Один расчёт для sales_report и student_debts: «Асель» и «асель.» — один человек в обоих.
@@ -627,30 +735,19 @@ BEGIN
   v_day_minutes := COALESCE(floor(extract(epoch FROM (v_settings.work_to - v_settings.work_from)) / 60)::BIGINT, 1440);
 
   WITH
-  -- Переписки продаж: без очереди куратора; в «ждут» — ещё и клиент не стал студентом (раздел «sales» в «Сегодня»).
+  -- Переписки продаж для скорости первого ответа: без очереди куратора (своего экрана у этой скорости нет).
   chats AS MATERIALIZED (
-    SELECT c.id, c.canonical_lead_id AS lead_id, l.current_owner_membership_id AS owner_id, l.lifecycle_state::TEXT AS lifecycle,
-      COALESCE(l.is_test, FALSE) AS is_test,
-      c.student_case_id IS NULL AND NOT EXISTS (SELECT 1 FROM platform.student_cases sc
-        WHERE sc.organization_id = c.organization_id AND sc.canonical_client_id = c.canonical_client_id
-          AND sc.state::TEXT <> 'closed') AS not_student
+    SELECT c.id, l.current_owner_membership_id AS owner_id, COALESCE(l.is_test, FALSE) AS is_test
     FROM platform.communication_conversations c
     LEFT JOIN platform.leads l ON l.organization_id = c.organization_id AND l.id = c.canonical_lead_id
     WHERE c.organization_id = p_organization_id AND c.queue::TEXT <> 'curator'),
+  -- Ждущие ответа — тот же расчёт, что у «Сегодня» → «Ждут», раздел продаж.
   waiting AS MATERIALIZED (
-    SELECT c.id, c.lead_id, c.owner_id, c.lifecycle, u.created_at AS since
-    FROM chats c
-    JOIN LATERAL (SELECT m.direction FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON latest.direction = 'inbound'
-    LEFT JOIN LATERAL (SELECT m.created_at, m.id FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) answered ON TRUE
-    JOIN LATERAL (SELECT m.created_at FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
-        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
-      ORDER BY m.created_at, m.id LIMIT 1) u ON TRUE
-    WHERE c.not_student),
+    SELECT w.id, w.canonical_lead_id AS lead_id, l.current_owner_membership_id AS owner_id,
+      l.lifecycle_state::TEXT AS lifecycle, w.waiting_since AS since
+    FROM platform_private.waiting_chats_core_v1(p_organization_id, NULL) w
+    LEFT JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = w.canonical_lead_id
+    WHERE w.section = 'sales'),
   new_chats AS MATERIALIZED (
     SELECT c.id, c.owner_id, f.created_at AS first_at
     FROM chats c
@@ -865,7 +962,9 @@ BEGIN
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
-    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE,
+    'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
       RAISE EXCEPTION 'agent_sales_reports_verify_function: %', f USING ERRCODE = '55000';
@@ -888,7 +987,8 @@ BEGIN
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
-    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
       RAISE EXCEPTION 'agent_sales_reports_verify_core_grant: %', f USING ERRCODE = '55000';
@@ -897,7 +997,8 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated', 'platform.student_debts_v2(uuid)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated',
-      'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE') THEN
+      'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE::OID, 'EXECUTE') THEN
     RAISE EXCEPTION 'agent_sales_reports_verify_screen_grant' USING ERRCODE = '55000';
   END IF;
 END

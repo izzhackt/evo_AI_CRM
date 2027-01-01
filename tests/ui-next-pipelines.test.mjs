@@ -563,8 +563,8 @@ test("набор: у `DataTable` есть `searchable` (по умолчанию 
   assert.match(table, /placeholder=\{searchable \? searchPlaceholder : null\}/u);
   const toolbar = read("src/components/kit/DataTableToolbar.tsx");
   assert.match(toolbar, /placeholder === null \? null/u);
-  assert.match(read("DESIGN.md"), /searchable\?: boolean/u, "каталог набора назвал свойство");
-  assert.match(read("DESIGN.md"), /`searchable=\{false\}`/u);
+  assert.match(read("docs/design/crm-ui-reference.md"), /searchable\?: boolean/u, "каталог набора назвал свойство");
+  assert.match(read("docs/design/crm-ui-reference.md"), /`searchable=\{false\}`/u);
 });
 
 test("правила нового вида: доски — карточки набора; «Убрать» и «Связать с лидом» остаются прежними командами; текст на экране — заголовки, данные, кнопки", () => {

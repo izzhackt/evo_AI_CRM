@@ -17,6 +17,7 @@ import {
 } from "../../ai-agents/contract.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
 import { attachAnketaLabels } from "../../ai-agents/case-anketa.ts";
+import { buildAgentMarketingReport } from "../../ai-agents/marketing-report.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../../../content/ai-agents/tool-grants.generated.ts";
 import { MCP_TOKEN_PATTERN, withDeadline } from "./mcp-auth.ts";
 import type { AiAgentWhatsAppSendResult } from "./whatsapp-send.ts";
@@ -593,18 +594,21 @@ const AUTOPILOT_STOPPED_MESSAGE =
   "Авторежим выключен, а его запуск ещё не закрыт: пока писать этим агентом нельзя. Запуск авторежима пусть закончит "
   + "работу; остальное повторите позже.";
 
-/** Списки, которые без названного дела отдают данные всей организации или направления. */
-const SCOPE_LISTING_TOOLS: readonly string[] = [
-  "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary",
-];
+/**
+ * Без названного дела отдают данные всей организации или направления: списки и отчёт «Маркетинга». Их проверяет база:
+ * в запуске по событию и авторежима часть из них закрыта.
+ */
+const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
+  "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary", "marketing_report",
+]);
 
 /**
- * Инструмент называет чужие данные организации, перечисляет чаты, дела, задачи, клиентов или платежи или что-то пишет —
- * тогда база сверяет вызов с тем, чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию, запуск
- * авторежима и его выключение. Остальные вызовы (справочники, каталог) лишней проверки не ждут.
+ * Инструмент называет чужие данные организации, перечисляет чаты, дела, задачи, клиентов или платежи, считает отчёт по всем
+ * или что-то пишет: тогда база сверяет вызов с тем, чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию,
+ * запуск авторежима и его выключение. Остальные вызовы (поиск, справочники, каталог) лишней проверки не ждут.
  */
 function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
-  return def.kind === "write" || SCOPE_LISTING_TOOLS.includes(def.name) || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
+  return def.kind === "write" || ORGANIZATION_WIDE_TOOLS.has(def.name) || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
 }
 
 /**
@@ -704,6 +708,11 @@ export async function executeAiAgentTool(
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
   // База отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
   if (def.name === "get_case_anketa") value = attachAnketaLabels(data);
+  // «Маркетинг»: цены и слова считает приложение теми же функциями, что экран; не разобрать — отчёт не отдаётся.
+  if (def.name === "marketing_report") {
+    value = buildAgentMarketingReport(data, { organizationId: ctx.organizationId, from: String(args.from), to: String(args.to) });
+    if (value === null) return fail("internal_error", args);
+  }
   if (def.name === "get_document_file" || def.name === "send_message") {
     if (!isPlainObject(data)) return fail("internal_error", args);
     if (def.name === "get_document_file") {

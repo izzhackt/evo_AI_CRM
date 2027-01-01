@@ -37,7 +37,7 @@ export function LeadPaneDeal({ leadId, conditions, rows, stage, profileHref, onS
   // Стоимость ниже оплаченного — тот же вопрос, что на карточке лида (проверка 30.12.2026, №14), по тем же полям.
   function overpayment(form: FormData): string | null {
     const body = groupBody(editFromForm("sale", form));
-    return body && saleConditionsOverpayment(body);
+    return body && saleConditionsOverpayment(body, conditions?.evoRates);
   }
 
   async function save(edit: ConditionsEdit, requestId: string): Promise<string | null> {

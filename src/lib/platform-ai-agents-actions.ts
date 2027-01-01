@@ -30,6 +30,7 @@ import {
   type AiAgentsStaffContext,
 } from "./server/ai-agents/runtime.ts";
 import { createSupabaseServerClient } from "./supabase/server";
+import { quietViewAs, reportViewAsRefusal } from "./view-as.ts";
 import {
   AI_AGENTS_DRAFT_FAILURE_WORDS,
   AI_AGENTS_DRAFT_UNKNOWN_WORDS,
@@ -83,7 +84,10 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
-  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) {
+    await reportViewAsRefusal();
+    return { ok: false, code: "preview_read_only" };
+  }
   if (!staffCanAccessRoute(actor, SECTION)) return { ok: false, code: "forbidden" };
   return { ok: true, actor, ctx: await sectionContext(actor) };
 }
@@ -442,7 +446,8 @@ export async function pollAiAgentRunAction(runId: string, cursor: string | null)
     if (!isAiAgentUuid(runId) || (cursor !== null && (typeof cursor !== "string" || cursor.length > 2000))) return { ok: false, code: "invalid_input" };
     const result = await resolvePlatformActor();
     if (result.status !== "authenticated" || !staffCanAccessRoute(result.actor, SECTION)) return { ok: false, code: "forbidden" };
-    const polled = await pollAiAgentRun(await sectionContext(result.actor), { runId, cursor });
+    // Страница опрашивает запуск сама: под чужими глазами отказ в записи хода не повод для окна «Только просмотр».
+    const polled = await quietViewAs(async () => pollAiAgentRun(await sectionContext(result.actor), { runId, cursor }));
     return polled.ok ? { ok: true, poll: polled.poll } : { ok: false, code: polled.code };
   } catch {
     return { ok: false, code: "unavailable" };

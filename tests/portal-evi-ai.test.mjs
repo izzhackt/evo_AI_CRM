@@ -10,6 +10,7 @@ import {
   EviModelError,
   eviReplyText,
   eviRequestBody,
+  MAX_TOOL_ROUNDS,
   readEviApiKey,
 } from "../src/lib/server/evi/messages.ts";
 
@@ -53,6 +54,46 @@ test("the reply text comes from text blocks; a refusal, a cut-off or no text is 
   assert.equal(eviReplyText({ ...reply, stop_reason: "max_tokens" }), null);
   assert.equal(eviReplyText({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }] }), null);
   assert.equal(eviReplyText(null), null);
+});
+
+test("a turn with tool rounds has one common deadline: no new round once it has passed", async () => {
+  let clock = 0;
+  let sent = 0;
+  const toolUse = { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name: "search_universities", input: {} }] };
+  await assert.rejects(
+    callEviModel({
+      apiKey: KEY,
+      body: { messages: [] },
+      now: () => clock,
+      fetch: async () => {
+        sent += 1;
+        clock += 241_000;
+        return ok(toolUse);
+      },
+      runTool: async () => ({ content: "{}" }),
+    }),
+    (error) => error instanceof EviModelError && error.code === "failed",
+  );
+  assert.equal(sent, 1);
+
+  // И повтор после 5xx в этот срок не выходит.
+  clock = 0;
+  sent = 0;
+  await assert.rejects(
+    callEviModel({
+      apiKey: KEY,
+      body: { messages: [] },
+      now: () => clock,
+      sleep: async () => {},
+      fetch: async () => {
+        sent += 1;
+        clock += 241_000;
+        return new Response("", { status: 500 });
+      },
+    }),
+    (error) => error instanceof EviModelError && error.code === "failed",
+  );
+  assert.equal(sent, 1);
 });
 
 test("the call: one POST with Эви's key, one retry on 429/5xx/network, none on a bad request", async () => {
@@ -106,6 +147,36 @@ test("the call: one POST with Эви's key, one retry on 429/5xx/network, none o
   // Ошибки не несут ни ключа, ни текста.
   const error = await callEviModel({ apiKey: KEY, body: { secret: "текст ученика" }, fetch: bad, sleep: async () => {} }).catch((caught) => caught);
   assert.doesNotMatch(`${error.message} ${error.stack}`, new RegExp(`${KEY}|текст ученика`, "u"));
+});
+
+test("tools: each result goes back with the model's turn, errors are marked, and after three rounds tools are switched off", async () => {
+  const toolUse = (id, name) => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id, name, input: {} }] });
+  const sent = [];
+  const runs = [];
+  const fetch = async (_url, init) => {
+    sent.push(JSON.parse(init.body));
+    return ok(sent.length <= MAX_TOOL_ROUNDS ? toolUse(`toolu_${sent.length}`, sent.length === 2 ? "unknown_tool" : "search_universities") : reply);
+  };
+  const text = await callEviModel({
+    apiKey: KEY,
+    body: { messages: [{ role: "user", content: "a" }] },
+    fetch,
+    sleep: async () => {},
+    runTool: async (name) => {
+      runs.push(name);
+      return name === "unknown_tool" ? { content: "Нет такого инструмента.", isError: true } : { content: "{}" };
+    },
+  });
+  assert.equal(text, '{"message":"Привет"}');
+  assert.equal(runs.length, MAX_TOOL_ROUNDS);
+  assert.deepEqual(sent.map((body) => body.tool_choice?.type ?? null), [null, null, null, "none"]);
+  assert.equal(sent.at(-1).messages.length, 1 + MAX_TOOL_ROUNDS * 2);
+  assert.deepEqual(sent[2].messages.at(-1).content, [{ type: "tool_result", tool_use_id: "toolu_2", content: "Нет такого инструмента.", is_error: true }]);
+  // Модель зовёт инструменты и после выключения — ответа нет, а не бесконечный круг.
+  await assert.rejects(
+    callEviModel({ apiKey: KEY, body: { messages: [] }, fetch: async () => ok(toolUse("t", "search_universities")), sleep: async () => {}, runTool: async () => ({ content: "{}" }) }),
+    (error) => error instanceof EviModelError && error.code === "failed",
+  );
 });
 
 test("the limiter: 40 answers per student in 10 minutes, then a pause", () => {

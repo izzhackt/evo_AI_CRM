@@ -293,11 +293,11 @@ test("без миграции 387 автосинхронизации нет (б�
   assert.equal(manual.ok, true);
 });
 
-test("включённый агент без правил не синхронизируется и не шумит; агент без ключа Claude — раздел выключен", async () => {
-  const empty = world({ rows: [row("curator-tr", { instructionsOverride: null })] });
-  const summary = await empty.pass();
-  assert.deepEqual([summary.due, summary.noInstructions], [0, 1]);
-  assert.equal(empty.db.called("ai_agent_runtime_sync_claim_v1").length, 0);
+test("включённый агент без своего текста синхронизируется стандартными правилами; агент без ключа Claude — раздел выключен", async () => {
+  // С 31.12.2026 стандартные правила есть у всех семи агентов, поэтому «агента без правил» в каталоге не бывает.
+  const standard = world({ rows: [row("curator-tr", { instructionsOverride: null })] });
+  const summary = await standard.pass();
+  assert.deepEqual([summary.due, summary.noInstructions, summary.synced], [1, 0, 1]);
   const noKey = world({ rows: [row("sales")], apiKey: "" });
   assert.equal((await noKey.pass()).reason, "api_key_missing");
 });

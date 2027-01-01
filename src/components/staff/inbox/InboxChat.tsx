@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 
 import { Icon } from "@/components/icons";
 import { shortPersonName } from "@/components/staff/queue/person-name";
+import { showViewOnlyNotice, useViewOnly } from "@/components/staff/view-as/view-only";
 import {
   reconcilePlatformWhatsAppSendAction,
   sendPlatformWhatsAppFileAction,
@@ -68,6 +69,8 @@ import { LeadUnsortedContext } from "./lead-unsorted-context";
 import { InboxComposer } from "./InboxComposer";
 import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
+import { InboxAlbum } from "./InboxAlbum";
+import { groupAlbums } from "./feed-albums";
 import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
@@ -396,6 +399,9 @@ export function InboxChat({
   const fieldId = useId();
   const storeKey = chatStoreKey(storageScope, conversationId);
   const store = useChatStore(storeKey);
+  // «Смотреть как»: очередь хранится под ключом просматриваемого сотрудника и сама повторяет неотвеченное. Под чужими
+  // глазами в неё ничего не пишется и из неё ничего не уходит — иначе чужой текст ушёл бы клиенту при его входе.
+  const viewOnly = useViewOnly();
   const viewport = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
@@ -455,6 +461,8 @@ export function InboxChat({
     () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls, chat.notes),
     [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls, chat.notes],
   );
+  // Пакет фото — одной записью ленты; «Новые сообщения» по-прежнему считаются по самим записям.
+  const rows = useMemo(() => groupAlbums(entries), [entries]);
   const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
   // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
   const newestKey = newestFeedKey(entries);
@@ -563,6 +571,7 @@ export function InboxChat({
   // PDF, оставшийся с прошлого открытия чата, сам не уходит: не уходивший на сервер возвращается к полю, а про уходивший
   // сервер мог уже записать — его повторяет только кнопка, тем же requestId.
   useEffect(() => {
+    if (viewOnly) return;
     // Так же — PDF, чей текст перед ним уже не отправляется: ждать ему некого.
     const left = store.local.filter((item) => (item.state === "sending" || item.state === "queued")
       && !store.inFlight.includes(item.requestId)
@@ -576,11 +585,11 @@ export function InboxChat({
             ? { ...item, state: item.queuedAnswers > 0 ? "stuck" as const : "lost" as const } : item),
         }
       : holdFileSend(state, orphan.requestId)), previous));
-  }, [store.local, store.inFlight, storeKey]);
+  }, [store.local, store.inFlight, storeKey, viewOnly]);
 
   // Очередь браузера: по одному сообщению за раз, в порядке написания.
   useEffect(() => {
-    if (!canSend || store.inFlight.length > 0) return;
+    if (viewOnly || !canSend || store.inFlight.length > 0) return;
     // Та, что ждёт нажатия или своего текста, не берётся и очередь за собой не держит.
     const next = store.local.find((item) => item.state === "sending" && !item.after
       && (!needsPress(item) || pressed.current.has(item.requestId)));
@@ -602,12 +611,12 @@ export function InboxChat({
       }
       apply(next.requestId, outcome);
     })();
-  }, [store.local, store.inFlight, canSend, conversationId, storeKey, apply]);
+  }, [store.local, store.inFlight, canSend, conversationId, storeKey, apply, viewOnly]);
 
   // Сообщение, которое очередь чата ещё держит, спрашивается снова тем же
   // запросом: через 5, 10, 20, затем 30 с.
   useEffect(() => {
-    if (!canSend || store.inFlight.length > 0) return;
+    if (viewOnly || !canSend || store.inFlight.length > 0) return;
     const waiting = store.local.filter((item) => item.state === "queued");
     if (waiting.length === 0) return;
     const delay = queuedRetryDelay(Math.min(...waiting.map((item) => item.queuedAnswers)));
@@ -618,7 +627,7 @@ export function InboxChat({
       }));
     }, delay);
     return () => clearTimeout(timer);
-  }, [store.local, store.inFlight, canSend, storeKey]);
+  }, [store.local, store.inFlight, canSend, storeKey, viewOnly]);
 
   function send() {
     const text = normalizeChatText(store.draft);
@@ -626,6 +635,10 @@ export function InboxChat({
     const sourceMessageId = chat.latestInboundMessageId;
     if ((!text && attachments.length === 0) || chatTextLength(text) > textLimit || sourceMessageId === null) return;
     if (unresolvedLocalCount(store.local) >= WHATSAPP_CHAT_PENDING_LIMIT) return;
+    if (viewOnly) {
+      showViewOnlyNotice();
+      return;
+    }
     const item = (body: string, attachment: LocalChatSend["file"]): LocalChatSend => ({
       requestId: crypto.randomUUID(),
       text: body,
@@ -709,6 +722,10 @@ export function InboxChat({
    * записанное и не создаёт второй отправки.
    */
   function retryBubble(bubble: OutgoingBubble) {
+    if (viewOnly) {
+      showViewOnlyNotice();
+      return;
+    }
     if (bubble.localRequestId) {
       retry(bubble.localRequestId);
       return;
@@ -838,7 +855,30 @@ export function InboxChat({
             </div>
           ) : null}
           <ol className="flex flex-col gap-2" aria-label="Сообщения" data-testid="v3-inbox-messages">
-            {entries.map((entry) => {
+            {rows.map((entry) => {
+              if (entry.kind === "album") {
+                return (
+                  <InboxAlbum
+                    key={entry.key}
+                    album={entry}
+                    attachmentContext={attachmentContext}
+                    readAt={chat.readAt}
+                    busy={store.inFlight.length > 0}
+                    renderStatus={(bubble) => (
+                      <OutgoingStatus
+                        bubble={bubble}
+                        canAct={canAct}
+                        checking={bubble.attemptId !== null && checking.includes(bubble.attemptId)}
+                        checkFailed={bubble.attemptId !== null && checkFailed.includes(bubble.attemptId)}
+                        onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
+                        onRetry={() => retryBubble(bubble)}
+                        onReturn={() => returnText(bubble)}
+                        instagram={instagram}
+                      />
+                    )}
+                  />
+                );
+              }
               if (entry.kind === "day") {
                 return (
                   <li key={entry.key} className="my-2 flex justify-center" aria-hidden="false">

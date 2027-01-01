@@ -80,6 +80,9 @@ test("предупреждения о датах: прошлое, далёкий
   assert.equal(dateWarning("2020-01-01", "passport", today), "Паспорт просрочен");
   assert.equal(dateWarning("2036-05-01", "passport", today), null);
   assert.equal(dateWarning("2999-01-01", "passport", today), "Проверьте год");
+  // Срок уже оплаченного платежа: прошлое и будущее обычны, спрашивают только о странном годе.
+  for (const day of ["2020-01-01", "2027-03-01"]) assert.equal(dateWarning(day, "record", today), null, day);
+  assert.equal(dateWarning("2999-01-01", "record", today), "Проверьте год");
   for (const empty of ["", null, "31.12.2026", "2026-13"]) assert.equal(dateWarning(empty, "plan", today), null, String(empty));
 });
 

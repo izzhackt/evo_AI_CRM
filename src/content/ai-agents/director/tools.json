@@ -6,7 +6,11 @@
     "sales_report",
     "payments_summary",
     "funnel_stats",
+    "sales_activity",
+    "student_debts",
+    "b2b_report",
     "list_leads",
+    "admissions_report",
     "list_student_cases",
     "get_case",
     "list_conversations",
@@ -17,6 +21,7 @@
     "get_company_facts",
     "post_digest",
     "create_task",
-    "notify_staff"
+    "notify_staff",
+    "marketing_report"
   ]
 }

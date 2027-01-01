@@ -133,8 +133,10 @@ function reducedMotion(): boolean {
 
 async function readErrorCode(response: Response): Promise<string> {
   try {
-    const body = await response.json() as { error?: { code?: unknown } };
-    return typeof body.error?.code === "string" ? body.error.code : "unavailable";
+    const body = await response.json() as { error?: { code?: unknown } | string };
+    // «Смотреть как»: отказ прокси — строка. Для окна это тот же просмотр роли: причина без «Попробовать снова».
+    if (body.error === "view_as_read_only") return "preview";
+    return typeof body.error === "object" && typeof body.error?.code === "string" ? body.error.code : "unavailable";
   } catch {
     return "unavailable";
   }

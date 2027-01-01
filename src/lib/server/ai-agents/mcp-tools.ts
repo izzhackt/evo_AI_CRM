@@ -15,7 +15,13 @@ import {
   type AiAgentToolDefinition,
   type AiAgentToolErrorCode,
 } from "../../ai-agents/contract.ts";
+import { presentAdmissionsReport } from "../../ai-agents/admissions-report.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
+import { buildAgentB2bReport } from "../../ai-agents/b2b-report.ts";
+import { attachAnketaLabels } from "../../ai-agents/case-anketa.ts";
+import { buildAgentMarketingReport } from "../../ai-agents/marketing-report.ts";
+import { labelAgentDebts, labelAgentFunnel } from "../../ai-agents/report-labels.ts";
+import { buildAgentSalesReport } from "../../ai-agents/sales-report.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../../../content/ai-agents/tool-grants.generated.ts";
 import { MCP_TOKEN_PATTERN, withDeadline } from "./mcp-auth.ts";
 import type { AiAgentWhatsAppSendResult } from "./whatsapp-send.ts";
@@ -578,23 +584,30 @@ async function embedSearchQuery(
 
 /* ----------------------------------------------------- граница запуска по событию */
 
+// У MCP-вызова нет номера запуска: пока открыт запуск по событию или авторежима, ограничен весь агент. Поэтому в отказе
+// называют и поручение сотрудника.
 const TRIGGER_SCOPE_MESSAGE =
-  "У агента идёт запуск по событию (заявка сайта или сообщение клиента): открыты только чат, лид и дело этого события и "
-  + "справочники; списки и поиск по базе закрыты. Не повторяйте запрос: работайте с тем, что есть в досье события, а если "
-  + "нужно другое, поставьте задачу сотруднику. Если это поручение сотрудника, напишите ему, что агент занят входящим "
-  + "событием и поручение нужно повторить через несколько минут.";
+  "У этого агента идёт запуск по событию (заявка сайта или сообщение клиента) или авторежим: открыты только чаты, лиды и "
+  + "дела из этого запуска и справочники; списки и поиск по базе закрыты. Не повторяйте запрос: работайте с тем, что есть в "
+  + "досье, а если нужно другое, поставьте задачу сотруднику. Если это поручение сотрудника, напишите ему, что агент занят "
+  + "и поручение нужно повторить через несколько минут.";
+
+const AUTOPILOT_STOPPED_MESSAGE =
+  "Авторежим выключен, а его запуск ещё не закрыт: пока писать этим агентом нельзя. Запуск авторежима пусть закончит "
+  + "работу; остальное повторите позже.";
+
 
 /**
- * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом. Запуск сотрудника, по
- * расписанию и вызов без открытого события не ограничиваются. Ответ не разобрать или база недоступна — отказ: граница
- * не должна открываться из-за сбоя.
+ * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом; запуск авторежима после
+ * выключения ничего не пишет. Запуск сотрудника, по расписанию и вызов без открытого события не ограничиваются. Ответ не
+ * разобрать или база недоступна — отказ: граница не должна открываться из-за сбоя.
  */
 async function checkTriggerScope(
   runtime: McpToolRuntime,
   ctx: McpToolContext,
   def: AiAgentToolDefinition,
   args: Readonly<Record<string, unknown>>,
-): Promise<"allowed" | "denied" | "unavailable"> {
+): Promise<"allowed" | "denied" | "stopped" | "unavailable"> {
   let response: RpcResponse;
   try {
     response = (await withDeadline(
@@ -610,7 +623,8 @@ async function checkTriggerScope(
     return "unavailable";
   }
   if (response.error || !isPlainObject(response.data) || typeof response.data.allowed !== "boolean") return "unavailable";
-  return response.data.allowed ? "allowed" : "denied";
+  if (response.data.allowed) return "allowed";
+  return response.data.reason === "autopilot_off" ? "stopped" : "denied";
 }
 
 /** Один вызов инструмента: проверка аргументов → функция базы → разбор ответа. Не бросает. */
@@ -638,10 +652,11 @@ export async function executeAiAgentTool(
   if (!checked.ok) return fail("invalid_arguments", keysOnly(rawArguments), { fields: checked.issues });
   const args = checked.value;
 
-  // Каждый инструмент сначала проверяет границу события: что разрешено запуску по событию, решает база.
+  // Каждый инструмент сначала проверяет границу: что разрешено запуску по событию и авторежиму, решает база.
   const scope = await checkTriggerScope(runtime, ctx, def, args);
   if (scope === "unavailable") return fail("unavailable", args);
   if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
+  if (scope === "stopped") return fail("forbidden", args, { message: AUTOPILOT_STOPPED_MESSAGE });
 
   const queryEmbedding = def.name === "search_knowledge" ? await embedSearchQuery(runtime, ctx, args.query) : null;
 
@@ -674,8 +689,30 @@ export async function executeAiAgentTool(
   if (data === null || data === undefined) return fail("internal_error", args);
 
   let value: unknown = data;
+  // Отчёт ОЗО: коды базы переводит в слова экранов CRM приложение, и оно же укладывает отчёт в предел ответа.
+  if (def.name === "admissions_report") value = presentAdmissionsReport(data, runtime.maxOutputChars);
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
+  // Суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
+  if (def.name === "sales_report") {
+    value = buildAgentSalesReport(data);
+    if (value === null) return fail("internal_error", args);
+  }
+  // Коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
+  if (def.name === "funnel_stats") value = labelAgentFunnel(data);
+  if (def.name === "student_debts") value = labelAgentDebts(data);
+  // Партнёры считаются тем же разбором и «Ждут вас», что экран «Партнёры».
+  if (def.name === "b2b_report") {
+    value = buildAgentB2bReport(data);
+    if (value === null) return fail("internal_error", args);
+  }
+  // База отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
+  if (def.name === "get_case_anketa") value = attachAnketaLabels(data);
+  // «Маркетинг»: цены и слова считает приложение теми же функциями, что экран; не разобрать — отчёт не отдаётся.
+  if (def.name === "marketing_report") {
+    value = buildAgentMarketingReport(data, { organizationId: ctx.organizationId, from: String(args.from), to: String(args.to) });
+    if (value === null) return fail("internal_error", args);
+  }
   if (def.name === "get_document_file" || def.name === "send_message") {
     if (!isPlainObject(data)) return fail("internal_error", args);
     if (def.name === "get_document_file") {

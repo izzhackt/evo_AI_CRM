@@ -414,6 +414,13 @@ CREATE FUNCTION platform_private.ai_agent_autopilot_send(p_organization_id UUID,
 RETURNS UUID LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_sender UUID; v_draft UUID;
 BEGIN
+  -- План собран до отправок. Замок переписки тот же, что у сообщения студента: если вопрос пришёл уже во время прохода,
+  -- напоминание поверх него убрало бы его из «ждёт ответа», и куратор не получил бы задачу. Пусто — не отправлено.
+  PERFORM pg_advisory_xact_lock(hashtextextended('case-chat:' || p_organization_id::TEXT || ':' || p_case_id::TEXT, 0));
+  IF EXISTS (SELECT 1 FROM platform.case_chat_threads t WHERE t.organization_id = p_organization_id
+      AND t.student_case_id = p_case_id AND t.await_state = 'needs_reply') THEN
+    RETURN NULL;
+  END IF;
   -- Отправитель: куратор дела, если может писать в это дело, иначе ответственный за агентов.
   SELECT m.id INTO v_sender FROM platform.student_cases c
   JOIN platform.organization_memberships m ON m.organization_id = c.organization_id AND m.id = c.current_curator_membership_id
@@ -495,6 +502,7 @@ BEGIN
         BEGIN
           IF r.action = 'message' THEN
             v_ref := platform_private.ai_agent_autopilot_send(p_organization_id, p_agent_key, r.case_id, r.detail);
+            v_skip := CASE WHEN v_ref IS NULL THEN 'awaiting_reply' END;
           ELSIF r.action = 'task' THEN
             v_ref := platform_private.ai_agent_autopilot_task(p_organization_id, p_agent_key, r.case_id, r.reason,
               r.detail, v_today);
@@ -503,7 +511,7 @@ BEGIN
               'case_id', r.case_id, 'stage', 'ready_to_submit', 'reason', 'Все документы приняты, вуз выбран.'));
             v_ref := (v_stage ->> 'suggestion_id')::UUID;
           END IF;
-          v_outcome := 'done';
+          v_outcome := CASE WHEN v_skip IS NULL THEN 'done' ELSE 'skipped' END;
         EXCEPTION WHEN OTHERS THEN
           -- Одно дело с ошибкой не останавливает проход: оно видно в журнале как пропущенное.
           v_outcome := 'skipped'; v_skip := 'failed';

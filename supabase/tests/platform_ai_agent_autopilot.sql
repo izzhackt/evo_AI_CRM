@@ -283,6 +283,37 @@ SELECT pg_temp.ap_assert(pg_temp.ap_run('curator-cn', :'ap_now') ->> 'status' = 
 -- ---------------------------------------------------------------------------
 -- 3. On.
 -- ---------------------------------------------------------------------------
+-- A student asks while the pass is running (the plan is already built): nothing goes over the question.
+SAVEPOINT ap_race;
+CREATE FUNCTION pg_temp.ap_students_ask() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+  -- As the first reminder leaves, every other student writes.
+  INSERT INTO platform.case_chat_threads (organization_id, student_case_id, last_message_at, await_state)
+  SELECT c.organization_id, c.id, clock_timestamp(), 'needs_reply' FROM platform.student_cases c
+  WHERE c.organization_id = NEW.organization_id AND c.id <> NEW.student_case_id
+  ON CONFLICT (organization_id, student_case_id) DO UPDATE SET await_state = 'needs_reply', last_message_at = EXCLUDED.last_message_at;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER ap_students_ask AFTER INSERT ON platform.case_chat_messages
+  FOR EACH ROW EXECUTE FUNCTION pg_temp.ap_students_ask();
+SELECT pg_temp.ap_mode(1, 'on', 915);
+SELECT pg_temp.ap_run('curator-cn', :'ap_now') AS ap_asked \gset
+SELECT pg_temp.ap_assert((:'ap_asked'::JSONB ->> 'messages')::INTEGER = 1
+    AND (SELECT count(*) FROM platform.case_chat_messages WHERE organization_id = pg_temp.ap_id(1)) = 1
+    AND (SELECT count(*) FROM platform_private.ai_agent_drafts WHERE organization_id = pg_temp.ap_id(1)) = 1,
+  'only the reminder sent before the questions: ' || :'ap_asked');
+SELECT pg_temp.ap_assert((SELECT count(*) FROM platform.case_chat_threads t WHERE t.await_state = 'awaiting_student') = 1
+    AND (SELECT count(*) FROM platform_private.ai_agent_autopilot_log l WHERE l.action = 'message' AND l.outcome = 'done') = 1
+    AND (SELECT count(*) FROM platform_private.ai_agent_autopilot_log l WHERE l.action = 'message' AND l.outcome = 'skipped'
+      AND l.skip_reason = 'awaiting_reply' AND l.run_on = (:'ap_now'::TIMESTAMPTZ AT TIME ZONE 'Asia/Bishkek')::DATE) >= 20,
+  'the questions still wait for a reply and the journal says so');
+DROP TRIGGER ap_students_ask ON platform.case_chat_messages;
+SELECT pg_temp.ap_run('curator-cn', :'ap_now'::TIMESTAMPTZ + INTERVAL '2 days');
+SELECT pg_temp.ap_assert(pg_temp.ap_tasks(720) LIKE '%Ответить студенту: ждёт больше суток%',
+  'the question is not lost: the curator gets a task: ' || pg_temp.ap_tasks(720));
+ROLLBACK TO SAVEPOINT ap_race;
+
 SELECT pg_temp.ap_assert(pg_temp.ap_mode(1, 'on', 905) ->> 'mode' = 'on', 'switched on');
 SELECT pg_temp.ap_run('curator-cn', :'ap_now') AS ap_on \gset
 SELECT pg_temp.ap_assert(:'ap_on'::JSONB ->> 'status' = 'ok' AND (:'ap_on'::JSONB ->> 'messages')::INTEGER = 20,

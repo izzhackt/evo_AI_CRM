@@ -382,8 +382,8 @@ export const AI_AGENT_TOOL_NAMES = [
   "get_lead_dossier", "get_case_dossier",
   "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case",
   "get_document_file", "list_conversations", "get_conversation", "get_case_chat", "sales_report",
-  "payments_summary", "funnel_stats", "list_tasks", "search_catalog", "search_knowledge", "get_company_facts",
-  "recent_calls", "list_staff", "get_my_settings",
+  "payments_summary", "funnel_stats", "sales_activity", "student_debts", "list_tasks", "search_catalog", "search_knowledge",
+  "get_company_facts", "recent_calls", "list_staff", "get_my_settings",
   "create_task", "add_note", "propose_next_step", "send_message", "post_digest", "notify_staff",
   // Партнёры, только у агента b2b (tools.json и список в ai_agent_tool_begin).
   "list_partners", "get_partner", "add_partner", "add_partner_contact", "update_partner", "draft_partner_message",
@@ -511,24 +511,36 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "sales_report", title: "Отчёт продаж", kind: "read", audit: "none", rpc: toolRpc("sales_report"),
-    description: "Aggregated sales register by month, country, manager or direction. Агрегаты отчёта продаж.",
+    description: "The sales report exactly as on the «Отчёт продаж» screen: months by the sale date; contracts, cost, paid and debt by currency (EVO rate), refusals, undated records, the monthly plan and money received per month; grouped by month, country, manager or direction; signed_from/signed_to narrow it to contracts of a day or week. Отчёт продаж как на экране: по дате продажи, с долгом по курсу и планом.",
     inputSchema: objectArg({
       from_month: monthArg("First report month"), to_month: monthArg("Last report month (default = from_month)"),
+      signed_from: dateArg("Only contracts signed from this day, inside the months"),
+      signed_to: dateArg("Only contracts signed up to this day, inside the months"),
       group_by: enumArg(["month", "country", "manager", "direction"], "Grouping.", "month"),
     }, ["from_month"]),
   },
   {
     name: "payments_summary", title: "Платежи", kind: "read", audit: "none", rpc: toolRpc("payments_summary"),
-    description: "Payment obligations and events: totals by status, overdue list, received in period. No bank details. Итоги по платежам и просрочки, без реквизитов.",
+    description: "Case payment obligations: totals by status, overdue list, case payments received in the period. Not the sales report's «Получено за месяц». No bank details. Обязательства по делам и просрочки, без реквизитов.",
     inputSchema: objectArg({ from: dateArg("Period start"), to: dateArg("Period end"), case_id: uuidArg("Limit to one case."), status: textArg("Obligation status.", 40) }),
   },
   {
     name: "funnel_stats", title: "Воронка", kind: "read", audit: "none", rpc: toolRpc("funnel_stats"),
-    description: "Lead funnel for a period: created, by stage, by source, conversion to cases, stale leads. Воронка продаж за период.",
+    description: "Lead funnel for a period: new leads and their conversion as «Маркетинг» counts them (qualified, meetings, handed over), imports from the previous system included and telephony-created cards apart, by source and by owner; a period with days before the transfer is marked incomplete; stage movement, closings; open leads now with overdue or missing next step and the list of those to follow up today, stuck leads (no stage movement for 7+ days). Воронка: новые лиды и конверсия как в «Маркетинге», источники, движение по этапам, застрявшие, по ответственным.",
     inputSchema: objectArg({
       from: dateArg("Period start"), to: dateArg("Period end"), source: textArg("Source key.", 64),
       direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),
     }, ["from", "to"]),
+  },
+  {
+    name: "sales_activity", title: "Ответы и звонки", kind: "read", audit: "none", rpc: toolRpc("sales_activity"),
+    description: "Sales response: chats waiting for our reply right now (as on «Сегодня»), first-reply time in new chats of the period, calls and missed callbacks per person as in the call report, and calls linked to nobody. Ждущие чаты, скорость первого ответа и звонки по менеджерам.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
+  },
+  {
+    name: "student_debts", title: "Долги студентов", kind: "read", audit: "none", rpc: toolRpc("student_debts"),
+    description: "Student debts right now, as on the «Долги студентов» screen: totals by currency and by sales manager, and the largest debts with curator and sales manager. Долги студентов на сейчас: итоги по валютам и менеджерам и крупнейшие.",
+    inputSchema: objectArg({ limit: intArg("Largest debts to list per currency.", 1, 20, 5) }),
   },
   {
     name: "list_tasks", title: "Задачи", kind: "read", audit: "none", rpc: toolRpc("list_tasks"),

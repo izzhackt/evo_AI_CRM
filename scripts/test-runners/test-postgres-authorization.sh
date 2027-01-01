@@ -10012,25 +10012,34 @@ SQL
       exit 1
     fi
   fi
-  # Лиды и конверсия (31.12.2026 и план исправлений 01.01.2027). Обе миграции находятся по имени, не по номеру, и после
-  # применения отказывают во втором: сначала когорта с отметками (одна для «Сегодня» и отчёта Директора), потом дашборд, а
-  # за ним набор с обязательной меткой: числа по периоду, источнику и ответственному, amoCRM и звонки отдельно, партнёры не
-  # в счёт, отдел или свои лиды по роли, куратор и anon получают отказ.
-  if [[ "$(basename "$migration")" == *_platform_sales_cohort_facts.sql ]]; then
-    sales_cohort_again_log="$(mktemp -t evo-sales-cohort-again.XXXXXX)"
+  # Отчёты ОП «Директора» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite proves that
+  # the agent's numbers equal the screens' and who may call the tools.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_sales_reports.sql ]]; then
+    agent_reports_again_log="$(mktemp -t evo-agent-reports-again.XXXXXX)"
     if docker exec "$container_name" \
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
-      -f "/workspace/$migration" >"$sales_cohort_again_log" 2>&1; then
-      echo "the sales cohort facts migration applied twice" >&2
+      -f "/workspace/$migration" >"$agent_reports_again_log" 2>&1; then
+      echo "the agent sales reports migration applied twice" >&2
       exit 1
     fi
-    if ! grep -Fq "sales_cohort_facts_already_applied" "$sales_cohort_again_log"; then
-      echo "a second apply of the sales cohort facts migration failed for the wrong reason" >&2
-      sed -n '1,60p' "$sales_cohort_again_log" >&2
+    if ! grep -Fq "agent_sales_reports_already_applied" "$agent_reports_again_log"; then
+      echo "a second apply of the agent sales reports migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_reports_again_log" >&2
       exit 1
     fi
-    rm -f "$sales_cohort_again_log"
+    rm -f "$agent_reports_again_log"
+    agent_reports_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_sales_reports.sql </dev/null)"
+    printf '%s\n' "$agent_reports_log"
+    if ! grep -q 'AI_AGENT_SALES_REPORTS_SUITE_PASSED' <<<"$agent_reports_log"; then
+      echo "platform_ai_agent_sales_reports.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
   fi
+  # «Лиды и конверсия» на «Сегодня» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite
+  # proves the numbers by period, source and owner, amoCRM and telephony calls apart, partners not counted, the department
+  # or own leads by role, and the refusals for curators and anon.
   if [[ "$(basename "$migration")" == *_platform_sales_conversion_dashboard.sql ]]; then
     sales_conversion_again_log="$(mktemp -t evo-sales-conversion-again.XXXXXX)"
     if docker exec "$container_name" \

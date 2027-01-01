@@ -123,7 +123,7 @@ test("otherwise no red action: active, closed, needs a curator, Admin, preview �
   assert.ok(today(tasksPart) > 0, "the task due today shows «сегодня»");
   assert.equal(today(active), today(tasksPart), "no «сегодня» fill outside the task rows");
   assert.match(read("src/components/staff/blocks/DueWord.tsx"), /«сегодня» — маленькая красная заливка с белым текстом \(правило плана:\n \* сплошной красный — главное действие и «сегодня»\)/u);
-  assert.match(read("DESIGN.md"), /единственная другая сплошная\s+красная заливка — слово срока «сегодня»/u, "the docs name the exception");
+  assert.match(read("docs/design/crm-ui-reference.md"), /единственная другая сплошная\s+красная заливка — слово срока «сегодня»/u, "the docs name the exception");
 });
 
 test("no capability is lost: every action of the case overview is still on the page", () => {

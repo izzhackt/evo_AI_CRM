@@ -1,13 +1,31 @@
 import { redirect } from "next/navigation";
 
+import { agentGate } from "@/components/staff/ai-agents-next/agent-gate";
+import type { PartnerAgentState } from "@/components/staff/partners-next/PartnerCommand";
 import { PartnersScreen } from "@/components/staff/partners-next/PartnersScreen";
 import { isStaffPreview } from "@/lib/platform-access";
+import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { nextAgentDefaults } from "@/lib/server/ai-agents/next-defaults";
+import { aiAgentsRuntimeAvailability } from "@/lib/server/ai-agents/runtime";
+import { readAiAgent } from "@/lib/v3/ai-agents-source";
 import { b2bFirstPartnerId, parseB2bId } from "@/lib/v3/b2b";
 import { readB2bBoard, readB2bCard } from "@/lib/v3/b2b-source";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Партнёры" };
+
+/** Состояние агента «Партнёры» для поля «Поручить агенту»; не прочитано — поля нет. */
+async function partnerAgent(actor: ActivePlatformActor): Promise<PartnerAgentState | null> {
+  const read = await readAiAgent(actor, "b2b");
+  if (read.status !== "available") return null;
+  const gate = agentGate({
+    detail: read.data, canEdit: actor.systemRole === "admin", preview: false,
+    runtimeConfigured: aiAgentsRuntimeAvailability().configured,
+    defaultHasInstructions: nextAgentDefaults("b2b", "command").hasInstructions,
+  });
+  return { ready: gate.canRun, note: gate.blockedNote };
+}
 
 /**
  * «Партнёры» (B2B, владелец 31.12.2026): организации отдельно от воронки продаж. Только настоящий администратор;
@@ -19,15 +37,17 @@ export default async function PartnersPage({ searchParams }: {
   const actor = await requireV3PageActor("/partners");
   const { partner, view } = await searchParams;
   const selectedId = parseB2bId(partner);
-  const [board, card] = await Promise.all([
+  const readOnly = actor.viewOnly || isStaffPreview(actor);
+  const [board, card, agent] = await Promise.all([
     readB2bBoard(actor),
     selectedId ? readB2bCard(actor, selectedId) : Promise.resolve(null),
+    readOnly ? Promise.resolve(null) : partnerAgent(actor),
   ]);
   // Без адреса открывается первый из списка, и адрес сразу его называет: после «Одобрить» очередь меняется, а открытый партнёр — нет.
   const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(board.value.partners);
   if (first) redirect(`/partners?partner=${first}`);
   return (
-    <PartnersScreen board={board} card={card} selectedId={selectedId} about={view === "about"} readOnly={actor.viewOnly || isStaffPreview(actor)}
-      nowIso={new Date().toISOString()} />
+    <PartnersScreen board={board} card={card} selectedId={selectedId} about={view === "about"} readOnly={readOnly}
+      nowIso={new Date().toISOString()} agent={agent} />
   );
 }

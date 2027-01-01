@@ -17,6 +17,7 @@ const overrides = {
   "next/link": { __esModule: true, default: (props) => createElement("a", props) },
   "next/navigation": { useRouter: () => ({ push() {}, refresh() {} }), unstable_rethrow() {} },
   "@/lib/b2b-actions": { runB2bCommandAction: async () => ({}), sendB2bChatMessageAction: async () => ({}) },
+  "@/lib/platform-ai-agents-actions": { startAiAgentRunAction: async () => ({}) },
 };
 // Свой кэш на каждый набор подмен: нажатию нужны другие `react` и команды, чем разметке.
 const loader = (overrides) => { const cache = new Map(); return function load(path) {
@@ -252,6 +253,43 @@ test("honest states: nothing loaded, no partners, a missing card", () => {
   assert.equal(render({ card: { status: "missing" } }).includes("info@example.com"), false);
 });
 
+const AGENT = { ready: true, note: null };
+const hasField = (html) => html.includes('data-testid="v3-partner-command"');
+
+test("the agent field sits under the list, adds no second red action and is gone in read-only view", () => {
+  const html = render({ agent: AGENT });
+  assert.equal(hasField(html), true);
+  assert.deepEqual(red(html), ["Написать"]);
+  assert.equal(hasField(render({ agent: AGENT, readOnly: true })), false);
+  assert.equal(hasField(render({})), false, "no agent to ask, no field");
+});
+
+test("with no partners yet the field is still there and a blocked agent says why", () => {
+  const none = { board: { status: "ready", value: { newToday: 0, newLimit: 10, partners: [] } }, card: null, selectedId: null };
+  const html = render({ ...none, agent: AGENT });
+  assert.equal(hasField(html), true);
+  assert.deepEqual(red(html), ["Добавить партнёра"]);
+  assert.match(render({ ...none, agent: { ready: false, note: "Агент выключен." } }), /<span role="status">Агент выключен\.<\/span>/);
+  assert.equal(hasField(render({ board: { status: "unavailable" }, card: null, selectedId: null, agent: AGENT })), false);
+});
+
+test("the command is general unless the person ticks the open partner", () => {
+  const html = render({ agent: AGENT });
+  assert.match(html, /<button[^>]*role="checkbox"[^>]*aria-checked="false"/);
+  assert.match(html, /Про партнёра: Организация 2/);
+});
+
+test("the partner's id in a command reaches the agent but is never shown to people", () => {
+  const { withAiAgentPartner } = load("src/lib/ai-agents/partner-context.ts");
+  const { conversationPrompt, runTextPreview, aiAgentConsoleRestore } = load("src/lib/v3/ai-agents-view.ts");
+  const stored = withAiAgentPartner(id(2), "Напиши им про даты");
+  assert.ok(stored.includes(id(2)));
+  assert.equal(conversationPrompt({ promptPreview: stored }), "Напиши им про даты");
+  assert.equal(runTextPreview(stored), "Напиши им про даты");
+  const restored = aiAgentConsoleRestore({ id: id(7), status: "completed", startedAt: NOW, endedAt: NOW, promptPreview: stored, summary: null, errorCode: null, errorMessage: null });
+  assert.deepEqual(restored.seed.map((event) => event.text), ["Напиши им про даты"]);
+});
+
 const group = (html, key) => {
   const toggle = new RegExp(`<button type="button" aria-expanded="(true|false)" aria-controls="b2b-group-${key}"`).exec(html);
   const list = new RegExp(`<ul id="b2b-group-${key}"([^>]*)>([\\s\\S]*?)</ul>`).exec(html);
@@ -449,4 +487,73 @@ test("the dialog under a letter without an address asks only for an e-mail", () 
   assert.equal(form("email").includes("<select"), false);
   assert.match(form("email"), /type="hidden" name="channel" value="email"/);
   assert.equal(form(undefined).includes("<select"), true);
+});
+
+test("a sent command leaves the field, and the conversation opens only when nothing typed would be lost", () => {
+  const react = require("react");
+  const states = [];
+  const effects = [];
+  const sent = [];
+  const opened = [];
+  let slot = 0;
+  let action = { status: "idle" };
+  const local = loader({ ...overrides,
+    react: { ...react, useRef: () => ({ current: null }), useId: () => "field", useEffect: (run) => effects.push(run),
+      useState: (initial) => { const at = slot++; if (!(at in states)) states[at] = initial; return [states[at], (next) => { states[at] = next; }]; } },
+    "next/navigation": { useRouter: () => ({ push: (url) => opened.push(url), refresh() {} }) },
+    "@/components/staff/ai-agents/useAgentsAction": { useAgentsAction: () => ({ state: action, pending: false, ready: true, submit: (fields) => sent.push(fields.text) }) } });
+  const { PartnerCommand } = local("src/components/staff/partners-next/PartnerCommand.tsx");
+  const find = (node, check) => {
+    if (Array.isArray(node)) return node.map((child) => find(child, check)).find(Boolean) ?? null;
+    if (!node?.props) return null;
+    return check(node.props) ? node.props : find(node.props.children, check);
+  };
+  // Два прохода: состояние, поправленное во время отрисовки, видно со второго.
+  const draw = () => {
+    let form;
+    for (let pass = 0; pass < 2; pass += 1) { slot = 0; effects.length = 0; form = PartnerCommand({ agent: { ready: true, note: null }, partner: null }); }
+    return form;
+  };
+  const field = (form) => find(form, (props) => props["data-testid"] === "v3-partner-command-input");
+  const press = (form) => form.props.onSubmit({ preventDefault() {} });
+  let unsaved = null;
+  let dialogs = [];
+  globalThis.document = { querySelector: () => unsaved, querySelectorAll: () => dialogs, addEventListener() {}, removeEventListener() {} };
+  try {
+    const link = (form) => find(form, (props) => props.children === "Страница агента");
+    assert.equal(link(draw()), null, "a working agent keeps its page under «?»");
+    action = { status: "failed", message: "Проверьте «Историю работы»." };
+    assert.equal(link(draw()).href, "/ai-agents/b2b", "the history the error names is one click away");
+    action = { status: "idle" };
+    field(draw()).onChange({ target: { value: "Найди курсы в Оше" } });
+    press(draw());
+    assert.deepEqual(sent, ["Найди курсы в Оше"]);
+
+    unsaved = {};
+    action = { status: "saved", runId: id(9) };
+    const done = draw();
+    effects.forEach((run) => run());
+    assert.deepEqual(opened, [], "a letter is being edited");
+    assert.equal(field(done).value, "");
+    press(done);
+    assert.equal(sent.length, 1, "no second run for the same command");
+    assert.equal(find(done, (props) => props.children === "Открыть разговор").href, `/ai-agents/b2b?run=${id(9)}`);
+
+    unsaved = null;
+    dialogs = [{ getClientRects: () => [{}] }];
+    draw();
+    effects.forEach((run) => run());
+    assert.deepEqual(opened, [], "a window is open");
+    dialogs = [{ getClientRects: () => [] }];
+    draw();
+    effects.forEach((run) => run());
+    assert.deepEqual(opened, [`/ai-agents/b2b?run=${id(9)}`]);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test("an agent that cannot be asked takes no text, so none can be lost", () => {
+  const html = render({ agent: { ready: false, note: "Агент выключен." } });
+  assert.match(html, /<textarea[^>]*readOnly=""[^>]*data-testid="v3-partner-command-input"|<textarea[^>]*data-testid="v3-partner-command-input"[^>]*readOnly=""/);
 });

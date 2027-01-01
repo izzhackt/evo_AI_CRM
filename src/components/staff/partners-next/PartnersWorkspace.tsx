@@ -11,9 +11,11 @@ import { PartnerList } from "./PartnerList";
 /**
  * Две колонки на высоту окна: список и открытый партнёр (`children`). Уже `@2xl` они идут друг под другом.
  * Поиск живёт здесь, а не в адресе: список уже весь на экране, и выбор другого партнёра поиск не сбрасывает.
+ * Поручение агенту (`command`) прибито к низу левой колонки: список прокручивается над ним.
  */
-export function PartnersWorkspace({ partners, selectedId, nowIso, title, children }: Readonly<{
-  partners: readonly B2bBoardPartner[]; selectedId: string | null; nowIso: string; title: React.ReactNode; children: React.ReactNode;
+export function PartnersWorkspace({ partners, selectedId, nowIso, title, command = null, children }: Readonly<{
+  partners: readonly B2bBoardPartner[]; selectedId: string | null; nowIso: string; title: React.ReactNode;
+  command?: React.ReactNode; children: React.ReactNode;
 }>) {
   const [query, setQuery] = useState("");
   const words = query.trim().toLocaleLowerCase("ru");
@@ -31,6 +33,7 @@ export function PartnersWorkspace({ partners, selectedId, nowIso, title, childre
           </div>
         </div>
         <PartnerList partners={shown} selectedId={selectedId} nowIso={nowIso} searching={words !== ""} />
+        {command ? <div className="border-t border-border">{command}</div> : null}
       </div>
       {children}
     </div>

@@ -3,9 +3,9 @@ import { createEviApi, parseEviActionResult, parseEviAvailability, type EviFetch
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const HISTORY = [
   { role: "assistant" as const, content: "Привет!" },
-  { role: "user" as const, content: "Начнём!" },
+  { role: "user" as const, content: "Пока не знаю, кем быть" },
 ];
-const ANSWER = { ok: true, answer: { message: "Что любишь?", mood: "talk", options: ["Рисовать"], multi: false, results: null, progress: { step: 1, total: 10 } } };
+const ANSWER = { ok: true, answer: { message: "Что любишь?", mood: "talk", options: ["Рисовать"], multi: false, results: null, links: [] } };
 
 function harness(respond: (n: number) => Response | Promise<Response>, over: { getToken?: () => Promise<string | null>; refreshToken?: () => Promise<string | null> } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -78,10 +78,34 @@ describe("исходы", () => {
 });
 
 describe("разбор ответа", () => {
-  it("итог с тремя профессиями разбирается; прогресс и сводка по форме", () => {
+  it("итог с тремя профессиями разбирается; лишние поля сервера (номер вопроса прежней версии) пропускаются", () => {
     const results = [1, 2, 3].map((n) => ({ cardId: `id-${n}`, cardKey: `key-${n}`, title: `Профессия ${n}`, summary: n === 2 ? null : "Чем занимается", why: "Подходит." }));
-    const parsed = parseEviActionResult({ ok: true, answer: { message: "Придумал!", mood: "eureka", options: [], multi: false, results, progress: null } });
-    expect(parsed).toEqual({ ok: true, answer: { message: "Придумал!", mood: "eureka", options: [], multi: false, results, progress: null } });
+    const parsed = parseEviActionResult({ ok: true, answer: { message: "Придумал!", mood: "eureka", options: [], multi: false, results, progress: { step: 3, total: 10 } } });
+    expect(parsed).toEqual({ ok: true, answer: { message: "Придумал!", mood: "eureka", options: [], multi: false, results, links: [] } });
+  });
+
+  it("ссылки под репликой: понятные остаются, незнакомый вид и кривая запись пропускаются, ответ не ломается", () => {
+    const id = "22222222-2222-4222-8222-222222222222";
+    const links = [
+      { kind: "university", id, label: "Demo University" },
+      { kind: "university", id: "not-an-id", label: "x" },
+      { kind: "country", code: "CN", label: "Китай" },
+      { kind: "country", code: "china", label: "Китай" },
+      { kind: "curator", extra: 1 },
+      { kind: "consultation" },
+      { kind: "teleport" },
+      null,
+    ];
+    const parsed = parseEviActionResult({ ok: true, answer: { ...ANSWER.answer, links } });
+    expect(parsed?.ok && parsed.answer.links).toEqual([
+      { kind: "university", id, label: "Demo University" },
+      { kind: "country", code: "CN", label: "Китай" },
+      { kind: "curator" },
+      { kind: "consultation" },
+    ]);
+    // Ответ без поля (старый сервер) — без ссылок.
+    const old = parseEviActionResult({ ok: true, answer: { message: "Что любишь?", mood: "talk", options: [], multi: false, results: null } });
+    expect(old?.ok && old.answer.links).toEqual([]);
   });
 
   it("чужая форма - не ответ, а «не получилось»", () => {

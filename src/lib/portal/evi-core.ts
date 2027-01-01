@@ -4,8 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Locale } from "../i18n-data.ts";
 import { takeEviSlot } from "../server/evi/limiter.ts";
+import { resolveEviLinks } from "../server/evi/links.ts";
 import { callEviModel, eviEffort, EviModelError, eviRequestBody, readEviApiKey, type Env } from "../server/evi/messages.ts";
 import { eviOpening, eviReplySchema, eviSystemPrompt } from "../server/evi/prompt.ts";
+import { EVI_TOOLS, runEviTool } from "../server/evi/universities.ts";
 import { aiConsentState } from "./ai-consent.ts";
 import { readAiConsentForProfile } from "./ai-consent-rpc.ts";
 import {
@@ -26,12 +28,13 @@ import type { ProfessionCard } from "./professions.ts";
  *
  * Порядок проверок — до любого вызова модели: форма и длина истории, согласие на ИИ-помощников (читается заново: страница
  * не проверяет это за действие), ключ Эви в окружении, частота вызовов. В модель уходят только переписка, которую ученик
- * видит на экране, и результат его собственного теста интересов словами (решение владельца 17.11.2026); дело, документы
- * и профиль — нет. Ничего не сохраняется: разговор живёт, пока открыт кабинет.
+ * видит на экране, результат его собственного теста интересов словами (решение владельца 17.11.2026) и то, что Эви сама
+ * нашла поиском по опубликованному каталогу вузов (31.12.2026, `server/evi/universities.ts`); дело, документы и профиль —
+ * нет. Ничего не сохраняется: разговор живёт, пока открыт кабинет.
  */
 
-/** Только то, что ядру нужно знать о вошедшем студенте: уровень доступа (согласие) и его идентификатор (частота). */
-export type EviCoreActor = Readonly<{ accessTier: unknown; authUserId: string }>;
+/** Только то, что ядру нужно о вошедшем студенте: уровень доступа (согласие, ссылки), идентификатор (частота), организация (каталог). */
+export type EviCoreActor = Readonly<{ accessTier: unknown; authUserId: string; organizationId: string }>;
 
 /**
  * Подмены для проверок: окружение с ключом, сетевой вызов к модели и чтения каталога и теста интересов (они ходят в
@@ -76,21 +79,25 @@ export async function runEviTurn(
       (dependencies.readOrvis ?? defaultReadOrvis)(client),
     ]);
     const keys = cards.map((card) => card.cardKey);
+    const catalog = { client, organizationId: actor.organizationId };
     const text = await callEviModel({
       apiKey,
       fetch: dependencies.fetch,
       sleep: dependencies.sleep,
+      runTool: (name, args) => runEviTool(name, args, catalog),
       body: eviRequestBody({
         system: eviSystemPrompt(cards, locale),
         messages: [
           { role: "user", content: eviOpening(orvis?.completed ? orvis.profile : null) },
           // Прошлые реплики Эви — в той же форме JSON, что модель должна вернуть: так она не сбивается на простой текст.
+          // У реплики с итогом — ещё ключи троих: тексты карточек браузер обратно не шлёт, а Эви должен помнить тройку.
           ...turns.map((turn) => (turn.role === "assistant"
-            ? { role: turn.role, content: JSON.stringify({ message: turn.content }) }
-            : turn)),
+            ? { role: turn.role, content: JSON.stringify(turn.picks ? { message: turn.content, results: turn.picks } : { message: turn.content }) }
+            : { role: turn.role, content: turn.content })),
         ],
         effort: eviEffort(turns.filter((turn) => turn.role === "user").length),
         schema: eviReplySchema(keys),
+        tools: EVI_TOOLS,
       }),
     });
     const reply = parseEviReply(extractJsonObject(text), new Set(keys));
@@ -108,9 +115,10 @@ export async function runEviTurn(
         why: pick.why,
       }];
     }) ?? null;
+    const links = await resolveEviLinks(reply.links, { ...catalog, accessTier: actor.accessTier, locale });
     return {
       ok: true,
-      answer: { message: reply.message, mood: reply.mood, options: reply.options, multi: reply.multi, results, progress: reply.progress },
+      answer: { message: reply.message, mood: reply.mood, options: reply.options, multi: reply.multi, results, links },
     };
   } catch (error) {
     // Отказ модели — переписку не спасти повтором: «Разговор сбился. Начните новый чат.». Ключ отозван или лимит

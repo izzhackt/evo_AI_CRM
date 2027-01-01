@@ -382,7 +382,7 @@ export const AI_AGENT_TOOL_NAMES = [
   "get_lead_dossier", "get_case_dossier",
   "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case",
   "get_document_file", "list_conversations", "get_conversation", "get_case_chat", "sales_report",
-  "payments_summary", "funnel_stats", "sales_activity", "student_debts", "list_tasks", "search_catalog", "search_knowledge",
+  "payments_summary", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "list_tasks", "search_catalog", "search_knowledge",
   "get_company_facts", "recent_calls", "list_staff", "get_my_settings",
   "create_task", "add_note", "propose_next_step", "send_message", "post_digest", "notify_staff",
   // Партнёры, только у агента b2b (tools.json и список в ai_agent_tool_begin).
@@ -541,6 +541,11 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     name: "student_debts", title: "Долги студентов", kind: "read", audit: "none", rpc: toolRpc("student_debts"),
     description: "Student debts right now, as on the «Долги студентов» screen: totals by currency and by sales manager, and the largest debts with curator and sales manager. Долги студентов на сейчас: итоги по валютам и менеджерам и крупнейшие.",
     inputSchema: objectArg({ limit: intArg("Largest debts to list per currency.", 1, 20, 5) }),
+  },
+  {
+    name: "b2b_report", title: "B2B-партнёры", kind: "read", audit: "none", rpc: toolRpc("b2b_report"),
+    description: "Partners as on the «Партнёры» screen right now (by stage and kind, who waits for us, «не пишите») and for the period: new partners, letters both ways, leads moved to «Сотрудничество». Counts only: no names, addresses or letter text. B2B-партнёры счётчиками.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
   {
     name: "list_tasks", title: "Задачи", kind: "read", audit: "none", rpc: toolRpc("list_tasks"),

@@ -79,6 +79,9 @@ const SUGGESTION_FUNCTIONS = ["agent_case_target_v1", "agent_suggestion_decide_v
 const SALES_REPORTS_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_sales_reports.sql"));
 const SOURCE_SALES_REPORTS = readFileSync(new URL(`../supabase/migrations/${SALES_REPORTS_FILE[0]}`, import.meta.url), "utf8");
 const SALES_REPORT_TOOLS = ["sales_activity", "student_debts"];
+// B2B-отчёт «Директора»: один инструмент чтения. Файл ищется по имени — номер назначается при слиянии.
+const B2B_REPORT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_b2b_report.sql"));
+const SOURCE_B2B_REPORT = readFileSync(new URL(`../supabase/migrations/${B2B_REPORT_FILE[0]}`, import.meta.url), "utf8");
 // 336 updates the get_case row (section «questionnaire»), the B2B history (01.01.2027) the two partner rows that take a
 // kind and the sales report migration the sales_report row (signed_from, signed_to): the registry is the seeds with those
 // rows replaced. The two later files are found by name: their numbers are assigned at merge.
@@ -96,7 +99,7 @@ const SUITE_B2B = readFileSync(new URL("../supabase/tests/platform_b2b_agent.sql
 const PARTNER_TOOLS = ["add_partner", "add_partner_contact", "add_partner_note", "draft_partner_message", "get_partner", "list_partners", "stop_partner", "update_partner"];
 
 test("the tool schema table is the contract's registry, row for row", () => {
-  const rowPattern = /\('([a-z_]+)', '(read|write)', '(none|read|write)', \$j\$(.*?)\$j\$::jsonb\)/gsu;
+  const rowPattern = /\('([a-z0-9_]+)', '(read|write)', '(none|read|write)', \$j\$(.*?)\$j\$::jsonb\)/gsu;
   const seedRows = (source) => [...source.matchAll(rowPattern)].map(
     ([, name, kind, audit, schema]) => ({ name, kind, audit, schema: SCHEMA_UPDATES.get(name) ?? JSON.parse(schema) }),
   );
@@ -110,7 +113,10 @@ test("the tool schema table is the contract's registry, row for row", () => {
   assert.deepEqual(rowsB2b.map((row) => row.name).sort(), PARTNER_TOOLS, "the B2B migration seeds exactly the partner tools");
   const rowsReports = seedRows(SOURCE_SALES_REPORTS);
   assert.deepEqual(rowsReports.map((row) => [row.name, row.kind, row.audit]), SALES_REPORT_TOOLS.map((name) => [name, "read", "none"]));
-  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsReports];
+  assert.equal(B2B_REPORT_FILE.length, 1, "one B2B report migration");
+  const rowsB2bReport = seedRows(SOURCE_B2B_REPORT);
+  assert.deepEqual(rowsB2bReport.map((row) => [row.name, row.kind, row.audit]), [["b2b_report", "read", "none"]]);
+  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsReports, ...rowsB2bReport];
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
   assert.equal(B2B_HISTORY_FILE.length, 1, "one B2B history migration");
@@ -155,6 +161,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   assert.equal(SALES_REPORTS_FILE.length, 1, "one sales reports migration");
   const createdReports = new Set([...SOURCE_SALES_REPORTS.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdReports].sort(), SALES_REPORT_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "it adds exactly the two report tools");
+  const createdB2bReport = new Set([...SOURCE_B2B_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdB2bReport], ["ai_agent_tool_b2b_report_v1"], "it adds exactly the B2B report tool");
   const createdB2b = new Set([...SOURCE_B2B.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdB2b].sort(), [...PARTNER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), AI_AGENT_RUNTIME_RPC.b2bFollowUp].sort(),
     "the B2B migration adds exactly the partner tools and the follow-up hold");
@@ -166,9 +174,9 @@ test("every RPC the contract names exists in the migration, in the right schema"
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
       || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
-      || createdReports.has(name),
-      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, the approve-and-send, the B2B or `
-      + "the sales reports migration");
+      || createdReports.has(name) || createdB2bReport.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, the approve-and-send, the B2B, `
+      + "the sales reports or the B2B report migration");
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);

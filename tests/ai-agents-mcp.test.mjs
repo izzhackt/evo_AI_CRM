@@ -1564,3 +1564,47 @@ test("отчёты ОП: коды этапов, источников, причи
   const debts = await call("student_debts", {}, { largest: [{ country: "CN" }, { country: "Italy" }, { country: null }] });
   assert.deepEqual(debts.largest.map((row) => row.country), ["Китай", "Италия", null]);
 });
+
+test("B2B-отчёт: «Ждут вас», этапы и виды считает приложение, как экран «Партнёры»; строки и имена дальше не идут", async () => {
+  const row = (kind, stage, extra = {}) => ({ kind, stage, doNotContact: false, pending: null, awaitingUs: false, reminderDue: false, ...extra });
+  const report = {
+    rows: [
+      row("school", "found"),
+      row("school", "contacted", { reminderDue: true }),
+      row("agency", "replied", { awaitingUs: true }),
+      row("university", "talks", { pending: "draft" }),
+      row("university", "partner", { pending: "approved" }),
+      row("other", "declined", { doNotContact: true, awaitingUs: true }),
+    ],
+    new_contacts_today: { count: 1, limit: 10 },
+    in_period: { added: { count: 2, loaded_from_mail: 0 }, we_wrote: { partners: 1, messages: 1, first_time: 1 },
+      they_wrote: { partners: 1, messages: 2, first_time: 0 } },
+    partnership_leads: { moved_in_period: 3 }, rule: "правило", notes: ["заметка"],
+  };
+  const call = async (data) => {
+    const { handler } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data, error: null }), { principal: DIRECTOR }) });
+    return toolCall(handler, "b2b_report", { from: "2026-09-01", to: "2026-09-07" });
+  };
+  const { result, body } = await call(report);
+  assert.equal(result.isError, false);
+  assert.equal(body.rows, undefined, "строки партнёров агенту не отдаются");
+  assert.deepEqual([body.now.partners, body.now.do_not_contact, body.now.waiting_for_us.total], [6, 1, 4]);
+  assert.deepEqual(body.now.waiting_for_us.by_step,
+    [{ label: "Отправить", count: 2 }, { label: "Ответить", count: 1 }, { label: "Напомнить", count: 1 }]);
+  assert.deepEqual(body.now.by_stage.map((stage) => stage.count), [1, 0, 1, 1, 1, 1, 1]);
+  assert.deepEqual(body.now.by_stage.map((stage) => stage.label).slice(4, 6), ["Переговоры", "Партнёр"]);
+  assert.deepEqual(body.now.by_kind.slice(0, 2), [{ label: "Школа", count: 2 }, { label: "Вуз", count: 2 }]);
+  assert.deepEqual([body.in_period, body.partnership_leads, body.new_contacts_today], [report.in_period, report.partnership_leads, report.new_contacts_today]);
+  // Не тот ответ базы — отчёта нет, сырые строки не уходят.
+  const broken = await call({ rows: "x" });
+  assert.deepEqual([broken.result.isError, broken.body.error_code], [true, "internal_error"]);
+});
+
+test("B2B-отчёт: в запуске по событию приложение спрашивает базу и не зовёт инструмент после отказа", async () => {
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+  const { body } = await toolCall(handler, "b2b_report", { from: "2026-09-01", to: "2026-09-07" });
+  assert.equal(body.error_code, "forbidden");
+  assert.equal(toolCalls().length, 0);
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});

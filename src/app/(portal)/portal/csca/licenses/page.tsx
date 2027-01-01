@@ -19,7 +19,7 @@ export default async function CscaLicensesPage() {
   await requireCscaStudentPortalActor();
   const [locale, subjects] = await Promise.all([getLocale(), readCscaSubjects()]);
   const strings = getPortalStrings("csca", locale);
-  const books = cscaTextbooks(subjects);
+  const books = cscaTextbooks(subjects ?? ["math"]);
 
   return (
     <main className="pt-page cs-page">

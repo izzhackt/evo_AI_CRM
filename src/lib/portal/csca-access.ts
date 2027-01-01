@@ -25,10 +25,16 @@ export async function requireCscaStudentPortalActor() {
   return actor;
 }
 
-/** Предмет из адреса `/portal/csca/<предмет>/...`: только открытый, иначе 404. Математика открыта всегда. */
-export async function requireCscaSubject(segment: string): Promise<CscaSubject> {
+/**
+ * Предмет из адреса `/portal/csca/<предмет>/...`: неизвестный или закрытый — 404, математика открыта всегда.
+ * `checked: false` — список открытых не прочитался: это сбой, а не «закрыт», и страница показывает «не удалось
+ * загрузить» вместо 404. Само содержимое закрытого предмета база не отдаёт в любом случае.
+ */
+export async function requireCscaSubject(segment: string): Promise<{ subject: CscaSubject; checked: boolean }> {
   const subject = cscaSubjectFromValue(segment);
   if (subject === null) notFound();
-  if (subject !== "math" && !(await readCscaSubjects()).includes(subject)) notFound();
-  return subject;
+  if (subject === "math") return { subject, checked: true };
+  const open = await readCscaSubjects();
+  if (open !== null && !open.includes(subject)) notFound();
+  return { subject, checked: open !== null };
 }

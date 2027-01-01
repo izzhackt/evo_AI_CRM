@@ -73,13 +73,13 @@ function parsed<T>(parse: () => T): T {
   }
 }
 
-/** Открытые предметы; при сбое остаётся одна математика, как до выбора предметов. */
-export async function readCscaSubjects(): Promise<CscaSubject[]> {
+/** Открытые предметы; null — список не прочитался. Это сбой, а не «открыта одна математика». */
+export async function readCscaSubjects(): Promise<CscaSubject[] | null> {
   try {
     const data = await rpc("learning_csca_tracks_v1", {});
     return parsed(() => parseCscaSubjects(data));
   } catch {
-    return ["math"];
+    return null;
   }
 }
 

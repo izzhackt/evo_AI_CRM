@@ -6,11 +6,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { CSCA_SUBJECTS, cscaSubjectFromValue, cscaSubjectOfKey, cscaTrack, parseCscaSubjects } from "../src/lib/portal/csca.ts";
 import { CSCA_TEXTBOOKS, cscaTextbooks } from "../src/lib/portal/csca-credits.ts";
 import { cscaHomeHref, cscaTargetHref } from "../src/lib/portal/csca-path.ts";
 import { cscaEvoStatus } from "../src/lib/portal/csca-overview.ts";
+import { getPortalStrings } from "../src/lib/portal/i18n.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -90,13 +92,133 @@ test("a subject page opens only for an open subject; mathematics needs no extra 
   const { requireCscaSubject } = await loadAccess();
 
   globalThis.__subjects = { reads: 0, open: ["math"] };
-  assert.equal(await requireCscaSubject("math"), "math");
+  assert.deepEqual(await requireCscaSubject("math"), { subject: "math", checked: true });
   assert.equal(globalThis.__subjects.reads, 0);
   await assert.rejects(requireCscaSubject("physics"), /NOT_FOUND/u, "closed subject");
   await assert.rejects(requireCscaSubject("biology"), /NOT_FOUND/u, "unknown subject");
 
   globalThis.__subjects = { reads: 0, open: ["math", "physics"] };
-  assert.equal(await requireCscaSubject("physics"), "physics");
+  assert.deepEqual(await requireCscaSubject("physics"), { subject: "physics", checked: true });
   await assert.rejects(requireCscaSubject("chemistry"), /NOT_FOUND/u);
+
+  // Список не прочитался: это не «закрыт», 404 нет; математика и неизвестный предмет как были.
+  globalThis.__subjects = { reads: 0, open: null };
+  assert.deepEqual(await requireCscaSubject("physics"), { subject: "physics", checked: false });
+  assert.deepEqual(await requireCscaSubject("math"), { subject: "math", checked: true });
+  await assert.rejects(requireCscaSubject("biology"), /NOT_FOUND/u);
   delete globalThis.__subjects;
+});
+
+// Настоящие четыре страницы предмета и настоящий `requireCscaSubject`: подменены чтения базы и крупные блоки экрана.
+const PAGE_STUBS = {
+  "server-only": "",
+  "next/navigation": STUBS["next/navigation"],
+  "next/link": `const React = require("react"); module.exports = (props) => React.createElement("a", { href: props.href }, props.children);`,
+  "@/lib/i18n": `exports.getLocale = async () => "ru";`,
+  "student-portal-guards": STUBS["student-portal-guards"],
+  "country-choice-source": STUBS["country-choice-source"],
+  "csca-source": `exports.CscaSourceError = class extends Error {};
+    exports.readCscaSubjects = async () => globalThis.__subjects.open;
+    for (const name of ["readCscaHome", "readCscaProgress", "readCscaReview", "readCscaLesson", "readCscaModuleLessons", "readCscaTestAttempt"]) {
+      exports[name] = async () => globalThis.__subjects.data[name];
+    }`,
+  "@/components/portal/csca/TimedTestRunner": `exports.TimedTestRunner = () => "TEST_RUNNER";`,
+  "@/components/portal/csca/ReviewRunner": `exports.ReviewRunner = () => "REVIEW_RUNNER";`,
+  "@/components/portal/csca/ItemRunner": `exports.ItemRunner = () => "ITEM_RUNNER";`,
+  "@/components/portal/csca/MathText": `exports.MathText = () => null;`,
+  "@/components/portal/csca/TheoryBlocks": `exports.TheoryBlocks = () => null; exports.theoryBlockId = () => ""; exports.theoryBlockLabel = () => "";`,
+  "@/components/portal/csca/StateChip": `exports.StateChip = () => null; exports.TopicStrip = () => null;`,
+  "@/components/portal/home/HomeParts": `exports.EmptyIcon = () => null;`,
+};
+
+const PAGES = {
+  lesson: "[subject]/lesson/[lessonId]/page.tsx",
+  progress: "[subject]/progress/page.tsx",
+  review: "[subject]/review/page.tsx",
+  test: "[subject]/test/[formId]/page.tsx",
+};
+
+async function loadPages() {
+  const dir = mkdtempSync(join(tmpdir(), "csca-pages-"));
+  try {
+    writeFileSync(join(dir, "entry.ts"), Object.entries(PAGES)
+      .map(([name, page]) => `export { default as ${name} } from ${JSON.stringify(`${ROOT}src/app/(portal)/portal/csca/${page}`)};`)
+      .join("\n"));
+    const outfile = join(dir, "out.cjs");
+    const key = (path) => path in PAGE_STUBS ? path : ["student-portal-guards", "country-choice-source", "csca-source"].find((name) => path.endsWith(`/${name}`));
+    await build({
+      entryPoints: [join(dir, "entry.ts")], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
+      tsconfig: `${ROOT}tsconfig.json`, absWorkingDir: ROOT, nodePaths: [`${ROOT}node_modules`], logLevel: "silent",
+      plugins: [{
+        name: "csca-page-test",
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, (args) => {
+            const path = key(args.path);
+            return path === undefined ? undefined : { path, namespace: "stub" };
+          });
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: PAGE_STUBS[args.path], loader: "js", resolveDir: ROOT }));
+        },
+      }],
+    });
+    return createRequire(`${ROOT}package.json`)(outfile);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const FORM = "6a568c67-44e7-56dd-8ba5-c1b77305daba";
+const show = async (page, open, data = {}) => {
+  globalThis.__subjects = { open, data };
+  const element = await page({ params: Promise.resolve({ subject: "physics", formId: FORM, lessonId: FORM }), searchParams: Promise.resolve({}) });
+  return renderToStaticMarkup(element);
+};
+
+test("on a failed read of the open subjects every physics page says it could not load, not «not found»", async () => {
+  const pages = await loadPages();
+  const unavailable = getPortalStrings("csca", "ru").unavailable;
+  const home = {
+    topics: [], lessons: [], modules: [],
+    tests: [{ formId: FORM, formKey: "mock", kind: "mock", metadata: { title_ru: "Пробный", title_ky: "Сынам" }, durationSeconds: 60, allowEarlyFinish: false, itemsTotal: 1, draft: null }],
+  };
+  const data = { readCscaHome: home, readCscaProgress: {}, readCscaReview: {}, readCscaLesson: {}, readCscaModuleLessons: [] };
+
+  for (const name of Object.keys(PAGES)) {
+    const html = await show(pages[name], null, data);
+    assert.ok(html.includes(unavailable), `${name}: says it could not load`);
+    assert.doesNotMatch(html, /_RUNNER/u, name);
+    await assert.rejects(show(pages[name], ["math"], data), /NOT_FOUND/u, `${name}: a closed subject is still not found`);
+  }
+  assert.match(await show(pages.test, ["math", "physics"], data), /TEST_RUNNER/u, "an open subject shows the test");
+  delete globalThis.__subjects;
+});
+
+test("the open subjects read answers null on a failed or unreadable answer, never «mathematics only»", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "csca-source-"));
+  try {
+    const outfile = join(dir, "out.cjs");
+    await build({
+      entryPoints: [`${ROOT}src/lib/portal/csca-source.ts`], outfile, bundle: true, platform: "node", format: "cjs",
+      tsconfig: `${ROOT}tsconfig.json`, absWorkingDir: ROOT, nodePaths: [`${ROOT}node_modules`], logLevel: "silent",
+      plugins: [{
+        name: "csca-source-test",
+        setup(b) {
+          b.onResolve({ filter: /^server-only$|\/supabase\/server$/ }, (args) => ({ path: args.path.split("/").pop(), namespace: "stub" }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({
+            contents: args.path === "server" ? `exports.createSupabaseServerClient = async () => ({ schema: () => ({ rpc: async () => globalThis.__rpc }) });` : "",
+            loader: "js",
+          }));
+        },
+      }],
+    });
+    const { readCscaSubjects } = createRequire(`${ROOT}package.json`)(outfile);
+    globalThis.__rpc = { data: { tracks: ["csca-math", "csca-physics"] }, error: null };
+    assert.deepEqual(await readCscaSubjects(), ["math", "physics"]);
+    globalThis.__rpc = { data: null, error: { code: "57014", message: "canceling statement" } };
+    assert.equal(await readCscaSubjects(), null);
+    globalThis.__rpc = { data: { tracks: "csca-math" }, error: null };
+    assert.equal(await readCscaSubjects(), null);
+    delete globalThis.__rpc;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

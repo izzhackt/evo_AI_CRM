@@ -46,7 +46,7 @@ export default async function CscaTestPage({
   await requireCscaStudentPortalActor();
   const [{ subject: segment, formId }, query] = await Promise.all([params, searchParams]);
   if (!isCscaUuid(formId)) notFound();
-  const subject = await requireCscaSubject(segment);
+  const { subject, checked } = await requireCscaSubject(segment);
   const attemptParam = typeof query.attempt === "string" && isCscaUuid(query.attempt) ? query.attempt : null;
   const [locale, home, attempt] = await Promise.all([
     getLocale(),
@@ -67,7 +67,7 @@ export default async function CscaTestPage({
     </p>
   );
 
-  if (home === null) {
+  if (!checked || home === null) {
     return (
       <main className="pt-page cs-page">
         {back}

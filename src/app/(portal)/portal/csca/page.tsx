@@ -38,11 +38,13 @@ export default async function CscaHomePage({
   // «Об экзамене» всегда по математике: сессии общие, а цель ученика лежит в ней.
   const wanted = view === "about" ? "math"
     : cscaSubjectFromValue(params.subject ?? cookieStore.get(CSCA_SUBJECT_COOKIE)?.value) ?? "math";
-  const [subjects, wantedHome, mathHome] = await Promise.all([
+  const [openSubjects, wantedHome, mathHome] = await Promise.all([
     readCscaSubjects(),
     readCscaHome(wanted).catch(() => null),
     wanted === "math" ? null : readCscaHome("math").catch(() => null),
   ]);
+  // Список не прочитался: на главной остаётся одна математика, как до выбора предметов (404 здесь нет).
+  const subjects = openSubjects ?? ["math"];
   const subject = subjects.includes(wanted) ? wanted : "math";
   const home = wanted === "math" ? wantedHome
     : subject === "math" ? mathHome

@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function CscaProgressPage({ params }: { params: Promise<{ subject: string }> }) {
   await requireCscaStudentPortalActor();
-  const subject = await requireCscaSubject((await params).subject);
+  const { subject, checked } = await requireCscaSubject((await params).subject);
   const [locale, progress, home] = await Promise.all([
     getLocale(),
     readCscaProgress(subject).catch(() => null),
@@ -46,7 +46,7 @@ export default async function CscaProgressPage({ params }: { params: Promise<{ s
     </header>
   );
 
-  if (progress === null || home === null) {
+  if (!checked || progress === null || home === null) {
     return (
       <main className="pt-page cs-page">
         {header}

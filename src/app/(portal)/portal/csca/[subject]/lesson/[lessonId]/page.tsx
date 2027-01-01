@@ -38,7 +38,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ sub
   await requireCscaStudentPortalActor();
   const { subject: segment, lessonId } = await params;
   if (!isCscaUuid(lessonId)) notFound();
-  const subject = await requireCscaSubject(segment);
+  const { subject, checked } = await requireCscaSubject(segment);
   const [locale, loaded, siblings] = await Promise.all([
     getLocale(),
     readCscaLesson(lessonId, subject).then(
@@ -51,7 +51,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ sub
   const strings = getPortalStrings("csca", locale);
   const ky = locale === "ky";
 
-  if (loaded === null) {
+  if (!checked || loaded === null) {
     return (
       <main className="pt-page cs-page">
         <p className="cs-back-row"><Link className="cs-back" href={cscaHomeHref(subject)}>{strings.backToHome} · {strings[`subjectName.${subject}`]}</Link></p>

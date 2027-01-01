@@ -24,8 +24,8 @@ export function keepEviFocus() {
 }
 
 /**
- * Ответ ученика: варианты кнопками (следующий шаг — красная; на телефоне варианты — лента с прокруткой вбок, «Готово»
- * стоит рядом с ней). При сбое на месте вариантов — один блок по центру: строка сбоя и ровно одно действие под ней
+ * Ответ ученика: варианты кнопками, если они есть (на телефоне — лента с прокруткой вбок, «Готово» стоит рядом с ней;
+ * красные — только действия: «Готово», «Повторить», «Новый чат», «Открыть каталог»). При сбое на месте вариантов — один блок по центру: строка сбоя и ровно одно действие под ней
  * (на приветствии строка уже стоит под именем Эви, здесь — только действие). Поле ввода растёт до пяти строк
  * (Enter — отправить, Shift+Enter — новая строка); когда выход один — новый чат или каталог, — поля нет. После нажатия
  * варианта фокус переходит на разговор (`keepEviFocus`).
@@ -100,7 +100,7 @@ export function EviDock({ strings, options, picked, failure, canRetry, intro, dr
         <div className="pt-evi-chips" role="group" aria-label={options.multi ? strings["evi.optionsMultiLabel"] : strings["evi.optionsLabel"]}>
           <div className="pt-evi-rail">
             {options.options.map((option) => (
-              <button key={option} type="button" className={option === options.go ? "pt-evi-chip pt-evi-go" : "pt-evi-chip"}
+              <button key={option} type="button" className="pt-evi-chip"
                 aria-pressed={options.multi ? picked.has(option) : undefined}
                 onClick={() => (options.multi ? onToggle(option) : answer(option))}>
                 {options.multi && picked.has(option) ? (

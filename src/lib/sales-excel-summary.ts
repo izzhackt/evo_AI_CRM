@@ -34,7 +34,7 @@ export function salesExcelSummary(args: Readonly<{
   rows: readonly SalesRegisterRow[];
   rates: SalesEvoRates;
   /** Планы выборки (`workspace.targets`): у плана менеджера есть `managerLabel`, у плана отдела нет. */
-  targets: readonly SalesRegisterTarget[];
+  targets: readonly Pick<SalesRegisterTarget, "reportMonth" | "managerLabel" | "targetCount">[];
   /** Месяц плана «2026-12-01»; null — весь год или выборка сужена фильтрами: с планом не сравниваем. */
   planMonth: string | null;
   managerName: (row: SalesRegisterRow) => string;

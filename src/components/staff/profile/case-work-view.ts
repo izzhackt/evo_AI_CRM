@@ -8,6 +8,7 @@ import type { AgentSuggestion } from "../../../lib/agent-suggestions-contract.ts
 import type { StaffAiConsent } from "../../../lib/ai-agents/consent.ts";
 import type { PlatformAdmissionsTask } from "../../../lib/platform-admissions-task-contract.ts";
 import type { PlatformApplicationQueueRow } from "../../../lib/platform-application-contract.ts";
+import type { AgentProposalView } from "../../../lib/v3/agent-proposal-view.ts";
 import type { CaseChatMessage, CaseChatPage } from "../../../lib/platform-case-chat-contract.ts";
 import type { StudentCaseChecklistCounts, StudentCaseQueueRow } from "../../../lib/platform-student-case-queue-contract.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
@@ -57,6 +58,11 @@ export type CaseWorkAgent = Readonly<{
   /** Чтение предложения: `unavailable` — не удалось (честное слово на экране), `forbidden` — права нет (ничего не показываем). */
   suggestionRead: "ready" | "forbidden" | "unavailable";
   nextStepRequestId: string;
+  /** «Предложения агента» (документ, сроки, вуз, этап): готовые слова для панели; чтение как у предложения шага. */
+  proposals: readonly AgentProposalView[];
+  proposalsRead: "ready" | "forbidden" | "unavailable";
+  /** Решать может не просмотр роли и тот, кто вообще пишет по делам; право на само действие проверяет база. */
+  proposalsEditable: boolean;
 }>;
 
 export type CaseWorkRead = Readonly<{

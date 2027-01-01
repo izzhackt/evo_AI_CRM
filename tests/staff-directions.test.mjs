@@ -51,9 +51,10 @@ test("every TypeScript list of directions is the file's list", () => {
   }
   // Доски воронки — не направления (05.12.2026): у «Европы» своя доска у каждой страны, остальные — как направления.
   assert.deepEqual([...ADMISSIONS_PIPELINE_DIRECTIONS], [...STAFF_DIRECTIONS.filter((code) => code !== "EUROPE"), "IT", "CZ", "PL", "AT", "DE"]);
-  // Схемы инструментов агентов отдают тот же массив, что был списком в контракте (текст схем не меняется).
-  const enums = JSON.stringify(AI_AGENT_TOOLS).match(/"enum":\["CN","MY","EUROPE","AE","TR"\]/gu) ?? [];
-  assert.equal(enums.length, 5);
+  // Схемы инструментов агентов отдают тот же список: любой enum с «EUROPE» — это весь список файла, а не своя копия.
+  const enums = [...JSON.stringify(AI_AGENT_TOOLS).matchAll(/"enum":(\[[^\]]*"EUROPE"[^\]]*\])/gu)].map(([, list]) => JSON.parse(list));
+  assert.ok(enums.length > 0, "схемы инструментов называют направления");
+  for (const list of enums) assert.deepEqual(list, DIRECTIONS);
   // Ручных копий списка в коде нет (подписи-сокращения ИИ-раздела и слаги агентов — другой смысл, их ключи — не список).
   const offenders = [];
   for (const root of ["src/app", "src/components", "src/lib", "mobile/src"]) {

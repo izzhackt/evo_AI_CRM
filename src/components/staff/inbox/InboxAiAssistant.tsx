@@ -34,7 +34,7 @@ import {
 } from "@/lib/v3/ai-agent";
 
 import { InboxAiAutosend } from "./InboxAiAutosend";
-import { InboxAiNextStep, InboxAiProfile } from "./InboxAiInsights";
+import { InboxAiNextStep, InboxAiProfile, type PackageState } from "./InboxAiInsights";
 import { InboxAiMemory } from "./InboxAiMemory";
 
 /**
@@ -240,6 +240,7 @@ export function InboxAiAssistant({
   fieldHasText,
   onInsert,
   onInsertPackage,
+  onHasPackage,
   autoreply = true,
 }: Readonly<{
   conversationId: string;
@@ -253,6 +254,8 @@ export function InboxAiAssistant({
   onInsert: (text: string) => void;
   /** Кладёт пакет быстрых ответов в поле (текст и файлы); `false` — пакета нет или список не прочитан. */
   onInsertPackage: (id: string) => Promise<boolean>;
+  /** Есть ли этот пакет в списке быстрых ответов самого сотрудника. */
+  onHasPackage: (id: string) => Promise<boolean>;
   /** Ночной автоответчик этого чата; в Instagram его нет (476). */
   autoreply?: boolean;
 }>) {
@@ -277,6 +280,8 @@ export function InboxAiAssistant({
   const [inserting, setInserting] = useState<"reply" | "question" | null>(null);
   /** Что из этого ответа уже добавлено в поле — до того, как поле опустеет. */
   const [inserted, setInserted] = useState<Readonly<{ answerId: string; reply: boolean; question: boolean }> | null>(null);
+  /** Пакет этого ответа: живёт здесь, чтобы свёрнутое и открытое снова окно не добавило его второй раз. */
+  const [packed, setPacked] = useState<Readonly<{ answerId: string; state: PackageState }> | null>(null);
   const [openSources, setOpenSources] = useState<readonly number[]>([]);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -604,13 +609,14 @@ export function InboxAiAssistant({
     }
   }
 
-  async function insertPackage(id: string) {
-    const added = await onInsertPackage(id);
+  async function insertPackage(answerId: string, id: string) {
+    setPacked({ answerId, state: "adding" });
+    const added = await onInsertPackage(id).catch(() => false);
+    setPacked({ answerId, state: added ? "added" : "failed" });
     if (added) {
       setAnnouncement("Пакет добавлен в поле — отправьте сами");
       collapse(false);
     }
-    return added;
   }
 
   function selectSource(n: number) {
@@ -845,7 +851,9 @@ export function InboxAiAssistant({
               {note ? <p className="v3-ai-flag" data-tone="danger" role="alert" data-testid="v3-ai-note">{note}</p> : null}
             </div>
 
-            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} result={result} stale={isStale} onInsertPackage={insertPackage} /> : null}
+            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} result={result} stale={isStale}
+              packageState={packed?.answerId === ready.answerId ? packed.state : "idle"}
+              onAddPackage={(id) => void insertPackage(ready.answerId, id)} onHasPackage={onHasPackage} /> : null}
 
             {ready && result && result.question.trim() ? (
               <section className="v3-ai-section" aria-labelledby={`${titleId}-question`}>

@@ -28,7 +28,7 @@ import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
 import { loadQuickRepliesAction } from "@/lib/v3/inbox-quick-replies-actions";
 import { quickReplyFileCaption, quickReplyText } from "@/lib/v3/quick-replies";
-import { cachedQuickReplies, rememberQuickReplies } from "@/lib/v3/quick-replies-cache";
+import { readQuickReplies } from "@/lib/v3/quick-replies-cache";
 import type { SalesStageChip } from "@/lib/v3/stages";
 import {
   AUTOREPLY_LABEL,
@@ -684,30 +684,35 @@ export function InboxChat({
     const timer = setTimeout(() => setAiAdded(0), AI_ADDED_TINT_MS);
     return () => clearTimeout(timer);
   }, [aiAdded]);
-  const insertFromAssistant = useCallback((text: string) => {
-    appendChatDraft(storeKey, text);
-    setNotice(null);
-    setAiAdded((value) => value + 1);
+  const focusFieldEnd = useCallback(() => {
     requestAnimationFrame(() => {
       const field = textarea.current;
       if (!field) return;
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);
     });
-  }, [storeKey]);
+  }, []);
+  const insertFromAssistant = useCallback((text: string) => {
+    appendChatDraft(storeKey, text);
+    setNotice(null);
+    setAiAdded((value) => value + 1);
+    focusFieldEnd();
+  }, [focusFieldEnd, storeKey]);
 
   // Пакет, который предложил помощник: тот же список, что у «/», файлы только прикладываются.
+  // Ответ мог сохранить коллега: пакет показывается, только если он есть в списке этого сотрудника.
+  const hasPackage = useCallback(async (id: string) => (await readQuickReplies(loadQuickRepliesAction)).some((reply) => reply.id === id), []);
   const insertPackageFromAssistant = useCallback(async (id: string) => {
-    const cached = cachedQuickReplies(loadQuickRepliesAction)?.replies.find((reply) => reply.id === id);
-    const reply = cached ?? (await loadQuickRepliesAction().then((list) => { rememberQuickReplies(loadQuickRepliesAction, list); return list; }, () => []))
-      .find((item) => item.id === id);
+    const reply = (await readQuickReplies(loadQuickRepliesAction)).find((item) => item.id === id);
     const text = reply ? (instagram ? reply.body : quickReplyText(reply)).trim() : "";
     const files = instagram ? [] : (reply?.files ?? []).map((file) => ({ nodeId: file.id, title: file.name, pack: reply!.title }));
     if (!text && files.length === 0) return false;
     if (files.length > 0) writeChatStore(storeKey, (previous) => ({ ...previous, attachments: withAttachments(previous.attachments ?? [], files) }));
+    // Без текста поле всё равно получает фокус: окно сворачивается, и он бы потерялся.
     if (text) insertFromAssistant(text);
+    else focusFieldEnd();
     return true;
-  }, [insertFromAssistant, instagram, storeKey]);
+  }, [focusFieldEnd, insertFromAssistant, instagram, storeKey]);
 
   function retry(requestId: string) {
     pressed.current.add(requestId);
@@ -910,6 +915,7 @@ export function InboxChat({
               fieldHasText={store.draft.trim() !== ""}
               onInsert={insertFromAssistant}
               onInsertPackage={insertPackageFromAssistant}
+              onHasPackage={hasPackage}
             />
           </LeadUnsortedContext.Provider>
         ) : null}

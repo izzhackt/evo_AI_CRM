@@ -829,14 +829,15 @@ BEGIN
       FROM waiting w),
     'first_reply', (SELECT jsonb_build_object(
         'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды и чаты партнёров не считаются): минуты до '
-          || 'нашего первого сообщения',
+          || 'нашего первого сообщения; answered_within накопительно: within_1h включает within_15m, within_1_work_day — оба, '
+          || 'longer — дольше одного рабочего дня',
         'minutes_are', CASE WHEN v_settings.organization_id IS NULL THEN 'календарные' ELSE 'рабочие по часам телефонии' END,
         'new_chats', count(*), 'answered', count(x.reply_at), 'not_answered', count(*) - count(x.reply_at),
         'median_minutes', round(percentile_cont(0.5) WITHIN GROUP (ORDER BY x.minutes)::NUMERIC),
         'answered_within', jsonb_build_object(
-          'up_to_15m', count(*) FILTER (WHERE x.minutes <= 15),
-          'up_to_1h', count(*) FILTER (WHERE x.minutes > 15 AND x.minutes <= 60),
-          'up_to_1_work_day', count(*) FILTER (WHERE x.minutes > 60 AND x.minutes <= v_day_minutes),
+          'within_15m', count(*) FILTER (WHERE x.minutes <= 15),
+          'within_1h', count(*) FILTER (WHERE x.minutes <= 60),
+          'within_1_work_day', count(*) FILTER (WHERE x.minutes <= v_day_minutes),
           'longer', count(*) FILTER (WHERE x.minutes > v_day_minutes)),
         'by_owner', COALESCE((SELECT jsonb_agg(jsonb_build_object(
               'owner', COALESCE(platform_private.ai_agent_member_name(p_organization_id, g.owner_id), 'Без ответственного'),
@@ -856,7 +857,9 @@ BEGIN
       || 'pending — срок идёт; missed — входящие без ответа: inTime и late — перезвонили (в пределах slaMinutes или позже), '
       || 'pending — срок (конец следующего рабочего дня) идёт, without — не перезвонили; talk.seconds — разговор; '
       || '*Seconds — рабочие секунды; without_staff — звонки периода, не привязанные ни к одному сотруднику: в строках '
-      || 'менеджеров их нет', 'missed_without_callback',
+      || 'менеджеров их нет; missed_without_callback — не больше 20 самых свежих пропущенных без перезвона, всего их '
+      || 'missed_without_callback_total', 'missed_without_callback_total', (v_calls #>> '{team,missed,without}')::BIGINT,
+      'missed_without_callback',
       COALESCE((SELECT jsonb_agg(jsonb_build_object('lead_id', x.value ->> 'leadId', 'owner', x.value ->> 'ownerName',
           'at', x.value ->> 'startedAt') ORDER BY x.n)
         FROM jsonb_array_elements(v_calls -> 'missedList') WITH ORDINALITY AS x(value, n) WHERE x.n <= 20), '[]'::JSONB),

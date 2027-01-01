@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import { EviScreen } from "@/features/learning/evi/EviScreen";
 import type { EviApi } from "@/features/learning/evi/api";
@@ -134,6 +134,24 @@ describe("«Подбор с Эви»", () => {
     expect(screen.queryByTestId("evi-input")).toBeNull();
     expect(screen.queryByTestId("evi-retry")).toBeNull();
     expect(screen.getByTestId("evi-catalog")).toBeTruthy();
+  });
+
+  it("чат не закрывали до следующего дня по Бишкеку: «на сегодня всё» сменяется «Повторить», поле открыто", async () => {
+    jest.useFakeTimers({ now: Date.parse("2027-01-01T06:00:00Z") });
+    try {
+      await open(jest.fn(async () => ({ ok: false as const, reason: "busy" as const, untilTomorrow: true as const })));
+      await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
+      await waitFor(() => expect(screen.getByTestId("evi-failure").props.children).toBe(getPortalStrings("professions", "ru")["evi.daily"]));
+      // 18:00 UTC - полночь в Бишкеке.
+      jest.setSystemTime(Date.parse("2027-01-01T18:00:00Z"));
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByTestId("evi-retry")).toBeTruthy();
+      expect(screen.getByTestId("evi-input")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("limit: поле закрыто, одно действие - «Новый чат», он возвращает приветствие", async () => {

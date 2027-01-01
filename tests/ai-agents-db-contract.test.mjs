@@ -1134,7 +1134,8 @@ test("the night mode's new skip reasons and the channel-off code are the same in
   };
   const source = migration("_platform_ai_autosend_wazzup.sql");
   assert.deepEqual(added(source),
-    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "duplicate_of_unresolved", "instagram_comment"]);
+    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "duplicate_of_unresolved", "instagram_comment",
+      "student_chat"]);
   assert.deepEqual(added(migration("_platform_ai_autosend_packages.sql")), ["answer_not_sent", "package_unavailable", "previous_part"]);
   assert.match(source, new RegExp(`RAISE EXCEPTION '${AI_CHANNEL_OFF_CODE}' USING ERRCODE = '42501'`, "u"));
   // Окно называет ту же причину, что журнал, и добавляет, кто включает канал.

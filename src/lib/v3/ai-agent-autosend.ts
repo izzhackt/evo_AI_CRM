@@ -286,6 +286,7 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   agents_off: "Все ИИ-агенты выключены",
   channel_off: "Помощник выключен для этого канала",
   b2b_chat: "Чат партнёра: ночной режим его не берёт",
+  student_chat: "Чат студента или клиента: ночной режим его не берёт",
   auto_send_off: "Автоответы через Wazzup не разрешены",
   channel_down: "Канал Wazzup не в работе",
   instagram_comment: "Комментарий в Instagram, а не личное сообщение",

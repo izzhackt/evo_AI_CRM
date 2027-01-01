@@ -573,6 +573,12 @@ SELECT pg_temp.k_part_stops('996000009104',
   format('UPDATE platform_private.ai_autosend_settings SET schedule = ''{}'' WHERE organization_id = %L', pg_temp.k_id(1)),
   format('UPDATE platform_private.ai_autosend_settings SET schedule = %L WHERE organization_id = %L', :'pk_schedule',
     pg_temp.k_id(1)), 'outside_interval');
+-- The person becomes a client while the files wait: the common inbound route (539) stops them.
+SELECT pg_temp.k_part_stops('996000009108',
+  'SET LOCAL session_replication_role = replica; UPDATE platform.leads SET lifecycle_state = ''converted''
+    WHERE id = (SELECT c.canonical_lead_id FROM platform.communication_conversations c WHERE c.id = ''{c}'');
+    SET LOCAL session_replication_role = origin',
+  'SELECT 1', 'student_chat');
 -- The package is edited and allowed again before the files go: the old copy does not leave.
 SELECT pg_temp.k_inbound('pk-edit', '996000009105') AS ce \gset
 SELECT pg_temp.k_answered(:'ce'::JSONB, :'pk_p1') AS de \gset

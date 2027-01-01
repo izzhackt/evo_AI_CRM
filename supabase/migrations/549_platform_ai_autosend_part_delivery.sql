@@ -9,11 +9,11 @@
 
 BEGIN;
 
-DO $a531_guard$
+DO $a549_guard$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'platform'
     AND table_name = 'manual_send_authorizations' AND column_name = 'ai_autosend_part_index') THEN
-    RAISE EXCEPTION 'a531_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a549_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.ai_autosend_parts') IS NULL
     OR to_regprocedure('platform_private.ai_autosend_package_content(uuid,uuid)') IS NULL
@@ -21,19 +21,19 @@ BEGIN
     OR to_regprocedure('platform_private.guard_ai_autosend_authorization()') IS NULL
     OR to_regprocedure('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)') IS NULL
     OR to_regprocedure('platform_private.ai_autosend_unresolved_text(uuid,uuid,uuid,text)') IS NULL THEN
-    RAISE EXCEPTION 'a531_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a549_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
 END
-$a531_guard$;
+$a549_guard$;
 
-CREATE FUNCTION pg_temp.a531_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
+CREATE FUNCTION pg_temp.a549_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE body TEXT; matches INTEGER;
 BEGIN
   body := pg_get_functiondef(to_regprocedure(p_signature));
   matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
   IF body IS NULL OR matches IS DISTINCT FROM p_count THEN
-    RAISE EXCEPTION 'a531_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a549_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(body, p_old, p_new);
 END $$;
@@ -50,7 +50,7 @@ CREATE UNIQUE INDEX manual_send_authorizations_ai_decision_key ON platform.manua
   (organization_id, ai_autosend_decision_id, (COALESCE(ai_autosend_part_index, 0)))
   WHERE ai_autosend_decision_id IS NOT NULL;
 
-SELECT pg_temp.a531_replace('platform_private.guard_ai_autosend_authorization()',
+SELECT pg_temp.a549_replace('platform_private.guard_ai_autosend_authorization()',
   $old$  IF COALESCE(current_setting('evo.ai_autosend_authorize', TRUE), '') <> 'on'
     OR NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_log l$old$,
   $new$  IF NEW.ai_autosend_part_index IS NOT NULL THEN
@@ -122,6 +122,13 @@ BEGIN
   IF NOT FOUND OR v_conv.queue <> 'sales' THEN
     RETURN 'not_sales';
   END IF;
+  -- Общий разбор входящих (539): пока часть ждала, человек мог стать клиентом.
+  CASE platform_private.inbound_route_v1(p_log.organization_id, p_log.conversation_id) ->> 'route'
+    WHEN 'sales' THEN NULL;
+    WHEN 'student' THEN RETURN 'student_chat';
+    WHEN 'partner' THEN RETURN 'b2b_chat';
+    ELSE RETURN 'not_sales';
+  END CASE;
   IF v_conv.status <> 'open' THEN
     RETURN 'conversation_closed';
   END IF;
@@ -185,11 +192,11 @@ END
 $$;
 
 -- Захват (claim) части: тот же порядок, что у ответа, но по состоянию части.
-SELECT pg_temp.a531_replace('platform_private.ai_autosend_claim_blocked(uuid,uuid)',
+SELECT pg_temp.a549_replace('platform_private.ai_autosend_claim_blocked(uuid,uuid)',
   $old$DECLARE v_row platform_private.ai_autosend_log; v_reason TEXT;$old$,
   $new$DECLARE v_row platform_private.ai_autosend_log; v_reason TEXT; v_part platform_private.ai_autosend_parts;
   v_authorization UUID; v_index SMALLINT;$new$);
-SELECT pg_temp.a531_replace('platform_private.ai_autosend_claim_blocked(uuid,uuid)',
+SELECT pg_temp.a549_replace('platform_private.ai_autosend_claim_blocked(uuid,uuid)',
   $old$  SELECT l.* INTO v_row FROM platform_private.ai_autosend_log l WHERE l.id = v_row.id;
   IF v_row.status <> 'authorized' THEN
     RETURN TRUE;
@@ -535,7 +542,7 @@ BEGIN
 END
 $$;
 
-SELECT pg_temp.a531_replace('platform_ai_agent.maintenance_v1()',
+SELECT pg_temp.a549_replace('platform_ai_agent.maintenance_v1()',
   $old$  DELETE FROM platform_private.ai_autosend_summaries s WHERE s.id IN (SELECT o.id$old$,
   $new$  PERFORM platform_private.ai_autosend_parts_maintenance();
   DELETE FROM platform_private.ai_autosend_summaries s WHERE s.id IN (SELECT o.id$new$);
@@ -555,7 +562,7 @@ RETURNS BOOLEAN LANGUAGE sql VOLATILE SET search_path = '' AS $$
         -- ещё не начатые и разрешённые, но никем не взятые; взятую часть ведёт другой запрос
         AND (p.status = 'pending' OR (p.status = 'authorized' AND i.state = 'queued' AND i.attempt_count = 0)))
 $$;
-SELECT pg_temp.a531_replace('platform_ai_agent.autosend_context_v1(uuid,text,integer)',
+SELECT pg_temp.a549_replace('platform_ai_agent.autosend_context_v1(uuid,text,integer)',
   $old$  IF v_row.status <> 'considering' THEN$old$,
   $new$  IF v_row.status = 'sent' AND platform_private.ai_autosend_parts_waiting(v_row) THEN
     RETURN jsonb_build_object('action', 'send', 'decisionId', v_row.id, 'organizationId', v_row.organization_id,
@@ -566,7 +573,7 @@ SELECT pg_temp.a531_replace('platform_ai_agent.autosend_context_v1(uuid,text,int
 -- ---------------------------------------------------------------------------
 -- 5. Утренняя сводка: отправленные пакеты и ошибки частей.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a531_replace('platform_ai_agent.autosend_summary_due_v1()',
+SELECT pg_temp.a549_replace('platform_ai_agent.autosend_summary_due_v1()',
   $old$    INSERT INTO platform_private.ai_autosend_summaries (organization_id, interval_start, interval_end, shadow_night,$old$,
   $new$    SELECT v_counts || jsonb_build_object(
         'packages', count(DISTINCT p.decision_id) FILTER (WHERE p.status = 'sent'),
@@ -580,7 +587,7 @@ SELECT pg_temp.a531_replace('platform_ai_agent.autosend_summary_due_v1()',
 -- ---------------------------------------------------------------------------
 -- 6. Причины словами и права.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.a531_replace('platform_private.ai_autosend_reason_ru(text)',
+SELECT pg_temp.a549_replace('platform_private.ai_autosend_reason_ru(text)',
   $old$    ELSE 'Пропущено агентом'$old$,
   $new$    WHEN 'client_wrote_again' THEN 'Клиент написал ещё раз'
     ELSE 'Пропущено агентом'$new$);
@@ -601,12 +608,12 @@ GRANT EXECUTE ON FUNCTION platform.ai_autosend_parts_v1(UUID, UUID),
   platform.ai_autosend_part_record_v1(UUID, UUID, INTEGER, TEXT, TEXT, UUID)
   TO service_role;
 
-DO $a531_verify$
+DO $a549_verify$
 BEGIN
   IF (SELECT count(*) FROM platform.manual_send_authorizations WHERE ai_autosend_part_index IS NOT NULL) <> 0 THEN
-    RAISE EXCEPTION 'a531_part_authorization_present';
+    RAISE EXCEPTION 'a549_part_authorization_present';
   END IF;
 END
-$a531_verify$;
+$a549_verify$;
 
 COMMIT;

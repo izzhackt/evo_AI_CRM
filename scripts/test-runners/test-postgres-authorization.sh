@@ -10346,7 +10346,7 @@ SQL
   fi
   # Ночной режим «Помощника» через Wazzup: оба новых выключателя выключены, выключенное не отправляет, защита перед
   # самой отправкой, эхо своего ответа, Instagram и партнёрские чаты. Matched by name. A second apply is refused
-  # (a529_already_applied), then the suite.
+  # (a547_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_wazzup.sql ]]; then
     autosend_wazzup_again_log="$(mktemp -t evo-autosend-wazzup-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -10371,7 +10371,7 @@ SQL
     fi
   fi
   # Пакеты в ночном режиме, часть 1: разрешение администратора, список для агента и снимок частей. Matched by name. A
-  # second apply is refused (a530_already_applied), then the suite.
+  # second apply is refused (a548_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_packages.sql ]]; then
     autosend_packages_again_log="$(mktemp -t evo-autosend-packages-again.XXXXXX)"
     if docker exec "$container_name" \
@@ -10396,7 +10396,7 @@ SQL
     fi
   fi
   # Пакеты в ночном режиме, часть 2: доставка частей той же цепочкой. Matched by name. A second apply is refused
-  # (a531_already_applied), then the suite.
+  # (a549_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_part_delivery.sql ]]; then
     autosend_parts_again_log="$(mktemp -t evo-autosend-parts-again.XXXXXX)"
     if docker exec "$container_name" \

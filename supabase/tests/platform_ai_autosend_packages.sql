@@ -429,7 +429,26 @@ SELECT pg_temp.k_commit2(:'d6', jsonb_build_object('packageId', :'pk_p1')) AS d6
 SELECT pg_temp.k_assert(pg_temp.k_parts(:'d6') = '1:text:Новый список документов.:pending | 2:link:Файл 1:pending'
     || ' | 3:file:📎 Китай документы · photo.jpg:pending | 4:link:Файл 2:pending', 'Instagram: ' || :'d6_commit' || pg_temp.k_parts(:'d6'));
 
--- 9. Only the agent reaches the agent functions; nobody reads the tables.
+-- 9. The morning summary counts the package parts of sent answers only; the journal names why a part stayed.
+UPDATE platform_private.ai_autosend_log SET status = 'sent' WHERE id = :'d1';
+UPDATE platform_private.ai_autosend_parts SET status = CASE WHEN part_index < 3 THEN 'sent' ELSE 'skipped' END,
+  reason_code = CASE WHEN part_index >= 3 THEN 'previous_part' END, finished_at = clock_timestamp()
+WHERE decision_id = :'d1';
+UPDATE platform_private.ai_autosend_log SET interval_start = statement_timestamp() - INTERVAL '10 hours',
+  interval_end = statement_timestamp() - INTERVAL '1 hour' WHERE organization_id = pg_temp.k_id(1);
+SELECT pg_temp.k_agent('SELECT platform_ai_agent.autosend_summary_due_v1()') AS summary_due \gset
+SELECT pg_temp.k_as('admin', format('SELECT platform.ai_agent_autosend_summary_v1(%L)', pg_temp.k_id(1))) AS pk_summary \gset
+SELECT pg_temp.k_assert(
+  (SELECT count(*) FILTER (WHERE e -> 'package' = '{"sent": 2, "total": 4}'::JSONB) = 1
+      AND count(*) FILTER (WHERE e -> 'package' <> 'null'::JSONB AND e -> 'package' <> '{"sent": 2, "total": 4}'::JSONB) = 0
+    FROM jsonb_array_elements(:'pk_summary'::JSONB -> 'summary' -> 'items') e),
+  'summary: ' || :'pk_summary');
+SELECT pg_temp.k_as('admin', format('SELECT platform.ai_agent_autosend_log_v1(%L)', pg_temp.k_id(1))) AS pk_log2 \gset
+SELECT pg_temp.k_assert((SELECT e -> 'parts' -> 2 ->> 'reasonRu' = 'Не отправлено: предыдущая часть не ушла'
+    AND e -> 'parts' -> 0 ->> 'reasonRu' IS NULL
+  FROM jsonb_array_elements(:'pk_log2'::JSONB -> 'items') e WHERE e ->> 'id' = :'d1'), 'journal reasons: ' || :'pk_log2');
+
+-- 10. Only the agent reaches the agent functions; nobody reads the tables.
 SELECT pg_temp.k_assert(has_function_privilege('evo_ai_agent',
     'platform_ai_agent.autosend_commit_v2(uuid,text,text,text,text,bigint[],text,jsonb,text,jsonb)', 'EXECUTE')
   AND has_function_privilege('evo_ai_agent', 'platform_ai_agent.autosend_packages_v1(uuid,text)', 'EXECUTE')

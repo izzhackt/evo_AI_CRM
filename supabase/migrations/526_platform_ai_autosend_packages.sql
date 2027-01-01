@@ -7,7 +7,7 @@
 --     изменили текст или файлы — разрешение не действует, пока администратор не разрешит снова. Личные пакеты не слать;
 --   * агент видит только разрешённые пакеты и называет выбранный в решении; база сама проверяет его и записывает снимок
 --     файлов (имя, размер, как уйдёт) частями решения. Этот чат за одну ночь получает пакет не больше одного раза;
---   * журнал показывает канал, модель, версию правил и части.
+--   * журнал показывает канал, модель, версию правил и части; утренняя сводка — сколько частей пакета ушло.
 --
 -- Пока доставки нет, ничего не отправляется: части только записываются. Forward-only.
 
@@ -378,7 +378,9 @@ CREATE FUNCTION platform_private.ai_autosend_parts_json(p_decision_id UUID, p_wi
 RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT COALESCE(jsonb_agg(jsonb_build_object('index', p.part_index, 'kind', p.kind, 'name', p.file_name,
       'bytes', p.byte_size, 'body', CASE WHEN p_with_text AND p.kind = 'text' THEN p.body END, 'status', p.status,
-      'reasonCode', p.reason_code) ORDER BY p.part_index), '[]'::JSONB)
+      'reasonCode', p.reason_code,
+      'reasonRu', CASE WHEN p.reason_code IS NOT NULL THEN platform_private.ai_autosend_reason_ru(p.reason_code) END)
+      ORDER BY p.part_index), '[]'::JSONB)
   FROM platform_private.ai_autosend_parts p WHERE p.decision_id = p_decision_id
 $$;
 
@@ -394,6 +396,27 @@ SELECT pg_temp.a526_replace('platform_private.ai_autosend_reason_ru(text)',
     WHEN 'previous_part' THEN 'Не отправлено: предыдущая часть не ушла'
     ELSE 'Пропущено агентом'$new$);
 
+-- Утренняя сводка: сколько частей пакета ушло к отправленным ответам этого чата за ночь. NULL — пакета не было.
+CREATE FUNCTION platform_private.ai_autosend_summary_package(p_organization_id UUID, p_conversation_id UUID,
+  p_interval_start TIMESTAMPTZ)
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT CASE WHEN count(*) > 0 THEN jsonb_build_object('total', count(*),
+    'sent', count(*) FILTER (WHERE p.status = 'sent')) END
+  FROM platform_private.ai_autosend_log l
+  JOIN platform_private.ai_autosend_parts p ON p.decision_id = l.id
+  WHERE l.organization_id = p_organization_id AND l.conversation_id = p_conversation_id
+    AND l.interval_start = p_interval_start AND l.status = 'sent'
+$$;
+
+SELECT pg_temp.a526_replace('platform_ai_agent.autosend_summary_due_v1()',
+  $old$'taskId', NULL, 'taskSkipped', FALSE)$old$,
+  $new$'taskId', NULL, 'taskSkipped', FALSE, 'package', platform_private.ai_autosend_summary_package(
+          v_interval.organization_id, c.conversation_id, v_interval.interval_start))$new$);
+
+SELECT pg_temp.a526_replace('platform.ai_agent_autosend_summary_v1(uuid,uuid)',
+  $old$'statuses', e -> 'statuses', 'reasons', e -> 'reasons')$old$,
+  $new$'statuses', e -> 'statuses', 'reasons', e -> 'reasons', 'package', e -> 'package')$new$);
+
 -- ---------------------------------------------------------------------------
 -- 6. Права.
 -- ---------------------------------------------------------------------------
@@ -406,6 +429,7 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_package_parts(JSONB, TEXT),
   platform_private.ai_autosend_close_parts(),
   platform_private.ai_autosend_parts_json(UUID, BOOLEAN),
+  platform_private.ai_autosend_summary_package(UUID, UUID, TIMESTAMPTZ),
   platform.ai_agent_auto_packages_v1(UUID),
   platform.ai_agent_auto_package_set_v1(UUID, UUID, BOOLEAN),
   platform_ai_agent.autosend_packages_v1(UUID, TEXT),

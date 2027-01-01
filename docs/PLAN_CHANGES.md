@@ -66080,8 +66080,8 @@ Affected plan section: AI agents, Closer (`sales`), incoming WhatsApp event.
 
 Reason: the chat assistant and Closer could prepare two different drafts for one client message.
 
-Decision: on an incoming-message event only the chat assistant writes the reply. Closer in that run keeps notes and tasks; `send_message` to that chat returns a plain `not_created` result from the database. Drafts stay for website requests, staff assignments (an authority code always works) and staff-prepared follow-ups; «Одобрить и отправить» is unchanged. Cost: by day a ready draft no longer appears by itself; the seller presses «Помочь с ответом».
+Decision: on an incoming-message event only the chat assistant writes the reply. Closer in that run keeps notes and tasks; `send_message` to that client (the chat, another chat of the same lead, or the case portal) returns a plain `not_created` result from the database. Drafts stay for website requests, staff assignments (an authority code always works) and staff-prepared follow-ups; «Одобрить и отправить» is unchanged. Cost: by day a ready draft no longer appears by itself; the seller presses «Помочь с ответом».
 
 Validation impact: new SQL suite `platform_ai_agent_closer_no_reply.sql` in the migration boundary.
 
-Reviewer notes: the database identifies the agent, not the run, so while such a run is open (up to an hour) Closer also refuses a code-less draft to that chat from a staff assignment. A saved «Правила агента» text for Closer replaces the new rules; the refusal still holds.
+Reviewer notes: the database identifies the agent, not the run, so while such a run is open (up to an hour) Closer also refuses a code-less draft to that client from a staff assignment. A saved «Правила агента» text for Closer replaces the new rules; the refusal still holds.

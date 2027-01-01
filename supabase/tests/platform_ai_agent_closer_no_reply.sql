@@ -2,7 +2,8 @@
 -- transaction that is rolled back, with its own synthetic organization; WhatsApp conversations come through the real WAHA
 -- projection chain. No provider, no Claude call, no real person.
 --
--- Proves: Closer writes no reply in a run for an incoming message of a chat (a plain `not_created` result, no draft); other
+-- Proves: Closer writes no reply in a run for an incoming message of a chat (a plain `not_created` result, no draft), to
+-- that chat or to the client's portal; other
 -- chats, other agents, website requests, finished or stale runs and a direct order with its authority code are unchanged.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -124,7 +125,20 @@ SELECT pg_temp.cnr_inbound(1, 900) AS cnr_chat_a, pg_temp.cnr_inbound(2, 800) AS
 SELECT pg_temp.cnr_staff(format('SELECT platform.ai_agents_list_v1(%L)', pg_temp.cnr_id(1))) \g /dev/null
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_temp.cnr_id(1) AND key IN ('sales', 'director');
+-- A portal case of the client of each chat.
+INSERT INTO platform.student_cases (id, organization_id, source_key, student_display_name, current_scope_id,
+    current_scope_version, canonical_lead_id, responsible_sales_membership_id, student_membership_id, portal_activated_at)
+  SELECT pg_temp.cnr_id(900 + n), pg_temp.cnr_id(1), 'cnr:case:' || n, 'CNR Fictional student', pg_temp.cnr_id(401), 1,
+    c.canonical_lead_id, pg_temp.cnr_id(301), pg_temp.cnr_id(301), clock_timestamp()
+  FROM (VALUES (1, :'cnr_chat_a'::UUID), (2, :'cnr_chat_b'::UUID)) AS chat(n, id)
+  JOIN platform.communication_conversations c ON c.id = chat.id;
 SET LOCAL session_replication_role = origin;
+SELECT pg_temp.cnr_assert((SELECT count(canonical_lead_id) = 2 AND count(DISTINCT canonical_lead_id) = 2
+  FROM platform.student_cases WHERE organization_id = pg_temp.cnr_id(1)), 'each chat has its own lead and case');
+CREATE FUNCTION pg_temp.cnr_portal(p_case INTEGER, p_text TEXT) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.cnr_rt('ai_agent_tool_send_message_v1', format('%L, %L::jsonb', 'sales',
+    jsonb_build_object('channel', 'portal', 'case_id', pg_temp.cnr_id(900 + p_case), 'text', p_text)))
+$$;
 
 -- A reply of one agent to one chat; the answer is the tool's status (or the error).
 CREATE FUNCTION pg_temp.cnr_send(p_chat UUID, p_text TEXT, p_key TEXT DEFAULT 'sales', p_code TEXT DEFAULT NULL)
@@ -155,7 +169,7 @@ CREATE FUNCTION pg_temp.cnr_drafts(p_chat UUID) RETURNS BIGINT LANGUAGE SQL AS $
 $$;
 
 SELECT pg_temp.cnr_assert(
-  NOT has_function_privilege('service_role', 'platform_private.ai_agent_inbound_run_open(uuid,text,uuid)', 'EXECUTE')
+  NOT has_function_privilege('service_role', 'platform_private.ai_agent_inbound_run_open(uuid,text,uuid,uuid)', 'EXECUTE')
   AND has_function_privilege('service_role', 'platform.ai_agent_tool_send_message_v1(uuid,text,jsonb)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'platform.ai_agent_tool_send_message_v1(uuid,text,jsonb)', 'EXECUTE'),
   'the predicate is internal and the tool keeps its grants');
@@ -175,6 +189,11 @@ SELECT pg_temp.cnr_assert(
   pg_temp.cnr_send(:'cnr_chat_b', 'Ответ в другой чат') ->> 'status' = 'draft_created'
   AND pg_temp.cnr_send(:'cnr_chat_a', 'Куратор пишет') ->> 'status' = 'not_created',
   'only the chat of the message, whoever drafts for Closer');
+SELECT pg_temp.cnr_portal(1, 'Тот же клиент, но в портал') AS cnr_portal_own \gset
+SELECT pg_temp.cnr_portal(2, 'Другому клиенту в портал') AS cnr_portal_other \gset
+SELECT pg_temp.cnr_assert((:'cnr_portal_own')::JSONB ->> 'status' = 'not_created'
+  AND (:'cnr_portal_other')::JSONB ->> 'status' = 'draft_created',
+  'the portal of the same client is closed too: ' || :'cnr_portal_own' || ' / ' || :'cnr_portal_other');
 SELECT pg_temp.cnr_run('director', 'whatsapp_inbound', :'cnr_chat_a') \g /dev/null
 SELECT pg_temp.cnr_assert(pg_temp.cnr_send(:'cnr_chat_a', 'Черновик другого агента', 'director') ->> 'status' = 'draft_created',
   'another agent is not affected');

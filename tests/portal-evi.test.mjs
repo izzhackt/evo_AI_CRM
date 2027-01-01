@@ -513,6 +513,12 @@ test("the conversation is kept while the cabinet is open, only in page memory, a
     assert.equal(restoredEviFailure(eviSnapshot(talk, options, failure), null), null, `${failure}: answered, nothing to retry`);
   }
   assert.equal(restoredEviFailure(eviSnapshot(asked, options, "limit"), "unavailable"), "unavailable", "an offline chat stays offline");
+  // «На сегодня ответы закончились» держится после возврата в тот же день по Бишкеку, на следующий вопрос можно повторить.
+  const noon = Date.parse("2027-01-01T06:00:00Z");
+  const daily = eviSnapshot(asked, options, "daily", noon);
+  assert.equal(restoredEviFailure(daily, null, Date.parse("2027-01-01T17:59:00Z")), "daily");
+  assert.equal(restoredEviFailure(daily, null, Date.parse("2027-01-01T18:00:00Z")), "error", "18:00 UTC is midnight in Bishkek");
+  assert.equal(restoredEviFailure(daily, "unavailable", noon), "unavailable");
   assert.equal(restoredEviFailure(null, null), null);
 
   const conversation = read("src/lib/portal/evi-conversation.ts");

@@ -23,18 +23,18 @@ import type { ProfessionCard } from "./professions.ts";
 /**
  * Один ход разговора с Эви — общее ядро веба (серверное действие `askEviAction`, сессия в cookie) и мобильного
  * приложения (`POST /api/portal/mobile/evi`, Bearer). Оба входа сначала сами устанавливают, кто спрашивает, и отдают сюда
- * клиент сессии ЭТОГО ученика: согласие, каталог и тест интересов читаются его правами, а не служебными. Промт, пределы,
- * согласие, частота и разбор ответа живут только здесь.
+ * клиент сессии ЭТОГО ученика: согласие, каталог и тест интересов читаются его правами, а не служебными (служебная одна —
+ * бронь ответа: ученику она не выдана). Промт, пределы, согласие, частота и разбор ответа живут только здесь.
  *
  * Порядок проверок — до любого вызова модели: форма и длина истории, согласие на ИИ-помощников (читается заново: страница
- * не проверяет это за действие), ключ Эви в окружении, бронь ответа в базе (лимиты на ученика и на весь Портал). В модель уходят только переписка, которую ученик
- * видит на экране, результат его собственного теста интересов словами (решение владельца 17.11.2026) и то, что Эви сама
- * нашла поиском по опубликованному каталогу вузов (31.12.2026, `server/evi/universities.ts`); дело, документы и профиль —
- * нет. Ничего не сохраняется: разговор живёт, пока открыт кабинет.
+ * не проверяет это за действие), ключ Эви в окружении, бронь ответа в базе (лимиты на ученика и на весь Портал). В модель
+ * уходят только переписка, которую ученик видит на экране, результат его собственного теста интересов словами (решение
+ * владельца 17.11.2026) и то, что Эви сама нашла поиском по опубликованному каталогу вузов (31.12.2026,
+ * `server/evi/universities.ts`); дело, документы и профиль — нет. Ничего не сохраняется: разговор живёт, пока открыт кабинет.
  */
 
-/** Только то, что ядру нужно о вошедшем студенте: уровень доступа (согласие, ссылки) и организация (каталог). */
-export type EviCoreActor = Readonly<{ accessTier: unknown; organizationId: string }>;
+/** Только то, что ядру нужно о вошедшем студенте: уровень доступа (согласие, ссылки), организация (каталог, лимит) и он сам (лимит). */
+export type EviCoreActor = Readonly<{ accessTier: unknown; organizationId: string; membershipId: string }>;
 
 /**
  * Подмены для проверок: окружение с ключом, сетевой вызов к модели и чтения каталога и теста интересов (они ходят в
@@ -46,6 +46,8 @@ export type EviCoreDependencies = Readonly<{
   sleep?: (ms: number) => Promise<void>;
   readCatalog?: (client: SupabaseClient) => Promise<readonly ProfessionCard[]>;
   readOrvis?: (client: SupabaseClient) => Promise<OrvisState | null>;
+  /** Клиент сервера (service_role) — только для брони ответа в базе. */
+  serverClient?: () => SupabaseClient | Promise<SupabaseClient>;
 }>;
 
 async function defaultReadCatalog(client: SupabaseClient): Promise<readonly ProfessionCard[]> {
@@ -54,6 +56,14 @@ async function defaultReadCatalog(client: SupabaseClient): Promise<readonly Prof
 
 async function defaultReadOrvis(client: SupabaseClient): Promise<OrvisState | null> {
   return (await import("./professions-source")).readOwnOrvisState(client);
+}
+
+async function defaultServerClient(): Promise<SupabaseClient> {
+  const [{ createPlatformSupabaseServiceClient }, { getPlatformSupabaseBackendConfig }] = await Promise.all([
+    import("../server/platform-supabase-service-client"),
+    import("../server/platform-supabase-backend-config"),
+  ]);
+  return createPlatformSupabaseServiceClient(getPlatformSupabaseBackendConfig());
 }
 
 export async function runEviTurn(
@@ -72,7 +82,7 @@ export async function runEviTurn(
   const apiKey = readEviApiKey(dependencies.env ?? process.env);
   if (apiKey === null) return { ok: false, reason: "unavailable" };
   // Бронь берётся до вызова модели и не возвращается, если вызов не удался: расход уже мог случиться.
-  const slot = await reserveEviAnswer(client);
+  const slot = await reserveEviAnswer(dependencies.serverClient ?? defaultServerClient, actor);
   if (slot === "failed") return { ok: false, reason: "error" };
   if (slot === "window") return { ok: false, reason: "busy" };
   if (slot === "day") return { ok: false, reason: "busy", untilTomorrow: true };

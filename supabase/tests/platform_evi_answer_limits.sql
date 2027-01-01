@@ -1,7 +1,8 @@
 \set ON_ERROR_STOP on
 
--- Disposable suite for platform_evi_answer_limits: the student's own reservation, the three limits (40 in 10 minutes,
--- 50 a day, 200 a day for the whole Portal), the Bishkek day, organisation isolation and who may not call or read.
+-- Disposable suite for platform_evi_answer_limits: the server's reservation for a student, the three limits (40 in 10
+-- minutes, 50 a day, 200 a day for the whole Portal), the Bishkek day, organisation isolation and who may not call or
+-- read. A student cannot call it: only the server (service_role).
 -- Everything happens in one transaction and is rolled back; rows that stand for earlier answers are inserted by the
 -- superuser with chosen times.
 
@@ -15,16 +16,16 @@ BEGIN
   IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'EVI_LIMITS: %', message; END IF;
 END
 $$;
-CREATE TEMP TABLE evi_actors(n INTEGER PRIMARY KEY, org INTEGER NOT NULL, role platform.business_role NOT NULL, claims TEXT);
--- One call as an actor: the result as text, or the SQLSTATE of a refusal.
-CREATE FUNCTION pg_temp.evi_call(p_actor INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
-DECLARE result JSONB; v_claims TEXT;
+CREATE TEMP TABLE evi_actors(n INTEGER PRIMARY KEY, org INTEGER NOT NULL, role platform.business_role NOT NULL);
+-- One reservation the server asks for an actor (organisation p_org, by default the actor's own): the result as text, or
+-- the SQLSTATE of a refusal.
+CREATE FUNCTION pg_temp.evi_call(p_actor INTEGER, p_org INTEGER DEFAULT NULL) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE result JSONB; v_org UUID; v_member UUID := pg_temp.evi_id(300 + p_actor);
 BEGIN
-  SELECT claims INTO v_claims FROM evi_actors WHERE n = p_actor;
-  PERFORM set_config('request.jwt.claims', v_claims, TRUE);
-  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.evi_id(COALESCE(p_org, org)) INTO v_org FROM evi_actors WHERE n = p_actor;
+  SET LOCAL ROLE service_role;
   BEGIN
-    result := platform.reserve_evi_answer_v1();
+    result := platform.reserve_evi_answer_v1(v_org, v_member);
   EXCEPTION WHEN OTHERS THEN
     RESET ROLE;
     RETURN SQLSTATE;
@@ -59,28 +60,18 @@ INSERT INTO platform.organization_memberships(id, organization_id, profile_id, s
     (SELECT id FROM platform.role_bundle_versions WHERE role = a.role AND status = 'published' ORDER BY version DESC LIMIT 1),
     a.role = 'admin'
   FROM evi_actors a;
-INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version) VALUES
-  (pg_temp.evi_id(401), pg_temp.evi_id(1), 'organization', pg_temp.evi_id(1), 1),
-  (pg_temp.evi_id(402), pg_temp.evi_id(2), 'organization', pg_temp.evi_id(2), 1);
-INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
-  assignment_version, granted, actor_kind, reason, request_id)
-  SELECT pg_temp.evi_id(a.org), pg_temp.evi_id(300 + a.n), pg_temp.evi_id(400 + a.org), 1, 1, TRUE, 'system',
-    'Evi synthetic scope', pg_temp.evi_id(500 + a.n)
-  FROM evi_actors a;
-UPDATE evi_actors a SET claims = (platform_private.custom_access_token_hook(jsonb_build_object(
-  'user_id', pg_temp.evi_id(100 + a.n),
-  'claims', jsonb_build_object('sub', pg_temp.evi_id(100 + a.n), 'role', 'authenticated'))) -> 'claims')::TEXT;
-SELECT pg_temp.evi_assert((SELECT array_agg(claims::JSONB ->> 'platform_role' ORDER BY n) FROM evi_actors)
-  = ARRAY['student', 'student', 'admin', 'student', 'student'], 'claims: four students and one admin');
-
--- Who may call and read: only a signed-in student; the table is closed to every client role.
-SELECT pg_temp.evi_assert(NOT has_function_privilege('anon', 'platform.reserve_evi_answer_v1()', 'EXECUTE')
-    AND NOT has_function_privilege('service_role', 'platform.reserve_evi_answer_v1()', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'platform.reserve_evi_answer_v1()', 'EXECUTE'), 'execute grants');
+-- Who may call and read: only the server; the table is closed to every client role.
+SELECT pg_temp.evi_assert(NOT has_function_privilege('anon', 'platform.reserve_evi_answer_v1(uuid,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'platform.reserve_evi_answer_v1(uuid,uuid)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'platform.reserve_evi_answer_v1(uuid,uuid)', 'EXECUTE'), 'execute grants');
 SELECT pg_temp.evi_assert(NOT has_table_privilege(r, 'platform_private.evi_answer_reservations', p),
     r || ' must not ' || p || ' the reservations')
   FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
 SELECT pg_temp.evi_assert(pg_temp.evi_call(3) = '42501', 'staff is refused');
+SELECT pg_temp.evi_assert(pg_temp.evi_call(1, 2) = '42501', 'a student of another organisation is refused');
+UPDATE platform.organization_memberships SET status = 'suspended' WHERE id = pg_temp.evi_id(302);
+SELECT pg_temp.evi_assert(pg_temp.evi_call(2) = '42501', 'a suspended student is refused');
+UPDATE platform.organization_memberships SET status = 'active' WHERE id = pg_temp.evi_id(302);
 
 -- 40 answers in 10 minutes, then a pause; a different student is not blocked.
 SELECT pg_temp.evi_assert((SELECT bool_and(pg_temp.evi_call(1) = 'reserved') FROM generate_series(1, 40)), '40 answers');
@@ -95,6 +86,10 @@ SELECT pg_temp.evi_assert(pg_temp.evi_call(1) = 'reserved', 'ten minutes later i
 DELETE FROM platform_private.evi_answer_reservations WHERE membership_id = pg_temp.evi_id(301);
 SELECT pg_temp.evi_seed(1, 1, 50, date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Bishkek') AT TIME ZONE 'Asia/Bishkek');
 SELECT pg_temp.evi_assert(pg_temp.evi_call(1) = 'day', 'the 51st answer of the day is refused');
+-- Both limits reached at once: «до завтра» wins over «подождите».
+DELETE FROM platform_private.evi_answer_reservations WHERE membership_id = pg_temp.evi_id(301);
+SELECT pg_temp.evi_seed(1, 1, 50, clock_timestamp());
+SELECT pg_temp.evi_assert(pg_temp.evi_call(1) = 'day', 'the day answer comes before the window one');
 
 -- Yesterday in Bishkek does not count, and the old rows are removed.
 SELECT pg_temp.evi_seed(1, 5, 50, (date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Bishkek')

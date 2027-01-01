@@ -124,8 +124,8 @@ const ACTIONS = {
   decideStudentApplicationAction: '(window.__decisions ||= []).push(Object.fromEntries(arguments[1])); return { status: "conflict", requestId: arguments[1].get("request_id") };',
   handlePortalConsultationAction: '(window.__handled ||= []).push(arguments[0]); return { status: "handled" };',
   mutateStaffTaskAction: '(window.__tasks ||= []).push(Object.fromEntries(arguments[1])); return { status: "saved", requestId: arguments[0].requestId, taskId: arguments[1].get("id"), version: "9" };',
-  // Лиды за числом: три лида двумя порциями.
-  loadSalesLeadsAction: '(window.__salesLeads ||= []).push(arguments[0]); const from = arguments[0].offset; return { status: "ok", total: 3, rows: (from ? [3] : [1, 2]).map((n) => ({ id: "lead-" + n, name: "Лид " + n, href: "/profile?id=lead-" + n, createdDay: "2026-09-24", stage: "Новый лид", owner: "Марат Примеров" })) };',
+  // Лиды за числом: три лида двумя порциями. `__holdLeads` придерживает ответ, `__failLeads` делает его неудачным.
+  loadSalesLeadsAction: '(window.__salesLeads ||= []).push(arguments[0]); const from = arguments[0].offset; if (window.__holdLeads) await new Promise((resolve) => { window.__releaseLeads = resolve; }); if (window.__failLeads) return { status: "unavailable" }; return { status: "ok", total: 3, rows: (from ? [3] : [1, 2]).map((n) => ({ id: "lead-" + n, name: "Лид " + n, href: "/profile?id=lead-" + n, createdDay: "2026-09-24", stage: "Новый лид", owner: "Марат Примеров" })) };',
 };
 
 const stubs = {
@@ -624,9 +624,18 @@ async function main() {
     report("d1440: sales list keeps the choice in the address", /sales=qualified&period=month&source=whatsapp/u.test(page.url()), page.url());
     report("d1440: the department list names who owns each lead", (await list.locator("thead th").allInnerTexts()).includes("Ответственный"), await list.locator("thead").innerText());
     report("d1440: sales list moves focus to its title", (await page.evaluate(() => document.activeElement?.id)) === "today-sales-list", null);
+    // Кнопка на время чтения остаётся на месте с фокусом; второе нажатие не читает заново.
+    const pressed = () => page.evaluate(() => { const at = document.activeElement; return { tag: at?.tagName, text: at?.textContent, busy: at?.getAttribute("aria-disabled") }; });
+    const busy = (state) => state.tag === "BUTTON" && state.text === "Загружаем…" && state.busy === "true";
+    await page.evaluate(() => { window.__holdLeads = true; });
     await list.getByRole("button", { name: "Показать ещё" }).click();
+    const waiting = await pressed();
+    await page.keyboard.press("Enter");
+    report("d1440: «Показать ещё» stays focused and busy while loading", busy(waiting) && (await page.evaluate(() => window.__salesLeads.length)) === 2, waiting);
+    await page.evaluate(() => { window.__holdLeads = false; window.__releaseLeads(); });
     await list.getByRole("link", { name: "Лид 3" }).waitFor();
     report("d1440: sales leads load more", (await list.locator("tbody tr").count()) === 3 && (await list.getByRole("button", { name: "Показать ещё" }).count()) === 0, null);
+    report("d1440: after the last portion the keyboard continues on the first new lead", (await pressed()).text === "Лид 3", await pressed());
     const asked = await page.evaluate(() => window.__salesLeads);
     report("d1440: sales list asks for the chosen number", asked.length === 2 && asked[0].step === "qualified" && asked[0].source === "whatsapp" && asked[0].period === "month" && asked[1].offset === 2, asked);
     await axe(page, "d1440: sales leads list", "main");
@@ -641,6 +650,20 @@ async function main() {
     await list.waitFor({ state: "detached" });
     report("d1440: «Назад» returns the same card", (await card.isVisible()) && !page.url().includes("sales=") && (await conversion()).includes("из 14"), page.url());
     report("d1440: «Назад» returns focus to the number", (await focusedStep()) === "qualified", await focusedStep());
+    // «Повторить»: та же кнопка на месте, пока читается, после нового сбоя и после успеха.
+    await page.evaluate(() => { window.__failLeads = true; });
+    await card.locator("[data-sales-step=qualified] a").click();
+    await list.getByRole("button", { name: "Повторить" }).click();
+    await list.getByRole("alert").waitFor();
+    report("d1440: a repeated failure keeps «Повторить» focused", (await pressed()).text === "Повторить", await pressed());
+    await page.evaluate(() => { window.__failLeads = false; window.__holdLeads = true; });
+    await page.keyboard.press("Enter");
+    report("d1440: «Повторить» stays focused and busy while loading", busy(await pressed()) && (await list.getByRole("alert").count()) === 0, await pressed());
+    await page.evaluate(() => { window.__holdLeads = false; window.__releaseLeads(); });
+    await list.getByRole("link", { name: "Лид 2" }).waitFor();
+    report("d1440: after a successful retry the same button offers the rest", (await pressed()).text === "Показать ещё", await pressed());
+    await list.getByRole("link", { name: "← Назад" }).click();
+    await list.waitFor({ state: "detached" });
     // Обновление после задачи: очередь и вкладки не ждут цифр продаж, карточка держит прежние, пока не приедут новые.
     await page.evaluate(() => window.__refreshSales());
     const updated = await page.locator("[data-today-tabs] a", { hasText: "(новое)" }).first().waitFor({ timeout: 5000 }).then(() => true, () => false);

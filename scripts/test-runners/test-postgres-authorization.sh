@@ -10214,6 +10214,31 @@ SQL
       exit 1
     fi
   fi
+  # Пакеты в ночном режиме, часть 1: разрешение администратора, список для агента и снимок частей. Matched by name. A
+  # second apply is refused (a526_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_packages.sql ]]; then
+    autosend_packages_again_log="$(mktemp -t evo-autosend-packages-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_packages_again_log" 2>&1; then
+      echo "the night packages migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_packages_again_log"; then
+      echo "a second apply of the night packages migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_packages_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_packages_again_log"
+    autosend_packages_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_packages.sql </dev/null)"
+    printf '%s\n' "$autosend_packages_log"
+    if ! grep -q 'AUTOSEND_PACKAGES_SUITE_PASSED' <<<"$autosend_packages_log"; then
+      echo "platform_ai_autosend_packages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

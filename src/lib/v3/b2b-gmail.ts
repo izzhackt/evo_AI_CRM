@@ -77,6 +77,8 @@ export type B2bGmailSend = Readonly<{
   /** Адреса этого партнёра, на которые можно слать. */
   addresses: readonly string[];
   defaultTo: string | null;
+  /** Адреса, добавленные агентом: пока человек не подтвердит, на них не шлём. */
+  unconfirmed: readonly string[];
   /** Тема, с которой письмо уйдёт; `null` — темы нет. */
   subject: string | null;
   /** Последняя попытка отправить это письмо. */
@@ -88,10 +90,12 @@ export function parseB2bGmailSend(value: unknown): B2bGmailSend | null {
   const row = value as Record<string, unknown>;
   const text = (item: unknown) => (typeof item === "string" && item ? item : null);
   const attempt = row.attempt;
+  const list = (item: unknown) => (Array.isArray(item) ? item.filter((value): value is string => typeof value === "string") : []);
   return {
     connected: row.connected === true,
-    addresses: Array.isArray(row.addresses) ? row.addresses.filter((item): item is string => typeof item === "string") : [],
+    addresses: list(row.addresses),
     defaultTo: text(row.defaultTo),
+    unconfirmed: list(row.unconfirmed),
     subject: text(row.subject),
     attempt: attempt === "sending" || attempt === "sent" || attempt === "failed" || attempt === "unknown" ? attempt : null,
   };

@@ -156,7 +156,7 @@ const pending = (over = {}) => ({ id: MESSAGE, channel: "email", kind: "offer", 
   body: "Здравствуйте!", author: "agent", refusal: null, ...over });
 const contact = { id: "c1", channel: "email", value: "Office@a.invalid", personName: "Отдел приёма", roleTitle: null, sourceUrl: null };
 const mailbox = (over = {}) => ({ connected: true, addresses: ["office@a.invalid"], defaultTo: "office@a.invalid",
-  subject: "Re: Партнёрство", attempt: null, ...over });
+  subject: "Re: Партнёрство", attempt: null, unconfirmed: [], ...over });
 const show = (over = {}) => renderToStaticMarkup(createElement(PendingLetter, { partnerId: "p1", pending: pending(), chats: [],
   contacts: [contact], thread: "Партнёрство", gmail: mailbox(), readOnly: false, onEdit() {}, onDone() {}, onFail() {},
   more: { onNote() {} }, ...over }));
@@ -188,6 +188,30 @@ test("nothing is sent twice or without an address and a subject", () => {
   assert.match(show({ gmail: mailbox({ subject: null }) }), /нет темы/u);
   assert.deepEqual(buttons(show({ gmail: mailbox({ addresses: [], defaultTo: null }), contacts: [] }))[0], "Добавить почту");
   assert.ok(disabled(show({ pending: pending({ refusal: "do_not_contact" }) }), "Одобрить и отправить"));
+});
+
+test("an unknown outcome is warned about even after the mailbox is disconnected, and nothing is opened again", () => {
+  const html = show({ pending: pending({ status: "approved" }), gmail: mailbox({ connected: false, attempt: "unknown" }) });
+  assert.match(html, /Не знаем, ушло ли письмо/u);
+  assert.equal(buttons(html)[0], "Отметить отправленным");
+  assert.ok(!html.includes("mailto:"), "no second copy by mistake");
+});
+
+test("an address the agent added is confirmed by a person before anything goes to it", () => {
+  const gmail = mailbox({ addresses: [], defaultTo: null, unconfirmed: ["office@a.invalid"] });
+  const draft = show({ gmail });
+  assert.match(draft, /office@a\.invalid[\s\S]*добавил агент, не подтверждён/u);
+  assert.deepEqual(buttons(draft).slice(0, 2), ["Подтвердить адрес", "Изменить"]);
+  assert.ok(!buttons(draft).includes("Одобрить и отправить"));
+  // Письмо, уже отправленное из своей почты, всё равно можно отметить.
+  assert.deepEqual(buttons(show({ gmail, pending: pending({ status: "approved" }) })).slice(0, 2),
+    ["Подтвердить адрес", "Отметить отправленным"]);
+});
+
+test("an approved letter without a subject stays with the person's own mail", () => {
+  const html = show({ pending: pending({ status: "approved", subject: null }), gmail: mailbox({ subject: null }) });
+  assert.match(html, /нет темы: из ящика не отправить/u);
+  assert.deepEqual(buttons(html).slice(0, 2), ["Открыть ещё раз", "Отметить отправленным"]);
 });
 
 test("without a connected mailbox the letter opens in the person's mail program as before", () => {

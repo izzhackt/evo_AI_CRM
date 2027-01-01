@@ -701,11 +701,17 @@ DECLARE
   message platform_private.b2b_messages%ROWTYPE;
   v_addresses JSONB;
   v_default TEXT;
+  v_unconfirmed JSONB;
 BEGIN
   PERFORM 1 FROM platform_private.b2b_actor(p_organization_id);
   SELECT a.* INTO account FROM platform_private.b2b_gmail_accounts AS a WHERE a.organization_id = p_organization_id;
   SELECT COALESCE(jsonb_agg(t.address ORDER BY t.address), '[]'::JSONB) INTO v_addresses
   FROM platform_private.b2b_gmail_targets(p_organization_id) AS t WHERE t.partner_id = p_partner_id;
+  -- Добавленные агентом: на них не шлём, пока человек не подтвердит адрес.
+  SELECT COALESCE(jsonb_agg(lower(btrim(c.value)) ORDER BY c.value), '[]'::JSONB) INTO v_unconfirmed
+  FROM platform_private.b2b_partner_contacts AS c
+  WHERE c.organization_id = p_organization_id AND c.partner_id = p_partner_id AND c.channel = 'email'
+    AND c.added_by_agent AND NOT platform_private.b2b_gmail_own(c.value);
   -- Кому по умолчанию: кто писал нам последним, иначе первый адрес.
   SELECT t.address INTO v_default FROM platform_private.b2b_gmail_targets(p_organization_id) AS t
   LEFT JOIN LATERAL (SELECT max(m.created_at) AS at FROM platform_private.b2b_messages AS m
@@ -717,7 +723,7 @@ BEGIN
     AND m.status IN ('draft', 'approved') ORDER BY m.status = 'approved' DESC LIMIT 1;
   RETURN jsonb_build_object(
     'connected', COALESCE(account.state = 'connected', FALSE),
-    'addresses', v_addresses, 'defaultTo', v_default,
+    'addresses', v_addresses, 'defaultTo', v_default, 'unconfirmed', v_unconfirmed,
     'subject', platform_private.b2b_gmail_subject(message.id),
     'attempt', (SELECT CASE WHEN o.state = 'sending' AND o.started_at < clock_timestamp() - INTERVAL '5 minutes'
         THEN 'unknown' ELSE o.state END

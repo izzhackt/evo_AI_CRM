@@ -55,7 +55,9 @@ async function withMailbox(addresses, run) {
     EVO_B2B_GMAIL_TOKEN_KEY: randomBytes(32).toString("base64"), EVO_B2B_GMAIL_TEST_BASE_URL: fake.url,
   });
   const memory = memoryStore(config, addresses);
-  const pass = (limit) => syncGmailMailbox({ config, organizationId: ORG, store: memory.store, limit });
+  const pass = (limit, fetchImpl) => syncGmailMailbox({
+    config, organizationId: ORG, store: memory.store, limit, fetch: fetchImpl,
+  });
   try {
     await run({ fake, pass, ...memory });
   } finally {
@@ -97,7 +99,8 @@ test("expired history loads everything again without doubling", async () => {
     fake.add(mail("c1", "office@a.invalid", ME));
     await pass();
     fake.add(mail("c2", "office@a.invalid", ME));
-    fake.state.oldestHistory = 10_000;
+    // Старая позиция забыта, свежая (из профиля) читается.
+    fake.state.oldestHistory = fake.state.historyId;
     const again = await pass();
     assert.equal(again.status, "done");
     assert.deepEqual([again.stored, again.skipped], [1, 1]);
@@ -122,6 +125,34 @@ test("a long first load and a long history tail are split over passes and nothin
     assert.deepEqual(state.pending, { history: true });
     while ((await pass(2)).status === "partial");
     assert.equal(state.letters.size, 10);
+  });
+});
+
+test("mail that arrives while a full load is running is read before the pass counts the mailbox as up to date", async () => {
+  await withMailbox(["office@a.invalid"], async ({ fake, pass, state }) => {
+    fake.add(mail("i1", "office@a.invalid", ME));
+    // Письмо появляется сразу после поиска: его нет в загрузке, оно есть только в истории.
+    let arrived = false;
+    const during = async (url, init) => {
+      const answer = await fetch(url, init);
+      if (!arrived && new URL(url).searchParams.has("q")) { arrived = true; fake.add(mail("i2", ME, "office@a.invalid")); }
+      return answer;
+    };
+    assert.equal((await pass(undefined, during)).status, "done");
+    assert.deepEqual(ids(state), ["i1", "i2"]);
+    assert.equal(state.historyId, String(fake.state.historyId));
+  });
+});
+
+test("a load that used up the pass leaves the history for the next one and the mailbox not up to date", async () => {
+  await withMailbox(["office@a.invalid"], async ({ fake, pass, state }) => {
+    fake.add(mail("j1", "office@a.invalid", ME));
+    assert.equal((await pass(1)).status, "partial");
+    // Пока это так, база не считает неясную отправку несостоявшейся.
+    assert.deepEqual(state.pending, { history: true });
+    fake.add(mail("j2", ME, "office@a.invalid"));
+    assert.equal((await pass()).status, "done");
+    assert.deepEqual(ids(state), ["j1", "j2"]);
   });
 });
 
@@ -166,7 +197,7 @@ test("a revoked access or a changed server key stops sync until an admin reconne
   });
 });
 
-test("only the shared mailbox with both permissions connects; anything else is refused and revoked", async () => {
+test("only the shared mailbox with both permissions connects, and only another account's access is revoked", async () => {
   const config = (fake) => readGmailConfig({
     EVO_B2B_GMAIL_CLIENT_ID: "fake-client", EVO_B2B_GMAIL_CLIENT_SECRET: "fake-secret",
     EVO_B2B_GMAIL_TOKEN_KEY: randomBytes(32).toString("base64"), EVO_B2B_GMAIL_TEST_BASE_URL: fake.url,
@@ -191,6 +222,7 @@ test("only the shared mailbox with both permissions connects; anything else is r
   const other = await attempt({ address: "someone.else@gmail.com" });
   assert.deepEqual([other.outcome.status, other.left], ["wrong_account", 0]);
   const half = await attempt({}, "https://www.googleapis.com/auth/gmail.readonly");
-  assert.deepEqual([half.outcome.status, half.left], ["missing_scope", 0]);
+  // Отзыв доступа общего ящика убил бы и действующее подключение, поэтому здесь Google не отзываем (токен не храним).
+  assert.deepEqual([half.outcome.status, half.left], ["missing_scope", 1]);
   assert.equal(half.calls.some((call) => call.includes("/profile")), false, "nothing of the mailbox is read");
 });

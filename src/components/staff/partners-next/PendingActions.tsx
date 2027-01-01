@@ -22,10 +22,14 @@ function openMail(href: string) {
 }
 
 /** Одно красное действие — следующий шаг письма; рядом один сосед, редкое — под «Ещё». */
-export function PendingActions({ partnerId, pending, email, chat, gmail = null, fix, onEdit, onDone, onFail, more }: Readonly<{
+export function PendingActions({ partnerId, pending, email, chat, gmail = null, unknown = false, unconfirmed = null, fix, onEdit, onDone, onFail, more }: Readonly<{
   partnerId: string; pending: B2bPending; email: string | null; chat: ChatSend;
   /** Ящик подключён: письмо уходит отсюда, а не через почту на компьютере. */
   gmail?: Readonly<{ send: B2bGmailSend; to: string | null }> | null;
+  /** Не знаем, ушло ли письмо: только отметить или отменить. */
+  unknown?: boolean;
+  /** Адрес от агента, который можно подтвердить одним нажатием. */
+  unconfirmed?: string | null;
   /** Слать некуда: добавить почту, сменить канал в «Изменить» или исправить в другом месте. */
   fix: "address" | "channel" | "other" | null;
   onEdit: () => void; onDone: (said: string) => void;
@@ -56,16 +60,20 @@ export function PendingActions({ partnerId, pending, email, chat, gmail = null, 
       : `Отменить письмо${name}? Если оно уже ушло, не отменяйте, а отметьте отправку.`;
     if (window.confirm(ask)) step("draft.discard", { messageId: pending.id }, () => onDone("Письмо отменено"));
   };
-  const addMail = fix === "address" ? (
+  // Тот же адрес, записанный человеком, считается подтверждённым.
+  const confirm = () => step("contact.add", { partnerId, channel: "email", value: unconfirmed },
+    () => onDone("Адрес подтверждён"));
+  const addMail = fix !== "address" ? null : unconfirmed ? (
+    <Button onClick={confirm} disabled={locked}>{busy && doing === "contact.add" ? "Подтверждаем…" : "Подтвердить адрес"}</Button>
+  ) : (
     <ContactForm partnerId={partnerId} only="email" trigger={<Button disabled={locked}>Добавить почту</Button>} onClosed={() => onDone("Почта добавлена")} />
-  ) : null;
+  );
   const markSent = (variant: "default" | "outline") => (
     <Button variant={variant} onClick={sent} disabled={locked}>{marking ? "Отмечаем…" : "Отметить отправленным"}</Button>
   );
-  /** Отправка из ящика: исход неизвестен — только отметить вручную, повторно не отправляем. */
+  /** Отправка из ящика. Одобренное письмо без адреса всё равно можно отметить отправленным из своей почты. */
   const fromMailbox = ({ send, to }: NonNullable<typeof gmail>) => {
-    if (addMail) return addMail;
-    if (send.attempt === "unknown") return markSent("default");
+    if (addMail) return <>{addMail}{draft ? null : markSent("outline")}</>;
     const waiting = send.attempt === "sending";
     return (
       <>
@@ -78,7 +86,7 @@ export function PendingActions({ partnerId, pending, email, chat, gmail = null, 
   };
   return (
     <div className="flex shrink-0 flex-wrap gap-2">
-      {mail && gmail ? fromMailbox(gmail) : mail ? (
+      {unknown ? markSent("default") : mail && gmail ? fromMailbox(gmail) : mail ? (
         draft ? addMail ?? <Button onClick={approveAndOpen} disabled={busy || !letter}>{busy && doing === "draft.approve" ? "Открываем…" : "Открыть в почте"}</Button> : (
           <>
             {addMail}

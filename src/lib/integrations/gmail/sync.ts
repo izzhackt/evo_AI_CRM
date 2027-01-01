@@ -85,6 +85,31 @@ async function flush(run: Run): Promise<void> {
   }
 }
 
+/** Читает историю после позиции `from`: где остановились и есть ли ещё. `null` — Gmail эту историю уже не хранит. */
+async function readHistory(run: Run, from: string): Promise<Readonly<{ historyId: string; behind: boolean }> | null> {
+  let pageToken: string | null = null;
+  try {
+    for (;;) {
+      const page = await run.api.history(from, pageToken);
+      let last: string | null = null;
+      for (const record of page.records) {
+        for (const ref of record.added) await consider(run, ref);
+        last = record.id;
+        if (run.left <= 0) break;
+      }
+      await flush(run);
+      if (run.left <= 0 && (last !== page.records.at(-1)?.id || page.nextPageToken !== null)) {
+        return { historyId: last ?? from, behind: true };
+      }
+      pageToken = page.nextPageToken;
+      if (pageToken === null) return { historyId: page.historyId ?? from, behind: false };
+    }
+  } catch (error) {
+    if (!(error instanceof GmailError && error.code === "history_expired")) throw error;
+    return null;
+  }
+}
+
 export async function syncGmailMailbox(input: Readonly<{
   config: GmailConfig;
   organizationId: string;
@@ -122,28 +147,9 @@ export async function syncGmailMailbox(input: Readonly<{
     }
 
     if (historyId !== null) {
-      try {
-        let pageToken: string | null = null;
-        do {
-          const page = await api.history(historyId, pageToken);
-          let last: string | null = null;
-          for (const record of page.records) {
-            for (const ref of record.added) await consider(run, ref);
-            last = record.id;
-            if (run.left <= 0) break;
-          }
-          await flush(run);
-          behind = run.left <= 0 && (last !== page.records.at(-1)?.id || page.nextPageToken !== null);
-          if (behind) { historyId = last ?? historyId; break; }
-          pageToken = page.nextPageToken;
-          if (pageToken === null) historyId = page.historyId ?? historyId;
-        } while (pageToken !== null);
-      } catch (error) {
-        if (!(error instanceof GmailError && error.code === "history_expired")) throw error;
-        historyId = null;
-        load = undefined;
-        behind = false;
-      }
+      const read = await readHistory(run, historyId);
+      if (read) ({ historyId, behind } = read);
+      else { historyId = null; load = undefined; }
     }
 
     // Полная загрузка, пока позиции нет; иначе догрузка по новым адресам партнёров.
@@ -153,6 +159,7 @@ export async function syncGmailMailbox(input: Readonly<{
       const missing = [...allowed].filter((address) => !synced.includes(address)).sort();
       if (missing.length > 0) load = { addresses: missing, offset: 0, pageToken: null, startHistoryId: null };
     }
+    let loadedFrom: string | null = null;
     while (load && run.left > 0) {
       const batch = load.addresses.slice(load.offset, load.offset + ADDRESSES_PER_QUERY).filter((address) => allowed.has(address));
       const page = batch.length > 0 ? await api.search(searchQuery(batch), load.pageToken) : { messages: [], nextPageToken: null };
@@ -162,10 +169,18 @@ export async function syncGmailMailbox(input: Readonly<{
         ? { ...load, pageToken: page.nextPageToken }
         : { ...load, offset: load.offset + ADDRESSES_PER_QUERY, pageToken: null };
       if (load.offset >= load.addresses.length && load.pageToken === null) {
-        if (load.startHistoryId) historyId = load.startHistoryId;
+        if (load.startHistoryId) historyId = loadedFrom = load.startHistoryId;
         synced = [...new Set([...(load.startHistoryId ? [] : synced), ...load.addresses.filter((a) => allowed.has(a))])];
         load = undefined;
       }
+    }
+
+    // Письма, пришедшие и отправленные, пока шла полная загрузка, есть только в истории после её начала. Пока она не
+    // прочитана, проход не окончен: иначе база сочла бы неясную отправку несостоявшейся и письмо ушло бы дважды.
+    if (loadedFrom !== null) {
+      const read = run.left > 0 ? await readHistory(run, loadedFrom) : null;
+      if (read) ({ historyId, behind } = read);
+      else behind = true;
     }
 
     await input.store.finish(claim.lease, { ok: true, ...progress() });

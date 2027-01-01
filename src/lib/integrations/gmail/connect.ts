@@ -15,14 +15,14 @@ export async function completeGmailSignIn(
   fetchImpl: typeof fetch = fetch,
 ): Promise<GmailSignInOutcome> {
   const tokens = await exchangeGmailCode(config, input, fetchImpl);
-  // Отказ — выданное Google доступом не оставляем.
-  const refuse = async (status: "wrong_account" | "missing_scope" | "no_offline") => {
-    await revokeGmailToken(config, tokens.refreshToken ?? tokens.accessToken, fetchImpl);
-    return { status };
-  };
-  if (!GMAIL_SCOPES.every((scope) => tokens.scopes.includes(scope))) return refuse("missing_scope");
+  // Отзываем только доступ чужого ящика: отзыв у Google снимает весь доступ приложения к аккаунту, то есть убил бы и
+  // действующее подключение общего ящика («Переподключить» без одной галочки). Отказанный токен нигде не хранится.
+  if (!GMAIL_SCOPES.every((scope) => tokens.scopes.includes(scope))) return { status: "missing_scope" };
   const { emailAddress } = await createGmailApi(config, tokens.accessToken, fetchImpl).profile();
-  if (emailAddress.trim().toLowerCase() !== B2B_GMAIL_ADDRESS) return refuse("wrong_account");
-  if (!tokens.refreshToken) return refuse("no_offline");
+  if (emailAddress.trim().toLowerCase() !== B2B_GMAIL_ADDRESS) {
+    await revokeGmailToken(config, tokens.refreshToken ?? tokens.accessToken, fetchImpl);
+    return { status: "wrong_account" };
+  }
+  if (!tokens.refreshToken) return { status: "no_offline" };
   return { status: "ok", refreshToken: tokens.refreshToken };
 }

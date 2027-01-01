@@ -320,7 +320,11 @@ GRANT SELECT ON m_send TO authenticated;
 INSERT INTO m_send(id) SELECT pg_temp.m_draft(501, 'reply', '', 'Здравствуйте! Вот условия.');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_send_options_v1(%L, %L)', pg_temp.m_org(),
   pg_temp.m_id(501))) = jsonb_build_object('connected', TRUE, 'addresses', '["office@a.invalid","second@a.invalid"]'::JSONB,
-  'defaultTo', 'office@a.invalid', 'subject', 'Re: Offer', 'attempt', NULL), 'options name the last writer and the subject');
+  'defaultTo', 'office@a.invalid', 'subject', 'Re: Offer', 'attempt', NULL, 'unconfirmed', '[]'::JSONB),
+  'options name the last writer and the subject');
+SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_send_options_v1(%L, %L)', pg_temp.m_org(),
+  pg_temp.m_id(502))) -> 'unconfirmed' = '["found-by-agent@c.invalid"]'::JSONB,
+  'an address added by the agent is offered only for confirmation');
 SELECT pg_temp.m_assert(pg_temp.m_begin((SELECT id FROM m_send), 'office@a.invalid', 'Re: Offer', 'Здравствуйте!', 3) ->> 'error'
   = '42501', 'sales cannot send');
 SELECT pg_temp.m_assert(pg_temp.m_begin((SELECT id FROM m_send), 'stranger@x.invalid', 'Re: Offer', 'Здравствуйте! Вот условия.')

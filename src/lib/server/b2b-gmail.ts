@@ -90,10 +90,8 @@ export async function finishB2bGmailSignIn(
       p_organization_id: organizationId, p_membership_id: ticket.membershipId, p_address: B2B_GMAIL_ADDRESS,
       p_token_ciphertext: sealGmailToken(settings.tokenKey, outcome.refreshToken, gmailTokenContext(organizationId)),
     });
-    if (saved.error || (saved.data as { status?: string }).status !== "connected") {
-      await revokeGmailToken(settings, outcome.refreshToken);
-      return "unavailable";
-    }
+    // Не записалось — токен просто не храним: отзыв снял бы и действующее подключение.
+    if (saved.error || (saved.data as { status?: string }).status !== "connected") return "unavailable";
     return "connected";
   } catch {
     return "unavailable";

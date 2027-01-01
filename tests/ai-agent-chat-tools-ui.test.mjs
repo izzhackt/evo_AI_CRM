@@ -142,7 +142,10 @@ const BROWSER_STUBS = [
       { id: "${PACK}", title: "Ханчжоу Пример", body: "Вот вуз в Ханчжоу.", files: [{ id: "${FILE}", name: "photo_01.jpeg" }], links: ["https://files.example.invalid/tour"] }]; }
     export async function loadCaseChatQuickRepliesAction() { return []; }`],
   [/platform-case-note-actions$/, "export async function createCaseNoteAction(previous) { return previous; }"],
-  [/^next\/navigation$/, `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} }); export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`],
+  [/ai-partnership-actions$/, `export async function loadPartnershipHintAction() { return window.__HINT ?? { show: true, movable: true, unsorted: false }; }
+    export async function dismissPartnershipHintAction(id, reason) { (window.__dismissed ??= []).push([id, reason]); return !window.__DISMISS_FAILS; }
+    export async function moveToPartnershipAction(id) { (window.__moved ??= []).push(id); return window.__MOVE ?? "moved"; }`],
+  [/^next\/navigation$/, `export const useRouter = () => ({ refresh() { window.__refreshed = (window.__refreshed ?? 0) + 1; }, push() {}, replace() {} }); export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`],
   [/useInboxPulse$/, "export function useInboxPulse() { return { stalled: false, resume() {} }; }"],
   [/InboxMessageMedia$/, "export function InboxMessageMedia() { return null; } export const MediaAttachmentForm = InboxMessageMedia;"],
   [/^server-only$/, ""],
@@ -213,6 +216,75 @@ test("похоже на сотрудничество: причина видна 
   await usual.getByTestId("v3-ai-capsule").click();
   await usual.getByTestId("v3-ai-next-step").waitFor();
   assert.equal(await usual.getByTestId("v3-ai-partnership").count(), 0);
+});
+
+const PARTNER = (hint = {}) => ({ __VIEW: VIEW({ ...RESULT, partnership: { reason: "Пишет агентство, предлагает приводить студентов" } }), ...hint });
+const mark = (page) => page.getByTestId("v3-ai-partnership");
+const move = (page) => mark(page).getByRole("button", { name: "Перевести в Сотрудничество" });
+const dismiss = (page) => mark(page).getByRole("button", { name: "Не сотрудничество" });
+
+test("сотрудничество: «Перевести» меняет этап этого чата и ничего не отправляет клиенту", async (t) => {
+  const page = await open(t, PARTNER());
+  if (!page) return;
+  await openWindow(page);
+  await move(page).click();
+  await mark(page).getByRole("status").getByText("Лид переведён в «Сотрудничество».").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__moved), [ID(1)]);
+  assert.ok(await page.evaluate(() => window.__refreshed), "шапка чата и панель лида перечитываются с новым этапом");
+  assert.equal(await dismiss(page).count(), 0);
+  assert.equal(await page.evaluate(() => window.__sent), undefined);
+});
+
+test("сотрудничество: «Не сотрудничество» одним нажатием прячет метку с её причиной, остальное в окне остаётся", async (t) => {
+  const page = await open(t, PARTNER());
+  if (!page) return;
+  await openWindow(page);
+  await dismiss(page).click();
+  await mark(page).waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => window.__dismissed), [[ID(1), "Пишет агентство, предлагает приводить студентов"]]);
+  assert.equal(await page.evaluate(() => window.__moved), undefined);
+  await page.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
+});
+
+test("сотрудничество: скрытую или уже решённую метку окно не показывает; без права на этап нет кнопки перевода", async (t) => {
+  const hidden = await open(t, PARTNER({ __HINT: { show: false, movable: false } }));
+  if (!hidden) return;
+  await openWindow(hidden);
+  await hidden.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
+  assert.equal(await mark(hidden).count(), 0);
+  const viewer = await open(t, PARTNER({ __HINT: { show: true, movable: false } }));
+  await openWindow(viewer);
+  await dismiss(viewer).waitFor();
+  assert.equal(await move(viewer).count(), 0);
+});
+
+test("сотрудничество: лид из «Неразобранного» не переводят — объяснение словами вместо кнопки", async (t) => {
+  const unsorted = await open(t, PARTNER({ __HINT: { show: true, movable: false, unsorted: true } }));
+  if (!unsorted) return;
+  await openWindow(unsorted);
+  await mark(unsorted).getByText("сначала возьмите его в «Неразобранном»", { exact: false }).waitFor();
+  assert.equal(await move(unsorted).count(), 0);
+  assert.equal(await dismiss(unsorted).count(), 1);
+  // Лид забрали в «Неразобранное», пока метка была открыта: отказ виден, повторять нечего.
+  const stale = await open(t, PARTNER({ __MOVE: "unsorted" }));
+  await openWindow(stale);
+  await move(stale).click();
+  await mark(stale).getByRole("alert").getByText("сначала возьмите его", { exact: false }).waitFor();
+  assert.equal(await move(stale).count(), 0);
+});
+
+test("сотрудничество: отказ виден словами, «нет доступа» убирает кнопку перевода, неудачное «скрыть» оставляет метку", async (t) => {
+  const denied = await open(t, PARTNER({ __MOVE: "forbidden" }));
+  if (!denied) return;
+  await openWindow(denied);
+  await move(denied).click();
+  await mark(denied).getByRole("alert").getByText("Нет доступа к этому лиду", { exact: false }).waitFor();
+  assert.equal(await move(denied).count(), 0);
+  const failing = await open(t, PARTNER({ __DISMISS_FAILS: true }));
+  await openWindow(failing);
+  await dismiss(failing).click();
+  await mark(failing).getByRole("alert").getByText("Не получилось скрыть", { exact: false }).waitFor();
+  assert.equal(await move(failing).count(), 1);
 });
 
 const FIELD = "Сообщение клиенту";

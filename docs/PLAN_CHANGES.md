@@ -66200,3 +66200,12 @@ Reason: owner's fix plan of 01.01.2027: keep the shared prohibitions in one plac
 Decision: the prohibitions move from `_shared/preamble.md` to `_shared/prohibitions.md`; `effectiveAiAgentInstructions` appends them to the saved or standard rules. The CRM field holds the rules only. «Правила агента» shows «Общие запреты» (collapsed) and, for a saved text, a tab «Отличия».
 Validation impact: agent content, runtime, MCP, UI and database contract tests; the client bundle check also looks for the prohibitions.
 Reviewer notes: after release the enabled agents receive the new prompt through automatic sync and open chats with their next message; disabled agents show that they need a sync. A saved text copied from the old standard keeps its copy of the moved sections, so they are sent twice until the text is reset or edited.
+
+## 2027-01-02 · «Похоже на сотрудничество»: кнопка в чате (ветка `feat/partnership-button`)
+
+- Что: под пометкой помощника «Перевести в Сотрудничество» (обычная смена этапа лида этого чата) и «Не сотрудничество».
+  Миграция добавляет скрытые пометки и две функции для сотрудников с доступом к помощнику в этом чате.
+- Лид из «Неразобранного» кнопкой не переводится (этап лида без ответственного не меняют, решение 28.12.2026): вместо кнопки
+  сказано сначала взять лид. Уже переведённый лид считается переведённым.
+- Скрытая пометка в этом чате не возвращается: CRM не отличает новую причину от пересказа старой.
+- Ничего не отправляется клиенту и не включается.

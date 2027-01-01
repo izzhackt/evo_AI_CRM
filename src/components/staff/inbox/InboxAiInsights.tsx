@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { aiProfileRows, type AiAnswerResult, type AiSuggestedPackage } from "@/lib/v3/ai-agent";
 
+import { InboxAiPartnership, useAiPartnership } from "./InboxAiPartnership";
+
 export type PackageState = "idle" | "adding" | "added" | "failed";
 
 /** Готовый пакет: кнопка только кладёт текст и файлы в поле ответа, отправляет сотрудник. Состояние живёт в окне. */
@@ -23,10 +25,11 @@ function PackageRow({ suggested, disabled, state, onAdd }: Readonly<{
 }
 
 /** «Что сделать вам»: похоже ли на сотрудничество, шаг для сотрудника и пакет. Клиент этого не видит. */
-export function InboxAiNextStep({ titleId, result, stale, packageState, onAddPackage, onHasPackage }: Readonly<{
-  titleId: string; result: AiAnswerResult; stale: boolean; packageState: PackageState;
+export function InboxAiNextStep({ titleId, conversationId, result, stale, packageState, onAddPackage, onHasPackage }: Readonly<{
+  titleId: string; conversationId: string; result: AiAnswerResult; stale: boolean; packageState: PackageState;
   onAddPackage: (id: string) => void; onHasPackage: (id: string) => Promise<boolean>;
 }>) {
+  const partnership = useAiPartnership(conversationId, result.partnership);
   const packageId = result.package?.id ?? null;
   /** Пока неизвестно, есть ли пакет у этого сотрудника, его не показываем. */
   const [known, setKnown] = useState(false);
@@ -37,13 +40,11 @@ export function InboxAiNextStep({ titleId, result, stale, packageState, onAddPac
     return () => { current = false; };
   }, [packageId, onHasPackage]);
   const suggested = known ? result.package : null;
-  if (!result.nextStep && !suggested && !result.partnership) return null;
+  if (!result.nextStep && !suggested && !partnership.visible) return null;
   return (
     <section className="v3-ai-section" aria-labelledby={`${titleId}-next`} data-testid="v3-ai-next-step">
       <h3 id={`${titleId}-next`} className="t-caption text-fg-3">Что сделать вам</h3>
-      {result.partnership ? (
-        <p className="v3-ai-flag" data-testid="v3-ai-partnership">Похоже на сотрудничество. {result.partnership}</p>
-      ) : null}
+      <InboxAiPartnership reason={result.partnership} mark={partnership} />
       {result.nextStep ? <p className="mt-1 whitespace-pre-wrap break-words t-body-compact text-fg">{result.nextStep}</p> : null}
       {suggested ? <PackageRow suggested={suggested} disabled={stale} state={packageState} onAdd={() => onAddPackage(suggested.id)} /> : null}
     </section>

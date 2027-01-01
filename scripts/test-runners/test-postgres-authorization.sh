@@ -9633,6 +9633,30 @@ SQL
       exit 1
     fi
   fi
+  # «Похоже на сотрудничество» в окне помощника: показывать ли метку и «Это не сотрудничество».
+  if [[ "$(basename "$migration")" == *_platform_ai_partnership_hint.sql ]]; then
+    partnership_hint_again_log="$(mktemp -t evo-partnership-hint-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$partnership_hint_again_log" 2>&1; then
+      echo "the partnership-hint migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "partnership_hint_already_applied" "$partnership_hint_again_log"; then
+      echo "a second apply of the partnership-hint migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$partnership_hint_again_log" >&2
+      exit 1
+    fi
+    rm -f "$partnership_hint_again_log"
+    partnership_hint_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_partnership_hint.sql </dev/null)"
+    printf '%s\n' "$partnership_hint_log"
+    if ! grep -q 'APH_PARTNERSHIP_HINT_SUITE_PASSED' <<<"$partnership_hint_log"; then
+      echo "platform_ai_partnership_hint.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   if [[ "$(basename "$migration")" == *_platform_knowledge_home.sql ]]; then
     knowledge_home_again_log="$(mktemp -t evo-knowledge-home-again.XXXXXX)"
     if docker exec "$container_name" \

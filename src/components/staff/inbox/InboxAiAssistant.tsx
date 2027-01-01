@@ -851,7 +851,7 @@ export function InboxAiAssistant({
               {note ? <p className="v3-ai-flag" data-tone="danger" role="alert" data-testid="v3-ai-note">{note}</p> : null}
             </div>
 
-            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} result={result} stale={isStale}
+            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} conversationId={conversationId} result={result} stale={isStale}
               packageState={packed?.answerId === ready.answerId ? packed.state : "idle"}
               onAddPackage={(id) => void insertPackage(ready.answerId, id)} onHasPackage={onHasPackage} /> : null}
 

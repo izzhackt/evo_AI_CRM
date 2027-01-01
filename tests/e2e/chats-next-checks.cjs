@@ -722,6 +722,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     await context.close();
   }
 
+  await require("./chats-next-album-checks.cjs")({ browser, pages, fixtures, outDir, report, fx, AxeBuilder });
   await browser.close();
   if (failed) { console.error("chats-next checks failed"); process.exit(1); }
 }

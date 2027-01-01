@@ -22,6 +22,7 @@ import { EviRobot } from "@/features/learning/evi/EviRobot";
 import { FAILURE_TEXT, EviThread } from "@/features/learning/evi/EviThread";
 import { useEviApi, useEviGate } from "@/features/learning/evi/hooks";
 import { leaveEviForCatalog } from "@/features/learning/evi/navigation";
+import { go } from "@/features/portal/navigation";
 import { TypingDots } from "@/features/learning/evi/TypingDots";
 import { SubHeader, useBack } from "@/features/learning/ui";
 import { useKeyboardInset } from "@/features/inbox/useKeyboardInset";
@@ -90,7 +91,7 @@ export function replyAnnouncement(message: EviMessage, strings: Strings): string
 }
 
 function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; fromChats: boolean }) {
-  const { lang, t, format } = useLang();
+  const { lang, t } = useLang();
   const { tokens } = useTheme();
   const portal = usePortalApi();
   const insets = useSafeAreaInsets();
@@ -112,6 +113,7 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
   const closed = action === "restart" || action === "catalog";
   const listening = chat.draft.length > 0;
   const openResult = useCallback((result: EviResult) => router.navigate({ pathname: "/professions/[cardId]", params: { cardId: result.cardId } }), []);
+  const openLink = useCallback((route: string) => go(route), []);
 
   // Живая область веба (`role="log"`, `role="status"`, `role="alert"`): новая реплика, «печатает» и сбой объявляются читалкой. Проход
   // по разговору, который уже был на экране (возврат из памяти, приветствие), ничего не объявляет: только то, что случилось на глазах.
@@ -137,11 +139,8 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
     spokenFailure.current = chat.failure;
   }, [chat.failure, chat.intro, announce, p]);
 
-  const subtitle = chat.pending
-    ? p["evi.typing"]
-    : chat.progress
-      ? format(p["evi.progress"], { step: String(chat.progress.step), total: String(chat.progress.total) })
-      : p["evi.role"];
+  // Номеров вопросов нет: это разговор, а не анкета (владелец 31.12.2026).
+  const subtitle = chat.pending ? p["evi.typing"] : p["evi.role"];
 
   return (
     <KeyboardAvoidingView
@@ -189,12 +188,6 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
           )
         }
       />
-      {chat.progress ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 3, backgroundColor: tokens.line }}>
-          <View testID="evi-progress-fill" style={{ height: 3, width: `${Math.round((chat.progress.step / chat.progress.total) * 100)}%`, backgroundColor: tokens.accent }} />
-        </View>
-      ) : null}
-
       <EviThread
         strings={p}
         messages={chat.messages}
@@ -205,6 +198,7 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
         listening={listening}
         poke={chat.pokes}
         onOpenResult={openResult}
+        onOpenLink={openLink}
       />
 
       <View style={{ gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: keyboard > 0 ? 8 : Math.max(insets.bottom, 8), borderTopWidth: 1, borderTopColor: tokens.line, backgroundColor: tokens.bg }}>
@@ -228,7 +222,6 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} style={{ flex: 1 }}>
               {chat.options.options.map((option) => {
                 const picked = chat.picked.has(option);
-                const go = option === chat.options.go;
                 return (
                   <Pressable
                     key={option}
@@ -236,10 +229,10 @@ function EviChat({ api, offline, fromChats }: { api: EviApi; offline: boolean; f
                     accessibilityState={chat.options.multi ? { selected: picked } : undefined}
                     onPress={() => (chat.options.multi ? chat.toggle(option) : chat.send(option))}
                     testID={`evi-option-${option}`}
-                    style={{ minHeight: MIN_TARGET, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", borderRadius: tokens.radiusChip, borderWidth: 1, borderColor: go || picked ? tokens.accent : tokens.controlEdge, backgroundColor: go ? tokens.accent : picked ? tokens.accentSoft : tokens.surface }}
+                    style={{ minHeight: MIN_TARGET, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", borderRadius: tokens.radiusChip, borderWidth: 1, borderColor: picked ? tokens.accent : tokens.controlEdge, backgroundColor: picked ? tokens.accentSoft : tokens.surface }}
                   >
                     {picked ? <Check size={16} strokeWidth={2.4} color={tokens.accent} /> : null}
-                    <Text variant="secondary" bold={go || picked} tone={go ? "onAccent" : "text"}>
+                    <Text variant="secondary" bold={picked}>
                       {option}
                     </Text>
                   </Pressable>

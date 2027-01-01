@@ -10,6 +10,7 @@ import {
   type AiAgentRunPoll,
   type AiAgentUiEvent,
 } from "./ai-agents/contract.ts";
+import { AI_AGENT_AUTOPILOT_MODES, AI_AGENT_AUTOPILOT_RPC, isAutopilotKey } from "./ai-agents/autopilot.ts";
 import { AI_AGENT_BRAIN_RPC, parseAiBrainChange } from "./ai-agents/brain.ts";
 import { AI_AGENTS_POWER_RPC, parseAiAgentsPower } from "./ai-agents/power.ts";
 import { AI_AGENT_DEFAULTS, effectiveAiAgentInstructions } from "../content/ai-agents/index.ts";
@@ -29,6 +30,7 @@ import {
   type AiAgentsStaffContext,
 } from "./server/ai-agents/runtime.ts";
 import { createSupabaseServerClient } from "./supabase/server";
+import { quietViewAs, reportViewAsRefusal } from "./view-as.ts";
 import {
   AI_AGENTS_DRAFT_FAILURE_WORDS,
   AI_AGENTS_DRAFT_UNKNOWN_WORDS,
@@ -82,7 +84,10 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
-  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) {
+    await reportViewAsRefusal();
+    return { ok: false, code: "preview_read_only" };
+  }
   if (!staffCanAccessRoute(actor, SECTION)) return { ok: false, code: "forbidden" };
   return { ok: true, actor, ctx: await sectionContext(actor) };
 }
@@ -251,6 +256,35 @@ export async function updateAiAgentAction(_previous: AiAgentsActionState, form: 
 }
 
 /**
+ * Авторежим куратора: «Выключен» · «Вхолостую» · «Включён». Меняет только системный администратор — это проверяет и база.
+ * «Выключен» — та самая одна кнопка остановки: следующий проход не идёт, а уже открытый запуск теряет права писать.
+ */
+export async function setAiAgentAutopilotAction(_previous: AiAgentsActionState, form: FormData): Promise<AiAgentsActionState> {
+  let requestId: string | null = null;
+  try {
+    const fields = exactActionStringFields(form, ["request_id", "key", "mode"]);
+    const rawRequest = fields?.get("request_id") ?? "";
+    const key = fields?.get("key") ?? "";
+    const mode = fields?.get("mode") ?? "";
+    if (!fields || !isAiAgentUuid(rawRequest)) return failed("invalid_input", null);
+    requestId = rawRequest;
+    if (!isAutopilotKey(key) || !(AI_AGENT_AUTOPILOT_MODES as readonly string[]).includes(mode)) return failed("invalid_input", requestId);
+    const access = await authorize();
+    if (!access.ok) return failed(access.code, requestId);
+    if (access.actor.systemRole !== "admin") return failed("forbidden", requestId);
+    const { data, error } = await access.ctx.staffClient.schema("platform").rpc(AI_AGENT_AUTOPILOT_RPC.set, {
+      p_organization_id: access.actor.organizationId, p_agent_key: key, p_mode: mode, p_request_id: requestId,
+    });
+    if (error) return failed(mapAiAgentsDbError(error as { code?: string; message?: string }), requestId);
+    if (data === null || typeof data !== "object" || (data as Record<string, unknown>).mode !== mode) return failed("unavailable", requestId);
+    refresh(key);
+    return { status: "saved", code: null, message: "Сохранено.", requestId };
+  } catch {
+    return failed("unavailable", requestId);
+  }
+}
+
+/**
  * «Включён» прямо в списке «Все агенты» (решение владельца 28.12.2026: выключатель у каждого агента в списке). Версии
  * настроек в списке нет, поэтому действие читает текущую само: патч меняет только `enabled` и чужие правки не затирает.
  */
@@ -412,7 +446,8 @@ export async function pollAiAgentRunAction(runId: string, cursor: string | null)
     if (!isAiAgentUuid(runId) || (cursor !== null && (typeof cursor !== "string" || cursor.length > 2000))) return { ok: false, code: "invalid_input" };
     const result = await resolvePlatformActor();
     if (result.status !== "authenticated" || !staffCanAccessRoute(result.actor, SECTION)) return { ok: false, code: "forbidden" };
-    const polled = await pollAiAgentRun(await sectionContext(result.actor), { runId, cursor });
+    // Страница опрашивает запуск сама: под чужими глазами отказ в записи хода не повод для окна «Только просмотр».
+    const polled = await quietViewAs(async () => pollAiAgentRun(await sectionContext(result.actor), { runId, cursor }));
     return polled.ok ? { ok: true, poll: polled.poll } : { ok: false, code: polled.code };
   } catch {
     return { ok: false, code: "unavailable" };

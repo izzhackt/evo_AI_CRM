@@ -26,7 +26,38 @@ const MIGRATION_BOUNDARY_PATHS = new Set([
 const MIGRATION_BOUNDARY_CODE_PATHS = new Set([
   "src/lib/portal/document-catalog.ts",
   "scripts/checks/check-document-catalog-sql.mjs",
+  // «Аналитик» против экранов (director_reconciliation): сама сверка и расчёты чисел инструментов и экранов.
+  "scripts/checks/director-reconciliation.mjs",
+  "scripts/checks/director-reconciliation/rows.mjs",
+  "scripts/checks/director-reconciliation/seed.sql",
+  "src/lib/server/ai-agents/mcp-tools.ts",
+  "src/lib/ai-agents/sales-report.ts",
+  "src/lib/ai-agents/admissions-report.ts",
+  "src/lib/ai-agents/report-labels.ts",
+  "src/lib/admissions-pipeline-steps.ts",
+  "src/lib/platform-sales-register-contract.ts",
+  "src/lib/sales-evo-rate.ts",
+  "src/lib/sales-excel-summary.ts",
+  "src/lib/sales-register-view.ts",
+  "src/lib/sales-report-totals.ts",
+  "src/lib/ai-agents/contract.ts",
+  // Числа экранов: этапы и колонки досок, их «Неразобранное», сроки задач, валюты.
+  "src/components/staff/pipeline-next/pipeline-stage-view.ts",
+  "src/components/staff/queue/due-bucket.ts",
+  "src/lib/money-currencies.ts",
+  "src/lib/platform-admissions-pipeline-contract.ts",
+  "src/lib/platform-organization-time.ts",
+  "src/lib/platform-sales-contract.ts",
+  "src/lib/platform-task-deadline.ts",
+  "src/lib/sales-pipeline-steps.ts",
+  "src/lib/study-countries.json",
+  "src/lib/study-countries.ts",
+  "src/lib/v3/pipeline-stage-ticks.ts",
+  "src/lib/v3/sales-board-funnel.ts",
+  "src/lib/v3/sales-stage.ts",
+  "src/lib/v3/sales-unsorted.ts",
 ]);
+const MIGRATION_BOUNDARY_CODE_PREFIXES = ["src/content/pipelines/"];
 const MIGRATION_BOUNDARY_PREFIXES = ["supabase/migrations/", "supabase/tests/"];
 const PROSE_EXTENSIONS = new Set([".md", ".mdx", ".txt", ".rst", ".adoc"]);
 const DOCUMENT_ASSET_EXTENSIONS = new Set([
@@ -167,8 +198,13 @@ function isContractPath(path) {
   return CONTRACT_PATHS.has(path) || hasPrefix(path, CONTRACT_PREFIXES);
 }
 
+/** Код, который сверяют с базой: идёт и в проверку миграций, и во все обычные проверки кода. */
+function isMigrationBoundaryCodePath(path) {
+  return MIGRATION_BOUNDARY_CODE_PATHS.has(path) || hasPrefix(path, MIGRATION_BOUNDARY_CODE_PREFIXES);
+}
+
 function isMigrationBoundaryPath(path) {
-  return MIGRATION_BOUNDARY_PATHS.has(path) || MIGRATION_BOUNDARY_CODE_PATHS.has(path)
+  return MIGRATION_BOUNDARY_PATHS.has(path) || isMigrationBoundaryCodePath(path)
     || hasPrefix(path, MIGRATION_BOUNDARY_PREFIXES);
 }
 
@@ -208,7 +244,7 @@ export function classifyChangedEntries(entries) {
   const knownLightweight = new Set([
     ...mobilePaths,
     ...contractPaths,
-    ...migrationBoundaryPaths.filter((path) => !MIGRATION_BOUNDARY_CODE_PATHS.has(path)),
+    ...migrationBoundaryPaths.filter((path) => !isMigrationBoundaryCodePath(path)),
     ...ordinaryProsePaths,
   ]);
   const strongPaths = paths.filter((path) => !knownLightweight.has(path));

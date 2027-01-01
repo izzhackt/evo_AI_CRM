@@ -19,7 +19,7 @@ jest.mock("expo-router", () => ({
 jest.mock("@/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
 
 type Ask = EviApi["ask"];
-const answer = (over: Record<string, unknown> = {}) => ({ ok: true as const, answer: { message: "Что тебе нравится делать?", mood: "talk" as const, options: ["Рисовать", "Считать"], multi: false, results: null, progress: { step: 1, total: 10 }, ...over } });
+const answer = (over: Record<string, unknown> = {}) => ({ ok: true as const, answer: { message: "Что тебе нравится делать?", mood: "talk" as const, options: ["Рисовать", "Считать"], multi: false, results: null, links: [], ...over } });
 const results = [1, 2, 3].map((n) => ({ cardId: `card-${n}`, cardKey: `key-${n}`, title: `Профессия ${n}`, summary: n === 1 ? "Лечит людей" : null, why: `Причина ${n}` }));
 const scrollToEnd = ScrollView.prototype.scrollToEnd as unknown as jest.Mock;
 
@@ -67,7 +67,7 @@ async function leaveAndReturn() {
 }
 
 async function startTalking() {
-  await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+  await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
   await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
 }
 
@@ -78,7 +78,7 @@ describe("«Подбор с Эви» помнит разговор, пока о�
     jest.mocked(AsyncStorage.setItem).mockClear();
   });
 
-  it("«Назад» и снова «Подбор с Эви»: реплики, варианты и полоса вопроса на месте, нового запроса нет", async () => {
+  it("«Назад» и снова «Подбор с Эви»: реплики и варианты на месте, нового запроса нет", async () => {
     const ask = jest.fn<ReturnType<Ask>, Parameters<Ask>>(async () => answer());
     await openCabinet(ask);
     await startTalking();
@@ -87,15 +87,13 @@ describe("«Подбор с Эви» помнит разговор, пока о�
     expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy();
     expect(screen.getByTestId("evi-bubble-mine")).toBeTruthy();
     expect(screen.getByTestId("evi-option-Рисовать")).toBeTruthy();
-    expect(screen.getByText("Вопрос 1 из 10")).toBeTruthy();
-    expect(screen.getByTestId("evi-progress-fill", { includeHiddenElements: true }).props.style.width).toBe("10%");
     expect(screen.getByTestId("evi-new-chat")).toBeTruthy();
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it("итог с тремя профессиями возвращается: нажатие по-прежнему ведёт на карточку каталога", async () => {
-    await openCabinet(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, progress: null })));
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await openCabinet(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, links: [] })));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByTestId("evi-results")).toBeTruthy());
     await leaveAndReturn();
     expect(screen.getByText("Придумал!")).toBeTruthy();
@@ -108,7 +106,7 @@ describe("«Подбор с Эви» помнит разговор, пока о�
   it("после возврата уходит вся прежняя переписка в том же виде, что и на вебе: только role и content, язык приложения", async () => {
     const ask = jest.fn<ReturnType<Ask>, Parameters<Ask>>(async () => answer());
     await openCabinet(ask, "ky");
-    await fireEvent.press(screen.getByTestId("evi-option-Баштайлы!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Ким болорумду билбейм"));
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
     await leaveAndReturn();
     await fireEvent.press(screen.getByTestId("evi-option-Рисовать"));
@@ -160,7 +158,7 @@ describe("«Подбор с Эви» помнит разговор, пока о�
 
   it("«Разговор получился длинным» остаётся тем же: только «Новый чат», поля нет", async () => {
     await openCabinet(jest.fn(async () => ({ ok: false as const, reason: "limit" as const })));
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByTestId("evi-restart")).toBeTruthy());
     await leaveAndReturn();
     expect(screen.getByTestId("evi-restart")).toBeTruthy();
@@ -175,7 +173,7 @@ describe("«Подбор с Эви» помнит разговор, пока о�
   it("«Нет согласия» не запирает чат после возврата: страница проверит согласие заново, у студента один «Повторить»", async () => {
     const ask = jest.fn<ReturnType<Ask>, Parameters<Ask>>().mockResolvedValueOnce({ ok: false, reason: "consent" }).mockResolvedValueOnce(answer());
     await openCabinet(ask);
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByTestId("evi-catalog")).toBeTruthy());
     await leaveAndReturn();
     expect(screen.queryByTestId("evi-catalog")).toBeNull();
@@ -189,7 +187,7 @@ describe("«Подбор с Эви» помнит разговор, пока о�
   it("ушёл, пока Эви печатала: при возврате видны его реплика и «Повторить», повтор шлёт тот же вопрос", async () => {
     const ask = jest.fn<ReturnType<Ask>, Parameters<Ask>>(() => new Promise(() => undefined));
     await openCabinet(ask);
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     expect(screen.getByTestId("evi-typing")).toBeTruthy();
     await leaveAndReturn();
     expect(screen.queryByTestId("evi-typing")).toBeNull();

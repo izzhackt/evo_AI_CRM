@@ -10038,6 +10038,208 @@ SQL
       exit 1
     fi
   fi
+  # A contact edit made on a lead shows in the «История» of that person's student case (QA 30.12, п. 35). Matched by name.
+  # A second apply refuses (case_history_lead_contacts_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_case_history_lead_contacts.sql ]]; then
+    case_lead_contacts_again_log="$(mktemp -t evo-case-lead-contacts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_lead_contacts_again_log" 2>&1; then
+      echo "the case history lead contacts migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "case_history_lead_contacts_already_applied" "$case_lead_contacts_again_log"; then
+      echo "a second apply of the case history lead contacts migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_lead_contacts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_lead_contacts_again_log"
+    case_lead_contacts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_history_lead_contacts.sql </dev/null)"
+    printf '%s\n' "$case_lead_contacts_log"
+    if ! grep -q 'A522_CASE_HISTORY_LEAD_CONTACTS_SUITE_PASSED' <<<"$case_lead_contacts_log"; then
+      echo "platform_case_history_lead_contacts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Долги студентов»: a sale of a lead with two cases is counted once (QA 30.12, п. 74). Matched by name. A second apply
+  # refuses (student_debts_one_case_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_one_case_per_sale.sql ]]; then
+    debts_one_case_again_log="$(mktemp -t evo-debts-one-case-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$debts_one_case_again_log" 2>&1; then
+      echo "the student debts one case migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "student_debts_one_case_already_applied" "$debts_one_case_again_log"; then
+      echo "a second apply of the student debts one case migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$debts_one_case_again_log" >&2
+      exit 1
+    fi
+    rm -f "$debts_one_case_again_log"
+    debts_one_case_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_one_case.sql </dev/null)"
+    printf '%s\n' "$debts_one_case_log"
+    if ! grep -q 'STUDENT_DEBTS_ONE_CASE_SUITE_PASSED' <<<"$debts_one_case_log"; then
+      echo "platform_student_debts_one_case.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Отчёт «Маркетинга» «Директора». Matched by name, not number. A second apply is refused, then the suite proves that the
+  # agent's numbers equal the screen's and who may call.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_marketing_report.sql ]]; then
+    agent_marketing_again_log="$(mktemp -t evo-agent-marketing-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$agent_marketing_again_log" 2>&1; then
+      echo "the agent marketing report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "amr_already_applied" "$agent_marketing_again_log"; then
+      echo "a second apply of the agent marketing report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_marketing_again_log" >&2
+      exit 1
+    fi
+    rm -f "$agent_marketing_again_log"
+    agent_marketing_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_marketing_report.sql </dev/null)"
+    printf '%s\n' "$agent_marketing_log"
+    if ! grep -q 'AMR_MARKETING_REPORT_SUITE_PASSED' <<<"$agent_marketing_log"; then
+      echo "platform_ai_agent_marketing_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Curator agent tools (platform_ai_agent_curator_tools): get_case_anketa, four case proposals the curator accepts, slot
+  # deadlines through one command, and the direction check of every curator tool. A second apply refuses, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_curator_tools.sql ]]; then
+    ct_again_log="$(mktemp -t evo-curator-tools-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$ct_again_log" 2>&1; then
+      echo "the curator tools migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "curator_tools_already_applied" "$ct_again_log"; then
+      echo "a second apply of the curator tools migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$ct_again_log" >&2
+      exit 1
+    fi
+    rm -f "$ct_again_log"
+    ct_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_curator_tools.sql </dev/null)"
+    printf '%s\n' "$ct_log"
+    if ! grep -q 'CURATOR_TOOLS_SUITE_PASSED' <<<"$ct_log"; then
+      echo "platform_ai_agent_curator_tools.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Curator auto mode (platform_ai_agent_autopilot): off by default, dry run, limits, quiet hours, rights. A second apply
+  # refuses, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_autopilot.sql ]]; then
+    ap_again_log="$(mktemp -t evo-curator-autopilot-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$ap_again_log" 2>&1; then
+      echo "the curator auto mode migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "autopilot_already_applied" "$ap_again_log"; then
+      echo "a second apply of the curator auto mode migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$ap_again_log" >&2
+      exit 1
+    fi
+    rm -f "$ap_again_log"
+    ap_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_autopilot.sql </dev/null)"
+    printf '%s\n' "$ap_log"
+    if ! grep -q 'AUTOPILOT_SUITE_PASSED' <<<"$ap_log"; then
+      echo "platform_ai_agent_autopilot.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Отчёты ОП «Директора» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite proves that
+  # the agent's numbers equal the screens' and who may call the tools.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_sales_reports.sql ]]; then
+    agent_reports_again_log="$(mktemp -t evo-agent-reports-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$agent_reports_again_log" 2>&1; then
+      echo "the agent sales reports migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "agent_sales_reports_already_applied" "$agent_reports_again_log"; then
+      echo "a second apply of the agent sales reports migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_reports_again_log" >&2
+      exit 1
+    fi
+    rm -f "$agent_reports_again_log"
+    agent_reports_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_sales_reports.sql </dev/null)"
+    printf '%s\n' "$agent_reports_log"
+    if ! grep -q 'AI_AGENT_SALES_REPORTS_SUITE_PASSED' <<<"$agent_reports_log"; then
+      echo "platform_ai_agent_sales_reports.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Отчёт ОЗО»: инструмент admissions_report агента director. Matched by name, not number. A second apply refuses
+  # (admissions_report_already_applied), then the suite: only the director through service_role, the numbers on a fixed
+  # synthetic set of cases, filters and the other organization.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_admissions_report.sql ]]; then
+    admissions_report_again_log="$(mktemp -t evo-admissions-report-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$admissions_report_again_log" 2>&1; then
+      echo "the admissions report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "admissions_report_already_applied" "$admissions_report_again_log"; then
+      echo "a second apply of the admissions report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$admissions_report_again_log" >&2
+      exit 1
+    fi
+    rm -f "$admissions_report_again_log"
+    admissions_report_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_admissions_report.sql </dev/null)"
+    printf '%s\n' "$admissions_report_log"
+    if ! grep -q 'ADMISSIONS_REPORT_SUITE_PASSED' <<<"$admissions_report_log"; then
+      echo "platform_ai_agent_admissions_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # B2B-отчёт «Директора». Matched by name, not number. Right after the migration: a second apply refuses
+  # (agent_b2b_report_already_applied), then the suite, insisting on its marker: the report's rows are «Партнёры» without
+  # names or text, leads moved to «Сотрудничество» are the funnel's stage entries, only the director calls it.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_b2b_report.sql ]]; then
+    agent_b2b_again_log="$(mktemp -t evo-agent-b2b-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$agent_b2b_again_log" 2>&1; then
+      echo "the agent B2B report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "agent_b2b_report_already_applied" "$agent_b2b_again_log"; then
+      echo "a second apply of the agent B2B report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_b2b_again_log" >&2
+      exit 1
+    fi
+    rm -f "$agent_b2b_again_log"
+    agent_b2b_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_b2b_report.sql </dev/null)"
+    printf '%s\n' "$agent_b2b_log"
+    if ! grep -q 'AI_AGENT_B2B_REPORT_SUITE_PASSED' <<<"$agent_b2b_log"; then
+      echo "platform_ai_agent_b2b_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort
@@ -10144,6 +10346,14 @@ node --experimental-strip-types \
   "$repo_root/scripts/checks/check-document-catalog-sql.mjs" \
   "$document_catalog_log"
 rm -f "$document_catalog_log"
+
+# director_reconciliation (план исправлений агентов, 5.2 п. 7): на выдуманных данных числа инструментов агента «Директор»
+# сверяются с функциями экранов CRM; расхождение останавливает прогон. Всё внутри одной транзакции с ROLLBACK. Только
+# встроенные модули node (в этом задании CI нет `npm ci`). Новый инструмент — строка в director-reconciliation/rows.mjs.
+node --experimental-strip-types \
+  "$repo_root/scripts/checks/director-reconciliation.mjs" \
+  --container "$container_name" \
+  --database "$test_database"
 
 # P7A journal contract (fix for PLAN_CHANGES 29.09.2026 — «Журнал действий»:
 # контракт аудита отстал от сервера): proves src/lib/platform-audit.ts's

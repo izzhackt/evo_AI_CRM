@@ -415,6 +415,15 @@ test("the sale conditions and the report record count what is being saved", () =
   assert.equal(salesRecordOverpayment(som), null, "без курса переплаты не видно");
 });
 
+test("the sale conditions compare a payment in another currency by the EVO rate", () => {
+  const cost = { service_cost_minor: "150000", service_cost_currency: "USD" };
+  // 500 000 KGS при 87,5 = 5 714,29 USD.
+  const som = formOf({ ...cost, paid_minor: "50000000", paid_currency: "KGS" });
+  assert.match(plain(saleConditionsOverpayment(som, { USD: 87.5 })), /Переплата 4 214,29 USD/u);
+  assert.equal(saleConditionsOverpayment(formOf({ ...cost, paid_minor: "13125000", paid_currency: "KGS" }), { USD: 87.5 }), null, "ровно договор");
+  for (const rates of [null, undefined, {}, { EUR: 100 }]) assert.equal(saleConditionsOverpayment(som, rates), null, "без курса не спрашиваем");
+});
+
 test("a case payment is compared with what is already paid, refunds subtracted", () => {
   const paid = agreement({ payments: [payment(1, "100000", "USD"), payment(2, "20000", "USD", "refund")] });
   assert.equal(casePaymentOverpayment(paid, formOf({ amount: "700", currency: "USD" })), null);

@@ -197,15 +197,16 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const ENTRY = `
 import { createRoot } from "react-dom/client";
 import { InboxChat } from "./src/components/staff/inbox/InboxChat.tsx";
+import { ViewOnlyProvider } from "./src/components/staff/view-as/view-only.tsx";
 let view;
 window.__unmount = () => view.unmount();
 window.__mount = () => {
   view = createRoot(document.getElementById("root"));
   view.render(
-    <InboxChat conversationId="${CONV}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
+    <ViewOnlyProvider value={window.__VIEW_ONLY === true}><InboxChat conversationId="${CONV}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
       storageScope="test" mediaAttachmentContext={null} assistant={window.__AI ? {} : null}
       chat={{ messages: [], hasOlder: false, attempts: window.__ATTEMPTS, latestInboundMessageId: "${SRC}", replyAccess: "allowed",
-        readAt: "${NOW}", pulse: "1", ...window.__CHAT }} />,
+        readAt: "${NOW}", pulse: "1", ...window.__CHAT }} /></ViewOnlyProvider>,
   );
 };
 window.__mount();
@@ -230,7 +231,7 @@ const STUBS = {
   "navigation": `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} });
     export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`,
   "pulse": `export function useInboxPulse() { return { stalled: false, resume() {} }; }`,
-  "media": `export function InboxMessageMedia() { return null; }`,
+  "media": `export function InboxMessageMedia() { return null; } export function MediaAttachmentForm() { return null; }`,
   // Окно ИИ: тесту важно только, появилось ли оно.
   "ai": `export function InboxAiAssistant({ autoreply }) { window.__aiShown = true; window.__aiAutoreply = autoreply; return null; }`,
 };
@@ -283,7 +284,7 @@ function browserKit() {
   return kitPromise;
 }
 
-async function openChat(t, status = "sent", attempts = [], { chat = {}, assistant = false } = {}) {
+async function openChat(t, status = "sent", attempts = [], { chat = {}, assistant = false, viewOnly = false, stored = null } = {}) {
   const kit = await browserKit();
   if (kit.skip) { t.skip(kit.skip); return null; }
   const context = await kit.browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -292,9 +293,12 @@ async function openChat(t, status = "sent", attempts = [], { chat = {}, assistan
   await page.route("http://localhost:4174/", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
   const open = async () => {
     await page.goto("http://localhost:4174/");
-    await page.evaluate(([value, list, overrides, ai]) => {
+    await page.evaluate(([value, list, overrides, ai, viewing, queue]) => {
       window.__STATUS = value; window.__sent = []; window.__ATTEMPTS = list; window.__CHAT = overrides; window.__AI = ai;
-    }, [status, attempts, chat, assistant]);
+      window.__VIEW_ONLY = viewing; window.__refused = 0;
+      window.addEventListener("evo-view-only-refused", () => { window.__refused += 1; });
+      if (queue) localStorage.setItem(queue.key, queue.value);
+    }, [status, attempts, chat, assistant, viewOnly, stored && { key: `evo-whatsapp-chat-v1:test:${CONV}`, value: JSON.stringify(stored) }]);
     await page.addScriptTag({ content: kit.script });
     await page.waitForSelector(chat.replyAccess ? '[data-testid="v3-inbox-reply-unavailable"]' : "html[data-ready=true] textarea");
   };
@@ -326,6 +330,25 @@ async function openChat(t, status = "sent", attempts = [], { chat = {}, assistan
   };
   return view;
 }
+
+// «Смотреть как»: очередь отправки живёт в браузере под ключом просматриваемого сотрудника и сама повторяет
+// неотвеченное. Поэтому под чужими глазами в неё ничего не пишется и из неё ничего не уходит.
+test("«Смотреть как»: чат ничего не ставит в очередь и не досылает, а говорит «Только просмотр»", async (t) => {
+  const old = (requestId, text, state) => ({ requestId, text, state, sourceMessageId: SRC, createdAt: NOW });
+  const view = await openChat(t, "sent", [], { viewOnly: true,
+    stored: { draft: "", local: [old(REQUEST, "Ждало отправки", "sending"), old(WORK, "Связь прервалась тогда", "lost")] } });
+  if (!view) return;
+  await view.field.fill("Новый текст");
+  await view.field.press("Enter");
+  await view.page.waitForFunction(() => window.__refused === 1);
+  await view.page.getByRole("button", { name: "Повторить" }).click();
+  await view.page.waitForFunction(() => window.__refused === 2);
+  await view.page.waitForTimeout(250);
+  assert.deepEqual(await view.sent(), [], "ни старое, ни новое на сервер не уходит");
+  assert.equal(await view.field.inputValue(), "Новый текст", "написанное остаётся в поле");
+  const saved = await view.page.evaluate((key) => JSON.parse(localStorage.getItem(key)), `evo-whatsapp-chat-v1:test:${CONV}`);
+  assert.deepEqual(saved.local.map((item) => [item.text, item.state]), [["Ждало отправки", "sending"], ["Связь прервалась тогда", "lost"]]);
+});
 
 test("первый Enter только прикладывает PDF, второй отправляет его один раз", async (t) => {
   const view = await openChat(t);

@@ -32,7 +32,8 @@ export function AgentProposals({ studentCaseId, proposals, unread, today, editab
   const shown = proposals.filter((proposal) => !decided.includes(proposal.id));
 
   if (unread) return <p role="status" className="t-body-compact text-fg-2" data-testid="v3-agent-proposals-unread">{words.unread}</p>;
-  if (!open && shown.length === 0) return null;
+  // После решения кнопка остаётся и в свёрнутом виде: иначе фокус пропал бы вместе с ней.
+  if (!open && shown.length === 0 && decided.length === 0) return null;
 
   return (
     <div className="flex flex-col">

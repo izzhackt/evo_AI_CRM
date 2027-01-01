@@ -378,6 +378,18 @@ const QUIET_DAY = {
   leads: [lead(36, { name: "Олжас Декабрёв", owner: SELLER, action: "Вернуться к разговору", due: "2026-12-01", stage: "potential" })],
 };
 
+/** Ответ чтения «Лиды и конверсия»: строки месяца по людям и источникам (числа выдуманы). Без него стенд отвечает «не ведёт продажи». */
+const salesRow = (owner, source, leads, fields = {}) => ({ period: "month", owner, source, leads, qualified: 0, meeting: 0, met: 0, handed: 0, previous: 0, ...fields });
+const SALES = (scope, actorMembershipId, rows) => ({ status: "available", actorMembershipId, data: { scope, today: TODAY, rows } });
+const SELLER_ROWS = [
+  salesRow(SELLER, "whatsapp", 14, { qualified: 6, meeting: 3, met: 2, handed: 1, previous: 9 }),
+  salesRow(SELLER, "calls", 30, { qualified: 2 }),
+];
+const TEAM_ROWS = [
+  ...SELLER_ROWS, salesRow(ME, "instagram", 3, { qualified: 1 }), salesRow(null, "other", 5), salesRow(QUIET, "amocrm", 40, { handed: 4 }),
+  salesRow(SELLER, "whatsapp", 4, { period: "week", qualified: 2 }),
+];
+
 /** Кто смотрит, чей список (`who`) и какая группа (`group`) открыты и что с чтениями. Записи — общие (`WORLD`), если сценарий не дал своих. */
 const SCENARIOS = {
   employee: { actor: "seller" },
@@ -413,6 +425,15 @@ const SCENARIOS = {
   "empty-admissions": { actor: "curator", world: NOTHING },
   "preview-sales": { actor: "previewSales" },
   "preview-admissions": { actor: "previewAdmissions" },
+  // «Лиды и конверсия»: отдел у руководителя, один человек на его вкладке, свои у продажника, чужой отдел у админа, сбой чтения.
+  "sales-conversion-head": { actor: "headSales", sales: SALES("team", ME, TEAM_ROWS) },
+  "sales-conversion-person": { actor: "headSales", who: `sales-${SELLER}`, sales: SALES("team", ME, TEAM_ROWS) },
+  "sales-conversion-mine": { actor: "headSales", who: "own", sales: SALES("team", ME, TEAM_ROWS) },
+  "sales-conversion-seller": { actor: "seller", sales: SALES("own", SELLER, SELLER_ROWS) },
+  "sales-conversion-admissions-tab": { actor: "admin", who: `admissions-${CURATOR}`, sales: SALES("team", ME, TEAM_ROWS) },
+  "sales-conversion-failed": { actor: "headSales", sales: { status: "unavailable" } },
+  // Чтение цифр ещё не ответило: страница не ждёт его.
+  "sales-conversion-slow": { actor: "headSales", sales: "never" },
 };
 
 // --- рендер ------------------------------------------------------------------
@@ -459,15 +480,19 @@ async function buildNextPage(name) {
   const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
   const todaySource = require(join(ROOT, "src/lib/v3/today-source.ts"));
   const dialSource = require(join(ROOT, "src/lib/v3/telephony-dial-source.ts"));
+  const salesSource = require(join(ROOT, "src/lib/v3/today-sales-source.ts"));
   const taskRepository = require(join(ROOT, "src/lib/server/platform-staff-task-repository.ts"));
   const { default: MainPart } = require(join(ROOT, "src/app/(staff)/main/page.tsx"));
   realReadTodayQueue ??= todaySource.readTodayQueue;
   guards.requireV3PageActor = async () => who;
   dialSource.readDialOptions = async () => dial;
+  salesSource.readTodaySales = answers.sales === "never" ? () => new Promise(() => {}) : async () => answers.sales ?? { status: "hidden" };
   taskRepository.readStaffTaskLeadRefs = async (_viewer, ids) => taskLeadRefs(world, ids);
   todaySource.readTodayQueue = (viewer, options) => realReadTodayQueue(viewer, { ...options, readers: readers(world, answers) });
   const node = await atNow(() => MainPart({ searchParams: Promise.resolve({}) }));
   assertFlightProps(node.props, `${name}: TodayNextLazy`);
+  // Цифры продаж приезжают промисом: его значение проходит ту же границу сервер → клиент.
+  if (node.props.sales && answers.sales !== "never") assertFlightProps(await node.props.sales, `${name}: sales`);
   return { who, node, props: node.props, selection: { who: list, group } };
 }
 
@@ -793,7 +818,11 @@ async function pageJson() {
 /** Свойства страницы по сценариям — для tests/e2e/ui-next-today-client.cjs (тот же компонент в Chromium). */
 async function nextProps() {
   const out = {};
-  for (const name of ["head-sales", "admin", "partial", "empty-admissions"]) out[name] = (await buildNextPage(name)).props;
+  for (const name of ["head-sales", "admin", "partial", "empty-admissions", "sales-conversion-head", "sales-conversion-failed"]) {
+    const { props } = await buildNextPage(name);
+    // Промис в JSON не уходит: отдаётся значение, стенд браузера снова делает из него промис.
+    out[name] = props.sales ? { ...props, sales: await props.sales } : props;
+  }
   process.stdout.write(JSON.stringify(out));
 }
 

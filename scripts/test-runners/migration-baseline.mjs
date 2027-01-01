@@ -52,6 +52,8 @@ export const END_OF_CHAIN_ONLY_PATHS = [
   "scripts/checks/check-platform-audit-journal-contract.mjs",
   // Единый каталог документов (406): сверка таблиц каталога с src/lib/portal/document-catalog.ts на последней цепочке.
   "scripts/checks/check-document-catalog-sql.mjs",
+  // «Аналитик» против экранов (director_reconciliation): сверка на последней цепочке; её таблицу и данные читает она сама.
+  "scripts/checks/director-reconciliation.mjs",
 ];
 
 const LOOP_START = /^while IFS= read -r migration; do$/u;

@@ -93,12 +93,28 @@ test("hasInstructions: все роли с текстом", () => {
   for (const key of AI_AGENT_KEYS) assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, true, key);
 });
 
+test("эталоны «Директора»: каждый называет вызовы только из его инструментов", () => {
+  const dir = path.join(ROOT, "src/content/ai-agents/director/examples");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".md") && name !== "README.md");
+  assert.ok(files.length >= 6, `эталонов ${files.length}`);
+  for (const file of files) {
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const section = text.slice(text.indexOf("**Вызовы:**"), text.indexOf("**Ответ агента:**"));
+    assert.ok(text.includes("**Просьба:**") && section.length > 0, `${file}: нет просьбы, вызовов или ответа`);
+    for (const [, tool] of section.matchAll(/^- `([a-z_]+)`/gmu)) {
+      assert.ok(tool === "get_my_settings" || AI_AGENT_TOOL_GRANTS.director.includes(tool), `${file}: у «Директора» нет ${tool}`);
+    }
+  }
+});
+
 test("расписание: поручение есть у «Директора» и «Партнёров», у остальных null", () => {
   const schedule = AI_AGENT_DEFAULTS.director.schedulePrompt;
   assert.ok(schedule && schedule.length > 200);
-  for (const tool of ["sales_report", "funnel_stats", "payments_summary", "list_student_cases", "recent_calls", "post_digest", "notify_staff"]) {
+  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "admissions_report", "post_digest", "notify_staff"]) {
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
+  assert.ok(schedule.includes("b2b_report"), "в schedule_prompt нет b2b_report");
+  assert.ok(schedule.includes("marketing_report"), "в schedule_prompt нет marketing_report");
   // «Партнёры»: расписание по умолчанию не задано (contract.ts, scheduleCron null); поручение нужно, когда его включат.
   const partners = AI_AGENT_DEFAULTS.b2b.schedulePrompt;
   for (const tool of ["list_partners", "draft_partner_message", "add_partner", "notify_staff"]) assert.ok(partners.includes(tool), `b2b: ${tool}`);
@@ -111,7 +127,8 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
-  const ranges = { director: [800, 1500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
+  // У «Директора» отчёты ОП и ОЗО и разделы «Маркетинг» и «B2B», поэтому его предел выше прежних 1500 слов.
+  const ranges = { director: [800, 3000], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
@@ -319,6 +336,15 @@ test("инструменты в промптах существуют в рее�
     "ai_consent_missing", "evo_crm", "auto_send", "now_utc", "can_reply", "staff_last_replied_at", "latest_version_id", "amount_by_currency",
     "source_note", "draft_created", "next_cursor", "nearest_deadline", "whatsapp_state", "connected", "receive_only", "body_md", "metrics",
     "kpis", "series", "pipeline_stage", "operational_stage", "agent_disabled", "send_authority", "student_has_portal", "no_student_portal",
+    // Поля отчётов ОП (513): sales_report, funnel_stats, sales_activity.
+    "of_them_from_previous_crm", "from_calls", "with_calls", "incomplete_history", "by_source", "by_owner", "qualified_entries", "meetings_done",
+    "stage_entries", "bulk", "firstCall", "without_recorded_movement", "minutes_are",
+    "undated_records", "debt_unknown", "missing_rates", "summary_table", "by_manager", "follow_up", "without_staff", "no_step",
+    "answered_within", "within_1h", "missed_without_callback", "missed_without_callback_total",
+    // b2b_report.
+    "by_stage", "by_kind", "waiting_for_us", "first_time", "partnership_leads",
+    // marketing_report.
+    "leads_with_contract", "cost_per_lead", "cost_per_contract", "at_least", "small_sample", "spend_covers_period",
   ]) known.add(extra);
   const unknown = new Set();
   for (const { text } of allTexts()) {

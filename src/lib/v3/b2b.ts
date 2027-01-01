@@ -127,6 +127,8 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.import": "Переписка загружена из почты",
 };
 
+export type B2bBoardFlags = Readonly<Pick<B2bBoardPartner, "kind" | "stage" | "doNotContact" | "pending" | "awaitingUs" | "reminderDue">>;
+
 export type B2bBoardPartner = Readonly<{
   id: string;
   name: string;
@@ -245,7 +247,7 @@ export const B2B_TODO_LABELS: Readonly<Record<B2bTodo, string>> = {
   remind: "Напомнить",
 };
 
-export function b2bTodo(partner: B2bBoardPartner): B2bTodo | null {
+export function b2bTodo(partner: Pick<B2bBoardFlags, "doNotContact" | "pending" | "awaitingUs" | "reminderDue">): B2bTodo | null {
   if (partner.doNotContact) return null;
   if (partner.pending === "approved") return "send";
   if (partner.pending === "draft") return "approve";
@@ -364,17 +366,26 @@ function rows<T>(value: unknown, parse: (row: Row) => T | null): T[] {
   });
 }
 
+/** То, по чему считаются виды, этапы и «Ждут вас»: этого достаточно отчёту Директора, имя и адреса ему не нужны. */
+export function parseB2bBoardFlags(value: unknown): B2bBoardFlags | null {
+  if (!isRow(value)) return null;
+  const kind = member(value.kind, B2B_KINDS);
+  const stage = member(value.stage, B2B_STAGES);
+  if (!kind || !stage) return null;
+  return {
+    kind, stage, doNotContact: value.doNotContact === true, pending: member(value.pending, ["draft", "approved"] as const),
+    awaitingUs: value.awaitingUs === true, reminderDue: value.reminderDue === true,
+  };
+}
+
 function parseBoardPartner(row: Row): B2bBoardPartner | null {
   const id = parseB2bId(row.id);
   const name = text(row.name);
-  const kind = member(row.kind, B2B_KINDS);
-  const stage = member(row.stage, B2B_STAGES);
-  if (!id || !name || !kind || !stage) return null;
+  const flags = parseB2bBoardFlags(row);
+  if (!id || !name || !flags) return null;
   return {
-    id, name, kind, stage, city: text(row.city), country: text(row.country), addresses: strings(row.addresses),
+    ...flags, id, name, city: text(row.city), country: text(row.country), addresses: strings(row.addresses),
     priority: member(row.priority, B2B_PRIORITIES) ?? "normal",
-    doNotContact: row.doNotContact === true, pending: member(row.pending, ["draft", "approved"] as const),
-    awaitingUs: row.awaitingUs === true, reminderDue: row.reminderDue === true,
     lastAt: text(row.lastAt), lastFromUs: row.lastFromUs === true, lastText: text(row.lastText),
   };
 }
@@ -382,6 +393,54 @@ function parseBoardPartner(row: Row): B2bBoardPartner | null {
 export function parseB2bBoard(value: unknown): B2bBoard | null {
   if (!isRow(value) || !Array.isArray(value.partners)) return null;
   return { newToday: count(value.newToday), newLimit: count(value.newLimit), partners: rows(value.partners, parseBoardPartner) };
+}
+
+/** Карточка партнёра в колонке «Сотрудничество» воронки продаж: без текстов писем и контактов (`platform.b2b_funnel_v1`). */
+export type B2bFunnelPartner = Readonly<{
+  id: string;
+  name: string;
+  kind: B2bKind;
+  country: string | null;
+  /** Есть в чтении, намеренно не рисуется. */
+  stage: B2bStage;
+  /** Партнёр написал последним, ему можно писать и это ещё не отвечено. */
+  waiting: boolean;
+  lastAt: string | null;
+}>;
+
+export function parseB2bFunnel(value: unknown): readonly B2bFunnelPartner[] | null {
+  if (!isRow(value) || !Array.isArray(value.partners)) return null;
+  return rows(value.partners, (row) => {
+    const id = parseB2bId(row.id);
+    const name = text(row.name);
+    const kind = member(row.kind, B2B_KINDS);
+    const stage = member(row.stage, B2B_STAGES);
+    return id && name && kind && stage
+      ? { id, name, kind, stage, country: text(row.country), waiting: row.waiting === true, lastAt: text(row.lastAt) }
+      : null;
+  });
+}
+
+/** Что колонка «Сотрудничество» показывает из партнёров: карточки, «не загрузились» или ничего (`null`). */
+export type B2bFunnelColumn = readonly B2bFunnelPartner[] | "failed" | null;
+
+/**
+ * Партнёры на доске под этими фильтрами. `read` — ответ базы или `null`, если партнёры смотрящему не открыты. Ответственный и срок
+ * отбирают лидов — партнёров тогда нет. Поиск — по названию и стране. Сначала ждущие ответа, дальше по дате последнего письма, без
+ * писем — в конце (внутри — по названию, как пришли).
+ */
+export function b2bFunnelColumn(
+  read: Readonly<{ status: "ready"; value: readonly B2bFunnelPartner[] }> | Readonly<{ status: "denied" | "missing" | "unavailable" }> | null,
+  filters: Readonly<{ q: string | null; due: string; assignment: string; owner: string | null }>,
+): B2bFunnelColumn {
+  if (!read || read.status === "denied") return null;
+  if (filters.due !== "all" || filters.assignment !== "all" || filters.owner !== null) return null;
+  if (read.status !== "ready") return "failed";
+  const words = (filters.q ?? "").trim().toLocaleLowerCase("ru");
+  const at = (partner: B2bFunnelPartner) => (partner.lastAt ? Date.parse(partner.lastAt) : 0);
+  return read.value
+    .filter((partner) => words === "" || `${partner.name}\n${partner.country ?? ""}`.toLocaleLowerCase("ru").includes(words))
+    .sort((a, b) => Number(b.waiting) - Number(a.waiting) || at(b) - at(a));
 }
 
 function parseContact(row: Row): B2bContact | null {
@@ -472,7 +531,10 @@ export type B2bCommandResult = Readonly<{
   refusal: string | null;
   stopped: boolean;
   leadClosed: boolean;
+  /** Лид уже в работе и оставлен намеренно. */
   leadKept: boolean;
+  /** Новый лид, который этому человеку закрыть нельзя (чужой, вне его охвата) или не вышло: он остаётся. */
+  leadNotClosed: boolean;
 }>;
 
 export function parseB2bCommandResult(value: unknown): B2bCommandResult | null {
@@ -484,7 +546,7 @@ export function parseB2bCommandResult(value: unknown): B2bCommandResult | null {
   return {
     status, partnerId: parseB2bId(value.partnerId), messageId: parseB2bId(value.messageId),
     refusal: text(value.refusal) ?? text(value.reason), stopped: value.stopped === true,
-    leadClosed: value.leadClosed === true, leadKept: value.leadKept === true,
+    leadClosed: value.leadClosed === true, leadKept: value.leadKept === true, leadNotClosed: value.leadNotClosed === true,
   };
 }
 

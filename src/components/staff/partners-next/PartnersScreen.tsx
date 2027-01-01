@@ -7,12 +7,13 @@ import type { B2bGmailSend } from "@/lib/v3/b2b-gmail";
 import type { B2bRead } from "@/lib/v3/b2b-source";
 import { aiAgentHref } from "@/lib/v3/ai-agents-view";
 
+import { FunnelBackLink } from "./FunnelBackLink";
 import { PartnerCommand, type PartnerAgentState } from "./PartnerCommand";
 import { PartnerConversation } from "./PartnerConversation";
 import { PartnerForm } from "./PartnerForm";
 import { PartnersWorkspace } from "./PartnersWorkspace";
 
-const HELP = "Вузы, школы, агентства и другие организации-партнёры. Они не попадают в воронку и отчёты отдела продаж. "
+const HELP = "Вузы, школы, агентства и другие организации-партнёры. В «Воронке продаж» они стоят в колонке «Сотрудничество», но в числа и отчёты отдела продаж не входят. "
   + "Первое письмо — почтой: «Открыть в почте», отправьте у себя и нажмите «Отметить отправленным». В WhatsApp и Instagram только отвечаем тем, кто написал.";
 
 function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about: boolean, readOnly: boolean, nowIso: string,
@@ -31,12 +32,15 @@ function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about:
 }
 
 /** «Партнёры» на высоту окна: слева кто ждёт человека и поручение агенту, справа переписка и следующее письмо. */
-export function PartnersScreen({ board, card, selectedId, kind = null, about = false, gmail = null, readOnly, nowIso, agent = null }: Readonly<{
+export function PartnersScreen({ board, card, selectedId, kind = null, about = false, gmail = null, readOnly, nowIso, agent = null,
+  funnelHref = null }: Readonly<{
   board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null;
   gmail?: B2bGmailSend | null;
   /** Фильтр списка по виду организации из адреса. */
   kind?: B2bKind | null; about?: boolean; readOnly: boolean; nowIso: string;
   agent?: PartnerAgentState | null;
+  /** Адрес доски, с которой пришли, — для «← Воронка продаж». */
+  funnelHref?: string | null;
 }>) {
   const ready = board.status === "ready" ? board.value : null;
   const empty = ready?.partners.length === 0;
@@ -48,6 +52,7 @@ export function PartnersScreen({ board, card, selectedId, kind = null, about = f
   const limitReached = ready !== null && ready.newToday >= ready.newLimit;
   const title = (
     <div className="grid gap-1">
+      <FunnelBackLink href={funnelHref} />
       <div className="flex min-h-11 items-center gap-1">
         <h1 className="t-page-title text-fg">Партнёры</h1>
         <HelpTip label="Пояснение: Партнёры">

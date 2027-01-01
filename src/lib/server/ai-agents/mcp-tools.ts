@@ -15,9 +15,13 @@ import {
   type AiAgentToolDefinition,
   type AiAgentToolErrorCode,
 } from "../../ai-agents/contract.ts";
+import { presentAdmissionsReport } from "../../ai-agents/admissions-report.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
+import { buildAgentB2bReport } from "../../ai-agents/b2b-report.ts";
 import { attachAnketaLabels } from "../../ai-agents/case-anketa.ts";
 import { buildAgentMarketingReport } from "../../ai-agents/marketing-report.ts";
+import { labelAgentDebts, labelAgentFunnel } from "../../ai-agents/report-labels.ts";
+import { buildAgentSalesReport } from "../../ai-agents/sales-report.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../../../content/ai-agents/tool-grants.generated.ts";
 import { MCP_TOKEN_PATTERN, withDeadline } from "./mcp-auth.ts";
 import type { AiAgentWhatsAppSendResult } from "./whatsapp-send.ts";
@@ -595,11 +599,12 @@ const AUTOPILOT_STOPPED_MESSAGE =
   + "работу; остальное повторите позже.";
 
 /**
- * Без названного дела отдают данные всей организации или направления: списки и отчёт «Маркетинга». Их проверяет база:
+ * Без названного дела отдают данные всей организации или направления: списки и отчёты «Директора». Их проверяет база:
  * в запуске по событию и авторежима часть из них закрыта.
  */
 const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
   "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary", "marketing_report",
+  "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "admissions_report",
 ]);
 
 /**
@@ -704,8 +709,23 @@ export async function executeAiAgentTool(
   if (data === null || data === undefined) return fail("internal_error", args);
 
   let value: unknown = data;
+  // Отчёт ОЗО: коды базы переводит в слова экранов CRM приложение, и оно же укладывает отчёт в предел ответа.
+  if (def.name === "admissions_report") value = presentAdmissionsReport(data, runtime.maxOutputChars);
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
+  // Суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
+  if (def.name === "sales_report") {
+    value = buildAgentSalesReport(data);
+    if (value === null) return fail("internal_error", args);
+  }
+  // Коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
+  if (def.name === "funnel_stats") value = labelAgentFunnel(data);
+  if (def.name === "student_debts") value = labelAgentDebts(data);
+  // Партнёры считаются тем же разбором и «Ждут вас», что экран «Партнёры».
+  if (def.name === "b2b_report") {
+    value = buildAgentB2bReport(data);
+    if (value === null) return fail("internal_error", args);
+  }
   // База отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
   if (def.name === "get_case_anketa") value = attachAnketaLabels(data);
   // «Маркетинг»: цены и слова считает приложение теми же функциями, что экран; не разобрать — отчёт не отдаётся.

@@ -68,14 +68,6 @@ const SOURCE_320 = readFileSync(new URL("../supabase/migrations/320_platform_stu
 const SUITE_320 = readFileSync(new URL("../supabase/tests/platform_student_ai_consent.sql", import.meta.url), "utf8");
 // Migration 322 (written as 321, renumbered at merge; daily spend of an agent for the WhatsApp limit, 26.10.2026) adds one read-only runtime function and replaces nothing.
 const SOURCE_322 = readFileSync(new URL("../supabase/migrations/322_platform_ai_agents_daily_spend.sql", import.meta.url), "utf8");
-// 336 updates the get_case row (section «questionnaire»): the registry is 317's seed with that row replaced.
-const SOURCE_336 = readFileSync(new URL("../supabase/migrations/336_platform_ai_agent_case_questionnaire.sql", import.meta.url), "utf8");
-const schemaUpdates = (source) => [...source.matchAll(/UPDATE platform_private\.ai_agent_tool_schemas SET input_schema = \$j\$(.*?)\$j\$::jsonb\s*WHERE tool = '([a-z_]+)';/gsu)]
-  .map(([, schema, name]) => [name, JSON.parse(schema)]);
-// История почты «Партнёров» (01.01.2027) меняет две схемы партнёрских инструментов: виды и страна. Файл ищется по имени.
-const B2B_HISTORY_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_history.sql"));
-const SOURCE_B2B_HISTORY = readFileSync(new URL(`../supabase/migrations/${B2B_HISTORY_FILE[0]}`, import.meta.url), "utf8");
-const SCHEMA_UPDATES = new Map([...schemaUpdates(SOURCE_336), ...schemaUpdates(SOURCE_B2B_HISTORY)]);
 // 420 adds the run trigger function (runtime) and the scope check (MCP) and replaces nothing but the reserve guard.
 const SOURCE_420 = readFileSync(new URL("../supabase/migrations/420_platform_ai_agent_trigger_scope.sql", import.meta.url), "utf8");
 const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_leads_is_test.sql", import.meta.url), "utf8");
@@ -95,7 +87,27 @@ const SUITE_381 = readFileSync(new URL("../supabase/tests/platform_company_facts
 // 383 adds the write tool propose_next_step (a suggestion a person accepts) and three staff RPCs; no existing body is replaced.
 const SOURCE_383 = readFileSync(new URL("../supabase/migrations/383_platform_agent_suggestions.sql", import.meta.url), "utf8");
 const SUGGESTION_FUNCTIONS = ["agent_case_target_v1", "agent_suggestion_decide_v1", "agent_suggestion_read_v1", "ai_agent_tool_propose_next_step_v1", "case_handoff_note_v1"];
+// Отчёты ОП «Директора»: два инструмента чтения. Файл ищется по имени — номер назначается при слиянии.
+const SALES_REPORTS_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_sales_reports.sql"));
+const SOURCE_SALES_REPORTS = readFileSync(new URL(`../supabase/migrations/${SALES_REPORTS_FILE[0]}`, import.meta.url), "utf8");
+const SALES_REPORT_TOOLS = ["sales_activity", "student_debts"];
+// B2B-отчёт «Директора»: один инструмент чтения. Файл ищется по имени — номер назначается при слиянии.
+const B2B_REPORT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_b2b_report.sql"));
+const SOURCE_B2B_REPORT = readFileSync(new URL(`../supabase/migrations/${B2B_REPORT_FILE[0]}`, import.meta.url), "utf8");
+// 336 updates the get_case row (section «questionnaire»), the B2B history (01.01.2027) the two partner rows that take a
+// kind and the sales report migration the sales_report row (signed_from, signed_to): the registry is the seeds with those
+// rows replaced. The two later files are found by name: their numbers are assigned at merge.
+const SOURCE_336 = readFileSync(new URL("../supabase/migrations/336_platform_ai_agent_case_questionnaire.sql", import.meta.url), "utf8");
+const schemaUpdates = (source) => [...source.matchAll(/UPDATE platform_private\.ai_agent_tool_schemas SET input_schema = \$j\$(.*?)\$j\$::jsonb\s*WHERE tool = '([a-z_]+)';/gsu)]
+  .map(([, schema, name]) => [name, JSON.parse(schema)]);
+const B2B_HISTORY_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_history.sql"));
+const SOURCE_B2B_HISTORY = readFileSync(new URL(`../supabase/migrations/${B2B_HISTORY_FILE[0]}`, import.meta.url), "utf8");
+const SCHEMA_UPDATES = new Map([...schemaUpdates(SOURCE_336), ...schemaUpdates(SOURCE_B2B_HISTORY), ...schemaUpdates(SOURCE_SALES_REPORTS)]);
 const TEST_SCRIPT = readFileSync(new URL("../scripts/test-runners/test-postgres-authorization.sh", import.meta.url), "utf8");
+// Сводный отчёт по делам для «Отчёта ОЗО»: один инструмент чтения, только для агента director. Файл ищется по имени.
+const ADMISSIONS_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_admissions_report.sql"));
+const SOURCE_ADMISSIONS = readFileSync(new URL(`../supabase/migrations/${ADMISSIONS_FILE[0]}`, import.meta.url), "utf8");
+const SUITE_ADMISSIONS = readFileSync(new URL("../supabase/tests/platform_ai_agent_admissions_report.sql", import.meta.url), "utf8");
 // «Партнёры (B2B)»: восьмой агент и восемь инструментов партнёров. Файл ищется по имени — номер временный до слияния.
 const B2B_AGENT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_agent.sql"));
 const SOURCE_B2B = readFileSync(new URL(`../supabase/migrations/${B2B_AGENT_FILE[0]}`, import.meta.url), "utf8");
@@ -110,7 +122,7 @@ const SOURCE_CURATOR = readFileSync(new URL(`../supabase/migrations/${CURATOR_FI
 const CURATOR_TOOLS = ["get_case_anketa", "propose_document_deadlines", "propose_document_review", "propose_stage", "propose_university"];
 
 test("the tool schema table is the contract's registry, row for row", () => {
-  const rowPattern = /\('([a-z_]+)', '(read|write)', '(none|read|write)', \$j\$(.*?)\$j\$::jsonb\)/gsu;
+  const rowPattern = /\('([a-z0-9_]+)', '(read|write)', '(none|read|write)', \$j\$(.*?)\$j\$::jsonb\)/gsu;
   const seedRows = (source) => [...source.matchAll(rowPattern)].map(
     ([, name, kind, audit, schema]) => ({ name, kind, audit, schema: SCHEMA_UPDATES.get(name) ?? JSON.parse(schema) }),
   );
@@ -125,18 +137,28 @@ test("the tool schema table is the contract's registry, row for row", () => {
   const rowsB2b = seedRows(SOURCE_B2B);
   assert.equal(B2B_AGENT_FILE.length, 1, "one B2B agent migration");
   assert.deepEqual(rowsB2b.map((row) => row.name).sort(), PARTNER_TOOLS, "the B2B migration seeds exactly the partner tools");
+  const rowsReports = seedRows(SOURCE_SALES_REPORTS);
+  assert.deepEqual(rowsReports.map((row) => [row.name, row.kind, row.audit]), SALES_REPORT_TOOLS.map((name) => [name, "read", "none"]));
+  assert.equal(B2B_REPORT_FILE.length, 1, "one B2B report migration");
+  const rowsB2bReport = seedRows(SOURCE_B2B_REPORT);
+  assert.deepEqual(rowsB2bReport.map((row) => [row.name, row.kind, row.audit]), [["b2b_report", "read", "none"]]);
   assert.equal(MARKETING_REPORT_FILE.length, 1, "one marketing report migration");
   const rowsMarketing = seedRows(SOURCE_MARKETING_REPORT);
   assert.deepEqual(rowsMarketing.map((row) => [row.name, row.kind, row.audit]), [["marketing_report", "read", "none"]]);
-  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsCurator, ...rowsMarketing];
+  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsCurator, ...rowsReports, ...rowsB2bReport, ...rowsMarketing];
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
   assert.equal(B2B_HISTORY_FILE.length, 1, "one B2B history migration");
-  assert.deepEqual([...SCHEMA_UPDATES.keys()], ["get_case", "add_partner", "update_partner"],
-    "336 updates the get_case row, the B2B history the two partner rows that take a kind");
+  assert.deepEqual([...SCHEMA_UPDATES.keys()], ["get_case", "add_partner", "update_partner", "sales_report"],
+    "336 updates the get_case row, the B2B history the two partner rows that take a kind, the sales reports the sales_report row");
   assert.equal(rows317.length, 24, "317 seeds 24 tools");
   assert.deepEqual(rows382.map((row) => row.name).sort(), DOSSIER_TOOLS, "382 seeds exactly the two dossier tools");
   for (const row of rows382) assert.deepEqual([row.kind, row.audit], ["read", "read"], `${row.name}: a sensitive read, audited`);
+  // Отчёт ОЗО добавляет свой ряд отдельно.
+  assert.equal(ADMISSIONS_FILE.length, 1, "one admissions report migration");
+  const rowsAdmissions = seedRows(SOURCE_ADMISSIONS);
+  assert.deepEqual(rowsAdmissions.map((row) => [row.name, row.kind, row.audit]), [["admissions_report", "read", "none"]], "it seeds one read tool");
+  rows.push(...rowsAdmissions);
   assert.equal(rows.length, AI_AGENT_TOOLS.length);
   for (const tool of AI_AGENT_TOOLS) {
     const row = rows.find((candidate) => candidate.name === tool.name);
@@ -167,6 +189,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
     [AI_AGENT_RUNTIME_RPC.syncStates, AI_AGENT_RUNTIME_RPC.syncClaim, AI_AGENT_RUNTIME_RPC.syncRelease].sort());
   assert.deepEqual([...created382].sort(), DOSSIER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "382 adds exactly the two dossier functions");
   for (const name of created382) assert.ok(!created.has(name) && !created318.has(name), `${name} is new in 382`);
+  const createdAdmissions = new Set([...SOURCE_ADMISSIONS.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdAdmissions], ["ai_agent_tool_admissions_report_v1"], "the report migration adds exactly its tool to the API schema");
   assert.equal(CURATOR_FILE.length, 1, "one curator tools migration");
   const createdCurator = new Set([...SOURCE_CURATOR.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdCurator].sort(),
@@ -175,6 +199,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
   assert.equal(APPROVE_SEND_FILE.length, 1, "one approve-and-send migration");
   const createdApproveSend = new Set([...SOURCE_APPROVE_SEND.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdApproveSend], [AI_AGENT_STAFF_RPC.draftApproveSend], "it adds exactly the approval that authorizes the send");
+  assert.equal(SALES_REPORTS_FILE.length, 1, "one sales reports migration");
+  const createdReports = new Set([...SOURCE_SALES_REPORTS.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdReports].sort(), SALES_REPORT_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "it adds exactly the two report tools");
+  const createdB2bReport = new Set([...SOURCE_B2B_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdB2bReport], ["ai_agent_tool_b2b_report_v1"], "it adds exactly the B2B report tool");
   const createdB2b = new Set([...SOURCE_B2B.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   const createdMarketing = new Set([...SOURCE_MARKETING_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdMarketing], ["ai_agent_tool_marketing_report_v1"], "it adds exactly the marketing report tool");
@@ -184,12 +213,14 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...Object.values(AI_AGENT_STAFF_RPC),
     ...Object.values(AI_AGENT_RUNTIME_RPC),
     ...Object.values(AI_AGENT_MCP_RPC),
-    ...AI_AGENT_TOOLS.map((tool) => tool.rpc),
+    // Функция отчёта ОЗО создана своей миграцией и проверена выше.
+    ...AI_AGENT_TOOLS.map((tool) => tool.rpc).filter((name) => !createdAdmissions.has(name)),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
       || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
-      || createdCurator.has(name) || createdMarketing.has(name),
-      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, approve-and-send, B2B, curator tools or marketing report migration`);
+      || createdCurator.has(name) || createdReports.has(name) || createdB2bReport.has(name) || createdMarketing.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, approve-and-send, B2B, curator tools, `
+      + "the sales reports, the B2B report or the marketing report migration");
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);
@@ -1002,6 +1033,23 @@ test("381 suite: marker, rollback, no secret, no address, no real person; hooked
   assert.match(TEST_SCRIPT, /platform_company_facts\.sql[\s\S]*A381_COMPANY_FACTS_SUITE_PASSED/u);
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") > TEST_SCRIPT.indexOf("A322_AI_AGENTS_DAILY_SPEND_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+// Кто может вызвать отчёт и какие числа он даёт, проверяет сам SQL-набор; здесь только то, что цепочка его запускает.
+test("admissions report suite: marker, rollback, no secret, no address; hooked into the Postgres chain right after its migration", () => {
+  assert.match(SOURCE_ADMISSIONS, /admissions_report_already_applied/u);
+  assert.match(SUITE_ADMISSIONS, /ADMISSIONS_REPORT_SUITE_PASSED/u);
+  assert.match(SUITE_ADMISSIONS, /ROLLBACK;\s*$/u, "the suite leaves nothing behind");
+  for (const source of [SOURCE_ADMISSIONS, SUITE_ADMISSIONS]) {
+    assert.doesNotMatch(source, /sk-ant-|Bearer [A-Za-z0-9]|@gmail\.|@mail\./u);
+  }
+  assert.match(TEST_SCRIPT, /\*_platform_ai_agent_admissions_report\.sql/u);
+  assert.match(TEST_SCRIPT, /admissions_report_already_applied/u);
+  assert.match(TEST_SCRIPT, /platform_ai_agent_admissions_report\.sql[\s\S]*ADMISSIONS_REPORT_SUITE_PASSED/u);
+  assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+  // Блок стоит после обычного применения миграции: раньше него «повторное» применение было бы первым и цепочка падала.
+  const apply = TEST_SCRIPT.indexOf('\n    -f "/workspace/$migration"\n');
+  assert.ok(apply > 0 && TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") > apply);
 });
 
 const SUITE_CURATOR = readFileSync(new URL("../supabase/tests/platform_ai_agent_curator_tools.sql", import.meta.url), "utf8");

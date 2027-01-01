@@ -69,6 +69,8 @@ import { LeadUnsortedContext } from "./lead-unsorted-context";
 import { InboxComposer } from "./InboxComposer";
 import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
+import { InboxAlbum } from "./InboxAlbum";
+import { groupAlbums } from "./feed-albums";
 import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
@@ -459,6 +461,8 @@ export function InboxChat({
     () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls, chat.notes),
     [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls, chat.notes],
   );
+  // Пакет фото — одной записью ленты; «Новые сообщения» по-прежнему считаются по самим записям.
+  const rows = useMemo(() => groupAlbums(entries), [entries]);
   const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
   // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
   const newestKey = newestFeedKey(entries);
@@ -851,7 +855,30 @@ export function InboxChat({
             </div>
           ) : null}
           <ol className="flex flex-col gap-2" aria-label="Сообщения" data-testid="v3-inbox-messages">
-            {entries.map((entry) => {
+            {rows.map((entry) => {
+              if (entry.kind === "album") {
+                return (
+                  <InboxAlbum
+                    key={entry.key}
+                    album={entry}
+                    attachmentContext={attachmentContext}
+                    readAt={chat.readAt}
+                    busy={store.inFlight.length > 0}
+                    renderStatus={(bubble) => (
+                      <OutgoingStatus
+                        bubble={bubble}
+                        canAct={canAct}
+                        checking={bubble.attemptId !== null && checking.includes(bubble.attemptId)}
+                        checkFailed={bubble.attemptId !== null && checkFailed.includes(bubble.attemptId)}
+                        onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
+                        onRetry={() => retryBubble(bubble)}
+                        onReturn={() => returnText(bubble)}
+                        instagram={instagram}
+                      />
+                    )}
+                  />
+                );
+              }
               if (entry.kind === "day") {
                 return (
                   <li key={entry.key} className="my-2 flex justify-center" aria-hidden="false">

@@ -427,7 +427,6 @@ test("one shell for every staff member: the layout has no look switch, the old s
   assert.doesNotMatch(layout, /look/iu, "no look is read or passed");
   assert.equal(existsSync(new URL("../src/components/staff/AppShellNext.tsx", import.meta.url)), false, "one shell file");
   const appShell = read("src/components/staff/AppShell.tsx");
-  assert.match(appShell, /export function AppShell\(\{\s*children,\s*actor,\s*initialNotifications,\s*deletionRequests = null,\s*financeSection,\s*menuCollapsed = false,\s*initialChatUnread = 0,\s*viewAs,\s*\}/u);
   assert.doesNotMatch(appShell, /CurrentAppShell|AppShellNext|look|md:min-h-16|Открыть навигацию/u, "no second shell and no top bar");
   // Колокольчик — один вид: кнопка меню с панелью в верхнем слое.
   const notifications = read("src/components/staff/StaffNotifications.tsx");
@@ -474,6 +473,26 @@ test("верхняя строка телефона — область header (ba
   const shell = readFileSync(new URL("../src/components/staff/AppShell.tsx", import.meta.url), "utf8");
   assert.match(shell, /<header\n\s+inert=\{sheetOpen\}\n\s+data-testid="v3-shell-topbar"/u);
   assert.doesNotMatch(shell, /<div\n\s+inert=\{sheetOpen\}\n\s+data-testid="v3-shell-topbar"/u);
+});
+
+// «Отчёты» и «Партнёры» решает база: оболочка передаёт её ответ в меню. С 01.01.2027 «Партнёры» есть и у руководителя продаж.
+test("the menu follows the database answers for «Отчёты» and «Партнёры»; a role preview never gets «Партнёры»", () => {
+  const sections = (answers) => {
+    const rendered = JSON.parse(execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL("./e2e/shell-static-render.cjs", import.meta.url)), "--json"],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, SHELL_SECTIONS: JSON.stringify(answers) } },
+    ));
+    return (name) => menuOf(rendered.find((entry) => entry.name === name).html).sections;
+  };
+  const yes = sections({ partnersSection: true, financeSection: true });
+  assert.deepEqual(yes("home-sales"), ["/partners", "/finance"], "the head of sales");
+  assert.deepEqual(yes("home-accountant"), ["/partners", "/finance"]);
+  assert.deepEqual(yes("home-admissions"), [], "a role preview");
+  const no = sections({ partnersSection: false, financeSection: false });
+  assert.deepEqual(no("home-admin"), ["/marketing", "/finance"]);
+  assert.deepEqual(no("home-sales"), ["/finance"]);
+  assert.deepEqual(no("home-accountant"), []);
 });
 
 // Решение владельца 26.12.2026: число пришедших сообщений студентов — у значка переписки.

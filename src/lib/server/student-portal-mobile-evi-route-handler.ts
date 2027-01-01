@@ -28,7 +28,7 @@ import { studentPortalDocumentRouteTransport } from "./platform-document-storage
  * читает согласие ученика.
  */
 
-/** 30 реплик по ≤1200 символов кириллицей (2 байта) + обрамление: с запасом до 128 КиБ, не больше. */
+/** 40 реплик по ≤1200 символов кириллицей (2 байта) + обрамление: с запасом до 128 КиБ, не больше. */
 const MAX_BODY_BYTES = 128 * 1024;
 const BODY_READ_DEADLINE_MS = 5000;
 const MOBILE_LOCALES: readonly Locale[] = ["ru", "ky"];

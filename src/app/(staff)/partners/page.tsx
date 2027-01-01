@@ -5,15 +5,18 @@ import type { PartnerAgentState } from "@/components/staff/partners-next/Partner
 import { PartnersScreen } from "@/components/staff/partners-next/PartnersScreen";
 import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
-import { requireV3PageActor } from "@/lib/platform-guards";
+import { requirePlatformStaffActor } from "@/lib/platform-guards";
 import { nextAgentDefaults } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsRuntimeAvailability } from "@/lib/server/ai-agents/runtime";
 import { readAiAgent } from "@/lib/v3/ai-agents-source";
 import { b2bFirstPartnerId, b2bHref, b2bOfKind, parseB2bId, parseB2bKind, parseB2bLetters } from "@/lib/v3/b2b";
-import { readB2bBoard, readB2bCard } from "@/lib/v3/b2b-source";
+import { mayAskB2b, readB2bBoard, readB2bCard } from "@/lib/v3/b2b-source";
+import { pipelineReturnFor } from "@/lib/v3/pipeline-return";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Партнёры" };
+
+const DENIED = "/access-denied?from=%2Fpartners";
 
 /** Состояние агента «Партнёры» для поля «Поручить агенту»; не прочитано — поля нет. */
 async function partnerAgent(actor: ActivePlatformActor): Promise<PartnerAgentState | null> {
@@ -28,14 +31,16 @@ async function partnerAgent(actor: ActivePlatformActor): Promise<PartnerAgentSta
 }
 
 /**
- * «Партнёры» (B2B, владелец 31.12.2026): организации отдельно от воронки продаж. Только настоящий администратор;
- * права и правила исходящих проверяет база (миграция «platform_b2b_partners»).
+ * «Партнёры» (B2B, владелец 31.12.2026): организации отдельно от лидов. Администратор и руководитель отдела продаж (01.01.2027);
+ * кто это, решает база (миграции «platform_b2b_partners» и «platform_b2b_funnel»), она же проверяет правила исходящих. Поручить
+ * агенту может только администратор. Из «Воронки продаж» приходят с `returnTo` — он даёт «← Воронка продаж».
  */
 export default async function PartnersPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const actor = await requireV3PageActor("/partners");
-  const { partner, view, kind: asked, letters: shown } = await searchParams;
+  const actor = await requirePlatformStaffActor();
+  if (!mayAskB2b(actor)) redirect(DENIED);
+  const { partner, view, kind: asked, letters: shown, returnTo } = await searchParams;
   const selectedId = parseB2bId(partner);
   const kind = parseB2bKind(asked);
   const letters = parseB2bLetters(shown);
@@ -43,13 +48,15 @@ export default async function PartnersPage({ searchParams }: {
   const [board, card, agent] = await Promise.all([
     readB2bBoard(actor),
     selectedId ? readB2bCard(actor, selectedId, letters) : Promise.resolve(null),
-    readOnly ? Promise.resolve(null) : partnerAgent(actor),
+    readOnly || actor.systemRole !== "admin" ? Promise.resolve(null) : partnerAgent(actor),
   ]);
+  // Продавец без роли Sales Manager: право то же, а база отказала.
+  if (board.status === "denied") redirect(DENIED);
   // Без адреса открывается первый из списка, и адрес сразу его называет: после «Одобрить» очередь меняется, а открытый партнёр — нет.
   const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(b2bOfKind(board.value.partners, kind));
   if (first) redirect(b2bHref({ partner: first, kind }));
   return (
     <PartnersScreen board={board} card={card} selectedId={selectedId} kind={kind} about={view === "about"} readOnly={readOnly}
-      nowIso={new Date().toISOString()} agent={agent} />
+      nowIso={new Date().toISOString()} agent={agent} funnelHref={pipelineReturnFor(actor, returnTo)} />
   );
 }

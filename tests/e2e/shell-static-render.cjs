@@ -280,6 +280,8 @@ async function homeFixture(role) {
   const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
   const today = require(join(ROOT, "src/lib/v3/today-source.ts"));
   guards.requireV3PageActor = async () => actor;
+  // «Лиды и конверсия» читает базу сама; у стенда оболочки базы нет.
+  require(join(ROOT, "src/lib/v3/today-sales-source.ts")).readTodaySales = async () => ({ status: "hidden" });
   const read = today.readTodayQueue.harnessOriginal ?? today.readTodayQueue;
   today.readTodayQueue = Object.assign((who, options) => read(who, { ...options, readers: homeReaders(actor) }), { harnessOriginal: read });
   const { default: MainPart } = require(join(ROOT, "src/app/(staff)/main/page.tsx"));
@@ -352,6 +354,11 @@ function whatsappBody() {
 // --- оболочка -----------------------------------------------------------------
 // Число у «Переписки» приходит опросом в браузере; снимок задаёт его так же, как первый ответ опроса.
 const CHAT_UNREAD = Number(process.env.SHELL_CHAT_UNREAD ?? 0);
+// Ответ базы для «Отчётов» и «Партнёров», как его передаёт layout (`financeSection`, `partnersSection`); без переменной — как без ответа.
+const SECTION_ANSWERS = process.env.SHELL_SECTIONS ? JSON.parse(process.env.SHELL_SECTIONS) : null;
+// Только для этой проверки: без права на записи продаж «Отчёты» видны лишь по ответу базы.
+const ACCOUNTANT = { ...BASE_ACTOR, displayName: "Бухгалтер (синтетический)", systemRole: "staff", presentationRole: null,
+  assignments: [{ label: "Accountant" }], permissionKeys: ["finance.read.full", "staff.task.read"] };
 
 function shellTree({ actor, notifications, pathname, search, body, messages = null, menuCollapsed = false }) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
@@ -361,7 +368,7 @@ function shellTree({ actor, notifications, pathname, search, body, messages = nu
     : h("div", { "data-harness-body": "", style: { display: "contents" }, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: body } });
   return withContexts(
     h("div", { className: "v3-world", "data-surface": "staff" },
-      h(AppShell, { actor, initialNotifications: notifications, menuCollapsed, initialChatUnread: CHAT_UNREAD }, content)),
+      h(AppShell, { actor, initialNotifications: notifications, menuCollapsed, initialChatUnread: CHAT_UNREAD, ...SECTION_ANSWERS }, content)),
     pathname, search);
 }
 
@@ -384,6 +391,10 @@ function jsonScenarios() {
       out.push({ name: `${page}-${role}`, role, pathname,
         html: renderToStaticMarkup(shellTree({ actor, notifications: notificationsFor(actor), pathname, search, body })) });
     }
+  }
+  if (SECTION_ANSWERS) {
+    out.push({ name: "home-accountant", role: "accountant", pathname: "/main", html: renderToStaticMarkup(shellTree({
+      actor: ACCOUNTANT, notifications: null, pathname: "/main", search: "", body: '<main class="px-4 py-8"><h1 class="t-page-title">home (синтетика)</h1></main>' })) });
   }
   // Свёрнутое меню — выбор сотрудника (cookie `evo-menu=rail`, 06.11.2026): рейка на любой странице, а не только на досках.
   for (const role of Object.keys(ACTORS)) {

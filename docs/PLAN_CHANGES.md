@@ -65965,3 +65965,19 @@ Reviewer notes: pending independent review on the exact PR head.
   ошибки на вкладке «История», поэтому чиним вперёд.
 - Validation: типы и линт, `npm run verify`, SQL-наборы новых миграций на одноразовой базе, проход по стенду с выдуманными
   данными на 1440 и 1024 px, после выпуска — проверка ревизии образа и ответа сайтов.
+
+## 2027-01-01 - One place answers who handles an incoming message
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture.
+
+Affected plan section: AI agents and the chat assistant, incoming WhatsApp and Instagram.
+
+Reason: the night mode, the partner agent and the sales agent each needed to know whether a chat belongs to sales, to a partner or to a student, and were about to answer that separately.
+
+Decision: `platform_private.inbound_route_v1` (service wrapper `platform.inbound_route_v1`) answers `student`, `partner` or `sales` with a reason, channel and ids; the partner part is `platform_private.inbound_partner_v1`, which the partner agent may replace with its own rule. Read only; no caller is switched to it by this change.
+
+Validation impact: SQL suite `platform_inbound_route.sql` in the migration boundary.

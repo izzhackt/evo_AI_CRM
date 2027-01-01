@@ -18,12 +18,14 @@ const useLinkStatus: () => Readonly<{ pending: boolean }> =
  * как у обычной ссылки. С `onSelect` данные вкладки уже на странице: она переключает на месте, без запроса к серверу и без
  * подгрузки заранее, но остаётся ссылкой с адресом.
  */
-export function QueueTabLink({ href, current, className, title, onSelect, children }: Readonly<{
+export function QueueTabLink({ href, current, className, title, onSelect, prefetch, children }: Readonly<{
   href: string;
   current: boolean;
   className: string;
   title?: string;
   onSelect?: () => void;
+  /** `false` — не подгружать заранее (длинный ряд ссылок: каждая подгрузка — запрос к серверу). */
+  prefetch?: false;
   children: ReactNode;
 }>) {
   const pending = useRef(false);
@@ -31,7 +33,7 @@ export function QueueTabLink({ href, current, className, title, onSelect, childr
     <Link
       href={href}
       scroll={false}
-      prefetch={onSelect ? false : undefined}
+      prefetch={onSelect ? false : prefetch}
       title={title}
       aria-current={current ? "page" : undefined}
       className={className}

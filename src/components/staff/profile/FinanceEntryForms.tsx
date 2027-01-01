@@ -1,8 +1,10 @@
 "use client";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls, fieldLabelCls } from "@/components/ui";
 import { AmountInput } from "../blocks/AmountInput";
+import { DateWarning } from "../blocks/DateWarning";
+import { WarnedDateInput } from "../blocks/WarnedDateInput";
 import { keepFormValues } from "../blocks/keep-form-values";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import { MONEY_CURRENCIES } from "@/lib/money-currencies";
@@ -19,6 +21,7 @@ function FinanceEntryEditor({ workspace, operation, requestId, onAnother }: Prop
   const frozen = useRef<FormData | null>(null);
   const [currentRequestId, setCurrentRequestId] = useState(requestId);
   const [dueDay, setDueDay] = useState("");
+  const dueWarningId = useId();
   const [obligationId, setObligationId] = useState(workspace.obligations[0]?.id ?? "");
   const [state, action, pending] = useActionState(async (previous: FinanceEntryState, form: FormData): Promise<FinanceEntryState> => {
     const submitted = frozen.current ?? form; frozen.current = submitted;
@@ -61,8 +64,8 @@ function FinanceEntryEditor({ workspace, operation, requestId, onAnother }: Prop
         <div className="grid gap-4 sm:grid-cols-2"><label><span className={fieldLabelCls}>Сумма{operation !== "obligation" && obligation ? ` (${obligation.currency})` : ""}</span><AmountInput name="amount" required positive className={inputCls} /></label>
           {operation === "obligation"
             // Срок оплаты — только день: в базу уходит конец этого дня по Бишкеку, чтобы просрочка наступала после него.
-            ? <label><span className={fieldLabelCls}>Срок оплаты</span><input type="date" required value={dueDay} onChange={event => setDueDay(event.target.value)} className={inputCls} /><input type="hidden" name="at" value={dueDay ? `${dueDay}T23:59` : ""} /></label>
-            : <label><span className={fieldLabelCls}>Когда получено / возвращено · Бишкек</span><input name="at" type="datetime-local" required className={inputCls} /></label>}</div>
+            ? <label><span className={fieldLabelCls}>Срок оплаты</span><input type="date" required value={dueDay} onChange={event => setDueDay(event.target.value)} aria-describedby={dueWarningId} className={inputCls} /><DateWarning id={dueWarningId} value={dueDay} kind="plan" /><input type="hidden" name="at" value={dueDay ? `${dueDay}T23:59` : ""} /></label>
+            : <label><span className={fieldLabelCls}>Когда получено / возвращено · Бишкек</span><WarnedDateInput kind="received" type="datetime-local" name="at" required className={inputCls} /></label>}</div>
         <label className="block"><span className={fieldLabelCls}>Основание</span><input name="reason" required maxLength={1000} className={inputCls} /></label>
         <p className="t-meta text-fg-2">Записывайте только подтверждённый факт. Эта форма не переводит деньги и не списывает их со счёта.</p>
         <button className={QUEUE_CONFIRM} disabled={locked}>{pending ? "Сохраняем…" : title}</button>

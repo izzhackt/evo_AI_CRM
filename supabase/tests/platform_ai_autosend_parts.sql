@@ -409,6 +409,26 @@ SELECT pg_temp.k_part_record(:'d1', 2, 'sent') AS d1_repeat_record \gset
 SELECT pg_temp.k_assert(:'d1_repeat'::JSONB ->> 'authorized' = 'false' AND :'d1_repeat'::JSONB ->> 'reason' = 'already_claimed'
   AND :'d1_repeat_record'::JSONB ->> 'replayed' = 'true' AND pg_temp.k_attempts(:'d1') = 4, 'repeat: ' || :'d1_repeat');
 
+-- 1b. The call passed and the outcome was never recorded (CRM crashed): the next authorization says the work
+-- succeeded, CRM records it without a second send and goes on with the rest.
+SELECT pg_temp.k_inbound('pk-lost', '996000009091') AS cl0 \gset
+SELECT pg_temp.k_answered(:'cl0'::JSONB, :'pk_p1') AS dl \gset
+SELECT pg_temp.k_part_auth(:'dl', 1) AS dl_a \gset
+SELECT pg_temp.k_claim((:'dl_a'::JSONB ->> 'work_item_id')::UUID) AS dl_claim \gset
+SELECT pg_temp.k_finish(:'dl_claim'::JSONB, 'pk-lost-1');
+SELECT pg_temp.k_part_auth(:'dl', 1) AS dl_again \gset
+SELECT pg_temp.k_assert(:'dl_again'::JSONB ->> 'authorized' = 'true' AND :'dl_again'::JSONB ->> 'replayed' = 'true'
+  AND :'dl_again'::JSONB ->> 'work_state' = 'succeeded' AND :'dl_again'::JSONB ->> 'decision_status' = 'authorized'
+  AND :'dl_again'::JSONB ->> 'manual_send_authorization_id' = :'dl_a'::JSONB ->> 'manual_send_authorization_id'
+  AND pg_temp.k_attempts(:'dl') = 1, 'lost record: ' || :'dl_again');
+SELECT pg_temp.k_part_record(:'dl', 1, 'sent') AS dl_record \gset
+SELECT pg_temp.k_part_send(:'dl', 2) AS dl_p2 \gset
+SELECT pg_temp.k_part_send(:'dl', 3) AS dl_p3 \gset
+SELECT pg_temp.k_part_send(:'dl', 4) AS dl_p4 \gset
+SELECT pg_temp.k_assert(:'dl_record'::JSONB ->> 'status' = 'sent' AND :'dl_p2'::JSONB -> 'record' ->> 'status' = 'sent'
+  AND pg_temp.k_parts(:'dl') = '1:sent 2:sent 3:sent 4:sent' AND pg_temp.k_attempts(:'dl') = 4,
+  'rest after a lost record: ' || pg_temp.k_parts(:'dl'));
+
 -- 2. A replayed authorization before the claim returns the same send; a switched-off channel then stops it at the claim.
 SELECT pg_temp.k_inbound('pk-2', '996000009002') AS c2 \gset
 SELECT pg_temp.k_answered(:'c2'::JSONB, :'pk_p1') AS d2 \gset
@@ -515,7 +535,7 @@ SELECT set_config('evo.ai_autosend_authorize', '', TRUE);
 UPDATE platform_private.ai_autosend_log SET interval_end = clock_timestamp() - INTERVAL '1 second'
 WHERE organization_id = pg_temp.k_id(1);
 SELECT pg_temp.k_agent('SELECT platform_ai_agent.autosend_summary_due_v1()') AS pk_summary \gset
-SELECT pg_temp.k_assert((SELECT s.counts ->> 'packages' = '2' AND s.counts ->> 'packageErrors' = '1'
+SELECT pg_temp.k_assert((SELECT s.counts ->> 'packages' = '3' AND s.counts ->> 'packageErrors' = '1'
     FROM platform_private.ai_autosend_summaries s WHERE s.organization_id = pg_temp.k_id(1)),
   'summary: ' || :'pk_summary' || (SELECT s.counts::TEXT FROM platform_private.ai_autosend_summaries s
     WHERE s.organization_id = pg_temp.k_id(1)));

@@ -280,6 +280,14 @@ BEGIN
         RETURN jsonb_build_object('authorized', FALSE, 'reason', v_reason,
           'reasonRu', platform_private.ai_autosend_reason_ru(v_reason), 'decisionId', p_decision_id, 'status', 'skipped');
       END IF;
+    ELSIF v_part.status = 'authorized' AND v_item.state = 'succeeded' AND (
+      EXISTS (SELECT 1 FROM platform_private.wazzup_send_bindings w
+        WHERE w.organization_id = p_organization_id AND w.durable_work_item_id = v_part.work_item_id)
+      OR EXISTS (SELECT 1 FROM platform_private.manual_send_provider_bindings b
+        WHERE b.organization_id = p_organization_id AND b.durable_work_item_id = v_part.work_item_id)) THEN
+      -- Часть уже ушла, а итог не записался (CRM упал между вызовом и записью): отдаём повтор с
+      -- work_state = succeeded, CRM записывает «sent» без второй отправки и досылает остаток.
+      NULL;
     ELSE
       RETURN jsonb_build_object('authorized', FALSE,
         'reason', CASE WHEN v_part.status = 'skipped' THEN 'not_pending' ELSE 'already_claimed' END,

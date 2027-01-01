@@ -256,7 +256,7 @@ $$;
 -- 1. Both new switches ship off; only the admin sees «can manage».
 SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channels_v1(%L)', pg_temp.w_id(1))) AS aw_ch \gset
 SELECT pg_temp.w_assert(:'aw_ch'::JSONB = '{"whatsapp": true, "instagram": false, "wazzupAutosend": false,
-  "canManage": true}'::JSONB, 'defaults: ' || :'aw_ch');
+  "whatsappChange": null, "instagramChange": null, "canManage": true}'::JSONB, 'defaults: ' || :'aw_ch');
 -- The fixture seller has no assistant permission: the read is closed to them as the settings read is.
 SELECT pg_temp.w_as('sales', format('SELECT platform.ai_agent_channels_v1(%L)', pg_temp.w_id(1))) AS aw_ch_s \gset
 SELECT pg_temp.w_assert(:'aw_ch_s'::JSONB ->> 'message' = 'ai_agent_forbidden', 'no assistant permission, no read: ' || :'aw_ch_s');
@@ -268,6 +268,16 @@ SELECT pg_temp.w_assert(pg_temp.w_as('sales', format('SELECT platform.ai_agent_c
     gen_random_uuid())) ->> 'error' = '42501'
   AND pg_temp.w_agent(format('SELECT platform.ai_agent_channels_v1(%L)', pg_temp.w_id(1))) ->> 'error' = '42501',
   'only the admin switches channels; the operator command is not for staff; the agent reads no settings');
+-- Who changed a channel last and when (the settings screen shows it); a repeat without a change leaves no mark.
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''instagram'', FALSE)',
+  pg_temp.w_id(1))) AS aw_same \gset
+SELECT pg_temp.w_assert(:'aw_same'::JSONB -> 'instagramChange' = 'null'::JSONB, 'no change, no mark: ' || :'aw_same');
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', FALSE)', pg_temp.w_id(1)));
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)',
+  pg_temp.w_id(1))) AS aw_marked \gset
+SELECT pg_temp.w_assert(:'aw_marked'::JSONB #>> '{whatsappChange,byName}' = 'AW Admin'
+  AND (:'aw_marked'::JSONB #>> '{whatsappChange,at}')::TIMESTAMPTZ > clock_timestamp() - INTERVAL '1 minute'
+  AND :'aw_marked'::JSONB -> 'instagramChange' = 'null'::JSONB, 'who and when: ' || :'aw_marked');
 
 -- 2. No permission: a live decision is refused already at «due», nothing is authorized.
 SELECT pg_temp.w_inbound('aw-a1', '996000007001') AS a1 \gset
@@ -400,9 +410,9 @@ SELECT pg_temp.w_assert(:'o1_due'::JSONB ->> 'status' = 'refused' AND :'o1_due':
   AND NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_log l WHERE l.conversation_id = (:'o1'::JSONB ->> 'c')::UUID),
   'channel off: ' || :'o1_due' || :'o1_ticket' || :'o1_poke');
 SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)', pg_temp.w_id(1)));
--- WhatsApp was switched four times (off, on, off, on); a repeated «on» writes nothing.
+-- WhatsApp was switched six times (off, on in section 1, then off, on, off, on); a repeated «on» writes nothing.
 SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)', pg_temp.w_id(1)));
-SELECT pg_temp.w_assert((SELECT count(*) = 4 FROM platform.audit_events e WHERE e.organization_id = pg_temp.w_id(1)
+SELECT pg_temp.w_assert((SELECT count(*) = 6 FROM platform.audit_events e WHERE e.organization_id = pg_temp.w_id(1)
     AND e.action = 'ai.agent.config.change' AND e.reason LIKE 'Помощник в чате: канал WhatsApp %'),
   'every WhatsApp switch is journaled once');
 

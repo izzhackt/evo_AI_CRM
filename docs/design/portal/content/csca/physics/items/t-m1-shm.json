@@ -1,0 +1,620 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-shm-001",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "max-acceleration-position",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 35,
+   "figure_key": null,
+   "stem_en": "A block on a spring performs simple harmonic motion. Where is the magnitude of its acceleration the greatest?",
+   "options": [
+    {
+     "id": "a",
+     "label": "At the points of maximum displacement",
+     "explain_ru": "Верно: $a = -\\omega^2 x$, поэтому модуль ускорения наибольший при наибольшем смещении.",
+     "explain_ky": "Туура: $a = -\\omega^2 x$, ошондуктан эң чоң жылышууда ылдамдануунун модулу эң чоң."
+    },
+    {
+     "id": "b",
+     "label": "At the equilibrium position",
+     "explain_ru": "Неверно: в положении равновесия смещение и ускорение равны нулю.",
+     "explain_ky": "Туура эмес: тең салмактуулук абалында жылышуу жана ылдамдануу нөлгө барабар."
+    },
+    {
+     "id": "c",
+     "label": "Halfway between the equilibrium position and an extreme point",
+     "explain_ru": "Неверно: там ускорение равно лишь половине наибольшего.",
+     "explain_ky": "Туура эмес: ал жерде ылдамдануу эң чоң маанинин жарымы гана."
+    },
+    {
+     "id": "d",
+     "label": "It has the same magnitude everywhere",
+     "explain_ru": "Неверно: сила пружины меняется вместе со смещением.",
+     "explain_ky": "Туура эмес: пружинанын күчү жылышуу менен кошо өзгөрөт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Сила пружины $F = -kx$ пропорциональна смещению.",
+    "Ускорение $a = \\frac{F}{m}$ тоже пропорционально смещению.",
+    "Значит, оно наибольшее в крайних точках."
+   ],
+   "solution_ky": [
+    "Пружинанын $F = -kx$ күчү жылышууга пропорциялуу.",
+    "$a = \\frac{F}{m}$ ылдамдануусу да жылышууга пропорциялуу.",
+    "Демек, ал четки чекиттерде эң чоң."
+   ],
+   "terms": [
+    {
+     "en": "acceleration",
+     "ru": "ускорение",
+     "ky": "ылдамдануу"
+    },
+    {
+     "en": "maximum displacement",
+     "ru": "наибольшее смещение",
+     "ky": "эң чоң жылышуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42242"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-002",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "spring-period",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A 0.50 kg block oscillates on a spring with a force constant of 200 N/m. What is the period of the oscillation?",
+   "options": [
+    {
+     "id": "a",
+     "label": "π/20 s",
+     "explain_ru": "Неверно: пропущен множитель 2 в формуле периода.",
+     "explain_ky": "Туура эмес: мезгилдин формуласындагы 2 көбөйтүүчүсү калтырылган."
+    },
+    {
+     "id": "b",
+     "label": "π/200 s",
+     "explain_ru": "Неверно: не извлечён квадратный корень из $\\frac{m}{k}$.",
+     "explain_ky": "Туура эмес: $\\frac{m}{k}$ катышынан квадраттык тамыр чыгарылган эмес."
+    },
+    {
+     "id": "c",
+     "label": "40π s",
+     "explain_ru": "Неверно: под корнем перевёрнуто отношение, должно быть $\\frac{m}{k}$.",
+     "explain_ky": "Туура эмес: тамыр астындагы катыш тескери, $\\frac{m}{k}$ болушу керек."
+    },
+    {
+     "id": "d",
+     "label": "π/10 s",
+     "explain_ru": "Верно: $T = 2\\pi\\sqrt{\\frac{0.50}{200}} = 2\\pi\\cdot 0.05 = \\frac{\\pi}{10}$ с.",
+     "explain_ky": "Туура: $T = 2\\pi\\sqrt{\\frac{0.50}{200}} = 2\\pi\\cdot 0.05 = \\frac{\\pi}{10}$ с."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "$T = 2\\pi\\sqrt{\\frac{m}{k}}$.",
+    "$\\frac{m}{k} = \\frac{0.50}{200} = 0.0025$ с².",
+    "$T = 2\\pi\\cdot 0.05 = \\frac{\\pi}{10}$ с."
+   ],
+   "solution_ky": [
+    "$T = 2\\pi\\sqrt{\\frac{m}{k}}$.",
+    "$\\frac{m}{k} = \\frac{0.50}{200} = 0.0025$ с².",
+    "$T = 2\\pi\\cdot 0.05 = \\frac{\\pi}{10}$ с."
+   ],
+   "terms": [
+    {
+     "en": "period",
+     "ru": "период",
+     "ky": "мезгил"
+    },
+    {
+     "en": "force constant",
+     "ru": "жёсткость",
+     "ky": "катуулук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42242"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-003",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "pendulum-length",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "The length of a simple pendulum is made four times longer. What happens to its period?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It is halved",
+     "explain_ru": "Неверно: с увеличением длины период растёт, а не убывает.",
+     "explain_ky": "Туура эмес: узундук чоңойгондо мезгил азайбайт, өсөт."
+    },
+    {
+     "id": "b",
+     "label": "It is doubled",
+     "explain_ru": "Верно: $T \\propto \\sqrt{L}$, а $\\sqrt{4} = 2$.",
+     "explain_ky": "Туура: $T \\propto \\sqrt{L}$, ал эми $\\sqrt{4} = 2$."
+    },
+    {
+     "id": "c",
+     "label": "It becomes four times longer",
+     "explain_ru": "Неверно: период пропорционален корню из длины, а не самой длине.",
+     "explain_ky": "Туура эмес: мезгил узундуктун өзүнө эмес, тамырына пропорциялуу."
+    },
+    {
+     "id": "d",
+     "label": "It becomes sixteen times longer",
+     "explain_ru": "Неверно: из длины извлекают корень, а не возводят её в квадрат.",
+     "explain_ky": "Туура эмес: узундуктан тамыр чыгарылат, квадратка көтөрүлбөйт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "$T = 2\\pi\\sqrt{\\frac{L}{g}}$.",
+    "Период пропорционален $\\sqrt{L}$.",
+    "$\\sqrt{4L} = 2\\sqrt{L}$: период вдвое больше."
+   ],
+   "solution_ky": [
+    "$T = 2\\pi\\sqrt{\\frac{L}{g}}$.",
+    "Мезгил узундуктун квадраттык тамырына пропорциялуу.",
+    "$\\sqrt{4L} = 2\\sqrt{L}$: мезгил эки эсе чоң."
+   ],
+   "terms": [
+    {
+     "en": "simple pendulum",
+     "ru": "математический маятник",
+     "ky": "математикалык маятник"
+    },
+    {
+     "en": "length",
+     "ru": "длина",
+     "ky": "узундук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42243"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-004",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "path-length",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A particle performs simple harmonic motion with an amplitude of 5.0 cm and a period of 2.0 s. What total distance does it travel in 6.0 s?",
+   "options": [
+    {
+     "id": "a",
+     "label": "15 cm",
+     "explain_ru": "Неверно: на каждый период взяли одну амплитуду, а путь за период равен четырём амплитудам.",
+     "explain_ky": "Туура эмес: ар бир мезгилге бир амплитуда алынган, ал эми мезгил ичиндеги жол төрт амплитуда."
+    },
+    {
+     "id": "b",
+     "label": "20 cm",
+     "explain_ru": "Неверно: это путь только за один период, а за 6.0 с их три.",
+     "explain_ky": "Туура эмес: бул бир мезгилдеги гана жол, ал эми 6.0 с ичинде үч мезгил бар."
+    },
+    {
+     "id": "c",
+     "label": "60 cm",
+     "explain_ru": "Верно: прошло 3 периода, за каждый путь $4A = 20$ см, всего 60 см.",
+     "explain_ky": "Туура: 3 мезгил өттү, ар биринде жол $4A = 20$ см, баары 60 см."
+    },
+    {
+     "id": "d",
+     "label": "30 cm",
+     "explain_ru": "Неверно: на период взяли $2A$, то есть только половину пути.",
+     "explain_ky": "Туура эмес: мезгилге $2A$ алынган, башкача айтканда жолдун жарымы гана."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "За один период тело проходит $4A = 20$ см.",
+    "В $6.0$ с укладывается $\\frac{6.0}{2.0} = 3$ периода.",
+    "Путь: $3\\cdot 20 = 60$ см."
+   ],
+   "solution_ky": [
+    "Бир мезгилде нерсе $4A = 20$ см жол басат.",
+    "$6.0$ с ичинде $\\frac{6.0}{2.0} = 3$ мезгил бар.",
+    "Жол: $3\\cdot 20 = 60$ см."
+   ],
+   "terms": [
+    {
+     "en": "amplitude",
+     "ru": "амплитуда",
+     "ky": "амплитуда"
+    },
+    {
+     "en": "distance",
+     "ru": "путь",
+     "ky": "жол"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-005",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "read-graph",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": "shm-read-graph",
+   "stem_en": "The graph shows the displacement of an oscillating particle as a function of time. What are the amplitude and the frequency of the oscillation?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4.0 cm, 1.25 Hz",
+     "explain_ru": "Верно: по графику $A = 4.0$ см и $T = 0.80$ с, поэтому $f = \\frac{1}{T} = 1.25$ Гц.",
+     "explain_ky": "Туура: графикте $A = 4.0$ см жана $T = 0.80$ с, ошондуктан $f = \\frac{1}{T} = 1.25$ Гц."
+    },
+    {
+     "id": "b",
+     "label": "8.0 cm, 1.25 Hz",
+     "explain_ru": "Неверно: 8 см это размах от самой нижней до самой верхней точки, амплитуда вдвое меньше.",
+     "explain_ky": "Туура эмес: 8 см эң төмөнкү чекиттен эң жогорку чекитке чейинки аралык, амплитуда эки эсе кичине."
+    },
+    {
+     "id": "c",
+     "label": "4.0 cm, 0.80 Hz",
+     "explain_ru": "Неверно: 0.80 это период в секундах, а не частота.",
+     "explain_ky": "Туура эмес: 0.80 саны секунд менен берилген мезгил, жыштык эмес."
+    },
+    {
+     "id": "d",
+     "label": "4.0 cm, 2.5 Hz",
+     "explain_ru": "Неверно: за период приняли половину колебания, 0.40 с.",
+     "explain_ky": "Туура эмес: термелүүнүн жарымы, 0.40 с, мезгил деп алынган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Наибольшее отклонение на графике равно 4.0 см, это амплитуда.",
+    "Один полный цикл повторяется через 0.80 с.",
+    "$f = \\frac{1}{0.80} = 1.25$ Гц."
+   ],
+   "solution_ky": [
+    "Графиктеги эң чоң четтөө 4.0 см, бул амплитуда.",
+    "Толук цикл 0.80 с сайын кайталанат.",
+    "$f = \\frac{1}{0.80} = 1.25$ Гц."
+   ],
+   "terms": [
+    {
+     "en": "graph",
+     "ru": "график",
+     "ky": "график"
+    },
+    {
+     "en": "frequency",
+     "ru": "частота",
+     "ky": "жыштык"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42242"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-006",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "energy-fraction",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A block on a spring oscillates with amplitude A. When its displacement from equilibrium is A/2, what fraction of the total energy is kinetic energy?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1/4",
+     "explain_ru": "Неверно: это доля потенциальной энергии, а спрашивают кинетическую.",
+     "explain_ky": "Туура эмес: бул потенциалдык энергиянын үлүшү, ал эми кинетикалык суралган."
+    },
+    {
+     "id": "b",
+     "label": "1/2",
+     "explain_ru": "Неверно: потенциальная энергия пропорциональна квадрату смещения, а не самому смещению.",
+     "explain_ky": "Туура эмес: потенциалдык энергия жылышуунун өзүнө эмес, квадратына пропорциялуу."
+    },
+    {
+     "id": "c",
+     "label": "3/4",
+     "explain_ru": "Верно: потенциальная доля $\\frac{1}{4}$, значит кинетическая $1 - \\frac{1}{4} = \\frac{3}{4}$.",
+     "explain_ky": "Туура: потенциалдык үлүш $\\frac{1}{4}$, демек кинетикалык $1 - \\frac{1}{4} = \\frac{3}{4}$."
+    },
+    {
+     "id": "d",
+     "label": "1",
+     "explain_ru": "Неверно: вся энергия кинетическая только в положении равновесия.",
+     "explain_ky": "Туура эмес: бардык энергия тең салмактуулук абалында гана кинетикалык болот."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Полная энергия $E = \\frac{kA^2}{2}$.",
+    "При $x = \\frac{A}{2}$ потенциальная энергия $\\frac{kA^2}{8}$, то есть четверть от $E$.",
+    "Кинетическая энергия составляет $\\frac{3}{4}$."
+   ],
+   "solution_ky": [
+    "Толук энергия $E = \\frac{kA^2}{2}$.",
+    "$x = \\frac{A}{2}$ болгондо потенциалдык энергия $\\frac{kA^2}{8}$, башкача айтканда толук энергиянын төрттөн бири.",
+    "Кинетикалык энергия $\\frac{3}{4}$ түзөт."
+   ],
+   "terms": [
+    {
+     "en": "total energy",
+     "ru": "полная энергия",
+     "ky": "толук энергия"
+    },
+    {
+     "en": "kinetic energy",
+     "ru": "кинетическая энергия",
+     "ky": "кинетикалык энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42244"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-007",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "max-speed",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A 0.20 kg block on a smooth horizontal surface is attached to a spring with a force constant of 80 N/m. It is pulled 0.10 m from equilibrium and released. What is its maximum speed?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.4 m/s",
+     "explain_ru": "Неверно: в кинетической энергии потерян множитель одна вторая.",
+     "explain_ky": "Туура эмес: кинетикалык энергиядагы экиден бир көбөйтүүчүсү жоголгон."
+    },
+    {
+     "id": "b",
+     "label": "2.0 m/s",
+     "explain_ru": "Верно: $\\frac{kA^2}{2} = \\frac{mv^2}{2}$, откуда $v = A\\sqrt{\\frac{k}{m}} = 2.0$ м/с.",
+     "explain_ky": "Туура: $\\frac{kA^2}{2} = \\frac{mv^2}{2}$, мындан $v = A\\sqrt{\\frac{k}{m}} = 2.0$ м/с."
+    },
+    {
+     "id": "c",
+     "label": "4.0 m/s",
+     "explain_ru": "Неверно: это квадрат скорости, забыт корень.",
+     "explain_ky": "Туура эмес: бул ылдамдыктын квадраты, тамыр унутулган."
+    },
+    {
+     "id": "d",
+     "label": "40 m/s",
+     "explain_ru": "Неверно: это $\\frac{kA}{m}$, то есть наибольшее ускорение в м/с².",
+     "explain_ky": "Туура эмес: бул $\\frac{kA}{m}$, башкача айтканда м/с² менен эң чоң ылдамдануу."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Энергия пружины в начале: $\\frac{1}{2}\\cdot 80\\cdot 0.10^2 = 0.40$ Дж.",
+    "В положении равновесия вся она кинетическая: $\\frac{1}{2}\\cdot 0.20\\cdot v^2 = 0.40$.",
+    "$v^2 = 4.0$, значит $v = 2.0$ м/с."
+   ],
+   "solution_ky": [
+    "Башында пружинанын энергиясы: $\\frac{1}{2}\\cdot 80\\cdot 0.10^2 = 0.40$ Дж.",
+    "Тең салмактуулук абалында ал толугу менен кинетикалык: $\\frac{1}{2}\\cdot 0.20\\cdot v^2 = 0.40$.",
+    "$v^2 = 4.0$, демек $v = 2.0$ м/с."
+   ],
+   "terms": [
+    {
+     "en": "maximum speed",
+     "ru": "наибольшая скорость",
+     "ky": "эң чоң ылдамдык"
+    },
+    {
+     "en": "equilibrium",
+     "ru": "равновесие",
+     "ky": "тең салмактуулук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42244"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-008",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "max-acceleration-value",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A 0.25 kg block on a spring with a force constant of 100 N/m oscillates with an amplitude of 5.0 cm. What is its maximum acceleration?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.25 m/s²",
+     "explain_ru": "Неверно: силу $kA$ умножили на массу, а нужно разделить.",
+     "explain_ky": "Туура эмес: $kA$ күчү массага көбөйтүлгөн, ал эми бөлүү керек."
+    },
+    {
+     "id": "b",
+     "label": "5.0 m/s²",
+     "explain_ru": "Неверно: это наибольшая сила в ньютонах, её ещё нужно разделить на массу.",
+     "explain_ky": "Туура эмес: бул ньютон менен эң чоң күч, аны дагы массага бөлүү керек."
+    },
+    {
+     "id": "c",
+     "label": "400 m/s²",
+     "explain_ru": "Неверно: это $\\frac{k}{m} = \\omega^2$, без амплитуды.",
+     "explain_ky": "Туура эмес: бул $\\frac{k}{m} = \\omega^2$, амплитуда жок."
+    },
+    {
+     "id": "d",
+     "label": "20 m/s²",
+     "explain_ru": "Верно: $a = \\frac{kA}{m} = \\frac{100\\cdot 0.05}{0.25} = 20$ м/с².",
+     "explain_ky": "Туура: $a = \\frac{kA}{m} = \\frac{100\\cdot 0.05}{0.25} = 20$ м/с²."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Амплитуда $A = 0.05$ м.",
+    "Наибольшая сила $F = kA = 100\\cdot 0.05 = 5.0$ Н.",
+    "$a = \\frac{F}{m} = \\frac{5.0}{0.25} = 20$ м/с²."
+   ],
+   "solution_ky": [
+    "Амплитуда $A = 0.05$ м.",
+    "Эң чоң күч $F = kA = 100\\cdot 0.05 = 5.0$ Н.",
+    "$a = \\frac{F}{m} = \\frac{5.0}{0.25} = 20$ м/с²."
+   ],
+   "terms": [
+    {
+     "en": "maximum acceleration",
+     "ru": "наибольшее ускорение",
+     "ky": "эң чоң ылдамдануу"
+    },
+    {
+     "en": "amplitude",
+     "ru": "амплитуда",
+     "ky": "амплитуда"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42242"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-shm-009",
+   "topic_key": "m1-shm",
+   "syllabus_point": "1.6",
+   "skill": "forced-oscillation",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A swing has a natural frequency of 0.50 Hz. A person pushes it periodically with a frequency of 0.40 Hz. Once the motion has become steady, with what frequency does the swing oscillate?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.40 Hz",
+     "explain_ru": "Верно: при вынужденных колебаниях тело колеблется с частотой внешней силы.",
+     "explain_ky": "Туура: аргасыз термелүүдө нерсе сырткы күчтүн жыштыгы менен термелет."
+    },
+    {
+     "id": "b",
+     "label": "0.50 Hz",
+     "explain_ru": "Неверно: это собственная частота: она влияет на амплитуду, а не на частоту колебаний.",
+     "explain_ky": "Туура эмес: бул өздүк жыштык: ал амплитудага таасир этет, термелүүнүн жыштыгына эмес."
+    },
+    {
+     "id": "c",
+     "label": "0.90 Hz",
+     "explain_ru": "Неверно: частоты не складываются.",
+     "explain_ky": "Туура эмес: жыштыктар кошулбайт."
+    },
+    {
+     "id": "d",
+     "label": "0.10 Hz",
+     "explain_ru": "Неверно: это разность частот, а не частота колебаний качелей.",
+     "explain_ky": "Туура эмес: бул жыштыктардын айырмасы, селкинчектин термелүү жыштыгы эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Качели толкают периодически: это вынужденные колебания.",
+    "После установления тело колеблется с частотой вынуждающей силы.",
+    "Это 0.40 Гц."
+   ],
+   "solution_ky": [
+    "Селкинчекти мезгилдүү түртүшөт: бул аргасыз термелүү.",
+    "Кыймыл турукташкандан кийин нерсе аргалоочу күчтүн жыштыгы менен термелет.",
+    "Бул 0.40 Гц."
+   ],
+   "terms": [
+    {
+     "en": "natural frequency",
+     "ru": "собственная частота",
+     "ky": "өздүк жыштык"
+    },
+    {
+     "en": "forced oscillation",
+     "ru": "вынужденные колебания",
+     "ky": "аргасыз термелүү"
+    },
+    {
+     "en": "swing",
+     "ru": "качели",
+     "ky": "селкинчек"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42247"
+    ]
+   }
+  }
+ ]
+}

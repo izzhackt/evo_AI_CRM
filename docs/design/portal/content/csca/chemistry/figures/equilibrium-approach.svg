@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 270" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Forward and reverse reaction rates against time</title>
+<line x1="58" y1="230" x2="392" y2="230" stroke="#191714" stroke-width="2"/>
+<line x1="58" y1="230" x2="58" y2="32" stroke="#191714" stroke-width="2"/>
+<polygon points="400,230 390,225 390,235" fill="#191714"/>
+<polygon points="58,24 53,34 63,34" fill="#191714"/>
+<text x="20" y="24" font-size="17" text-anchor="start" fill="#191714">rate</text>
+<text x="392" y="256" font-size="17" text-anchor="end" fill="#191714">time</text>
+<path d="M 58.0 55.0 L 64.0 64.5 L 70.0 73.0 L 76.0 80.6 L 82.0 87.4 L 88.0 93.6 L 94.0 99.0 L 100.0 103.9 L 106.0 108.3 L 112.0 112.2 L 118.0 115.7 L 124.0 118.8 L 130.0 121.6 L 136.0 124.0 L 142.0 126.2 L 148.0 128.1 L 154.0 129.9 L 160.0 131.4 L 166.0 132.7 L 172.0 133.9 L 178.0 134.9 L 184.0 135.8 L 190.0 136.6 L 196.0 137.2 L 202.0 137.8 L 208.0 138.3 L 214.0 138.7 L 220.0 139.1 L 226.0 139.3 L 232.0 139.6 L 238.0 139.7 L 244.0 139.9 L 250.0 139.9 L 256.0 140.0 L 262.0 140.0 L 388.0 140.0" fill="none" stroke="#191714" stroke-width="3"/>
+<path d="M 58.0 228.0 L 64.0 218.2 L 70.0 209.4 L 76.0 201.5 L 82.0 194.4 L 88.0 188.1 L 94.0 182.4 L 100.0 177.4 L 106.0 172.8 L 112.0 168.8 L 118.0 165.2 L 124.0 162.0 L 130.0 159.1 L 136.0 156.5 L 142.0 154.3 L 148.0 152.3 L 154.0 150.5 L 160.0 148.9 L 166.0 147.6 L 172.0 146.3 L 178.0 145.3 L 184.0 144.4 L 190.0 143.6 L 196.0 142.9 L 202.0 142.3 L 208.0 141.8 L 214.0 141.3 L 220.0 141.0 L 226.0 140.7 L 232.0 140.5 L 238.0 140.3 L 244.0 140.2 L 250.0 140.1 L 256.0 140.0 L 262.0 140.0 L 388.0 140.0" fill="none" stroke="#d70217" stroke-width="3" stroke-dasharray="8 6"/>
+<text x="100" y="66" font-size="17" text-anchor="start" fill="#191714">forward</text>
+<text x="108" y="214" font-size="17" text-anchor="start" fill="#d70217">reverse</text>
+<line x1="262" y1="46" x2="262" y2="230" stroke="#6b6660" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="270" y="68" font-size="17" text-anchor="start" fill="#191714">equilibrium</text>
+<text x="270" y="92" font-size="17" text-anchor="start" fill="#191714">v(f) = v(r)</text>
+</svg>

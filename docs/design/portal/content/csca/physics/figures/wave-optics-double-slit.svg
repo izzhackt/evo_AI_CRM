@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif" viewBox="0 0 440 290">
+  <line x1="24" y1="90" x2="24" y2="190" stroke="#177245" stroke-width="2"/>
+  <line x1="38" y1="90" x2="38" y2="190" stroke="#177245" stroke-width="2"/>
+  <line x1="52" y1="90" x2="52" y2="190" stroke="#177245" stroke-width="2"/>
+  <line x1="90" y1="24" x2="90" y2="104" stroke="#191714" stroke-width="6"/>
+  <line x1="90" y1="116" x2="90" y2="164" stroke="#191714" stroke-width="6"/>
+  <line x1="90" y1="176" x2="90" y2="252" stroke="#191714" stroke-width="6"/>
+  <line x1="370" y1="24" x2="370" y2="252" stroke="#191714" stroke-width="3"/>
+  <line x1="94" y1="140" x2="370" y2="140" stroke="#6b6660" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <line x1="93" y1="110" x2="370" y2="70" stroke="#d70217" stroke-width="2"/>
+  <line x1="93" y1="170" x2="370" y2="70" stroke="#d70217" stroke-width="2"/>
+  <line x1="93" y1="140" x2="370" y2="70" stroke="#6b6660" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <path d="M 143 140 A 53 53 0 0 0 141.4 127.2" fill="none" stroke="#191714" stroke-width="1.5"/>
+  <circle cx="370" cy="70" r="4" fill="#d70217"/>
+  <circle cx="370" cy="140" r="4" fill="#191714"/>
+  <line x1="72" y1="110" x2="72" y2="170" stroke="#191714" stroke-width="1.5"/>
+  <line x1="67" y1="110" x2="77" y2="110" stroke="#191714" stroke-width="1.5"/>
+  <line x1="67" y1="170" x2="77" y2="170" stroke="#191714" stroke-width="1.5"/>
+  <line x1="393" y1="70" x2="393" y2="140" stroke="#191714" stroke-width="1.5"/>
+  <line x1="388" y1="70" x2="398" y2="70" stroke="#191714" stroke-width="1.5"/>
+  <line x1="388" y1="140" x2="398" y2="140" stroke="#191714" stroke-width="1.5"/>
+  <line x1="92" y1="265" x2="368" y2="265" stroke="#191714" stroke-width="1.5"/>
+  <polygon points="92,265 104,260 104,270" fill="#191714"/>
+  <polygon points="368,265 356,260 356,270" fill="#191714"/>
+  <text x="38" y="76" font-size="17" text-anchor="middle" fill="#177245">light</text>
+  <text x="64" y="146" font-size="18" text-anchor="middle" fill="#191714">d</text>
+  <text x="108" y="98" font-size="17" fill="#191714">S₁</text>
+  <text x="108" y="196" font-size="17" fill="#191714">S₂</text>
+  <text x="156" y="137" font-size="17" text-anchor="middle" fill="#191714">θ</text>
+  <text x="357" y="64" font-size="17" text-anchor="end" fill="#d70217">P</text>
+  <text x="360" y="160" font-size="17" text-anchor="end" fill="#191714">O</text>
+  <text x="410" y="111" font-size="18" text-anchor="middle" fill="#191714">y</text>
+  <text x="232" y="284" font-size="18" text-anchor="middle" fill="#191714">L</text>
+  <text x="370" y="18" font-size="16" text-anchor="middle" fill="#191714">screen</text>
+  <text x="90" y="18" font-size="16" text-anchor="middle" fill="#191714">two slits</text>
+</svg>

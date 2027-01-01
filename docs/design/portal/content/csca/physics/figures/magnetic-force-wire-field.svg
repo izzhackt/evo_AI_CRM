@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="270" fill="#ffffff"/>
+<circle cx="200" cy="130" r="35" stroke="#6b6660" stroke-width="2" fill="none"/>
+<circle cx="200" cy="130" r="62" stroke="#6b6660" stroke-width="2" fill="none"/>
+<circle cx="200" cy="130" r="110" stroke="#6b6660" stroke-width="2" fill="none"/>
+<circle cx="200" cy="130" r="14" stroke="#191714" stroke-width="2" fill="none"/>
+<circle cx="200" cy="130" r="4" stroke="#191714" stroke-width="2" fill="#191714"/>
+<polygon points="192,95 205,88.5 205,101.5" fill="#191714"/>
+<polygon points="208,165 195,171.5 195,158.5" fill="#191714"/>
+<polygon points="192,68 205,61.5 205,74.5" fill="#191714"/>
+<polygon points="208,192 195,198.5 195,185.5" fill="#191714"/>
+<polygon points="192,20 205,13.5 205,26.5" fill="#191714"/>
+<polygon points="208,240 195,246.5 195,233.5" fill="#191714"/>
+<text x="220" y="137" font-size="19" fill="#191714" text-anchor="start" font-style="italic">I</text>
+<text x="318" y="100" font-size="19" fill="#191714" text-anchor="start" font-style="italic">B</text>
+<text x="12" y="260" font-size="16" fill="#6b6660" text-anchor="start">I: out of the page</text>
+</svg>

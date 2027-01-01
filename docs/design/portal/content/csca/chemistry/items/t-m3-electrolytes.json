@@ -1,0 +1,599 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-electrolytes-001",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "strong-weak",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "Which of these is a weak electrolyte in water?",
+   "options": [
+    {
+     "id": "a",
+     "label": "NaOH",
+     "explain_ru": "Неверно: это сильное основание, оно ионизируется полностью.",
+     "explain_ky": "Туура эмес: бул күчтүү негиз, ал толук иондошот."
+    },
+    {
+     "id": "b",
+     "label": "BaSO₄",
+     "explain_ru": "Неверно: мало растворяется, но всё растворённое распадается на ионы: сильный электролит.",
+     "explain_ky": "Туура эмес: аз эрийт, бирок эриген бөлүгү толук иондорго ажырайт: күчтүү электролит."
+    },
+    {
+     "id": "c",
+     "label": "NH₃·H₂O",
+     "explain_ru": "Верно: слабое основание: ионы дают лишь немногие молекулы.",
+     "explain_ky": "Туура: алсыз негиз: молекулалардын аз гана бөлүгү ион берет."
+    },
+    {
+     "id": "d",
+     "label": "C₂H₅OH",
+     "explain_ru": "Неверно: этанол ионов в растворе не образует: это неэлектролит.",
+     "explain_ky": "Туура эмес: этанол эритмеде ион пайда кылбайт: бул электролит эмес."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Слабый электролит в растворе ионизируется лишь частично.",
+    "NH₃·H₂O ⇌ NH₄⁺ + OH⁻ идёт только в малой степени, поэтому это слабый электролит."
+   ],
+   "solution_ky": [
+    "Алсыз электролит эритмеде жарым-жартылай гана иондошот.",
+    "NH₃·H₂O ⇌ NH₄⁺ + OH⁻ аз гана даражада жүрөт, ошондуктан бул алсыз электролит."
+   ],
+   "terms": [
+    {
+     "en": "weak electrolyte",
+     "ru": "слабый электролит",
+     "ky": "алсыз электролит"
+    },
+    {
+     "en": "strong electrolyte",
+     "ru": "сильный электролит",
+     "ky": "күчтүү электролит"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68781"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-002",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "salt-solution",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Which salt gives a basic solution when dissolved in water?",
+   "options": [
+    {
+     "id": "a",
+     "label": "NaCl",
+     "explain_ru": "Неверно: соль сильного основания и сильной кислоты: среда нейтральная.",
+     "explain_ky": "Туура эмес: күчтүү негиз менен күчтүү кислотанын тузу: чөйрө нейтралдуу."
+    },
+    {
+     "id": "b",
+     "label": "CH₃COONa",
+     "explain_ru": "Верно: ацетат-ион забирает H⁺ у воды, и остаются ионы OH⁻.",
+     "explain_ky": "Туура: ацетат-ион суудан H⁺ алат, OH⁻ иондору калат."
+    },
+    {
+     "id": "c",
+     "label": "NH₄Cl",
+     "explain_ru": "Неверно: гидролизуется ион NH₄⁺: среда кислая.",
+     "explain_ky": "Туура эмес: NH₄⁺ иону гидролизденет: чөйрө кислоталуу."
+    },
+    {
+     "id": "d",
+     "label": "AlCl₃",
+     "explain_ru": "Неверно: гидролизуется ион Al³⁺: среда кислая.",
+     "explain_ky": "Туура эмес: Al³⁺ иону гидролизденет: чөйрө кислоталуу."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Щелочную среду даёт соль сильного основания и слабой кислоты.",
+    "CH₃COO⁻ + H₂O ⇌ CH₃COOH + OH⁻: в растворе появляются ионы OH⁻."
+   ],
+   "solution_ky": [
+    "Щелочтуу чөйрөнү күчтүү негиз менен алсыз кислотанын тузу берет.",
+    "CH₃COO⁻ + H₂O ⇌ CH₃COOH + OH⁻: эритмеде OH⁻ иондору пайда болот."
+   ],
+   "terms": [
+    {
+     "en": "hydrolysis",
+     "ru": "гидролиз",
+     "ky": "гидролиз"
+    },
+    {
+     "en": "basic solution",
+     "ru": "щелочной раствор",
+     "ky": "щелочтуу эритме"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68806"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-003",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "precipitation-q",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "Ksp of AgCl is 1.8×10⁻¹⁰. The concentrations below are those just after mixing. In which mixture does AgCl precipitate?",
+   "options": [
+    {
+     "id": "a",
+     "label": "[Ag⁺] = 1.0×10⁻⁶, [Cl⁻] = 1.0×10⁻⁵ mol/L",
+     "explain_ru": "Неверно: Q = 1.0×10⁻¹¹ меньше Ksp: осадка нет.",
+     "explain_ky": "Туура эмес: Q = 1.0×10⁻¹¹ Ksp ден кичине: чөкмө жок."
+    },
+    {
+     "id": "b",
+     "label": "[Ag⁺] = 1.0×10⁻⁵, [Cl⁻] = 1.0×10⁻⁶ mol/L",
+     "explain_ru": "Неверно: Q = 1.0×10⁻¹¹ меньше Ksp: осадка нет.",
+     "explain_ky": "Туура эмес: Q = 1.0×10⁻¹¹ Ksp ден кичине: чөкмө жок."
+    },
+    {
+     "id": "c",
+     "label": "[Ag⁺] = 1.0×10⁻⁶, [Cl⁻] = 1.0×10⁻⁴ mol/L",
+     "explain_ru": "Неверно: Q = 1.0×10⁻¹⁰ чуть меньше Ksp: раствор ещё не насыщен.",
+     "explain_ky": "Туура эмес: Q = 1.0×10⁻¹⁰ Ksp ден бир аз кичине: эритме али каныккан эмес."
+    },
+    {
+     "id": "d",
+     "label": "[Ag⁺] = 1.0×10⁻⁵, [Cl⁻] = 1.0×10⁻⁴ mol/L",
+     "explain_ru": "Верно: Q = 1.0×10⁻⁹ больше Ksp: выпадает осадок.",
+     "explain_ky": "Туура: Q = 1.0×10⁻⁹ Ksp ден чоң: чөкмө түшөт."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "AgCl выпадает в осадок, когда Q = [Ag⁺][Cl⁻] больше Ksp.",
+    "Это так только при [Ag⁺] = 1.0×10⁻⁵ и [Cl⁻] = 1.0×10⁻⁴: Q = 1.0×10⁻⁹ > 1.8×10⁻¹⁰."
+   ],
+   "solution_ky": [
+    "Q = [Ag⁺][Cl⁻] Ksp ден чоң болгондо AgCl чөкмөгө түшөт.",
+    "Бул [Ag⁺] = 1.0×10⁻⁵ жана [Cl⁻] = 1.0×10⁻⁴ болгондо гана аткарылат: Q = 1.0×10⁻⁹ > 1.8×10⁻¹⁰."
+   ],
+   "terms": [
+    {
+     "en": "solubility product",
+     "ru": "произведение растворимости",
+     "ky": "эригичтик көбөйтүндүсү"
+    },
+    {
+     "en": "precipitate",
+     "ru": "осадок",
+     "ky": "чөкмө"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68811"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-004",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "dilution-weak-acid",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A 0.10 mol/L CH₃COOH solution is diluted with water at constant temperature. Which of these increases?",
+   "options": [
+    {
+     "id": "a",
+     "label": "the percentage of CH₃COOH molecules that are ionised",
+     "explain_ru": "Верно: разбавление смещает равновесие ионизации в сторону ионов.",
+     "explain_ky": "Туура: суюлтуу иондошуу тең салмактуулугун иондор жакка жылдырат."
+    },
+    {
+     "id": "b",
+     "label": "the concentration of H⁺ ions",
+     "explain_ru": "Неверно: объём растёт сильнее, чем число ионов: [H⁺] уменьшается.",
+     "explain_ky": "Туура эмес: иондордун санына караганда көлөм көбүрөөк өсөт: [H⁺] азаят."
+    },
+    {
+     "id": "c",
+     "label": "the concentration of CH₃COO⁻ ions",
+     "explain_ru": "Неверно: концентрация ацетат-ионов при разбавлении тоже уменьшается.",
+     "explain_ky": "Туура эмес: суюлтканда ацетат-иондорунун концентрациясы да азаят."
+    },
+    {
+     "id": "d",
+     "label": "the ionisation constant Ka",
+     "explain_ru": "Неверно: Ka зависит только от температуры.",
+     "explain_ky": "Туура эмес: Ka температурага гана көз каранды."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "При разбавлении равновесие CH₃COOH ⇌ CH₃COO⁻ + H⁺ смещается в сторону ионов.",
+    "Доля ионизированных молекул растёт, концентрации ионов падают, а Ka не меняется."
+   ],
+   "solution_ky": [
+    "Суюлтканда CH₃COOH ⇌ CH₃COO⁻ + H⁺ тең салмактуулугу иондор жакка жылат.",
+    "Иондошкон молекулалардын үлүшү өсөт, иондордун концентрациясы азаят, ал эми Ka өзгөрбөйт."
+   ],
+   "terms": [
+    {
+     "en": "degree of ionisation",
+     "ru": "степень ионизации",
+     "ky": "иондошуу даражасы"
+    },
+    {
+     "en": "dilution",
+     "ru": "разбавление",
+     "ky": "суюлтуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68805"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-005",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "ka-from-ph",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A 0.10 mol/L solution of a weak monoprotic acid HA has pH 3.0. What is the ionisation constant Ka of HA?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.0×10⁻²",
+     "explain_ru": "Неверно: это доля ионизированных молекул, а не константа.",
+     "explain_ky": "Туура эмес: бул константа эмес, иондошкон молекулалардын үлүшү."
+    },
+    {
+     "id": "b",
+     "label": "1.0×10⁻³",
+     "explain_ru": "Неверно: это концентрация ионов H⁺, а не Ka.",
+     "explain_ky": "Туура эмес: бул Ka эмес, H⁺ иондорунун концентрациясы."
+    },
+    {
+     "id": "c",
+     "label": "1.0×10⁻⁵",
+     "explain_ru": "Верно: Ka = (1.0×10⁻³)²/0.10 = 1.0×10⁻⁵.",
+     "explain_ky": "Туура: Ka = (1.0×10⁻³)²/0.10 = 1.0×10⁻⁵."
+    },
+    {
+     "id": "d",
+     "label": "1.0×10⁻⁶",
+     "explain_ru": "Неверно: квадрат взят, но на концентрацию кислоты не разделили.",
+     "explain_ky": "Туура эмес: квадратка көтөрүлгөн, бирок кислотанын концентрациясына бөлүнгөн эмес."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "pH 3.0 означает [H⁺] = [A⁻] = 1.0×10⁻³ моль/л, а [HA] остаётся почти 0.10 моль/л.",
+    "Ka = [H⁺][A⁻]/[HA] = (1.0×10⁻³)²/0.10 = 1.0×10⁻⁵."
+   ],
+   "solution_ky": [
+    "pH 3.0 деген [H⁺] = [A⁻] = 1.0×10⁻³ моль/л дегенди билдирет, ал эми [HA] дээрлик 0.10 моль/л бойдон калат.",
+    "Ka = [H⁺][A⁻]/[HA] = (1.0×10⁻³)²/0.10 = 1.0×10⁻⁵."
+   ],
+   "terms": [
+    {
+     "en": "ionisation constant",
+     "ru": "константа ионизации",
+     "ky": "иондошуу константасы"
+    },
+    {
+     "en": "weak acid",
+     "ru": "слабая кислота",
+     "ky": "алсыз кислота"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68805"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-006",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "hydrolysis-equation",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 50,
+   "figure_key": null,
+   "stem_en": "Which equation shows the hydrolysis of the ammonium ion in water?",
+   "options": [
+    {
+     "id": "a",
+     "label": "NH₄⁺ + H₂O ⇌ NH₃·H₂O + H⁺",
+     "explain_ru": "Верно: NH₄⁺ забирает OH⁻ у воды, остаётся H⁺: среда кислая.",
+     "explain_ky": "Туура: NH₄⁺ суудан OH⁻ алат, H⁺ калат: чөйрө кислоталуу."
+    },
+    {
+     "id": "b",
+     "label": "NH₃·H₂O ⇌ NH₄⁺ + OH⁻",
+     "explain_ru": "Неверно: это ионизация слабого основания, а не гидролиз соли.",
+     "explain_ky": "Туура эмес: бул туздун гидролизи эмес, алсыз негиздин иондошуусу."
+    },
+    {
+     "id": "c",
+     "label": "NH₄⁺ + OH⁻ ⇌ NH₃·H₂O",
+     "explain_ru": "Неверно: это реакция NH₄⁺ со щёлочью, а не с водой.",
+     "explain_ky": "Туура эмес: бул NH₄⁺ ионунун суу менен эмес, щелоч менен реакциясы."
+    },
+    {
+     "id": "d",
+     "label": "H₂O ⇌ H⁺ + OH⁻",
+     "explain_ru": "Неверно: это самоионизация воды, NH₄⁺ в ней не участвует.",
+     "explain_ky": "Туура эмес: бул суунун өзүнүн иондошуусу, анда NH₄⁺ катышпайт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "При гидролизе ион соли реагирует с водой и связывает H⁺ или OH⁻ из неё.",
+    "NH₄⁺ + H₂O ⇌ NH₃·H₂O + H⁺, поэтому растворы солей аммония с сильными кислотами кислые."
+   ],
+   "solution_ky": [
+    "Гидролиз учурунда туздун иону суу менен аракеттенип, андан H⁺ же OH⁻ байланыштырат.",
+    "NH₄⁺ + H₂O ⇌ NH₃·H₂O + H⁺, ошондуктан аммонийдин күчтүү кислоталар менен туздарынын эритмелери кислоталуу."
+   ],
+   "terms": [
+    {
+     "en": "hydrolysis",
+     "ru": "гидролиз",
+     "ky": "гидролиз"
+    },
+    {
+     "en": "ammonium ion",
+     "ru": "ион аммония",
+     "ky": "аммоний иону"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68806"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-007",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "precipitate-conversion",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 50,
+   "figure_key": null,
+   "stem_en": "A little KI solution is added to a suspension of white AgCl, and the solid turns yellow. What does this show?",
+   "options": [
+    {
+     "id": "a",
+     "label": "AgCl is less soluble than AgI",
+     "explain_ru": "Неверно: тогда бы осадок AgCl не превращался в AgI.",
+     "explain_ky": "Туура эмес: анда AgCl чөкмөсү AgI ге айланмак эмес."
+    },
+    {
+     "id": "b",
+     "label": "AgI is less soluble than AgCl",
+     "explain_ru": "Верно: менее растворимая соль образуется из более растворимой.",
+     "explain_ky": "Туура: азыраак эрүүчү туз көбүрөөк эрүүчүдөн пайда болот."
+    },
+    {
+     "id": "c",
+     "label": "I⁻ ions oxidise Ag⁺ ions",
+     "explain_ru": "Неверно: степени окисления не меняются: это обмен ионами.",
+     "explain_ky": "Туура эмес: кычкылдануу даражалары өзгөрбөйт: бул ион алмашуу."
+    },
+    {
+     "id": "d",
+     "label": "AgCl breaks up into silver metal",
+     "explain_ru": "Неверно: серебро было бы тёмным, а жёлтый цвет даёт AgI.",
+     "explain_ky": "Туура эмес: күмүш карарып көрүнмөк, ал эми сары түстү AgI берет."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Идёт превращение осадка: AgCl + I⁻ ⇌ AgI + Cl⁻.",
+    "Это происходит, потому что AgI растворяется намного хуже, чем AgCl (его Ksp меньше)."
+   ],
+   "solution_ky": [
+    "Чөкмөнүн башкасына айлануусу жүрөт: AgCl + I⁻ ⇌ AgI + Cl⁻.",
+    "Бул AgI нин AgCl ге караганда алда канча начар эригендигинен болот (анын Ksp сы кичине)."
+   ],
+   "terms": [
+    {
+     "en": "precipitate conversion",
+     "ru": "превращение осадка",
+     "ky": "чөкмөнүн айлануусу"
+    },
+    {
+     "en": "solubility",
+     "ru": "растворимость",
+     "ky": "эригичтик"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-008",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "ksp-solubility",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "At a certain temperature Ksp of PbI₂ is 3.2×10⁻⁸. What is the molar solubility of PbI₂ in pure water, in mol/L?",
+   "options": [
+    {
+     "id": "a",
+     "label": "8.0×10⁻⁹",
+     "explain_ru": "Неверно: это Ksp/4: забыли извлечь кубический корень.",
+     "explain_ky": "Туура эмес: бул Ksp/4: кубтук тамыр алынган эмес."
+    },
+    {
+     "id": "b",
+     "label": "1.8×10⁻⁴",
+     "explain_ru": "Неверно: это корень квадратный из Ksp, так считают для соли 1:1.",
+     "explain_ky": "Туура эмес: бул Ksp дан алынган квадраттык тамыр, 1:1 туз үчүн ушундай эсептелет."
+    },
+    {
+     "id": "c",
+     "label": "3.2×10⁻³",
+     "explain_ru": "Неверно: это кубический корень из Ksp: не учтено, что [I⁻] = 2s.",
+     "explain_ky": "Туура эмес: бул Ksp дан алынган кубтук тамыр: [I⁻] = 2s экени эске алынган эмес."
+    },
+    {
+     "id": "d",
+     "label": "2.0×10⁻³",
+     "explain_ru": "Верно: 4s³ = 3.2×10⁻⁸, s³ = 8.0×10⁻⁹, s = 2.0×10⁻³.",
+     "explain_ky": "Туура: 4s³ = 3.2×10⁻⁸, s³ = 8.0×10⁻⁹, s = 2.0×10⁻³."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "PbI₂ ⇌ Pb²⁺ + 2I⁻, поэтому [Pb²⁺] = s и [I⁻] = 2s.",
+    "Ksp = s(2s)² = 4s³ = 3.2×10⁻⁸, откуда s = 2.0×10⁻³ моль/л."
+   ],
+   "solution_ky": [
+    "PbI₂ ⇌ Pb²⁺ + 2I⁻, ошондуктан [Pb²⁺] = s жана [I⁻] = 2s.",
+    "Ksp = s(2s)² = 4s³ = 3.2×10⁻⁸, мындан s = 2.0×10⁻³ моль/л."
+   ],
+   "terms": [
+    {
+     "en": "molar solubility",
+     "ru": "молярная растворимость",
+     "ky": "молярдык эригичтик"
+    },
+    {
+     "en": "solubility product",
+     "ru": "произведение растворимости",
+     "ky": "эригичтик көбөйтүндүсү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68811"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-009",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "common-ion",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "Mg(OH)₂ has Ksp = 5.6×10⁻¹². In which liquid does the smallest amount of Mg(OH)₂ dissolve per litre?",
+   "options": [
+    {
+     "id": "a",
+     "label": "pure water",
+     "explain_ru": "Неверно: общего иона нет: растворимость около 10⁻⁴ моль/л, это не самое малое.",
+     "explain_ky": "Туура эмес: жалпы ион жок: эригичтик болжол менен 10⁻⁴ моль/л, бул эң кичине эмес."
+    },
+    {
+     "id": "b",
+     "label": "0.10 mol/L HCl",
+     "explain_ru": "Неверно: кислота расходует OH⁻, и осадок растворяется гораздо сильнее.",
+     "explain_ky": "Туура эмес: кислота OH⁻ ионун сарптайт, чөкмө алда канча көп эрийт."
+    },
+    {
+     "id": "c",
+     "label": "0.10 mol/L MgCl₂",
+     "explain_ru": "Неверно: общий ион Mg²⁺ помогает меньше: растворимость около 4×10⁻⁶ моль/л.",
+     "explain_ky": "Туура эмес: жалпы Mg²⁺ иону азыраак жардам берет: эригичтик болжол менен 4×10⁻⁶ моль/л."
+    },
+    {
+     "id": "d",
+     "label": "0.10 mol/L NaOH",
+     "explain_ru": "Верно: концентрация OH⁻ входит в Ksp в квадрате: растворимость 5.6×10⁻¹⁰ моль/л.",
+     "explain_ky": "Туура: OH⁻ концентрациясы Ksp га квадрат даражасында кирет: эригичтик 5.6×10⁻¹⁰ моль/л."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "В Ksp = [Mg²⁺][OH⁻]² концентрация OH⁻ стоит в квадрате.",
+    "В NaOH растворимость s = Ksp/0.10² = 5.6×10⁻¹⁰ моль/л, в MgCl₂ около 4×10⁻⁶ моль/л.",
+    "Значит, меньше всего Mg(OH)₂ растворяется в растворе NaOH."
+   ],
+   "solution_ky": [
+    "Ksp = [Mg²⁺][OH⁻]² туюнтмасында OH⁻ концентрациясы квадратта турат.",
+    "NaOH эритмесинде эригичтик s = Ksp/0.10² = 5.6×10⁻¹⁰ моль/л, MgCl₂ эритмесинде болжол менен 4×10⁻⁶ моль/л.",
+    "Демек Mg(OH)₂ эң аз NaOH эритмесинде эрийт."
+   ],
+   "terms": [
+    {
+     "en": "common ion effect",
+     "ru": "влияние общего иона",
+     "ky": "жалпы иондун таасири"
+    },
+    {
+     "en": "solubility",
+     "ru": "растворимость",
+     "ky": "эригичтик"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68811"
+    ]
+   }
+  }
+ ]
+}

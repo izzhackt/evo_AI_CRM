@@ -1,0 +1,7 @@
+{
+ "figure_key": "reaction-rate-gas-volume",
+ "view_box": "0 0 420 280",
+ "alt_ru": "График объёма CO₂ от времени. P растёт медленно и выходит на V. R растёт вдвое быстрее и выходит на V. Q растёт вдвое быстрее и выходит на 2V. S начинается как P и выходит на 2V.",
+ "alt_ky": "CO₂ көлөмүнүн убакытка көз карандылыгы. P жай өсүп V деңгээлине чыгат. R эки эсе тез өсүп V деңгээлине чыгат. Q эки эсе тез өсүп 2V деңгээлине чыгат. S P сыяктуу башталып 2V деңгээлине чыгат.",
+ "alt_en": "Volume of CO₂ against time. P rises slowly and levels off at V. R rises twice as fast and levels off at V. Q rises twice as fast and levels off at 2V. S starts like P and levels off at 2V."
+}

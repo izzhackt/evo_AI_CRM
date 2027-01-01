@@ -1,0 +1,595 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-first-law-001",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "first-law-signs",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A gas absorbs 800 J of heat and does 300 J of work on its surroundings. What is the change in its internal energy?",
+   "options": [
+    {
+     "id": "a",
+     "label": "+500 J",
+     "explain_ru": "Верно: газ сам совершил 300 Дж, значит $W = -300$ Дж и $\\Delta U = Q + W = 800 - 300 = 500$ Дж.",
+     "explain_ky": "Туура: газ өзү 300 Дж жумуш аткарды, демек $W = -300$ Дж жана $\\Delta U = Q + W = 800 - 300 = 500$ Дж."
+    },
+    {
+     "id": "b",
+     "label": "+1100 J",
+     "explain_ru": "Неверно: это $800 + 300$: работа самого газа взята со знаком плюс, а должно быть $W = -300$ Дж.",
+     "explain_ky": "Туура эмес: бул $800 + 300$: газдын өз жумушу плюс белгиси менен алынган, ал эми $W = -300$ Дж болушу керек."
+    },
+    {
+     "id": "c",
+     "label": "−500 J",
+     "explain_ru": "Неверно: знаки перевёрнуты: тепло вошло в газ, его энергия выросла.",
+     "explain_ky": "Туура эмес: белгилер тескери: жылуулук газга кирди, анын энергиясы өстү."
+    },
+    {
+     "id": "d",
+     "label": "+800 J",
+     "explain_ru": "Неверно: не учтена энергия, потраченная на работу.",
+     "explain_ky": "Туура эмес: жумушка сарпталган энергия эске алынган эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$Q = +800$ Дж. Газ сам совершает работу, значит $W = -300$ Дж.",
+    "$\\Delta U = Q + W = 800 - 300 = +500$ Дж."
+   ],
+   "solution_ky": [
+    "$Q = +800$ Дж. Газ өзү жумуш аткарат, демек $W = -300$ Дж.",
+    "$\\Delta U = Q + W = 800 - 300 = +500$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "first law of thermodynamics",
+     "ru": "первый закон термодинамики",
+     "ky": "термодинамиканын биринчи мыйзамы"
+    },
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42232"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-002",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "isochoric-heating-energy",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A gas in a rigid container receives 250 J of heat. Which statement is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The gas does 250 J of work and ΔU = 0",
+     "explain_ru": "Неверно: так бывает при изотермическом расширении, а здесь объём постоянен.",
+     "explain_ky": "Туура эмес: мындай изотермалык кеңейүүдө болот, бул жерде болсо көлөм туруктуу."
+    },
+    {
+     "id": "b",
+     "label": "The gas does 250 J of work and ΔU = +250 J",
+     "explain_ru": "Неверно: энергия посчитана дважды: 250 Дж нельзя потратить и на работу, и на нагревание.",
+     "explain_ky": "Туура эмес: энергия эки жолу эсептелген: 250 Дж жумушка да, ысытууга да кете албайт."
+    },
+    {
+     "id": "c",
+     "label": "No work is done and ΔU = −250 J",
+     "explain_ru": "Неверно: тепло вошло в газ, значит внутренняя энергия растёт.",
+     "explain_ky": "Туура эмес: жылуулук газга кирди, демек ички энергия өсөт."
+    },
+    {
+     "id": "d",
+     "label": "No work is done and ΔU = +250 J",
+     "explain_ru": "Верно: объём не меняется, поэтому работы нет, и всё тепло идёт во внутреннюю энергию.",
+     "explain_ky": "Туура: көлөм өзгөрбөйт, ошондуктан жумуш жок жана бүт жылуулук ички энергияга кетет."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Жёсткий сосуд: $\\Delta V = 0$, значит $W = 0$.",
+    "$\\Delta U = Q + W = 250$ Дж."
+   ],
+   "solution_ky": [
+    "Катуу идиш: $\\Delta V = 0$, демек $W = 0$.",
+    "$\\Delta U = Q + W = 250$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "isochoric process",
+     "ru": "изохорный процесс",
+     "ky": "изохоралык процесс"
+    },
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42233"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-003",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "adiabatic-compression",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "An ideal gas in a thermally insulated cylinder is compressed quickly, and 120 J of work is done on it. What happens to the gas?",
+   "options": [
+    {
+     "id": "a",
+     "label": "ΔU = −120 J and its temperature falls",
+     "explain_ru": "Неверно: так было бы, если бы газ сам расширялся и совершал работу.",
+     "explain_ky": "Туура эмес: газ өзү кеңейип, жумуш аткарса, ушундай болмок."
+    },
+    {
+     "id": "b",
+     "label": "ΔU = +120 J and its temperature rises",
+     "explain_ru": "Верно: $Q = 0$, а работа над газом $W = +120$ Дж идёт в его внутреннюю энергию, поэтому он нагревается.",
+     "explain_ky": "Туура: $Q = 0$, ал эми газдын үстүнөн аткарылган $W = +120$ Дж жумуш анын ички энергиясына кетет, ошондуктан газ ысыйт."
+    },
+    {
+     "id": "c",
+     "label": "ΔU = 0 and its temperature stays the same",
+     "explain_ru": "Неверно: это изотермический процесс, а при теплоизоляции тепло не может уйти.",
+     "explain_ky": "Туура эмес: бул изотермалык процесс, ал эми жылуулук изоляциясында жылуулук чыга албайт."
+    },
+    {
+     "id": "d",
+     "label": "ΔU = +120 J and its temperature stays the same",
+     "explain_ru": "Неверно: у идеального газа рост внутренней энергии означает рост температуры.",
+     "explain_ky": "Туура эмес: идеалдуу газда ички энергиянын өсүшү температуранын көтөрүлүшүн билдирет."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Теплообмена нет: $Q = 0$.",
+    "Работу 120 Дж совершают над газом: $W = +120$ Дж, значит $\\Delta U = Q + W = +120$ Дж.",
+    "Температура идеального газа растёт."
+   ],
+   "solution_ky": [
+    "Жылуулук алмашуу жок: $Q = 0$.",
+    "120 Дж жумуш газдын үстүнөн аткарылат: $W = +120$ Дж, демек $\\Delta U = Q + W = +120$ Дж.",
+    "Идеалдуу газдын температурасы көтөрүлөт."
+   ],
+   "terms": [
+    {
+     "en": "adiabatic process",
+     "ru": "адиабатный процесс",
+     "ky": "адиабаталык процесс"
+    },
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42233"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-004",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "isobaric-work",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A gas expands at a constant pressure of 2.0×10⁵ Pa from a volume of 1.0 L to 2.5 L. How much work does it do?",
+   "options": [
+    {
+     "id": "a",
+     "label": "500 J",
+     "explain_ru": "Неверно: взят конечный объём вместо изменения объёма.",
+     "explain_ky": "Туура эмес: көлөмдүн өзгөрүшүнүн ордуна акыркы көлөм алынган."
+    },
+    {
+     "id": "b",
+     "label": "200 J",
+     "explain_ru": "Неверно: взят начальный объём вместо изменения объёма.",
+     "explain_ky": "Туура эмес: көлөмдүн өзгөрүшүнүн ордуна баштапкы көлөм алынган."
+    },
+    {
+     "id": "c",
+     "label": "300 J",
+     "explain_ru": "Верно: работа газа $p\\Delta V = 2.0\\times10^5\\cdot 1.5\\times10^{-3} = 300$ Дж.",
+     "explain_ky": "Туура: газдын жумушу $p\\Delta V = 2.0\\times10^5\\cdot 1.5\\times10^{-3} = 300$ Дж."
+    },
+    {
+     "id": "d",
+     "label": "700 J",
+     "explain_ru": "Неверно: объёмы сложены вместо вычитания.",
+     "explain_ky": "Туура эмес: көлөмдөр кемитилбей, кошулган."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "$\\Delta V = 2.5 - 1.0 = 1.5$ л $= 1.5\\times10^{-3}$ м³.",
+    "Работа газа $p\\Delta V = 300$ Дж (работа над газом $W = -300$ Дж)."
+   ],
+   "solution_ky": [
+    "$\\Delta V = 2.5 - 1.0 = 1.5$ л $= 1.5\\times10^{-3}$ м³.",
+    "Газдын жумушу $p\\Delta V = 300$ Дж (газдын үстүнөн аткарылган жумуш $W = -300$ Дж)."
+   ],
+   "terms": [
+    {
+     "en": "work done by the gas",
+     "ru": "работа газа",
+     "ky": "газдын жумушу"
+    },
+    {
+     "en": "isobaric process",
+     "ru": "изобарный процесс",
+     "ky": "изобаралык процесс"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-005",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "isothermal-heat",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "An ideal gas expands at constant temperature and does 400 J of work. What is the heat Q transferred to the gas (positive when heat enters the gas)?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0 J",
+     "explain_ru": "Неверно: постоянная температура не значит, что тепла нет: без него газ не мог бы совершать работу при той же энергии.",
+     "explain_ky": "Туура эмес: туруктуу температура жылуулук жок дегенди билдирбейт: ансыз газ энергиясы өзгөрбөй туруп жумуш аткара алмак эмес."
+    },
+    {
+     "id": "b",
+     "label": "−400 J",
+     "explain_ru": "Неверно: знак перевёрнут: газ получает тепло, а не отдаёт.",
+     "explain_ky": "Туура эмес: белги тескери: газ жылуулук бербейт, алат."
+    },
+    {
+     "id": "c",
+     "label": "+800 J",
+     "explain_ru": "Неверно: внутренняя энергия идеального газа не меняется, поэтому прибавлять её нечего.",
+     "explain_ky": "Туура эмес: идеалдуу газдын ички энергиясы өзгөрбөйт, ошондуктан кошо турган эч нерсе жок."
+    },
+    {
+     "id": "d",
+     "label": "+400 J",
+     "explain_ru": "Верно: $\\Delta U = 0$, а $W = -400$ Дж, поэтому $Q = \\Delta U - W = +400$ Дж.",
+     "explain_ky": "Туура: $\\Delta U = 0$, ал эми $W = -400$ Дж, ошондуктан $Q = \\Delta U - W = +400$ Дж."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Температура постоянна, значит $\\Delta U = 0$. Газ сам совершает 400 Дж работы: $W = -400$ Дж.",
+    "Из $\\Delta U = Q + W$ следует $Q = \\Delta U - W = +400$ Дж."
+   ],
+   "solution_ky": [
+    "Температура туруктуу, демек $\\Delta U = 0$. Газ өзү 400 Дж жумуш аткарат: $W = -400$ Дж.",
+    "$\\Delta U = Q + W$ болгондуктан $Q = \\Delta U - W = +400$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "isothermal process",
+     "ru": "изотермический процесс",
+     "ky": "изотермалык процесс"
+    },
+    {
+     "en": "heat",
+     "ru": "количество теплоты",
+     "ky": "жылуулук саны"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42233"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-006",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "work-on-gas",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Surroundings do 150 J of work on a gas while the gas releases 90 J of heat. What is the change in the internal energy of the gas?",
+   "options": [
+    {
+     "id": "a",
+     "label": "−60 J",
+     "explain_ru": "Неверно: знаки обоих слагаемых перевёрнуты.",
+     "explain_ky": "Туура эмес: эки кошулуучунун тең белгиси тескери алынган."
+    },
+    {
+     "id": "b",
+     "label": "+60 J",
+     "explain_ru": "Верно: $Q = -90$ Дж, работа над газом $W = +150$ Дж: $\\Delta U = Q + W = -90 + 150 = 60$ Дж.",
+     "explain_ky": "Туура: $Q = -90$ Дж, газдын үстүнөн аткарылган жумуш $W = +150$ Дж: $\\Delta U = Q + W = -90 + 150 = 60$ Дж."
+    },
+    {
+     "id": "c",
+     "label": "+240 J",
+     "explain_ru": "Неверно: отданное тепло нужно вычесть, а оно прибавлено.",
+     "explain_ky": "Туура эмес: берилген жылуулук кемитилиши керек эле, ал кошулган."
+    },
+    {
+     "id": "d",
+     "label": "−240 J",
+     "explain_ru": "Неверно: работа над газом увеличивает его энергию, а здесь она вычтена.",
+     "explain_ky": "Туура эмес: газдын үстүнөн аткарылган жумуш энергияны көбөйтөт, бул жерде ал кемитилген."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Газ отдаёт тепло: $Q = -90$ Дж. Работу совершают над газом: $W = +150$ Дж.",
+    "$\\Delta U = Q + W = -90 + 150 = +60$ Дж."
+   ],
+   "solution_ky": [
+    "Газ жылуулук берет: $Q = -90$ Дж. Жумуш газдын үстүнөн аткарылат: $W = +150$ Дж.",
+    "$\\Delta U = Q + W = -90 + 150 = +60$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "first law of thermodynamics",
+     "ru": "первый закон термодинамики",
+     "ky": "термодинамиканын биринчи мыйзамы"
+    },
+    {
+     "en": "work done on the gas",
+     "ru": "работа над газом",
+     "ky": "газдын үстүнөн аткарылган жумуш"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-007",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "work-from-graph",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": "first-law-line",
+   "stem_en": "A gas goes from state A to state B along the straight line shown on the pressure-volume diagram. How much work does the gas do?",
+   "options": [
+    {
+     "id": "a",
+     "label": "400 J",
+     "explain_ru": "Верно: площадь под отрезком: средняя высота $2.0\\times10^5$ Па, ширина $2.0\\times10^{-3}$ м³.",
+     "explain_ky": "Туура: кесиндинин астындагы аянт: орточо бийиктиги $2.0\\times10^5$ Па, туурасы $2.0\\times10^{-3}$ м³."
+    },
+    {
+     "id": "b",
+     "label": "600 J",
+     "explain_ru": "Неверно: взято конечное давление, а оно есть только в точке B.",
+     "explain_ky": "Туура эмес: акыркы басым алынган, ал B чекитинде гана болот."
+    },
+    {
+     "id": "c",
+     "label": "200 J",
+     "explain_ru": "Неверно: взято начальное давление, а оно есть только в точке A.",
+     "explain_ky": "Туура эмес: баштапкы басым алынган, ал A чекитинде гана болот."
+    },
+    {
+     "id": "d",
+     "label": "900 J",
+     "explain_ru": "Неверно: это произведение давления и объёма в точке B, а не площадь под графиком.",
+     "explain_ky": "Туура эмес: бул B чекитиндеги басым менен көлөмдүн көбөйтүндүсү, графиктин астындагы аянт эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Работа газа равна площади под графиком на p-V диаграмме.",
+    "Фигура это трапеция: работа газа $\\frac{(1.0 + 3.0)\\times10^5}{2}\\cdot 2.0\\times10^{-3} = 400$ Дж ($W = -400$ Дж)."
+   ],
+   "solution_ky": [
+    "Газдын жумушу p-V диаграммасында графиктин астындагы аянтка барабар.",
+    "Бул фигура трапеция: газдын жумушу $\\frac{(1.0 + 3.0)\\times10^5}{2}\\cdot 2.0\\times10^{-3} = 400$ Дж ($W = -400$ Дж)."
+   ],
+   "terms": [
+    {
+     "en": "work done by the gas",
+     "ru": "работа газа",
+     "ky": "газдын жумушу"
+    },
+    {
+     "en": "area under the graph",
+     "ru": "площадь под графиком",
+     "ky": "графиктин астындагы аянт"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-008",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "monatomic-internal-energy",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The temperature of 2.0 mol of a monatomic ideal gas rises by 100 K. What is the change in its internal energy? Take R = 8.31 J/(mol·K).",
+   "options": [
+    {
+     "id": "a",
+     "label": "1662 J",
+     "explain_ru": "Неверно: потерян множитель 3/2.",
+     "explain_ky": "Туура эмес: 3/2 көбөйтүүчүсү жоголгон."
+    },
+    {
+     "id": "b",
+     "label": "4155 J",
+     "explain_ru": "Неверно: взят множитель 5/2: это тепло при изобарном нагревании, а не изменение энергии.",
+     "explain_ky": "Туура эмес: 5/2 көбөйтүүчүсү алынган: бул изобаралык ысытуудагы жылуулук, энергиянын өзгөрүшү эмес."
+    },
+    {
+     "id": "c",
+     "label": "2493 J",
+     "explain_ru": "Верно: $\\Delta U = \\frac{3}{2}nR\\Delta T = 1.5\\cdot 2.0\\cdot 8.31\\cdot 100 = 2493$ Дж.",
+     "explain_ky": "Туура: $\\Delta U = \\frac{3}{2}nR\\Delta T = 1.5\\cdot 2.0\\cdot 8.31\\cdot 100 = 2493$ Дж."
+    },
+    {
+     "id": "d",
+     "label": "1247 J",
+     "explain_ru": "Неверно: забыто число молей 2.0.",
+     "explain_ky": "Туура эмес: 2.0 моль саны унутулган."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Для одноатомного газа $\\Delta U = \\frac{3}{2}nR\\Delta T$.",
+    "$\\Delta U = 1.5\\cdot 2.0\\cdot 8.31\\cdot 100 = 2493$ Дж."
+   ],
+   "solution_ky": [
+    "Бир атомдуу газ үчүн $\\Delta U = \\frac{3}{2}nR\\Delta T$.",
+    "$\\Delta U = 1.5\\cdot 2.0\\cdot 8.31\\cdot 100 = 2493$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    },
+    {
+     "en": "monatomic gas",
+     "ru": "одноатомный газ",
+     "ky": "бир атомдуу газ"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-009",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "cycle-net-heat",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 100,
+   "figure_key": "first-law-cycle",
+   "stem_en": "A gas goes once around the cycle shown on the pressure-volume diagram, in the direction of the arrows. What is the net heat transfer for one cycle?",
+   "options": [
+    {
+     "id": "a",
+     "label": "600 J released by the gas",
+     "explain_ru": "Неверно: при обходе по часовой стрелке работа газа положительна, значит тепло поглощается.",
+     "explain_ky": "Туура эмес: саат жебеси боюнча өткөндө газдын жумушу оң, демек жылуулук сиңирилет."
+    },
+    {
+     "id": "b",
+     "label": "600 J absorbed by the gas",
+     "explain_ru": "Верно: $\\Delta U = 0$, поэтому $Q = -W$, то есть тепло равно работе газа: площадь прямоугольника $2.0\\times10^5\\cdot 3.0\\times10^{-3} = 600$ Дж.",
+     "explain_ky": "Туура: $\\Delta U = 0$, ошондуктан $Q = -W$, башкача айтканда жылуулук газдын жумушуна барабар: тик бурчтуктун аянты $2.0\\times10^5\\cdot 3.0\\times10^{-3} = 600$ Дж."
+    },
+    {
+     "id": "c",
+     "label": "0 J",
+     "explain_ru": "Неверно: за цикл равно нулю изменение внутренней энергии, а не теплота.",
+     "explain_ky": "Туура эмес: цикл ичинде нөлгө жылуулук эмес, ички энергиянын өзгөрүшү барабар."
+    },
+    {
+     "id": "d",
+     "label": "1500 J absorbed by the gas",
+     "explain_ru": "Неверно: это произведение наибольшего давления и наибольшего объёма, а не площадь цикла.",
+     "explain_ky": "Туура эмес: бул эң чоң басым менен эң чоң көлөмдүн көбөйтүндүсү, циклдин аянты эмес."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "В цикле $\\Delta U = 0$, значит $Q = -W$: тепло равно работе газа.",
+    "Работа газа равна площади внутри цикла: $(3.0 - 1.0)\\times10^5\\cdot(5.0 - 2.0)\\times10^{-3} = 600$ Дж.",
+    "Обход по часовой стрелке: работа газа положительна ($W = -600$ Дж), газ поглощает 600 Дж."
+   ],
+   "solution_ky": [
+    "Циклде $\\Delta U = 0$, демек $Q = -W$: жылуулук газдын жумушуна барабар.",
+    "Газдын жумушу циклдин ичиндеги аянтка барабар: $(3.0 - 1.0)\\times10^5\\cdot(5.0 - 2.0)\\times10^{-3} = 600$ Дж.",
+    "Саат жебеси боюнча өтүү: газдын жумушу оң ($W = -600$ Дж), газ 600 Дж сиңирет."
+   ],
+   "terms": [
+    {
+     "en": "cycle",
+     "ru": "цикл",
+     "ky": "цикл"
+    },
+    {
+     "en": "first law of thermodynamics",
+     "ru": "первый закон термодинамики",
+     "ky": "термодинамиканын биринчи мыйзамы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42233"
+    ]
+   }
+  }
+ ]
+}

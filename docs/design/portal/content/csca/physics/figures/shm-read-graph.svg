@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 250" width="420" height="250" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Displacement x in centimetres versus time t in seconds</title>
+<rect width="420" height="250" rx="12" fill="#ffffff"/>
+<line x1="60" y1="50" x2="380" y2="50" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="60" y1="90" x2="380" y2="90" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="60" y1="170" x2="380" y2="170" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="60" y1="210" x2="380" y2="210" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="140" y1="50" x2="140" y2="210" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="220" y1="50" x2="220" y2="210" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="300" y1="50" x2="300" y2="210" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="380" y1="50" x2="380" y2="210" stroke="#e4dfd7" stroke-width="1" stroke-linecap="round"/>
+<line x1="40" y1="130" x2="398" y2="130" stroke="#191714" stroke-width="2" stroke-linecap="round"/>
+<polygon points="408,130 398,135 398,125" fill="#191714"/>
+<line x1="60" y1="232" x2="60" y2="26" stroke="#191714" stroke-width="2" stroke-linecap="round"/>
+<polygon points="60,16 65,26 55,26" fill="#191714"/>
+<path d="M60,130 L62,123.7 L64,117.5 L66,111.3 L68,105.3 L70,99.4 L72,93.7 L74,88.2 L76,83 L78,78 L80,73.4 L82,69.2 L84,65.3 L86,61.8 L88,58.7 L90,56.1 L92,53.9 L94,52.2 L96,51 L98,50.2 L100,50 L102,50.2 L104,51 L106,52.2 L108,53.9 L110,56.1 L112,58.7 L114,61.8 L116,65.3 L118,69.2 L120,73.4 L122,78 L124,83 L126,88.2 L128,93.7 L130,99.4 L132,105.3 L134,111.3 L136,117.5 L138,123.7 L140,130 L142,136.3 L144,142.5 L146,148.7 L148,154.7 L150,160.6 L152,166.3 L154,171.8 L156,177 L158,182 L160,186.6 L162,190.8 L164,194.7 L166,198.2 L168,201.3 L170,203.9 L172,206.1 L174,207.8 L176,209 L178,209.8 L180,210 L182,209.8 L184,209 L186,207.8 L188,206.1 L190,203.9 L192,201.3 L194,198.2 L196,194.7 L198,190.8 L200,186.6 L202,182 L204,177 L206,171.8 L208,166.3 L210,160.6 L212,154.7 L214,148.7 L216,142.5 L218,136.3 L220,130 L222,123.7 L224,117.5 L226,111.3 L228,105.3 L230,99.4 L232,93.7 L234,88.2 L236,83 L238,78 L240,73.4 L242,69.2 L244,65.3 L246,61.8 L248,58.7 L250,56.1 L252,53.9 L254,52.2 L256,51 L258,50.2 L260,50 L262,50.2 L264,51 L266,52.2 L268,53.9 L270,56.1 L272,58.7 L274,61.8 L276,65.3 L278,69.2 L280,73.4 L282,78 L284,83 L286,88.2 L288,93.7 L290,99.4 L292,105.3 L294,111.3 L296,117.5 L298,123.7 L300,130 L302,136.3 L304,142.5 L306,148.7 L308,154.7 L310,160.6 L312,166.3 L314,171.8 L316,177 L318,182 L320,186.6 L322,190.8 L324,194.7 L326,198.2 L328,201.3 L330,203.9 L332,206.1 L334,207.8 L336,209 L338,209.8 L340,210 L342,209.8 L344,209 L346,207.8 L348,206.1 L350,203.9 L352,201.3 L354,198.2 L356,194.7 L358,190.8 L360,186.6 L362,182 L364,177 L366,171.8 L368,166.3 L370,160.6 L372,154.7 L374,148.7 L376,142.5 L378,136.3 L380,130" fill="none" stroke="#d70217" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="140" y1="126" x2="140" y2="134" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="135" y="150" font-size="16" text-anchor="end" fill="#191714">0.4</text>
+<line x1="220" y1="126" x2="220" y2="134" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="225" y="150" font-size="16" text-anchor="start" fill="#191714">0.8</text>
+<line x1="300" y1="126" x2="300" y2="134" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="295" y="150" font-size="16" text-anchor="end" fill="#191714">1.2</text>
+<line x1="380" y1="126" x2="380" y2="134" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="385" y="150" font-size="16" text-anchor="start" fill="#191714">1.6</text>
+<line x1="56" y1="50" x2="64" y2="50" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="50" y="56" font-size="16" text-anchor="end" fill="#191714">4</text>
+<line x1="56" y1="90" x2="64" y2="90" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="50" y="96" font-size="16" text-anchor="end" fill="#191714">2</text>
+<line x1="56" y1="170" x2="64" y2="170" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="50" y="176" font-size="16" text-anchor="end" fill="#191714">−2</text>
+<line x1="56" y1="210" x2="64" y2="210" stroke="#191714" stroke-width="1.5" stroke-linecap="round"/>
+<text x="50" y="216" font-size="16" text-anchor="end" fill="#191714">−4</text>
+<text x="50" y="150" font-size="16" text-anchor="end" fill="#191714">0</text>
+<text x="70" y="22" font-size="16" text-anchor="start" fill="#191714">x, cm</text>
+<text x="412" y="118" font-size="16" text-anchor="end" fill="#191714">t, s</text>
+</svg>

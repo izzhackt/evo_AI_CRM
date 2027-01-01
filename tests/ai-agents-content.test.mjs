@@ -116,6 +116,7 @@ test("расписание: поручение есть у «Директора�
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
   assert.ok(schedule.includes("b2b_report"), "в schedule_prompt нет b2b_report");
+  assert.ok(schedule.includes("marketing_report"), "в schedule_prompt нет marketing_report");
   // «Партнёры»: расписание по умолчанию не задано (contract.ts, scheduleCron null); поручение нужно, когда его включат.
   const partners = AI_AGENT_DEFAULTS.b2b.schedulePrompt;
   for (const tool of ["list_partners", "draft_partner_message", "add_partner", "notify_staff"]) assert.ok(partners.includes(tool), `b2b: ${tool}`);
@@ -344,6 +345,8 @@ test("инструменты в промптах существуют в рее�
     "answered_within", "within_1h", "missed_without_callback", "missed_without_callback_total",
     // b2b_report.
     "by_stage", "by_kind", "waiting_for_us", "first_time", "partnership_leads",
+    // marketing_report.
+    "leads_with_contract", "cost_per_lead", "cost_per_contract", "at_least", "small_sample", "spend_covers_period",
   ]) known.add(extra);
   const unknown = new Set();
   for (const { text } of allTexts()) {

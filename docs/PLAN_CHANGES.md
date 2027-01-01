@@ -66118,3 +66118,21 @@ Decision: one open event run per agent (a run whose session may exist, including
 Validation impact: SQL suite `platform_ai_agent_event_queue.sql` in the migration boundary; dispatch, maintenance, MCP and webhook tests updated.
 
 Reviewer notes: while an event run is open, a staff «Поручить» to the same agent is limited the same way (tools cannot tell runs apart). An open «Авто» run of a curator keeps its case tools; its cases are also readable by an event run of the same agent that is open at the same time (that union is how «Авто» was built, not changed here).
+
+## 2027-01-02 - Closer prepares no reply on an incoming message
+
+Date: 2027-01-02, workspace timezone.
+
+Author: Claude (closer-common thread), working rule set by the lead session of the agent fix plan (on the owner's decision that one assistant answers the client); the owner has not seen this rule yet.
+
+Change type: acceptance criteria.
+
+Affected plan section: AI agents, Closer (`sales`), incoming WhatsApp event.
+
+Reason: the chat assistant and Closer could prepare two different drafts for one client message.
+
+Decision: on an incoming-message event only the chat assistant writes the reply. Closer in that run keeps notes and tasks; `send_message` to that client (the chat, another chat of the same lead, or the case portal) returns a plain `not_created` result from the database. Drafts stay for website requests, staff assignments (an authority code always works) and staff-prepared follow-ups; «Одобрить и отправить» is unchanged. Cost: by day a ready draft no longer appears by itself; the seller presses «Помочь с ответом».
+
+Validation impact: new SQL suite `platform_ai_agent_closer_no_reply.sql` in the migration boundary.
+
+Reviewer notes: the database identifies the agent, not the run, so while such a run is open (up to an hour) Closer also refuses a code-less draft to that client from a staff assignment. A saved «Правила агента» text for Closer replaces the new rules; the refusal still holds.

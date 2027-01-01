@@ -3,7 +3,7 @@ import "server-only";
 import { isStaffPreview } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
-import { parseB2bBoard, parseB2bCard, type B2bBoard, type B2bCard } from "./b2b.ts";
+import { B2B_FEED_PAGE, parseB2bBoard, parseB2bCard, type B2bBoard, type B2bCard } from "./b2b.ts";
 
 /**
  * «Партнёры»: чтение только настоящему системному администратору (дешёвый отказ до базы; настоящую проверку делают
@@ -37,6 +37,8 @@ export function readB2bBoard(actor: ActivePlatformActor, open: Open = createSupa
   return read(actor, "b2b_board_v1", {}, parseB2bBoard, open);
 }
 
-export function readB2bCard(actor: ActivePlatformActor, partnerId: string, open: Open = createSupabaseServerClient): Promise<B2bRead<B2bCard>> {
-  return read(actor, "b2b_partner_v1", { p_partner_id: partnerId }, parseB2bCard, open);
+/** `letters` — сколько последних сообщений переписки нужно экрану. */
+export function readB2bCard(actor: ActivePlatformActor, partnerId: string, letters: number = B2B_FEED_PAGE,
+  open: Open = createSupabaseServerClient): Promise<B2bRead<B2bCard>> {
+  return read(actor, "b2b_partner_v1", { p_partner_id: partnerId, p_feed_limit: letters }, parseB2bCard, open);
 }

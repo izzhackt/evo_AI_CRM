@@ -15,16 +15,37 @@ export const B2B_STAGE_LABELS: Readonly<Record<B2bStage, string>> = {
   declined: "Не интересно",
 };
 
-export const B2B_KINDS = ["school", "learning_center", "language_school", "agency", "employer", "other"] as const;
+export const B2B_KINDS = [
+  "school", "learning_center", "language_school", "university", "agency", "platform", "marketing", "government", "employer", "other",
+] as const;
 export type B2bKind = (typeof B2B_KINDS)[number];
 export const B2B_KIND_LABELS: Readonly<Record<B2bKind, string>> = {
   school: "Школа",
   learning_center: "Учебный центр",
   language_school: "Языковые курсы",
+  university: "Вуз",
   agency: "Агентство",
+  platform: "Платформа",
+  marketing: "Маркетинг",
+  government: "Госорган",
   employer: "Работодатель",
   other: "Другое",
 };
+/** Названия групп в фильтре списка. */
+export const B2B_KIND_GROUP_LABELS: Readonly<Record<B2bKind, string>> = {
+  school: "Школы",
+  learning_center: "Учебные центры",
+  language_school: "Языковые курсы",
+  university: "Вузы",
+  agency: "Агентства",
+  platform: "Платформы",
+  marketing: "Маркетинг",
+  government: "Госорганы",
+  employer: "Работодатели",
+  other: "Другое",
+};
+/** Своя страна в строке списка не повторяется. */
+export const B2B_HOME_COUNTRY = "Кыргызстан";
 
 export const B2B_PRIORITIES = ["high", "normal", "low"] as const;
 export type B2bPriority = (typeof B2B_PRIORITIES)[number];
@@ -102,6 +123,8 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.agent.draft.save": "Подготовил черновик",
   "b2b.agent.note.add": "Заметка",
   "b2b.agent.stop.set": "Отметил «Не писать»",
+  "b2b.reply.not.needed": "Ответ не нужен",
+  "b2b.import": "Переписка загружена из почты",
 };
 
 export type B2bBoardPartner = Readonly<{
@@ -109,6 +132,9 @@ export type B2bBoardPartner = Readonly<{
   name: string;
   kind: B2bKind;
   city: string | null;
+  country: string | null;
+  /** Адреса, номера и ники — только для поиска по списку. */
+  addresses: readonly string[];
   stage: B2bStage;
   priority: B2bPriority;
   doNotContact: boolean;
@@ -145,6 +171,10 @@ export type B2bFeedItem = Readonly<{
   conversationId: string | null;
   /** Номер или ник этого чата. */
   chatLabel: string | null;
+  /** Отправитель, получатели и имена вложений письма из почты. */
+  sender: string | null;
+  recipients: string | null;
+  attachments: readonly string[];
 }>;
 
 export type B2bPending = Readonly<{
@@ -178,6 +208,7 @@ export type B2bPartner = Readonly<{
   name: string;
   kind: B2bKind;
   city: string | null;
+  country: string | null;
   website: string | null;
   summary: string | null;
   source: "manual" | "agent_search" | "inbound_chat" | "website";
@@ -193,7 +224,11 @@ export type B2bPartner = Readonly<{
 export type B2bCard = Readonly<{
   partner: B2bPartner;
   contacts: readonly B2bContact[];
+  /** Последние сообщения; всего их `feedTotal`. */
   feed: readonly B2bFeedItem[];
+  feedTotal: number;
+  /** Когда пришло входящее, которое ждёт ответа; null — ждать нечего или отмечено «Ответ не нужен». */
+  awaitingSince: string | null;
   pending: B2bPending | null;
   chats: readonly B2bChat[];
   log: readonly B2bLogEntry[];
@@ -228,6 +263,44 @@ export function b2bGroups(partners: readonly B2bBoardPartner[]): readonly B2bGro
     { key: "todo" as const, label: "Ждут вас", partners: todo },
     ...B2B_STAGES.map((stage) => ({ key: stage, label: B2B_STAGE_LABELS[stage], partners: rest.filter((partner) => partner.stage === stage) })),
   ].filter((group) => group.partners.length > 0);
+}
+
+/** Фильтр списка по виду из адреса (`?kind=`); всё прочее — все партнёры. */
+export function parseB2bKind(value: unknown): B2bKind | null {
+  return member(value, B2B_KINDS);
+}
+
+export function b2bOfKind(partners: readonly B2bBoardPartner[], kind: B2bKind | null): readonly B2bBoardPartner[] {
+  return kind ? partners.filter((partner) => partner.kind === kind) : partners;
+}
+
+/** Поиск по названию, городу, стране и адресу контакта. */
+export function b2bSearch(partners: readonly B2bBoardPartner[], query: string): readonly B2bBoardPartner[] {
+  const words = query.trim().toLocaleLowerCase("ru");
+  if (words === "") return partners;
+  return partners.filter((partner) =>
+    [partner.name, partner.city, partner.country, ...partner.addresses].join("\n").toLocaleLowerCase("ru").includes(words));
+}
+
+/** Сколько последних сообщений открывается сразу, сколько добавляет «Показать раньше» и сколько отдаёт база. */
+export const B2B_FEED_PAGE = 30;
+export const B2B_FEED_STEP = 100;
+const B2B_FEED_MAX = 5000;
+
+export function parseB2bLetters(value: unknown): number {
+  const asked = typeof value === "string" && /^\d{1,4}$/u.test(value) ? Number(value) : B2B_FEED_PAGE;
+  return Math.min(Math.max(asked, B2B_FEED_PAGE), B2B_FEED_MAX);
+}
+
+/** Адрес экрана: открытый партнёр, фильтр, карточка и сколько писем показано. */
+export function b2bHref(at: Readonly<{ partner?: string | null; kind?: B2bKind | null; about?: boolean; letters?: number }>): string {
+  const query = new URLSearchParams();
+  if (at.partner) query.set("partner", at.partner);
+  if (at.kind) query.set("kind", at.kind);
+  if (at.about) query.set("view", "about");
+  if (at.letters && at.letters > B2B_FEED_PAGE) query.set("letters", String(at.letters));
+  const search = query.toString();
+  return search ? `/partners?${search}` : "/partners";
 }
 
 /** Кого открыть, если в адресе никого нет: первую строку списка. */
@@ -273,6 +346,9 @@ function count(value: unknown): number {
 function member<T extends string>(value: unknown, list: readonly T[]): T | null {
   return typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : null;
 }
+function strings(value: unknown): string[] {
+  return (Array.isArray(value) ? value : []).filter((item): item is string => typeof item === "string" && item.length > 0);
+}
 function rows<T>(value: unknown, parse: (row: Row) => T | null): T[] {
   return (Array.isArray(value) ? value : []).flatMap((item) => {
     const parsed = isRow(item) ? parse(item) : null;
@@ -287,7 +363,8 @@ function parseBoardPartner(row: Row): B2bBoardPartner | null {
   const stage = member(row.stage, B2B_STAGES);
   if (!id || !name || !kind || !stage) return null;
   return {
-    id, name, kind, stage, city: text(row.city), priority: member(row.priority, B2B_PRIORITIES) ?? "normal",
+    id, name, kind, stage, city: text(row.city), country: text(row.country), addresses: strings(row.addresses),
+    priority: member(row.priority, B2B_PRIORITIES) ?? "normal",
     doNotContact: row.doNotContact === true, pending: member(row.pending, ["draft", "approved"] as const),
     awaitingUs: row.awaitingUs === true, reminderDue: row.reminderDue === true,
     lastAt: text(row.lastAt), lastFromUs: row.lastFromUs === true, lastText: text(row.lastText),
@@ -320,6 +397,7 @@ function parseFeedItem(row: Row): B2bFeedItem | null {
     kind: member(row.kind, [...B2B_MESSAGE_KINDS, "note"] as const),
     author: member(row.author, ["staff", "agent", "partner"] as const) ?? (direction === "in" ? "partner" : "staff"),
     conversationId: parseB2bId(row.conversationId), chatLabel: text(row.chatLabel),
+    sender: text(row.sender), recipients: text(row.recipients), attachments: strings(row.attachments),
   };
 }
 
@@ -352,16 +430,19 @@ export function parseB2bCard(value: unknown): B2bCard | null {
   const kind = member(p.kind, B2B_KINDS);
   const stage = member(p.stage, B2B_STAGES);
   if (!id || !name || !kind || !stage) return null;
+  const feed = rows(value.feed, parseFeedItem);
   return {
     partner: {
-      id, name, kind, stage, city: text(p.city), website: text(p.website), summary: text(p.summary),
+      id, name, kind, stage, city: text(p.city), country: text(p.country), website: text(p.website), summary: text(p.summary),
       source: member(p.source, ["manual", "agent_search", "inbound_chat", "website"] as const) ?? "manual",
       sourceUrl: text(p.sourceUrl), priority: member(p.priority, B2B_PRIORITIES) ?? "normal",
       doNotContact: p.doNotContact === true, doNotContactReason: member(p.doNotContactReason, ["asked", "manual"] as const),
       nextReminderOn: text(p.nextReminderOn), ownerName: text(p.ownerName),
     },
     contacts: rows(value.contacts, parseContact),
-    feed: rows(value.feed, parseFeedItem),
+    feed,
+    feedTotal: Math.max(count(value.feedTotal), feed.length),
+    awaitingSince: text(value.awaitingSince),
     pending: parsePending(value.pending),
     chats: rows(value.chats, parseChat),
     log: rows(value.log, (row) => text(row.action) && text(row.at)
@@ -371,7 +452,7 @@ export function parseB2bCard(value: unknown): B2bCard | null {
 
 export const B2B_OPERATIONS = [
   "partner.save", "contact.add", "contact.remove", "draft.save", "draft.approve", "draft.discard", "message.sent", "reply.log", "note.add",
-  "stop.set", "stop.clear", "chat.claim",
+  "stop.set", "stop.clear", "chat.claim", "reply.not_needed",
 ] as const;
 export type B2bOperation = (typeof B2B_OPERATIONS)[number];
 

@@ -58,8 +58,12 @@ const SUITE_320 = readFileSync(new URL("../supabase/tests/platform_student_ai_co
 const SOURCE_322 = readFileSync(new URL("../supabase/migrations/322_platform_ai_agents_daily_spend.sql", import.meta.url), "utf8");
 // 336 updates the get_case row (section «questionnaire»): the registry is 317's seed with that row replaced.
 const SOURCE_336 = readFileSync(new URL("../supabase/migrations/336_platform_ai_agent_case_questionnaire.sql", import.meta.url), "utf8");
-const SCHEMA_UPDATES = new Map([...SOURCE_336.matchAll(/UPDATE platform_private\.ai_agent_tool_schemas SET input_schema = \$j\$(.*?)\$j\$::jsonb\s*WHERE tool = '([a-z_]+)';/gsu)]
-  .map(([, schema, name]) => [name, JSON.parse(schema)]));
+const schemaUpdates = (source) => [...source.matchAll(/UPDATE platform_private\.ai_agent_tool_schemas SET input_schema = \$j\$(.*?)\$j\$::jsonb\s*WHERE tool = '([a-z_]+)';/gsu)]
+  .map(([, schema, name]) => [name, JSON.parse(schema)]);
+// История почты «Партнёров» (01.01.2027) меняет две схемы партнёрских инструментов: виды и страна. Файл ищется по имени.
+const B2B_HISTORY_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_history.sql"));
+const SOURCE_B2B_HISTORY = readFileSync(new URL(`../supabase/migrations/${B2B_HISTORY_FILE[0]}`, import.meta.url), "utf8");
+const SCHEMA_UPDATES = new Map([...schemaUpdates(SOURCE_336), ...schemaUpdates(SOURCE_B2B_HISTORY)]);
 // 420 adds the run trigger function (runtime) and the scope check (MCP) and replaces nothing but the reserve guard.
 const SOURCE_420 = readFileSync(new URL("../supabase/migrations/420_platform_ai_agent_trigger_scope.sql", import.meta.url), "utf8");
 const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_leads_is_test.sql", import.meta.url), "utf8");
@@ -102,7 +106,9 @@ test("the tool schema table is the contract's registry, row for row", () => {
   const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b];
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
-  assert.deepEqual([...SCHEMA_UPDATES.keys()], ["get_case"], "336 updates exactly the get_case row");
+  assert.equal(B2B_HISTORY_FILE.length, 1, "one B2B history migration");
+  assert.deepEqual([...SCHEMA_UPDATES.keys()], ["get_case", "add_partner", "update_partner"],
+    "336 updates the get_case row, the B2B history the two partner rows that take a kind");
   assert.equal(rows317.length, 24, "317 seeds 24 tools");
   assert.deepEqual(rows382.map((row) => row.name).sort(), DOSSIER_TOOLS, "382 seeds exactly the two dossier tools");
   for (const row of rows382) assert.deepEqual([row.kind, row.audit], ["read", "read"], `${row.name}: a sensitive read, audited`);

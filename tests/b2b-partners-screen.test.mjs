@@ -42,13 +42,13 @@ const load = loader(overrides);
 
 const { PartnersScreen } = load("src/components/staff/partners-next/PartnersScreen.tsx");
 const { PartnerDetailsBody } = load("src/components/staff/partners-next/PartnerDetails.tsx");
-const { b2bFirstPartnerId, b2bGroups, b2bNextMessageKind, b2bTodo } = load("src/lib/v3/b2b.ts");
+const { b2bFirstPartnerId, b2bGroups, b2bNextMessageKind, b2bOfKind, b2bSearch, b2bTodo, parseB2bBoard, parseB2bCard } = load("src/lib/v3/b2b.ts");
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 const NOW = "2026-12-31T06:00:00.000Z";
 
 const row = (n, over = {}) => ({
-  id: id(n), name: `Организация ${n}`, kind: "school", city: "Бишкек", stage: "found", priority: "normal", doNotContact: false,
-  pending: null, awaitingUs: false, reminderDue: false, lastAt: null, lastFromUs: false, lastText: null, ...over,
+  id: id(n), name: `Организация ${n}`, kind: "school", city: "Бишкек", country: null, addresses: [], stage: "found",
+  priority: "normal", doNotContact: false, pending: null, awaitingUs: false, reminderDue: false, lastAt: null, lastFromUs: false, lastText: null, ...over,
 });
 const board = { status: "ready", value: { newToday: 1, newLimit: 10, partners: [
   row(2, { stage: "replied", awaitingUs: true }), row(3), row(4, { doNotContact: true, stage: "declined" }),
@@ -61,8 +61,10 @@ const card = (over = {}, partner = {}) => ({ status: "ready", value: {
     nextReminderOn: null, ownerName: null, ...partner,
   },
   contacts: [{ id: id(5), channel: "email", value: "info@example.com", personName: null, roleTitle: null, sourceUrl: null }],
-  feed: [], pending: null, chats: [], log: [], ...over,
+  feed: [], feedTotal: 0, awaitingSince: null, pending: null, chats: [], log: [], ...over,
 } });
+const letter = (n, over = {}) => ({ id: id(n), at: NOW, channel: "email", direction: "out", kind: "reply", subject: null, body: "Здравствуйте",
+  author: "staff", conversationId: null, chatLabel: null, sender: null, recipients: null, attachments: [], ...over });
 
 const render = (props) => renderToStaticMarkup(createElement(PartnersScreen, {
   board, card: card(), selectedId: id(2), readOnly: false, nowIso: NOW, ...props,
@@ -128,7 +130,7 @@ test("«Не писать» removes composing and offers to lift the mark; an un
 });
 
 test("a reminder is written by mail even when there is a chat", () => {
-  const feed = [{ id: id(6), at: NOW, channel: "whatsapp", direction: "out", kind: null, subject: null, body: "Ждём вас", author: "staff", conversationId: id(7), chatLabel: null }];
+  const feed = [letter(6, { channel: "whatsapp", kind: null, body: "Ждём вас", conversationId: id(7) })];
   const { PartnerConversation } = load("src/components/staff/partners-next/PartnerConversation.tsx");
   const find = (node) => !node || typeof node !== "object" ? null : Array.isArray(node) ? node.map(find).find(Boolean)
     : node.props?.kind && node.props?.channel ? node.props : find(node.props?.children);
@@ -345,8 +347,7 @@ test("«О партнёре» takes the place of the thread in the same column, 
 });
 
 test("a reply does not repeat the subject of the thread; a new letter keeps its subject", () => {
-  const sent = { id: id(7), at: NOW, channel: "email", direction: "out", kind: "offer", subject: "Встреча", body: "Здравствуйте", author: "staff",
-    conversationId: null, chatLabel: null };
+  const sent = letter(7, { kind: "offer", subject: "Встреча" });
   const answer = render({ card: card({ feed: [sent], pending: pending({ kind: "reply", subject: "Re: Встреча" }) }) });
   assert.equal(answer.includes("Re: Встреча</dd>"), false);
   const other = render({ card: card({ feed: [sent], pending: pending({ kind: "reply", subject: "Re: Даты" }) }) });
@@ -556,4 +557,89 @@ test("a sent command leaves the field, and the conversation opens only when noth
 test("an agent that cannot be asked takes no text, so none can be lost", () => {
   const html = render({ agent: { ready: false, note: "Агент выключен." } });
   assert.match(html, /<textarea[^>]*readOnly=""[^>]*data-testid="v3-partner-command-input"|<textarea[^>]*data-testid="v3-partner-command-input"[^>]*readOnly=""/);
+});
+
+const uni = (n, over = {}) => row(n, { kind: "university", country: "Китай", city: null, ...over });
+
+test("the list is filtered by kind from the address, and search finds a country or a contact address", () => {
+  const partners = [row(2, { stage: "replied", awaitingUs: true }), uni(3, { addresses: ["office@north.invalid"] }), uni(4, { country: "Малайзия" })];
+  assert.deepEqual(b2bOfKind(partners, "university").map((item) => item.id), [id(3), id(4)]);
+  assert.deepEqual(b2bOfKind(partners, null).length, 3);
+  assert.deepEqual(b2bSearch(partners, "  МАЛАЙ ").map((item) => item.id), [id(4)]);
+  assert.deepEqual(b2bSearch(partners, "north.inv").map((item) => item.id), [id(3)]);
+  assert.deepEqual(b2bSearch(partners, "бишкек").map((item) => item.id), [id(2)]);
+  const html = render({ board: ready(partners), kind: "university", selectedId: id(3), card: card({}, { id: id(3), country: "Китай" }) });
+  assert.deepEqual(openLinks(html), [], "row links keep the filter in the address");
+  assert.deepEqual([...html.matchAll(/href="\/partners\?partner=([0-9a-f-]+)&amp;kind=university"/g)].map((match) => match[1]), [id(3), id(4)]);
+  assert.match(html, /<span class="sr-only">Категория: <\/span><span[^>]*>Вузы<\/span><span[^>]*>2<\/span>/);
+  assert.equal(render({}).includes("Категория:"), false, "one kind only: nothing to filter");
+});
+
+test("a partner's country is in the list when it is not at home, and in the header and the card", () => {
+  const html = render({ board: ready([uni(3), uni(4, { country: "Кыргызстан" })]), card: card({}, { country: "Китай" }), selectedId: id(2) });
+  assert.equal(html.match(/title="Китай"/g)?.length, 1, "only the partner abroad");
+  assert.equal(html.includes('title="Кыргызстан"'), false);
+  assert.match(html, />Школа, Бишкек, Китай</);
+  assert.match(details(card({}, { country: "Китай" })), /<dt[^>]*>Страна<\/dt><dd[^>]*>Китай<\/dd>/);
+});
+
+test("earlier messages are one button away, and the filter stays with it", () => {
+  const feed = [letter(7)];
+  const all = render({ card: card({ feed, feedTotal: 1 }) });
+  assert.equal(all.includes("Показать раньше"), false);
+  const part = render({ card: card({ feed, feedTotal: 291 }), kind: "school" });
+  assert.match(part, /href="\/partners\?partner=[0-9a-f-]+&amp;kind=school&amp;letters=101"[^>]*data-keeps-input=""[^>]*>Показать раньше <span[^>]*>ещё 290</);
+});
+
+test("a long letter opens folded; sender or recipient, subject and file names are in sight", () => {
+  const long = "Очень длинное письмо. ".repeat(80);
+  const html = render({ card: card({ feedTotal: 2, feed: [
+    letter(7, { subject: "Набор на осень", recipients: "office@north.invalid", attachments: ["Договор.pdf", "Прайс.xlsx"], body: long }),
+    letter(8, { direction: "in", author: "partner", sender: "Office <office@north.invalid>", body: "Спасибо" }),
+  ] }) });
+  assert.match(html, />Кому: office@north\.invalid</);
+  assert.match(html, /От: Office &lt;office@north\.invalid&gt;/);
+  assert.match(html, />Набор на осень</);
+  assert.match(html, /aria-label="Вложения"[\s\S]*Договор\.pdf[\s\S]*Прайс\.xlsx/);
+  assert.equal(html.match(/>Показать полностью</g)?.length, 1, "the short answer is not folded");
+  assert.match(html, /aria-expanded="false"[^>]*>Показать полностью</);
+  assert.ok(html.includes(long.trim()), "the whole text stays on the page");
+});
+
+test("«Ответ не нужен» is offered only while something waits, and marks exactly what is on the screen", async () => {
+  const react = require("react");
+  const waiting = [];
+  const commands = [];
+  const local = loader({ ...overrides,
+    react: { ...react, useTransition: () => [false, (work) => { waiting.push(work()); }] },
+    "@/lib/b2b-actions": { sendB2bChatMessageAction: async () => ({}), runB2bCommandAction: async (input) => {
+      commands.push([input.operation, input.payload]);
+      return { ok: true, value: { status: "saved" } };
+    } } });
+  const { PartnerDock } = local("src/components/staff/partners-next/PartnerDock.tsx");
+  const menu = (awaitingSince) => {
+    let found;
+    const find = (node) => !node || typeof node !== "object" ? null : Array.isArray(node) ? node.map(find).find(Boolean)
+      : node.props && "onNote" in node.props ? node.props : find(node.props?.children);
+    const Probe = () => {
+      found = find(PartnerDock({ partner: card().value.partner, contacts: [], pending: null, chats: [], channel: "email", kind: "reply",
+        thread: null, awaitingSince, readOnly: false }));
+      return null;
+    };
+    renderToStaticMarkup(createElement(Probe));
+    return found;
+  };
+  assert.equal(menu(null).onNoReply, undefined);
+  menu(NOW).onNoReply();
+  await Promise.all(waiting);
+  assert.deepEqual(commands, [["reply.not_needed", { partnerId: id(2), through: NOW }]]);
+});
+
+test("what the database sends is what the screen reads", () => {
+  const board = parseB2bBoard({ newToday: 0, newLimit: 10, partners: [{ ...uni(3), addresses: ["a@north.invalid"] }] });
+  assert.deepEqual([board.partners[0].country, board.partners[0].addresses], ["Китай", ["a@north.invalid"]]);
+  const parsed = parseB2bCard({ partner: { ...card().value.partner, country: "Китай" }, feedTotal: 40, awaitingSince: NOW,
+    feed: [letter(7, { sender: "s@north.invalid", recipients: "t@north.invalid", attachments: ["a.pdf", 3] })] });
+  assert.deepEqual([parsed.partner.country, parsed.feedTotal, parsed.awaitingSince], ["Китай", 40, NOW]);
+  assert.deepEqual([parsed.feed[0].sender, parsed.feed[0].recipients, parsed.feed[0].attachments], ["s@north.invalid", "t@north.invalid", ["a.pdf"]]);
 });

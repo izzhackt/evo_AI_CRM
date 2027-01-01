@@ -70,7 +70,8 @@ UPDATE auth.users SET last_sign_in_at = pg_temp.ago(20) WHERE id = pg_temp.d(107
 -- ---------------------------------------------------------------------------
 -- Дела. 701 CN А документы · 702 MY А виза без визового дела · 703 CN Б готово к подаче · 704 Италия Б ждём ответ ·
 -- 705 MY А новое, ничего не записано · 706 CN закрыто «Поступил» · 707 ожидает передачи (добавлен напрямую) ·
--- 708 CN А скрыто с доски · 709 чужая организация · 710 CN «ожидает» без продажи (самостоятельная регистрация).
+-- 708 CN А скрыто с доски (ждёт ответа и есть просроченная задача: «Сообщения» и «Задачи» такие дела показывают) ·
+-- 709 чужая организация · 710 CN «ожидает» без продажи (самостоятельная регистрация).
 -- ---------------------------------------------------------------------------
 INSERT INTO platform.student_cases (id, organization_id, student_membership_id, responsible_sales_membership_id, current_curator_membership_id,
   source_key, student_display_name, target_country, target_degree, state, handoff_at, current_scope_id, current_scope_version,
@@ -107,7 +108,8 @@ VALUES (pg_temp.d(2402), pg_temp.d(1), pg_temp.d(302), repeat('a', 32), pg_temp.
 
 INSERT INTO platform.case_chat_threads (organization_id, student_case_id, await_state, last_message_at) VALUES
   (pg_temp.d(1), pg_temp.d(701), 'needs_reply', pg_temp.ago(1)),
-  (pg_temp.d(1), pg_temp.d(704), 'needs_reply', pg_temp.ago(5));
+  (pg_temp.d(1), pg_temp.d(704), 'needs_reply', pg_temp.ago(5)),
+  (pg_temp.d(1), pg_temp.d(708), 'needs_reply', pg_temp.ago(2));
 -- «Нужен ответ», поставленный сотрудником без единого сообщения: ждёт с дня отметки.
 INSERT INTO platform.case_chat_threads (organization_id, student_case_id, await_state, await_set_by_membership_id, await_set_at)
 VALUES (pg_temp.d(1), pg_temp.d(702), 'needs_reply', pg_temp.d(302), pg_temp.ago(3));
@@ -206,6 +208,10 @@ INSERT INTO platform.case_tasks (id, organization_id, student_case_id, task_type
   status, priority, due_at, created_at)
 VALUES (pg_temp.d(1905), pg_temp.d(1), pg_temp.d(703), 'manual', 'Позвонить в вуз', pg_temp.d(303), pg_temp.d(303),
   'open', 'normal', pg_temp.today()::TIMESTAMP AT TIME ZONE 'Asia/Bishkek', pg_temp.ago(1));
+INSERT INTO platform.case_tasks (id, organization_id, student_case_id, task_type, title, assignee_membership_id, created_by_membership_id,
+  status, priority, due_on, created_at)
+VALUES (pg_temp.d(1906), pg_temp.d(1), pg_temp.d(708), 'manual', 'Отправить справку', pg_temp.d(302), pg_temp.d(302),
+  'open', 'normal', pg_temp.today() - 3, pg_temp.ago(6));
 INSERT INTO platform.student_profiles (id, organization_id, student_case_id, preferred_display_name, consent_status,
   created_by_membership_id, updated_by_membership_id)
 VALUES (pg_temp.d(2201), pg_temp.d(1), pg_temp.d(705), 'Нурлан', 'not_recorded', pg_temp.d(302), pg_temp.d(302)),
@@ -286,6 +292,17 @@ VALUES (pg_temp.d(2001), pg_temp.d(1), '2026-09-01', 'manual', pg_temp.sale_fiel
   (pg_temp.d(2004), pg_temp.d(1), '2026-10-01', 'manual', pg_temp.sale_fields('2026-10-03', 'REC Beta', 'China', '100000', 'USD', '0'), TRUE),
   -- 2005: первая оплата записана только текстом, потом пришла доплата: долг по такой записи не считается, как на экране.
   (pg_temp.d(2005), pg_temp.d(1), '2026-11-01', 'manual', pg_temp.sale_fields('2026-11-01', 'REC Alpha', 'China', '300000', 'EUR', NULL), FALSE);
+-- 2007: продажа «на проверке» (needs_review) в ноябре.
+INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
+VALUES (pg_temp.d(2007), pg_temp.d(1), '2026-11-01', 'manual',
+  pg_temp.sale_fields('2026-11-15', 'REC Beta', 'China', '100000', 'USD', '20000') || '{"needs_review": true}'::JSONB, FALSE);
+-- 2008: оплата сомами по договору в USD (пересчитывается по курсу EVO). 2009: оплата в USD по договору в EUR, курса EUR
+-- нет: остатка у такой продажи нет.
+INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
+VALUES (pg_temp.d(2008), pg_temp.d(1), '2026-11-01', 'manual',
+    pg_temp.sale_fields('2026-11-16', 'REC Alpha', 'China', '100000', 'USD', '875000') || '{"paid_currency": "KGS"}'::JSONB, FALSE),
+  (pg_temp.d(2009), pg_temp.d(1), '2026-11-01', 'manual',
+    pg_temp.sale_fields('2026-11-17', 'REC Beta', 'China', '100000', 'EUR', '30000') || '{"paid_currency": "USD"}'::JSONB, FALSE);
 -- 2006: обычная продажа на той неделе, что сверяется (05–11.10).
 INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
 VALUES (pg_temp.d(2006), pg_temp.d(1), '2026-10-01', 'manual', pg_temp.sale_fields('2026-10-07', 'REC Beta', 'China', '150000', 'USD', '50000'), FALSE);
@@ -390,7 +407,7 @@ VALUES (pg_temp.d(1), pg_temp.d(3007), pg_temp.d(3107), pg_temp.d(3400), 'canoni
   '2026-10-15 12:00+06');
 
 -- Переписки: 1 ждёт 30 часов (лид 3001), 2 отвечена за 20 минут, 3 отвечена за 5 и снова ждёт, 4 уже студент, 5 куратора,
--- 6 ждёт 10 дней на закрытом лиде.
+-- 6 ждёт 10 дней на закрытом лиде, 7 — тестового лида и ждёт 4 часа.
 INSERT INTO platform_private.wazzup_channels(organization_id, channel_id, transport, phone_last4, phone_sha256, request_id)
 VALUES (pg_temp.d(1), pg_temp.d(9001), 'whatsapp', '0513', repeat('b', 64), pg_temp.d(9101));
 INSERT INTO platform.communication_conversations(id, organization_id, responsible_sales_membership_id, queue,
@@ -417,7 +434,8 @@ FROM (VALUES
   (7, 4, 'outbound', TIMESTAMPTZ '2026-10-07 10:00+06'), (8, 4, 'inbound', (SELECT now_at FROM clock) - INTERVAL '2 hours'),
   (9, 5, 'inbound', TIMESTAMPTZ '2026-10-07 10:00+06'),
   (11, 7, 'inbound', TIMESTAMPTZ '2026-10-08 10:00+06'), (12, 7, 'outbound', TIMESTAMPTZ '2026-10-08 11:00+06'),
-  (10, 6, 'inbound', (SELECT now_at FROM clock) - INTERVAL '10 days'))
+  (10, 6, 'inbound', (SELECT now_at FROM clock) - INTERVAL '10 days'),
+  (13, 7, 'inbound', (SELECT now_at FROM clock) - INTERVAL '4 hours'))
   AS m(ord, chat, direction, at);
 
 -- Звонки: пропущенный без перезвона и отвеченный исходящий.
@@ -501,6 +519,27 @@ VALUES (pg_temp.d(3014), pg_temp.d(1), pg_temp.d(3114), pg_temp.d(304), 'new', '
   '2026-11-12 10:00+06', '2026-11-12 12:00+06', FALSE);
 INSERT INTO platform_private.b2b_closed_leads(organization_id, lead_id, partner_id, closed_at)
 VALUES (pg_temp.d(1), pg_temp.d(3014), pg_temp.d(9001), '2026-11-12 12:00+06');
+-- Новый лид без ответственного с привязанным чатом Wazzup, который ждёт ответа: только такой доска «Продажи» ставит в
+-- «Неразобранное». У лида 3002 чат без привязки: доска показывает его в «Лид распределён».
+INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
+VALUES (pg_temp.d(3115), pg_temp.d(1), 'REC Fictional client 15', platform_private.normalize_person_name('REC Fictional client 15'),
+  '+996550513115', platform_private.normalize_person_phone('+996550513115'), 'active');
+INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key, lifecycle_state,
+  created_at, updated_at, is_test)
+VALUES (pg_temp.d(3015), pg_temp.d(1), pg_temp.d(3115), NULL, 'new', 'whatsapp', 'open', '2026-11-13 10:00+06',
+  '2026-11-13 10:00+06', FALSE);
+INSERT INTO platform.communication_conversations(id, organization_id, responsible_sales_membership_id, queue, subject,
+  current_scope_id, current_scope_version, created_from_webhook_event_id, canonical_client_id, canonical_lead_id,
+  sales_authority_source, wazzup_channel_id)
+VALUES (pg_temp.d(4008), pg_temp.d(1), pg_temp.d(301), 'sales', 'REC chat 8', pg_temp.d(401), 1, pg_temp.d(4108),
+  pg_temp.d(3115), pg_temp.d(3015), 'platform_intake', pg_temp.d(9001));
+INSERT INTO platform.communication_messages(id, organization_id, conversation_id, sender_participant_id, direction,
+  body_text, language, source_webhook_event_id, created_at, message_identity_source)
+VALUES (pg_temp.d(5014), pg_temp.d(1), pg_temp.d(4008), pg_temp.d(9999), 'inbound', 'REC secret message 14', 'ru',
+  pg_temp.d(5114), (SELECT now_at FROM clock) - INTERVAL '3 hours', 'private_waha_history_binding');
+INSERT INTO platform_private.wazzup_chat_bindings(organization_id, channel_id, chat_digits, conversation_id,
+  source_webhook_event_id, identity_state)
+VALUES (pg_temp.d(1), pg_temp.d(9001), '996550513115', pg_temp.d(4008), pg_temp.d(5114), 'new_client');
 SET LOCAL session_replication_role = origin;
 -- Доска «Продажи» отдаёт лидов, только если этап, ответственный и шаг каждого подтверждены квитанциями и журналом
 -- (иначе sales_stage_entry_evidence_inconsistent). Приводим выдуманные квитанции к виду, что пишет mutate_sales_lead_workflow:

@@ -157,7 +157,9 @@ test("the Director reconciliation and the number logic it compares run the migra
   // change to the number code alone must reach it too.
   for (const path of ["scripts/checks/director-reconciliation.mjs", "scripts/checks/director-reconciliation/rows.mjs",
     "scripts/checks/director-reconciliation/seed.sql", "src/lib/server/ai-agents/mcp-tools.ts",
-    "src/lib/ai-agents/sales-report.ts", "src/lib/sales-excel-summary.ts"]) {
+    "src/lib/ai-agents/sales-report.ts", "src/lib/sales-excel-summary.ts", "src/lib/ai-agents/contract.ts",
+    "src/lib/sales-pipeline-steps.ts", "src/lib/v3/sales-stage.ts", "src/lib/money-currencies.ts",
+    "src/content/pipelines/sales/default.json", "src/components/staff/pipeline-next/pipeline-stage-view.ts"]) {
     const result = classifyNameStatus(nul("M", path));
     assert.equal(result.migration_boundary, true, path);
     assert.equal(result.code, true, path);

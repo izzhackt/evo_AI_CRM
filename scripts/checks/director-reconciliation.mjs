@@ -132,7 +132,7 @@ export async function reconcile({ query, app, table }) {
     const screen = Object.fromEntries(Object.keys(item.screen).map((name) => [name, read(`${item.id} · ${name}`)]));
     const numbers = item.row.numbers(body, screen, item.period);
     if (numbers.length === 0) throw new Error(`${item.id}: строка ничего не сравнивает`);
-    report.push({ id: item.id, row: item.row, numbers, tool: body, screen });
+    report.push({ id: item.id, row: item.row, period: item.period, numbers, tool: body, screen });
   }
   return report;
 }
@@ -140,8 +140,10 @@ export async function reconcile({ query, app, table }) {
 const EMPTY = new Set(["0", '""', "null", "[]", "{}"]);
 
 /**
- * Итог сверки. Падает на любом расхождении, кроме названных в строке таблицы (`known: { подпись: почему }`); на названном,
- * которое исчезло (пометку пора убрать); и на числе, которое пусто во всех периодах (нули совпали бы и при поломке).
+ * Итог сверки. Падает на любом расхождении, кроме записанного в строке таблицы
+ * (`known: { подпись: { why: "почему", periods: { ключ периода: [у «Аналитика», на экране] } } }`), и только если числа
+ * именно такие; на записанном расхождении, которое исчезло или изменилось; на периоде, которого в сверке нет; и на числе,
+ * которое пусто во всех периодах (нули совпали бы и при поломке).
  */
 export function verdict(report) {
   const seen = new Map();
@@ -152,21 +154,33 @@ export function verdict(report) {
     let differs = false;
     for (const [label, director, screen] of item.numbers) {
       const key = `${item.row.id} · ${label}`;
-      const number = seen.get(key) ?? { reason: item.row.known?.[label], differs: false, filled: false };
+      const number = seen.get(key) ?? { known: item.row.known?.[label], periods: new Set(), filled: false };
       seen.set(key, number);
+      number.periods.add(item.period.key);
       number.filled ||= !EMPTY.has(comparable(director)) || !EMPTY.has(comparable(screen));
-      if (comparable(director) === comparable(screen)) continue;
-      number.differs = true;
-      differs = true;
+      const expected = number.known?.periods[item.period.key];
+      const same = comparable(director) === comparable(screen);
+      if (same && !expected) continue;
       const text = `${item.id}: ${label}: у «Аналитика» ${comparable(director)}, на экране ${comparable(screen)}`;
-      if (number.reason) known.push(`${text} (известно: ${number.reason})`);
-      else failures.push(text);
+      differs ||= !same;
+      if (!expected) failures.push(text);
+      else if (same) failures.push(`${text} — записанного расхождения больше нет: уберите пометку known`);
+      else if (comparable(director) !== comparable(expected[0]) || comparable(screen) !== comparable(expected[1])) {
+        failures.push(`${text} — а записано другое расхождение: ${comparable(expected[0])} и ${comparable(expected[1])}`);
+      } else known.push(`${text} (известно: ${number.known.why})`);
     }
     lines.push(`${differs ? "различается" : "сходится   "}  ${item.id}  (чисел: ${item.numbers.length})`);
   }
+  for (const row of new Set(report.map((item) => item.row))) {
+    for (const [label, entry] of Object.entries(row.known ?? {})) {
+      const number = seen.get(`${row.id} · ${label}`);
+      for (const period of Object.keys(entry.periods)) {
+        if (!number?.periods.has(period)) failures.push(`${row.id} · ${label}: в known есть период «${period}», которого сверка не считала`);
+      }
+    }
+  }
   for (const [key, number] of seen) {
     if (!number.filled) failures.push(`${key}: пусто во всех периодах — сверка ничего не доказывает, добавьте данных`);
-    if (number.reason && !number.differs) failures.push(`${key}: известного расхождения больше нет — уберите пометку known`);
   }
   const total = report.reduce((sum, item) => sum + item.numbers.length, 0);
   const text = [

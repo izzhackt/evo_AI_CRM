@@ -27,14 +27,15 @@ export function mayAskB2b(actor: ActivePlatformActor): boolean {
   return !isStaffPreview(actor) && (actor.systemRole === "admin" || staffHasPermission(actor, "sales.register.manage"));
 }
 
-async function accessOnce(actor: ActivePlatformActor, open: Open): Promise<boolean> {
+/** `null` — спросить не удалось. */
+async function accessOnce(actor: ActivePlatformActor, open: Open): Promise<boolean | null> {
   if (!mayAskB2b(actor)) return false;
   if (actor.systemRole === "admin") return true;
   try {
     const { data, error } = await (await open()).schema("platform").rpc("b2b_access_v1", { p_organization_id: actor.organizationId });
-    return !error && data === true;
+    return error ? null : data === true;
   } catch {
-    return false;
+    return null;
   }
 }
 const accessPerRequest = cache(accessOnce);
@@ -43,8 +44,8 @@ const accessPerRequest = cache(accessOnce);
  * Открыты ли смотрящему «Партнёры»: пункт меню, кнопки и чтение для воронки. Ошибка — «нет». Память только на один запрос:
  * меню в layout и сама страница спрашивают базу один раз.
  */
-export function readB2bAccess(actor: ActivePlatformActor, open: Open = createSupabaseServerClient): Promise<boolean> {
-  return accessPerRequest(actor, open);
+export async function readB2bAccess(actor: ActivePlatformActor, open: Open = createSupabaseServerClient): Promise<boolean> {
+  return (await accessPerRequest(actor, open)) === true;
 }
 
 async function read<T>(
@@ -78,5 +79,9 @@ export function readB2bCard(actor: ActivePlatformActor, partnerId: string, lette
 /** Партнёры для доски «Воронки продаж»: читаются только тому, кому они открыты; `null` — не ему. */
 export async function readB2bFunnel(actor: ActivePlatformActor, open: Open = createSupabaseServerClient)
   : Promise<B2bRead<readonly B2bFunnelPartner[]> | null> {
-  return (await readB2bAccess(actor, open)) ? read(actor, "b2b_funnel_v1", {}, parseB2bFunnel, open) : null;
+  const access = await accessPerRequest(actor, open);
+  if (access === false) return null;
+  const funnel = await read(actor, "b2b_funnel_v1", {}, parseB2bFunnel, open);
+  // Вопрос о доступе не прошёл — партнёров покажет только ответ самой базы; без него неизвестно, положены ли они смотрящему.
+  return access === null && funnel.status !== "ready" ? null : funnel;
 }

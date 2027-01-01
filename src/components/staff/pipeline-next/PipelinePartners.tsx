@@ -107,7 +107,7 @@ export function PipelinePartners({ cards, selectedId, today, hrefFor, openPartne
         })}
       </ul>
       {hidden > 0 ? (
-        <button type="button" onClick={more} className={`mt-1.5 ${MORE}`}>Показать ещё {partnersWord(Math.min(step, hidden))}</button>
+        <button type="button" onClick={more} className={`mt-1.5 ${MORE}`}>Показать ещё {plural(Math.min(step, hidden), "партнёра", "партнёра", "партнёров")}</button>
       ) : null}
     </div>
   );

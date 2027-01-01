@@ -161,6 +161,32 @@ const bundle = async (entry, name) => {
   });
   return import(pathToFileURL(join(dir, name)).href);
 };
+// Страница /partners целиком: настоящие права и чтения, поддельные сотрудник и база; экран и агент — заглушки.
+const PAGE_STUBS = {
+  ...STUBS,
+  navigation: `export function redirect(url) { throw Object.assign(new Error("redirect"), { url }); }`,
+  PartnersScreen: `export const PartnersScreen = () => null;`,
+  "agent-gate": `export const agentGate = () => ({ canRun: true, blockedNote: null });`,
+  "next-defaults": `export const nextAgentDefaults = () => ({ hasInstructions: true });`,
+  runtime: `export const aiAgentsRuntimeAvailability = () => ({ configured: true });`,
+  "ai-agents-source": `${FAKE} export const readAiAgent = async () => { fake().agentReads.push(1); return { status: "available", data: {} }; };`,
+};
+const bundlePage = async () => {
+  await build({
+    entryPoints: [root("src/app/(staff)/partners/page.tsx")], outfile: join(dir, "page.mjs"), bundle: true, format: "esm",
+    platform: "node", jsx: "automatic", logLevel: "silent",
+    plugins: [{
+      name: "page-stubs",
+      setup(b) {
+        b.onResolve({ filter: /(platform-guards|supabase\/server|next\/navigation|partners-next\/PartnersScreen|agent-gate|next-defaults|ai-agents\/runtime|ai-agents-source|^server-only)(\.ts)?$/ },
+          (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/u, ""), namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: PAGE_STUBS[args.path], loader: "js" }));
+      },
+    }],
+  });
+  return (await import(pathToFileURL(join(dir, "page.mjs")).href)).default;
+};
+const page = await bundlePage();
 const actions = await bundle("src/lib/b2b-actions.ts", "actions.mjs");
 const source = await bundle("src/lib/v3/b2b-source.ts", "source.mjs");
 
@@ -178,6 +204,7 @@ function world({ actor = ADMIN, rpc = () => ({ data: null, error: null }), deliv
   const calls = [];
   const sent = [];
   globalThis.__b2b = {
+    agentReads: [],
     actor: () => actor,
     client: () => ({ schema: () => ({ rpc: async (fn, args) => { calls.push({ fn, args }); return rpc(fn, args); } }) }),
     send: (input) => { sent.push(input); return delivery; },
@@ -221,6 +248,19 @@ test("partners for the funnel: read only when allowed; a failed read is not a re
   run = world({ actor: ADMIN, rpc: reply(null, { data: null, error: { code: "57014" } }) });
   result = await source.readB2bFunnel({ ...ADMIN });
   assert.equal(result.status, "unavailable");
+});
+
+test("when the access question itself fails, only the database's own answer shows partners", async () => {
+  const failed = { data: null, error: { code: "57014" } };
+  const world2 = (read) => world({ actor: SALES_MANAGER, rpc: (fn) => (fn === "b2b_access_v1" ? failed : read) });
+  world2({ data: { partners: [funnelRow(1)] }, error: null });
+  assert.equal((await source.readB2bFunnel({ ...SALES_MANAGER })).status, "ready", "the database let them read");
+  for (const read of [{ data: null, error: { code: "42501" } }, failed]) {
+    world2(read);
+    assert.equal(await source.readB2bFunnel({ ...SALES_MANAGER }), null, "no note for someone it may not be for");
+  }
+  world2(null);
+  assert.equal(await source.readB2bAccess({ ...SALES_MANAGER }), false, "no menu item on a guess");
 });
 
 test("only a real administrator or the head of sales, not previewing or viewing as someone, reaches the database", async () => {
@@ -303,4 +343,31 @@ test("send: no chat, a refusal or an unconfirmed delivery never counts as sent",
   run = world({ rpc: cardRpc() });
   assert.deepEqual(await send(id(9)), { ok: false, code: "no_chat" }, "only a linked chat of this partner");
   assert.deepEqual(run.sent, []);
+});
+
+test("the Partners page by role: administrator and head of sales work, everyone else is turned away, the agent is the admin's", async () => {
+  const board = { data: { newToday: 0, newLimit: 10, partners: [] }, error: null };
+  const open = async (actor, answer = board, searchParams = {}) => {
+    const run = world({ actor, rpc: () => answer });
+    try {
+      const element = await page({ searchParams: Promise.resolve(searchParams) });
+      return { props: element.props, calls: run.calls.map((call) => call.fn), agentReads: globalThis.__b2b.agentReads.length };
+    } catch (error) {
+      if (!error.url) throw error;
+      return { to: error.url, calls: run.calls.map((call) => call.fn), agentReads: globalThis.__b2b.agentReads.length };
+    }
+  };
+  const admin = await open({ ...ADMIN }, board, { returnTo: "/pipeline?partner=" + PARTNER });
+  assert.deepEqual([admin.props.readOnly, admin.props.agent, admin.props.funnelHref, admin.agentReads],
+    [false, { ready: true, note: null }, "/pipeline?partner=" + PARTNER, 1]);
+  const head = await open({ ...SALES_MANAGER });
+  assert.deepEqual([head.props.readOnly, head.props.agent, head.agentReads], [false, null, 0], "no agent field, the agent is not even read");
+  const viewed = await open({ ...VIEW_AS });
+  assert.deepEqual([viewed.props.readOnly, viewed.props.agent, viewed.agentReads], [true, null, 0]);
+  const seller = await open({ ...SALES_MANAGER }, { data: null, error: { code: "42501" } });
+  assert.equal(seller.to, "/access-denied?from=%2Fpartners", "the database refuses a seller with the same permission");
+  for (const actor of [{ ...SALES }, { ...PREVIEW }]) {
+    const other = await open(actor);
+    assert.deepEqual([other.to, other.calls], ["/access-denied?from=%2Fpartners", []], "nothing is read");
+  }
 });

@@ -7,9 +7,12 @@
 --  2. an approved page comes to the assistant by itself, an unmarked new page does not;
 --  3. an edit waits in one copy, the old text answers until the new one is ready; a move or a repeated save makes no work;
 --  4. a mark: «для клиентов» only with a confirmation, audited, repeatable; «не использовать» takes the page away at once;
---  5. an archived folder, a deleted page and a deleted copy stop answering; a deleted copy does not return with the next edit;
+--  5. an archived folder, a deleted page and a deleted copy stop answering; a deleted copy does not return with the next edit, and no
+--     other copy of the page keeps answering;
 --  6. an error in the copy never stops the page from being saved;
---  7. an organization without the assistant gets no copies.
+--  7. an organization without the assistant gets no copies;
+--  8. «для клиентов» never shows clients the old text of a changed page, and the real document_index_v1 keeps the mark;
+--  9. the catch-up of the migration does not return copies deleted before it and does not stop on a renamed copy.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -132,7 +135,7 @@ SELECT pg_temp.t_assert(NOT EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenti
   AND (SELECT relrowsecurity FROM pg_class WHERE oid = 'platform_private.ai_kb_marks'::REGCLASS), 'the marks are closed to every role');
 SELECT pg_temp.t_assert(NOT EXISTS (
   SELECT 1 FROM unnest(ARRAY['platform_private.ai_kb_page_audience(platform_private.kb_nodes)', 'platform_private.ai_kb_sync_page(uuid)', 'platform_private.ai_kb_sync_node()',
-      'platform_private.ai_kb_document_deleted()', 'platform_private.ai_kb_page_json(platform_private.kb_nodes)', 'platform.ai_agent_kb_pages_v1(uuid,uuid[])',
+      'platform_private.ai_kb_document_deleted()', 'platform_private.ai_kb_catch_up()', 'platform_private.ai_kb_page_json(platform_private.kb_nodes)', 'platform.ai_agent_kb_pages_v1(uuid,uuid[])',
       'platform.ai_agent_kb_mark_v1(uuid,uuid,text,boolean,uuid)']) f(name) CROSS JOIN unnest(ARRAY['anon', 'authenticated', 'service_role', 'evo_ai_agent']) r(name)
   WHERE has_function_privilege(r.name, f.name::REGPROCEDURE, 'EXECUTE') <> (r.name = 'authenticated' AND f.name LIKE 'platform.%')), 'only signed-in staff call the two functions');
 
@@ -212,6 +215,67 @@ ROLLBACK TO SAVEPOINT broken;
 SELECT pg_temp.t_page(830, NULL, 'Компания', '', NULL, 3, 'folder');
 SELECT pg_temp.t_page(831, 830, 'Оплата', 'Чужая оплата', 'historically_approved_general_client_knowledge', 3);
 SELECT pg_temp.t_assert(pg_temp.t_copies(831) = '', 'an organization that never set the assistant up');
+
+-- 8. Opening a page to clients.
+CREATE FUNCTION pg_temp.t_chunks(p_n INTEGER) RETURNS TEXT LANGUAGE SQL AS $$
+  SELECT COALESCE(string_agg(d.audience || '/' || c.content, ' | ' ORDER BY d.created_at, c.position), '') FROM platform_private.ai_chunks c
+  JOIN platform_private.ai_documents d ON d.id = c.document_id WHERE d.source_ref ->> 'nodeId' = pg_temp.t_id(p_n)::TEXT
+$$;
+-- The worker of the service: claims the waiting copy and indexes it with the real function.
+CREATE FUNCTION pg_temp.t_work(p_n INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE d platform_private.ai_documents;
+BEGIN
+  SELECT * INTO STRICT d FROM platform_private.ai_documents x WHERE x.source_ref ->> 'nodeId' = pg_temp.t_id(p_n)::TEXT AND x.status = 'queued';
+  PERFORM platform_ai_agent.document_claim_v1(d.id, 'alivekb-worker', 120);
+  RETURN platform_ai_agent.document_index_v1(d.id, 'alivekb-worker', jsonb_build_array(jsonb_build_object('position', 0, 'content', d.content_md, 'lang', 'ru',
+    'embedding', (SELECT jsonb_agg(CASE WHEN i = 1 THEN 1 ELSE 0 END ORDER BY i) FROM generate_series(1, 1536) i)))) ->> 'audience';
+END
+$$;
+SELECT pg_temp.t_page(840, 801, 'Комиссия', 'Скидка до 30 % решает руководитель', 'historically_approved_internal_knowledge');
+SELECT pg_temp.t_index(840);
+SELECT pg_temp.t_edit(840, 'Скидку решает руководитель');
+SELECT pg_temp.t_mark(840, 'client', TRUE, 3301);
+SELECT pg_temp.t_assert(pg_temp.t_chunks(840) = 'internal/Скидка до 30 % решает руководитель' AND pg_temp.t_copies(840) =
+  'ready/internal/Скидка до 30 % решает руководитель | queued/client/Скидку решает руководитель', 'clients do not get the old text of the opened page: ' || pg_temp.t_copies(840));
+SELECT pg_temp.t_assert(pg_temp.t_work(840) = 'client' AND pg_temp.t_chunks(840) = 'client/Скидку решает руководитель' AND pg_temp.t_state(840) = 'client ready true', 'the new text is for clients: ' || pg_temp.t_chunks(840));
+SELECT pg_temp.t_edit(840, 'Скидку решает руководитель, до 30 %');
+SELECT pg_temp.t_mark(840, 'internal', FALSE, 3302);
+SELECT pg_temp.t_assert(pg_temp.t_chunks(840) = 'internal/Скидку решает руководитель', 'closing works on the old text at once: ' || pg_temp.t_copies(840));
+SELECT pg_temp.t_assert(pg_temp.t_work(840) = 'internal', 'and on the new one');
+SELECT pg_temp.t_mark(840, 'client', TRUE, 3303);
+SELECT pg_temp.t_assert(pg_temp.t_copies(840) = 'ready/client/Скидку решает руководитель, до 30 %', 'an unchanged page opens at once, without reading again: ' || pg_temp.t_copies(840));
+SELECT pg_temp.t_mark(840, 'internal', FALSE, 3304);
+UPDATE platform_private.ai_documents SET content_md = 'Правка в Лаборатории: до 50 %' WHERE source_ref ->> 'nodeId' = pg_temp.t_id(840)::TEXT AND status = 'ready';
+SELECT pg_temp.t_mark(840, 'client', TRUE, 3305);
+SELECT pg_temp.t_assert(pg_temp.t_chunks(840) = '' AND pg_temp.t_copies(840) = 'queued/client/Скидку решает руководитель, до 30 %', 'a copy corrected in «Лаборатория» is not what the administrator opened: ' || pg_temp.t_copies(840));
+-- Without a mark the stricter of the two audiences still wins (271).
+SELECT pg_temp.t_page(841, 801, 'Без отметки', 'Первый текст', 'historically_approved_general_client_knowledge');
+SELECT pg_temp.t_index(841);
+SELECT pg_temp.t_edit(841, 'Второй текст');
+UPDATE platform_private.ai_documents SET audience = 'internal' WHERE source_ref ->> 'nodeId' = pg_temp.t_id(841)::TEXT AND status = 'ready';
+SELECT pg_temp.t_assert(pg_temp.t_work(841) = 'internal', 'without a mark the stricter audience wins');
+
+-- 5 again: a waiting copy is deleted while the old one answers.
+SELECT pg_temp.t_edit(841, 'Третий текст');
+SELECT pg_temp.t_assert(pg_temp.t_chunks(841) = 'internal/Второй текст', 'the old copy answers');
+DELETE FROM platform_private.ai_documents WHERE source_ref ->> 'nodeId' = pg_temp.t_id(841)::TEXT AND status = 'queued';
+SELECT pg_temp.t_assert(pg_temp.t_copies(841) = '' AND pg_temp.t_chunks(841) = '' AND pg_temp.t_state(841) = 'none off true', 'no copy of the page answers after the deletion: ' || pg_temp.t_copies(841));
+
+-- 9. The catch-up: as before the migration, without the triggers.
+SELECT pg_temp.t_page(842, 801, 'Удалённая раньше', 'Старая цена', 'historically_approved_general_client_knowledge');
+SELECT pg_temp.t_page(843, 801, 'Переименованная', 'Текст страницы', 'historically_approved_general_client_knowledge');
+SELECT pg_temp.t_index(842), pg_temp.t_index(843);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.audit_events SELECT (jsonb_populate_record(e, jsonb_build_object('id', pg_temp.t_id(3401), 'request_id', pg_temp.t_id(3402), 'action', 'ai.agent.document.delete',
+    'before_state', jsonb_build_object('source', 'seed_kb', 'status', 'ready', 'sourceRef', jsonb_build_object('nodeId', pg_temp.t_id(842)))))).*
+  FROM platform.audit_events e WHERE e.request_id = pg_temp.t_id(3205);
+DELETE FROM platform_private.ai_chunks c USING platform_private.ai_documents d WHERE d.id = c.document_id AND d.source_ref ->> 'nodeId' = pg_temp.t_id(842)::TEXT;
+DELETE FROM platform_private.ai_documents WHERE source_ref ->> 'nodeId' = pg_temp.t_id(842)::TEXT;
+UPDATE platform_private.ai_documents SET title = 'Другое название' WHERE source_ref ->> 'nodeId' = pg_temp.t_id(843)::TEXT;
+SET LOCAL session_replication_role = origin;
+SELECT platform_private.ai_kb_catch_up();
+SELECT pg_temp.t_assert(pg_temp.t_copies(842) = '' AND pg_temp.t_state(842) = 'none off true', 'a copy deleted before the migration does not return: ' || pg_temp.t_copies(842));
+SELECT pg_temp.t_assert(pg_temp.t_copies(843) = 'ready/client/Текст страницы', 'a renamed copy is the same copy: ' || pg_temp.t_copies(843));
 
 \echo ASSISTANT_LIVE_KNOWLEDGE_SUITE_PASSED
 ROLLBACK;

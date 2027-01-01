@@ -51,7 +51,7 @@ export function useDirtyGuard(dirty: boolean, question: string = LEAVE_CONFIRM):
         || (link.target && link.target !== "_self")) return;
       if (/^(?:tel|mailto):$/u.test(link.protocol)) {
         external = true;
-        window.setTimeout(() => { external = false; }, 0);
+        setTimeout(() => { external = false; }, 0);
         return;
       }
       if (link.getAttribute("href")?.startsWith("#")) return;

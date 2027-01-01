@@ -335,21 +335,34 @@ SELECT pg_temp.f_assert((SELECT p.name = 'Вымышленный лицей «Л
   AND (SELECT NOT x.created_partner FROM platform_private.b2b_partner_leads AS x WHERE x.partner_id = :'f_b')
   AND position('Тайный ответ' IN pg_temp.f_agent(:'f_b')::TEXT) > 0, 'linked by its number, the chat opens');
 
-SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный центр «Маяк»","kind":"learning_center"}')
-  ->> 'status' = 'created', 'one more without contacts');
-SELECT pg_temp.f_person('b2bl-c', '996000053003', 'Пароль вымышленного центра', 'Вымышленный центр «Маяк»');
+-- Название само по себе не связывает (одноимённые организации есть), почта — связывает.
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный центр «Маяк»","kind":"learning_center",
+    "contacts":[{"channel":"email","value":"center@b2bl.example.invalid"}]}') ->> 'status' = 'created', 'known by e-mail');
+SELECT id AS f_c FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org()
+  AND name = 'Вымышленный центр «Маяк»' \gset
+SELECT pg_temp.f_person('b2bl-n', '996000053007', 'Чужой вопрос тёзки', 'Вымышленный центр «Маяк»');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053007', 'partnership') ? 'error'), 'a namesake is moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053007') <> :'f_c'
+  AND (SELECT p.name = 'Вымышленный центр «Маяк» (2)' FROM platform_private.b2b_partners AS p
+    WHERE p.id = pg_temp.f_linked('996000053007'))
+  AND position('Чужой вопрос' IN pg_temp.f_agent(:'f_c')::TEXT) = 0
+  AND (SELECT count(*) = 1 FROM platform_private.b2b_partner_contacts WHERE partner_id = :'f_c'),
+  'a matching name alone gives neither the chat nor the number to the known organisation');
+
+SELECT pg_temp.f_person('b2bl-c', '996000053003', 'Пароль вымышленного центра');
+UPDATE platform.clients AS k SET email = 'center@b2bl.example.invalid', normalized_email = 'center@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053003') AS l);
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053003', 'partnership') ? 'error'), 'moved');
-SELECT pg_temp.f_linked('996000053003') AS f_c \gset
-SELECT pg_temp.f_assert((SELECT p.name = 'Вымышленный центр «Маяк»' AND p.source = 'manual'
-    FROM platform_private.b2b_partners AS p WHERE p.id = :'f_c')
-  AND (SELECT count(*) = 1 AND bool_and(c.lead_id IS NOT NULL) FROM platform_private.b2b_partner_contacts AS c
-    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 1,
-  'linked by its name; the number is recorded');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053003') = :'f_c'
+  AND (SELECT count(*) = 2 AND count(c.lead_id) = 1 FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 2
+  AND position('Пароль' IN pg_temp.f_agent(:'f_c')::TEXT) > 0, 'linked by the e-mail; the number is recorded');
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053003', 'potential') ? 'error'), 'moved away');
 SELECT pg_temp.f_assert(pg_temp.f_agent(:'f_c') ->> 'error' IS NULL
-  AND pg_temp.f_agent(:'f_c') -> 'contacts' = '[]'::JSONB AND position('Пароль' IN pg_temp.f_agent(:'f_c')::TEXT) = 0
+  AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 1
+  AND position('Пароль' IN pg_temp.f_agent(:'f_c')::TEXT) = 0
   AND pg_temp.f_card(:'f_c') -> 'leadIds' = '[]'::JSONB,
-  'the organisation stays; the lead''s number and chat are closed to the agent');
+  'the organisation and its own address stay; the lead''s number and chat are closed to the agent');
 
 -- ---------------------------------------------------------------------------
 -- 6. Два разных человека с одним именем — две карточки; чат родителя ученика не открывается; лид без чата.
@@ -402,8 +415,87 @@ SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partner
     jsonb_build_array(jsonb_build_object('channel', 'whatsapp', 'value', '+996000053003'))), 2) ->> 'status' = 'saved',
   'the head of sales enters the same number');
 SELECT pg_temp.f_assert((SELECT bool_and(c.lead_id IS NULL) FROM platform_private.b2b_partner_contacts AS c
-    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 1,
+    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 2,
   'it is the partner''s own contact now');
+
+-- ---------------------------------------------------------------------------
+-- 8. Лид ушёл с этапа: обычное сообщение ничего не меняет, а «не пишите» из его чата действует.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.f_row(p_partner UUID) RETURNS platform_private.b2b_partners LANGUAGE SQL STABLE AS $$
+  SELECT p.* FROM platform_private.b2b_partners AS p WHERE p.id = p_partner
+$$;
+SELECT pg_temp.f_person('b2bl-g', '996000053011', 'Здравствуйте, это вымышленный вопрос');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053011', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053011') AS f_g \gset
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053011', 'qualified') ? 'error'), 'and back to sales');
+SELECT pg_temp.f_ingest('b2bl-g2', '996000053011', 'Хорошо, до встречи');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_row(:'f_g')).do_not_contact AND (pg_temp.f_row(:'f_g')).stage = 'talks',
+  'an ordinary message in a closed chat changes nothing');
+SELECT pg_temp.f_ingest('b2bl-g3', '996000053011', 'Больше не пишите нам, пожалуйста');
+SELECT pg_temp.f_assert((pg_temp.f_row(:'f_g')).do_not_contact
+  AND (pg_temp.f_row(:'f_g')).do_not_contact_reason = 'asked' AND pg_temp.f_agent(:'f_g') ->> 'message' = 'not_found',
+  'a request to stop in it is honoured, and the chat stays closed');
+
+-- ---------------------------------------------------------------------------
+-- 9. История продажного чата не останавливает партнёра: «не звоните, я на уроке» — не отказ организации.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленная школа «Берег»","kind":"school",
+    "contacts":[{"channel":"email","value":"bereg@b2bl.example.invalid"}]}') ->> 'status' = 'created', 'a known school');
+SELECT id AS f_h FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org()
+  AND name = 'Вымышленная школа «Берег»' \gset
+SELECT pg_temp.f_assert(pg_temp.f_do('draft.save', jsonb_build_object('partnerId', :'f_h', 'channel', 'email',
+    'kind', 'offer', 'subject', 'Тема', 'body', 'Черновик менеджера')) ->> 'status' = 'saved', 'the manager drafts');
+SELECT pg_temp.f_person('b2bl-h', '996000053012', 'Не звоните, я на уроке.');
+UPDATE platform.clients AS k SET email = 'bereg@b2bl.example.invalid', normalized_email = 'bereg@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053012') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053012', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053012') = :'f_h' AND NOT (pg_temp.f_row(:'f_h')).do_not_contact
+  AND platform_private.b2b_refusal(pg_temp.f_org(), :'f_h', 'email', 'offer', NULL) IS NULL
+  AND (SELECT count(*) = 1 FROM platform_private.b2b_messages WHERE partner_id = :'f_h' AND status = 'draft'),
+  'the old phrase neither stops the school nor discards the draft: '
+    || COALESCE(platform_private.b2b_refusal(pg_temp.f_org(), :'f_h', 'email', 'offer', NULL), 'no refusal'));
+
+-- ---------------------------------------------------------------------------
+-- 10. Почта ушедшего лида — не адрес партнёра: письмо на неё не готовят и не одобряют.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_person('b2bl-i', '996000053013', 'Вопрос о сотрудничестве');
+UPDATE platform.clients AS k SET email = 'lead-i@b2bl.example.invalid', normalized_email = 'lead-i@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053013') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053013', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053013') AS f_i \gset
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partnerId', :'f_i', 'stage', 'partner'), 2)
+  ->> 'status' = 'saved', 'confirmed, so the card will stay');
+SELECT pg_temp.f_assert(pg_temp.f_do('draft.save', jsonb_build_object('partnerId', :'f_i', 'channel', 'email',
+    'kind', 'offer', 'subject', 'Тема', 'body', 'Письмо')) ->> 'status' = 'saved'
+  AND platform_private.b2b_refusal(pg_temp.f_org(), :'f_i', 'email', 'offer', NULL) IS NULL, 'the address works on the stage');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053013', 'qualified') ? 'error'), 'the lead leaves');
+SELECT pg_temp.f_do('draft.approve', jsonb_build_object('messageId', (SELECT m.id FROM platform_private.b2b_messages AS m
+  WHERE m.partner_id = :'f_i' AND m.status = 'draft'))) AS f_approve_i \gset
+SELECT pg_temp.f_assert(:'f_approve_i'::JSONB ->> 'reason' = 'no_address', 'not approved: ' || :'f_approve_i');
+SELECT pg_temp.f_assert((SELECT count(*) = 2 AND bool_and((c ->> 'closed')::BOOLEAN) FROM jsonb_array_elements(
+    pg_temp.f_as(1, format('SELECT platform.b2b_partner_v1(%L, %L)', pg_temp.f_org(), :'f_i')) -> 'contacts') AS c),
+  'the card still lists the addresses and marks them closed');
+
+-- ---------------------------------------------------------------------------
+-- 11. Перетащили по ошибке: нетронутой карточки в списке «Партнёров» нет; тронутая остаётся.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.f_on_board(p_partner UUID) RETURNS BOOLEAN LANGUAGE SQL AS $$
+  SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.f_as(1,
+    format('SELECT platform.b2b_board_v1(%L)', pg_temp.f_org())) -> 'partners') AS p WHERE p ->> 'id' = p_partner::TEXT)
+$$;
+SELECT pg_temp.f_person('b2bl-j', '996000053014', 'Перетащили по ошибке');
+SELECT pg_temp.f_person('b2bl-k', '996000053015', 'С заметкой');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053014', 'partnership') ? 'error')
+  AND NOT (pg_temp.f_move('996000053015', 'partnership') ? 'error'), 'both moved');
+SELECT pg_temp.f_linked('996000053014') AS f_j \gset
+SELECT pg_temp.f_linked('996000053015') AS f_k \gset
+SELECT pg_temp.f_assert(pg_temp.f_on_board(:'f_j') AND pg_temp.f_on_board(:'f_k'), 'both are listed on the stage');
+SELECT pg_temp.f_assert(pg_temp.f_do('note.add', jsonb_build_object('partnerId', :'f_k', 'body', 'Заметка'))
+  ->> 'status' = 'saved', 'somebody works with the second');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053014', 'qualified') ? 'error')
+  AND NOT (pg_temp.f_move('996000053015', 'qualified') ? 'error'), 'both moved back');
+SELECT pg_temp.f_assert(NOT pg_temp.f_on_board(:'f_j') AND pg_temp.f_on_board(:'f_k'),
+  'the untouched card leaves the list, the one with a note stays');
 
 \echo B2B_LEADS_SUITE_PASSED
 ROLLBACK;

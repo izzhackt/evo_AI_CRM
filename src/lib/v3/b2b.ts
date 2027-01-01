@@ -159,6 +159,8 @@ export type B2bContact = Readonly<{
   personName: string | null;
   roleTitle: string | null;
   sourceUrl: string | null;
+  /** Контакт взят у лида, который уже не в «Сотрудничестве»: письмо на него не адресуется. */
+  closed: boolean;
 }>;
 
 export type B2bFeedItem = Readonly<{
@@ -472,7 +474,8 @@ function parseContact(row: Row): B2bContact | null {
   const channel = member(row.channel, B2B_CONTACT_CHANNELS);
   const value = text(row.value);
   return id && channel && value
-    ? { id, channel, value, personName: text(row.personName), roleTitle: text(row.roleTitle), sourceUrl: text(row.sourceUrl) }
+    ? { id, channel, value, personName: text(row.personName), roleTitle: text(row.roleTitle), sourceUrl: text(row.sourceUrl),
+      closed: row.closed === true }
     : null;
 }
 

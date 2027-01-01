@@ -57,6 +57,7 @@ export function PartnerContacts({ partnerId, contacts, readOnly }: Readonly<{
                 <div className="t-body-compact min-w-0 flex-1 py-3">
                   <a className="[overflow-wrap:anywhere] text-accent-text underline underline-offset-4" href={contactHref(contact) ?? undefined}>{contact.value}</a>
                   {person ? <p className="break-words text-fg-2">{person}</p> : null}
+                  {contact.closed ? <p className="text-fg-3">лид не в «Сотрудничестве»</p> : null}
                   {source ? <a className="t-meta text-fg-2 underline underline-offset-4" href={source} target="_blank" rel="noreferrer">источник</a> : null}
                 </div>
                 {crosses ? <RemoveContact partnerId={partnerId} contactId={contact.id} value={contact.value} /> : null}

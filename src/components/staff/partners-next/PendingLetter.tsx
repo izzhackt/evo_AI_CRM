@@ -38,7 +38,7 @@ export function PendingLetter({ partnerId, pending, chats, contacts, thread, rea
   onFail: (text: string | null) => void; more: DockMore;
 }>) {
   const chat = useChatSend(partnerId, pending, chats, () => onDone("Отправлено"), onFail);
-  const email = contacts.find((contact) => contact.channel === "email") ?? null;
+  const email = contacts.find((contact) => contact.channel === "email" && !contact.closed) ?? null;
   const subject = pending.subject && !b2bRepeatsSubject(pending.subject, thread) ? pending.subject : null;
   const mail = pending.channel === "email";
   // Другие причины отказа («Не писать» и т. п.) важнее: тогда добавлять почту незачем.

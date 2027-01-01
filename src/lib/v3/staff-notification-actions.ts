@@ -4,6 +4,7 @@ import {
   type StaffNotificationCursor, type StaffNotificationPage,
 } from "@/lib/platform-staff-notifications-contract";
 import { markAllStaffNotificationsRead, markStaffNotificationRead, readStaffNotifications } from "@/lib/v3/staff-notification-source";
+import { quietViewAs, viewAsCurrent } from "@/lib/view-as";
 
 export async function loadStaffNotificationsAction(cursor: StaffNotificationCursor | null = null): Promise<
   { ok: true; page: StaffNotificationPage } | { ok: false; message: string }
@@ -14,8 +15,11 @@ export async function loadStaffNotificationsAction(cursor: StaffNotificationCurs
 }
 export async function markStaffNotificationReadAction(id: string): Promise<{ ok: boolean; message?: string }> {
   if (!isStaffNotificationId(id)) return { ok: false, message: "Уведомление недоступно." };
-  try { await markStaffNotificationRead(id); return { ok: true }; }
-  catch { return { ok: false, message: "Уведомление больше недоступно. Обновите список." }; }
+  // Отметка — не то, о чём просит человек: он открывает уведомление. Под чужими глазами она не сохраняется, переход идёт.
+  try { await quietViewAs(() => markStaffNotificationRead(id)); return { ok: true }; }
+  catch {
+    return await viewAsCurrent() ? { ok: true } : { ok: false, message: "Уведомление больше недоступно. Обновите список." };
+  }
 }
 export async function markAllStaffNotificationsReadAction(): Promise<{ ok: boolean; message?: string }> {
   try { await markAllStaffNotificationsRead(); return { ok: true }; }

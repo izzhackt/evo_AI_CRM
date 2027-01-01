@@ -16,6 +16,7 @@
  * only when filled, so the reader treats them as optional. Reads are tolerant: unknown extra keys are ignored.
  */
 import { SALES_CURRENCIES, parseSalesDate, parseSalesInteger, parseSalesUuid, type SalesCurrency } from "./platform-sales-register-contract.ts";
+import type { SalesEvoRates } from "./sales-evo-rate.ts";
 
 export const SALE_CONDITION_CURRENCIES = SALES_CURRENCIES;
 export type SaleConditionCurrency = SalesCurrency;
@@ -71,6 +72,11 @@ export type LeadSaleConditions = Readonly<{
   studentComment: string;
   updatedByMembershipId: string | null; updatedAt: string | null;
   linkedSalesRegister: LinkedSalesRegisterRow | null;
+  /**
+   * Не часть условий: «Курс EVO» для вопроса «Оплата больше договора» (№14). Добавляет чтение экрана, где это поле правят;
+   * нет курса или права его читать — сравниваются только суммы в валюте договора.
+   */
+  evoRates?: SalesEvoRates | null;
 }>;
 
 function fail(): never { throw new Error("Sale conditions are unavailable."); }

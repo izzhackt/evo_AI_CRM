@@ -8,10 +8,11 @@
 --  1. finance_schedule_v1 posture: SECURITY DEFINER, STABLE, empty search_path, EXECUTE for authenticated only; the Admin and
 --     finance.read.full over the organization read it, the debts and the month; scope own, a sales reader, a Student, another
 --     organization and no organization are refused (42501). The case-link helper stays private;
---  2. a lead with a closed AND an open case is counted ONCE: the sale joins one case (the open one; the closed one when it
---     carries the same fee; never one closed before the sale was signed). Without a lead link nothing is guessed: a phone or a
---     name shared by two cases keeps the sale a row of its own, one case still matches; a closed case's unpaid fee is a debt.
---     A returning client: the old paid contract stays on its closed case, the new sale's debt shows on the new case;
+--  2. «Получено» counts once the money of a lead with a closed AND an open case: the sale joins one case (the open one; the
+--     closed one when it carries the same fee; never one closed before the sale was signed). The debts keep the rows of 523:
+--     the case with the fee and the fee-less one both show. Without a lead link nothing is guessed: a phone or a name shared by
+--     two cases keeps the sale a row of its own, one case still matches; a closed case's unpaid fee is a debt. A returning
+--     client: the old paid contract stays on its closed case, the new sale's debt shows on the new case;
 --  3. the debts carry totals per destination country, the month's money a split by country; currencies are never added;
 --  4. the schedule: only active cases; overdue is a due date before today (today itself is not overdue); expected is today plus
 --     30 days; undated and later rows are apart; paid and archived rows are out; the talk list is overdue plus due within 7 days,
@@ -279,7 +280,7 @@ CREATE TEMP TABLE fd_before AS SELECT (SELECT count(*) FROM platform.payment_eve
   (SELECT count(*) FROM platform.payment_obligations) obligations, (SELECT count(*) FROM platform_private.sales_register) sales;
 
 -- ---------------------------------------------------------------------------
--- 2. A closed and an open case: one debt, one month's payment.
+-- 2. A closed and an open case: one month's payment; the debts as 523 shows them.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.fd_debts(2)::TEXT AS fd_debts_json \gset
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'kind', r ->> 'case_id', r ->> 'currency', (r ->> 'paid_minor')::BIGINT,
@@ -288,8 +289,10 @@ SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'kind', r ->>
   = jsonb_build_array(
       jsonb_build_array('case', pg_temp.fd_id(13), 'USD', 0, 300000),
       jsonb_build_array('case', pg_temp.fd_id(9), 'USD', 0, 100000),
+      jsonb_build_array('case', pg_temp.fd_id(1), 'USD', 40000, 60000),
       jsonb_build_array('case', pg_temp.fd_id(2), 'USD', 40000, 60000),
       jsonb_build_array('case', pg_temp.fd_id(10), 'USD', 40000, 60000),
+      jsonb_build_array('case', pg_temp.fd_id(11), 'USD', 40000, 60000),
       jsonb_build_array('case', pg_temp.fd_id(4), 'USD', 0, 50000),
       jsonb_build_array('sale', NULL, 'USD', 5000, 45000),
       jsonb_build_array('case', pg_temp.fd_id(6), 'EUR', 0, 30000),
@@ -298,13 +301,13 @@ SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'kind', r ->>
       jsonb_build_array('case', pg_temp.fd_id(7), 'USD', 5000, 20000),
       jsonb_build_array('case', pg_temp.fd_id(14), 'USD', 5000, 15000),
       jsonb_build_array('case', pg_temp.fd_id(8), 'USD', 0, 13000)),
-  'one sale, one case: open, fee-holding closed or the new one; two phone or name matches stay apart; a single match joins');
+  'debts keep the rows of 523 (a case with the fee and a fee-less one both show); two phone or name matches stay apart; a single match joins');
 SELECT pg_temp.fd_assert(:'fd_debts_json'::JSONB -> 'totals'
-  = '[{"currency":"EUR","cost_minor":60000,"paid_minor":0,"debt_minor":60000,"row_count":2},{"currency":"USD","cost_minor":808000,"paid_minor":115000,"debt_minor":693000,"row_count":10}]'::JSONB,
+  = '[{"currency":"EUR","cost_minor":60000,"paid_minor":0,"debt_minor":60000,"row_count":2},{"currency":"USD","cost_minor":1008000,"paid_minor":195000,"debt_minor":813000,"row_count":12}]'::JSONB,
   'totals per currency');
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(t ORDER BY (t ->> 'country') COLLATE "C", t ->> 'currency')
     FROM jsonb_array_elements(:'fd_debts_json'::JSONB -> 'country_totals') t)
-  = '[{"country":"","currency":"EUR","debt_minor":30000,"row_count":1},{"country":"","currency":"USD","debt_minor":30000,"row_count":1},{"country":"CN","currency":"USD","debt_minor":568000,"row_count":7},{"country":"IT","currency":"EUR","debt_minor":30000,"row_count":1},{"country":"MY","currency":"USD","debt_minor":50000,"row_count":1},{"country":"Италия","currency":"USD","debt_minor":45000,"row_count":1}]'::JSONB,
+  = '[{"country":"","currency":"EUR","debt_minor":30000,"row_count":1},{"country":"","currency":"USD","debt_minor":30000,"row_count":1},{"country":"CN","currency":"USD","debt_minor":688000,"row_count":9},{"country":"IT","currency":"EUR","debt_minor":30000,"row_count":1},{"country":"MY","currency":"USD","debt_minor":50000,"row_count":1},{"country":"Италия","currency":"USD","debt_minor":45000,"row_count":1}]'::JSONB,
   'debt totals per destination country');
 
 SELECT pg_temp.fd_received(1)::TEXT AS fd_received_json \gset
@@ -372,9 +375,10 @@ SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'currency', (
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(t ->> 'currency', (t ->> 'overdue_minor')::BIGINT))
     FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'totals') t WHERE t ->> 'currency' IN ('KGS', 'SOM'))
   = '[["KGS",100000]]'::JSONB, 'the schedule names the soms KGS');
-SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', r ->> 'currency', (r ->> 'debt_minor')::BIGINT))
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', r ->> 'currency', (r ->> 'debt_minor')::BIGINT) ORDER BY r ->> 'case_id')
     FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r WHERE r ->> 'case_id' IN (pg_temp.fd_id(17)::TEXT, pg_temp.fd_id(18)::TEXT))
-  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(17), 'KGS', 100000)), 'a SOM fee keeps the report row of its lead: one debt');
+  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(17), 'KGS', 100000), jsonb_build_array(pg_temp.fd_id(18), 'KGS', 100000)),
+  'a SOM fee case and the fee-less case of the same lead both show (523)');
 
 -- ---------------------------------------------------------------------------
 -- 5. A returning client: the old contract is paid on a case closed before the new sale was signed; the new case has no fee

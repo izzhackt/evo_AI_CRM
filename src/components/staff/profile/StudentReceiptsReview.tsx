@@ -9,6 +9,7 @@ import { fieldLabelCls, inputCls } from "@/components/ui";
 import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { AmountInput } from "../blocks/AmountInput";
 import { casePaymentOverpayment } from "../blocks/overpayment";
+import { WarnedDateInput } from "../blocks/WarnedDateInput";
 import { SaveConfirm, useSaveConfirm } from "../blocks/SaveConfirm";
 import { acceptStudentReceiptAction, rejectStudentReceiptAction } from "@/lib/platform-student-receipts-actions";
 import { financeMoney, type CaseAgreement } from "@/lib/platform-case-agreement-contract";
@@ -105,7 +106,7 @@ function AcceptForm({ receipt, agreement, onDone }: Readonly<{ receipt: StudentR
           ) : <input type="hidden" name="currency" value={shownCurrency} />}
           <label className="block">
             <span className={fieldLabelCls}>Дата оплаты</span>
-            <input name="at" type="date" required defaultValue={receipt.paidOn} className={inputCls} />
+            <WarnedDateInput kind="received" name="at" required defaultValue={receipt.paidOn} className={inputCls} />
           </label>
         </div>
         {!creating && due && due.currency !== receipt.currency ? (

@@ -26,6 +26,8 @@ const PLATFORM_STAFF_PAGE_ALLOWLIST = new Set([
   "/settings",
   "/knowledge",
   "/marketing",
+  // «Партнёры» (B2B): карточка — `?partner=`.
+  "/partners",
   "/finance",
   // Набор виджетов «Нового вида» (27.10.2026): страница владельца, права — как у «Финансов».
   "/ui-kit",

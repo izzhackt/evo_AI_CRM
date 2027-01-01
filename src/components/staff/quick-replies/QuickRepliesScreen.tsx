@@ -6,6 +6,7 @@ import { EmptyState, PageShell } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { filterBySearch } from "@/lib/search-match";
+import type { AiAutoPackages } from "@/lib/v3/ai-auto-packages";
 import type { QuickReplyPackage, QuickReplyPackages } from "@/lib/v3/quick-reply-packages";
 import { HiddenPackages } from "./HiddenPackages";
 import { PackageEditor } from "./PackageEditor";
@@ -15,7 +16,12 @@ import { PackageRow } from "./PackageRow";
  * «Быстрые ответы»: один список пакетов. В WhatsApp их находит «/» по названию. Администратор правит общие; у сотрудника
  * продаж правка общего сохраняется как его копия (владелец 29.12.2026).
  */
-export function QuickRepliesScreen({ data, readOnly }: Readonly<{ data: QuickReplyPackages | null; readOnly: boolean }>) {
+export function QuickRepliesScreen({ data, auto = null, readOnly }: Readonly<{
+  data: QuickReplyPackages | null;
+  /** Отметки «для автоответа» — приходят только администратору. */
+  auto?: AiAutoPackages | null;
+  readOnly: boolean;
+}>) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<{ pack: QuickReplyPackage | null } | null>(null);
   const canEdit = Boolean(data?.canEdit) && !readOnly;
@@ -35,11 +41,16 @@ export function QuickRepliesScreen({ data, readOnly }: Readonly<{ data: QuickRep
       {shown.length > 0 ? (
         // Элемент сетки по умолчанию не уже своего текста: без `min-w-0` длинная строка растягивала список на всю свою длину.
         <ul className="min-w-0 divide-y divide-border rounded-card border border-border bg-surface">
-          {shown.map((pack) => <PackageRow key={pack.id} pack={pack} disabled={!canEdit} onOpen={() => setOpen({ pack })} />)}
+          {shown.map((pack) => (
+            <PackageRow key={pack.id} pack={pack} night={auto?.items[pack.id]?.state ?? null} disabled={!canEdit} onOpen={() => setOpen({ pack })} />
+          ))}
         </ul>
       ) : null}
       {canEdit && data ? <HiddenPackages hidden={data.hidden} /> : null}
-      {open ? <PackageEditor key={open.pack?.id ?? "new"} pack={open.pack} canEditShared={Boolean(data?.canEditShared)} onClose={() => setOpen(null)} /> : null}
+      {open ? (
+        <PackageEditor key={open.pack?.id ?? "new"} pack={open.pack} night={open.pack ? auto?.items[open.pack.id] ?? null : null}
+          canEditShared={Boolean(data?.canEditShared)} onClose={() => setOpen(null)} />
+      ) : null}
     </PageShell>
   );
 }

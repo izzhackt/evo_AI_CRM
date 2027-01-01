@@ -24,6 +24,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
     "ai-agent-autosend-source.ts",
     "ai-agent-autosend.ts",
+    "ai-agent-channels.ts", // переключатели каналов помощника (ночной режим, 01.01.2027): разбор ответа базы, без Supabase
     "ai-agent-knowledge.ts",
     "ai-agent-memory.ts",
     "ai-agent-source.ts",

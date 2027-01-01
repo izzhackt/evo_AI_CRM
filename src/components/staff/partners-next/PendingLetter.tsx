@@ -53,6 +53,8 @@ export function PendingLetter({ partnerId, pending, chats, contacts, thread, gma
   const toName = contacts.find((contact) => contact.channel === "email" && contact.value.toLowerCase() === to)?.personName ?? null;
   // Из ящика письмо уходит ровно с этой темой: показываем её всегда.
   const subject = viaGmail ? viaGmail.subject : pending.subject && !b2bRepeatsSubject(pending.subject, thread) ? pending.subject : null;
+  // Пока исход не ясен, в «Кому» стоит адрес той отправки, а не выбор нового.
+  const tried = mail && (gmail?.attempt === "unknown" || gmail?.attempt === "sending") ? gmail.attemptTo : null;
   // Другие причины отказа («Не писать» и т. п.) важнее: тогда добавлять почту незачем.
   const nowhere = pending.refusal === null || pending.refusal === "no_address" || pending.refusal === "chat_not_started";
   const missing = nowhere && (mail ? (viaGmail ? !to : !email) : !chat.target);
@@ -69,7 +71,7 @@ export function PendingLetter({ partnerId, pending, chats, contacts, thread, gma
       <dl className="t-body-compact grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1">
         <dt className="text-fg-3">Кому</dt>
         <dd className="min-w-0 break-words text-fg">
-          {unconfirmed ? (
+          {tried ? <span className="[overflow-wrap:anywhere]">{tried}</span> : unconfirmed ? (
             <span className="flex flex-wrap gap-x-2">
               <span className="min-w-0 [overflow-wrap:anywhere] text-fg-2">{unconfirmed}</span>
               <span className="text-danger">добавил агент, не подтверждён</span>

@@ -752,7 +752,9 @@ BEGIN
     'subject', platform_private.b2b_gmail_subject(message.id),
     'attempt', (SELECT CASE WHEN o.state = 'sending' AND o.started_at < clock_timestamp() - INTERVAL '5 minutes'
         THEN 'unknown' ELSE o.state END
-      FROM platform_private.b2b_gmail_outbox AS o WHERE o.message_id = message.id));
+      FROM platform_private.b2b_gmail_outbox AS o WHERE o.message_id = message.id),
+    -- Куда уходило: при неизвестном исходе в «Отправленных» ищут письмо именно этому адресу.
+    'attemptTo', (SELECT o.to_address FROM platform_private.b2b_gmail_outbox AS o WHERE o.message_id = message.id));
 END
 $$;
 

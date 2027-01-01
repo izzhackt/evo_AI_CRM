@@ -83,6 +83,8 @@ export type B2bGmailSend = Readonly<{
   subject: string | null;
   /** Последняя попытка отправить это письмо. */
   attempt: "sending" | "sent" | "failed" | "unknown" | null;
+  /** Кому уходила эта попытка. */
+  attemptTo: string | null;
 }>;
 
 export function parseB2bGmailSend(value: unknown): B2bGmailSend | null {
@@ -98,6 +100,7 @@ export function parseB2bGmailSend(value: unknown): B2bGmailSend | null {
     unconfirmed: list(row.unconfirmed),
     subject: text(row.subject),
     attempt: attempt === "sending" || attempt === "sent" || attempt === "failed" || attempt === "unknown" ? attempt : null,
+    attemptTo: text(row.attemptTo),
   };
 }
 
@@ -107,6 +110,8 @@ export type B2bGmailSendResult = Readonly<{
   /** `false` — исход известен, но отметка в базе не сохранилась. */
   recorded?: boolean;
 }>;
+
+const SEND_UNKNOWN = "Не знаем, ушло ли письмо. Проверьте «Отправленные» в Gmail и не отправляйте повторно.";
 
 const SEND_REFUSALS: Readonly<Record<string, string>> = {
   gmail_not_connected: "Ящик не подключён: Настройки → Интеграции.",
@@ -118,14 +123,17 @@ const SEND_REFUSALS: Readonly<Record<string, string>> = {
   unknown_outcome: "Прошлая отправка не подтверждена: проверьте «Отправленные» в Gmail.",
 };
 
+/** Отказ про неизвестный исход, о котором карточка письма уже предупреждает сама: второй раз на экране не пишем. */
+export function b2bGmailRepeatsDoubt(alert: string, send: B2bGmailSend | null): boolean {
+  return send?.attempt === "unknown" && (alert === SEND_UNKNOWN || alert === SEND_REFUSALS.unknown_outcome);
+}
+
 /** Что сказать после нажатия; `null` — письмо ушло и отмечено. `refusals` — общие причины отказа «Партнёров». */
 export function b2bGmailSendMessage(result: B2bGmailSendResult, refusals: Readonly<Record<string, string>>): string | null {
   if (result.status === "sent") {
     return result.recorded === false ? "Письмо ушло, отметка появится после синхронизации. Не отправляйте повторно." : null;
   }
-  if (result.status === "unknown") {
-    return "Не знаем, ушло ли письмо. Проверьте «Отправленные» в Gmail и не отправляйте повторно.";
-  }
+  if (result.status === "unknown") return SEND_UNKNOWN;
   if (result.status === "failed") {
     if (result.reason === "reconnect") return "Google отозвал доступ: подключите ящик заново в Настройках → Интеграции.";
     return result.reason === "rate_limited" ? "Gmail просит подождать. Попробуйте позже." : "Gmail не принял письмо: проверьте адрес и повторите.";

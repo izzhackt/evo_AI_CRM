@@ -7,7 +7,7 @@ import {
   B2B_ERROR_LABELS, B2B_REFUSAL_LABELS, type B2bChat, type B2bContact, type B2bMessageChannel, type B2bMessageKind, type B2bPartner,
   type B2bPending,
 } from "@/lib/v3/b2b";
-import type { B2bGmailSend } from "@/lib/v3/b2b-gmail";
+import { b2bGmailRepeatsDoubt, type B2bGmailSend } from "@/lib/v3/b2b-gmail";
 import { cn } from "@/lib/utils";
 
 import { NoteForm, ReplyForm, WriteForm } from "./ComposeForms";
@@ -68,7 +68,8 @@ export function PartnerDock({ partner, contacts, pending, chats, channel, kind, 
   }
   const alert = refusal ?? message;
   // Причина уже написана в самом письме: после нажатия её не повторяем на экране, только читаем вслух.
-  const repeated = why !== null && (alert === B2B_REFUSAL_LABELS[why] || (why === "chat_not_started" && alert === B2B_ERROR_LABELS.no_chat));
+  const repeated = (why !== null && (alert === B2B_REFUSAL_LABELS[why] || (why === "chat_not_started" && alert === B2B_ERROR_LABELS.no_chat)))
+    || (alert !== null && b2bGmailRepeatsDoubt(alert, gmail));
   if (readOnly && !pending) return null;
   return (
     <div ref={dock} role="group" aria-label="Ответ партнёру" tabIndex={-1} data-testid="v3-partner-dock"

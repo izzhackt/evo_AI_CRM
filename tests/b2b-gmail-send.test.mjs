@@ -160,13 +160,13 @@ const card = loader({
   "@/lib/b2b-gmail-actions": { sendB2bGmailLetterAction: async () => ({}) },
 });
 const { PendingLetter } = card("src/components/staff/partners-next/PendingLetter.tsx");
-const { b2bGmailSendMessage } = card("src/lib/v3/b2b-gmail.ts");
+const { b2bGmailRepeatsDoubt, b2bGmailSendMessage } = card("src/lib/v3/b2b-gmail.ts");
 
 const pending = (over = {}) => ({ id: MESSAGE, channel: "email", kind: "offer", status: "draft", subject: "Партнёрство",
   body: "Здравствуйте!", author: "agent", refusal: null, ...over });
 const contact = { id: "c1", channel: "email", value: "Office@a.invalid", personName: "Отдел приёма", roleTitle: null, sourceUrl: null };
 const mailbox = (over = {}) => ({ connected: true, addresses: ["office@a.invalid"], defaultTo: "office@a.invalid",
-  subject: "Re: Партнёрство", attempt: null, unconfirmed: [], ...over });
+  subject: "Re: Партнёрство", attempt: null, attemptTo: null, unconfirmed: [], ...over });
 const show = (over = {}) => renderToStaticMarkup(createElement(PendingLetter, { partnerId: "p1", pending: pending(), chats: [],
   contacts: [contact], thread: "Партнёрство", gmail: mailbox(), readOnly: false, onEdit() {}, onDone() {}, onFail() {},
   more: { onNote() {} }, ...over }));
@@ -207,6 +207,14 @@ test("an unknown outcome is warned about even after the mailbox is disconnected,
   assert.ok(!html.includes("mailto:"), "no second copy by mistake");
 });
 
+test("while the outcome is unknown the card names the address that letter went to", () => {
+  const html = show({ pending: pending({ status: "approved" }), gmail: mailbox({ addresses: ["office@a.invalid", "dean@a.invalid"],
+    attempt: "unknown", attemptTo: "dean@a.invalid" }) });
+  assert.match(html, /dean@a\.invalid/u);
+  assert.ok(!/<select[^>]*aria-label="Кому"/u.test(html), "no choice of a new address");
+  assert.ok(!html.includes("office@a.invalid"));
+});
+
 test("an address the agent added is confirmed by a person before anything goes to it", () => {
   const gmail = mailbox({ addresses: [], defaultTo: null, unconfirmed: ["office@a.invalid"] });
   const draft = show({ gmail });
@@ -242,4 +250,10 @@ test("what is said after pressing is honest", () => {
   assert.match(say({ status: "refused", reason: "changed" }), /изменилось/u);
   assert.equal(say({ status: "refused", reason: "constructor" }), "Письмо отправить нельзя.");
   assert.match(say({ status: "failed", reason: "reconnect" }), /подключите ящик заново/u);
+  // Карточка с неизвестным исходом предупреждает сама, поэтому те же слова под кнопками второй раз не пишутся.
+  const doubted = mailbox({ attempt: "unknown" });
+  assert.ok(b2bGmailRepeatsDoubt(say({ status: "unknown" }), doubted));
+  assert.ok(b2bGmailRepeatsDoubt(say({ status: "refused", reason: "unknown_outcome" }), doubted));
+  assert.ok(!b2bGmailRepeatsDoubt(say({ status: "unknown" }), mailbox()), "no warning on the card yet");
+  assert.ok(!b2bGmailRepeatsDoubt("Не получилось сохранить.", doubted), "another failure stays visible");
 });

@@ -322,7 +322,7 @@ GRANT SELECT ON m_send TO authenticated;
 INSERT INTO m_send(id) SELECT pg_temp.m_draft(501, 'reply', '', 'Здравствуйте! Вот условия.');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_send_options_v1(%L, %L)', pg_temp.m_org(),
   pg_temp.m_id(501))) = jsonb_build_object('connected', TRUE, 'addresses', '["office@a.invalid","second@a.invalid"]'::JSONB,
-  'defaultTo', 'office@a.invalid', 'subject', 'Re: Offer', 'attempt', NULL, 'unconfirmed', '[]'::JSONB),
+  'defaultTo', 'office@a.invalid', 'subject', 'Re: Offer', 'attempt', NULL, 'attemptTo', NULL, 'unconfirmed', '[]'::JSONB),
   'options name the last writer and the subject');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_send_options_v1(%L, %L)', pg_temp.m_org(),
   pg_temp.m_id(502))) -> 'unconfirmed' = '["found-by-agent@c.invalid"]'::JSONB,
@@ -378,6 +378,8 @@ SELECT pg_temp.m_assert(pg_temp.m_end((SELECT id FROM m_send2), (SELECT first ->
   ->> 'status' = 'unknown', 'the connection dropped');
 SELECT pg_temp.m_assert(pg_temp.m_begin((SELECT id FROM m_send2), 'hello@b.invalid', 'Programs',
   'Список программ во вложении на сайте.') ->> 'reason' = 'unknown_outcome', 'no blind resend');
+SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_send_options_v1(%L, %L)', pg_temp.m_org(),
+  pg_temp.m_id(502))) ->> 'attemptTo' = 'hello@b.invalid', 'the card says where the doubtful letter went');
 SELECT pg_temp.m_assert(pg_temp.m_store(pg_temp.m_letter('f1', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
   'evoadmissions@gmail.com', 'hello@b.invalid', 'Programs', 'Список программ во вложении на сайте.')) ->> 'linked' = '1',
   'found in Sent');

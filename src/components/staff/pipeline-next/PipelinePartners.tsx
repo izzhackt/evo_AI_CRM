@@ -100,7 +100,7 @@ export function PipelinePartners({ cards, selectedId, today, hrefFor, openPartne
               <article data-testid="v3-pipeline-partner" data-partner-id={partner.id} aria-current={selected ? "true" : undefined}
                 className={`${BOARD_CARD_CLASS} grid min-h-11 gap-0.5 aria-[current=true]:border-control-edge aria-[current=true]:bg-surface-2`}>
                 <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">{name}{date}</p>
-                <p className="flex min-w-0 items-center justify-between gap-2 t-label text-fg-2"><span className="min-w-0 truncate">{from}</span>{waits}</p>
+                <p className="flex min-w-0 items-end justify-between gap-2 t-label text-fg-2"><span className="min-w-0 [overflow-wrap:anywhere]">{from}</span>{waits}</p>
               </article>
             </li>
           );

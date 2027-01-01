@@ -3,9 +3,9 @@
 -- real chain right after the migration inside one transaction that is rolled back. Synthetic data only: no real person or
 -- amount.
 --
--- Proves: of a lead's cases without contract fees only one gets the sale (the open one, otherwise the latest), so its debt
--- is counted once; cases with fees and a lead with two live sales are joined as before, so no debt is ever hidden — also
--- for a returning student and for a case that holds only a deposit.
+-- Proves: of a lead's cases without contract fees that hold nothing but its sale only one row is counted (the open case,
+-- otherwise the latest), and no debt is ever hidden: cases with fees, also a paid deposit or a returning student, and cases
+-- where another sale record was matched by name keep their rows.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 DO $onecase_auth_role$
@@ -93,6 +93,14 @@ BEGIN
 END
 $$;
 
+-- A report row with no lead link: it finds case p_case by the student's name.
+CREATE FUNCTION pg_temp.oc_unlinked(p_sale INTEGER, p_case INTEGER, p_cost BIGINT, p_paid BIGINT) RETURNS VOID LANGUAGE SQL AS $$
+  INSERT INTO platform_private.sales_register(id, organization_id, report_month, fields)
+  VALUES (pg_temp.oc_id(p_sale), pg_temp.oc_id(1), DATE '2026-11-01', jsonb_build_object(
+    'applicant_name', 'OneCase Student ' || p_case, 'service_cost_minor', p_cost, 'service_cost_currency', 'USD',
+    'paid_minor', p_paid, 'paid_currency', 'USD'))
+$$;
+
 SET LOCAL session_replication_role = replica;
 -- Lead 1: a closed case and a new open one, neither with fees (the finding): one row, on the open case.
 SELECT pg_temp.oc_case(1, 1, 'closed', 30);
@@ -122,6 +130,16 @@ SELECT pg_temp.oc_case(11, 6, 'closed', 30);
 SELECT pg_temp.oc_case(12, 6, 'active', 5);
 SELECT pg_temp.oc_sale(6, 40000, 40000);
 SELECT pg_temp.oc_sale(6, 60000, 15000, TRUE);
+-- Lead 7: a second, paid record matched to the open case: the lead's own unpaid sale stays on the closed one.
+SELECT pg_temp.oc_case(13, 7, 'closed', 30);
+SELECT pg_temp.oc_case(14, 7, 'active', 5);
+SELECT pg_temp.oc_sale(7, 100000, 0);
+SELECT pg_temp.oc_unlinked(6207, 14, 100000, 100000);
+-- Lead 8: the other record owes the same amount: equal figures, but not a copy, so both rows stay.
+SELECT pg_temp.oc_case(15, 8, 'closed', 30);
+SELECT pg_temp.oc_case(16, 8, 'active', 5);
+SELECT pg_temp.oc_sale(8, 50000, 0);
+SELECT pg_temp.oc_unlinked(6208, 16, 50000, 0);
 SET LOCAL session_replication_role = origin;
 
 SELECT (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.oc_id(101),
@@ -143,12 +161,15 @@ SELECT pg_temp.oc_assert((SELECT jsonb_object_agg(r ->> 'case_id', jsonb_build_a
     pg_temp.oc_id(2008)::TEXT, jsonb_build_array(pg_temp.oc_id(6004), 15000, 45000),
     pg_temp.oc_id(2010)::TEXT, jsonb_build_array(pg_temp.oc_id(6005), 10000, 20000),
     pg_temp.oc_id(2011)::TEXT, jsonb_build_array(pg_temp.oc_id(6006), 40000, 20000),
-    pg_temp.oc_id(2012)::TEXT, jsonb_build_array(pg_temp.oc_id(6006), 40000, 20000)),
-  'one case per sale: ' || (:'onecase_debts'::JSONB -> 'rows')::TEXT);
+    pg_temp.oc_id(2012)::TEXT, jsonb_build_array(pg_temp.oc_id(6006), 40000, 20000),
+    pg_temp.oc_id(2013)::TEXT, jsonb_build_array(pg_temp.oc_id(6007), 0, 100000),
+    pg_temp.oc_id(2015)::TEXT, jsonb_build_array(pg_temp.oc_id(6008), 0, 50000),
+    pg_temp.oc_id(2016)::TEXT, jsonb_build_array(pg_temp.oc_id(6008), 0, 50000)),
+  'only copies are dropped: ' || (:'onecase_debts'::JSONB -> 'rows')::TEXT);
 SELECT pg_temp.oc_assert(:'onecase_debts'::JSONB -> 'totals'
-    = '[{"currency":"USD","cost_minor":520000,"paid_minor":145000,"debt_minor":375000,"row_count":8}]'::JSONB
-  AND :'onecase_debts'::JSONB ->> 'row_count' = '8',
-  'the totals count identical rows once: ' || (:'onecase_debts'::JSONB -> 'totals')::TEXT);
+    = '[{"currency":"USD","cost_minor":720000,"paid_minor":145000,"debt_minor":575000,"row_count":11}]'::JSONB
+  AND :'onecase_debts'::JSONB ->> 'row_count' = '11',
+  'the totals count a copied row once: ' || (:'onecase_debts'::JSONB -> 'totals')::TEXT);
 
 \echo STUDENT_DEBTS_ONE_CASE_SUITE_PASSED
 ROLLBACK;

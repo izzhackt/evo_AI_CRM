@@ -20,6 +20,7 @@ import {
   AI_AUTOSEND_COPY,
   AI_AUTOSEND_LIMIT_CEILING,
   AI_AUTOSEND_OUTCOME_RU,
+  aiAutosendPartState,
   AI_AUTOSEND_SETTINGS_KEYS,
   aiAutosendAnswersHere,
   aiAutosendChatLine,
@@ -336,6 +337,32 @@ test("journal: 277 rows with text only for readable chats, outcome codes in word
   assert.deepEqual(journal.next, { beforeCreatedAt: "2026-10-06T22:00:00Z", beforeId: ID(12) });
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "x", status: "sent" }] }), /ai_agent_shape_invalid/u);
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "maybe" }] }), /ai_agent_shape_invalid/u);
+});
+
+test("journal and summary: package parts say what went and why not; unknown shapes are dropped, not fatal", () => {
+  const [row] = normalizeAiAutosendJournal({ items: [{
+    id: ID(30), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent", mode: "live", kind: "answer",
+    parts: [
+      { index: 1, kind: "text", name: null, status: "sent", reasonCode: null, extra: "new column" },
+      { index: 2, kind: "file", name: "Программа.pdf", status: "failed", reasonCode: "file_unavailable" },
+      { index: 3, kind: "link", name: "Каталог.pdf", status: "skipped", reasonCode: "previous_part", reasonRu: "Предыдущая часть пакета не ушла" },
+      { index: 4, kind: "video-call", status: "sent" }, { index: 5, kind: "file", status: "new_state" }, "junk",
+    ],
+  }] }).items;
+  assert.deepEqual(row.parts.map((part) => [part.index, part.kind, aiAutosendPartState(part)]), [
+    [1, "text", { label: "Отправлено", reason: null, problem: false }],
+    [2, "file", { label: "Не отправлено", reason: "Файл недоступен", problem: true }],
+    [3, "link", { label: "Не отправлено", reason: "Предыдущая часть пакета не ушла", problem: false }],
+  ]);
+  const old = normalizeAiAutosendJournal({ items: [{ id: ID(31), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent" }] });
+  assert.deepEqual(old.items[0].parts, []);
+
+  const item = (pack) => ({ conversationId: ID(1), considered: 1, answered: 1, package: pack });
+  const { summary } = normalizeAiAutosendSummary({ summary: {
+    id: ID(40), intervalStart: "2026-10-05T14:00:00Z", intervalEnd: "2026-10-06T03:00:00Z",
+    items: [item({ sent: 3, total: 4 }), item(null), item({ sent: 5, total: 4 }), { hidden: true, package: { sent: 2, total: 2 } }],
+  } });
+  assert.deepEqual(summary.items.map((entry) => entry.package), [{ sent: 3, total: 4 }, null, null, { sent: 2, total: 2 }]);
 });
 
 test("summary: hidden chats keep only counts and reasons; reason codes in Russian; qualification keys of 275; no summary yet", () => {

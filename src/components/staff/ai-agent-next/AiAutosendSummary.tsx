@@ -16,6 +16,14 @@ import { AiUnavailableNext } from "./AiUnavailableNext";
 
 type Item = AiAutosendSummaryItem & { key: string };
 
+/** Пакет ночью ушёл целиком или нет — не ушедшее называется числом и красным. */
+function PackageLine({ pack }: Readonly<{ pack: AiAutosendSummaryItem["package"] }>) {
+  if (!pack) return null;
+  return pack.sent === pack.total
+    ? <span className="block t-meta text-fg-3">Пакет отправлен</span>
+    : <span className="block t-meta text-danger">Из пакета ушло {pack.sent} из {pack.total}</span>;
+}
+
 const countsLine = (item: AiAutosendSummaryItem, shadow: boolean) => [
   plural(item.considered, "сообщение", "сообщения", "сообщений"),
   item.answered > 0 ? plural(item.answered, shadow ? "ответ бы" : "ответ", shadow ? "ответа бы" : "ответа", shadow ? "ответов бы" : "ответов") : null,
@@ -30,6 +38,7 @@ function columns(shadow: boolean): DataTableColumn<Item>[] {
         <span className="block min-w-0" data-testid="v3-ai-autosend-summary-item" data-hidden={row.original.hidden || undefined}>
           <span className={`block font-medium ${row.original.conversationTitle ? "text-fg" : "text-fg-3"}`}>{row.original.conversationTitle ?? "Чат недоступен"}</span>
           <span className="block t-meta text-fg-3">{countsLine(row.original, shadow)}</span>
+          <PackageLine pack={row.original.package} />
         </span>
       ),
     },
@@ -46,6 +55,7 @@ function ItemSheet({ item }: Readonly<{ item: Item }>) {
   const qualification = AI_AUTOSEND_QUALIFICATION.filter(([key]) => item.qualification[key]);
   return (
     <div className="grid gap-4">
+      <PackageLine pack={item.package} />
       {item.hidden ? null : qualification.length > 0
         ? <KeyFacts columns={2} facts={qualification.map(([key, label]) => ({ label, value: item.qualification[key] }))} />
         : <p className="t-body-compact text-fg-3">Квалификация не собрана.</p>}

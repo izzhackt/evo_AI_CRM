@@ -13,6 +13,7 @@ import {
 } from "@/lib/v3/ai-agent-autosend";
 import type { AiRead } from "@/lib/v3/ai-agent-source";
 
+import { AiAutosendParts } from "./AiAutosendParts";
 import { AiUnavailableNext } from "./AiUnavailableNext";
 
 const metaOf = (row: AiAutosendJournalRow) => [
@@ -45,6 +46,7 @@ function RowSheet({ row }: Readonly<{ row: AiAutosendJournalRow }>) {
       {finalReason ? <p className="t-body-compact text-fg-2" data-testid="v3-ai-autosend-final-reason">{finalReason}</p> : null}
       {row.text ? <p className="whitespace-pre-wrap break-words t-body-compact text-fg" lang={row.language ?? undefined}>{row.text}</p>
         : row.textHidden ? <p className="t-meta text-fg-3">Текст виден тем, кто может читать этот чат.</p> : null}
+      <AiAutosendParts parts={row.parts} shadow={row.status === "shadow"} />
       {row.conversationTitle ? <div><Button variant="outline" asChild><Link href={`/inbox?conversation=${row.conversationId}`}>Открыть чат</Link></Button></div> : null}
     </div>
   );

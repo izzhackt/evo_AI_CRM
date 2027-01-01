@@ -579,6 +579,8 @@ export const AI_AUTOSEND_OUTCOME_RU: Readonly<Record<string, string>> = Object.f
   provider_unavailable: "WhatsApp недоступен",
   send_failed: "Не отправлено",
   send_unknown: "Итог отправки неизвестен",
+  /** Часть пакета: файла больше нет в хранилище или ссылка на него не выдана. */
+  file_unavailable: "Файл недоступен",
   /** 277: отправку взяли, но не завершили — сообщение могло и уйти. */
   lease_expired: "Отправка прервалась — проверьте в чате, дошло ли сообщение",
 });
@@ -630,7 +632,45 @@ export type AiAutosendJournalRow = Readonly<{
   text: string | null;
   textHidden: boolean;
   callDate: string | null;
+  /** Части пакета, приложенного к ответу (526); без пакета — пусто. */
+  parts: readonly AiAutosendJournalPart[];
 }>;
+
+const PART_STATUS_LABEL = Object.freeze({
+  pending: "Ждёт отправки", authorized: "Отправляется", sent: "Отправлено",
+  failed: "Не отправлено", unknown: "Итог неизвестен", skipped: "Не отправлено",
+});
+const PART_KINDS = Object.freeze(["text", "file", "link"] as const);
+
+export type AiAutosendJournalPart = Readonly<{
+  index: number;
+  kind: (typeof PART_KINDS)[number];
+  name: string | null;
+  status: keyof typeof PART_STATUS_LABEL;
+  reasonCode: string | null;
+  reasonRu: string | null;
+}>;
+
+/** Незнакомая часть пропускается: журнал читается и после новых видов и состояний. */
+function journalParts(value: unknown): readonly AiAutosendJournalPart[] {
+  return Object.freeze((Array.isArray(value) ? value : []).slice(0, 21).flatMap((raw) => {
+    if (!isObject(raw)) return [];
+    const index = int(raw.index, 1, 21);
+    const kind = PART_KINDS.find((item) => item === raw.kind);
+    if (!index || !kind || typeof raw.status !== "string" || !Object.hasOwn(PART_STATUS_LABEL, raw.status)) return [];
+    return [Object.freeze({
+      index, kind, name: text(raw.name, 200), status: raw.status as keyof typeof PART_STATUS_LABEL,
+      reasonCode: typeof raw.reasonCode === "string" && CODE.test(raw.reasonCode) ? raw.reasonCode : null,
+      reasonRu: text(raw.reasonRu, 300),
+    })];
+  }));
+}
+
+/** Слово состояния части и, если она не ушла, почему. `problem` — то, на что надо посмотреть человеку. */
+export function aiAutosendPartState(part: AiAutosendJournalPart): Readonly<{ label: string; reason: string | null; problem: boolean }> {
+  const reason = part.status === "sent" || !part.reasonCode ? null : AI_AUTOSEND_OUTCOME_RU[part.reasonCode] ?? part.reasonRu;
+  return { label: PART_STATUS_LABEL[part.status], reason, problem: part.status === "failed" || part.status === "unknown" };
+}
 
 export type AiAutosendJournal = Readonly<{
   items: readonly AiAutosendJournalRow[];
@@ -663,6 +703,7 @@ export function normalizeAiAutosendJournal(value: unknown): AiAutosendJournal {
         text: body,
         textHidden: raw.textHidden === true && body === null,
         callDate: typeof raw.callDate === "string" && DATE.test(raw.callDate) ? raw.callDate : null,
+        parts: journalParts(raw.parts),
       });
     })),
     next: isObject(next) && iso(next.beforeCreatedAt) && uuid(next.beforeId)
@@ -710,6 +751,8 @@ export type AiAutosendSummaryItem = Readonly<{
   taskId: string | null;
   taskSkipped: boolean;
   qualification: Readonly<Partial<Record<AiAutosendQualificationKey, string>>>;
+  /** Части пакетов к отправленным ответам этого чата за ночь; null — пакета не было. */
+  package: Readonly<{ sent: number; total: number }> | null;
 }>;
 
 export type AiAutosendSummary = Readonly<{
@@ -726,6 +769,13 @@ export type AiAutosendSummary = Readonly<{
 export type AiAutosendSummaryRead = Readonly<{ summary: AiAutosendSummary | null; shadowNights: number }>;
 
 const count = (value: unknown) => int(value, 0, 1_000_000) ?? 0;
+
+function summaryPackage(value: unknown): AiAutosendSummaryItem["package"] {
+  if (!isObject(value)) return null;
+  const total = int(value.total, 1, 1_000_000);
+  const sent = int(value.sent, 0, 1_000_000);
+  return total !== null && sent !== null && sent <= total ? Object.freeze({ sent, total }) : null;
+}
 
 /** Ответ `ai_agent_autosend_summary_v1` (277): `{summary, shadowNights}`; сводки ещё нет — `summary: null`. */
 export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRead {
@@ -770,6 +820,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
             const answer = text(qualification[key], 140);
             return answer ? [[key, answer]] : [];
           }))),
+          package: summaryPackage(item.package),
         });
       })),
     }),

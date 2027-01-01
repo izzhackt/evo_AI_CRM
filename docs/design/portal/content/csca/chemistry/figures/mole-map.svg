@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 180" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Map of conversions between mass, moles and particles</title>
+<rect x="0" y="0" width="400" height="180" fill="#ffffff"/>
+<rect x="6" y="56" width="92" height="68" rx="8" ry="8" fill="#ffffff" stroke="#191714" stroke-width="2"/>
+<rect x="154" y="56" width="92" height="68" rx="8" ry="8" fill="#e4dfd7" stroke="#191714" stroke-width="2"/>
+<rect x="302" y="56" width="92" height="68" rx="8" ry="8" fill="#ffffff" stroke="#191714" stroke-width="2"/>
+<text x="52" y="84" font-size="17" text-anchor="middle" fill="#191714">mass</text>
+<text x="52" y="110" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">m (g)</text>
+<text x="200" y="84" font-size="17" text-anchor="middle" fill="#191714">moles</text>
+<text x="200" y="110" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">n (mol)</text>
+<text x="348" y="84" font-size="17" text-anchor="middle" fill="#191714">particles</text>
+<text x="348" y="110" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">N</text>
+<line x1="102" y1="76" x2="140" y2="76" stroke="#d70217" stroke-width="3"/>
+<polygon points="150,76 139,70 139,82" fill="#d70217"/>
+<line x1="150" y1="104" x2="112" y2="104" stroke="#177245" stroke-width="3"/>
+<polygon points="102,104 113,98 113,110" fill="#177245"/>
+<line x1="250" y1="76" x2="288" y2="76" stroke="#d70217" stroke-width="3"/>
+<polygon points="298,76 287,70 287,82" fill="#d70217"/>
+<line x1="298" y1="104" x2="260" y2="104" stroke="#177245" stroke-width="3"/>
+<polygon points="250,104 261,98 261,110" fill="#177245"/>
+<text x="126" y="44" font-size="19" font-weight="bold" text-anchor="middle" fill="#d70217">÷ M</text>
+<text x="126" y="152" font-size="19" font-weight="bold" text-anchor="middle" fill="#177245">× M</text>
+<text x="274" y="44" font-size="19" font-weight="bold" text-anchor="middle" fill="#d70217">× N<tspan font-size="16" dy="5">A</tspan></text>
+<text x="274" y="152" font-size="19" font-weight="bold" text-anchor="middle" fill="#177245">÷ N<tspan font-size="16" dy="5">A</tspan></text>
+</svg>

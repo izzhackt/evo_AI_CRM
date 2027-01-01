@@ -1,0 +1,7 @@
+{
+ "figure_key": "ph-scale",
+ "view_box": "0 0 400 200",
+ "alt_ru": "Шкала pH от 0 до 14 при 25 °C: значения меньше 7 кислые, 7 нейтральная среда, больше 7 щелочные; влево растёт концентрация ионов водорода, вправо гидроксид-ионов.",
+ "alt_ky": "25 °C шартындагы 0дөн 14кө чейинки pH шкаласы: 7ден төмөнкү маанилер кычкыл, 7 нейтралдуу, 7ден жогору щёлочтуу чөйрө; солго суутек иондорунун, оңго гидроксид-иондорунун концентрациясы өсөт.",
+ "alt_en": "pH scale from 0 to 14 at 25 °C: below 7 is acidic, 7 is neutral, above 7 is basic; hydrogen ion concentration grows to the left, hydroxide concentration to the right."
+}

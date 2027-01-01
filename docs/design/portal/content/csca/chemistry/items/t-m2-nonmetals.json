@@ -1,0 +1,308 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-nonmetals-001",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "chlorine-water-bleach",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Chlorine water bleaches a wet coloured cloth. Which species is mainly responsible for the bleaching?",
+      "options": [
+        {"id": "a", "label": "Cl₂ molecules", "explain_ru": "Неверно: сухой хлор не отбеливает сухую ткань, сами молекулы Cl₂ здесь не главные.", "explain_ky": "Туура эмес: кургак хлор кургак кездемени агартпайт, бул жерде Cl₂ молекулалары негизги эмес."},
+        {"id": "b", "label": "HClO", "explain_ru": "Верно: HClO сильный окислитель, она разрушает красители.", "explain_ky": "Туура: HClO күчтүү кычкылдандыргыч, ал боёкторду бузат."},
+        {"id": "c", "label": "HCl", "explain_ru": "Неверно: соляная кислота не окисляет красители и не отбеливает.", "explain_ky": "Туура эмес: туз кислотасы боёкторду кычкылдандырбайт жана агартпайт."},
+        {"id": "d", "label": "Cl⁻ ions", "explain_ru": "Неверно: ион Cl⁻ не окислитель, раствор NaCl ткань не отбеливает.", "explain_ky": "Туура эмес: Cl⁻ иону кычкылдандыргыч эмес, NaCl эритмеси кездемени агартпайт."}
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "В воде хлор реагирует частично: Cl₂ + H₂O ⇌ HCl + HClO.",
+        "HClO сильный окислитель: она разрушает окрашенные вещества."
+      ],
+      "solution_ky": [
+        "Сууда хлор жарым-жартылай реакцияга кирет: Cl₂ + H₂O ⇌ HCl + HClO.",
+        "HClO күчтүү кычкылдандыргыч: ал боёлгон заттарды бузат."
+      ],
+      "terms": [
+        {"en": "chlorine water", "ru": "хлорная вода", "ky": "хлор суусу"},
+        {"en": "hypochlorous acid", "ru": "хлорноватистая кислота", "ky": "гипохлордуу кислота"},
+        {"en": "bleaching", "ru": "отбеливание", "ky": "агартуу"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68839"]}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-002",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "ammonia-litmus",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "Which gas turns moist red litmus paper blue?",
+      "options": [
+        {"id": "a", "label": "HCl", "explain_ru": "Неверно: HCl даёт кислую среду, она окрашивает синий лакмус в красный.", "explain_ky": "Туура эмес: HCl кислоталуу чөйрө берет, ал көк лакмусту кызартат."},
+        {"id": "b", "label": "SO₂", "explain_ru": "Неверно: SO₂ кислотный оксид, с водой даёт кислоту.", "explain_ky": "Туура эмес: SO₂ кислоталык оксид, суу менен кислота берет."},
+        {"id": "c", "label": "CO₂", "explain_ru": "Неверно: CO₂ тоже даёт слабую кислоту, а не щёлочь.", "explain_ky": "Туура эмес: CO₂ да щелочь эмес, алсыз кислота берет."},
+        {"id": "d", "label": "NH₃", "explain_ru": "Верно: NH₃ с водой даёт щелочную среду, и лакмус синеет.", "explain_ky": "Туура: NH₃ суу менен щелочтуу чөйрө берет, лакмус көгөрөт."}
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Аммиак растворяется в воде на влажной бумаге: NH₃ + H₂O ⇌ NH₃·H₂O.",
+        "NH₃·H₂O даёт ионы OH⁻, и красный лакмус синеет."
+      ],
+      "solution_ky": [
+        "Аммиак нымдуу кагаздагы сууда эрийт: NH₃ + H₂O ⇌ NH₃·H₂O.",
+        "NH₃·H₂O OH⁻ иондорун берет, кызыл лакмус көгөрөт."
+      ],
+      "terms": [
+        {"en": "ammonia", "ru": "аммиак", "ky": "аммиак"},
+        {"en": "litmus", "ru": "лакмус", "ky": "лакмус"},
+        {"en": "alkaline", "ru": "щелочной", "ky": "щелочтуу"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-003",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "silica-uses",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "Which substance is the main material of optical fibres?",
+      "options": [
+        {"id": "a", "label": "SiO₂", "explain_ru": "Верно: оптические волокна делают из очень чистого кварцевого стекла, то есть из SiO₂.", "explain_ky": "Туура: оптикалык булалар абдан таза кварц айнегинен, башкача айтканда SiO₂ дан жасалат."},
+        {"id": "b", "label": "Si", "explain_ru": "Неверно: кремний идёт на микросхемы и солнечные батареи, а волокна делают из кварца.", "explain_ky": "Туура эмес: кремний микросхемаларга жана күн батареяларына кетет, ал эми булалар кварцтан жасалат."},
+        {"id": "c", "label": "Graphite", "explain_ru": "Неверно: графит чёрный и не пропускает свет, из него делают электроды.", "explain_ky": "Туура эмес: графит кара жана жарык өткөрбөйт, андан электрод жасалат."},
+        {"id": "d", "label": "Na₂SiO₃", "explain_ru": "Неверно: Na₂SiO₃ это растворимое стекло, оно растворяется в воде и для волокон не годится.", "explain_ky": "Туура эмес: Na₂SiO₃ суюк айнек, ал сууда эрийт жана булаларга жарабайт."}
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Оптическое волокно должно быть прозрачным и стойким к химическому действию.",
+        "Этим требованиям отвечает очень чистый диоксид кремния SiO₂."
+      ],
+      "solution_ky": [
+        "Оптикалык була тунук жана химиялык таасирге туруктуу болушу керек.",
+        "Бул талаптарга абдан таза кремний диоксиди SiO₂ жооп берет."
+      ],
+      "terms": [
+        {"en": "optical fibre", "ru": "оптическое волокно", "ky": "оптикалык була"},
+        {"en": "silicon dioxide", "ru": "диоксид кремния", "ky": "кремний диоксиди"},
+        {"en": "semiconductor", "ru": "полупроводник", "ky": "жарым өткөргүч"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-004",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "nitrogen-oxide-air",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "A colourless gas turns red-brown as soon as air gets into the tube. Which gas was in the tube?",
+      "options": [
+        {"id": "a", "label": "NO₂", "explain_ru": "Неверно: NO₂ сам красно-бурый, а газ в трубке был бесцветным.", "explain_ky": "Туура эмес: NO₂ өзү кызыл-күрөң, ал эми түтүктөгү газ түссүз эле."},
+        {"id": "b", "label": "N₂O", "explain_ru": "Неверно: N₂O при обычных условиях с кислородом воздуха не реагирует.", "explain_ky": "Туура эмес: N₂O кадимки шартта абадагы кычкылтек менен реакцияга кирбейт."},
+        {"id": "c", "label": "NO", "explain_ru": "Верно: NO сразу окисляется кислородом воздуха в бурый NO₂.", "explain_ky": "Туура: NO абадагы кычкылтек менен дароо кычкылданып, күрөң NO₂ болот."},
+        {"id": "d", "label": "NH₃", "explain_ru": "Неверно: аммиак на воздухе не окрашивается без нагревания и катализатора.", "explain_ky": "Туура эмес: аммиак ысытуусуз жана катализаторсуз абада боёлбойт."}
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "NO бесцветен и легко окисляется: 2NO + O₂ → 2NO₂.",
+        "NO₂ имеет красно-бурый цвет, поэтому газ буреет."
+      ],
+      "solution_ky": [
+        "NO түссүз жана оңой кычкылданат: 2NO + O₂ → 2NO₂.",
+        "NO₂ кызыл-күрөң түстө, ошондуктан газ күрөң болуп кетет."
+      ],
+      "terms": [
+        {"en": "nitrogen monoxide", "ru": "оксид азота(II)", "ky": "азот(II) оксиди"},
+        {"en": "nitrogen dioxide", "ru": "диоксид азота", "ky": "азот диоксиди"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-005",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "halogen-displacement",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Chlorine water is added to NaBr solution. Then CCl₄ is added, and the mixture is shaken and left to stand. What is seen?",
+      "options": [
+        {"id": "a", "label": "The lower CCl₄ layer turns violet", "explain_ru": "Неверно: фиолетовым становится раствор йода, а здесь выделяется бром.", "explain_ky": "Туура эмес: йоддун эритмеси сыя көк болот, ал эми бул жерде бром бөлүнөт."},
+        {"id": "b", "label": "A white precipitate forms", "explain_ru": "Неверно: осадка нет, образующиеся NaCl и Br₂ не выпадают из раствора.", "explain_ky": "Туура эмес: чөкмө жок, пайда болгон NaCl жана Br₂ чөкпөйт."},
+        {"id": "c", "label": "Both layers stay colourless", "explain_ru": "Неверно: хлор активнее брома и вытесняет его из бромида.", "explain_ky": "Туура эмес: хлор бромдон активдүүрөөк жана аны бромидден сүрүп чыгарат."},
+        {"id": "d", "label": "The lower CCl₄ layer turns orange", "explain_ru": "Верно: Cl₂ + 2NaBr → 2NaCl + Br₂, бром переходит в нижний слой CCl₄ и окрашивает его в оранжевый.", "explain_ky": "Туура: Cl₂ + 2NaBr → 2NaCl + Br₂, бром астыңкы CCl₄ катмарына өтүп, аны кызгылт сары түскө боёйт."}
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Хлор как окислитель сильнее брома: Cl₂ + 2Br⁻ → 2Cl⁻ + Br₂.",
+        "Бром растворяется в CCl₄ лучше, чем в воде, а CCl₄ тяжелее воды и остаётся внизу.",
+        "Поэтому нижний слой становится оранжевым."
+      ],
+      "solution_ky": [
+        "Кычкылдандыргыч катары хлор бромдон күчтүү: Cl₂ + 2Br⁻ → 2Cl⁻ + Br₂.",
+        "Бром суудан көрө CCl₄ те жакшы эрийт, ал эми CCl₄ суудан оор жана астында калат.",
+        "Ошондуктан астыңкы катмар кызгылт сары түскө боёлот."
+      ],
+      "terms": [
+        {"en": "halogen", "ru": "галоген", "ky": "галоген"},
+        {"en": "displacement reaction", "ru": "реакция замещения", "ky": "орун басуу реакциясы"},
+        {"en": "solvent layer", "ru": "слой растворителя", "ky": "эриткич катмары"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68839"]}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-006",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "sulfur-dioxide-reducing",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "SO₂ is passed into acidified KMnO₄ solution, and the purple colour disappears. Which property of SO₂ does this show?",
+      "options": [
+        {"id": "a", "label": "Bleaching property", "explain_ru": "Неверно: перманганат обесцвечивается из-за восстановления MnO₄⁻, а не из-за отбеливания красителя.", "explain_ky": "Туура эмес: перманганат боёктун агартылышынан эмес, MnO₄⁻ калыбына келгенинен түссүздөнөт."},
+        {"id": "b", "label": "Oxidising property", "explain_ru": "Неверно: SO₂ отдаёт электроны, значит сам он здесь не окислитель.", "explain_ky": "Туура эмес: SO₂ электрон берет, демек бул жерде өзү кычкылдандыргыч эмес."},
+        {"id": "c", "label": "Reducing property", "explain_ru": "Верно: SO₂ восстанавливает марганец со степени окисления +7 до +2, а сера переходит из +4 в +6.", "explain_ky": "Туура: SO₂ марганецти +7 даражадан +2 ге чейин калыбына келтирет, ал эми күкүрт +4 төн +6 га өтөт."},
+        {"id": "d", "label": "Acidic property", "explain_ru": "Неверно: кислотные свойства не меняют степень окисления марганца.", "explain_ky": "Туура эмес: кислоталык касиет марганецтин кычкылдануу даражасын өзгөртпөйт."}
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Ион MnO₄⁻ фиолетовый, а Mn²⁺ почти бесцветен.",
+        "5SO₂ + 2MnO₄⁻ + 2H₂O → 5SO₄²⁻ + 2Mn²⁺ + 4H⁺.",
+        "SO₂ отдаёт электроны, то есть проявляет восстановительные свойства."
+      ],
+      "solution_ky": [
+        "MnO₄⁻ иону сыя көк, ал эми Mn²⁺ дээрлик түссүз.",
+        "5SO₂ + 2MnO₄⁻ + 2H₂O → 5SO₄²⁻ + 2Mn²⁺ + 4H⁺.",
+        "SO₂ электрон берет, башкача айтканда калыбына келтиргич касиет көрсөтөт."
+      ],
+      "terms": [
+        {"en": "reducing property", "ru": "восстановительные свойства", "ky": "калыбына келтиргич касиет"},
+        {"en": "permanganate ion", "ru": "перманганат-ион", "ky": "перманганат иону"},
+        {"en": "sulfur dioxide", "ru": "сернистый газ", "ky": "күкүрт диоксиди"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-007",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "sulfuric-acid-dehydrating",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Concentrated sulfuric acid is dropped onto sucrose (C₁₂H₂₂O₁₁), and the sugar turns black. Which property of the acid mainly causes the blackening?",
+      "options": [
+        {"id": "a", "label": "Dehydrating property", "explain_ru": "Верно: кислота отнимает у молекул сахара водород и кислород в отношении, как в воде, и остаётся чёрный углерод.", "explain_ky": "Туура: кислота кант молекулаларынан суутек менен кычкылтекти суудагыдай катышта бөлүп алат, кара көмүртек калат."},
+        {"id": "b", "label": "Water-absorbing (drying) property", "explain_ru": "Неверно: это поглощение уже готовой воды (так сушат газы), а в сахаре H и O входят в состав молекул.", "explain_ky": "Туура эмес: бул даяр сууну сиңирүү (газдар ушинтип кургатылат), ал эми канттагы H жана O молекуланын курамында."},
+        {"id": "c", "label": "Acidic property only", "explain_ru": "Неверно: разбавленная кислота сахар не чернит, дело не в ионах H⁺.", "explain_ky": "Туура эмес: суюлтулган кислота кантты карартпайт, кеп H⁺ иондорунда эмес."},
+        {"id": "d", "label": "Low volatility", "explain_ru": "Неверно: то, что кислота нелетучая, к обугливанию сахара не относится.", "explain_ky": "Туура эмес: кислотанын учпастыгы канттын көмүрдөнүшүнө тиешеси жок."}
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Кислота отнимает у молекул C₁₂H₂₂O₁₁ атомы H и O в виде воды.",
+        "Остаётся углерод, поэтому сахар чернеет.",
+        "Это водоотнимающие (дегидратирующие) свойства, а вспучивание массы вызывает уже окисление углерода с выделением газов."
+      ],
+      "solution_ky": [
+        "Кислота C₁₂H₂₂O₁₁ молекулаларынан H жана O атомдорун суу түрүндө бөлүп алат.",
+        "Көмүртек калат, ошондуктан кант карарат.",
+        "Бул суу бөлүп алуу касиети, ал эми массанын көбүшүн көмүртектин газ бөлүп кычкылданышы жаратат."
+      ],
+      "terms": [
+        {"en": "dehydrating property", "ru": "водоотнимающие свойства", "ky": "суу бөлүп алуу касиети"},
+        {"en": "concentrated sulfuric acid", "ru": "концентрированная серная кислота", "ky": "концентрацияланган күкүрт кислотасы"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-008",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "ammonia-volume",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "10.7 g of NH₄Cl is heated with excess Ca(OH)₂. What volume of NH₃ forms at standard conditions if the reaction is complete? (N = 14, H = 1, Cl = 35.5, molar volume 22.4 L/mol)",
+      "options": [
+        {"id": "a", "label": "2.24 L", "explain_ru": "Неверно: взято отношение 2 моль NH₄Cl на 1 моль NH₃, а на 2 моль соли получается 2 моль газа.", "explain_ky": "Туура эмес: 2 моль NH₄Cl га 1 моль NH₃ катышы алынган, ал эми 2 моль туздан 2 моль газ чыгат."},
+        {"id": "b", "label": "4.48 L", "explain_ru": "Верно: 0.2 моль NH₄Cl даёт 0.2 моль NH₃, это 4.48 л.", "explain_ky": "Туура: 0.2 моль NH₄Cl 0.2 моль NH₃ берет, бул 4.48 л."},
+        {"id": "c", "label": "8.96 L", "explain_ru": "Неверно: объём удвоен, коэффициенты при NH₄Cl и NH₃ одинаковые.", "explain_ky": "Туура эмес: көлөм эки эселенген, NH₄Cl менен NH₃ коэффициенттери бирдей."},
+        {"id": "d", "label": "6.72 L", "explain_ru": "Неверно: за молярную массу NH₄Cl принято 35.5 г/моль, а она равна 53.5 г/моль.", "explain_ky": "Туура эмес: NH₄Cl молярдык массасы катары 35.5 г/моль алынган, ал эми ал 53.5 г/моль."}
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "M(NH₄Cl) = 14 + 4 × 1 + 35.5 = 53.5 г/моль, n = 10.7 / 53.5 = 0.2 моль.",
+        "2NH₄Cl + Ca(OH)₂ → CaCl₂ + 2NH₃↑ + 2H₂O.",
+        "n(NH₃) = 0.2 моль, V = 0.2 × 22.4 = 4.48 л."
+      ],
+      "solution_ky": [
+        "M(NH₄Cl) = 14 + 4 × 1 + 35.5 = 53.5 г/моль, n = 10.7 / 53.5 = 0.2 моль.",
+        "2NH₄Cl + Ca(OH)₂ → CaCl₂ + 2NH₃↑ + 2H₂O.",
+        "n(NH₃) = 0.2 моль, V = 0.2 × 22.4 = 4.48 л."
+      ],
+      "terms": [
+        {"en": "ammonium chloride", "ru": "хлорид аммония", "ky": "аммоний хлориди"},
+        {"en": "molar volume", "ru": "молярный объём", "ky": "молярдык көлөм"},
+        {"en": "complete reaction", "ru": "полная реакция", "ky": "толук реакция"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-009",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "silica-with-alkali",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which solution should not be kept in a glass bottle with a ground-glass stopper?",
+      "options": [
+        {"id": "a", "label": "Dilute HCl", "explain_ru": "Неверно: соляная кислота с SiO₂ стекла не реагирует.", "explain_ky": "Туура эмес: туз кислотасы айнектеги SiO₂ менен реакцияга кирбейт."},
+        {"id": "b", "label": "NaCl solution", "explain_ru": "Неверно: раствор поваренной соли стекло не разрушает.", "explain_ky": "Туура эмес: ашкана тузунун эритмеси айнекти бузбайт."},
+        {"id": "c", "label": "Dilute HNO₃", "explain_ru": "Неверно: азотная кислота на кварц не действует, и пробка не прилипает.", "explain_ky": "Туура эмес: азот кислотасы кварцка таасир этпейт жана тыгын жабышпайт."},
+        {"id": "d", "label": "NaOH solution", "explain_ru": "Верно: NaOH реагирует с SiO₂, образуется клейкий Na₂SiO₃, и пробка прилипает.", "explain_ky": "Туура: NaOH SiO₂ менен реакцияга кирип, жабышкак Na₂SiO₃ пайда болот, тыгын жабышып калат."}
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "SiO₂ кислотный оксид и реагирует со щелочами: SiO₂ + 2NaOH → Na₂SiO₃ + H₂O.",
+        "Силикат натрия склеивает пробку с горлышком, поэтому для щёлочи берут резиновую пробку."
+      ],
+      "solution_ky": [
+        "SiO₂ кислоталык оксид жана щелочтор менен реакцияга кирет: SiO₂ + 2NaOH → Na₂SiO₃ + H₂O.",
+        "Натрий силикаты тыгынды оозуна жабыштырып коёт, ошондуктан щелочь үчүн резина тыгын алышат."
+      ],
+      "terms": [
+        {"en": "silicon dioxide", "ru": "диоксид кремния", "ky": "кремний диоксиди"},
+        {"en": "sodium silicate", "ru": "силикат натрия", "ky": "натрий силикаты"},
+        {"en": "stopper", "ru": "пробка", "ky": "тыгын"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    }
+  ]
+}

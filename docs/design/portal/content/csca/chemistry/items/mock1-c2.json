@@ -1,0 +1,764 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-metals-021",
+      "topic_key": "m2-metals",
+      "syllabus_point": "2.1",
+      "skill": "iron-rusting",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Four identical iron nails are kept under different conditions. Which nail rusts fastest?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A nail half-covered by salt water in an open beaker",
+          "explain_ru": "Верно: есть и вода, и кислород, а соль делает раствор проводящим и ускоряет коррозию.",
+          "explain_ky": "Туура: суу да, кычкылтек да бар, ал эми туз эритмени ток өткөргүч кылып, коррозияны тездетет."
+        },
+        {
+          "id": "b",
+          "label": "A nail in dry air in a sealed tube with a drying agent",
+          "explain_ru": "Неверно: без воды железо практически не ржавеет.",
+          "explain_ky": "Туура эмес: суусуз темир дээрлик даттабайт."
+        },
+        {
+          "id": "c",
+          "label": "A nail fully under boiled water with a layer of oil on top",
+          "explain_ru": "Неверно: кипячение удаляет растворённый кислород, а масло не пускает воздух.",
+          "explain_ky": "Туура эмес: кайнатуу эриген кычкылтекти чыгарат, ал эми май абаны өткөрбөйт."
+        },
+        {
+          "id": "d",
+          "label": "A nail in dry pure oxygen",
+          "explain_ru": "Неверно: без влаги даже чистый кислород не вызывает быстрой ржавчины.",
+          "explain_ky": "Туура эмес: нымсыз таза кычкылтек да тез дат пайда кылбайт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Ржавление требует одновременно воды и кислорода.",
+        "Соль превращает влагу в электролит, и электрохимическая коррозия идёт быстрее.",
+        "Поэтому быстрее всех ржавеет гвоздь в открытом стакане с солёной водой."
+      ],
+      "solution_ky": [
+        "Даттануу үчүн суу жана кычкылтек бир убакта керек.",
+        "Туз нымды электролитке айлантат, ошондо электрохимиялык коррозия тезирээк жүрөт.",
+        "Ошондуктан ачык стакандагы туздуу суудагы мык эң тез даттайт."
+      ],
+      "terms": [
+        {
+          "en": "corrosion",
+          "ru": "коррозия",
+          "ky": "коррозия"
+        },
+        {
+          "en": "rust",
+          "ru": "ржавчина",
+          "ky": "дат"
+        },
+        {
+          "en": "electrolyte",
+          "ru": "электролит",
+          "ky": "электролит"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-metals-022",
+      "topic_key": "m2-metals",
+      "syllabus_point": "2.1",
+      "skill": "identify-magnesium",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A silvery metal reacts only very slowly with cold water and faster with hot water. Once lit, it goes on burning inside carbon dioxide. Which metal is it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sodium",
+          "explain_ru": "Неверно: натрий бурно реагирует уже с холодной водой.",
+          "explain_ky": "Туура эмес: натрий муздак суу менен эле катуу реакцияга кирет."
+        },
+        {
+          "id": "b",
+          "label": "Magnesium",
+          "explain_ru": "Верно: магний медленно реагирует с холодной водой и горит в CO₂, образуя MgO и углерод.",
+          "explain_ky": "Туура: магний муздак суу менен жай реакцияга кирет жана CO₂ де күйүп, MgO менен көмүртек берет."
+        },
+        {
+          "id": "c",
+          "label": "Aluminium",
+          "explain_ru": "Неверно: алюминий защищён плёнкой оксида и заметно не реагирует даже с горячей водой.",
+          "explain_ky": "Туура эмес: алюминий оксид кабыкчасы менен корголгон жана ысык суу менен да байкаларлык реакцияга кирбейт."
+        },
+        {
+          "id": "d",
+          "label": "Iron",
+          "explain_ru": "Неверно: железо реагирует с водяным паром лишь при сильном нагреве и в CO₂ не горит.",
+          "explain_ky": "Туура эмес: темир суу буусу менен катуу ысытканда гана реакцияга кирет жана CO₂ де күйбөйт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "С холодной водой натрий реагирует бурно, поэтому он не подходит.",
+        "Горящий магний отнимает кислород у CO₂: 2Mg + CO₂ → 2MgO + C.",
+        "Остаются белый MgO и чёрный углерод, значит это магний."
+      ],
+      "solution_ky": [
+        "Натрий муздак суу менен катуу реакцияга кирет, ошондуктан ал туура келбейт.",
+        "Күйүп жаткан магний CO₂ ден кычкылтекти тартып алат: 2Mg + CO₂ → 2MgO + C.",
+        "Ак MgO жана кара көмүртек калат, демек бул магний."
+      ],
+      "terms": [
+        {
+          "en": "magnesium",
+          "ru": "магний",
+          "ky": "магний"
+        },
+        {
+          "en": "combustion",
+          "ru": "горение",
+          "ky": "күйүү"
+        },
+        {
+          "en": "carbon dioxide",
+          "ru": "углекислый газ",
+          "ky": "көмүр кычкыл газы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68829"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-021",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "nitrogen-dioxide-water",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 80,
+      "figure_key": null,
+      "stem_en": "A test tube full of NO₂ is turned upside down in water. What is seen when the reaction is over?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Water fills the whole tube",
+          "explain_ru": "Неверно: из трёх объёмов NO₂ получается один объём NO, и он остаётся в пробирке.",
+          "explain_ky": "Туура эмес: NO₂ нин үч көлөмүнөн NO нун бир көлөмү алынат жана ал пробиркада калат."
+        },
+        {
+          "id": "b",
+          "label": "Water does not rise at all",
+          "explain_ru": "Неверно: NO₂ реагирует с водой, и объём газа уменьшается.",
+          "explain_ky": "Туура эмес: NO₂ суу менен реакцияга кирет жана газдын көлөмү азаят."
+        },
+        {
+          "id": "c",
+          "label": "Water fills about two thirds of the tube, and the gas left is colourless",
+          "explain_ru": "Верно: 3NO₂ + H₂O → 2HNO₃ + NO, остаётся треть газа, и это бесцветный NO.",
+          "explain_ky": "Туура: 3NO₂ + H₂O → 2HNO₃ + NO, газдын үчтөн бири калат жана ал түссүз NO."
+        },
+        {
+          "id": "d",
+          "label": "Water fills about one third of the tube, and the gas left is brown",
+          "explain_ru": "Неверно: объёмы перепутаны, остаётся треть газа, а вода занимает две трети.",
+          "explain_ky": "Туура эмес: көлөмдөр алмаштырылган, газдын үчтөн бири калат, суу үчтөн экисин ээлейт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "3NO₂ + H₂O → 2HNO₃ + NO.",
+        "Из трёх объёмов газа остаётся один объём NO.",
+        "Поэтому вода поднимается на две трети пробирки, а оставшийся NO бесцветен."
+      ],
+      "solution_ky": [
+        "3NO₂ + H₂O → 2HNO₃ + NO.",
+        "Газдын үч көлөмүнөн NO нун бир көлөмү калат.",
+        "Ошондуктан суу пробирканын үчтөн экисине чейин көтөрүлөт, калган NO түссүз."
+      ],
+      "terms": [
+        {
+          "en": "nitrogen dioxide",
+          "ru": "диоксид азота",
+          "ky": "азот диоксиди"
+        },
+        {
+          "en": "nitric acid",
+          "ru": "азотная кислота",
+          "ky": "азот кислотасы"
+        },
+        {
+          "en": "gas volume",
+          "ru": "объём газа",
+          "ky": "газдын көлөмү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68835"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-022",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "hot-sulfuric-acid",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Copper is heated with concentrated sulfuric acid. Which gas is given off?",
+      "options": [
+        {
+          "id": "a",
+          "label": "SO₂",
+          "explain_ru": "Верно: Cu + 2H₂SO₄ → CuSO₄ + SO₂↑ + 2H₂O.",
+          "explain_ky": "Туура: Cu + 2H₂SO₄ → CuSO₄ + SO₂↑ + 2H₂O."
+        },
+        {
+          "id": "b",
+          "label": "H₂",
+          "explain_ru": "Неверно: медь не вытесняет водород, а в концентрированной кислоте окислителем служит сера.",
+          "explain_ky": "Туура эмес: жез суутекти сүрүп чыгарбайт, ал эми концентрацияланган кислотада кычкылдандыргыч күкүрт болот."
+        },
+        {
+          "id": "c",
+          "label": "H₂S",
+          "explain_ru": "Неверно: медь слабый восстановитель и не восстанавливает серу до степени окисления −2.",
+          "explain_ky": "Туура эмес: жез алсыз калыбына келтиргич, ал күкүрттү −2 даражага чейин калыбына келтире албайт."
+        },
+        {
+          "id": "d",
+          "label": "SO₃",
+          "explain_ru": "Неверно: степень окисления серы уменьшается с +6 до +4, поэтому SO₃ не образуется.",
+          "explain_ky": "Туура эмес: күкүрттүн кычкылдануу даражасы +6 дан +4 кө төмөндөйт, ошондуктан SO₃ пайда болбойт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Концентрированная H₂SO₄ при нагревании окислитель за счёт серы в степени окисления +6.",
+        "Cu + 2H₂SO₄ → CuSO₄ + SO₂↑ + 2H₂O.",
+        "Водород не выделяется: газ это SO₂."
+      ],
+      "solution_ky": [
+        "Ысытылган концентрацияланган H₂SO₄ +6 даражадагы күкүрттүн эсебинен кычкылдандыргыч болот.",
+        "Cu + 2H₂SO₄ → CuSO₄ + SO₂↑ + 2H₂O.",
+        "Суутек бөлүнбөйт: газ SO₂."
+      ],
+      "terms": [
+        {
+          "en": "concentrated sulfuric acid",
+          "ru": "концентрированная серная кислота",
+          "ky": "концентрацияланган күкүрт кислотасы"
+        },
+        {
+          "en": "copper",
+          "ru": "медь",
+          "ky": "жез"
+        },
+        {
+          "en": "sulfur dioxide",
+          "ru": "сернистый газ",
+          "ky": "күкүрт диоксиди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-023",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "chlorine-with-alkali",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Chlorine gas is absorbed by cold dilute NaOH solution to make a household bleach. Which two substances contain the chlorine afterwards?",
+      "options": [
+        {
+          "id": "a",
+          "label": "NaCl and NaClO₃",
+          "explain_ru": "Неверно: NaClO₃ образуется в горячей щёлочи, а не в холодной.",
+          "explain_ky": "Туура эмес: NaClO₃ муздак эмес, ысык щелочто пайда болот."
+        },
+        {
+          "id": "b",
+          "label": "NaClO and NaClO₃",
+          "explain_ru": "Неверно: часть хлора обязана восстановиться до хлорида, иначе некому принять электроны.",
+          "explain_ky": "Туура эмес: хлордун бир бөлүгү хлоридге чейин калыбына келиши керек, антпесе электрондорду кабыл алчу эч нерсе болбойт."
+        },
+        {
+          "id": "c",
+          "label": "NaCl and HCl",
+          "explain_ru": "Неверно: в щелочном растворе кислота HCl не остаётся, она нейтрализуется.",
+          "explain_ky": "Туура эмес: щелочтуу эритмеде HCl калбайт, ал нейтралдашат."
+        },
+        {
+          "id": "d",
+          "label": "NaCl and NaClO",
+          "explain_ru": "Верно: Cl₂ + 2NaOH → NaCl + NaClO + H₂O.",
+          "explain_ky": "Туура: Cl₂ + 2NaOH → NaCl + NaClO + H₂O."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "В холодной щёлочи хлор диспропорционирует: часть атомов получает степень окисления +1, часть −1.",
+        "Cl₂ + 2NaOH → NaCl + NaClO + H₂O.",
+        "Отбеливающее действие раствору придаёт NaClO."
+      ],
+      "solution_ky": [
+        "Муздак щелочто хлор диспропорцияланат: атомдордун бир бөлүгү +1, бир бөлүгү −1 даражага өтөт.",
+        "Cl₂ + 2NaOH → NaCl + NaClO + H₂O.",
+        "Эритменин агартуучу касиетин NaClO берет."
+      ],
+      "terms": [
+        {
+          "en": "bleach",
+          "ru": "отбеливатель",
+          "ky": "агарткыч"
+        },
+        {
+          "en": "sodium hypochlorite",
+          "ru": "гипохлорит натрия",
+          "ky": "натрий гипохлорити"
+        },
+        {
+          "en": "disproportionation",
+          "ru": "диспропорционирование",
+          "ky": "диспропорциялануу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-acids-bases-salts-021",
+      "topic_key": "m2-acids-bases-salts",
+      "syllabus_point": "2.1",
+      "skill": "acid-anhydride",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Which statement about an oxide and the acid it forms with water is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "SO₂ gives sulfuric acid",
+          "explain_ru": "Неверно: SO₂ даёт сернистую кислоту H₂SO₃, а серную получают из SO₃.",
+          "explain_ky": "Туура эмес: SO₂ күкүрттүү кислотаны (H₂SO₃) берет, ал эми күкүрт кислотасы SO₃ оксидинен алынат."
+        },
+        {
+          "id": "b",
+          "label": "CO gives carbonic acid",
+          "explain_ru": "Неверно: угольную кислоту даёт CO₂, а CO несолеобразующий оксид.",
+          "explain_ky": "Туура эмес: көмүр кислотасын CO₂ берет, ал эми CO туз пайда кылбоочу оксид."
+        },
+        {
+          "id": "c",
+          "label": "N₂O₅ gives nitric acid",
+          "explain_ru": "Верно: N₂O₅ + H₂O → 2HNO₃, степень окисления азота +5 сохраняется.",
+          "explain_ky": "Туура: N₂O₅ + H₂O → 2HNO₃, азоттун +5 кычкылдануу даражасы сакталат."
+        },
+        {
+          "id": "d",
+          "label": "P₂O₅ gives phosphorous acid H₃PO₃",
+          "explain_ru": "Неверно: из P₂O₅ получается фосфорная кислота H₃PO₄, где фосфор тоже +5.",
+          "explain_ky": "Туура эмес: P₂O₅ оксидинен фосфору +5 болгон H₃PO₄ кислотасы алынат."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Кислотному оксиду отвечает кислота с той же степенью окисления элемента.",
+        "N₂O₅ + H₂O → 2HNO₃: азот +5 и в оксиде, и в кислоте.",
+        "Остальные пары нарушают это правило, а CO кислот не образует вовсе."
+      ],
+      "solution_ky": [
+        "Кислоталык оксидге элементтин кычкылдануу даражасы бирдей кислота туура келет.",
+        "N₂O₅ + H₂O → 2HNO₃: азот оксидде да, кислотада да +5.",
+        "Калган жуптар бул эрежеге туура келбейт, ал эми CO такыр кислота бербейт."
+      ],
+      "terms": [
+        {
+          "en": "acid anhydride",
+          "ru": "ангидрид кислоты",
+          "ky": "кислотанын ангидриди"
+        },
+        {
+          "en": "nitric acid",
+          "ru": "азотная кислота",
+          "ky": "азот кислотасы"
+        },
+        {
+          "en": "oxidation state",
+          "ru": "степень окисления",
+          "ky": "кычкылдануу даражасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-acids-bases-salts-022",
+      "topic_key": "m2-acids-bases-salts",
+      "syllabus_point": "2.1",
+      "skill": "acid-gas-absorber",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "The waste gas of a furnace contains CO₂ and SO₂. Which substance can absorb both gases?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Dilute H₂SO₄",
+          "explain_ru": "Неверно: кислота не реагирует с кислотными оксидами.",
+          "explain_ky": "Туура эмес: кислота кислоталык оксиддер менен реакцияга кирбейт."
+        },
+        {
+          "id": "b",
+          "label": "A Ca(OH)₂ suspension",
+          "explain_ru": "Верно: Ca(OH)₂ основание и связывает оба кислотных оксида.",
+          "explain_ky": "Туура: Ca(OH)₂ негиз, ал эки кислоталык оксидди тең байланыштырат."
+        },
+        {
+          "id": "c",
+          "label": "NaCl solution",
+          "explain_ru": "Неверно: NaCl не реагирует ни с CO₂, ни с SO₂.",
+          "explain_ky": "Туура эмес: NaCl CO₂ менен да, SO₂ менен да реакцияга кирбейт."
+        },
+        {
+          "id": "d",
+          "label": "CaCl₂ solution",
+          "explain_ru": "Неверно: слабые кислоты этих оксидов не вытесняют соляную кислоту, и осадка нет.",
+          "explain_ky": "Туура эмес: бул оксиддердин алсыз кислоталары туз кислотасын сүрүп чыгарбайт, чөкмө да болбойт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "CO₂ и SO₂ кислотные оксиды, для поглощения нужно основание.",
+        "Ca(OH)₂ + CO₂ → CaCO₃↓ + H₂O и Ca(OH)₂ + SO₂ → CaSO₃↓ + H₂O."
+      ],
+      "solution_ky": [
+        "CO₂ жана SO₂ кислоталык оксиддер, аларды сиңирүүгө негиз керек.",
+        "Ca(OH)₂ + CO₂ → CaCO₃↓ + H₂O жана Ca(OH)₂ + SO₂ → CaSO₃↓ + H₂O."
+      ],
+      "terms": [
+        {
+          "en": "absorb",
+          "ru": "поглощать",
+          "ky": "сиңирүү"
+        },
+        {
+          "en": "acidic oxide",
+          "ru": "кислотный оксид",
+          "ky": "кислоталык оксид"
+        },
+        {
+          "en": "calcium hydroxide",
+          "ru": "гидроксид кальция",
+          "ky": "кальций гидроксиди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-redox-021",
+      "topic_key": "m2-redox",
+      "syllabus_point": "2.3",
+      "skill": "multiple-reduction",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 70,
+      "figure_key": null,
+      "stem_en": "Silver nitrate is heated: 2AgNO₃ → 2Ag + 2NO₂↑ + O₂↑. Which elements are reduced?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ag and N",
+          "explain_ru": "Верно: серебро переходит из +1 в 0, а азот из +5 в +4.",
+          "explain_ky": "Туура: күмүш +1 ден 0 гө, азот +5 тен +4 кө өтөт."
+        },
+        {
+          "id": "b",
+          "label": "Ag only",
+          "explain_ru": "Неверно: азот тоже восстанавливается, из +5 в +4.",
+          "explain_ky": "Туура эмес: азот да +5 тен +4 кө калыбына келет."
+        },
+        {
+          "id": "c",
+          "label": "N only",
+          "explain_ru": "Неверно: серебро тоже восстанавливается, из +1 в 0.",
+          "explain_ky": "Туура эмес: күмүш да +1 ден 0 гө калыбына келет."
+        },
+        {
+          "id": "d",
+          "label": "O only",
+          "explain_ru": "Неверно: кислород окисляется из −2 в 0.",
+          "explain_ky": "Туура эмес: кычкылтек −2 ден 0 гө кычкылданат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "В AgNO₃: Ag +1, N +5, O −2.",
+        "В продуктах: Ag 0, азот в NO₂ +4, кислород в O₂ равен 0.",
+        "Степень понижают Ag и N, а кислород её повышает, то есть окисляется."
+      ],
+      "solution_ky": [
+        "AgNO₃ курамында: Ag +1, N +5, O −2.",
+        "Продуктуларда: Ag 0, NO₂ дагы азот +4, O₂ дагы кычкылтек 0.",
+        "Даражасын Ag жана N төмөндөтөт, ал эми кычкылтек жогорулатат, башкача айтканда кычкылданат."
+      ],
+      "terms": [
+        {
+          "en": "silver nitrate",
+          "ru": "нитрат серебра",
+          "ky": "күмүш нитраты"
+        },
+        {
+          "en": "reduction",
+          "ru": "восстановление",
+          "ky": "калыбына келүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-redox-022",
+      "topic_key": "m2-redox",
+      "syllabus_point": "2.3",
+      "skill": "comproportionation-ratio",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "In 2H₂S + SO₂ → 3S↓ + 2H₂O, what is the mass ratio of the sulfur formed by oxidation to the sulfur formed by reduction?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1 : 1",
+          "explain_ru": "Неверно: из H₂S образуется 2 атома серы, а из SO₂ только 1.",
+          "explain_ky": "Туура эмес: H₂S дан 2 күкүрт атому, ал эми SO₂ ден 1 гана атом пайда болот."
+        },
+        {
+          "id": "b",
+          "label": "1 : 2",
+          "explain_ru": "Неверно: порядок перепутан, окисляется сера в H₂S.",
+          "explain_ky": "Туура эмес: тартип чаташтырылган, H₂S дагы күкүрт кычкылданат."
+        },
+        {
+          "id": "c",
+          "label": "2 : 1",
+          "explain_ru": "Верно: 2 атома S из H₂S (окисление) и 1 атом S из SO₂ (восстановление).",
+          "explain_ky": "Туура: H₂S дан 2 S атому (кычкылдануу), SO₂ ден 1 S атому (калыбына келүү)."
+        },
+        {
+          "id": "d",
+          "label": "3 : 1",
+          "explain_ru": "Неверно: 3 это вся сера в продукте, а не отношение двух процессов.",
+          "explain_ky": "Туура эмес: 3 бул продуктадагы бардык күкүрт, эки процесстин катышы эмес."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "В H₂S сера переходит из −2 в 0, это окисление, таких атомов 2.",
+        "В SO₂ сера переходит из +4 в 0, это восстановление, такой атом 1.",
+        "Массы пропорциональны числу атомов серы: 2 : 1."
+      ],
+      "solution_ky": [
+        "H₂S дагы күкүрт −2 ден 0 гө өтөт, бул кычкылдануу, мындай атомдор 2.",
+        "SO₂ дагы күкүрт +4 төн 0 гө өтөт, бул калыбына келүү, мындай атом 1.",
+        "Массалар күкүрт атомдорунун санына пропорционалдуу: 2 : 1."
+      ],
+      "terms": [
+        {
+          "en": "mass ratio",
+          "ru": "массовое отношение",
+          "ky": "массалык катыш"
+        },
+        {
+          "en": "hydrogen sulfide",
+          "ru": "сероводород",
+          "ky": "күкүрттүү суутек"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-ionic-021",
+      "topic_key": "m2-ionic",
+      "syllabus_point": "2.4",
+      "skill": "flame-test",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 30,
+      "figure_key": null,
+      "stem_en": "A salt gives a violet flame when the flame is viewed through blue cobalt glass. Which ion does the salt contain?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Na⁺",
+          "explain_ru": "Неверно: натрий даёт жёлтое пламя, а кобальтовое стекло его задерживает.",
+          "explain_ky": "Туура эмес: натрий сары жалын берет, ал эми кобальт айнеги аны өткөрбөйт."
+        },
+        {
+          "id": "b",
+          "label": "K⁺",
+          "explain_ru": "Верно: калий даёт фиолетовое пламя, а стекло убирает мешающий жёлтый цвет.",
+          "explain_ky": "Туура: калий сыя көк жалын берет, ал эми айнек тоскоол сары түстү алып салат."
+        },
+        {
+          "id": "c",
+          "label": "Ca²⁺",
+          "explain_ru": "Неверно: кальций даёт кирпично-красное пламя.",
+          "explain_ky": "Туура эмес: кальций кыш сымал кызыл жалын берет."
+        },
+        {
+          "id": "d",
+          "label": "Cu²⁺",
+          "explain_ru": "Неверно: медь даёт зелёное пламя.",
+          "explain_ky": "Туура эмес: жез жашыл жалын берет."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Жёлтое свечение натрия маскирует другие цвета, поэтому пламя смотрят через синее кобальтовое стекло.",
+        "Фиолетовое пламя даёт калий."
+      ],
+      "solution_ky": [
+        "Натрийдин сары жарыгы башка түстөрдү жаап коёт, ошондуктан жалынды көк кобальт айнеги аркылуу карашат.",
+        "Сыя көк жалынды калий берет."
+      ],
+      "terms": [
+        {
+          "en": "flame test",
+          "ru": "проба на окраску пламени",
+          "ky": "жалынды боёо сыноосу"
+        },
+        {
+          "en": "potassium ion",
+          "ru": "ион калия",
+          "ky": "калий иону"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-ionic-022",
+      "topic_key": "m2-ionic",
+      "syllabus_point": "2.4",
+      "skill": "neutralisation-equation",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Which reaction in water is described by the net ionic equation H⁺ + OH⁻ → H₂O?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cu(OH)₂ with H₂SO₄",
+          "explain_ru": "Неверно: Cu(OH)₂ нерастворим и записывается формулой.",
+          "explain_ky": "Туура эмес: Cu(OH)₂ эрибейт жана формула түрүндө жазылат."
+        },
+        {
+          "id": "b",
+          "label": "CH₃COOH with KOH",
+          "explain_ru": "Неверно: уксусная кислота слабая и на ионы не расписывается.",
+          "explain_ky": "Туура эмес: уксус кислотасы алсыз жана иондорго ажыратылбайт."
+        },
+        {
+          "id": "c",
+          "label": "KOH with HNO₃",
+          "explain_ru": "Верно: сильные кислота и щёлочь дают растворимую соль, и остаётся только это уравнение.",
+          "explain_ky": "Туура: күчтүү кислота менен щелочь эрий турган туз берет, ушул гана теңдеме калат."
+        },
+        {
+          "id": "d",
+          "label": "Ba(OH)₂ with H₂SO₄",
+          "explain_ru": "Неверно: здесь ещё выпадает осадок BaSO₄, уравнение другое.",
+          "explain_ky": "Туура эмес: бул жерде BaSO₄ чөкмөсү да түшөт, теңдеме башкача."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Нужны сильная кислота и щёлочь, дающие растворимую соль.",
+        "В реакции KOH и HNO₃ ионы K⁺ и NO₃⁻ сокращаются, остаётся H⁺ + OH⁻ → H₂O."
+      ],
+      "solution_ky": [
+        "Эрий турган туз берүүчү күчтүү кислота жана щелочь керек.",
+        "KOH менен HNO₃ реакциясында K⁺ жана NO₃⁻ иондору кыскарат, H⁺ + OH⁻ → H₂O калат."
+      ],
+      "terms": [
+        {
+          "en": "strong acid",
+          "ru": "сильная кислота",
+          "ky": "күчтүү кислота"
+        },
+        {
+          "en": "strong base",
+          "ru": "сильное основание",
+          "ky": "күчтүү негиз"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

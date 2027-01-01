@@ -1,0 +1,307 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-mole-001",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "mass-to-moles",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "How many moles are there in 9.8 g of H₂SO₄? (M = 98 g/mol)",
+   "options": [
+    {"id": "a", "label": "0.10 mol", "explain_ru": "Верно: n = m/M = 9.8/98 = 0.10 моль.", "explain_ky": "Туура: n = m/M = 9.8/98 = 0.10 моль."},
+    {"id": "b", "label": "1.0 mol", "explain_ru": "Неверно: ошибка в разряде, ведь 9.8 в десять раз меньше 98.", "explain_ky": "Туура эмес: разрядда ката бар: 9.8 саны 98ден он эсе кичине."},
+    {"id": "c", "label": "10 mol", "explain_ru": "Неверно: формула перевёрнута, молярную массу разделили на массу.", "explain_ky": "Туура эмес: формула тескери колдонулган, молярдык масса массага бөлүнгөн."},
+    {"id": "d", "label": "960 mol", "explain_ru": "Неверно: массу умножили на молярную массу вместо деления.", "explain_ky": "Туура эмес: масса молярдык массага бөлүнбөстөн, көбөйтүлгөн."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "n = m/M.",
+    "n = 9.8/98 = 0.10 моль."
+   ],
+   "solution_ky": [
+    "n = m/M.",
+    "n = 9.8/98 = 0.10 моль."
+   ],
+   "terms": [
+    {"en": "molar mass", "ru": "молярная масса", "ky": "молярдык масса"},
+    {"en": "amount of substance", "ru": "количество вещества", "ky": "заттын саны"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-mole-002",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "count-particles",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "How many oxygen atoms are there in 0.25 mol of CO₂? (Avogadro constant: 6.02×10²³ mol⁻¹)",
+   "options": [
+    {"id": "a", "label": "1.51×10²³", "explain_ru": "Неверно: это число молекул CO₂, а не атомов кислорода.", "explain_ky": "Туура эмес: бул кычкылтек атомдорунун эмес, CO₂ молекулаларынын саны."},
+    {"id": "b", "label": "3.01×10²³", "explain_ru": "Верно: в 0.25 моль CO₂ содержится 0.50 моль атомов O, то есть 3.01×10²³.", "explain_ky": "Туура: 0.25 моль CO₂ ичинде 0.50 моль O атому бар, башкача айтканда 3.01×10²³."},
+    {"id": "c", "label": "4.52×10²³", "explain_ru": "Неверно: это число всех атомов (0.75 моль), а нужны только атомы кислорода.", "explain_ky": "Туура эмес: бул бардык атомдордун саны (0.75 моль), ал эми кычкылтек атомдору гана керек."},
+    {"id": "d", "label": "6.02×10²³", "explain_ru": "Неверно: это число частиц в 1 моль.", "explain_ky": "Туура эмес: бул 1 моль заттагы бөлүкчөлөрдүн саны."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "В каждой молекуле CO₂ два атома O, значит n(O) = 2 × 0.25 = 0.50 моль.",
+    "N = $n\\cdot N_A$ = 0.50 × 6.02×10²³ = 3.01×10²³."
+   ],
+   "solution_ky": [
+    "Ар бир CO₂ молекуласында эки O атому бар, демек n(O) = 2 × 0.25 = 0.50 моль.",
+    "N = $n\\cdot N_A$ = 0.50 × 6.02×10²³ = 3.01×10²³."
+   ],
+   "terms": [
+    {"en": "Avogadro constant", "ru": "постоянная Авогадро", "ky": "Авогадро турактуулугу"},
+    {"en": "molecule", "ru": "молекула", "ky": "молекула"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68700"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-003",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "mass-mass",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "4.0 g of H₂ burns completely: 2H₂ + O₂ → 2H₂O. What mass of water forms? (H = 1, O = 16)",
+   "options": [
+    {"id": "a", "label": "4.0 g", "explain_ru": "Неверно: к водороду присоединяется кислород, поэтому масса воды больше.", "explain_ky": "Туура эмес: суутекке кычкылтек кошулат, ошондуктан суунун массасы чоңураак."},
+    {"id": "b", "label": "18 g", "explain_ru": "Неверно: это масса 1 моль воды, а водорода взято 2 моль.", "explain_ky": "Туура эмес: бул 1 моль суунун массасы, ал эми суутектен 2 моль алынган."},
+    {"id": "c", "label": "72 g", "explain_ru": "Неверно: моли воды ещё раз умножили на коэффициент 2.", "explain_ky": "Туура эмес: суунун молу 2 коэффициентине дагы бир жолу көбөйтүлгөн."},
+    {"id": "d", "label": "36 g", "explain_ru": "Верно: из 2 моль водорода получается 2 моль воды, это 36 г.", "explain_ky": "Туура: 2 моль суутектен 2 моль суу алынат, бул 36 г."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "n(H₂) = 4.0/2 = 2.0 моль.",
+    "По уравнению n(H₂O) = n(H₂) = 2.0 моль.",
+    "m(H₂O) = 2.0 × 18 = 36 г."
+   ],
+   "solution_ky": [
+    "n(H₂) = 4.0/2 = 2.0 моль.",
+    "Теңдеме боюнча n(H₂O) = n(H₂) = 2.0 моль.",
+    "m(H₂O) = 2.0 × 18 = 36 г."
+   ],
+   "terms": [
+    {"en": "stoichiometry", "ru": "стехиометрия", "ky": "стехиометрия"},
+    {"en": "coefficient", "ru": "коэффициент", "ky": "коэффициент"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68713"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-004",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "mass-percent",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "What is the percentage by mass of nitrogen in ammonium nitrate, NH₄NO₃? (N = 14, H = 1, O = 16)",
+   "options": [
+    {"id": "a", "label": "17.5%", "explain_ru": "Неверно: учтён только один атом азота из двух.", "explain_ky": "Туура эмес: эки азот атомунун бирөө гана эсепке алынган."},
+    {"id": "b", "label": "35%", "explain_ru": "Верно: M = 80 г/моль, азота 2 × 14 = 28, доля 28/80 = 35%.", "explain_ky": "Туура: M = 80 г/моль, азот 2 × 14 = 28, үлүшү 28/80 = 35%."},
+    {"id": "c", "label": "28%", "explain_ru": "Неверно: число 28 показывает массу азота в 1 моль соли в граммах, а не процент.", "explain_ky": "Туура эмес: 28 бул пайыз эмес, 1 моль туздагы азоттун массасы."},
+    {"id": "d", "label": "60%", "explain_ru": "Неверно: это массовая доля кислорода.", "explain_ky": "Туура эмес: бул кычкылтектин массалык үлүшү."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "M(NH₄NO₃) = 2 × 14 + 4 × 1 + 3 × 16 = 80 г/моль.",
+    "В формуле два атома N, это 28 г на 1 моль.",
+    "ω(N) = 28/80 × 100% = 35%."
+   ],
+   "solution_ky": [
+    "M(NH₄NO₃) = 2 × 14 + 4 × 1 + 3 × 16 = 80 г/моль.",
+    "Формулада эки N атому бар, бул 1 молго 28 г.",
+    "ω(N) = 28/80 × 100% = 35%."
+   ],
+   "terms": [
+    {"en": "mass percentage", "ru": "массовая доля", "ky": "массалык үлүш"},
+    {"en": "ammonium nitrate", "ru": "нитрат аммония", "ky": "аммоний нитраты"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68702"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-005",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "empirical-formula",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A compound contains 40% sulfur and 60% oxygen by mass. What is its empirical formula? (S = 32, O = 16)",
+   "options": [
+    {"id": "a", "label": "SO", "explain_ru": "Неверно: отношение молей S и O равно 1:3, а не 1:1.", "explain_ky": "Туура эмес: S менен O молдорунун катышы 1:1 эмес, 1:3."},
+    {"id": "b", "label": "SO₂", "explain_ru": "Неверно: в SO₂ серы по массе 50%, а не 40%.", "explain_ky": "Туура эмес: SO₂ бирикмесинде күкүрт массасы боюнча 40% эмес, 50%."},
+    {"id": "c", "label": "SO₃", "explain_ru": "Верно: 40/32 = 1.25 и 60/16 = 3.75, отношение 1:3.", "explain_ky": "Туура: 40/32 = 1.25 жана 60/16 = 3.75, катышы 1:3."},
+    {"id": "d", "label": "S₂O₃", "explain_ru": "Неверно: это отношение масс 40:60, а нужно отношение молей.", "explain_ky": "Туура эмес: бул массалардын катышы 40:60, ал эми молдордун катышы керек."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Возьмём 100 г вещества: в нём 40 г S и 60 г O.",
+    "n(S) = 40/32 = 1.25 моль, n(O) = 60/16 = 3.75 моль.",
+    "Делим на 1.25: S : O = 1 : 3, формула SO₃."
+   ],
+   "solution_ky": [
+    "100 г зат алабыз: анда 40 г S жана 60 г O бар.",
+    "n(S) = 40/32 = 1.25 моль, n(O) = 60/16 = 3.75 моль.",
+    "1.25ке бөлөбүз: S : O = 1 : 3, формуласы SO₃."
+   ],
+   "terms": [
+    {"en": "empirical formula", "ru": "простейшая формула", "ky": "эң жөнөкөй формула"},
+    {"en": "mass percentage", "ru": "массовая доля", "ky": "массалык үлүш"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68702"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-006",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "limiting-reactant",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "6.0 mol of Mg and 2.0 mol of O₂ react: 2Mg + O₂ → 2MgO. How many moles of MgO are formed?",
+   "options": [
+    {"id": "a", "label": "2.0 mol", "explain_ru": "Неверно: на 1 моль O₂ образуется 2 моль MgO, а не 1 моль.", "explain_ky": "Туура эмес: 1 моль кычкылтектен 1 эмес, 2 моль MgO алынат."},
+    {"id": "b", "label": "4.0 mol", "explain_ru": "Верно: кислород лимитирует, 2.0 моль O₂ дают 4.0 моль MgO.", "explain_ky": "Туура: кычкылтек чектөөчү реагент, 2.0 моль O₂ 4.0 моль MgO берет."},
+    {"id": "c", "label": "6.0 mol", "explain_ru": "Неверно: так было бы при избытке кислорода, а его не хватает.", "explain_ky": "Туура эмес: кычкылтек ашык болгондо ушундай болмок, бирок ал жетишпейт."},
+    {"id": "d", "label": "8.0 mol", "explain_ru": "Неверно: складывать моли реагентов нельзя.", "explain_ky": "Туура эмес: реагенттердин молдорун кошууга болбойт."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Делим моли на коэффициенты: Mg 6.0/2 = 3.0; O₂ 2.0/1 = 2.0.",
+    "Меньшее число у O₂, значит он кончится первым.",
+    "n(MgO) = 2 × 2.0 = 4.0 моль, а 2.0 моль Mg останется."
+   ],
+   "solution_ky": [
+    "Молдорду коэффициенттерге бөлөбүз: Mg 6.0/2 = 3.0; O₂ 2.0/1 = 2.0.",
+    "Кичине сан O₂ үчүн чыкты, демек ал биринчи түгөнөт.",
+    "n(MgO) = 2 × 2.0 = 4.0 моль, ал эми 2.0 моль Mg калат."
+   ],
+   "terms": [
+    {"en": "limiting reactant", "ru": "лимитирующий реагент", "ky": "чектөөчү реагент"},
+    {"en": "excess reactant", "ru": "реагент в избытке", "ky": "ашыкча алынган реагент"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68714"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-007",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "percent-yield",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "Heating 50 g of CaCO₃ gives 21 g of CaO: CaCO₃ → CaO + CO₂. What is the percent yield of CaO? (CaCO₃ = 100, CaO = 56)",
+   "options": [
+    {"id": "a", "label": "37.5%", "explain_ru": "Неверно: 21 г разделили на молярную массу CaO, а не на теоретическую массу.", "explain_ky": "Туура эмес: 21 г теориялык массага эмес, CaO-нун молярдык массасына бөлүнгөн."},
+    {"id": "b", "label": "42%", "explain_ru": "Неверно: это отношение массы CaO к массе взятого CaCO₃.", "explain_ky": "Туура эмес: бул CaO массасынын алынган CaCO₃ массасына болгон катышы."},
+    {"id": "c", "label": "75%", "explain_ru": "Верно: из 0.50 моль карбоната должно получиться 28 г CaO, выход 21/28 = 75%.", "explain_ky": "Туура: 0.50 моль карбонаттан 28 г CaO алынышы керек, чыгыш 21/28 = 75%."},
+    {"id": "d", "label": "58%", "explain_ru": "Неверно: это доля потерянной массы, (50 − 21)/50, а не выход.", "explain_ky": "Туура эмес: чыгыш эмес, жоголгон массанын үлүшү, (50 − 21)/50, эсептелген."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "n(CaCO₃) = 50/100 = 0.50 моль.",
+    "Теоретическая масса CaO: 0.50 × 56 = 28 г.",
+    "Выход: 21/28 × 100% = 75%."
+   ],
+   "solution_ky": [
+    "n(CaCO₃) = 50/100 = 0.50 моль.",
+    "CaO-нун теориялык массасы: 0.50 × 56 = 28 г.",
+    "Чыгышы: 21/28 × 100% = 75%."
+   ],
+   "terms": [
+    {"en": "percent yield", "ru": "выход продукта в процентах", "ky": "продуктунун пайыз менен чыгышы"},
+    {"en": "theoretical yield", "ru": "теоретический выход", "ky": "теориялык чыгыш"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68714"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-008",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "particles-to-mass",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "What is the mass of 3.01×10²³ molecules of water? (H = 1, O = 16; Avogadro constant: 6.02×10²³ mol⁻¹)",
+   "options": [
+    {"id": "a", "label": "9.0 g", "explain_ru": "Верно: это 0.50 моль, а 0.50 × 18 = 9.0 г.", "explain_ky": "Туура: бул 0.50 моль, ал эми 0.50 × 18 = 9.0 г."},
+    {"id": "b", "label": "4.5 g", "explain_ru": "Неверно: это масса 0.25 моль воды, а молекул здесь вдвое больше.", "explain_ky": "Туура эмес: бул 0.25 моль суунун массасы, ал эми молекулалар эки эсе көп."},
+    {"id": "c", "label": "18 g", "explain_ru": "Неверно: это масса 1 моль, а молекул здесь вдвое меньше.", "explain_ky": "Туура эмес: бул 1 моль суунун массасы, ал эми молекулалар эки эсе аз."},
+    {"id": "d", "label": "36 g", "explain_ru": "Неверно: отношение чисел молекул перевернули и получили 6.02/3.01 = 2 моль.", "explain_ky": "Туура эмес: молекулалардын санынын катышы тескери алынып, 6.02/3.01 = 2 моль чыккан."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "n = $N/N_A$ = 3.01×10²³ / 6.02×10²³ = 0.50 моль.",
+    "M(H₂O) = 18 г/моль.",
+    "m = 0.50 × 18 = 9.0 г."
+   ],
+   "solution_ky": [
+    "n = $N/N_A$ = 3.01×10²³ / 6.02×10²³ = 0.50 моль.",
+    "M(H₂O) = 18 г/моль.",
+    "m = 0.50 × 18 = 9.0 г."
+   ],
+   "terms": [
+    {"en": "Avogadro constant", "ru": "постоянная Авогадро", "ky": "Авогадро турактуулугу"},
+    {"en": "molar mass", "ru": "молярная масса", "ky": "молярдык масса"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-mole-009",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "compare-atoms",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "Which sample contains the largest total number of atoms? (H = 1, He = 4, C = 12, O = 16)",
+   "options": [
+    {"id": "a", "label": "2 g of H₂", "explain_ru": "Неверно: это 1 моль H₂, то есть 2 моль атомов.", "explain_ky": "Туура эмес: бул 1 моль H₂, башкача айтканда 2 моль атом."},
+    {"id": "b", "label": "8 g of He", "explain_ru": "Неверно: это 2 моль He, то есть 2 моль атомов.", "explain_ky": "Туура эмес: бул 2 моль He, башкача айтканда 2 моль атом."},
+    {"id": "c", "label": "32 g of O₂", "explain_ru": "Неверно: это 1 моль O₂, то есть 2 моль атомов, хотя масса самая большая.", "explain_ky": "Туура эмес: массасы эң чоң болсо да, бул 1 моль O₂, башкача айтканда 2 моль атом."},
+    {"id": "d", "label": "16 g of CH₄", "explain_ru": "Верно: это 1 моль CH₄, а в нём 5 моль атомов.", "explain_ky": "Туура: бул 1 моль CH₄, ал эми анда 5 моль атом бар."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Моли молекул (частиц): H₂ 1 моль, He 2 моль, O₂ 1 моль, CH₄ 1 моль.",
+    "Умножаем на число атомов в частице: получаем 2, 2, 2 и 5 моль атомов.",
+    "Больше всего атомов в 16 г CH₄."
+   ],
+   "solution_ky": [
+    "Бөлүкчөлөрдүн молдору: H₂ 1 моль, He 2 моль, O₂ 1 моль, CH₄ 1 моль.",
+    "Бөлүкчөдөгү атомдордун санына көбөйтөбүз: 2, 2, 2 жана 5 моль атом чыгат.",
+    "Эң көп атом 16 г CH₄ ичинде."
+   ],
+   "terms": [
+    {"en": "atom", "ru": "атом", "ky": "атом"},
+    {"en": "mole", "ru": "моль", "ky": "моль"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  }
+ ]
+}

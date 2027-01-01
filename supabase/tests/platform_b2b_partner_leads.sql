@@ -5,8 +5,9 @@
 -- chat to it; moving away or closing shuts the chat and the lead-made partner to the agent at once; moving back makes no
 -- second partner; a phone taken from a lead never diverts later messages or calls from sales until a partnership is
 -- confirmed by a person; only a direct refusal counts from a sales chat; a card nobody touched is deleted with the move;
--- neither the chats nor the contacts of a client or a client's family open through a lead; a failure inside the partners
--- code never fails the move.
+-- a client or a client's family gets no card, and neither chats nor contacts of theirs open through a lead; a card whose
+-- person became a client is closed to the agent until a person confirms the partnership; a new chat of a linked lead
+-- opens to its partner; a failure inside the partners code never fails the move.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 \echo B2B_LEADS_SUITE_START
@@ -230,6 +231,9 @@ $$;
 CREATE FUNCTION pg_temp.f_agent(p_partner UUID) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.f_tool('get_partner', jsonb_build_object('partner_id', p_partner))
 $$;
+CREATE FUNCTION pg_temp.f_names(p_text TEXT) RETURNS BOOLEAN LANGUAGE SQL AS $$
+  SELECT position(p_text IN pg_temp.f_tool('list_partners', '{"limit":100}')::TEXT) > 0
+$$;
 CREATE FUNCTION pg_temp.f_listed(p_partner UUID) RETURNS BOOLEAN LANGUAGE SQL AS $$
   SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.f_tool('list_partners', '{"limit":100}') -> 'items') AS i
     WHERE i ->> 'partner_id' = p_partner::TEXT)
@@ -398,34 +402,26 @@ SET LOCAL session_replication_role = origin;
 UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
   WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053006') AS l);
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053006', 'partnership') ? 'error'), 'a parent is moved');
-SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053006'))
-  AND position('Личный вопрос' IN COALESCE(pg_temp.f_agent(pg_temp.f_linked('996000053006'))::TEXT, '')) = 0,
-  'a student''s family chat stays closed to the agent');
--- Номер и почта такой семьи партнёру из лида не достаются: ни агенту, ни почте. То же у родственника с той же почтой.
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053006') IS NULL AND NOT pg_temp.f_names('Родитель Вымышленный')
+  AND NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053006')),
+  'a student''s parent gets no card, so the agent never reads the name');
+-- То же у родственника с той же почтой: ни карточки, ни номера, ни почты, ни чата.
 SELECT pg_temp.f_person('b2bl-f2', '996000053030', 'Вопрос тёти', 'Тётя Вымышленная');
 UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
   WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053030') AS l);
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053030', 'partnership') ? 'error'), 'a relative is moved');
-SELECT pg_temp.f_assert(pg_temp.f_linked('996000053006') IS NOT NULL AND pg_temp.f_linked('996000053030') IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c
-    WHERE c.partner_id IN (pg_temp.f_linked('996000053006'), pg_temp.f_linked('996000053030')))
-  AND pg_temp.f_allowed('family@b2bl.example.invalid') IS NULL,
-  'a client family gets a card, but no number and no e-mail on it');
-SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
-    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053030'))
-  AND position('Вопрос тёти' IN COALESCE(pg_temp.f_agent(pg_temp.f_linked('996000053030'))::TEXT, '')) = 0,
-  'nor is the relative''s chat opened');
--- Семья узнаётся по номеру в любом написании и по номеру чата; чат, открытый раньше, тоже закрывается.
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053030') IS NULL AND NOT pg_temp.f_names('Тётя Вымышленная')
+  AND pg_temp.f_allowed('family@b2bl.example.invalid') IS NULL
+  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053030')), 'nor does a relative');
+-- Семья узнаётся по номеру в любом написании и по номеру чата.
 SELECT k.id AS f_parent, k.phone AS f_parent_phone FROM platform.clients AS k
   WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053006') AS l) \gset
 SELECT pg_temp.f_person('b2bl-fr', '996000053035', 'Вопрос дяди', 'Дядя Вымышленный');
 UPDATE platform.clients SET phone = '0000053035', normalized_phone = '0000053035' WHERE id = :'f_parent';
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053035', 'partnership') ? 'error'), 'moved');
-SELECT pg_temp.f_assert(pg_temp.f_linked('996000053035') IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c
-    WHERE c.partner_id = pg_temp.f_linked('996000053035'))
-  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
-    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053035')), 'the same number written another way is family');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053035') IS NULL AND NOT pg_temp.f_names('Дядя Вымышленный'),
+  'the same number written another way is family');
 SELECT pg_temp.f_person('b2bl-fq', '996000053036', 'Вопрос колледжа', 'Колледж Вымышленный');
 UPDATE platform.clients AS k SET phone = '+996000053037', normalized_phone = '+996000053037'
   WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053036') AS l);
@@ -435,10 +431,132 @@ SELECT pg_temp.f_assert(position('Вопрос колледжа' IN pg_temp.f_ag
   AND pg_temp.f_agent(:'f_q36') -> 'contacts' <> '[]'::JSONB, 'not family yet: chat and numbers open');
 UPDATE platform.clients SET phone = '+996000053036', normalized_phone = '+996000053036' WHERE id = :'f_parent';
 SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053036'))
-  AND position('Вопрос колледжа' IN pg_temp.f_agent(:'f_q36')::TEXT) = 0
-  AND pg_temp.f_agent(:'f_q36') -> 'contacts' = '[]'::JSONB, 'the chat number is a family''s now: chat and numbers close');
+  AND pg_temp.f_agent(:'f_q36') ->> 'message' = 'not_found' AND NOT pg_temp.f_names('Колледж Вымышленный'),
+  'the chat number is a family''s now: the chat and the card close');
 UPDATE platform.clients SET phone = :'f_parent_phone',
   normalized_phone = platform_private.normalize_person_phone(:'f_parent_phone') WHERE id = :'f_parent';
+SELECT pg_temp.f_assert(pg_temp.f_listed(:'f_q36'), 'no longer family, open again');
+-- С уже известной организацией родственник связывается, но ни имени, ни номера, ни чата ей не даёт.
+SELECT pg_temp.f_person('b2bl-fo', '996000053041', 'Вопрос бабушки', 'Бабушка Вымышленная');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный фонд «Очаг»","kind":"other",
+    "contacts":[{"channel":"whatsapp","value":"+996000053041"}]}') ->> 'status' = 'created', 'an organisation with that number');
+SELECT id AS f_o41 FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org()
+  AND name = 'Вымышленный фонд «Очаг»' \gset
+UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053041') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053041', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053041') = :'f_o41'::UUID
+  AND position('Бабушка' IN pg_temp.f_agent(:'f_o41')::TEXT) = 0 AND NOT pg_temp.f_names('Бабушка')
+  AND position('Вопрос бабушки' IN pg_temp.f_agent(:'f_o41')::TEXT) = 0
+  AND jsonb_array_length(pg_temp.f_agent(:'f_o41') -> 'contacts') = 1,
+  'linked to the organisation, which gets neither the name nor the chat: ' || pg_temp.f_agent(:'f_o41')::TEXT);
+
+-- Чат, привязанный автоматически по номеру, закрывается так же, когда лид оказался семьёй клиента.
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный союз «Орда»","kind":"other",
+    "contacts":[{"channel":"whatsapp","value":"+996000053042"}]}') ->> 'status' = 'created', 'a partner with a number');
+SELECT id AS f_x FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org()
+  AND name = 'Вымышленный союз «Орда»' \gset
+SELECT pg_temp.f_ingest('b2bl-x', '996000053042', 'Вопрос дедушки');
+SELECT pg_temp.f_assert((SELECT pc.linked_by = 'auto' AND pc.partner_id = :'f_x'
+    FROM platform_private.b2b_partner_conversations AS pc WHERE pc.conversation_id = pg_temp.f_chat_of('996000053042'))
+  AND (pg_temp.f_lead_of('996000053042')).id IS NULL, 'the new chat goes to the partner, not to sales');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.open_conversation_lead_v1(%L, %L, %L)', pg_temp.f_org(),
+    pg_temp.f_chat_of('996000053042'), pg_temp.f_rq())) ? 'error'), 'the admin opens a lead from the chat');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053042', 'new', 1, 3) ? 'error')
+  AND NOT (pg_temp.f_move('996000053042', 'partnership') ? 'error'), 'and it is moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053042') = :'f_x'::UUID
+  AND position('Вопрос дедушки' IN pg_temp.f_agent(:'f_x')::TEXT) > 0, 'open while the person is nobody''s family');
+UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053042') AS l);
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053042'))
+  AND position('Вопрос дедушки' IN pg_temp.f_agent(:'f_x')::TEXT) = 0, 'an auto-linked chat of a client family closes too');
+
+-- Стал клиентом позже: карточка из лида закрывается агенту целиком, пока партнёрство не подтверждено.
+SELECT pg_temp.f_person('b2bl-y', '996000053043', 'Вопрос директора школы', 'Директор Вымышленный');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053043', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053043') AS f_y \gset
+SELECT pg_temp.f_assert(pg_temp.f_names('Директор Вымышленный')
+  AND position('Директор Вымышленный' IN pg_temp.f_agent(:'f_y')::TEXT) > 0, 'before the sale the agent reads the card');
+SELECT pg_temp.f_assert(pg_temp.f_tool('draft_partner_message', jsonb_build_object('partner_id', :'f_y',
+    'channel', 'whatsapp', 'kind', 'reply', 'body', 'Черновик агента')) ->> 'status' = 'draft_created', 'an agent draft');
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(404), pg_temp.f_org(), 'student_case', pg_temp.f_id(509), 1);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
+  target_country, target_degree, operational_stage, state, current_scope_id, current_scope_version, pipeline_stage,
+  canonical_lead_id, canonical_client_id)
+SELECT pg_temp.f_id(509), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:case3', 'B2BL Student 3', 'MY', 'Bachelor',
+  'contract_confirmed', 'pending', pg_temp.f_id(404), 1, 'new', l.id, l.client_id
+FROM pg_temp.f_lead_of('996000053043') AS l;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(NOT pg_temp.f_names('Директор Вымышленный')
+  AND pg_temp.f_agent(:'f_y') ->> 'message' = 'not_found'
+  AND pg_temp.f_tool('update_partner', jsonb_build_object('partner_id', :'f_y', 'summary', 'x')) ->> 'message' = 'not_found'
+  AND pg_temp.f_tool('add_partner_note', jsonb_build_object('partner_id', :'f_y', 'body', 'x')) ->> 'message' = 'not_found',
+  'a client now: the card and its name are closed to the agent');
+SELECT pg_temp.f_do('draft.approve', jsonb_build_object('messageId', (SELECT m.id FROM platform_private.b2b_messages AS m
+  WHERE m.partner_id = :'f_y' AND m.status = 'draft')), 1) AS f_approve_y \gset
+SELECT pg_temp.f_assert(:'f_approve_y'::JSONB ->> 'reason' = 'access_closed', 'its agent draft is not approved: ' || :'f_approve_y');
+SELECT pg_temp.f_assert(pg_temp.f_card(:'f_y') ->> 'name' = 'Директор Вымышленный', 'staff still see the card');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partnerId', :'f_y', 'stage', 'partner'), 2)
+  ->> 'status' = 'saved', 'the head of sales confirms the partnership');
+SELECT pg_temp.f_assert(pg_temp.f_listed(:'f_y') AND pg_temp.f_agent(:'f_y') -> 'contacts' = '[]'::JSONB
+  AND position('Вопрос директора школы' IN pg_temp.f_agent(:'f_y')::TEXT) = 0,
+  'a confirmed partnership opens the card, without the client''s number or chat');
+
+-- Семья узнаётся и по номеру чата клиента: ученик пишет с этого номера, а в карточке у него другой.
+SELECT pg_temp.f_person('b2bl-g5', '996000053050', 'Вопрос ученика', 'Ученик Вымышленный');
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(405), pg_temp.f_org(), 'student_case', pg_temp.f_id(510), 1);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
+  target_country, target_degree, operational_stage, state, current_scope_id, current_scope_version, pipeline_stage,
+  canonical_lead_id, canonical_client_id)
+SELECT pg_temp.f_id(510), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:case4', 'B2BL Student 4', 'MY', 'Bachelor',
+  'contract_confirmed', 'pending', pg_temp.f_id(405), 1, 'new', l.id, l.client_id
+FROM pg_temp.f_lead_of('996000053050') AS l;
+SET LOCAL session_replication_role = origin;
+UPDATE platform.clients AS k SET phone = '+996000053051', normalized_phone = '+996000053051'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053050') AS l);
+SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный репетитор', '+996000053050',
+    NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_tutor \gset
+SELECT pg_temp.f_assert(:'f_tutor'::JSONB ->> 'status' = 'saved', 'a person with the client''s chat number: ' || :'f_tutor');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(3, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''partnership'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), l.current_owner_membership_id)) ? 'error'), 'moved')
+  FROM platform.leads AS l WHERE l.id = (:'f_tutor'::JSONB ->> 'lead_id')::UUID;
+SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
+    WHERE x.lead_id = (:'f_tutor'::JSONB ->> 'lead_id')::UUID) AND NOT pg_temp.f_names('Вымышленный репетитор'),
+  'the client''s chat number marks the family');
+
+-- Партнёрство подтверждено, а позже человек оказался семьёй клиента: номер из лида чатов не тянет, а привязанный по нему
+-- чат закрывается.
+SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор гимназии',
+    '+996000053052', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_dir \gset
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(3, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''partnership'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), l.current_owner_membership_id)) ? 'error'), 'moved')
+  FROM platform.leads AS l WHERE l.id = (:'f_dir'::JSONB ->> 'lead_id')::UUID;
+SELECT x.partner_id AS f_dirp FROM platform_private.b2b_partner_leads AS x
+  WHERE x.lead_id = (:'f_dir'::JSONB ->> 'lead_id')::UUID \gset
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partnerId', :'f_dirp', 'stage', 'partner'), 2)
+  ->> 'status' = 'saved', 'confirmed');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, TRUE, ''other'', ''x'', %L)',
+    pg_temp.f_org(), l.id, l.workflow_version, pg_temp.f_rq())) ? 'error'), 'the sales lead is closed')
+  FROM platform.leads AS l WHERE l.id = (:'f_dir'::JSONB ->> 'lead_id')::UUID;
+SELECT pg_temp.f_ingest('b2bl-dir', '996000053052', 'Вопрос от директора');
+SELECT pg_temp.f_assert((SELECT pc.linked_by = 'auto' AND pc.partner_id = :'f_dirp'
+    FROM platform_private.b2b_partner_conversations AS pc WHERE pc.conversation_id = pg_temp.f_chat_of('996000053052'))
+  AND position('Вопрос от директора' IN pg_temp.f_agent(:'f_dirp')::TEXT) > 0, 'the confirmed partner''s new chat');
+UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM platform.leads AS l WHERE l.id = (:'f_dir'::JSONB ->> 'lead_id')::UUID);
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053052'))
+  AND position('Вопрос от директора' IN pg_temp.f_agent(:'f_dirp')::TEXT) = 0,
+  'a family now: the chat linked by the lead''s number closes');
+DELETE FROM platform_private.b2b_partner_conversations WHERE conversation_id = pg_temp.f_chat_of('996000053052');
+SELECT platform_private.b2b_link_existing_chats(pg_temp.f_org(), :'f_dirp') AS f_relink \gset
+SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations
+    WHERE conversation_id = pg_temp.f_chat_of('996000053052'))
+  AND platform_private.b2b_phone_partner(pg_temp.f_org(), '+996000053052') IS NULL,
+  'nor does the number pull chats or calls to the partner again');
 
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset
@@ -466,6 +584,26 @@ SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partner
 SELECT pg_temp.f_assert((SELECT bool_and(c.lead_id IS NULL) FROM platform_private.b2b_partner_contacts AS c
     WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 2,
   'it is the partner''s own contact now');
+
+-- Новый чат клиента с двумя открытыми лидами получает лида уже после привязки по номеру: если это связанный лид, чат
+-- открывается его партнёру сразу.
+SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный ректор', '+996000053044', NULL,
+    'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_two \gset
+SELECT platform_private.create_or_link_lead(pg_temp.f_org(), l.client_id, pg_temp.f_id(303), 'new', 'whatsapp', 'wazzup',
+    'direct_chat_lead', 'b2bl:second', 'webhook_verified', statement_timestamp(), NULL, 'b2bl:second') AS f_second
+  FROM platform.leads AS l WHERE l.id = (:'f_two'::JSONB ->> 'lead_id')::UUID \gset
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(3, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''partnership'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), l.current_owner_membership_id)) ? 'error'), 'the first of the two is moved')
+  FROM platform.leads AS l WHERE l.id = (:'f_two'::JSONB ->> 'lead_id')::UUID;
+SET LOCAL session_replication_role = replica;
+UPDATE platform.leads SET updated_at = updated_at - INTERVAL '1 day' WHERE id = :'f_second';
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_ingest('b2bl-z', '996000053044', 'Здравствуйте, вот наш вопрос');
+SELECT x.partner_id AS f_z FROM platform_private.b2b_partner_leads AS x WHERE x.lead_id = (:'f_two'::JSONB ->> 'lead_id')::UUID \gset
+SELECT pg_temp.f_assert((pg_temp.f_lead_of('996000053044')).id = (:'f_two'::JSONB ->> 'lead_id')::UUID
+  AND (SELECT pc.linked_by = 'stage' AND pc.partner_id = :'f_z' FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053044'))
+  AND position('вот наш вопрос' IN pg_temp.f_agent(:'f_z')::TEXT) > 0, 'the new chat opens to the lead''s partner');
 
 -- ---------------------------------------------------------------------------
 -- 8. Лид ушёл с этапа: из его чата действует только прямой отказ, и он виден в журнале.
@@ -688,7 +826,7 @@ SELECT pg_temp.f_id(508), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:ca
 FROM pg_temp.f_lead_of('996000053031') AS l;
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.f_assert(pg_temp.f_allowed('dir@b2bl.example.invalid') IS NULL
-  AND pg_temp.f_agent(:'f_t') -> 'contacts' = '[]'::JSONB, 'a client now: the lead''s contacts close');
+  AND pg_temp.f_agent(:'f_t') ->> 'message' = 'not_found', 'a client now: the lead''s address closes, and the card with it');
 
 -- ---------------------------------------------------------------------------
 -- 16. Сбой внутри «Партнёров» не отменяет перевод лида; связь появляется при следующем переводе.

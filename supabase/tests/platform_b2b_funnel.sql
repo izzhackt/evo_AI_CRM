@@ -82,9 +82,9 @@ INSERT INTO platform.staff_organizational_details(organization_id, membership_id
 
 CREATE TEMP TABLE f_roles(role_id UUID, label TEXT, keys JSONB, request_base INTEGER);
 INSERT INTO f_roles VALUES
- (pg_temp.f_id(1101), 'Sales Manager', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage",
+ (pg_temp.f_id(1101), 'Sales Manager', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage","lead.sales.owner.assign",
    "communication.read.full","communication.manual.send"]', 1110),
- (pg_temp.f_id(1102), 'Sales', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage",
+ (pg_temp.f_id(1102), 'Sales', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage","lead.sales.owner.assign",
    "communication.read.full","communication.manual.send"]', 1120),
  (pg_temp.f_id(1103), 'Common', '["organization.read","catalog.read","ai.agent.use"]', 1130),
  (pg_temp.f_id(1104), 'Curator', '["case.read.full","lead.read","communication.read.full","communication.manual.send"]', 1140);
@@ -291,8 +291,9 @@ SELECT pg_temp.f_assert((SELECT NOT (p ->> 'waiting')::BOOLEAN FROM jsonb_array_
 -- ---------------------------------------------------------------------------
 -- 6. Агент «Партнёры (B2B)» — только у админа: ни поручения, ни настроек, ни запусков.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.f_assert(NOT (pg_temp.f_as(2, format('SELECT platform.ai_agents_get_v1(%L, ''sales'')', pg_temp.f_org())) ? 'error'),
-  'fixture: the Sales Manager does use the sales agent');
+SELECT pg_temp.f_as(2, format('SELECT platform.ai_agents_get_v1(%L, ''sales'')', pg_temp.f_org())) AS f_own_agent \gset
+SELECT pg_temp.f_assert(:'f_own_agent'::JSONB ->> 'key' = 'sales',
+  'fixture: the Sales Manager does use the sales agent: ' || :'f_own_agent');
 SELECT pg_temp.f_assert(pg_temp.f_as(2, format(s, pg_temp.f_org())) ->> 'error' = '42501', 'agent closed: ' || s)
   FROM unnest(ARRAY['SELECT platform.ai_agents_run_authorize_v1(%L, ''b2b'', FALSE)',
     'SELECT platform.ai_agents_get_v1(%L, ''b2b'')',

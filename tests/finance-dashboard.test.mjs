@@ -143,6 +143,14 @@ test("«с кем говорить»: days to the due date from the Bishkek day,
   assert.deepEqual([talk.total, talk.soonDays, talk.nextDueOn], [2, 7, "2027-01-05"]);
 });
 
+test("a student with two payments ahead gets two rows of one case and currency, each with its own key", () => {
+  const first = rawSchedule().talk[1];
+  const d = financeDashboard({ today: "2026-12-31", received, debts,
+    schedule: available({ talk: [first, { ...first, amount_minor: 50000, due_on: "2027-01-07" }], talk_count: 2 }) });
+  assert.equal(d.talk.rows.length, 2);
+  assert.equal(new Set(d.talk.rows.map((row) => row.id)).size, 2);
+});
+
 test("the schedule answer is read strictly, extra keys are tolerated", () => {
   const schedule = parseFinanceSchedule(rawSchedule(), ORG);
   assert.deepEqual(schedule.rates, { USD: 88, EUR: 102 });

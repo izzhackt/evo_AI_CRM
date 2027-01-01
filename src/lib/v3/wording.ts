@@ -2338,6 +2338,12 @@ export const companyFactWords = {
   statementRu: "Текст по-русски",
   statementKy: "Текст по-кыргызски (необязательно)",
   statementEn: "Текст по-английски (необязательно)",
+  clientPrice: "Цена для клиента (необязательно)",
+  clientPriceExample: "от 1 000 $",
+  clientWordingExample: "Стоимость от 1 000 $, точную сумму назовёт менеджер",
+  clientWording: "Как сказать цену клиенту (необязательно)",
+  internalPrice: "Внутренняя цена (необязательно)",
+  internalPriceHint: "Клиенту её не называет ни помощник, ни агент продаж.",
   audience: "Кому",
   source: "Источник",
   sourceRef: "Где подтверждено",
@@ -2530,6 +2536,51 @@ export function agentSuggestionOutcome(value: string): string | null {
     gone: "Это предложение уже обработано или заменено новым. Обновите страницу.",
     request_conflict: "Этот запрос уже использован с другими данными. Нажмите ещё раз.",
     unavailable: "Не удалось подтвердить сохранение. Повторите: повтор не запишет шаг дважды.",
+  };
+  return labels[value] ?? null;
+}
+
+/**
+ * «Предложения агента» по делу (документ, сроки, вуз, этап): агент предлагает, сотрудник принимает. Клиенту агент ничего не
+ * пишет сам; замечание к документу студент увидит, только если сотрудник его принял.
+ */
+export const agentProposalWords = {
+  title: "Предложения агента",
+  unread: "Не удалось прочитать предложения агента. Обновите страницу, чтобы повторить.",
+  approve: "Принять документ",
+  correction: "Вернуть на исправление",
+  remark: "Замечание студенту",
+  deadline: "Срок документов до",
+  university: "Добавить вуз в «Подготовку»",
+  stage: "Перевести дело",
+  unknownStage: "другой этап",
+  offBoard: "Такого этапа нет на доске этой страны.",
+  outdated: "Дело уже изменилось — принять нельзя.",
+  done: "Предложений не осталось.",
+  more: "и ещё",
+} as const;
+
+/** Итог решения по предложению. «accepted» зависит от вида предложения, остальное — общее. */
+export function agentProposalOutcome(value: string, kind?: string): string | null {
+  if (value === "accepted") {
+    if (kind === "document_review") return "Решение по документу записано.";
+    if (kind === "document_deadline") return "Сроки записаны.";
+    if (kind === "university") return "Вуз добавлен в «Подготовку».";
+    if (kind === "stage") return "Дело переведено на этап.";
+    return "Принято.";
+  }
+  const labels: Record<string, string> = {
+    dismissed: "Предложение убрано.",
+    forbidden: "Нет права на это действие по делу.",
+    preview: "В просмотре интерфейса роли изменения не сохраняются.",
+    invalid: "Проверьте данные и повторите.",
+    off_board: agentProposalWords.offBoard,
+    stale: agentProposalWords.outdated,
+    gone: "Это предложение уже обработано или заменено новым. Обновите страницу.",
+    request_conflict: "Этот запрос уже использован с другими данными. Нажмите ещё раз.",
+    file_unavailable: "Файл ещё не прошёл проверку — принять его пока нельзя.",
+    notification_unavailable: "Уведомление студенту сейчас недоступно. Нужны активный доступ студента к делу и включённые уведомления портала.",
+    unavailable: "Не удалось подтвердить сохранение. Обновите страницу и проверьте.",
   };
   return labels[value] ?? null;
 }

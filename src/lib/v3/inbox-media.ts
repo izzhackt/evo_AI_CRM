@@ -36,6 +36,8 @@ export type V3InboxMessageMedia = Readonly<{
   fileSizeLabel: string | null;
   state: V3InboxMessageMediaState;
   stateLabel: string;
+  /** Загрузка в CRM не удалась, но будет повторена; только у состояния `unavailable`. */
+  retrying?: boolean;
   previewHref: string | null;
   downloadHref: string | null;
   attachable: boolean;
@@ -184,6 +186,7 @@ export function toV3InboxMessageMedia(
     stateLabel: processing || media.archivalStatus === "retryable_error"
       ? "Вложение ещё загружается."
       : "Не удалось загрузить вложение.",
+    ...(media.archivalStatus === "retryable_error" ? { retrying: true } : {}),
     previewHref: null,
     downloadHref: null,
     attachable: false,

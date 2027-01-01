@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { EVI_LIMITS, type EviActionResult, type EviFailure, type EviMood, type EviProgress, type EviResult, type EviTurn } from "./evi.ts";
+import { EVI_LIMITS, type EviActionResult, type EviFailure, type EviLink, type EviMood, type EviResult, type EviTurn } from "./evi.ts";
 import type { PortalStrings } from "./i18n.ts";
 import { eviSnapshot, restoredEviFailure, type EviMemory, type EviSnapshot } from "./evi-memory.ts";
 
@@ -13,13 +13,18 @@ export type EviMessage = Readonly<{
   text: string;
   mood?: EviMood;
   results?: readonly EviResult[] | null;
-  /** «Вопрос N из M» — только если его прислала модель. */
-  progress?: EviProgress | null;
+  /** Следующий шаг под репликой: вуз, страна, куратор. */
+  links?: readonly EviLink[];
   fresh?: true;
 }>;
-/** `go` — вариант, который ведёт дальше (красная кнопка); варианты модели его не ставят. */
-export type EviOptions = Readonly<{ options: readonly string[]; multi: boolean; go?: string }>;
+export type EviOptions = Readonly<{ options: readonly string[]; multi: boolean }>;
 export type EviAsk = (history: EviTurn[]) => Promise<EviActionResult>;
+/** Реплика для сервера: текст, а у реплики с итогом — ещё ключи трёх профессий, чтобы Эви помнил, что предложил. */
+function toTurn(message: EviMessage): EviTurn {
+  const picks = message.results?.map((result) => result.cardKey) ?? [];
+  return picks.length > 0 ? { role: message.role, content: message.text, picks } : { role: message.role, content: message.text };
+}
+
 /**
  * Общий для веба и приложения (чистый React без DOM: приложение берёт его через @web). Состояние разговора с Эви. Нигде не
  * записывается: разговор живёт, пока открыт кабинет (`memory` оболочки веба и приложения), без `memory` — пока открыт экран.
@@ -36,7 +41,7 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
   initialFailure: EviFailure | null;
 }>) {
   const greeting: readonly EviMessage[] = [{ role: "assistant", text: strings["evi.greeting"], mood: "happy", fresh: true }];
-  const greetingOptions: EviOptions = { options: [strings["evi.start"], strings["evi.how"]], multi: false, go: strings["evi.start"] };
+  const greetingOptions: EviOptions = { options: [strings["evi.starterUnsure"], strings["evi.starterIdea"], strings["evi.starterStudy"]], multi: false };
   // Разговор, начатый до перехода на другую страницу кабинета. Читается один раз: при первой загрузке страницы память пуста.
   const [restored] = useState<EviSnapshot | null>(() => memory?.load() ?? null);
   const [messages, setMessages] = useState<readonly EviMessage[]>(restored?.messages ?? initialMessages ?? greeting);
@@ -71,8 +76,8 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
       if (epochRef.current !== mine) return;
       settle();
       if (!result.ok) { setFailure(result.reason); return; }
-      const { message, mood, options: next, multi, results, progress } = result.answer;
-      setMessages((current) => [...current, { role: "assistant", text: message, mood, results, progress, fresh: true }]);
+      const { message, mood, options: next, multi, results, links } = result.answer;
+      setMessages((current) => [...current, { role: "assistant", text: message, mood, results, links, fresh: true }]);
       setOptions({ options: next, multi });
     } catch {
       if (epochRef.current !== mine) return;
@@ -87,7 +92,7 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
     const mine = epochRef.current;
     busyRef.current = mine;
     setBusy(mine);
-    void run(ask, history.map((message) => ({ role: message.role, content: message.text })), mine);
+    void run(ask, history.map(toTurn), mine);
   }
 
   function send(text: string) {
@@ -135,8 +140,6 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
     messages, options, picked, failure, draft, round, pokes, setDraft, send, retry, restart, toggle,
     pending: busy !== null,
     intro: !messages.some((message) => message.role === "user"),
-    /** Прогресс последней реплики Эви; у итога и у реплик без него — null. */
-    progress: messages.findLast((message) => message.role === "assistant")?.progress ?? null,
     canRetry: messages[messages.length - 1]?.role === "user",
   };
 }

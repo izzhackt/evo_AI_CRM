@@ -27,7 +27,9 @@ import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
-import { quickReplyFileCaption } from "@/lib/v3/quick-replies";
+import { loadQuickRepliesAction } from "@/lib/v3/inbox-quick-replies-actions";
+import { quickReplyFileCaption, quickReplyText } from "@/lib/v3/quick-replies";
+import { readQuickReplies } from "@/lib/v3/quick-replies-cache";
 import type { SalesStageChip } from "@/lib/v3/stages";
 import {
   AUTOREPLY_LABEL,
@@ -69,6 +71,8 @@ import { LeadUnsortedContext } from "./lead-unsorted-context";
 import { InboxComposer } from "./InboxComposer";
 import { signalComposerInput } from "./inbox-typing-signal";
 import { InboxMessageMedia } from "./InboxMessageMedia";
+import { InboxAlbum } from "./InboxAlbum";
+import { groupAlbums } from "./feed-albums";
 import { MessageAck } from "./MessageAck";
 import { InboxCallCard } from "./InboxCallCard";
 import { InboxEventRow } from "./InboxEventRow";
@@ -459,6 +463,8 @@ export function InboxChat({
     () => feedEntries(feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls?.calls, chat.notes),
     [feed.known, bubbles, feed.events, chat.readAt, feed.hasOlder, feed.calls, chat.notes],
   );
+  // Пакет фото — одной записью ленты; «Новые сообщения» по-прежнему считаются по самим записям.
+  const rows = useMemo(() => groupAlbums(entries), [entries]);
   const freshCalls = useMemo(() => freshCallIds(feed.calls?.calls ?? []), [feed.calls]);
   // События CRM и звонки не сообщения: «Новые сообщения» они не вызывают.
   const newestKey = newestFeedKey(entries);
@@ -691,17 +697,37 @@ export function InboxChat({
     const timer = setTimeout(() => setAiAdded(0), AI_ADDED_TINT_MS);
     return () => clearTimeout(timer);
   }, [aiAdded]);
-  const insertFromAssistant = useCallback((text: string) => {
-    appendChatDraft(storeKey, text);
-    setNotice(null);
-    setAiAdded((value) => value + 1);
+  const focusFieldEnd = useCallback(() => {
     requestAnimationFrame(() => {
       const field = textarea.current;
       if (!field) return;
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);
     });
-  }, [storeKey]);
+  }, []);
+  const insertFromAssistant = useCallback((text: string) => {
+    appendChatDraft(storeKey, text);
+    setNotice(null);
+    setAiAdded((value) => value + 1);
+    focusFieldEnd();
+  }, [focusFieldEnd, storeKey]);
+
+  // Пакет, который предложил помощник: тот же список, что у «/», файлы только прикладываются.
+  // Ответ мог сохранить коллега: пакет показывается, только если он есть в списке этого сотрудника.
+  // В Instagram уходит только текст: пакет из одних файлов там не предлагаем.
+  const hasPackage = useCallback(async (id: string) => (await readQuickReplies(loadQuickRepliesAction))
+    .some((reply) => reply.id === id && (!instagram || reply.body.trim() !== "")), [instagram]);
+  const insertPackageFromAssistant = useCallback(async (id: string) => {
+    const reply = (await readQuickReplies(loadQuickRepliesAction)).find((item) => item.id === id);
+    const text = reply ? (instagram ? reply.body : quickReplyText(reply)).trim() : "";
+    const files = instagram ? [] : (reply?.files ?? []).map((file) => ({ nodeId: file.id, title: file.name, pack: reply!.title }));
+    if (!text && files.length === 0) return false;
+    if (files.length > 0) writeChatStore(storeKey, (previous) => ({ ...previous, attachments: withAttachments(previous.attachments ?? [], files) }));
+    // Без текста поле всё равно получает фокус: окно сворачивается, и он бы потерялся.
+    if (text) insertFromAssistant(text);
+    else focusFieldEnd();
+    return true;
+  }, [focusFieldEnd, insertFromAssistant, instagram, storeKey]);
 
   function retry(requestId: string) {
     pressed.current.add(requestId);
@@ -851,7 +877,30 @@ export function InboxChat({
             </div>
           ) : null}
           <ol className="flex flex-col gap-2" aria-label="Сообщения" data-testid="v3-inbox-messages">
-            {entries.map((entry) => {
+            {rows.map((entry) => {
+              if (entry.kind === "album") {
+                return (
+                  <InboxAlbum
+                    key={entry.key}
+                    album={entry}
+                    attachmentContext={attachmentContext}
+                    readAt={chat.readAt}
+                    busy={store.inFlight.length > 0}
+                    renderStatus={(bubble) => (
+                      <OutgoingStatus
+                        bubble={bubble}
+                        canAct={canAct}
+                        checking={bubble.attemptId !== null && checking.includes(bubble.attemptId)}
+                        checkFailed={bubble.attemptId !== null && checkFailed.includes(bubble.attemptId)}
+                        onCheck={() => { if (bubble.attemptId) void check(bubble.attemptId); }}
+                        onRetry={() => retryBubble(bubble)}
+                        onReturn={() => returnText(bubble)}
+                        instagram={instagram}
+                      />
+                    )}
+                  />
+                );
+              }
               if (entry.kind === "day") {
                 return (
                   <li key={entry.key} className="my-2 flex justify-center" aria-hidden="false">
@@ -906,7 +955,10 @@ export function InboxChat({
               autoreply={!instagram}
               triggerSlot={aiSlot}
               fieldHasText={store.draft.trim() !== ""}
+              fieldHasFiles={(store.attachments ?? []).length > 0}
               onInsert={insertFromAssistant}
+              onInsertPackage={insertPackageFromAssistant}
+              onHasPackage={hasPackage}
             />
           </LeadUnsortedContext.Provider>
         ) : null}

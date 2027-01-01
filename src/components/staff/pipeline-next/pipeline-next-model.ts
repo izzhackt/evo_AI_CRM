@@ -19,9 +19,9 @@ export const HANDED_VISIBLE_LIMIT = 20;
  */
 export const COLUMN_STEP = 20;
 const COLUMN_SLACK = 2;
-export function columnLimit(inStage: readonly PipelineLead[], shown: number | undefined, selectedId: string | null): number {
+export function columnLimit(inStage: readonly Readonly<{ id: string }>[], shown: number | undefined, selectedId: string | null): number {
   const base = Math.max(COLUMN_STEP, shown ?? 0);
-  const selected = selectedId === null ? -1 : inStage.findIndex((lead) => lead.id === selectedId);
+  const selected = selectedId === null ? -1 : inStage.findIndex((item) => item.id === selectedId);
   const limit = Math.max(base, selected + 1);
   return inStage.length - limit <= COLUMN_SLACK ? inStage.length : limit;
 }

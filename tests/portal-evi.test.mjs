@@ -19,25 +19,18 @@ import { getPortalStrings } from "../src/lib/portal/i18n.ts";
 const KEYS = new Set(["software-developer", "data-scientist", "mechanical-engineer", "physician"]);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("progress comes only from the model and only when it is plausible", () => {
-  const reply = (progress, results = null) => parseEviReply({ message: "Привет", progress, results }, KEYS);
-  const max = EVI_LIMITS.maxQuestions;
-  assert.deepEqual(reply({ step: 3, total: max })?.progress, { step: 3, total: max });
-  assert.equal(reply(undefined)?.progress, null);
-  assert.equal(reply({ step: max + 1, total: max })?.progress, null, "step past total");
-  assert.equal(reply({ step: 0, total: max })?.progress, null);
-  assert.equal(reply({ step: 2.5, total: max })?.progress, null);
-  assert.equal(reply({ step: 3, total: max + 1 })?.progress, null);
-  assert.equal(reply({ step: 3, total: 6 })?.progress, null, "the total is always maxQuestions, so the bar never jumps");
-  assert.equal(reply("3/6")?.progress, null);
-  const results = [
-    { cardKey: "software-developer", why: "a" }, { cardKey: "data-scientist", why: "b" }, { cardKey: "physician", why: "c" },
-  ];
-  assert.equal(reply({ step: 6, total: max }, results)?.progress, null, "the result ends the questions");
-  // «Вопрос 3 из 10» — вторая строка шапки и полоса по её кромке, только когда модель прислала шаг.
-  const chat = read(`${EVI_DIR}/EviChat.tsx`);
-  assert.match(chat, /\{chat\.progress\s*\? formatPortalString\(strings\["evi\.progress"\]/u);
-  assert.match(chat, /<i className="pt-evi-line-fill" style=\{\{ transform: `scaleX\(\$\{chat\.progress\.step \/ chat\.progress\.total\}\)` \}\} \/>/u);
+test("the reply's next-step links are cleaned: known kinds only, no repeats, at most two, the curator needs no ref", () => {
+  const links = (value) => parseEviReply({ message: "Привет", links: value }, KEYS)?.links;
+  assert.deepEqual(links(undefined), []);
+  assert.deepEqual(links("curator"), []);
+  assert.deepEqual(links([null, "x", { kind: "price", ref: "1" }, { kind: "university" }, { kind: "university", ref: "x".repeat(65) }]), []);
+  assert.deepEqual(
+    links([{ kind: "university", ref: " u-1 " }, { kind: "university", ref: "u-1" }, { kind: "curator", ref: "что угодно" }]),
+    [{ kind: "university", ref: "u-1" }, { kind: "curator", ref: "" }],
+  );
+  assert.equal(links([{ kind: "country", ref: "CN" }, { kind: "country", ref: "MY" }, { kind: "curator", ref: "" }])?.length, EVI_LIMITS.maxLinks);
+  // Разный регистр одного кода не даёт двух одинаковых кнопок.
+  assert.deepEqual(links([{ kind: "country", ref: "cn" }, { kind: "country", ref: "CN" }]), [{ kind: "country", ref: "CN" }]);
 });
 
 test("a question reply keeps the message, a known mood and clean distinct options", () => {
@@ -54,7 +47,7 @@ test("a question reply keeps the message, a known mood and clean distinct option
     options: ["Математика", "Физика"],
     multi: true,
     picks: null,
-    progress: null,
+    links: [],
   });
 });
 
@@ -116,6 +109,14 @@ test("history from the browser: known roles, limits, and the student speaks last
   assert.equal(parseEviHistory(long), null);
   assert.equal(historyTooLong(long), true);
   assert.equal(historyTooLong(long.slice(1)), false);
+  // Тройка из прошлой реплики Эви: ключи — только у её реплик и только похожие на ключи, не больше трёх.
+  assert.deepEqual(parseEviHistory([
+    { role: "assistant", content: "Вот тройка", picks: ["architect", "Bad Key", 7, "nurse", "lawyer", "physician"] },
+    { role: "user", content: "А где этому учат?", picks: ["architect"] },
+  ]), [
+    { role: "assistant", content: "Вот тройка", picks: ["architect", "nurse", "lawyer"] },
+    { role: "user", content: "А где этому учат?" },
+  ]);
 });
 
 const EVI_DIR = "src/components/portal/evi";
@@ -342,9 +343,6 @@ test("while Эви writes a reply only the dots move — only then, never under 
   // Точки есть на экране только во время настоящего запроса.
   const chat = read(`${EVI_DIR}/EviChat.tsx`);
   assert.match(chat, /\{chat\.pending \? \(\s*<p className="pt-evi-role" data-busy="">\s*\{strings\["evi\.typing"\]\}<span className="pt-evi-dots" aria-hidden="true">/u);
-  // Бегущей полоски нет (владелец убрал 17.11.2026): по кромке шапки — только неподвижная доля вопросов.
-  assert.doesNotMatch(chat + CSS, /pt-evi-line-run|pt-evi-run/u);
-  assert.match(chat, /\{chat\.progress \? \(\s*<span className="pt-evi-line" aria-hidden="true">\s*<i className="pt-evi-line-fill"/u);
   assert.match(read(`${EVI_DIR}/EviThread.tsx`), /\{pending \? \(\s*<div className="pt-evi-row" data-speaking="">/u);
 });
 
@@ -374,7 +372,7 @@ test("the top of «Профессии» invites to Эви instead of the interes
   for (const locale of ["ru", "ky"]) {
     const strings = getPortalStrings("professions", locale);
     assert.ok(strings["evi.heroMeta"] && strings["evi.heroAction"], locale);
-    // «Пара вопросов» не обещаем: вопросов до десяти.
+    // Не обещаем «пара вопросов»: разговор идёт столько, сколько нужно.
     for (const key of ["evi.greeting", "evi.welcomeText", "evi.heroMeta"]) assert.doesNotMatch(strings[key], /пара вопросов/iu, `${locale} ${key}`);
   }
 });
@@ -490,12 +488,13 @@ test("Эви's colours have a light and a dark value; no backdrop, and the input
 test("the conversation is kept while the cabinet is open, only in page memory, and a new chat clears it", async () => {
   const { eviSnapshot, restoredEviFailure } = await import("../src/lib/portal/evi-memory.ts");
   const greeting = [{ role: "assistant", text: "Привет", fresh: true }];
-  const options = { options: ["Начнём!"], multi: false, go: "Начнём!" };
+  const options = { options: ["Пока не знаю, кем быть"], multi: false };
   assert.equal(eviSnapshot(greeting, options, null), null, "only the greeting: nothing to keep");
-  const talk = [...greeting, { role: "user", text: "Начнём!" }, { role: "assistant", text: "Вопрос", mood: "talk", fresh: true }];
+  const talk = [...greeting, { role: "user", text: "Начнём!" }, { role: "assistant", text: "Вопрос", mood: "talk", fresh: true, links: [{ kind: "curator" }] }];
   const kept = eviSnapshot(talk, options, null);
   assert.deepEqual(kept.messages.map((message) => message.fresh), [undefined, undefined, undefined], "no fresh: the robot does not react again");
   assert.equal(kept.messages[2].mood, "talk");
+  assert.deepEqual(kept.messages[2].links, [{ kind: "curator" }], "the next step stays under the reply");
   assert.equal(restoredEviFailure(kept, null), null);
   const asked = [...talk, { role: "user", text: "Рисую" }];
   assert.equal(restoredEviFailure(eviSnapshot(asked, options, null), null), "error", "left while Эви was typing: one «Повторить»");

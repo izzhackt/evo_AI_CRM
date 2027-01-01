@@ -8,6 +8,7 @@ import { installKnowledgeEditorExitGuard } from "@/lib/knowledge-editor-exit-gua
 import type { KnowledgeItem, KnowledgeVersion } from "@/lib/knowledge-library-contract";
 import { command, knowledgeFetch, KnowledgeClientError, uploadKnowledgeFile } from "./client";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
+import { KnowledgeAssistantMark } from "./KnowledgeAssistantMark";
 import { KnowledgeExport } from "./KnowledgeExport";
 import { KB_ERROR, KB_FIELD, KB_LABEL, KB_MENU, KB_MENU_ITEM, KB_QUIET, knowledgeMoment } from "./knowledge-look";
 import styles from "./KnowledgeLibrary.module.css";
@@ -152,6 +153,7 @@ export function KnowledgeEditor({ item, onClose, onSaved }: { item: KnowledgeIte
         <p className="min-w-0 flex-1 t-body-compact [overflow-wrap:anywhere]"><span className="t-label">На уточнении: </span>{draft.reviewQuestion}</p>
         {canEditMetadata ? <button type="button" className={QUEUE_SECONDARY} onClick={() => setDraft({ ...draft, reviewQuestion: "" })}>Вопрос решён</button> : null}
       </div> : null}
+      {editable && item.area === "internal" ? <KnowledgeAssistantMark nodeId={item.id} version={saveRevision} /> : null}
       {item.kind === "page" ? <>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Режим" className="flex gap-2">

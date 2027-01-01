@@ -436,5 +436,17 @@ SELECT pg_temp.fd_assert((SELECT count(*) FILTER (WHERE r ->> 'due_on' < '2026-1
     FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'talk') r)
   AND (pg_temp.fd_schedule(2) ->> 'talk_count') = '106', 'old debts are cut at 100, today and the next days stay');
 
+-- ---------------------------------------------------------------------------
+-- 8. A payment due today and a later one of the same student are two rows, each with its own day.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.fd_case(220, 'FD Two Dates', 'CN', 'active', 220);
+SELECT pg_temp.fd_obligation(220, 220, 10000, 'USD', 0, DATE '2026-12-31'), pg_temp.fd_obligation(221, 220, 50000, 'USD', 0, DATE '2027-01-05');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'due_on', (r ->> 'amount_minor')::BIGINT) ORDER BY r ->> 'due_on')
+    FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'talk') r WHERE r ->> 'case_id' = pg_temp.fd_id(220)::TEXT)
+  = '[["2026-12-31",10000],["2027-01-05",50000]]'::JSONB,
+  'today''s 100 and the 500 five days later are not one sum dated today');
+
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

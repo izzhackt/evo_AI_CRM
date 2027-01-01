@@ -2,7 +2,7 @@
 
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { EmptyState, HelpTip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ export function ExpensesNext({ read, filters, today }: Readonly<{ read: Expenses
   const [cancelling, setCancelling] = useState<ExpenseEntry | null>(null);
   const [saved, setSaved] = useState<Readonly<{ view: string; href: string }> | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const repeatRow = useCallback((entry: ExpenseEntry, from: HTMLElement | null) => { returnFocus.current = from; setAdding({ prefill: repeatOf(entry) }); }, []);
+  const cancelRow = useCallback((entry: ExpenseEntry, from: HTMLElement | null) => { returnFocus.current = from; setCancelling(entry); }, []);
   const view = [filters.from, filters.to, filters.category, filters.currency, filters.query].join("|");
   if (read.status === "denied") {
     return <div className="rounded-card border border-border bg-surface" data-testid="v3-expenses-denied">
@@ -63,9 +65,8 @@ export function ExpensesNext({ read, filters, today }: Readonly<{ read: Expenses
         </div>
         {journal.entriesMatched > journal.entries.length
           ? <p className="t-meta text-fg-2">Показаны последние {journal.entries.length} из {journal.entriesMatched}: сузьте период или фильтры.</p> : null}
-        <ExpensesTable entries={journal.entries} categories={journal.categories} canManage={journal.canManage}
-          onRepeat={(entry, from) => { returnFocus.current = from; setAdding({ prefill: repeatOf(entry) }); }}
-          onCancel={(entry, from) => { returnFocus.current = from; setCancelling(entry); }} />
+        <ExpensesTable key={view} entries={journal.entries} categories={journal.categories} canManage={journal.canManage}
+          onRepeat={repeatRow} onCancel={cancelRow} />
       </section>
       <ExpenseAddDialog state={adding} onClose={() => setAdding(null)} categories={journal.categories} today={today} returnFocus={returnFocus}
         onSaved={(values) => { setAdding(null); const href = hiddenExpenseHref(filters, values); setSaved(href ? { view, href } : null); }} />

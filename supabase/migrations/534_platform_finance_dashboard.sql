@@ -278,8 +278,10 @@ BEGIN
       coalesce(sum(left_minor) FILTER (WHERE due_on BETWEEN v_today AND v_today + 30), 0)::BIGINT AS expected_minor
     FROM open_rows GROUP BY country, currency
   ), talk AS (
+    -- Прошедшие сроки — один долг с самым старым днём; будущие платежи — каждый в свой день.
     SELECT case_id, currency, due_on < v_today AS overdue, min(due_on) AS due_on, sum(left_minor)::BIGINT AS left_minor
-    FROM open_rows WHERE due_on <= v_today + 7 GROUP BY 1, 2, 3
+    FROM open_rows WHERE due_on <= v_today + 7
+    GROUP BY case_id, currency, due_on < v_today, CASE WHEN due_on >= v_today THEN due_on END
   ), talk_ranked AS (
     SELECT t.*, row_number() OVER (PARTITION BY t.overdue ORDER BY t.due_on, t.left_minor DESC, t.case_id, t.currency) AS place FROM talk t
   ), talk_rows AS (

@@ -111,6 +111,23 @@ export function CompanyFactForm({ fact, onDone, onLockedChange }: Readonly<{
           disabled={saved} onChange={() => setVerified(true)} />
       </div>
       <div>
+        <label htmlFor={`${id}-client-price`} className={LABEL}>{companyFactWords.clientPrice}</label>
+        <input id={`${id}-client-price`} name="client_price" maxLength={COMPANY_FACT_LIMITS.priceMaxChars} autoComplete="off" placeholder={companyFactWords.clientPriceExample}
+          defaultValue={fact?.clientPrice ?? ""} className={QUEUE_FIELD} disabled={saved} onChange={() => setVerified(true)} />
+      </div>
+      <div>
+        <label htmlFor={`${id}-wording`} className={LABEL}>{companyFactWords.clientWording}</label>
+        <input id={`${id}-wording`} name="client_wording_ru" maxLength={COMPANY_FACT_LIMITS.wordingMaxChars} autoComplete="off"
+          placeholder={companyFactWords.clientWordingExample} defaultValue={fact?.clientWordingRu ?? ""} className={QUEUE_FIELD} disabled={saved}
+          onChange={() => setVerified(true)} />
+      </div>
+      <div>
+        <label htmlFor={`${id}-internal-price`} className={LABEL}>{companyFactWords.internalPrice}</label>
+        <input id={`${id}-internal-price`} name="internal_price" maxLength={COMPANY_FACT_LIMITS.priceMaxChars} autoComplete="off"
+          aria-describedby={`${id}-internal-price-hint`} defaultValue={fact?.internalPrice ?? ""} className={QUEUE_FIELD} disabled={saved} onChange={() => setVerified(true)} />
+        <p id={`${id}-internal-price-hint`} className="mt-1 t-meta text-fg-3">{companyFactWords.internalPriceHint}</p>
+      </div>
+      <div>
         <label htmlFor={`${id}-source`} className={LABEL}>{companyFactWords.source}</label>
         <NativeSelect id={`${id}-source`} name="source" defaultValue={fact?.source ?? "owner"} disabled={saved}>
           {COMPANY_FACT_SOURCES.map((value) => <option key={value} value={value}>{COMPANY_FACT_SOURCE_WORD[value]}</option>)}
@@ -152,6 +169,9 @@ export function CompanyFactVerifyButton({ fact }: Readonly<{ fact: CompanyFact }
       <input type="hidden" name="statement_ru" value={fact.statementRu} />
       <input type="hidden" name="statement_ky" value={fact.statementKy ?? ""} />
       <input type="hidden" name="statement_en" value={fact.statementEn ?? ""} />
+      <input type="hidden" name="client_price" value={fact.clientPrice ?? ""} />
+      <input type="hidden" name="internal_price" value={fact.internalPrice ?? ""} />
+      <input type="hidden" name="client_wording_ru" value={fact.clientWordingRu ?? ""} />
       <input type="hidden" name="source" value={fact.source} />
       <input type="hidden" name="source_ref" value={fact.sourceRef ?? ""} />
       <input type="hidden" name="mark_verified" value="1" />

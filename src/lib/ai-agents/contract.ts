@@ -161,13 +161,14 @@ export const AI_AGENT_RUN_STATUS_LABELS: Readonly<Record<AiAgentRunStatus, strin
   needs_attention: "Нужно внимание",
 };
 
-export const AI_AGENT_TRIGGER_KINDS = ["command", "schedule", "website_lead", "whatsapp_inbound"] as const;
+export const AI_AGENT_TRIGGER_KINDS = ["command", "schedule", "website_lead", "whatsapp_inbound", "auto"] as const;
 export type AiAgentTriggerKind = (typeof AI_AGENT_TRIGGER_KINDS)[number];
 export const AI_AGENT_TRIGGER_LABELS: Readonly<Record<AiAgentTriggerKind, string>> = {
   command: "Поручение сотрудника",
   schedule: "По расписанию",
   website_lead: "Новая заявка с сайта",
   whatsapp_inbound: "Новое сообщение в WhatsApp",
+  auto: "Авторежим",
 };
 
 export const AI_AGENT_DRAFT_CHANNELS = ["whatsapp", "portal"] as const;
@@ -380,11 +381,12 @@ export const AI_AGENT_MCP_RPC = {
 
 export const AI_AGENT_TOOL_NAMES = [
   "get_lead_dossier", "get_case_dossier",
-  "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case",
-  "get_document_file", "list_conversations", "get_conversation", "get_case_chat", "sales_report",
-  "payments_summary", "funnel_stats", "list_tasks", "search_catalog", "search_knowledge", "get_company_facts",
-  "recent_calls", "list_staff", "get_my_settings",
-  "create_task", "add_note", "propose_next_step", "send_message", "post_digest", "notify_staff",
+  "search_clients", "get_client_card", "list_leads", "get_lead", "list_student_cases", "get_case", "admissions_report",
+  "get_document_file", "get_case_anketa", "list_conversations", "get_conversation", "get_case_chat", "sales_report",
+  "payments_summary", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "list_tasks", "search_catalog", "search_knowledge",
+  "get_company_facts", "recent_calls", "list_staff", "get_my_settings",
+  "create_task", "add_note", "propose_next_step", "propose_document_review", "propose_document_deadlines", "propose_university",
+  "propose_stage", "send_message", "post_digest", "notify_staff",
   // Партнёры, только у агента b2b (tools.json и список в ai_agent_tool_begin).
   "list_partners", "get_partner", "add_partner", "add_partner_contact", "update_partner", "draft_partner_message",
   "add_partner_note", "stop_partner",
@@ -491,9 +493,28 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     }, ["case_id"]),
   },
   {
+    name: "admissions_report", title: "Отчёт по делам", kind: "read", audit: "none", rpc: toolRpc("admissions_report"),
+    description: "Admissions report (ОЗО) in one call, instead of reading cases one by one: cases by direction and board column, cases stuck without a recorded staff action, time in the current column, documents (missing, on correction, waiting review), deadlines (overdue and coming), university applications and answers, visa and departure, portal sign-ins, what happened in the period and in the previous one, load per curator and gaps in the data. Days are Bishkek days. Сводный отчёт по делам студентов одним вызовом: этапы, кто застрял, документы, сроки, заявки, визы, портал, движение, кураторы и пробелы в данных.",
+    // Схема та же строка, что в ai_agent_tool_schemas (миграция инструмента): её сверяет tests/ai-agents-db-contract.
+    inputSchema: objectArg({
+      from: dateArg("Period start, default 6 days before the end"), to: dateArg("Period end, default today"),
+      direction: enumArg(AI_AGENT_DIRECTIONS, "Staff direction."),
+      country: { type: "string", pattern: "^[A-Z]{2}$", description: "Destination country code (CN, MY, AE, TR, IT, CZ, PL, AT, DE); narrower than direction." },
+      curator_id: uuidArg("Curator staff id (membership)."),
+      stale_days: intArg("A case is stuck after this many days without a recorded staff action.", 3, 90, 14),
+      deadline_days: intArg("Look-ahead window for deadlines, in days.", 1, 60, 14),
+      limit: intArg("Max rows per list.", 1, 15, 10),
+    }),
+  },
+  {
     name: "get_document_file", title: "Файл документа", kind: "read", audit: "read", rpc: toolRpc("get_document_file"),
     description: "Short-lived HTTPS link to read a student document version (download it in the sandbox with curl, then read/OCR it). Does not return file bytes. Ссылка на файл документа студента (10 минут); скачайте её в песочнице и прочитайте.",
     inputSchema: objectArg({ document_version_id: uuidArg("Document version id (from get_case)."), slot_id: uuidArg("Document slot id: the latest version is used.") }),
+  },
+  {
+    name: "get_case_anketa", title: "Анкета: пропуски", kind: "read", audit: "read", rpc: toolRpc("get_case_anketa"),
+    description: "Which fields of the student's questionnaire on the case card are empty or not confirmed yet. Returns field names only, never values. Какие поля анкеты в карточке дела пусты или не подтверждены; значений нет.",
+    inputSchema: objectArg({ case_id: uuidArg("Student case id.") }, ["case_id"]),
   },
   {
     name: "list_conversations", title: "Чаты WhatsApp", kind: "read", audit: "none", rpc: toolRpc("list_conversations"),
@@ -515,24 +536,41 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   },
   {
     name: "sales_report", title: "Отчёт продаж", kind: "read", audit: "none", rpc: toolRpc("sales_report"),
-    description: "Aggregated sales register by month, country, manager or direction. Агрегаты отчёта продаж.",
+    description: "The sales report exactly as on the «Отчёт продаж» screen: months by the sale date; contracts, cost, paid and debt by currency (EVO rate), refusals, undated records, the monthly plan and money received per month; grouped by month, country, manager or direction; signed_from/signed_to narrow it to contracts of a day or week. Отчёт продаж как на экране: по дате продажи, с долгом по курсу и планом.",
     inputSchema: objectArg({
       from_month: monthArg("First report month"), to_month: monthArg("Last report month (default = from_month)"),
+      signed_from: dateArg("Only contracts signed from this day, inside the months"),
+      signed_to: dateArg("Only contracts signed up to this day, inside the months"),
       group_by: enumArg(["month", "country", "manager", "direction"], "Grouping.", "month"),
     }, ["from_month"]),
   },
   {
     name: "payments_summary", title: "Платежи", kind: "read", audit: "none", rpc: toolRpc("payments_summary"),
-    description: "Payment obligations and events: totals by status, overdue list, received in period. No bank details. Итоги по платежам и просрочки, без реквизитов.",
+    description: "Case payment obligations: totals by status, overdue list, case payments received in the period. Not the sales report's «Получено за месяц». No bank details. Обязательства по делам и просрочки, без реквизитов.",
     inputSchema: objectArg({ from: dateArg("Period start"), to: dateArg("Period end"), case_id: uuidArg("Limit to one case."), status: textArg("Obligation status.", 40) }),
   },
   {
     name: "funnel_stats", title: "Воронка", kind: "read", audit: "none", rpc: toolRpc("funnel_stats"),
-    description: "Lead funnel for a period: created, by stage, by source, conversion to cases, stale leads. Воронка продаж за период.",
+    description: "Lead funnel for a period: new leads and their conversion as «Маркетинг» counts them (qualified, meetings, handed over), imports from the previous system included and telephony-created cards apart, by source and by owner; a period with days before the transfer is marked incomplete; stage movement, closings; open leads now with overdue or missing next step and the list of those to follow up today, stuck leads (no stage movement for 7+ days). Воронка: новые лиды и конверсия как в «Маркетинге», источники, движение по этапам, застрявшие, по ответственным.",
     inputSchema: objectArg({
       from: dateArg("Period start"), to: dateArg("Period end"), source: textArg("Source key.", 64),
       direction: enumArg(AI_AGENT_DIRECTIONS, "Direction."),
     }, ["from", "to"]),
+  },
+  {
+    name: "sales_activity", title: "Ответы и звонки", kind: "read", audit: "none", rpc: toolRpc("sales_activity"),
+    description: "Sales response: chats waiting for our reply right now (as on «Сегодня»), first-reply time in new chats of the period, calls and missed callbacks per person as in the call report, and calls linked to nobody. Ждущие чаты, скорость первого ответа и звонки по менеджерам.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
+  },
+  {
+    name: "student_debts", title: "Долги студентов", kind: "read", audit: "none", rpc: toolRpc("student_debts"),
+    description: "Student debts right now, as on the «Долги студентов» screen: totals by currency and by sales manager, and the largest debts with curator and sales manager. Долги студентов на сейчас: итоги по валютам и менеджерам и крупнейшие.",
+    inputSchema: objectArg({ limit: intArg("Largest debts to list per currency.", 1, 20, 5) }),
+  },
+  {
+    name: "b2b_report", title: "B2B-партнёры", kind: "read", audit: "none", rpc: toolRpc("b2b_report"),
+    description: "Partners as on the «Партнёры» screen right now (by stage and kind, who waits for us, «не пишите») and for the period: new partners, letters both ways, leads moved to «Сотрудничество». Counts only: no names, addresses or letter text. B2B-партнёры счётчиками.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
   {
     name: "list_tasks", title: "Задачи", kind: "read", audit: "none", rpc: toolRpc("list_tasks"),
@@ -606,6 +644,47 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
       due_on: dateArg("Due date, not earlier than today"), assignee_id: uuidArg("Who does it: staff id (membership)."),
       reason: textArg("Why this step (shown to staff, small).", 300),
     }, ["case_id", "text", "reason"]),
+  },
+  // Предложения по делу студента (миграция инструментов кураторов). Дело не меняется: сотрудник принимает или отклоняет на карточке дела своими правами.
+  {
+    name: "propose_document_review", title: "Предложить проверку", kind: "write", audit: "write", rpc: toolRpc("propose_document_review"),
+    description: "Propose a verdict for the current file of one document slot after you have read it: approve it or return it with a remark the student will read. Nothing changes until a staff member accepts. A new proposal replaces the previous one for that slot. Предложить принять документ или вернуть с замечанием; решает сотрудник.",
+    inputSchema: objectArg({
+      slot_id: uuidArg("Document slot id (from the dossier)."),
+      decision: enumArg(["approved", "correction_required"], "What the curator should do with the current file."),
+      remark: textArg("Only for correction_required: what to fix, in Russian, exactly as the student will read it.", 300),
+      reason: textArg("Why, what you checked in the file (shown to staff, small).", 300),
+    }, ["slot_id", "decision", "reason"]),
+  },
+  {
+    name: "propose_document_deadlines", title: "Предложить сроки", kind: "write", audit: "write", rpc: toolRpc("propose_document_deadlines"),
+    description: "Propose one due date for up to 20 document slots of a case that are not approved yet. The date must come from a fact or a university deadline. A staff member accepts it. Предложить срок пунктам документов дела; принимает сотрудник.",
+    inputSchema: objectArg({
+      case_id: uuidArg("Student case id."),
+      slot_ids: { type: "array", items: uuidArg("Document slot id."), minItems: 1, maxItems: 20, description: "Slots that are not approved yet and get this due date." },
+      due_on: dateArg("Due date, not earlier than today"),
+      reason: textArg("Where the date comes from (shown to staff, small).", 300),
+    }, ["case_id", "slot_ids", "due_on", "reason"]),
+  },
+  {
+    name: "propose_university", title: "Предложить вуз", kind: "write", audit: "write", rpc: toolRpc("propose_university"),
+    description: "Propose one university program from the catalog (ids from search_catalog) for a case. On accept it becomes an application in preparation, nothing is submitted. Предложить программу вуза из каталога; после принятия это заявка в статусе «Подготовка», подачи нет.",
+    inputSchema: objectArg({
+      case_id: uuidArg("Student case id."),
+      institution_id: uuidArg("Catalog institution id from search_catalog."),
+      program_id: textArg("Program id of that institution from search_catalog.", 200),
+      reason: textArg("Why it fits this student (shown to staff, small).", 300),
+    }, ["case_id", "institution_id", "program_id", "reason"]),
+  },
+  {
+    name: "propose_stage", title: "Предложить этап", kind: "write", audit: "write", rpc: toolRpc("propose_stage"),
+    description: "Propose moving the case card to another step of its direction's board when the facts of the case show it. A staff member accepts it; you never move cards. Предложить перенести дело на другой этап своей доски; переносит сотрудник.",
+    inputSchema: objectArg({
+      case_id: uuidArg("Student case id."),
+      stage: enumArg(["new", "shortlist", "documents", "ready_to_submit", "awaiting_decision", "confirmed", "scholarship", "ddv", "visa", "insurance", "predeparture", "arrived"],
+        "Board stage key; use only the stages of this direction's board."),
+      reason: textArg("What happened that moves the case (shown to staff, small).", 300),
+    }, ["case_id", "stage", "reason"]),
   },
   {
     name: "send_message", title: "Сообщение клиенту", kind: "write", audit: "write", rpc: toolRpc("send_message"),

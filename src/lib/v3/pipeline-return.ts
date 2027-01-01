@@ -24,6 +24,8 @@ const VALID: Readonly<Record<string, (value: string) => boolean>> = Object.freez
   owner: (value) => UUID.test(value),
   handed: (value) => value === "all",
   lead: (value) => UUID.test(value),
+  // Партнёр, из «Партнёров» которого вернулись: доска отмечает его карточку (01.01.2027).
+  partner: (value) => UUID.test(value),
   // «Закрытые лиды» (246): вид и курсор его страниц.
   view: (value) => value === "closed",
   cursor: (value) => CLOSED_CURSOR.test(value),

@@ -10170,6 +10170,30 @@ SQL
       exit 1
     fi
   fi
+  # «Директор»: расходы компании (01.01.2027). A second apply is refused, then the suite compares the tool's numbers.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_expenses_report.sql ]]; then
+    expenses_report_again_log="$(mktemp -t evo-agent-expenses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$expenses_report_again_log" 2>&1; then
+      echo "the agent expenses report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "agent_expenses_report_already_applied" "$expenses_report_again_log"; then
+      echo "a second apply of the agent expenses report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$expenses_report_again_log" >&2
+      exit 1
+    fi
+    rm -f "$expenses_report_again_log"
+    expenses_report_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_expenses_report.sql </dev/null)"
+    printf '%s\n' "$expenses_report_log"
+    if ! grep -q 'AI_AGENT_EXPENSES_REPORT_SUITE_PASSED' <<<"$expenses_report_log"; then
+      echo "platform_ai_agent_expenses_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

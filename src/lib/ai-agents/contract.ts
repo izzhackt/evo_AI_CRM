@@ -390,6 +390,8 @@ export const AI_AGENT_TOOL_NAMES = [
   "add_partner_note", "stop_partner",
   // «Маркетинг» для «Директора».
   "marketing_report",
+  // Расходы компании для «Директора».
+  "expenses_report",
 ] as const;
 export type AiAgentToolName = (typeof AI_AGENT_TOOL_NAMES)[number];
 
@@ -709,6 +711,11 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   {
     name: "marketing_report", title: "Маркетинг", kind: "read", audit: "none", rpc: toolRpc("marketing_report"),
     description: "Marketing for a period: the «Маркетинг» screen numbers (leads and how many signed, contracts of the period, ad spend, cost per lead, channels «откуда узнал» and contact channels, site campaigns, spend entries) plus cost per contract, which only this report has. No personal data. Маркетинг за период, как на экране: лиды, договоры, расход на рекламу, цена лида, каналы, кампании; цена договора — только здесь.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
+  },
+  {
+    name: "expenses_report", title: "Расходы компании", kind: "read", audit: "none", rpc: toolRpc("expenses_report"),
+    description: "Company expenses as in «Финансы → Расходы» for up to 366 days, against the previous period (whole months against the months before, otherwise the same number of days): by category and currency, totals, soms at the EVO rate of the day of entry, categories with nothing entered; no counterparties or names. Расходы компании по категориям и валютам против прошлого периода.",
     inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
 ];

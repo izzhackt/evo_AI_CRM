@@ -1390,3 +1390,12 @@ test("event run: a scope check that fails or answers nonsense closes the tool in
     assert.equal(state.dispatches.length, 0);
   }
 });
+
+test("расходы компании: в запуске по событию приложение спрашивает базу и не зовёт инструмент", async () => {
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+  const { body } = await toolCall(handler, "expenses_report", { from: "2026-12-01", to: "2026-12-31" });
+  assert.equal(body.error_code, "forbidden");
+  assert.equal(toolCalls().length, 0);
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});

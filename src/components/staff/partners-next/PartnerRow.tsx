@@ -1,15 +1,15 @@
 import Link from "next/link";
 
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
-import { formatDayRu } from "@/lib/v3/ai-agents-view";
 import { B2B_KIND_LABELS, B2B_TODO_LABELS, b2bTodo, type B2bBoardPartner } from "@/lib/v3/b2b";
-import { chatDayKey, chatDayLabel, chatTime } from "@/lib/v3/whatsapp-chat";
+import { chatDayLabel, chatTime } from "@/lib/v3/whatsapp-chat";
 import { cn } from "@/lib/utils";
 
-/** «14:20» сегодня, раньше — «Вчера» или «5 окт»: длинная дата с годом отнимала бы место у названия. */
+import { dayWord } from "./dates";
+
+/** «14:20» сегодня, «Вчера», раньше — «05.01»: длинная дата отнимала бы место у названия. */
 function when(at: string, nowIso: string): string {
-  const day = chatDayLabel(at, nowIso);
-  return day === "Сегодня" ? chatTime(at) : day === "Вчера" ? day : formatDayRu(chatDayKey(at));
+  return chatDayLabel(at, nowIso) === "Сегодня" ? chatTime(at) : dayWord(at, nowIso);
 }
 
 /** Две строки: кто и когда; ниже — что с ним сделать, а если ничего, начало последнего сообщения. */
@@ -17,11 +17,14 @@ export function PartnerRow({ partner, selected, nowIso }: Readonly<{ partner: B2
   const todo = b2bTodo(partner);
   const line = partner.lastText
     ? `${partner.lastFromUs ? "Вы: " : ""}${partner.lastText}`
-    : [B2B_KIND_LABELS[partner.kind], partner.city].filter(Boolean).join(" · ");
+    : [B2B_KIND_LABELS[partner.kind], partner.city].filter(Boolean).join(", ");
   return (
     <li>
       <Link href={`/partners?partner=${partner.id}`} prefetch={false} aria-current={selected ? "true" : undefined}
-        className={cn("grid gap-1 rounded-ctl px-2 py-2.5 focus-visible:-outline-offset-2!", selected ? "bg-accent-weak" : "hover:bg-surface-2")}>
+        // Открытый партнёр остаётся на экране, начатый под перепиской текст не пропадает.
+        data-keeps-input={selected ? "" : undefined}
+        className={cn("grid grid-cols-[minmax(0,1fr)] gap-1 rounded-ctl px-2 py-2.5 focus-visible:-outline-offset-2!",
+          selected ? "bg-accent-weak" : "hover:bg-surface-2")}>
         <span className="flex items-baseline gap-2">
           <span className="t-item min-w-0 flex-1 truncate text-fg" title={partner.name}>{partner.name}</span>
           {partner.lastAt ? <span className="t-meta shrink-0 tabular-nums text-fg-2">{when(partner.lastAt, nowIso)}</span> : null}

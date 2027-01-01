@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { B2B_CHANNEL_LABELS, type B2bChat } from "@/lib/v3/b2b";
@@ -12,6 +13,7 @@ import { useB2bCommand } from "./useB2bCommand";
 /** Чат с номера или ника партнёра, который ещё не отнесён: решает человек, поэтому строка видна сразу, а не в карточке. */
 export function UnclaimedChats({ partnerId, chats, readOnly }: Readonly<{ partnerId: string; chats: readonly B2bChat[]; readOnly: boolean }>) {
   const { run, busy, message, setMessage } = useB2bCommand();
+  const [doing, setDoing] = useState<string | null>(null);
   const unclaimed = chats.filter((chat) => !chat.linked);
   if (unclaimed.length === 0 && !message) return null;
   return (
@@ -30,11 +32,11 @@ export function UnclaimedChats({ partnerId, chats, readOnly }: Readonly<{ partne
             </p>
             {readOnly ? null : (
               <Button variant="outline" disabled={busy}
-                onClick={() => run("chat.claim", { partnerId, conversationId: chat.conversationId }, (result) => {
+                onClick={() => { setDoing(chat.conversationId); run("chat.claim", { partnerId, conversationId: chat.conversationId }, (result) => {
                   if (result.leadKept) setMessage("Чат отнесён. Лид уже в работе: закрыть его решает человек в воронке.");
                   else if (result.leadClosed) setMessage("Чат отнесён. Новый лид продаж с этого чата закрыт и не считается в отчётах.");
-                })}>
-                Это партнёр
+                }); }}>
+                {busy && doing === chat.conversationId ? "Записываем…" : "Это партнёр"}
               </Button>
             )}
           </div>

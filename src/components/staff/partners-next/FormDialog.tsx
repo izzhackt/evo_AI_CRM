@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { CLOSE_CONFIRM } from "@/components/staff/admin-next/SheetGuard";
+import { useDirtyGuard } from "@/components/staff/ai-agents/useDirtyGuard";
+import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { B2bCommandResult, B2bOperation } from "@/lib/v3/b2b";
@@ -27,6 +29,7 @@ export function FormDialog({
   operation,
   payload,
   onDone,
+  onClosed,
   children,
 }: Readonly<{
   trigger: React.ReactNode;
@@ -35,23 +38,36 @@ export function FormDialog({
   operation: B2bOperation;
   payload: (form: FormData) => Record<string, unknown>;
   onDone?: (result: B2bCommandResult) => void;
+  /** Окно закрылось после сохранения: фокус забирает хозяин, а не кнопка-открывалка (она могла исчезнуть). */
+  onClosed?: () => void;
   children: React.ReactNode;
 }>) {
   const [open, setOpen] = useState(false);
   const { run, busy, message, setMessage } = useB2bCommand();
+  const saved = useRef(false);
+  // Набранное не пропадает молча: Esc, щелчок мимо и крестик спрашивают, как и закрытие вкладки.
+  const [dirty, setDirty] = useState(false);
+  useDirtyGuard(open && dirty);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setMessage(null); }}>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (!next && dirty && !window.confirm(CLOSE_CONFIRM)) return;
+      saved.current = false; setDirty(false); setOpen(next); if (!next) setMessage(null);
+    }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined}
+        onCloseAutoFocus={(event) => { if (saved.current && onClosed) { event.preventDefault(); onClosed(); } }}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <form
           className="grid gap-3"
+          onChange={() => setDirty(true)}
           onSubmit={(event) => {
             event.preventDefault();
             run(operation, payload(new FormData(event.currentTarget)), (result) => {
+              saved.current = true;
+              setDirty(false);
               setOpen(false);
               onDone?.(result);
             });
@@ -60,7 +76,7 @@ export function FormDialog({
           {children}
           {message ? <p role="alert" className="t-body-compact text-danger">{message}</p> : null}
           <DialogFooter>
-            <Button type="submit" disabled={busy}>{busy ? "Сохраняем…" : submit}</Button>
+            <button type="submit" className={QUEUE_CONFIRM} disabled={busy}>{busy ? "Сохраняем…" : submit}</button>
           </DialogFooter>
         </form>
       </DialogContent>

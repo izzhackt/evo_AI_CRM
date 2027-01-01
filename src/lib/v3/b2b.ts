@@ -28,7 +28,7 @@ export const B2B_KIND_LABELS: Readonly<Record<B2bKind, string>> = {
 
 export const B2B_PRIORITIES = ["high", "normal", "low"] as const;
 export type B2bPriority = (typeof B2B_PRIORITIES)[number];
-export const B2B_PRIORITY_LABELS: Readonly<Record<B2bPriority, string>> = { high: "Высокий", normal: "Обычный", low: "Низкий" };
+export const B2B_PRIORITY_LABELS: Readonly<Record<B2bPriority, string>> = { high: "Высокая", normal: "Обычная", low: "Низкая" };
 
 export const B2B_CONTACT_CHANNELS = ["email", "phone", "whatsapp", "instagram"] as const;
 export type B2bContactChannel = (typeof B2B_CONTACT_CHANNELS)[number];
@@ -68,8 +68,8 @@ export const B2B_REFUSAL_LABELS: Readonly<Record<string, string>> = {
   too_early: "Напоминание — не раньше чем через 4 дня.",
   reminders_done: "Два напоминания уже были.",
   daily_limit: "Лимит новых контактов на сегодня исчерпан: отправьте или отмените уже одобренные или подождите до завтра.",
-  not_draft: "Письмо уже изменилось. Обновите страницу.",
-  not_approved: "Письмо уже изменилось. Обновите страницу.",
+  not_draft: "Письмо уже изменилось. Прочитайте его ещё раз.",
+  not_approved: "Письмо уже изменилось. Прочитайте его ещё раз.",
 };
 
 /** Ответ действия экрана, когда команда не прошла. */
@@ -204,7 +204,8 @@ export const B2B_TODOS = ["send", "approve", "reply", "remind"] as const;
 export type B2bTodo = (typeof B2B_TODOS)[number];
 export const B2B_TODO_LABELS: Readonly<Record<B2bTodo, string>> = {
   send: "Отправить",
-  approve: "Одобрить",
+  // Человеку это один шаг: нажатие «Открыть в почте» или «Отправить» в чат само одобряет черновик.
+  approve: "Отправить",
   reply: "Ответить",
   remind: "Напомнить",
 };
@@ -232,6 +233,21 @@ export function b2bGroups(partners: readonly B2bBoardPartner[]): readonly B2bGro
 /** Кого открыть, если в адресе никого нет: первую строку списка. */
 export function b2bFirstPartnerId(partners: readonly B2bBoardPartner[]): string | null {
   return b2bGroups(partners)[0]?.partners[0]?.id ?? null;
+}
+
+/** «Re: Re: Встреча» и «встреча» — одна тема. */
+function subjectRoot(subject: string): string {
+  return subject.replace(/^(?:\s*re\s*:)+/iu, "").trim().toLocaleLowerCase("ru");
+}
+
+/** Тема переписки: тема последнего письма, у которого она есть. */
+export function b2bThreadSubject(feed: readonly B2bFeedItem[]): string | null {
+  return [...feed].reverse().find((item) => item.subject)?.subject ?? null;
+}
+
+/** Тему ответа «Re: …» не повторяем, если выше в переписке уже стоит она же. */
+export function b2bRepeatsSubject(subject: string, above: string | null): boolean {
+  return above !== null && /^\s*re\s*:/iu.test(subject) && subjectRoot(subject) === subjectRoot(above);
 }
 
 /** Что писать сейчас: ответ, если последнее слово за партнёром; напоминание, если мы уже писали; иначе предложение. */

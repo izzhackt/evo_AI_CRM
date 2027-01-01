@@ -1,5 +1,5 @@
 -- Инструменты кураторов на весь путь студента (владелец 31.12.2026: «check that every admissions agent has enough tools to support
--- and materials … if not build and do that»). Номер временный: окончательный даёт ведущая сессия перед слиянием.
+-- and materials … if not build and do that»).
 --
 -- 1) Направление куратора проверяет база, а не только промпт: кураторский агент видит и меняет только дела своего направления
 --    (platform_private.ai_agents.direction). «Директор» и «Продажи» (direction NULL) — как раньше.

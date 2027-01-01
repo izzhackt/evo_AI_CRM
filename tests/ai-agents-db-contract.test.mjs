@@ -141,8 +141,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   assert.equal(EVENT_QUEUE_FILE.length, 1, "one event queue migration");
   const createdEventQueue = new Set([...SOURCE_EVENT_QUEUE.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdEventQueue].sort(),
-    [AI_AGENT_RUNTIME_RPC.eventClaim, AI_AGENT_RUNTIME_RPC.eventDefer, AI_AGENT_RUNTIME_RPC.eventSweep].sort(),
-    "the event queue migration adds exactly the three queue functions");
+    [AI_AGENT_RUNTIME_RPC.eventClaim, AI_AGENT_RUNTIME_RPC.eventDefer, AI_AGENT_RUNTIME_RPC.eventSweep, AI_AGENT_RUNTIME_RPC.runFollowUp].sort(),
+    "the event queue migration adds exactly the three queue functions and the follow-up check");
   // The auto-sync migration adds exactly the three runtime functions: states, lock claim and lock release.
   assert.equal(AUTO_SYNC_FILE.length, 1, "one auto-sync migration");
   const createdAutoSync = new Set([...SOURCE_AUTO_SYNC.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));

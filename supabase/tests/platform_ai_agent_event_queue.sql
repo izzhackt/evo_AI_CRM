@@ -55,6 +55,9 @@ $$;
 CREATE FUNCTION pg_temp.aiq_rt(p_fn TEXT, p_args TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.aiq_svc(format('SELECT platform.%s(%L, %s)', p_fn, pg_temp.aiq_id(1), p_args))
 $$;
+CREATE FUNCTION pg_temp.aiq_follow(p_run UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.aiq_rt('ai_agent_runtime_run_follow_up_v1', format('%L', p_run))
+$$;
 -- Reservation of an event or command run of one agent.
 CREATE FUNCTION pg_temp.aiq_reserve(p_key TEXT, p_kind TEXT, p_dedupe TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.aiq_rt('ai_agent_runtime_run_reserve_v1',
@@ -103,6 +106,7 @@ SELECT pg_temp.aiq_assert(
       AND NOT has_function_privilege('authenticated', f, 'EXECUTE') AND NOT has_function_privilege('anon', f, 'EXECUTE'))
    FROM unnest(ARRAY['platform.ai_agent_runtime_event_defer_v1(uuid,text,text,uuid)',
      'platform.ai_agent_runtime_event_claim_v1(uuid)', 'platform.ai_agent_runtime_event_sweep_v1(uuid)',
+     'platform.ai_agent_runtime_run_follow_up_v1(uuid,uuid)',
      'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)']) AS f),
   'the queue and the scope functions are service_role only');
 SELECT pg_temp.aiq_assert(
@@ -235,10 +239,31 @@ SELECT pg_temp.aiq_assert(
   AND pg_temp.aiq_scope('get_conversation', '{"conversation_id":"not-a-uuid"}') = 'denied:arguments'
   AND pg_temp.aiq_scope('recent_calls', format('{"case_id":"%s"}', pg_temp.aiq_id(901))) = 'denied:listing',
   'another chat, lead or case is refused');
+-- A case of lead A: the case tools of the run work for it and for no other case.
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases (id, organization_id, source_key, student_display_name, current_scope_id,
+    current_scope_version, canonical_lead_id, canonical_client_id, responsible_sales_membership_id)
+  VALUES (pg_temp.aiq_id(902), pg_temp.aiq_id(1), 'aiq:case:902', 'AIQ Fictional student', pg_temp.aiq_id(401), 1,
+    :'aiq_lead_a', :'aiq_client_a', pg_temp.aiq_id(301));
+SET LOCAL session_replication_role = origin;
 SELECT pg_temp.aiq_assert(
-  (SELECT bool_and(pg_temp.aiq_scope(tool, '{}') = 'denied:listing') FROM unnest(ARRAY['list_leads', 'list_conversations',
-    'list_student_cases', 'payments_summary', 'post_digest', 'search_clients', 'list_tasks', 'recent_calls', 'funnel_stats', 'students_overview',
-    'b2b_list_partners', 'some_future_tool']) AS tool),
+  (SELECT bool_and(pg_temp.aiq_scope(tool, format('{"case_id":"%s"}', pg_temp.aiq_id(902))) = 'allowed')
+   FROM unnest(ARRAY['get_case_anketa', 'payments_summary', 'propose_document_deadlines', 'propose_university',
+     'propose_stage']) AS tool),
+  'the case tools work for the case of the own lead');
+SELECT pg_temp.aiq_assert(
+  (SELECT bool_and(pg_temp.aiq_scope(tool, format('{"case_id":"%s"}', pg_temp.aiq_id(901))) = 'denied:case')
+   FROM unnest(ARRAY['get_case_anketa', 'payments_summary', 'propose_document_deadlines', 'propose_university',
+     'propose_stage']) AS tool)
+  AND pg_temp.aiq_scope('propose_document_review', format('{"slot_id":"%s"}', pg_temp.aiq_id(903))) = 'denied:document'
+  AND pg_temp.aiq_scope('payments_summary', '{}') = 'denied:listing',
+  'another case, its document or all payments are refused');
+-- Reports are refused as 'report' once their migrations are there; either way the run does not get them.
+SELECT pg_temp.aiq_assert(
+  (SELECT bool_and(pg_temp.aiq_scope(tool, '{}') IN ('denied:listing', 'denied:report')) FROM unnest(ARRAY['list_leads',
+    'list_conversations', 'list_student_cases', 'payments_summary', 'post_digest', 'search_clients', 'list_tasks',
+    'recent_calls', 'funnel_stats', 'sales_report', 'marketing_report', 'b2b_report', 'list_partners',
+    'some_future_tool']) AS tool),
   'lists, search, reports and unknown tools are closed to an event run');
 SELECT pg_temp.aiq_assert(
   (SELECT bool_and(pg_temp.aiq_scope(tool, '{}') = 'allowed') FROM unnest(ARRAY['get_my_settings', 'search_knowledge',
@@ -282,6 +307,8 @@ SELECT pg_temp.aiq_assert(
   AND pg_temp.aiq_scope('list_leads', '{}') = 'denied:listing'
   AND pg_temp.aiq_scope('get_conversation', format('{"conversation_id":"%s"}', :'aiq_chat_b')) = 'denied:conversation',
   'an unconfirmed run keeps the boundary and the turn');
+UPDATE platform_private.ai_agent_runs SET error_code = 'start_lost' WHERE id = :'aiq_lost'::UUID;
+SELECT pg_temp.aiq_assert(pg_temp.aiq_scope('list_leads', '{}') = 'denied:listing', 'a lost start may still be working');
 UPDATE platform_private.ai_agent_runs SET error_code = 'anthropic_error' WHERE id = :'aiq_lost'::UUID;
 SELECT pg_temp.aiq_assert(pg_temp.aiq_scope('list_leads', '{}') = 'unscoped', 'a refused run holds nothing');
 
@@ -403,6 +430,116 @@ SELECT pg_temp.aiq_svc(format('SELECT platform.ai_agent_runtime_event_sweep_v1(%
 SELECT pg_temp.aiq_claim() \g /dev/null
 SELECT pg_temp.aiq_assert(position('sales:' || :'aiq_chat_c' IN pg_temp.aiq_queued()) > 0,
   'the later message stays waiting after the earlier run');
+
+-- ---------------------------------------------------------------------------
+-- 6. A start that never happened does not cover the event: a retry after five minutes, three starts in all.
+-- ---------------------------------------------------------------------------
+DELETE FROM platform_private.ai_agent_event_queue;
+SELECT pg_temp.aiq_finish('sales');
+SELECT pg_temp.aiq_finish('curator-cn');
+UPDATE platform_private.ai_agent_runs SET trigger_ref = NULL WHERE organization_id = pg_temp.aiq_id(1);
+-- The client wrote 100 minutes ago; the tries below are all later than that message.
+SELECT pg_temp.aiq_inbound(4, 6000) AS aiq_chat_d \gset
+-- One try to start a run for chat D that ends as Claude refused it (or the start was lost), p_minutes ago.
+CREATE FUNCTION pg_temp.aiq_refused(p_ref UUID, p_dedupe TEXT, p_code TEXT, p_minutes INTEGER) RETURNS VOID
+LANGUAGE plpgsql AS $$
+DECLARE v_run UUID := (pg_temp.aiq_reserve('sales', 'whatsapp_inbound', p_dedupe) ->> 'runId')::UUID;
+BEGIN
+  IF v_run IS NULL THEN RAISE EXCEPTION 'AIQ: not reserved %', p_dedupe; END IF;
+  PERFORM pg_temp.aiq_trigger(v_run, p_ref);
+  UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = p_code, ended_at = clock_timestamp(),
+    started_at = clock_timestamp() - p_minutes * INTERVAL '1 minute' WHERE id = v_run;
+END
+$$;
+SELECT pg_temp.aiq_defer(:'aiq_chat_d');
+UPDATE platform_private.ai_agent_event_queue SET requested_at = pg_temp.aiq_ago(6000);
+SELECT pg_temp.aiq_refused(:'aiq_chat_d', 'wa:' || :'aiq_chat_d' || ':1', 'rate_limited', 1) \g /dev/null
+SELECT pg_temp.aiq_assert(pg_temp.aiq_refs(pg_temp.aiq_claim()) = '' AND pg_temp.aiq_queued() = 'sales:' || :'aiq_chat_d',
+  'a refused start keeps the event and is not retried at once');
+UPDATE platform_private.ai_agent_runs SET started_at = clock_timestamp() - INTERVAL '95 minutes' WHERE trigger_ref = :'aiq_chat_d'::UUID;
+SELECT pg_temp.aiq_claim() AS aiq_r1 \gset
+SELECT pg_temp.aiq_assert(pg_temp.aiq_refs((:'aiq_r1')::JSONB) = 'sales:' || :'aiq_chat_d'
+  AND (:'aiq_r1')::JSONB -> 'items' -> 0 ->> 'retry' = '1', 'handed out again, as the first retry');
+SELECT pg_temp.aiq_assert(
+  pg_temp.aiq_svc(format('SELECT platform.ai_agent_runtime_event_sweep_v1(%L)', pg_temp.aiq_id(1))) ->> 'queued' IS NOT NULL
+  AND position('sales:' || :'aiq_chat_d' IN pg_temp.aiq_queued()) > 0, 'the sweep does not call such a chat handled');
+SELECT pg_temp.aiq_refused(:'aiq_chat_d', 'wa:' || :'aiq_chat_d' || ':2', 'anthropic_error', 90) \g /dev/null
+SELECT pg_temp.aiq_refused(:'aiq_chat_d', 'wa:' || :'aiq_chat_d' || ':3', 'start_lost', 80) \g /dev/null
+SELECT pg_temp.aiq_claim() \g /dev/null
+SELECT pg_temp.aiq_assert(position('sales:' || :'aiq_chat_d' IN pg_temp.aiq_queued()) = 0, 'after three refused starts it is dropped');
+-- A start that may have happened covers the event.
+DELETE FROM platform_private.ai_agent_event_queue;
+UPDATE platform_private.ai_agent_runs SET trigger_ref = NULL WHERE organization_id = pg_temp.aiq_id(1);
+SELECT pg_temp.aiq_defer(:'aiq_chat_d');
+UPDATE platform_private.ai_agent_event_queue SET requested_at = clock_timestamp() - INTERVAL '3 hours';
+SELECT pg_temp.aiq_refused(:'aiq_chat_d', 'wa:' || :'aiq_chat_d' || ':4', 'create_unconfirmed', 70) \g /dev/null
+SELECT pg_temp.aiq_claim() \g /dev/null
+SELECT pg_temp.aiq_assert(pg_temp.aiq_queued() = '', 'an unconfirmed start covers the event');
+
+-- A row that was tried waits from its last try, not behind every newer one.
+DELETE FROM platform_private.ai_agent_event_queue;
+UPDATE platform_private.ai_agent_runs SET trigger_ref = NULL WHERE organization_id = pg_temp.aiq_id(1);
+SELECT pg_temp.aiq_defer(:'aiq_chat_a'), pg_temp.aiq_defer(:'aiq_chat_d');
+UPDATE platform_private.ai_agent_event_queue SET queued_at = pg_temp.aiq_ago(300), attempted_at = pg_temp.aiq_ago(200)
+  WHERE ref = :'aiq_chat_a'::UUID;
+UPDATE platform_private.ai_agent_event_queue SET queued_at = pg_temp.aiq_ago(100) WHERE ref = :'aiq_chat_d'::UUID;
+SELECT pg_temp.aiq_assert(pg_temp.aiq_refs(pg_temp.aiq_claim()) = 'sales:' || :'aiq_chat_a',
+  'the row tried 200 seconds ago goes before the one queued 100 seconds ago');
+
+-- ---------------------------------------------------------------------------
+-- 7. Continuing a conversation goes past the reserve: not while another event run of the agent is open.
+-- ---------------------------------------------------------------------------
+DELETE FROM platform_private.ai_agent_event_queue;
+SELECT pg_temp.aiq_finish('sales');
+SELECT pg_temp.aiq_reserve('sales', 'whatsapp_inbound', 'wa:' || :'aiq_chat_a' || ':21') ->> 'runId' AS aiq_f_a \gset
+SELECT pg_temp.aiq_trigger(:'aiq_f_a', :'aiq_chat_a') IS NOT NULL;
+SELECT pg_temp.aiq_finish('sales');
+SELECT pg_temp.aiq_reserve('sales', 'command', NULL) ->> 'runId' AS aiq_f_c \gset
+SELECT pg_temp.aiq_assert(pg_temp.aiq_follow(:'aiq_f_c') = '{"allowed": true, "previousStatus": "starting"}'::JSONB,
+  'with no event run open a command run is continued');
+SELECT pg_temp.aiq_reserve('sales', 'whatsapp_inbound', 'wa:' || :'aiq_chat_b' || ':21') ->> 'runId' AS aiq_f_b \gset
+SELECT pg_temp.aiq_trigger(:'aiq_f_b', :'aiq_chat_b') IS NOT NULL;
+SELECT pg_temp.aiq_assert(pg_temp.aiq_follow(:'aiq_f_a') ->> 'reason' = 'run_in_progress'
+  AND pg_temp.aiq_follow(:'aiq_f_c') ->> 'reason' = 'run_in_progress'
+  AND (SELECT status FROM platform_private.ai_agent_runs WHERE id = :'aiq_f_a'::UUID) = 'completed'
+  AND pg_temp.aiq_scope('get_conversation', format('{"conversation_id":"%s"}', :'aiq_chat_a')) = 'denied:conversation',
+  'while the run of chat B is open, no other conversation of the agent is continued');
+SELECT pg_temp.aiq_assert((pg_temp.aiq_follow(:'aiq_f_b') ->> 'allowed')::BOOLEAN, 'the open run itself is continued');
+SELECT pg_temp.aiq_finish('sales');
+UPDATE platform_private.ai_agent_runs SET started_at = clock_timestamp() - INTERVAL '3 hours' WHERE id = :'aiq_f_a'::UUID;
+SELECT pg_temp.aiq_assert(pg_temp.aiq_follow(:'aiq_f_a') = '{"allowed": true, "previousStatus": "completed"}'::JSONB,
+  'after it the run of chat A is continued');
+SELECT pg_temp.aiq_assert(
+  (SELECT status = 'running' AND reopened_at IS NOT NULL FROM platform_private.ai_agent_runs WHERE id = :'aiq_f_a'::UUID)
+  AND pg_temp.aiq_scope('get_conversation', format('{"conversation_id":"%s"}', :'aiq_chat_a')) = 'allowed'
+  AND pg_temp.aiq_scope('get_conversation', format('{"conversation_id":"%s"}', :'aiq_chat_b')) = 'denied:conversation'
+  AND pg_temp.aiq_reserve('sales', 'whatsapp_inbound', 'wa:' || :'aiq_chat_b' || ':22') ->> 'reason' = 'run_in_progress',
+  'a continued event run holds its boundary and the turn again, however old it is');
+
+-- ---------------------------------------------------------------------------
+-- 8. The «Авто» run of a curator keeps what it had: its case tools, no lists. Only where «Авто» exists.
+-- ---------------------------------------------------------------------------
+SELECT to_regclass('platform_private.ai_agent_autopilot_scope') IS NOT NULL AS aiq_has_auto \gset
+\if :aiq_has_auto
+SELECT pg_temp.aiq_finish('curator-cn');
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.ai_agent_autopilot (organization_id, agent_key, mode)
+  VALUES (pg_temp.aiq_id(1), 'curator-cn', 'on');
+INSERT INTO platform_private.ai_agent_autopilot_scope (organization_id, agent_key, run_on, student_case_id)
+  VALUES (pg_temp.aiq_id(1), 'curator-cn', CURRENT_DATE, pg_temp.aiq_id(902));
+INSERT INTO platform_private.ai_agent_runs (organization_id, agent_key, trigger_kind, status, started_at)
+  VALUES (pg_temp.aiq_id(1), 'curator-cn', 'auto', 'running', clock_timestamp());
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.aiq_assert(
+  (SELECT bool_and(pg_temp.aiq_scope(tool, format('{"case_id":"%s"}', pg_temp.aiq_id(902)), 'curator-cn') = 'allowed')
+   FROM unnest(ARRAY['get_case_anketa', 'payments_summary', 'list_tasks', 'propose_next_step',
+     'propose_document_deadlines', 'propose_university', 'propose_stage']) AS tool)
+  AND pg_temp.aiq_scope('propose_stage', format('{"case_id":"%s"}', pg_temp.aiq_id(901)), 'curator-cn') = 'denied:case'
+  AND (SELECT bool_and(pg_temp.aiq_scope(tool, '{}', 'curator-cn') = 'denied:listing')
+       FROM unnest(ARRAY['list_conversations', 'list_student_cases', 'search_clients', 'payments_summary']) AS tool),
+  'the «Авто» run works with its own cases only');
+\echo AIQ_AUTOPILOT_CHECKED
+\endif
 
 ROLLBACK;
 \echo AIQ_AI_AGENT_EVENT_QUEUE_SUITE_PASSED

@@ -806,6 +806,35 @@ test("«Партнёры»: бюджет сессии — из остатка п
     "после 5xx сообщение могло дойти: запуск не считается законченным");
 });
 
+test("продолжение разговора: пока идёт запуск по событию, база отказывает; разрешённый при отказе Claude возвращается", async () => {
+  const talk = (allowed, post = { data: [] }) => runSetup({
+    staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: "completed" }), actions: [], drafts: [] } }) },
+    service: { ai_agent_runtime_run_follow_up_v1: () => ({ data: allowed }) },
+    routes: { "GET /v1/sessions/sesn_1": { id: "sesn_1", status: "idle" }, "POST /v1/sessions/sesn_1/events": post },
+  });
+  const say = (setup) => followUpAiAgentRun(setup.ctx, { runId: RUN_ID, text: "Ещё", requestId: REQ_ID }, setup.deps);
+  const sent = (setup) => setup.claude.callsFor("POST", "/v1/sessions/sesn_1/events").length;
+  const updates = (setup) => setup.serviceRpc.called("ai_agent_runtime_run_update_v1").map((call) => call.args.p_patch.status);
+
+  const waiting = talk({ allowed: false, reason: "run_in_progress" });
+  const refused = await say(waiting);
+  assert.deepEqual([refused.ok, refused.code], [false, "run_in_progress"]);
+  assert.equal(sent(waiting), 0, "в Claude ничего не уходит");
+  assert.deepEqual(waiting.serviceRpc.called("ai_agent_runtime_run_follow_up_v1")[0].args, { p_organization_id: ORG, p_run_id: RUN_ID });
+
+  const free = talk({ allowed: true, previousStatus: "completed" });
+  assert.deepEqual(await say(free), { ok: true });
+  assert.equal(sent(free), 1);
+
+  const broken = talk({ allowed: true, previousStatus: "completed" }, claudeError(400, "invalid_request_error", "boom"));
+  assert.equal((await say(broken)).ok, false);
+  assert.deepEqual(updates(broken), ["completed"]);
+
+  const lost = talk({ allowed: true, previousStatus: "completed" }, claudeError(500, "api_error", "boom"));
+  assert.equal((await say(lost)).ok, false);
+  assert.deepEqual(updates(lost), [], "после 5xx сообщение могло дойти: запуск остаётся открытым");
+});
+
 /** Открытый чат: сессия помнит правила на момент создания и присланные позже; в CRM лежит `saved`. */
 function talkWithRules({ started = "Старые правила.", saved, sent = null, post = { data: [] }, rulesRead } = {}) {
   const setup = runSetup({

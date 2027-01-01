@@ -356,6 +356,8 @@ export const AI_AGENT_RUNTIME_RPC = {
   eventDefer: "ai_agent_runtime_event_defer_v1",
   eventClaim: "ai_agent_runtime_event_claim_v1",
   eventSweep: "ai_agent_runtime_event_sweep_v1",
+  /** Та же миграция: можно ли продолжить разговор, пока у агента идут запуски по событию; запуск по событию снова держит границу. */
+  runFollowUp: "ai_agent_runtime_run_follow_up_v1",
   /** Миграция 420: беседа входящего сообщения WAHA по его id; приём передаёт её в событие агентов. */
   wahaMessageConversation: "ai_agent_runtime_waha_message_conversation_v1",
   draftGet: "ai_agent_runtime_draft_get_v1",

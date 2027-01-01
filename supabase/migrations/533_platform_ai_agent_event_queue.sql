@@ -17,6 +17,10 @@
 --   * `ai_agent_event_queue`: одно ожидающее событие на агента и чат (или заявку). `…_event_defer_v1` кладёт,
 --     `…_event_claim_v1` отдаёт по одному на свободного агента, `…_event_sweep_v1` (догрузка без id чата) кладёт
 --     неотвеченные чаты за два часа вместо одного запуска «обойди всё».
+--   * Событие не теряется, если запуск не начался (`rate_limited`, `anthropic_error`, `start_lost` без сессии): строка
+--     ждёт пять минут и пробует снова, всего три раза.
+--   * Продолжение разговора идёт мимо резерва, поэтому `…_run_follow_up_v1` под тем же замком агента отказывает, пока
+--     открыт другой запуск по событию, а продолженный запуск по событию снова считает открытым (`reopened_at`).
 --   * `ai_agent_mcp_scope_check_v1`: пока открыт запуск по событию, разрешены справочники без данных клиентов и инструменты
 --     с его чатом, лидом и делом. Всё остальное, включая списки и поиск, закрыто. Запуск без записанной цели не читает о
 --     клиентах ничего.
@@ -50,10 +54,22 @@ $event_queue_guard$;
 CREATE FUNCTION platform_private.ai_agent_event_run_open(p_status TEXT, p_error_code TEXT)
 RETURNS BOOLEAN LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT COALESCE(p_status IN ('starting', 'running')
-    OR (p_status = 'failed' AND p_error_code IN ('create_unconfirmed', 'session_unlinked')), FALSE)
+    OR (p_status = 'failed' AND p_error_code IN ('create_unconfirmed', 'session_unlinked', 'start_lost')), FALSE)
 $$;
 REVOKE ALL ON FUNCTION platform_private.ai_agent_event_run_open(TEXT, TEXT)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+
+-- Запуск, который не начался: сессии нет и быть не могла (отказ Claude или потерянный старт). Такой событие не покрыл.
+CREATE FUNCTION platform_private.ai_agent_run_unstarted(p_status TEXT, p_error_code TEXT, p_session_id TEXT)
+RETURNS BOOLEAN LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT COALESCE(p_status = 'failed' AND p_session_id IS NULL
+    AND p_error_code IN ('rate_limited', 'anthropic_error', 'start_lost'), FALSE)
+$$;
+REVOKE ALL ON FUNCTION platform_private.ai_agent_run_unstarted(TEXT, TEXT, TEXT)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+
+-- Когда продолжили разговор запуска по событию: час «открытости» считается отсюда, а не только от старта.
+ALTER TABLE platform_private.ai_agent_runs ADD COLUMN reopened_at TIMESTAMPTZ;
 
 -- ---------------------------------------------------------------------------
 -- 1. Резерв: по событию у агента открыт только один запуск.
@@ -79,7 +95,8 @@ DECLARE
   IF p_trigger_kind IN ('website_lead', 'whatsapp_inbound') THEN
     SELECT r.id INTO v_existing FROM platform_private.ai_agent_runs r
     WHERE r.organization_id = p_organization_id AND r.agent_key = p_key AND r.trigger_kind IN ('website_lead', 'whatsapp_inbound')
-      AND platform_private.ai_agent_event_run_open(r.status, r.error_code) AND r.started_at > clock_timestamp() - INTERVAL '1 hour'
+      AND platform_private.ai_agent_event_run_open(r.status, r.error_code)
+      AND COALESCE(r.reopened_at, r.started_at) > clock_timestamp() - INTERVAL '1 hour'
     ORDER BY r.started_at DESC LIMIT 1;$n1$;
   body TEXT;
 BEGIN
@@ -170,12 +187,17 @@ BEGIN
   IF platform_private.ai_agents_off(p_organization_id) THEN
     RETURN jsonb_build_object('items', '[]'::JSONB, 'busy', '[]'::JSONB);
   END IF;
-  -- Старше суток; запуск после события уже был; агент выключен или это событие не слушает; в чате отвечать нечего.
+  -- Старше суток; запуск после события уже был (не начавшийся не считается); три попытки не начались (они видны в
+  -- «Запусках»); агент выключен или это событие не слушает; в чате отвечать нечего.
   DELETE FROM platform_private.ai_agent_event_queue AS q
   WHERE q.organization_id = p_organization_id AND (
     q.requested_at < clock_timestamp() - INTERVAL '24 hours'
     OR EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
-      AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at)
+      AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+      AND NOT platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id))
+    OR (SELECT count(*) FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
+      AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+      AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) >= 3
     OR NOT EXISTS (SELECT 1 FROM platform_private.ai_agents AS a WHERE a.organization_id = q.organization_id
       AND a.key = q.agent_key AND a.enabled
       AND ((q.trigger_kind = 'website_lead' AND a.trigger_website_lead)
@@ -186,20 +208,29 @@ BEGIN
     SELECT q.*, EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
       AND r.agent_key = q.agent_key AND r.trigger_kind IN ('website_lead', 'whatsapp_inbound')
       AND platform_private.ai_agent_event_run_open(r.status, r.error_code)
-      AND r.started_at > clock_timestamp() - INTERVAL '1 hour') AS busy
+      AND COALESCE(r.reopened_at, r.started_at) > clock_timestamp() - INTERVAL '1 hour') AS busy,
+      -- Запуск только что не начался: повтор не раньше чем через пять минут (одно пятиминутное окно ключа).
+      EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
+        AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+        AND r.started_at > clock_timestamp() - INTERVAL '5 minutes'
+        AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) AS cooling,
+      -- Сколько раз это событие уже не началось: ключ дедупликации повтора должен отличаться (у заявки сайта он один).
+      (SELECT count(*)::INTEGER FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
+        AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref
+        AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) AS retry
     FROM platform_private.ai_agent_event_queue AS q WHERE q.organization_id = p_organization_id
   ), picked AS (
-    SELECT DISTINCT ON (w.agent_key) w.agent_key, w.trigger_kind, w.ref
-    FROM waiting AS w WHERE NOT w.busy
-    -- Не запустившееся в прошлый раз уступает: одна застрявшая строка не держит всю очередь.
-    ORDER BY w.agent_key, w.attempted_at NULLS FIRST, w.queued_at, w.ref
+    SELECT DISTINCT ON (w.agent_key) w.agent_key, w.trigger_kind, w.ref, w.retry
+    FROM waiting AS w WHERE NOT w.busy AND NOT w.cooling
+    -- Раньше идёт то, что дольше ждёт с последней попытки (или с постановки): пробованная строка не уступает новым.
+    ORDER BY w.agent_key, COALESCE(w.attempted_at, w.queued_at), w.ref
   ), touched AS (
     UPDATE platform_private.ai_agent_event_queue AS q SET attempted_at = clock_timestamp()
     FROM picked AS p WHERE q.organization_id = p_organization_id AND q.agent_key = p.agent_key
       AND q.trigger_kind = p.trigger_kind AND q.ref = p.ref
-    RETURNING q.agent_key, q.trigger_kind, q.ref
+    RETURNING q.agent_key, q.trigger_kind, q.ref, p.retry
   )
-  SELECT COALESCE(jsonb_agg(jsonb_build_object('agentKey', t.agent_key, 'kind', t.trigger_kind, 'ref', t.ref)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('agentKey', t.agent_key, 'kind', t.trigger_kind, 'ref', t.ref, 'retry', t.retry)
       ORDER BY t.agent_key), '[]'::JSONB),
     COALESCE((SELECT jsonb_agg(DISTINCT w.agent_key) FROM waiting AS w WHERE w.busy), '[]'::JSONB)
   INTO v_items, v_busy FROM touched AS t;
@@ -229,7 +260,8 @@ BEGIN
       GROUP BY m.conversation_id) AS i
     WHERE platform_private.ai_agent_event_chat_waiting(p_organization_id, i.conversation_id, a.key)
       AND NOT EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = p_organization_id
-        AND r.agent_key = a.key AND r.trigger_ref = i.conversation_id AND r.started_at >= i.at)
+        AND r.agent_key = a.key AND r.trigger_ref = i.conversation_id AND r.started_at >= i.at
+        AND NOT platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id))
     ORDER BY i.at DESC LIMIT 20) AS c
   WHERE a.organization_id = p_organization_id AND a.enabled AND a.trigger_whatsapp_inbound
   ON CONFLICT (organization_id, agent_key, trigger_kind, ref) DO UPDATE SET requested_at = EXCLUDED.requested_at
@@ -239,6 +271,40 @@ BEGIN
 END
 $$;
 
+-- Продолжение разговора идёт мимо резерва. Под тем же замком агента: пока открыт другой запуск по событию, нельзя
+-- (открыты были бы оба, и каждый видел бы чат другого); продолженный запуск по событию сразу снова открыт.
+CREATE FUNCTION platform.ai_agent_runtime_run_follow_up_v1(p_organization_id UUID, p_run_id UUID)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE r platform_private.ai_agent_runs;
+BEGIN
+  PERFORM platform_private.require_p2g_service();
+  SELECT * INTO r FROM platform_private.ai_agent_runs AS x WHERE x.organization_id = p_organization_id AND x.id = p_run_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ai_agent_run_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM 1 FROM platform_private.ai_agents AS x WHERE x.organization_id = r.organization_id AND x.key = r.agent_key
+    FOR UPDATE;
+  SELECT * INTO r FROM platform_private.ai_agent_runs AS x WHERE x.id = r.id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS o WHERE o.organization_id = r.organization_id
+      AND o.agent_key = r.agent_key AND o.id <> r.id AND o.trigger_kind IN ('website_lead', 'whatsapp_inbound')
+      AND platform_private.ai_agent_event_run_open(o.status, o.error_code)
+      AND COALESCE(o.reopened_at, o.started_at) > clock_timestamp() - INTERVAL '1 hour') THEN
+    RETURN jsonb_build_object('allowed', FALSE, 'reason', 'run_in_progress');
+  END IF;
+  IF r.trigger_kind IN ('website_lead', 'whatsapp_inbound') THEN
+    UPDATE platform_private.ai_agent_runs AS x SET reopened_at = clock_timestamp() WHERE x.id = r.id;
+    IF r.status <> 'running' THEN
+      PERFORM platform.ai_agent_runtime_run_update_v1(p_organization_id, p_run_id,
+        jsonb_build_object('status', 'running', 'lastReconciledAt', clock_timestamp()));
+    END IF;
+  END IF;
+  RETURN jsonb_build_object('allowed', TRUE, 'previousStatus', r.status);
+END
+$$;
+
+REVOKE ALL ON FUNCTION platform.ai_agent_runtime_run_follow_up_v1(UUID, UUID)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_run_follow_up_v1(UUID, UUID) TO service_role;
 REVOKE ALL ON FUNCTION platform.ai_agent_runtime_event_defer_v1(UUID, TEXT, TEXT, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION platform.ai_agent_runtime_event_defer_v1(UUID, TEXT, TEXT, UUID) TO service_role;
@@ -267,7 +333,8 @@ $o1$;
   -- списки, поиск, отчёты, партнёры.
   IF p_tool NOT IN ('get_lead_dossier', 'get_case_dossier', 'get_lead', 'get_case', 'get_client_card', 'get_conversation',
     'get_case_chat', 'get_document_file', 'add_note', 'send_message', 'propose_next_step', 'create_task', 'recent_calls',
-    'list_tasks') THEN
+    'list_tasks', 'get_case_anketa', 'payments_summary', 'propose_document_review', 'propose_document_deadlines',
+    'propose_university', 'propose_stage') THEN
     RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'listing');
   END IF;
   -- Цель не записана: своего чата у запуска нет. Задачу без лида и дела поставить можно, прочитать нельзя ничего.
@@ -277,9 +344,10 @@ $o1$;
     END IF;
     RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'sweep');
   END IF;
-  -- Без id эти два перечисляют задачи и звонки всей организации (звонки фильтруются только по лиду).
+  -- Без id эти три читают всю организацию: задачи, звонки (фильтруются только по лиду) и платежи.
   IF (p_tool = 'recent_calls' AND NOT v_args ? 'lead_id')
-    OR (p_tool = 'list_tasks' AND NOT (v_args ?| ARRAY['lead_id', 'case_id'])) THEN
+    OR (p_tool = 'list_tasks' AND NOT (v_args ?| ARRAY['lead_id', 'case_id']))
+    OR (p_tool = 'payments_summary' AND NOT v_args ? 'case_id') THEN
     RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'listing');
   END IF;
 
@@ -299,7 +367,8 @@ $n1$;
 $o2$;
   live_old CONSTANT TEXT := $o4$      AND x.status IN ('starting', 'running') AND x.started_at > clock_timestamp() - INTERVAL '1 hour'
 $o4$;
-  live_new CONSTANT TEXT := $n4$      AND platform_private.ai_agent_event_run_open(x.status, x.error_code) AND x.started_at > clock_timestamp() - INTERVAL '1 hour'
+  live_new CONSTANT TEXT := $n4$      AND platform_private.ai_agent_event_run_open(x.status, x.error_code)
+      AND COALESCE(x.reopened_at, x.started_at) > clock_timestamp() - INTERVAL '1 hour'
 $n4$;
   sweep_tail CONSTANT TEXT := $o3$  -- Три инструмента запуска «обход» без цели в аргументах (нечего сверять) тоже закрыты.
   IF v_scoped = 0 THEN

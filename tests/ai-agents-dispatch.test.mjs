@@ -215,6 +215,19 @@ test("dispatch: агент занят по-настоящему — событи
   assert.equal(claude.callsFor("POST", "/v1/sessions").length, 0);
 });
 
+test("dispatch: повтор после несостоявшегося запуска идёт под своим ключом", async () => {
+  const claimed = async (item) => {
+    const queue = eventQueue();
+    queue.handlers.ai_agent_runtime_event_claim_v1 = () => ({ data: { items: [{ agentKey: "sales", ...item }], busy: [] } });
+    const { service, deps } = setup({ queue });
+    await dispatchAiAgentEvent({ kind: item.kind, ref: item.ref }, deps);
+    return service.called("ai_agent_runtime_run_reserve_v1")[0].args.p_dedupe_key;
+  };
+  assert.equal(await claimed({ kind: "website_lead", ref: REQUEST_ID, retry: 1 }), `wl:${REQUEST_ID}:r1`);
+  const first = await claimed({ kind: "whatsapp_inbound", ref: CHAT_A, retry: 0 });
+  assert.equal(await claimed({ kind: "whatsapp_inbound", ref: CHAT_A, retry: 2 }), `${first}:r2`);
+});
+
 test("dispatch: очередь не записалась — событие запускается сразу и не теряется", async () => {
   const queue = eventQueue();
   delete queue.handlers.ai_agent_runtime_event_defer_v1;

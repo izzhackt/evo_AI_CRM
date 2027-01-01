@@ -77,7 +77,8 @@ type Target = Readonly<{
   title: string | null; model: string | null; agentVersion: number | null; runBudgetUsd: number;
 }>;
 
-type QueuedEvent = Readonly<{ kind: AiAgentEventKind; ref: string }>;
+/** `retry` — сколько раз это событие уже не началось: повтору нужен свой ключ дедупликации. */
+type QueuedEvent = Readonly<{ kind: AiAgentEventKind; ref: string; retry?: number }>;
 export type Counts = { targets: number; started: number; skipped: number; failed: number; capped: number; queued: number };
 type Outcome = "started" | "failed" | "capped" | "skipped";
 
@@ -160,7 +161,7 @@ export async function startEventRun(context: EventContext, target: Target, event
       return "capped";
     }
     const text = EVENT_PROMPTS[event.kind](event.ref, null);
-    const dedupeKey = eventDedupeKey(event, deps.now());
+    const dedupeKey = eventDedupeKey(event, deps.now()) + (event.retry ? `:r${event.retry}` : "");
     const reserve = () => callRpc(client, AI_AGENT_RUNTIME_RPC.runReserve, {
       p_organization_id: organizationId,
       p_key: key,
@@ -242,7 +243,7 @@ async function claimQueued(context: EventContext): Promise<Claim | Exclude<Queue
     const agentKey = stringOrNull(raw.agentKey);
     const ref = stringOrNull(raw.ref);
     const kind = raw.kind === "website_lead" || raw.kind === "whatsapp_inbound" ? raw.kind : null;
-    if (agentKey && ref && kind) items.push({ agentKey, kind, ref });
+    if (agentKey && ref && kind) items.push({ agentKey, kind, ref, retry: numberOr(raw.retry, 0) });
   }
   const busy = (Array.isArray(claimed.data.busy) ? claimed.data.busy : []).filter((key): key is string => typeof key === "string");
   return { items, busy };

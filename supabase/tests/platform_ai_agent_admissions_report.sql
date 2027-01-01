@@ -511,6 +511,27 @@ SELECT pg_temp.ar_eq((SELECT to_jsonb(COALESCE(sum((x ->> 'in_stage_30_days_or_m
   FROM jsonb_array_elements(pg_temp.ar_call(1, 'director') -> 'by_stage') x), '2'::JSONB, 'the boards count the same cases');
 ROLLBACK TO SAVEPOINT ar_hidden_old;
 
+-- Дело ждало передачи: продажа создала его 21 день назад, куратора назначили сегодня. Записи до передачи его не старят,
+-- а само назначение действием не считается: застрявшим оно не становится, дата последней записи остаётся прежней.
+SAVEPOINT ar_handed_today;
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.audit_events (id, organization_id, actor_kind, actor_profile_id, actor_principal, action, resource_type,
+  resource_id, before_state, after_state, reason, request_id, created_at)
+VALUES (pg_temp.ar_id(3016), pg_temp.ar_id(1), 'user', pg_temp.ar_id(201), 'auth:' || pg_temp.ar_id(101)::TEXT, 'case.create',
+  'student_case', pg_temp.ar_id(707), NULL, '{}'::JSONB, 'synthetic', pg_temp.ar_id(3116), pg_temp.ar_ago(21));
+UPDATE platform.student_cases SET state = 'active', current_curator_membership_id = pg_temp.ar_id(302),
+  handoff_at = clock_timestamp() WHERE id = pg_temp.ar_id(707);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.ar_eq(r #> '{totals,active_cases}', '7'::JSONB, 'the waiting case is handed over'),
+  pg_temp.ar_eq(r #> '{totals,stale}', '2'::JSONB, 'a case handed over today is not stuck'),
+  pg_temp.ar_eq((SELECT x -> 'stale' FROM jsonb_array_elements(r -> 'curators') x WHERE x ->> 'curator_id' = pg_temp.ar_id(302)::TEXT),
+    '1'::JSONB, 'and is not counted against its new curator'),
+  pg_temp.ar_eq((SELECT jsonb_build_array(x -> 'days_without_action', x -> 'last_action_on')
+    FROM jsonb_array_elements(r -> 'without_next_step_items') x WHERE x ->> 'student_name' = 'Ожидающий Передачи'),
+    jsonb_build_array(0, pg_temp.ar_today() - 21), 'days without a record start at the handover, the last record keeps its date')
+FROM (SELECT pg_temp.ar_call(1, 'director') AS r) q;
+ROLLBACK TO SAVEPOINT ar_handed_today;
+
 UPDATE platform_private.ai_agents SET enabled = TRUE WHERE organization_id = pg_temp.ar_id(2) AND key = 'director';
 SELECT pg_temp.ar_eq(pg_temp.ar_call(2, 'director') #> '{totals,active_cases}', '1'::JSONB, 'the other organization sees only its case');
 

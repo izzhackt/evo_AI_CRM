@@ -486,7 +486,7 @@ BEGIN
         'by_direction', (SELECT COALESCE(jsonb_object_agg(x.direction, x.n), '{}'::JSONB)
           FROM (SELECT COALESCE(f.direction, 'unknown') AS direction, count(*) AS n FROM f WHERE f.curator_id = k.id GROUP BY 1) x),
         'stale', (SELECT count(*) FROM f WHERE f.curator_id = k.id AND f.stage IS DISTINCT FROM 'arrived'
-          AND v_today - COALESCE(f.last_work_on, f.started_on) >= v_stale),
+          AND v_today - GREATEST(f.last_work_on, f.started_on) >= v_stale),
         'without_next_step', (SELECT count(*) FROM f WHERE f.curator_id = k.id AND NOT f.has_next_step),
         'overdue_tasks', (SELECT count(*) FROM platform.case_tasks t WHERE t.organization_id = p_organization_id
           AND t.assignee_membership_id = k.id AND t.status IN ('open', 'in_progress', 'blocked')
@@ -524,8 +524,10 @@ BEGIN
     FROM k
   ) ranked;
 
+  -- Дни без записи — не раньше передачи в поступление: записи до неё (создание дела продажей) не старят только что
+  -- переданное дело, а само назначение куратора действием не считается.
   WITH f AS (
-    SELECT x.*, v_today - COALESCE(x.last_work_on, x.started_on) AS idle_days, v_today - x.stage_since AS stage_days,
+    SELECT x.*, v_today - GREATEST(x.last_work_on, x.started_on) AS idle_days, v_today - x.stage_since AS stage_days,
       platform_private.ai_agent_member_name(p_organization_id, x.curator_id) AS curator_name
     FROM unnest(v_facts) x
   ), listed AS (
@@ -707,7 +709,7 @@ SELECT o.id, s.topic, s.statement_ru, 'internal', 'agent_instruction',
   'src/content/ai-agents/director/rules.md#Отчёт ОЗО', DATE '2026-12-31', 'active'
 FROM platform.organizations o
 CROSS JOIN (VALUES
-  ('metric.admissions.stuck_case', 'Застрявшее дело в поступлении: дело в работе, по которому 14 дней и больше нет действия сотрудника в CRM (задачи, заявки в вузы, этапы воронки, документы, анкета, заметки). Открытие и скачивание файлов, переписка WhatsApp, звонки и платежи не считаются, поэтому отсутствие записи не значит, что работы не было. Прибывшие (колонка «Прибыл») застрявшими не считаются. Отдельный признак — дело 30 дней и больше стоит в одной колонке «Воронки поступления».'),
+  ('metric.admissions.stuck_case', 'Застрявшее дело в поступлении: дело в работе, по которому 14 дней и больше нет действия сотрудника в CRM (задачи, заявки в вузы, этапы воронки, документы, анкета, заметки). Дни без записи считаются не раньше дня передачи дела в поступление. Открытие и скачивание файлов, переписка WhatsApp, звонки и платежи не считаются, поэтому отсутствие записи не значит, что работы не было. Прибывшие (колонка «Прибыл») застрявшими не считаются. Отдельный признак — дело 30 дней и больше стоит в одной колонке «Воронки поступления».'),
   ('metric.admissions.case_owner', 'Чей это студент в поступлении: куратор, назначенный в деле CRM. Менеджер продажи студента не ведёт. Дела, ожидающие передачи в поступление, ещё без куратора и считаются отдельно.'),
   ('metric.admissions.stages', 'Этап дела в поступлении — колонка «Воронки поступления» доски его страны: у Китая, Малайзии, Италии, Чехии, Польши, Австрии, Германии, ОАЭ и Турции свои колонки. Дни в колонке считаются с последнего перевода карточки в неё, а без перевода — с передачи дела в поступление. Визу видно только по колонкам визы и выезда и по документам группы «Для визы»: статусов визы и дат вылета CRM не хранит. Если пунктов «Для визы» в списке дела нет, по документам о визе судить нельзя. Срок паспорта берётся из анкеты («Паспорт действует до»).')
 ) AS s(topic, statement_ru)

@@ -12,7 +12,6 @@ colors:
   hairline: "#dedede"
   control-edge: "#777777"
   primary: "#d70217"
-  primary-hover: "#b50013"
   on-primary: "#ffffff"
   danger: "#b42318"
   warn: "#7a4a04"
@@ -33,16 +32,14 @@ rounded: { card: "10px", control: "8px", nav: "6px", chip: "999px" }
 spacing: { xs: "4px", sm: "8px", md: "12px", lg: "16px", xl: "24px" }
 components:
   button-primary: { backgroundColor: "{colors.primary}", textColor: "{colors.on-primary}", typography: "{typography.label}", rounded: "{rounded.control}", height: "44px", padding: "0 16px" }
-  button-primary-hover: { backgroundColor: "{colors.primary-hover}", textColor: "{colors.on-primary}" }
   button-outline: { backgroundColor: "{colors.sheet}", textColor: "{colors.ink-2}", typography: "{typography.label}", rounded: "{rounded.control}", height: "44px", padding: "0 16px" }
   input: { backgroundColor: "{colors.sheet}", textColor: "{colors.ink}", rounded: "{rounded.control}", height: "44px", padding: "0 12px" }
   card: { backgroundColor: "{colors.sheet}", textColor: "{colors.ink}", rounded: "{rounded.card}", padding: "16px 20px" }
-  nav-item-selected: { backgroundColor: "{colors.selected}", textColor: "{colors.ink}", rounded: "{rounded.nav}" }
 ---
 
 # Дизайн EVO CRM
 
-Правила, которые действуют сейчас. Прочитайте файл целиком перед любой работой над экраном сотрудников.
+Действующие правила. Читайте целиком перед любой работой над экраном сотрудников.
 
 - **Как устроен конкретный экран** и почему — [справочник по экранам](docs/design/crm-ui-reference.md): откройте раздел своего экрана. Если он спорит с этим файлом, верен этот файл.
 - **Портал студента и приложение** живут по [своему контракту](docs/design/portal/design-contract.md): другие цвета, размеры, тёмная тема.
@@ -51,7 +48,7 @@ components:
 
 ## Overview
 
-Сотрудник открывает CRM на ноутбуке между звонками и перепиской. Ему надо за несколько секунд понять, кто ждёт и что сделать. Экран похож на белый лист на тёплом столе: тихо, плотно, без украшений.
+Сотрудник открывает CRM между звонками и за несколько секунд должен понять, кто ждёт и что сделать. Экран — белый лист на тёплом столе: тихо, плотно, без украшений.
 
 **Правило «Просто».** Главное правило владельца; остальные ему служат.
 
@@ -158,7 +155,6 @@ Golos Text — для всего, в том числе для сумм и счё
 - Показываем настоящее. Нет данных — говорим, что их нет; неизвестное — «—», а не ноль.
 - Значение, одинаковое во всех строках, пишем один раз сверху. Один факт на экране стоит один раз.
 - Ведём на единственную страницу человека или дела, копию не делаем.
-- Берём структуру у готовых блоков, а цвета, шрифт и скругления — свои.
 
 **Не делаем**
 - Две красные кнопки на одном экране.

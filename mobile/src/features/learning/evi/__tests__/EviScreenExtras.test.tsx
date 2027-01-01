@@ -42,7 +42,7 @@ const robot = (testID: string) => [...mockRobots].reverse().find((props) => prop
 type Ask = EviApi["ask"];
 const GRANTED = { status: "granted", policyVersion: "2026-10-25", decidedAt: "2026-11-01T10:00:00Z", currentPolicyVersion: "2026-10-25" };
 const DECLINED = { ...GRANTED, status: "declined" };
-const answer = (over: Record<string, unknown> = {}) => ({ ok: true as const, answer: { message: "Что тебе нравится делать?", mood: "talk" as const, options: ["Рисовать", "Считать"], multi: false, results: null, progress: { step: 1, total: 10 }, ...over } });
+const answer = (over: Record<string, unknown> = {}) => ({ ok: true as const, answer: { message: "Что тебе нравится делать?", mood: "talk" as const, options: ["Рисовать", "Считать"], multi: false, results: null, links: [], ...over } });
 const results = [1, 2, 3].map((n) => ({ cardId: `card-${n}`, cardKey: `key-${n}`, title: `Профессия ${n}`, summary: null, why: `Причина ${n}` }));
 const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
 const scrollToEnd = ScrollView.prototype.scrollToEnd as unknown as jest.Mock;
@@ -68,7 +68,7 @@ function deferred() {
 async function talk(ask: Ask, options: Options = {}, reply = "Что тебе нравится делать?") {
   const view = await open(ask, options);
   await chatOpen();
-  await fireEvent.press(screen.getByTestId(options.lang === "ky" ? "evi-option-Баштайлы!" : "evi-option-Начнём!"));
+  await fireEvent.press(screen.getByTestId(options.lang === "ky" ? "evi-option-Ким болорумду билбейм" : "evi-option-Пока не знаю, кем быть"));
   await waitFor(() => expect(screen.getByText(reply)).toBeTruthy());
   return view;
 }
@@ -101,7 +101,7 @@ describe("робот на своих местах", () => {
   it("Эви думает: у реплики её нет, рядом с «печатает» - думающий робот, в шапке аватар с «думающим» лицом", async () => {
     await open(jest.fn(() => new Promise(() => undefined)));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     expect(screen.getByTestId("evi-typing")).toBeTruthy();
     expect(robot("evi-mascot-typing")).toMatchObject({ size: 56 });
     expect(robot("evi-avatar")).toMatchObject({ face: "thinking", still: true, settled: true });
@@ -125,7 +125,7 @@ describe("робот на своих местах", () => {
   });
 
   it("итог «Придумал!»: робот с настроением «придумал»", async () => {
-    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, progress: null })), {}, "Придумал!");
+    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, links: [] })), {}, "Придумал!");
     await waitFor(() => expect(screen.getByTestId("evi-results")).toBeTruthy());
     expect(robot("evi-mascot")).toMatchObject({ face: "eureka", settled: false });
   });
@@ -146,23 +146,23 @@ describe("шапка разговора", () => {
     expect(screen.getByText("Жаңы маек")).toBeTruthy();
   });
 
-  it("пока Эви печатает - во второй строке «печатает» и бегущие точки; после ответа строка снова «Вопрос N из M», точек нет", async () => {
+  it("пока Эви печатает - во второй строке «печатает» и бегущие точки; после ответа строка снова роль Эви, точек нет", async () => {
     let release: (value: Awaited<ReturnType<Ask>>) => void = () => undefined;
     await open(jest.fn(() => new Promise((resolve) => { release = resolve; })));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     expect(screen.getByTestId("evi-title-subtitle").props.children).toBe("печатает");
     expect(screen.getByTestId("evi-header-dots", { includeHiddenElements: true })).toBeTruthy();
     release(answer());
     await waitFor(() => expect(screen.queryByTestId("evi-header-dots", { includeHiddenElements: true })).toBeNull());
-    expect(screen.getByText("Вопрос 1 из 10")).toBeTruthy();
-    expect(screen.getByTestId("evi-progress-fill", { includeHiddenElements: true }).props.style.width).toBe("10%");
+    expect(screen.getByTestId("evi-title-subtitle").props.children).toBe("ИИ-профориентатор EVO");
+    expect(screen.queryByTestId("evi-progress-fill", { includeHiddenElements: true })).toBeNull();
   });
 
   it("точки в облачке переписки - те же бегущие точки (8 pt), слово «печатает» читает подпись облачка", async () => {
     await open(jest.fn(() => new Promise(() => undefined)));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     const typing = screen.getByTestId("evi-typing");
     expect(typing.props.accessibilityLabel).toBe("Эви печатает…");
     // Точки и в облачке переписки, и в шапке.
@@ -180,7 +180,7 @@ describe("новая реплика открывается с начала", () 
   it("пока строка не измерена, прокручивать некуда; после замера - к её началу с отступом 12, один раз", async () => {
     await open(jest.fn(async () => answer()));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
     expect(scrollTo).not.toHaveBeenCalled();
     await speakingRowLayout(400);
@@ -202,7 +202,7 @@ describe("новая реплика открывается с начала", () 
     await open(ask);
     await chatOpen();
     scrollToEnd.mockClear();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     // Ответ ученика и «печатает»: к концу.
     expect(screen.getByTestId("evi-typing")).toBeTruthy();
     expect(scrollToEnd).toHaveBeenCalled();
@@ -225,13 +225,13 @@ describe("новая реплика открывается с начала", () 
     const ask = jest.fn(async () => answer());
     await open(ask);
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
     await speakingRowLayout(640);
     expect(scrollTo).toHaveBeenCalledWith({ y: 628, animated: true });
     scrollTo.mockClear();
     await fireEvent.press(screen.getByTestId("evi-new-chat"));
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getAllByTestId("evi-bubble").length).toBe(2));
     // Реплика с тем же номером (2), что и в первом разговоре, пришла; её строка ещё не измерена - старое положение 640 не годится.
@@ -242,7 +242,7 @@ describe("новая реплика открывается с начала", () 
   });
 
   it("итог с тремя профессиями открывается с «Придумал!»: первая профессия видна сразу под репликой, а не конец списка", async () => {
-    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, progress: null })), {}, "Придумал!");
+    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, links: [] })), {}, "Придумал!");
     await speakingRowLayout(520);
     expect(scrollTo).toHaveBeenCalledWith({ y: 508, animated: true });
   });
@@ -255,7 +255,7 @@ describe("читалка слышит то, что слышит живая об�
     await open(jest.fn(() => reply.promise));
     await chatOpen();
     expect(announce).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     expect(announce.mock.calls).toEqual([["Эви печатает…"]]);
     reply.resolve(answer());
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
@@ -272,7 +272,7 @@ describe("читалка слышит то, что слышит живая об�
   });
 
   it("итог читается с заголовком и тремя названиями", async () => {
-    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, progress: null })), {}, "Придумал!");
+    await talk(jest.fn(async () => answer({ message: "Придумал!", mood: "eureka", options: [], results, links: [] })), {}, "Придумал!");
     expect(announce).toHaveBeenLastCalledWith("Придумал! Твои профессии: 1. Профессия 1, 2. Профессия 2, 3. Профессия 3");
   });
 
@@ -280,7 +280,7 @@ describe("читалка слышит то, что слышит живая об�
     const reply = deferred();
     await open(jest.fn(() => reply.promise));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     reply.resolve({ ok: false, reason: "busy" });
     await waitFor(() => expect(screen.getByTestId("evi-failure")).toBeTruthy());
     const failureText = "Слишком много сообщений подряд. Подождите немного и попробуйте ещё раз.";
@@ -292,7 +292,7 @@ describe("читалка слышит то, что слышит живая об�
     await open(jest.fn(async () => ({ ok: false as const, reason: "busy" as const })));
     await chatOpen();
     expect(screen.getByTestId("live-region").props.accessibilityLiveRegion).toBe("polite");
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByTestId("evi-failure")).toBeTruthy());
     expect(screen.getByTestId("live-region").props.accessibilityLiveRegion).toBe("assertive");
     expect(screen.getByTestId("live-region-text").props.children.join("")).toContain("Слишком много сообщений");
@@ -315,7 +315,7 @@ describe("читалка слышит то, что слышит живая об�
     const transport = fakeTransport({ portal_ai_consent_get_v1: GRANTED }).transport;
     await renderPortal(<Cabinet />, testApi(transport));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
     announce.mockClear();
     await fireEvent.press(screen.getByTestId("leave"));
@@ -332,7 +332,7 @@ describe("ключа Эви на сервере нет - как на вебе: �
     expect(await screen.findByTestId("evi-welcome-text")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("evi-welcome-text").props.children).toBe("Эви сейчас недоступен. Загляните позже."));
     expect(screen.queryByTestId("evi-input")).toBeNull();
-    expect(screen.queryByTestId("evi-option-Начнём!")).toBeNull();
+    expect(screen.queryByTestId("evi-option-Пока не знаю, кем быть")).toBeNull();
     expect(screen.queryByTestId("evi-failure")).toBeNull();
     await fireEvent.press(screen.getByTestId("evi-catalog"));
     expect(mockDismissTo).toHaveBeenCalledWith("/professions");
@@ -343,7 +343,7 @@ describe("ключа Эви на сервере нет - как на вебе: �
     for (const available of [null, "throws"] as const) {
       const view = await open(jest.fn(), { available });
       await chatOpen();
-      expect(screen.getByTestId("evi-option-Начнём!")).toBeTruthy();
+      expect(screen.getByTestId("evi-option-Пока не знаю, кем быть")).toBeTruthy();
       expect(screen.getByTestId("evi-input")).toBeTruthy();
       expect(screen.queryByTestId("evi-catalog")).toBeNull();
       await view.unmount();
@@ -371,7 +371,7 @@ describe("ключа Эви на сервере нет - как на вебе: �
       testApi(transport),
     );
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByText("Что тебе нравится делать?")).toBeTruthy());
     // Ключ пропал: чат закрывается, его реплик нет, но память цела.
     view.client.setQueryData(["portal", "user-test", "evi-available"], false);
@@ -512,7 +512,7 @@ describe("шапка: подпись под рядом «аватар, назв�
     ["ru", "ИИ-профориентатор EVO"],
     ["ky", "EVO ЖИ-кесиптик кеңешчиси"],
   ] as const)("%s: подпись «%s» не стоит в одной строке с кнопкой «Новый чат» и берёт ширину шапки; для очень крупного шрифта у неё две строки", async (lang, role) => {
-    await talk(jest.fn(async () => answer({ progress: null })), { lang });
+    await talk(jest.fn(async () => answer()), { lang });
     const { row, column } = rowAndColumn();
     // В ряду: аватар, название, кнопка. Подпись - соседка ряда в той же колонке, а не его часть.
     expect(within(row).getByTestId("evi-new-chat")).toBeTruthy();
@@ -524,20 +524,16 @@ describe("шапка: подпись под рядом «аватар, назв�
     expect(screen.getByTestId("evi-title-subtitle").props.numberOfLines).toBe(2);
   });
 
-  it.each([
-    ["ru", "Вопрос 10 из 10"],
-    ["ky", "10 суроонун 10-суроосу"],
-  ] as const)("%s: «%s» (строка вопроса) тоже под рядом, в шапке нет ничего, что сжимало бы её", async (lang, line) => {
-    await talk(jest.fn(async () => answer({ progress: { step: 10, total: 10 } })), { lang });
-    expect(screen.getByTestId("evi-title-subtitle").props.children).toBe(line);
-    const { row } = rowAndColumn();
-    expect(within(row).queryByTestId("evi-title-subtitle")).toBeNull();
+  it("номер вопроса от прежнего сервера не показывается: под рядом по-прежнему роль Эви", async () => {
+    await talk(jest.fn(async () => answer({ progress: { step: 10, total: 10 } })));
+    expect(screen.getByTestId("evi-title-subtitle").props.children).toBe("ИИ-профориентатор EVO");
+    expect(screen.queryByTestId("evi-progress-fill", { includeHiddenElements: true })).toBeNull();
   });
 
   it("пока Эви печатает, слово и бегущие точки тоже под рядом: точки рядом со словом, не рядом с кнопкой", async () => {
     await open(jest.fn(() => new Promise(() => undefined)));
     await chatOpen();
-    await fireEvent.press(screen.getByTestId("evi-option-Начнём!"));
+    await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     const { row, column } = rowAndColumn();
     expect(within(row).queryByTestId("evi-header-dots", { includeHiddenElements: true })).toBeNull();
     expect(within(column).getByTestId("evi-header-dots", { includeHiddenElements: true })).toBeTruthy();

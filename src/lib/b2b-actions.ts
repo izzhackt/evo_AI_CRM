@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from "./supabase/server";
 import { B2B_OPERATIONS, parseB2bCommandResult, parseB2bId, type B2bCommandResult, type B2bOperation } from "./v3/b2b";
 import { readB2bAccess, readB2bCard } from "./v3/b2b-source";
 import type { WhatsAppChatSendStatus } from "./v3/whatsapp-chat";
+import { reportViewAsRefusal } from "./view-as.ts";
 
 export type B2bErrorCode = "forbidden" | "invalid" | "duplicate" | "missing" | "unavailable";
 export type B2bActionResult =
@@ -25,6 +26,7 @@ const MAX_PAYLOAD = 32_000;
 
 async function partnersActor() {
   const actor = await requirePlatformStaffActor();
+  if (actor.viewOnly) await reportViewAsRefusal();
   return !actor.viewOnly && (await readB2bAccess(actor)) ? actor : null;
 }
 

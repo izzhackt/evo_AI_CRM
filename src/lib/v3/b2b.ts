@@ -130,6 +130,8 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.import": "Переписка загружена из почты",
 };
 
+export type B2bBoardFlags = Readonly<Pick<B2bBoardPartner, "kind" | "stage" | "doNotContact" | "pending" | "awaitingUs" | "reminderDue">>;
+
 export type B2bBoardPartner = Readonly<{
   id: string;
   name: string;
@@ -252,7 +254,7 @@ export const B2B_TODO_LABELS: Readonly<Record<B2bTodo, string>> = {
   remind: "Напомнить",
 };
 
-export function b2bTodo(partner: B2bBoardPartner): B2bTodo | null {
+export function b2bTodo(partner: Pick<B2bBoardFlags, "doNotContact" | "pending" | "awaitingUs" | "reminderDue">): B2bTodo | null {
   if (partner.doNotContact) return null;
   if (partner.pending === "approved") return "send";
   if (partner.pending === "draft") return "approve";
@@ -371,17 +373,26 @@ function rows<T>(value: unknown, parse: (row: Row) => T | null): T[] {
   });
 }
 
+/** То, по чему считаются виды, этапы и «Ждут вас»: этого достаточно отчёту Директора, имя и адреса ему не нужны. */
+export function parseB2bBoardFlags(value: unknown): B2bBoardFlags | null {
+  if (!isRow(value)) return null;
+  const kind = member(value.kind, B2B_KINDS);
+  const stage = member(value.stage, B2B_STAGES);
+  if (!kind || !stage) return null;
+  return {
+    kind, stage, doNotContact: value.doNotContact === true, pending: member(value.pending, ["draft", "approved"] as const),
+    awaitingUs: value.awaitingUs === true, reminderDue: value.reminderDue === true,
+  };
+}
+
 function parseBoardPartner(row: Row): B2bBoardPartner | null {
   const id = parseB2bId(row.id);
   const name = text(row.name);
-  const kind = member(row.kind, B2B_KINDS);
-  const stage = member(row.stage, B2B_STAGES);
-  if (!id || !name || !kind || !stage) return null;
+  const flags = parseB2bBoardFlags(row);
+  if (!id || !name || !flags) return null;
   return {
-    id, name, kind, stage, city: text(row.city), country: text(row.country), addresses: strings(row.addresses),
+    ...flags, id, name, city: text(row.city), country: text(row.country), addresses: strings(row.addresses),
     priority: member(row.priority, B2B_PRIORITIES) ?? "normal",
-    doNotContact: row.doNotContact === true, pending: member(row.pending, ["draft", "approved"] as const),
-    awaitingUs: row.awaitingUs === true, reminderDue: row.reminderDue === true,
     lastAt: text(row.lastAt), lastFromUs: row.lastFromUs === true, lastText: text(row.lastText),
   };
 }

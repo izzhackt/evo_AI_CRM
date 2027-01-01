@@ -11,7 +11,7 @@ export type EviMood = (typeof EVI_MOODS)[number];
 
 export const EVI_LIMITS = {
   /** Сообщений в разговоре (обе стороны). Длиннее — «начни новый чат». */
-  maxTurns: 30,
+  maxTurns: 40,
   /** Одно сообщение ученика, символов. */
   maxUserChars: 500,
   /** Одна реплика Эви, которую браузер присылает обратно в истории, символов. */
@@ -20,27 +20,37 @@ export const EVI_LIMITS = {
   maxOptionChars: 60,
   maxWhyChars: 400,
   results: 3,
-  /** Вопросов в разговоре не больше — граница для «Вопрос N из M». */
-  maxQuestions: 10,
+  /** Ссылок «следующий шаг» под одной репликой. */
+  maxLinks: 2,
 } as const;
 
-/** Где разговор: «Вопрос step из total». Только от модели; нет или неверно — полоски нет. */
-export type EviProgress = Readonly<{ step: number; total: number }>;
-
-export type EviTurn = Readonly<{ role: "user" | "assistant"; content: string }>;
+/** Реплика разговора от браузера или приложения; `picks` — ключи трёх профессий, названных в этой реплике Эви. */
+export type EviTurn = Readonly<{ role: "user" | "assistant"; content: string; picks?: readonly string[] }>;
 
 /** Направление из каталога «Профессии»: ключ карточки и объяснение, почему подходит. */
 export type EviPick = Readonly<{ cardKey: string; why: string }>;
+
+/** Ссылка, как её просит модель: id вуза из поиска, код страны или «куратору». Проверяет ядро хода по каталогу. */
+export type EviLinkRequest = Readonly<{ kind: "university" | "country" | "curator"; ref: string }>;
+
+/**
+ * Следующий шаг под репликой, уже проверенный сервером: вуз или вузы страны из каталога, чат с куратором (клиент с
+ * сопровождением) или консультация (без сопровождения). Подписи и адреса выбирает экран, а не модель.
+ */
+export type EviLink =
+  | Readonly<{ kind: "university"; id: string; label: string }>
+  | Readonly<{ kind: "country"; code: string; label: string }>
+  | Readonly<{ kind: "curator" }>
+  | Readonly<{ kind: "consultation" }>;
 
 export type EviReply = Readonly<{
   message: string;
   mood: EviMood;
   options: readonly string[];
   multi: boolean;
-  /** Ровно три карточки каталога или null, пока Эви ещё спрашивает. */
+  /** Ровно три карточки каталога или null, пока итога нет. */
   picks: readonly EviPick[] | null;
-  /** «Вопрос N из M», если модель его прислала и он правдоподобен; с итогом — null. */
-  progress: EviProgress | null;
+  links: readonly EviLinkRequest[];
 }>;
 
 /**
@@ -56,7 +66,8 @@ export type EviAnswer = Readonly<{
   options: readonly string[];
   multi: boolean;
   results: readonly EviResult[] | null;
-  progress: EviProgress | null;
+  /** Нет в ответах старого сервера: тогда ссылок нет. */
+  links?: readonly EviLink[];
 }>;
 
 export type EviFailure = "consent" | "unavailable" | "limit" | "busy" | "invalid" | "error";
@@ -163,20 +174,32 @@ export function parseEviReply(value: unknown, cardKeys: ReadonlySet<string>): Ev
     }
   }
   const mood: EviMood = picks !== null ? "eureka" : isEviMood(value.mood) && value.mood !== "eureka" ? value.mood : "talk";
-  return { message, mood, options, multi: value.multi === true && options.length > 1, picks, progress: picks ? null : parseEviProgress(value.progress) };
+  return { message, mood, options, multi: value.multi === true && options.length > 1, picks, links: parseEviLinkRequests(value.links) };
 }
 
-/**
- * «Вопрос N из M» от модели: целые 1 ≤ step ≤ total, а total — ровно maxQuestions, как велит промт (иначе полоса прыгала бы
- * от ответа к ответу). Иначе null — без полоски, а не выдуманная цифра.
- */
-export function parseEviProgress(value: unknown): EviProgress | null {
-  if (!isPlainObject(value)) return null;
-  const { step, total } = value;
-  if (!Number.isInteger(step) || !Number.isInteger(total)) return null;
-  const s = step as number;
-  const t = total as number;
-  return s >= 1 && s <= t && t === EVI_LIMITS.maxQuestions ? { step: s, total: t } : null;
+/** Ссылки из ответа модели: лишнее и повторы отбрасываются молча — без ссылки реплика всё равно верна. */
+function parseEviLinkRequests(value: unknown): EviLinkRequest[] {
+  if (!Array.isArray(value)) return [];
+  const links: EviLinkRequest[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item) || typeof item.ref !== "string" || item.ref.length > 64) continue;
+    const kind = item.kind;
+    if (kind !== "university" && kind !== "country" && kind !== "curator") continue;
+    // Коды стран в каталоге — прописными, id вузов — строчными: приводим здесь, чтобы повтор не дал две одинаковые кнопки.
+    const ref = kind === "curator" ? "" : kind === "country" ? item.ref.trim().toUpperCase() : item.ref.trim().toLowerCase();
+    if (links.some((link) => link.kind === kind && link.ref === ref)) continue;
+    links.push({ kind, ref });
+    if (links.length === EVI_LIMITS.maxLinks) break;
+  }
+  return links;
+}
+
+const CARD_KEY = /^[a-z][a-z0-9-]{0,63}$/u;
+
+/** Ключи профессий из истории: только для реплик Эви и только похожие на ключи; чего не узнали — не берём. */
+function cleanPicks(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((key): key is string => typeof key === "string" && CARD_KEY.test(key)).slice(0, EVI_LIMITS.results);
 }
 
 /**
@@ -193,7 +216,8 @@ export function parseEviHistory(value: unknown): EviTurn[] | null {
     const max = item.role === "user" ? EVI_LIMITS.maxUserChars : EVI_LIMITS.maxAssistantChars;
     const content = cleanText(item.content, max);
     if (content === null) return null;
-    turns.push({ role: item.role, content });
+    const picks = item.role === "assistant" ? cleanPicks(item.picks) : [];
+    turns.push(picks.length > 0 ? { role: item.role, content, picks } : { role: item.role, content });
   }
   return turns[0]?.role === "assistant" && turns[turns.length - 1]?.role === "user" ? turns : null;
 }

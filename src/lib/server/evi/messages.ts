@@ -6,7 +6,7 @@ import { ANTHROPIC_API_BASE_URL, anthropicHeaders, sendAnthropicRequest } from "
 import { EVI_MODEL } from "./prompt.ts";
 
 /*
- * Один вызов Claude Messages API (POST /v1/messages) для Эви — через общий адаптер Claude API
+ * Один ход Эви через Claude Messages API (POST /v1/messages) — через общий адаптер Claude API
  * (src/lib/integrations/anthropic.ts), как и клиент ИИ-агентов. Имя настройки своё — `EVO_EVI_ANTHROPIC_API_KEY`; значение может быть тем же
  * ключом, что у агентов (решение владельца 25.12.2026), тогда траты учеников ограничивает `limiter.ts`. На сервер ключ
  * кладёт владелец. Ключ, тексты ученика и ответы модели не попадают ни в ошибки, ни в журнал.
@@ -14,6 +14,8 @@ import { EVI_MODEL } from "./prompt.ts";
  * Запрос (сверено с документацией Claude API 17.11.2026, модель claude-sonnet-5-5): мышление адаптивное — параметр
  * `thinking` не передаётся (у Sonnet 5.5 оно включено всегда; `disabled` — ошибка 400); глубину задаёт
  * `output_config.effort`; ответ — JSON по схеме (`output_config.format`); системный промт — один блок с кешем.
+ * Инструменты (поиск по каталогу вузов) исполняет наш сервер: пока модель отвечает вызовом инструмента, ей
+ * возвращаются результаты, до `MAX_TOOL_ROUNDS` кругов за ход; последний круг — уже без инструментов.
  */
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -25,8 +27,10 @@ const API_URL = `${ANTHROPIC_API_BASE_URL}/v1/messages`;
 const MAX_TOKENS = 16_000;
 /** С 7-го сообщения ученика — окно итога: сверка каталога, где важна строгость. */
 const HIGH_EFFORT_FROM = 7;
-/** Итог с полной сверкой каталога может думать долго: ответ без потока ждём до 4 минут, и без повтора по таймауту. */
+/** Итог с полной сверкой каталога может думать долго: весь ход (со всеми кругами) ждём до 4 минут, без повтора по таймауту. */
 const TIMEOUT_MS = 240_000;
+/** Кругов «вызов инструмента → результат» за один ход: поиск, страница вуза, ещё один. */
+export const MAX_TOOL_ROUNDS = 3;
 /** Ключ отозван, нет денег или лимит трат на ключе исчерпан, модель недоступна аккаунту — повтор не поможет. */
 const ACCOUNT_STATUSES = new Set([401, 402, 403, 404]);
 const RETRY_DELAY_MS = 800;
@@ -84,10 +88,12 @@ export function eviRequestBody(options: Readonly<{
   messages: readonly EviMessage[];
   effort: "medium" | "high";
   schema: object;
+  tools?: readonly object[];
 }>) {
   return {
     model: EVI_MODEL,
     max_tokens: MAX_TOKENS,
+    ...(options.tools ? { tools: options.tools } : {}),
     system: [{ type: "text", text: options.system, cache_control: { type: "ephemeral" } }],
     messages: alternate(options.messages),
     output_config: { effort: options.effort, format: { type: "json_schema", schema: options.schema } },
@@ -111,19 +117,33 @@ export function eviReplyText(body: unknown): string | null {
   return parts.length > 0 ? parts.join("") : null;
 }
 
-/** Ответ модели. Повтор один раз при 429, 5xx и сбое сети; остальное — сразу `failed`. */
-export async function callEviModel(options: Readonly<{
-  apiKey: string;
-  body: object;
-  fetch?: typeof fetch;
-  sleep?: (ms: number) => Promise<void>;
-}>): Promise<string> {
+type ToolCall = Readonly<{ id: string; name: string; input: unknown }>;
+
+/** Вызовы инструментов в ответе; пусто — модель ответила сама. */
+export function eviToolCalls(body: unknown): ToolCall[] {
+  if (body === null || typeof body !== "object") return [];
+  const { content, stop_reason: stopReason } = body as { content?: unknown; stop_reason?: unknown };
+  if (stopReason !== "tool_use" || !Array.isArray(content)) return [];
+  return content.filter((part): part is { type: "tool_use"; id: string; name: string; input: unknown } => (
+    part !== null && typeof part === "object" && part.type === "tool_use" && typeof part.id === "string" && typeof part.name === "string"
+  )).map(({ id, name, input }) => ({ id, name, input }));
+}
+
+export type EviRunTool = (name: string, input: unknown) => Promise<Readonly<{ content: string; isError?: true }>>;
+
+type RequestOptions = Readonly<{ apiKey: string; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number }>;
+
+/** Один запрос к модели. Повтор один раз при 429, 5xx и сбое сети; остальное — сразу `failed`. Ждём не дольше срока хода. */
+async function requestEviModel(options: RequestOptions, payload: object, deadline: number): Promise<unknown> {
   const doFetch = options.fetch ?? fetch;
+  const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const body = JSON.stringify(options.body);
+  const body = JSON.stringify(payload);
   let rateLimited = false;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
+    const timeoutMs = deadline - now();
+    if (timeoutMs <= 0) break;
     let response: Response;
     try {
       response = await sendAnthropicRequest({
@@ -132,7 +152,7 @@ export async function callEviModel(options: Readonly<{
         method: "POST",
         headers: anthropicHeaders(options.apiKey),
         body,
-        timeoutMs: TIMEOUT_MS,
+        timeoutMs,
         cache: "no-store",
       });
     } catch (error) {
@@ -140,14 +160,38 @@ export async function callEviModel(options: Readonly<{
       if (error instanceof DOMException && error.name === "TimeoutError") break;
       continue;
     }
-    if (response.ok) {
-      const text = eviReplyText(await response.json().catch(() => null));
-      if (text === null) throw new EviModelError("failed");
-      return text;
-    }
+    if (response.ok) return response.json().catch(() => null);
     if (ACCOUNT_STATUSES.has(response.status)) throw new EviModelError("unavailable");
     rateLimited = response.status === 429;
     if (response.status !== 429 && response.status < 500) break;
   }
   throw new EviModelError(rateLimited ? "rate_limited" : "failed");
+}
+
+/**
+ * Ответ модели на ход. Пока она вызывает инструменты, они исполняются здесь и возвращаются вместе с её прошлым ответом
+ * без изменений (блоки мышления тоже — так требует API). Текст — из последнего ответа.
+ */
+export async function callEviModel(options: RequestOptions & Readonly<{ body: object; runTool?: EviRunTool }>): Promise<string> {
+  let payload = options.body as Readonly<{ messages: readonly unknown[] }>;
+  // Общий срок на ход: приложение ждёт ответ 250 секунд, а кругов с инструментами и повторов может быть несколько.
+  const deadline = (options.now ?? Date.now)() + TIMEOUT_MS;
+  for (let round = 0; ; round += 1) {
+    const response = await requestEviModel(options, payload, deadline);
+    const calls = options.runTool ? eviToolCalls(response) : [];
+    if (calls.length === 0 || round >= MAX_TOOL_ROUNDS) {
+      const text = eviReplyText(response);
+      if (text === null) throw new EviModelError("failed");
+      return text;
+    }
+    const results = await Promise.all(calls.map(async (call) => {
+      const result = await options.runTool!(call.name, call.input);
+      return { type: "tool_result", tool_use_id: call.id, content: result.content, ...(result.isError ? { is_error: true } : {}) };
+    }));
+    payload = {
+      ...payload,
+      messages: [...payload.messages, { role: "assistant", content: (response as { content: unknown }).content }, { role: "user", content: results }],
+      ...(round + 1 === MAX_TOOL_ROUNDS ? { tool_choice: { type: "none" } } : {}),
+    };
+  }
 }

@@ -1,6 +1,5 @@
 import { LEAD_CHANNEL_AI_NOTE, LEAD_CHANNEL_BASES, type LeadChannelBasis } from "@/lib/lead-channel-contract";
 import type { CohortChannelRow } from "@/lib/marketing-contract";
-import { source as sourceWord } from "@/lib/v3/wording";
 
 /** Слова и числа «Маркетинга» в новом виде — те же, что у прежних файлов (`MarketingOverviewView`), собраны в одном месте. */
 export const n = (value: number) => value.toLocaleString("ru-RU");
@@ -33,11 +32,4 @@ export function shortSpan(from: string, to: string): string {
   return from === to ? short(from) : `${short(from)}–${short(to)}`;
 }
 
-// Ручной и автоматический WhatsApp — одна строка (план «Маркетинга» §3.1); «платформа» по словарю продукта — «Портал».
-const CONNECTION_OVERRIDES: Readonly<Record<string, string>> = { whatsapp_manual: "WhatsApp", platform_application: "Анкета в Портале" };
-
-/** Канал связи словом; незнакомый ключ — «Другой источник», а не ключ из базы. */
-export function connectionWord(sourceKey: string): string {
-  const word = CONNECTION_OVERRIDES[sourceKey] ?? sourceWord(sourceKey) ?? "другой источник";
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
+export { connectionWord } from "@/lib/marketing-words";

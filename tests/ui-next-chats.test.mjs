@@ -496,3 +496,14 @@ test("«WhatsApp»: в просмотре роли у звонка нет ни �
   assert.ok(all(failed, /data-testid="(v3-inbox-message)"/gu).length > 0, "переписка на месте");
   assert.match(failed, /data-testid="v3-inbox-chat"/u);
 });
+
+test("«WhatsApp»: пакет фото — одно сообщение с текстом и один альбом без подписей файлов; у PDF есть имя", () => {
+  const html = page("inbox", "chat-album", "admin-cookie");
+  assert.equal(html.match(/data-testid="v3-inbox-album"/gu).length, 1);
+  assert.equal(html.match(/aria-label="Открыть: Фото \d+ из 10"/gu).length, 10);
+  assert.match(html, /aria-label="Открыть вложение Цены\.pdf"/u);
+  assert.doesNotMatch(html, /📎|photo_\d/u);
+  const waiting = page("inbox", "chat-album-sending", "admin-cookie");
+  assert.match(waiting, /Фото отправляется… · Кампус «Пример»/u);
+  assert.doesNotMatch(waiting, /📎|photo_\d/u);
+});

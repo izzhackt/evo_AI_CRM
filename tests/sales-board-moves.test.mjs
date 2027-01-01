@@ -20,6 +20,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BroadcastContext } from "./src/components/staff/pipeline-next/broadcast/broadcast-context.ts";
 import { PipelineBoardNext } from "./src/components/staff/pipeline-next/PipelineBoardNext.tsx";
+import { LeadPartnersContext } from "./src/components/staff/pipeline-next/LeadPartnerLink.tsx";
+import { b2bCooperation } from "./src/lib/v3/b2b.ts";
 import { SALES_STAGE_TITLE } from "./src/lib/sales-pipeline-steps.ts";
 const stages = Object.entries(SALES_STAGE_TITLE).map(([key, title]) => ({ key, title, gate: false, terminal: key === "handed_off" }));
 const picking = { stages, run: { current: null, recipients: new Map() },
@@ -27,10 +29,12 @@ const picking = { stages, run: { current: null, recipients: new Map() },
 function App() {
   const [props, setProps] = useState(window.__SETUP);
   window.__setProps = (patch) => setProps((current) => ({ ...current, ...patch }));
-  return <BroadcastContext value={props.picking ? picking : null}>
-    <PipelineBoardNext stages={props.ticked ? stages.filter((stage) => props.ticked.includes(stage.key)) : stages} ownerOptions={[]} handedExpanded={false} filteredStage="all" showOwner today="2026-12-28"
-      leads={props.leads} unsorted={props.unsorted} canMove={props.canMove} partners={props.partners} trailing={<section data-stage="closed">Закрытые</section>} />
-  </BroadcastContext>;
+  const links = props.leadPartners ?? {};
+  const cooperation = b2bCooperation(props.partners ?? null, links, props.leads);
+  return <BroadcastContext value={props.picking ? picking : null}><LeadPartnersContext value={links}>
+    <PipelineBoardNext stages={props.ticked ? stages.filter((stage) => props.ticked.includes(stage.key)) : stages} ownerOptions={[]} handedExpanded={false} filteredStage={props.filteredStage ?? "all"} showOwner today="2026-12-28"
+      leads={cooperation.leads} unsorted={props.unsorted} canMove={props.canMove} partners={cooperation.column} trailing={<section data-stage="closed">Закрытые</section>} />
+  </LeadPartnersContext></BroadcastContext>;
 }
 createRoot(document.getElementById("root")).render(<App />);`;
 
@@ -103,11 +107,12 @@ async function open(t, setup = {}) {
   cleanups.push(() => page.close());
   await page.context().route("http://localhost:4173/**", (route) => route.fulfill({ contentType: "text/html", body: PAGE }));
   await page.goto("http://localhost:4173/");
-  await page.evaluate((value) => { window.__SETUP = value; window.__sent = []; window.__refreshed = 0; }, { leads: LEADS, unsorted: UNSORTED, canMove: true, ...setup });
+  const { first = "Айбек Тестовый", ...state } = setup;
+  await page.evaluate((value) => { window.__SETUP = value; window.__sent = []; window.__refreshed = 0; }, { leads: LEADS, unsorted: UNSORTED, canMove: true, ...state });
   await page.addScriptTag({ content: kit.script });
   const column = (stage) => page.locator(`section[data-stage="${stage}"]`);
   const link = (name) => page.getByRole("link", { name, exact: true });
-  await link("Айбек Тестовый").waitFor();
+  await page.getByRole("link", { name: first, exact: true }).waitFor();
   return {
     page, column, link,
     sent: () => page.evaluate(() => window.__sent),
@@ -312,7 +317,7 @@ test("взять и поставить: на «Лид распределён» �
 });
 
 // Партнёры «Сотрудничества» (владелец 01.01.2027): карточки из «Партнёров», а не лиды. Имена и даты выдуманы.
-const partner = (n, name, extra = {}) => ({ id: id(n), name, kind: "university", country: "Малайзия", stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00.000Z", ...extra });
+const partner = (n, name, extra = {}) => ({ id: id(n), name, kind: "university", country: "Малайзия", stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00.000Z", leadIds: [], ...extra });
 const PARTNERS = [partner(20, "Вуз Выдуманный", { waiting: true }), partner(21, "Агентство Пример", { kind: "agency", country: "Китай" })];
 const COOPERATING = [...LEADS, lead(6, "Лид Партнёрский", "partnership")];
 const cards = (board) => board.column("partnership").getByTestId("v3-pipeline-partner");
@@ -372,4 +377,33 @@ test("пришли назад с ?partner=: карточка видна, даж�
   if (!board) return;
   await board.page.waitForFunction(() => document.activeElement?.textContent === "Партнёр Выдуманный 31");
   assert.equal(await cards(board).nth(30).getAttribute("aria-current"), "true");
+});
+
+// Лид, который уже партнёр (план агентов 6.2 п. 1): в колонке одна карточка — карточка лида.
+const LINKS = { [id(6)]: { partnerId: id(20), waiting: true } };
+const LINKED = [partner(20, "Вуз Выдуманный", { waiting: true, leadIds: [id(6)] }), PARTNERS[1]];
+
+test("лид-партнёр — одна карточка: ссылка «Партнёр» с возвратом к лиду и «Ответить»", async (t) => {
+  const board = await open(t, { leads: COOPERATING, partners: LINKED, leadPartners: LINKS });
+  if (!board) return;
+  assert.equal(await cards(board).count(), 1);
+  assert.match(await board.column("partnership").textContent(), /1 лид, 1 партнёр(?!а)/u);
+  const card = board.column("partnership").getByTestId("v3-pipeline-card");
+  assert.equal(await card.getByText("Ответить").count(), 1);
+  const link = card.getByRole("link", { name: "Партнёр", exact: true });
+  const href = new URL(await link.getAttribute("href"), "http://localhost:4173");
+  assert.deepEqual([href.pathname, href.searchParams.get("partner"), href.searchParams.get("returnTo")], ["/partners", id(20), `/pipeline?lead=${id(6)}`]);
+  await Promise.all([board.page.waitForURL(/\/partners\?/u), link.click()]);
+  await board.page.goBack();
+  assert.equal(new URL(board.page.url()).searchParams.get("lead"), id(6), "«Назад» возвращает к этому лиду");
+});
+
+test("в списке одного этапа у строки лида та же ссылка «Партнёр»; при выборе получателей рассылки её нет", async (t) => {
+  const board = await open(t, { leads: COOPERATING, partners: LINKED, leadPartners: LINKS, filteredStage: "partnership", first: /Лид Партнёрский/u });
+  if (!board) return;
+  const row = board.page.getByTestId("v3-pipeline-row");
+  assert.equal(await row.getByRole("link", { name: "Партнёр", exact: true }).count(), 1);
+  assert.equal(await row.getByText("Ответить").count(), 1);
+  await board.page.evaluate(() => window.__setProps({ picking: true }));
+  await board.page.waitForFunction(() => !document.querySelector("a[data-lead-partner]"));
 });

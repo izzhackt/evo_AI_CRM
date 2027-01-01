@@ -8,6 +8,7 @@ import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { LeadStageMenu } from "@/components/staff/pipeline-next/drag/LeadStageMenu";
+import { LeadPartnerLink } from "@/components/staff/pipeline-next/LeadPartnerLink";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
@@ -72,6 +73,7 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
             <span className="sr-only">Ответственный: </span>
             {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
           </p>
+          <LeadPartnerLink leadId={lead.id} />
           <LeadStageMenu lead={lead} />
         </div>
         {terminal ? null : (

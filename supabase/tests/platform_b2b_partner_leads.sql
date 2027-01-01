@@ -1,0 +1,409 @@
+\set ON_ERROR_STOP on
+-- Boundary suite for migration platform_b2b_partner_leads (план агентов 6.2 п. 1: «Сотрудничество» ↔ партнёр). Runs right
+-- after its migration, matched by name, in one transaction that is rolled back; synthetic organization, staff and texts.
+-- Proves: a salesperson's move to «Сотрудничество» creates or links one partner in the same transaction and opens the
+-- chat to it; moving away or closing shuts the chat and the lead-made partner to the agent at once; moving back makes no
+-- second partner; a phone taken from a lead never diverts later messages or calls from sales until a partnership is
+-- confirmed by a person.
+BEGIN;
+SET LOCAL TIME ZONE 'UTC';
+\echo B2B_LEADS_SUITE_START
+
+CREATE FUNCTION pg_temp.f_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
+  SELECT ('5b320000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
+$$;
+CREATE FUNCTION pg_temp.f_org() RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$ SELECT pg_temp.f_id(1) $$;
+CREATE FUNCTION pg_temp.f_assert(ok BOOLEAN, message TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  IF ok IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'B2B lead link: %', message; END IF;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.f_id(INTEGER), pg_temp.f_org() TO authenticated, service_role, anon;
+
+-- One request as a person, as PostgREST runs it: claims, the optional «Смотреть как» header, the API hook, the statement.
+-- A viewed request is rolled back after its answer, so its read-only mode does not leak into the suite.
+CREATE FUNCTION pg_temp.f_request(p_claims TEXT, p_view UUID, p_sql TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
+DECLARE result JSONB; v_state TEXT; v_message TEXT; v_detail TEXT;
+  saved TEXT := current_setting('request.jwt.claims', TRUE);
+BEGIN
+  BEGIN
+    PERFORM set_config('request.headers',
+      CASE WHEN p_view IS NULL THEN '{}' ELSE jsonb_build_object('x-evo-view-as', p_view)::TEXT END, TRUE);
+    PERFORM set_config('request.jwt.claims', p_claims, TRUE);
+    EXECUTE format('SET LOCAL ROLE %I', p_claims::JSONB ->> 'role');
+    PERFORM public.evo_pre_request();
+    EXECUTE p_sql INTO result;
+    IF p_view IS NOT NULL THEN
+      RAISE EXCEPTION 'f_done' USING DETAIL = COALESCE(result, 'null'::JSONB)::TEXT;
+    END IF;
+    RESET ROLE;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT, v_detail = PG_EXCEPTION_DETAIL;
+    result := CASE WHEN v_message = 'f_done' THEN v_detail::JSONB
+      ELSE jsonb_build_object('error', v_state, 'message', v_message) END;
+  END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', COALESCE(saved, ''), TRUE);
+  PERFORM set_config('request.headers', '{}', TRUE);
+  RETURN COALESCE(result, 'null'::JSONB);
+END
+$$;
+CREATE FUNCTION pg_temp.f_svc(p_sql TEXT) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_request('{"role":"service_role"}', NULL, p_sql)
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Fixture: actor 1 - system admin, 2 - Sales Manager, 3 - salesperson with the same permissions, 4 - curator,
+-- 5 - student. The roles are published and granted through the role commands, as in production.
+-- ---------------------------------------------------------------------------
+CREATE TEMP TABLE f_actors(n INTEGER PRIMARY KEY, coarse platform.business_role, claims TEXT);
+INSERT INTO f_actors(n, coarse) VALUES (1, 'admin'), (2, NULL), (3, NULL), (4, NULL), (5, 'student');
+INSERT INTO platform.organizations(id, name, status) VALUES (pg_temp.f_id(1), 'B2B lead link fictional organization', 'active');
+INSERT INTO auth.users(id, email, raw_user_meta_data)
+  SELECT pg_temp.f_id(100 + n), 'b2bl-' || n || '@example.invalid', '{}'::JSONB FROM f_actors;
+INSERT INTO platform.profiles(id, auth_user_id, display_name, status, access_version)
+  SELECT pg_temp.f_id(200 + n), pg_temp.f_id(100 + n), 'B2BL Actor ' || n, 'active', 1 FROM f_actors;
+INSERT INTO platform.organization_memberships(id, organization_id, profile_id, status, "current_role", current_bundle_id, created_at)
+  SELECT pg_temp.f_id(300 + a.n), pg_temp.f_id(1), pg_temp.f_id(200 + a.n), 'active', a.coarse,
+    CASE WHEN a.coarse IS NULL THEN NULL ELSE (SELECT b.id FROM platform.role_bundle_versions b
+      WHERE b.role = a.coarse AND b.status = 'published' ORDER BY b.version DESC LIMIT 1) END,
+    TIMESTAMPTZ '2026-01-01 00:00:00+00' + a.n * INTERVAL '1 day'
+  FROM f_actors a;
+UPDATE platform.organization_memberships SET is_system_admin = TRUE WHERE id = pg_temp.f_id(301);
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(401), pg_temp.f_id(1), 'organization', pg_temp.f_id(1), 1);
+INSERT INTO platform.membership_scope_assignments(organization_id, membership_id, scope_id, scope_version,
+  assignment_version, granted, actor_kind, reason, request_id)
+  VALUES (pg_temp.f_id(1), pg_temp.f_id(301), pg_temp.f_id(401), 1, 1, TRUE, 'system', 'B2BL synthetic scope', pg_temp.f_id(601));
+INSERT INTO platform.staff_departments(id, organization_id, name) VALUES (pg_temp.f_id(901), pg_temp.f_id(1), 'B2BL Sales');
+INSERT INTO platform.staff_organizational_details(organization_id, membership_id, department_id) VALUES
+  (pg_temp.f_id(1), pg_temp.f_id(302), pg_temp.f_id(901)), (pg_temp.f_id(1), pg_temp.f_id(303), pg_temp.f_id(901));
+
+CREATE TEMP TABLE f_roles(role_id UUID, label TEXT, keys JSONB, request_base INTEGER);
+INSERT INTO f_roles VALUES
+ (pg_temp.f_id(1101), 'Sales Manager', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage","lead.sales.owner.assign",
+   "communication.read.full","communication.manual.send"]', 1110),
+ (pg_temp.f_id(1102), 'Sales', '["sales.register.manage","sales.register.read","lead.read","lead.sales.workflow.manage","lead.sales.owner.assign",
+   "communication.read.full","communication.manual.send"]', 1120),
+ (pg_temp.f_id(1103), 'Common', '["organization.read","catalog.read","ai.agent.use"]', 1130),
+ (pg_temp.f_id(1104), 'Curator', '["case.read.full","lead.read","communication.read.full","communication.manual.send"]', 1140);
+CREATE TEMP TABLE f_grants(membership INTEGER, role_id UUID, scope JSONB);
+INSERT INTO f_grants
+  SELECT m, pg_temp.f_id(r), jsonb_build_object('kind', kind, 'key', key, 'resourceKind', NULL)
+  FROM (VALUES (302, 1101, 'department', pg_temp.f_id(901)::TEXT), (302, 1103, 'organization', pg_temp.f_id(1)::TEXT),
+    (303, 1102, 'department', pg_temp.f_id(901)::TEXT), (303, 1103, 'organization', pg_temp.f_id(1)::TEXT),
+    (304, 1104, 'own', NULL), (304, 1103, 'organization', pg_temp.f_id(1)::TEXT)) AS g(m, r, kind, key);
+CREATE TEMP TABLE f_versions AS SELECT m.id AS membership_id, p.access_version
+  FROM platform.organization_memberships m JOIN platform.profiles p ON p.id = m.profile_id
+  WHERE m.organization_id = pg_temp.f_id(1);
+GRANT SELECT ON f_roles, f_grants, f_versions TO authenticated;
+
+SELECT (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.f_id(101),
+  'claims', jsonb_build_object('sub', pg_temp.f_id(101), 'role', 'authenticated'))) -> 'claims')::TEXT AS f_setup \gset
+SET LOCAL request.jwt.claims TO :'f_setup';
+SET LOCAL ROLE authenticated;
+DO $f_roles$
+DECLARE r RECORD; published JSONB; m INTEGER; items JSONB; bindings JSONB; bundles JSONB := '{}'::JSONB;
+BEGIN
+  FOR r IN SELECT * FROM f_roles ORDER BY request_base LOOP
+    PERFORM platform.staff_role_command(pg_temp.f_id(1), r.role_id, 0, 'create',
+      jsonb_build_object('label', 'B2BL ' || r.label, 'description', 'B2B lead link synthetic role', 'permissionKeys', r.keys),
+      'B2BL create role', pg_temp.f_id(r.request_base + 1));
+    published := platform.staff_role_publish(pg_temp.f_id(1), r.role_id, 1,
+      platform.staff_role_impact(pg_temp.f_id(1), r.role_id, 1) ->> 'impactFingerprint',
+      'B2BL publish role', pg_temp.f_id(r.request_base + 2));
+    bundles := bundles || jsonb_build_object(r.role_id::TEXT, published ->> 'bundleId');
+  END LOOP;
+  FOR m IN SELECT DISTINCT membership FROM f_grants ORDER BY 1 LOOP
+    SELECT jsonb_agg(jsonb_build_object('roleId', g.role_id, 'scope', g.scope) ORDER BY g.role_id),
+      jsonb_agg(jsonb_build_object('roleId', g.role_id, 'roleVersion', 2,
+        'bundleId', (bundles ->> g.role_id::TEXT)::UUID, 'bundleVersion', 1) ORDER BY g.role_id)
+      INTO items, bindings FROM f_grants g WHERE g.membership = m;
+    PERFORM platform.staff_role_assignments_save(pg_temp.f_id(1), pg_temp.f_id(m),
+      (SELECT access_version FROM f_versions WHERE membership_id = pg_temp.f_id(m)), items, bindings,
+      'B2BL grant roles', pg_temp.f_id(2000 + m));
+  END LOOP;
+END
+$f_roles$;
+RESET ROLE;
+UPDATE platform.staff_role_definitions SET workflow_key = 'sales_manager' WHERE id = pg_temp.f_id(1101);
+UPDATE f_actors a SET claims = (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.f_id(100 + a.n),
+  'claims', jsonb_build_object('sub', pg_temp.f_id(100 + a.n), 'role', 'authenticated'))) -> 'claims')::TEXT;
+SELECT platform_private.ai_agents_ensure_rows(pg_temp.f_org());
+
+-- A request of actor N; `p_view` — the actor whose eyes the admin looks through.
+CREATE FUNCTION pg_temp.f_as(p_actor INTEGER, p_sql TEXT, p_view INTEGER DEFAULT NULL) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_request((SELECT claims FROM f_actors WHERE n = p_actor),
+    CASE WHEN p_view IS NULL THEN NULL ELSE pg_temp.f_id(300 + p_view) END, p_sql)
+$$;
+CREATE TEMP SEQUENCE f_req START 8000;
+CREATE FUNCTION pg_temp.f_rq() RETURNS UUID LANGUAGE SQL AS $$ SELECT pg_temp.f_id(nextval('f_req')::INTEGER) $$;
+CREATE FUNCTION pg_temp.f_do(p_operation TEXT, p_payload JSONB, p_actor INTEGER DEFAULT 1, p_view INTEGER DEFAULT NULL)
+RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_as(p_actor, format('SELECT platform.b2b_command_v1(%L, %L, %L::jsonb, %L)', pg_temp.f_org(), p_operation,
+    p_payload, pg_temp.f_rq()), p_view)
+$$;
+CREATE FUNCTION pg_temp.f_funnel(p_actor INTEGER DEFAULT 1, p_view INTEGER DEFAULT NULL) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_as(p_actor, format('SELECT platform.b2b_funnel_v1(%L)', pg_temp.f_org()), p_view)
+$$;
+CREATE FUNCTION pg_temp.f_may(p_actor INTEGER, p_view INTEGER DEFAULT NULL) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_as(p_actor, format('SELECT to_jsonb(platform.b2b_access_v1(%L))', pg_temp.f_org()), p_view)
+$$;
+
+SELECT pg_temp.f_assert(platform_private.staff_is_sales_manager(pg_temp.f_org(), pg_temp.f_id(302))
+  AND NOT platform_private.staff_is_sales_manager(pg_temp.f_org(), pg_temp.f_id(303))
+  AND platform_private.staff_has_permission(pg_temp.f_org(), pg_temp.f_id(303), 'sales.register.manage'),
+  'fixture: one Sales Manager; the salesperson has the same permission without the role');
+
+-- ---------------------------------------------------------------------------
+-- 1. Чат WhatsApp, лид и помощники.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.f_wa() RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$ SELECT pg_temp.f_id(9001) $$;
+SELECT pg_temp.f_svc(format('SELECT platform.wazzup_channel_bind_v1(%L, %L, ''whatsapp'', ''0083'', %L, %L)',
+  pg_temp.f_org(), pg_temp.f_wa(), repeat('d', 64), pg_temp.f_rq())) AS f_bind \gset
+SELECT pg_temp.f_svc(format('SELECT platform.wazzup_channel_observe_v1(%L, %L, ''active'', %L)',
+  pg_temp.f_org(), pg_temp.f_wa(), clock_timestamp())) AS f_obs \gset
+SELECT pg_temp.f_svc(format('SELECT platform.whatsapp_transport_configure_v1(%L, ''wazzup'', NULL, NULL, %L)',
+  pg_temp.f_org(), pg_temp.f_rq())) AS f_cfg \gset
+CREATE FUNCTION pg_temp.f_ingest(p_id TEXT, p_chat TEXT, p_text TEXT, p_echo BOOLEAN DEFAULT FALSE) RETURNS VOID
+LANGUAGE plpgsql AS $$
+DECLARE r JSONB; v_event UUID; v_elements JSONB;
+BEGIN
+  v_elements := jsonb_build_array(jsonb_build_object('kind', 'message', 'element', jsonb_build_object(
+    'messageId', p_id, 'channelId', pg_temp.f_wa()::TEXT, 'chatType', 'whatsapp', 'chatId', p_chat,
+    'dateTime', to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'type', 'text',
+    'isEcho', p_echo, 'text', p_text, 'status', CASE WHEN p_echo THEN 'sent' ELSE 'inbound' END)));
+  r := pg_temp.f_svc(format('SELECT platform.wazzup_webhook_persist_v1(%L, %L, ''current'', %L::jsonb, ''{}''::jsonb)',
+    pg_temp.f_org(), encode(sha256(convert_to(v_elements::TEXT, 'UTF8')), 'hex'), v_elements));
+  IF r ? 'error' THEN RAISE EXCEPTION 'B2BL ingest: %', r; END IF;
+  SELECT e.id INTO v_event FROM platform_private.provider_webhook_events e
+  WHERE e.organization_id = pg_temp.f_org() AND e.provider = 'wazzup' AND e.payload_id = p_id;
+  r := pg_temp.f_svc(format('SELECT platform.wazzup_project_event_v1(%L, %L, %L, %L)', pg_temp.f_org(), v_event,
+    pg_temp.f_id(301), gen_random_uuid()));
+  IF r ->> 'outcome' IS DISTINCT FROM 'projected' THEN RAISE EXCEPTION 'B2BL project: %', r; END IF;
+END
+$$;
+
+CREATE FUNCTION pg_temp.f_chat_of(p_digits TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
+  SELECT b.conversation_id FROM platform_private.wazzup_chat_bindings AS b
+  WHERE b.organization_id = pg_temp.f_org() AND b.chat_digits = p_digits
+$$;
+CREATE FUNCTION pg_temp.f_lead_of(p_digits TEXT) RETURNS platform.leads LANGUAGE SQL STABLE AS $$
+  SELECT l.* FROM platform.communication_conversations AS c JOIN platform.leads AS l ON l.id = c.canonical_lead_id
+  WHERE c.id = pg_temp.f_chat_of(p_digits)
+$$;
+-- The owner keeps their lead and changes its stage, as the board and the card do.
+CREATE FUNCTION pg_temp.f_move(p_digits TEXT, p_stage TEXT, p_actor INTEGER DEFAULT 3, p_owner INTEGER DEFAULT NULL)
+RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_as(p_actor, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, %L, %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), p_stage,
+    COALESCE(pg_temp.f_id(300 + p_owner), l.current_owner_membership_id)))
+  FROM pg_temp.f_lead_of(p_digits) AS l
+$$;
+-- A new WhatsApp person whose lead the admin gives to the salesperson.
+CREATE FUNCTION pg_temp.f_person(p_message TEXT, p_digits TEXT, p_text TEXT, p_name TEXT DEFAULT NULL) RETURNS VOID
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.f_ingest(p_message, p_digits, p_text);
+  IF p_name IS NOT NULL THEN
+    UPDATE platform.clients AS k SET display_name = p_name, normalized_name = platform_private.normalize_person_name(p_name)
+    WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of(p_digits) AS l);
+  END IF;
+  PERFORM pg_temp.f_assert(NOT (pg_temp.f_move(p_digits, 'new', 1, 3) ? 'error'), 'fixture: a seller owns ' || p_digits);
+END
+$$;
+CREATE FUNCTION pg_temp.f_linked(p_digits TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
+  SELECT x.partner_id FROM platform_private.b2b_partner_leads AS x
+  WHERE x.lead_id = (SELECT l.id FROM pg_temp.f_lead_of(p_digits) AS l)
+$$;
+CREATE FUNCTION pg_temp.f_card(p_partner UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT p FROM jsonb_array_elements(pg_temp.f_funnel(2) -> 'partners') AS p WHERE p ->> 'id' = p_partner::TEXT
+$$;
+CREATE FUNCTION pg_temp.f_tool(p_tool TEXT, p_args JSONB DEFAULT '{}'::JSONB) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_svc(format('SELECT platform.ai_agent_tool_%s_v1(%L, ''b2b'', %L::jsonb)', p_tool, pg_temp.f_org(), p_args))
+$$;
+CREATE FUNCTION pg_temp.f_agent(p_partner UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.f_tool('get_partner', jsonb_build_object('partner_id', p_partner))
+$$;
+CREATE FUNCTION pg_temp.f_listed(p_partner UUID) RETURNS BOOLEAN LANGUAGE SQL AS $$
+  SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.f_tool('list_partners', '{"limit":100}') -> 'items') AS i
+    WHERE i ->> 'partner_id' = p_partner::TEXT)
+$$;
+SELECT pg_temp.f_assert(pg_temp.f_as(1, format('SELECT platform.ai_agents_update_v1(%L, ''b2b'', %s, %L::jsonb, %L)',
+    pg_temp.f_org(), (SELECT config_version FROM platform_private.ai_agents WHERE organization_id = pg_temp.f_org()
+      AND key = 'b2b'), '{"enabled":true}', pg_temp.f_rq())) ->> 'key' = 'b2b', 'fixture: the admin enables the agent');
+
+-- ---------------------------------------------------------------------------
+-- 2. Продавец переводит лид в «Сотрудничество»: партнёр, связь и чат — в той же транзакции.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_person('b2bl-a', '996000053001', 'Секретный вопрос вымышленной гимназии о наборе');
+SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org())
+  AND NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001')),
+  'before the move there is no partner and the chat is closed');
+SELECT pg_temp.f_move('996000053001', 'partnership') AS f_moved \gset
+SELECT pg_temp.f_assert(NOT (:'f_moved'::JSONB ? 'error'), 'the salesperson moves the lead: ' || :'f_moved');
+SELECT pg_temp.f_linked('996000053001') AS f_a \gset
+SELECT pg_temp.f_assert((SELECT p.kind = 'other' AND p.stage = 'talks' AND p.source = 'inbound_chat'
+    FROM platform_private.b2b_partners AS p WHERE p.id = :'f_a')
+  AND (SELECT count(*) = 1 AND bool_and(c.channel = 'whatsapp' AND c.value = '+996000053001'
+      AND c.lead_id = (SELECT l.id FROM pg_temp.f_lead_of('996000053001') AS l))
+    FROM platform_private.b2b_partner_contacts AS c WHERE c.partner_id = :'f_a')
+  AND (SELECT pc.linked_by = 'stage' AND pc.partner_id = :'f_a' FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053001'))
+  AND platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001')),
+  'one partner, its contact from the lead, and the chat is open');
+SELECT pg_temp.f_assert(EXISTS (SELECT 1 FROM platform.audit_events AS a WHERE a.resource_id = :'f_a'
+    AND a.action = 'b2b.lead.add' AND a.actor_membership_id = pg_temp.f_id(303)), 'the journal names who moved it');
+SELECT pg_temp.f_assert((SELECT l.stage_key = 'partnership' AND l.lifecycle_state = 'open' FROM pg_temp.f_lead_of('996000053001') AS l)
+  AND NOT (pg_temp.f_as(2, 'SELECT platform.staff_sales_lead_pages_v1(25, 4)') ? 'error'), 'the lead stays on the board');
+SELECT pg_temp.f_assert(pg_temp.f_card(:'f_a') -> 'leadIds' = (SELECT jsonb_build_array(l.id)
+    FROM pg_temp.f_lead_of('996000053001') AS l) AND (pg_temp.f_card(:'f_a') ->> 'waiting')::BOOLEAN,
+  'the funnel card names its lead and waits for an answer: ' || COALESCE(pg_temp.f_card(:'f_a')::TEXT, 'none'));
+SELECT pg_temp.f_assert(position('Секретный вопрос' IN pg_temp.f_agent(:'f_a')::TEXT) > 0 AND pg_temp.f_listed(:'f_a'),
+  'the agent reads the partner and its chat');
+SELECT pg_temp.f_assert(pg_temp.f_as(3, format('SELECT platform.b2b_partner_v1(%L, %L)', pg_temp.f_org(), :'f_a'))
+  ->> 'error' = '42501', 'the salesperson who moved it still sees no partner');
+
+-- ---------------------------------------------------------------------------
+-- 3. Лид ушёл с этапа: агенту закрыто всё сразу; вернулся — открыто снова и без второй карточки.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_tool('draft_partner_message', jsonb_build_object('partner_id', :'f_a',
+    'channel', 'whatsapp', 'kind', 'reply', 'body', 'Черновик агента')) AS f_draft \gset
+SELECT pg_temp.f_assert(:'f_draft'::JSONB ->> 'status' = 'draft_created', 'an agent draft: ' || :'f_draft');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053001', 'qualified') ? 'error'), 'moved back to sales');
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001'))
+  AND pg_temp.f_agent(:'f_a') ->> 'message' = 'not_found' AND NOT pg_temp.f_listed(:'f_a')
+  AND pg_temp.f_card(:'f_a') IS NULL, 'the chat, the partner and the funnel card are closed at once');
+SELECT pg_temp.f_assert(pg_temp.f_tool('add_partner_note', jsonb_build_object('partner_id', :'f_a', 'body', 'x'))
+  ->> 'message' = 'not_found', 'the agent cannot write there either');
+SELECT pg_temp.f_do('draft.approve', jsonb_build_object('messageId', (SELECT m.id FROM platform_private.b2b_messages AS m
+  WHERE m.partner_id = :'f_a' AND m.status = 'draft')), 1) AS f_approve \gset
+SELECT pg_temp.f_assert(:'f_approve'::JSONB ->> 'reason' = 'access_closed', 'the agent draft is not approved: ' || :'f_approve');
+SELECT pg_temp.f_as(1, format('SELECT platform.b2b_partner_v1(%L, %L)', pg_temp.f_org(), :'f_a')) AS f_screen \gset
+SELECT pg_temp.f_assert(:'f_screen'::JSONB #>> '{chats,0,excluded}' = 'true'
+  AND :'f_screen'::JSONB #>> '{chats,0,leftPartnership}' = 'true' AND position('Секретный' IN :'f_screen') = 0,
+  '«Партнёры» say why the chat is not shown');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053001', 'partnership') ? 'error'), 'moved to partnership again');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053001') = :'f_a'::UUID
+  AND (SELECT count(*) = 1 FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org())
+  AND (SELECT count(*) = 1 FROM platform_private.b2b_partner_contacts WHERE partner_id = :'f_a')
+  AND pg_temp.f_agent(:'f_a') ->> 'error' IS NULL AND pg_temp.f_listed(:'f_a'), 'open again, still one partner');
+
+-- Закрытие лида с этапа тоже закрывает; возврат в работу открывает.
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, TRUE, ''other'', ''x'', %L)',
+    pg_temp.f_org(), l.id, l.workflow_version, pg_temp.f_rq())) ? 'error'), 'the admin closes the lead')
+  FROM pg_temp.f_lead_of('996000053001') AS l;
+SELECT pg_temp.f_assert(pg_temp.f_agent(:'f_a') ->> 'message' = 'not_found' AND pg_temp.f_card(:'f_a') IS NULL
+  AND NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001')), 'closed lead, closed access');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)',
+    pg_temp.f_org(), l.id, l.workflow_version, pg_temp.f_rq())) ? 'error'), 'returned to work')
+  FROM pg_temp.f_lead_of('996000053001') AS l;
+SELECT pg_temp.f_assert(pg_temp.f_agent(:'f_a') ->> 'error' IS NULL
+  AND platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001')), 'open again');
+
+-- ---------------------------------------------------------------------------
+-- 4. Номер из воронки не уводит будущие сообщения и звонки, пока человек не подтвердил партнёрство.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_assert(platform_private.b2b_phone_partner(pg_temp.f_org(), '+996000053001') IS NULL
+  AND platform_private.b2b_partner_by_keys(pg_temp.f_org(), 'phone',
+    platform_private.person_phone_match_keys('+996000053001')) = :'f_a'::UUID,
+  'the lead''s number is known but diverts nothing');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partnerId', :'f_a', 'stage', 'partner'), 2)
+  ->> 'status' = 'saved', 'the head of sales confirms the partnership');
+SELECT pg_temp.f_assert(platform_private.b2b_phone_partner(pg_temp.f_org(), '+996000053001') = :'f_a'::UUID,
+  'a confirmed partner''s number is a partner''s number');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053001', 'qualified') ? 'error'), 'the lead leaves again');
+SELECT pg_temp.f_assert(pg_temp.f_agent(:'f_a') ->> 'error' IS NULL AND pg_temp.f_card(:'f_a') IS NOT NULL
+  AND position('Секретный' IN pg_temp.f_agent(:'f_a')::TEXT) = 0
+  AND position('3001' IN pg_temp.f_agent(:'f_a') ->> 'contacts') IS DISTINCT FROM 1
+  AND pg_temp.f_agent(:'f_a') -> 'contacts' = '[]'::JSONB,
+  'the confirmed partner stays, without the lead''s chat or number: ' || pg_temp.f_agent(:'f_a')::TEXT);
+
+-- ---------------------------------------------------------------------------
+-- 5. Уже известная организация: связывается по контакту или названию, а не заводится второй.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_person('b2bl-b', '996000053002', 'Тайный ответ вымышленного лицея');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный лицей «Лотос»","kind":"school",
+    "contacts":[{"channel":"whatsapp","value":"+996000053002"}]}') ->> 'status' = 'created', 'an organisation we know');
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053002')),
+  'its sales lead''s chat is not the partner''s yet');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053002', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053002') AS f_b \gset
+SELECT pg_temp.f_assert((SELECT p.name = 'Вымышленный лицей «Лотос»' FROM platform_private.b2b_partners AS p
+    WHERE p.id = :'f_b') AND (SELECT count(*) = 1 AND bool_and(c.lead_id IS NULL)
+    FROM platform_private.b2b_partner_contacts AS c WHERE c.partner_id = :'f_b')
+  AND (SELECT NOT x.created_partner FROM platform_private.b2b_partner_leads AS x WHERE x.partner_id = :'f_b')
+  AND position('Тайный ответ' IN pg_temp.f_agent(:'f_b')::TEXT) > 0, 'linked by its number, the chat opens');
+
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный центр «Маяк»","kind":"learning_center"}')
+  ->> 'status' = 'created', 'one more without contacts');
+SELECT pg_temp.f_person('b2bl-c', '996000053003', 'Пароль вымышленного центра', 'Вымышленный центр «Маяк»');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053003', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053003') AS f_c \gset
+SELECT pg_temp.f_assert((SELECT p.name = 'Вымышленный центр «Маяк»' AND p.source = 'manual'
+    FROM platform_private.b2b_partners AS p WHERE p.id = :'f_c')
+  AND (SELECT count(*) = 1 AND bool_and(c.lead_id IS NOT NULL) FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 1,
+  'linked by its name; the number is recorded');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053003', 'potential') ? 'error'), 'moved away');
+SELECT pg_temp.f_assert(pg_temp.f_agent(:'f_c') ->> 'error' IS NULL
+  AND pg_temp.f_agent(:'f_c') -> 'contacts' = '[]'::JSONB AND position('Пароль' IN pg_temp.f_agent(:'f_c')::TEXT) = 0
+  AND pg_temp.f_card(:'f_c') -> 'leadIds' = '[]'::JSONB,
+  'the organisation stays; the lead''s number and chat are closed to the agent');
+
+-- ---------------------------------------------------------------------------
+-- 6. Два разных человека с одним именем — две карточки; чат родителя ученика не открывается; лид без чата.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_person('b2bl-d', '996000053004', 'Первый', 'Айгуль Вымышленная');
+SELECT pg_temp.f_person('b2bl-e', '996000053005', 'Вторая', 'Айгуль Вымышленная');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053004', 'partnership') ? 'error')
+  AND NOT (pg_temp.f_move('996000053005', 'partnership') ? 'error'), 'both moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053004') <> pg_temp.f_linked('996000053005')
+  AND (SELECT p.name = 'Айгуль Вымышленная (2)' FROM platform_private.b2b_partners AS p
+    WHERE p.id = pg_temp.f_linked('996000053005')), 'two people, two cards');
+
+SELECT pg_temp.f_person('b2bl-f', '996000053006', 'Личный вопрос родителя ученика', 'Родитель Вымышленный');
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(402), pg_temp.f_org(), 'student_case', pg_temp.f_id(507), 1);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
+  target_country, target_degree, operational_stage, state, current_scope_id, current_scope_version, pipeline_stage,
+  canonical_lead_id, canonical_client_id)
+SELECT pg_temp.f_id(507), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:case', 'B2BL Student', 'MY', 'Bachelor',
+  'contract_confirmed', 'pending', pg_temp.f_id(402), 1, 'new', l.id, l.client_id
+FROM pg_temp.f_lead_of('996000053006') AS l;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053006', 'partnership') ? 'error'), 'a parent is moved');
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053006'))
+  AND position('Личный вопрос' IN COALESCE(pg_temp.f_agent(pg_temp.f_linked('996000053006'))::TEXT, '')) = 0,
+  'a student''s family chat stays closed to the agent');
+
+SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
+    '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset
+SELECT pg_temp.f_assert(:'f_manual'::JSONB ->> 'status' = 'saved', 'a lead without a chat: ' || :'f_manual');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(3, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''partnership'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), l.current_owner_membership_id)) ? 'error'), 'moved without a chat')
+  FROM platform.leads AS l WHERE l.id = (:'f_manual'::JSONB ->> 'lead_id')::UUID;
+SELECT pg_temp.f_assert((SELECT p.source = 'manual' AND p.name = 'Вымышленный директор колледжа'
+    AND (SELECT count(*) = 1 FROM platform_private.b2b_partner_contacts AS c WHERE c.partner_id = p.id AND c.channel = 'phone')
+  FROM platform_private.b2b_partner_leads AS x JOIN platform_private.b2b_partners AS p ON p.id = x.partner_id
+  WHERE x.lead_id = (:'f_manual'::JSONB ->> 'lead_id')::UUID), 'a partner with the phone from the lead');
+
+-- ---------------------------------------------------------------------------
+-- 7. Новый чат уже связанного лида открывается его партнёру сам; номер лида, введённый человеком, — уже контакт партнёра.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053001', 'partnership') ? 'error'), 'the first lead is back');
+DELETE FROM platform_private.b2b_partner_conversations WHERE conversation_id = pg_temp.f_chat_of('996000053001');
+SELECT platform_private.b2b_auto_link_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053001')) AS f_auto \gset
+SELECT pg_temp.f_assert(:'f_auto' = 'f' AND (SELECT pc.linked_by = 'stage' AND pc.partner_id = :'f_a'
+    FROM platform_private.b2b_partner_conversations AS pc WHERE pc.conversation_id = pg_temp.f_chat_of('996000053001')),
+  'a chat of a linked lead is linked to its partner and stays with sales');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('partnerId', :'f_c', 'contacts',
+    jsonb_build_array(jsonb_build_object('channel', 'whatsapp', 'value', '+996000053003'))), 2) ->> 'status' = 'saved',
+  'the head of sales enters the same number');
+SELECT pg_temp.f_assert((SELECT bool_and(c.lead_id IS NULL) FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id = :'f_c') AND jsonb_array_length(pg_temp.f_agent(:'f_c') -> 'contacts') = 1,
+  'it is the partner''s own contact now');
+
+\echo B2B_LEADS_SUITE_PASSED
+ROLLBACK;

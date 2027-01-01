@@ -9352,6 +9352,33 @@ SQL
       exit 1
     fi
   fi
+  # «Сотрудничество» в воронке и партнёр — одно (план агентов 6.2 п. 1). Matched by name, not number. Right after the
+  # migration: a second apply refuses (b2b_partner_leads_already_applied), then the suite, insisting on its marker: a move
+  # to the stage creates or links one partner in the same transaction, leaving it shuts the agent out at once, a lead's
+  # phone never diverts sales, a student's family chat stays closed.
+  if [[ "$(basename "$migration")" == *_platform_b2b_partner_leads.sql ]]; then
+    b2b_leads_again_log="$(mktemp -t evo-b2b-leads-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_leads_again_log" 2>&1; then
+      echo "the B2B partner-leads migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_partner_leads_already_applied" "$b2b_leads_again_log"; then
+      echo "a second apply of the B2B partner-leads migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_leads_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_leads_again_log"
+    b2b_leads_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_partner_leads.sql </dev/null)"
+    printf '%s\n' "$b2b_leads_log"
+    if ! grep -q 'B2B_LEADS_SUITE_PASSED' <<<"$b2b_leads_log"; then
+      echo "platform_b2b_partner_leads.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.

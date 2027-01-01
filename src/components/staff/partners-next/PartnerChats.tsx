@@ -21,7 +21,7 @@ export function PartnerChats({ chats }: Readonly<{ chats: readonly B2bChat[] }>)
                 href={buildV3InboxHref({ conversationId: chat.conversationId, filters: { query: null, sort: "newest" } })}>
                 {chat.label ?? `Чат ${B2B_CHANNEL_LABELS[chat.channel]}`}
               </Link>
-              {chat.excluded ? <span className="text-fg-2">клиент: его сообщений здесь нет</span> : null}
+              {chat.excluded ? <span className="text-fg-2">{chat.leftPartnership ? "лид не в «Сотрудничестве»" : "клиент"}: его сообщений здесь нет</span> : null}
             </div>
           </li>
         ))}

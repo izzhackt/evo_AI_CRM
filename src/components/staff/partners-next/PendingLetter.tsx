@@ -17,7 +17,8 @@ function chatWay(pending: B2bPending, chats: readonly B2bChat[]) {
   const same = chats.filter((item) => item.channel === pending.channel);
   if (same.some((item) => !item.linked)) return { text: "Нажмите «Это партнёр» у чата выше.", edit: false };
   if (pending.status !== "draft") return { text: "Чата нет: если письмо не ушло, отмените его в «Ещё».", edit: false };
-  const why = same.some((item) => item.excluded) ? "Чат стал клиентским" : `Партнёр не писал в ${B2B_CHANNEL_LABELS[pending.channel]}`;
+  const why = same.some((item) => item.leftPartnership) ? "Лид не в «Сотрудничестве»"
+    : same.some((item) => item.excluded) ? "Чат стал клиентским" : `Партнёр не писал в ${B2B_CHANNEL_LABELS[pending.channel]}`;
   return { text: `${why}: выберите почту в «Изменить».`, edit: true };
 }
 

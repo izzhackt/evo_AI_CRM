@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -165,6 +166,18 @@ test("the Director reconciliation and the number logic it compares run the migra
     assert.equal(result.code, true, path);
     assert.equal(result.lint, true, path);
     assert.equal(result.unknown, false, path);
+  }
+});
+
+test("every app module the Director reconciliation imports runs the migration boundary", () => {
+  // Otherwise a change to a screen's number passes green and the next unrelated migration PR fails instead.
+  const imported = ["scripts/checks/director-reconciliation.mjs", "scripts/checks/director-reconciliation/rows.mjs"]
+    .flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+      .matchAll(/(?:\bfrom |\bimport\()"((?:\.\.\/)+src\/[^"]+)"/gu)]
+      .map(([, specifier]) => new URL(specifier, new URL(`../${file}`, import.meta.url)).pathname.replace(/^.*?\/(?=src\/)/u, "")));
+  assert.ok(imported.length >= 10, "the imports were not read");
+  for (const path of new Set(imported)) {
+    assert.equal(classifyNameStatus(nul("M", path)).migration_boundary, true, path);
   }
 });
 

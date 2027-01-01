@@ -1,6 +1,11 @@
 // Итог сверки «Аналитика» с экранами: когда она падает. Саму сверку на базе гоняет задание «Migration boundary».
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmdirSync, symlinkSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { verdict } from "../scripts/checks/director-reconciliation.mjs";
 
@@ -43,4 +48,20 @@ test("a written difference for a period the check never computed fails", () => {
 
 test("a number that is empty in every period proves nothing and fails", () => {
   assert.equal(verdict(report(row(), [["month", 0, 0], ["week", [], []]])).ok, false);
+});
+
+test("a run through a symlinked path still runs the check", () => {
+  const dir = mkdtempSync(join(tmpdir(), "recon-link-"));
+  const link = join(dir, "repo");
+  symlinkSync(fileURLToPath(new URL("..", import.meta.url)), link, "dir");
+  try {
+    const run = spawnSync(process.execPath,
+      ["--experimental-strip-types", join(link, "scripts/checks/director-reconciliation.mjs")], { encoding: "utf8" });
+    // Без --container проверка обязана отказаться, а не выйти молча с кодом 0.
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /--container/u);
+  } finally {
+    unlinkSync(link);
+    rmdirSync(dir);
+  }
 });

@@ -11,7 +11,7 @@
 // node: идёт в задании «Migration boundary» без `npm ci`.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { register } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -224,7 +224,9 @@ async function main() {
   if (!result.ok) process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// `import.meta.url` — настоящий путь, а `argv[1]` может идти через символическую ссылку: без realpath запуск через неё
+// выходил бы с кодом 0, ничего не сравнив.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     console.error(error.stderr?.toString() || error.stack || error.message);
     process.exit(1);

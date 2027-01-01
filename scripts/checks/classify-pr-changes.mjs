@@ -53,6 +53,7 @@ const MIGRATION_BOUNDARY_CODE_PATHS = new Set([
   "src/lib/study-countries.json",
   "src/lib/study-countries.ts",
   "src/lib/v3/pipeline-stage-ticks.ts",
+  "src/lib/v3/sales-board-funnel.ts",
   "src/lib/v3/sales-stage.ts",
   "src/lib/v3/sales-unsorted.ts",
 ]);

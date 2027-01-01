@@ -2,6 +2,7 @@ import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
 import { EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { DialOptions } from "@/lib/v3/telephony-dial";
+import { salesListAddress } from "@/lib/v3/today-sales";
 import type { TodaySalesRead } from "@/lib/v3/today-sales-source";
 import type { TodayLink, TodayNotice, TodayQueueSummary } from "@/lib/v3/today-queue";
 import type { TodayBoard } from "@/lib/v3/today-team";
@@ -10,7 +11,8 @@ import type { TodayTaskLead } from "@/lib/v3/today-view";
 import { QUEUE_QUIET_LINK } from "../queue/QueueStates";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
 import { TodayDashboard } from "./TodayDashboard";
-import { TodaySalesSlot } from "./TodaySalesSlot";
+import { TodaySalesListSlot, TodaySalesSlot } from "./TodaySalesSlot";
+import { useTodayAddress } from "./useTodayAddress";
 
 /**
  * Сбой и неполное чтение источника остаются на виду над числами: что не так и одна ссылка («Повторить» или
@@ -60,11 +62,17 @@ export function TodayNext({ queue, board, nowIso, permissions, mainAction, dial 
   sales?: Promise<TodaySalesRead> | null;
 }>) {
   const empty = <Empty queue={queue} action={board.departments.length ? null : mainAction} />;
+  const address = useTodayAddress();
+  const list = sales ? salesListAddress(address) : null;
   return (
     <>
-      {queue.notices.length ? <Notices notices={queue.notices} /> : null}
-      {sales ? <TodaySalesSlot board={board} read={sales} /> : null}
-      {queue.applicable ? <TodayDashboard board={board} today={queue.today} nowIso={nowIso} permissions={permissions} dial={dial} taskLeads={taskLeads} empty={empty} /> : empty}
+      {sales && list ? <TodaySalesListSlot board={board} read={sales} list={list} /> : null}
+      {/* Открытый список лидов стоит на месте страницы. Она только скрыта: период, завершённые задачи и прокрутка вернутся как были. */}
+      <div className={list ? "hidden" : "contents"}>
+        {queue.notices.length ? <Notices notices={queue.notices} /> : null}
+        {sales ? <TodaySalesSlot board={board} read={sales} /> : null}
+        {queue.applicable ? <TodayDashboard board={board} today={queue.today} nowIso={nowIso} permissions={permissions} dial={dial} taskLeads={taskLeads} empty={empty} /> : empty}
+      </div>
     </>
   );
 }

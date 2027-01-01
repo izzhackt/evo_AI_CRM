@@ -592,10 +592,13 @@ async function main() {
       await context.close();
     }
   }
-  // «Лиды и конверсия»: период и источник меняют числа на месте; число открывает список лидов, «Показать ещё» дочитывает его.
+  // «Лиды и конверсия»: период и источник меняют числа на месте; число открывает список лидов на месте страницы (адрес помнит отбор),
+  // «Показать ещё» дочитывает его, «Назад» возвращает карточку с тем же выбором.
   {
     const { context, page, errors } = await open(todayPages["sales-conversion-head"], "d1440", "");
     const card = page.locator("[data-today-sales]");
+    const queue = page.locator("[data-today-queue]");
+    const list = page.locator("[data-sales-list]");
     const conversion = () => card.locator("[data-sales-conversion]").innerText();
     report("d1440: sales total holds the amoCRM deals and not the auto call cards", (await conversion()).includes("из 62"), await conversion());
     await page.getByRole("button", { name: "7 дней" }).click();
@@ -603,20 +606,28 @@ async function main() {
     await page.getByRole("button", { name: "Месяц" }).click();
     await card.locator("[data-sales-source=whatsapp]").click();
     report("d1440: sales source changes the numbers", (await conversion()).includes("из 14"), await conversion());
-    await card.locator("[data-sales-step=qualified] button").click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByRole("link", { name: "Лид 2" }).waitFor();
-    report("d1440: sales number opens its leads", (await sheet.getByRole("listitem").count()) === 2 && (await sheet.innerText()).includes("Квалифицированы"), await sheet.innerText());
-    await sheet.getByRole("button", { name: "Показать ещё" }).click();
-    await sheet.getByRole("link", { name: "Лид 3" }).waitFor();
-    report("d1440: sales leads load more", (await sheet.getByRole("listitem").count()) === 3 && (await sheet.getByRole("button", { name: "Показать ещё" }).count()) === 0, null);
-    const asked = await page.evaluate(() => window.__salesLeads);
-    report("d1440: sales list asks for the chosen number", asked.length === 2 && asked[0].step === "qualified" && asked[0].source === "whatsapp" && asked[0].period === "month" && asked[1].offset === 2, asked);
-    await axe(page, "d1440: sales leads sheet", "[role=dialog]");
-    await page.keyboard.press("Escape");
-    await sheet.waitFor({ state: "detached" });
     await axe(page, "d1440: today with sales", "main");
     await shot(page, "tn-page-sales-d1440");
+    await card.locator("[data-sales-step=qualified] a").click();
+    await list.getByRole("link", { name: "Лид 2" }).waitFor();
+    report("d1440: sales number opens its leads in place of the page",
+      (await list.locator("tbody tr").count()) === 2 && (await list.innerText()).includes("Квалифицированы") && !(await card.isVisible()) && !(await queue.isVisible()), await list.innerText());
+    report("d1440: sales list keeps the choice in the address", /sales=qualified&period=month&source=whatsapp/u.test(page.url()), page.url());
+    report("d1440: sales list moves focus to its title", (await page.evaluate(() => document.activeElement?.id)) === "today-sales-list", null);
+    await list.getByRole("button", { name: "Показать ещё" }).click();
+    await list.getByRole("link", { name: "Лид 3" }).waitFor();
+    report("d1440: sales leads load more", (await list.locator("tbody tr").count()) === 3 && (await list.getByRole("button", { name: "Показать ещё" }).count()) === 0, null);
+    const asked = await page.evaluate(() => window.__salesLeads);
+    report("d1440: sales list asks for the chosen number", asked.length === 2 && asked[0].step === "qualified" && asked[0].source === "whatsapp" && asked[0].period === "month" && asked[1].offset === 2, asked);
+    await axe(page, "d1440: sales leads list", "main");
+    await shot(page, "tn-page-sales-list-d1440");
+    await page.goBack();
+    await list.waitFor({ state: "detached" });
+    report("d1440: browser back closes the sales list", (await card.isVisible()) && (await queue.isVisible()) && (await conversion()).includes("из 14"), await conversion());
+    await card.locator("[data-sales-step=qualified] a").click();
+    await list.getByRole("link", { name: "← Назад" }).click();
+    await list.waitFor({ state: "detached" });
+    report("d1440: «Назад» returns the same card", (await card.isVisible()) && !page.url().includes("sales=") && (await conversion()).includes("из 14"), page.url());
     report("d1440: console clean (sales)", errors.length === 0, errors);
     await context.close();
   }

@@ -6,14 +6,14 @@ import { useState } from "react";
 import { HelpTip } from "@/components/kit/HelpTip";
 import { Button } from "@/components/ui/button";
 import {
-  SALES_PERIODS, SALES_PERIOD_WORDS, SALES_SOURCE_WORDS, SALES_STEP_WORDS, salesCounts, salesOwner,
-  type SalesPeriod, type SalesSourceFilter, type SalesStep,
+  SALES_PERIODS, SALES_PERIOD_WORDS, salesCounts, salesListHref, salesOwner,
+  type SalesPeriod, type SalesSourceFilter,
 } from "@/lib/v3/today-sales";
 import type { TodaySalesRead } from "@/lib/v3/today-sales-source";
 import type { TodayBoard } from "@/lib/v3/today-team";
+import { todayHref } from "@/lib/v3/today-view";
 
 import { TodaySalesFunnel } from "./TodaySalesFunnel";
-import { TodaySalesLeads } from "./TodaySalesLeads";
 import { TodaySalesSources } from "./TodaySalesSources";
 import { useTodayView } from "./useTodayView";
 
@@ -23,10 +23,9 @@ import { useTodayView } from "./useTodayView";
  */
 export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: Exclude<TodaySalesRead, { status: "hidden" }> }>) {
   const router = useRouter();
-  const { selection } = useTodayView(board);
+  const { selection, asked } = useTodayView(board);
   const [period, setPeriod] = useState<SalesPeriod>("month");
   const [source, setSource] = useState<SalesSourceFilter>("total");
-  const [opened, setOpened] = useState<SalesStep | null>(null);
   if (read.status === "unavailable") {
     if (selection.department && selection.department.section !== "sales") return null;
     return (
@@ -38,8 +37,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
   }
   const owner = salesOwner(read.data.scope, board, selection, read.actorMembershipId);
   if (!owner) return null;
-  const who = owner.unowned ? "Без ответственного" : owner.membershipId === null ? null
-    : owner.membershipId === read.actorMembershipId ? "Мои" : selection.lists[0]?.label ?? null;
+  const back = todayHref(selection.who, asked);
   return (
     <section aria-labelledby="today-sales" className="v3-soft-card flex min-w-0 flex-col gap-3 p-4 @container" data-today-sales={read.data.scope}>
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -60,17 +58,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
         </div>
       </header>
       <TodaySalesSources rows={read.data.rows} period={period} owner={owner} selected={source} onSelect={setSource} />
-      <TodaySalesFunnel counts={salesCounts(read.data.rows, period, owner, source)} period={period} onOpen={setOpened} />
-      {opened ? (
-        <TodaySalesLeads
-          key={`${period}:${source}:${opened}:${owner.membershipId}:${owner.unowned}`}
-          query={{ period, source, step: opened, owner: owner.membershipId, unowned: owner.unowned, offset: 0 }}
-          title={SALES_STEP_WORDS[opened]}
-          description={[SALES_PERIOD_WORDS[period].label, source === "total" ? "без авто-звонков" : SALES_SOURCE_WORDS[source], who].filter(Boolean).join(" · ")}
-          today={read.data.today}
-          onClose={() => setOpened(null)}
-        />
-      ) : null}
+      <TodaySalesFunnel counts={salesCounts(read.data.rows, period, owner, source)} period={period} href={(step) => salesListHref(back, { step, period, source })} />
     </section>
   );
 }

@@ -1,37 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { IntentPrefetchLink } from "@/components/IntentPrefetchLink";
-import { DetailSheet } from "@/components/kit/DetailSheet";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SalesLead } from "@/lib/v3/today-sales";
 import { loadSalesLeadsAction } from "@/lib/v3/today-sales-actions";
 import type { SalesLeadsQuery } from "@/lib/v3/today-sales-source";
 
 import { formatQueueDay } from "../queue/due-bucket";
+import { QUEUE_QUIET_LINK } from "../queue/QueueStates";
+import { TodayViewLink } from "./TodayViewLink";
 
 /** Что уже прочитано и каким запросом (`key`): пока ключ отстаёт от нужного, список «загружается». `next` — откуда читать дальше. */
 type Loaded = Readonly<{ key: string; total: number; rows: readonly SalesLead[]; next: number; failed: boolean }>;
 const EMPTY: Loaded = { key: "", total: 0, rows: [], next: 0, failed: false };
 
 /**
- * Лиды за числом: имя (на карточку), этап, ответственный, дата. Читаются по нажатию, порциями по 50. Ключ панели в карточке —
- * сам отбор, поэтому другое число открывает чистый список.
+ * Лиды за числом на месте «Сегодня» (правых боковых панелей не делаем, слово владельца 01.01): имя (на карточку), этап,
+ * ответственный, дата. Читаются порциями по 50. Ключ списка в карточке — сам отбор, поэтому другое число открывает чистый список.
  */
-export function TodaySalesLeads({ query, title, description, today, onClose }: Readonly<{
+export function TodaySalesLeads({ query, title, description, today, back }: Readonly<{
   query: SalesLeadsQuery;
   title: string;
   description: string;
   today: string;
-  onClose: () => void;
+  /** Адрес той же страницы без списка. */
+  back: string;
 }>) {
-  // Отбор зафиксирован на время жизни панели (её ключ в карточке — сам отбор): перерисовка карточки не читает список заново.
+  // Отбор зафиксирован на время жизни списка: перерисовка карточки не читает его заново.
   const [filter] = useState(query);
   const [loaded, setLoaded] = useState<Loaded>(EMPTY);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
   const key = `${offset}:${attempt}`;
+  // Число, на которое нажали, сменилось списком: клавиатура и читалка начинают с его заголовка.
+  useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
     let current = true;
     const failed = () => { if (current) setLoaded((before) => ({ ...before, key, failed: true })); };
@@ -49,18 +55,33 @@ export function TodaySalesLeads({ query, title, description, today, onClose }: R
   }, [filter, offset, key]);
   const loading = loaded.key !== key;
   return (
-    <DetailSheet title={title} description={description} open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <ul aria-label={title} className="divide-y divide-border" data-sales-leads="">
-        {loaded.rows.map((lead) => (
-          <li key={lead.id} className="flex flex-col py-1">
-            <span className="flex items-baseline justify-between gap-3">
-              <IntentPrefetchLink href={lead.href} className="inline-flex min-h-11 min-w-0 items-center truncate t-item text-fg underline underline-offset-4">{lead.name}</IntentPrefetchLink>
-              <time dateTime={lead.createdDay} className="shrink-0 t-meta tabular-nums text-fg-3">{formatQueueDay(lead.createdDay, today)}</time>
-            </span>
-            <span className="t-meta text-fg-3">{[lead.stage, lead.owner ?? "Без ответственного"].filter(Boolean).join(" · ")}</span>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="today-sales-list" className="v3-soft-card flex min-w-0 flex-col gap-3 p-4" data-sales-list={filter.step}>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <TodayViewLink href={back} className={QUEUE_QUIET_LINK}>← Назад</TodayViewLink>
+        <h2 id="today-sales-list" ref={heading} tabIndex={-1} className="t-section text-fg">{title}</h2>
+        <p className="t-meta text-fg-3">{description}</p>
+      </header>
+      {loaded.rows.length ? (
+        <Table aria-labelledby="today-sales-list">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Клиент</TableHead><TableHead>Этап</TableHead><TableHead>Ответственный</TableHead><TableHead>Создан</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loaded.rows.map((lead) => (
+              <TableRow key={lead.id}>
+                <TableCell className="py-0">
+                  <IntentPrefetchLink href={lead.href} className="inline-flex min-h-11 items-center t-item text-fg underline underline-offset-4">{lead.name}</IntentPrefetchLink>
+                </TableCell>
+                <TableCell>{lead.stage}</TableCell>
+                <TableCell>{lead.owner ?? "Без ответственного"}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums"><time dateTime={lead.createdDay}>{formatQueueDay(lead.createdDay, today)}</time></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
       {loading ? <p role="status" className="py-3 t-body-compact text-fg-3">Загружаем…</p> : null}
       {!loading && loaded.failed ? (
         <p role="alert" className="flex flex-wrap items-center gap-3 py-3 t-body-compact text-danger">
@@ -69,8 +90,8 @@ export function TodaySalesLeads({ query, title, description, today, onClose }: R
         </p>
       ) : null}
       {!loading && !loaded.failed && loaded.next > offset && loaded.next < loaded.total ? (
-        <Button variant="outline" className="mt-2" onClick={() => setOffset(loaded.next)}>Показать ещё</Button>
+        <Button variant="outline" className="w-fit" onClick={() => setOffset(loaded.next)}>Показать ещё</Button>
       ) : null}
-    </DetailSheet>
+    </section>
   );
 }

@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
-import { parseSalesConversion, salesCounts, salesOwner, salesShare } from "../src/lib/v3/today-sales.ts";
+import { parseSalesConversion, salesCounts, salesListAddress, salesListHref, salesListNote, salesOwner, salesShare } from "../src/lib/v3/today-sales.ts";
 
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -73,6 +73,19 @@ test("процент — доля от лидов: меньше десяти б�
   assert.equal(salesShare(1, 400), "<1 %");
   assert.equal(salesShare(199, 200), "99 %");
   assert.equal(salesShare(12, 12), "100 %");
+});
+
+test("открытый список за числом весь в адресе: вкладка и число группы остаются, чужое значение — без списка", () => {
+  const list = { step: "qualified", period: "week", source: "whatsapp" };
+  const href = salesListHref("/main#who=sales-x&group=today", list);
+  assert.equal(href, "/main#who=sales-x&group=today&sales=qualified&period=week&source=whatsapp");
+  assert.deepEqual(salesListAddress(href.slice(href.indexOf("#"))), list);
+  assert.equal(salesListHref("/main", list), "/main#sales=qualified&period=week&source=whatsapp");
+  for (const hash of ["", "#who=sales", "#sales=x&period=week&source=whatsapp", "#sales=leads&period=year&source=total", "#sales=leads&period=week&source=x", "#sales=leads"]) {
+    assert.equal(salesListAddress(hash), null, hash);
+  }
+  assert.equal(salesListNote(list, "Мои"), "7 дней · WhatsApp · Мои");
+  assert.equal(salesListNote({ ...list, source: "total" }, null), "7 дней · без авто-звонков");
 });
 
 test("ответ базы: лишние поля не мешают, испорченная строка — отказ целиком", () => {

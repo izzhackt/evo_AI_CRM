@@ -114,6 +114,32 @@ export function salesShare(part: number, base: number): string | null {
   return `${Math.min(Math.round(percent), part < base ? 99 : 100)} %`;
 }
 
-/** Лид за числом — то, что показывает панель. */
+/** Лид за числом — то, что показывает список. */
 export type SalesLead = Readonly<{ id: string; name: string; href: string; createdDay: string; stage: string | null; owner: string | null }>;
 export const SALES_LEADS_PAGE = 50;
+
+/** Открытый список за числом: он стоит на месте «Сегодня», поэтому весь отбор — в адресе после «#», рядом с вкладкой и числом. */
+export type SalesList = Readonly<{ step: SalesStep; period: SalesPeriod; source: SalesSourceFilter }>;
+
+/** Чужое или неполное значение — списка нет, открыта обычная страница. */
+export function salesListAddress(hash: string): SalesList | null {
+  const asked = new URLSearchParams(hash.replace(/^#/, ""));
+  const step = asked.get("sales") as SalesStep, period = asked.get("period") as SalesPeriod, source = asked.get("source") as SalesSourceFilter;
+  const known = SALES_STEPS.includes(step) && SALES_PERIODS.includes(period) && (source === "total" || SALES_SOURCES.includes(source as SalesSource));
+  return known ? { step, period, source } : null;
+}
+
+/** Подпись открытого списка: период, источник и чьи лиды. */
+export function salesListNote({ period, source }: SalesList, who: string | null): string {
+  return [SALES_PERIOD_WORDS[period].label, source === "total" ? "без авто-звонков" : SALES_SOURCE_WORDS[source], who].filter(Boolean).join(" · ");
+}
+
+/** `back` — адрес той же страницы без списка (`todayHref`): вкладка и число группы остаются. */
+export function salesListHref(back: string, list: SalesList): string {
+  const [path, hash = ""] = back.split("#");
+  const params = new URLSearchParams(hash);
+  params.set("sales", list.step);
+  params.set("period", list.period);
+  params.set("source", list.source);
+  return `${path}#${params}`;
+}

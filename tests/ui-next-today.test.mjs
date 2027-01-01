@@ -90,7 +90,7 @@ const NEW_FILES = [
   "src/components/staff/requests-next/RequestsNextPage.tsx", "src/components/staff/requests-next/RequestsNextLazy.tsx",
   "src/components/staff/today-next/TodaySales.tsx", "src/components/staff/today-next/TodaySalesFunnel.tsx",
   "src/components/staff/today-next/TodaySalesSources.tsx", "src/components/staff/today-next/TodaySalesLeads.tsx",
-  "src/components/staff/today-next/TodaySalesSlot.tsx",
+  "src/components/staff/today-next/TodaySalesSlot.tsx", "src/components/staff/today-next/TodayViewLink.tsx",
 ];
 
 /* ---------------------------------------------------------------- один вид у каждой роли */
@@ -375,7 +375,7 @@ test("пустой день: «На сегодня всё» и одно глав
 
 /* ---------------------------------------------------------------- лиды и конверсия отдела продаж (31.12.2026) */
 
-/** Карточка глазами человека: заголовок, конверсия, шаги (число — кнопка, ноль — нет) и источники. */
+/** Карточка глазами человека: заголовок, конверсия, шаги (число — ссылка на лидов, ноль — нет) и источники. */
 function readSales(name) {
   const { html } = today.get(name);
   const card = /<section[^>]*data-today-sales="(team|own)"[\s\S]*?<\/section>/u.exec(html);
@@ -385,7 +385,7 @@ function readSales(name) {
     scope,
     title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/u.exec(markup)[1]),
     conversion: text(/<div[^>]*data-sales-conversion[^>]*>([\s\S]*?)<\/div>/u.exec(markup)[1]),
-    steps: Object.fromEntries(elements(markup, "li").filter(({ open }) => attr(open, "data-sales-step")).map(({ open, inner, text: words }) => [attr(open, "data-sales-step"), { words, button: inner.startsWith("<button") }])),
+    steps: Object.fromEntries(elements(markup, "li").filter(({ open }) => attr(open, "data-sales-step")).map(({ open, inner, text: words }) => [attr(open, "data-sales-step"), { words, link: inner.startsWith("<a ") ? attr(inner, "href").replaceAll("&amp;", "&") : null }])),
     sources: elements(markup, "button").filter(({ open }) => attr(open, "data-sales-source")).map(({ open }) => [attr(open, "data-sales-source"), attr(open, "aria-pressed") === "true"]),
   };
 }
@@ -401,7 +401,11 @@ test("«Лиды и конверсия»: у руководителя — отд
   const person = readSales("sales-conversion-person");
   assert.match(person.conversion, /7 % переданы 1 из 14$/u);
   assert.deepEqual(person.sources.map(([source]) => source), ["total", "whatsapp", "calls"]);
-  assert.deepEqual([person.steps.leads.button, person.steps.handed.button], [true, true]);
+  // Число — ссылка на тех же лидов: шаг, период и источник в адресе, рядом с вкладкой.
+  const asked = new URLSearchParams(person.steps.handed.link.split("#")[1]);
+  assert.deepEqual([asked.get("sales"), asked.get("period"), asked.get("source")], ["handed", "month", "total"]);
+  assert.match(asked.get("who"), /^sales-./u);
+  assert.equal(new URLSearchParams(head.steps.leads.link.split("#")[1]).get("who"), null, "весь отдел в адресе не называется");
 });
 
 test("«Лиды и конверсия»: на малой базе только числа, у нуля нажимать нечего; у продажника — свои; чужой отдел — без карточки", () => {
@@ -409,7 +413,7 @@ test("«Лиды и конверсия»: на малой базе только 
   assert.match(mine.conversion, /— меньше 10 лидов$/u);
   assert.match(mine.steps.qualified.words, /^Квалифицированы 1/u);
   assert.doesNotMatch(Object.values(mine.steps).map(({ words }) => words).join(" "), /%/u, "доли на малой базе нет");
-  assert.deepEqual([mine.steps.leads.button, mine.steps.handed.button], [true, false]);
+  assert.deepEqual([Boolean(mine.steps.leads.link), Boolean(mine.steps.handed.link)], [true, false]);
   const seller = readSales("sales-conversion-seller");
   assert.deepEqual([seller.scope, seller.title], ["own", "Мои лиды и конверсия"]);
   assert.match(seller.conversion, /переданы 1 из 14$/u);

@@ -1,12 +1,16 @@
 "use client";
 
-import { Suspense, use } from "react";
+import { Suspense, use, useEffect } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { SALES_STEP_WORDS, salesListNote, salesOwner, type SalesList } from "@/lib/v3/today-sales";
 import type { TodaySalesRead } from "@/lib/v3/today-sales-source";
 import type { TodayBoard } from "@/lib/v3/today-team";
+import { todayHref } from "@/lib/v3/today-view";
 
+import { nameAddressHash } from "../queue/useAddressHash";
 import { TodaySales } from "./TodaySales";
+import { TodaySalesLeads } from "./TodaySalesLeads";
 import { useTodayView } from "./useTodayView";
 
 type Props = Readonly<{ board: TodayBoard; read: Promise<TodaySalesRead> }>;
@@ -32,6 +36,38 @@ export function TodaySalesSlot({ board, read }: Props) {
   return (
     <Suspense fallback={elsewhere ? null : placeholder}>
       <Card board={board} read={read} />
+    </Suspense>
+  );
+}
+
+function List({ board, read, list }: Props & Readonly<{ list: SalesList }>) {
+  const value = use(read);
+  const { selection, asked } = useTodayView(board);
+  const back = todayHref(selection.who, asked);
+  const owner = value.status === "available" ? salesOwner(value.data.scope, board, selection, value.actorMembershipId) : null;
+  const missing = owner === null;
+  // Ссылку открыли там, где списка нет (вкладка не про продажи, цифры не прочитались): остаётся обычная страница.
+  useEffect(() => { if (missing) nameAddressHash(back); }, [missing, back]);
+  if (value.status !== "available" || !owner) return null;
+  const who = owner.unowned ? "Без ответственного" : owner.membershipId === null ? null
+    : owner.membershipId === value.actorMembershipId ? "Мои" : selection.lists[0]?.label ?? null;
+  return (
+    <TodaySalesLeads
+      key={`${list.period}:${list.source}:${list.step}:${owner.membershipId}:${owner.unowned}`}
+      query={{ ...list, owner: owner.membershipId, unowned: owner.unowned, offset: 0 }}
+      title={SALES_STEP_WORDS[list.step]}
+      description={salesListNote(list, who)}
+      today={value.data.today}
+      back={back}
+    />
+  );
+}
+
+/** Список за числом воронки на месте «Сегодня». Цифры уже прочитаны карточкой, поэтому заглушки нет. */
+export function TodaySalesListSlot(props: Props & Readonly<{ list: SalesList }>) {
+  return (
+    <Suspense fallback={null}>
+      <List {...props} />
     </Suspense>
   );
 }

@@ -1,13 +1,15 @@
 import { cn } from "@/lib/utils";
 import { SALES_PERIOD_WORDS, SALES_STEPS, SALES_STEP_WORDS, salesShare, type SalesCounts, type SalesPeriod, type SalesStep } from "@/lib/v3/today-sales";
 
+import { TodayViewLink } from "./TodayViewLink";
+
 const CELL = "flex h-full w-full min-w-0 flex-col items-start gap-0.5 rounded-card p-2 text-left";
 
 /**
- * Крупные числа одной воронкой: конверсия, потом шаги от лидов до передачи. Число — кнопка к этим лидам; у нуля нажимать нечего.
+ * Крупные числа одной воронкой: конверсия, потом шаги от лидов до передачи. Число — ссылка на этих лидов; у нуля нажимать нечего.
  * Процент — доля от лидов, на маленькой базе его нет. Сравнение — только у лидов и только когда прошлый период не пуст.
  */
-export function TodaySalesFunnel({ counts, period, onOpen }: Readonly<{ counts: SalesCounts; period: SalesPeriod; onOpen: (step: SalesStep) => void }>) {
+export function TodaySalesFunnel({ counts, period, href }: Readonly<{ counts: SalesCounts; period: SalesPeriod; href: (step: SalesStep) => string }>) {
   const conversion = salesShare(counts.handed, counts.leads);
   return (
     <div className="grid min-w-0 gap-x-4 gap-y-3 @4xl:grid-cols-[10rem_minmax(0,1fr)]">
@@ -32,7 +34,7 @@ export function TodaySalesFunnel({ counts, period, onOpen }: Readonly<{ counts: 
           );
           return (
             <li key={step} className="min-w-0" data-sales-step={step}>
-              {value === 0 ? <div className={CELL}>{content}</div> : <button type="button" onClick={() => onOpen(step)} className={cn(CELL, "hover:bg-surface-2")}>{content}<span className="sr-only">: показать лидов</span></button>}
+              {value === 0 ? <div className={CELL}>{content}</div> : <TodayViewLink href={href(step)} className={cn(CELL, "hover:bg-surface-2")}>{content}<span className="sr-only">: показать лидов</span></TodayViewLink>}
             </li>
           );
         })}

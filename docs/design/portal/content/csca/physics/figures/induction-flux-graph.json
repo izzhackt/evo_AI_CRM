@@ -1,0 +1,7 @@
+{
+ "figure_key": "induction-flux-graph",
+ "view_box": "0 0 400 250",
+ "alt_ru": "График магнитного потока от времени: от 0 до 2 с растёт с 0 до 4 мВб, от 2 до 4 с постоянен, от 4 до 5 с падает до нуля, дальше нуль.",
+ "alt_ky": "Магнит агымынын убакытка көз карандылыгы: 0дөн 2 с чейин 0дөн 4 мВб чейин өсөт, 2ден 4 с чейин туруктуу, 4төн 5 с чейин нөлгө түшөт, андан кийин нөл.",
+ "alt_en": "Magnetic flux against time: rises from 0 to 4 mWb during 0 to 2 s, constant until 4 s, falls to zero at 5 s, then zero."
+}

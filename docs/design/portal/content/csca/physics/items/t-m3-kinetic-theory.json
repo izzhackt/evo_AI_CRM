@@ -1,0 +1,589 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-kinetic-theory-001",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "brownian-motion-meaning",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Smoke particles seen under a microscope move along irregular zigzag paths. What does this Brownian motion show?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Steady convection currents in the air carry the particles.",
+     "explain_ru": "Неверно: поток переносил бы частицы упорядоченно в одну сторону, а здесь движение беспорядочное.",
+     "explain_ky": "Туура эмес: агым бөлүкчөлөрдү бир жакка иреттүү алып кетмек, ал эми бул жерде кыймыл башаламан."
+    },
+    {
+     "id": "b",
+     "label": "Gravity pulls the particles in changing directions.",
+     "explain_ru": "Неверно: сила тяжести постоянна и направлена только вниз.",
+     "explain_ky": "Туура эмес: оордук күчү туруктуу жана дайыма ылдый багытталган."
+    },
+    {
+     "id": "c",
+     "label": "Each smoke particle is a single molecule that can be seen directly.",
+     "explain_ru": "Неверно: частица дыма состоит из огромного числа молекул, а сами молекулы в такой микроскоп не видны.",
+     "explain_ky": "Туура эмес: түтүндүн бөлүкчөсү сансыз молекулалардан турат, молекулалардын өзү мындай микроскоптон көрүнбөйт."
+    },
+    {
+     "id": "d",
+     "label": "Air molecules move randomly and hit the particles unevenly.",
+     "explain_ru": "Верно: беспорядочные удары молекул с разных сторон не уравновешиваются и толкают частицу то туда, то сюда.",
+     "explain_ky": "Туура: молекулалардын ар тараптан башаламан урунуулары теңдешпей, бөлүкчөнү туш тарапка түртөт."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Частицу со всех сторон бомбардируют молекулы воздуха.",
+    "Удары не уравновешиваются в каждый момент, поэтому частица движется зигзагом: это доказывает беспорядочное движение молекул."
+   ],
+   "solution_ky": [
+    "Бөлүкчөгө ар тараптан аба молекулалары урунуп турат.",
+    "Урунуулар ар бир учурда теңдешпейт, ошондуктан бөлүкчө ийри-буйру кыймылдайт: бул молекулалардын башаламан кыймылын далилдейт."
+   ],
+   "terms": [
+    {
+     "en": "Brownian motion",
+     "ru": "броуновское движение",
+     "ky": "Броун кыймылы"
+    },
+    {
+     "en": "molecule",
+     "ru": "молекула",
+     "ky": "молекула"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-002",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "same-temperature-energy",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Helium gas and argon gas are at the same temperature. Which statement about their atoms is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Helium atoms have more average kinetic energy because they are faster.",
+     "explain_ru": "Неверно: гелий действительно быстрее, но меньшая масса это компенсирует: энергии равны.",
+     "explain_ky": "Туура эмес: гелий чын эле тезирээк, бирок массасынын аздыгы муну компенсациялайт: энергиялар барабар."
+    },
+    {
+     "id": "b",
+     "label": "They have the same average translational kinetic energy.",
+     "explain_ru": "Верно: $\\bar E_k = \\frac{3}{2}kT$ зависит только от температуры.",
+     "explain_ky": "Туура: $\\bar E_k = \\frac{3}{2}kT$ температурага гана көз каранды."
+    },
+    {
+     "id": "c",
+     "label": "Argon atoms have more average kinetic energy because they are heavier.",
+     "explain_ru": "Неверно: аргон тяжелее, но движется медленнее: энергия определяется только температурой.",
+     "explain_ky": "Туура эмес: аргон оорураак, бирок жайыраак кыймылдайт: энергия температура менен гана аныкталат."
+    },
+    {
+     "id": "d",
+     "label": "Both have the same average speed.",
+     "explain_ru": "Неверно: равны энергии, а не скорости: лёгкие атомы гелия быстрее.",
+     "explain_ky": "Туура эмес: ылдамдыктар эмес, энергиялар барабар: гелийдин жеңил атомдору тезирээк."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Средняя кинетическая энергия поступательного движения равна $\\frac{3}{2}kT$.",
+    "Температуры одинаковы, значит энергии одинаковы, а скорости разные из-за разной массы."
+   ],
+   "solution_ky": [
+    "Илгерилеме кыймылдын орточо кинетикалык энергиясы $\\frac{3}{2}kT$ге барабар.",
+    "Температуралар бирдей, демек энергиялар бирдей, массалар ар башка болгондуктан ылдамдыктар ар башка."
+   ],
+   "terms": [
+    {
+     "en": "average kinetic energy",
+     "ru": "средняя кинетическая энергия",
+     "ky": "орточо кинетикалык энергия"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42217"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-003",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "kelvin-energy-ratio",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A gas is heated from 27 °C to 327 °C. By what factor does the average translational kinetic energy of its molecules increase?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2",
+     "explain_ru": "Верно: в кельвинах это 300 К и 600 К, а энергия пропорциональна $T$.",
+     "explain_ky": "Туура: кельвин менен бул 300 К жана 600 К, энергия $T$га пропорционалдуу."
+    },
+    {
+     "id": "b",
+     "label": "About 12",
+     "explain_ru": "Неверно: разделены градусы Цельсия: 327/27. Нужно брать кельвины.",
+     "explain_ky": "Туура эмес: Цельсий градустары бөлүнгөн: 327/27. Кельвин алуу керек."
+    },
+    {
+     "id": "c",
+     "label": "√2",
+     "explain_ru": "Неверно: так растёт среднеквадратичная скорость, а энергия пропорциональна самой температуре.",
+     "explain_ky": "Туура эмес: орточо квадраттык ылдамдык ушундай өсөт, энергия болсо температуранын өзүнө пропорционалдуу."
+    },
+    {
+     "id": "d",
+     "label": "4",
+     "explain_ru": "Неверно: энергия пропорциональна $T$, а не $T^2$.",
+     "explain_ky": "Туура эмес: энергия $T^2$ка эмес, $T$га пропорционалдуу."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$T_1 = 27 + 273 = 300$ К, $T_2 = 327 + 273 = 600$ К.",
+    "$\\frac{\\bar E_2}{\\bar E_1} = \\frac{T_2}{T_1} = 2$."
+   ],
+   "solution_ky": [
+    "$T_1 = 27 + 273 = 300$ К, $T_2 = 327 + 273 = 600$ К.",
+    "$\\frac{\\bar E_2}{\\bar E_1} = \\frac{T_2}{T_1} = 2$."
+   ],
+   "terms": [
+    {
+     "en": "average kinetic energy",
+     "ru": "средняя кинетическая энергия",
+     "ky": "орточо кинетикалык энергия"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42217"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-004",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "rms-speed-temperature",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The root-mean-square speed of the molecules of a gas at 300 K is v. At what temperature is their root-mean-square speed 2v?",
+   "options": [
+    {
+     "id": "a",
+     "label": "600 K",
+     "explain_ru": "Неверно: принято, что скорость пропорциональна температуре.",
+     "explain_ky": "Туура эмес: ылдамдык температурага пропорционалдуу деп алынган."
+    },
+    {
+     "id": "b",
+     "label": "424 K",
+     "explain_ru": "Неверно: температура умножена на $\\sqrt 2$, а нужно на $2^2$.",
+     "explain_ky": "Туура эмес: температура $\\sqrt 2$ге көбөйтүлгөн, $2^2$ка көбөйтүү керек эле."
+    },
+    {
+     "id": "c",
+     "label": "1200 K",
+     "explain_ru": "Верно: $v_{\\mathrm{rms}} \\propto \\sqrt{T}$: чтобы удвоить скорость, $T$ надо увеличить в 4 раза.",
+     "explain_ky": "Туура: $v_{\\mathrm{rms}} \\propto \\sqrt{T}$: ылдамдыкты эки эселөө үчүн $T$ны 4 эсе чоңойтуу керек."
+    },
+    {
+     "id": "d",
+     "label": "900 K",
+     "explain_ru": "Неверно: это прибавка температуры, а не сама конечная температура.",
+     "explain_ky": "Туура эмес: бул температуранын кошулган бөлүгү, акыркы температуранын өзү эмес."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "$v_{\\mathrm{rms}} = \\sqrt{\\frac{3kT}{m_0}}$, значит $v^2 \\propto T$.",
+    "$T_2 = 300\\cdot 2^2 = 1200$ К."
+   ],
+   "solution_ky": [
+    "$v_{\\mathrm{rms}} = \\sqrt{\\frac{3kT}{m_0}}$, демек $v^2 \\propto T$.",
+    "$T_2 = 300\\cdot 2^2 = 1200$ К."
+   ],
+   "terms": [
+    {
+     "en": "root-mean-square speed",
+     "ru": "среднеквадратичная скорость",
+     "ky": "орточо квадраттык ылдамдык"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-005",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "rms-speed-mass-ratio",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "What is the ratio of the root-mean-square speed of methane molecules (molar mass 16 g/mol) to that of sulfur dioxide molecules (molar mass 64 g/mol) at the same temperature?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4 : 1",
+     "explain_ru": "Неверно: забыт квадратный корень.",
+     "explain_ky": "Туура эмес: квадраттык тамыр унутулган."
+    },
+    {
+     "id": "b",
+     "label": "2 : 1",
+     "explain_ru": "Верно: $\\frac{v_1}{v_2} = \\sqrt{\\frac{M_2}{M_1}} = \\sqrt{4} = 2$.",
+     "explain_ky": "Туура: $\\frac{v_1}{v_2} = \\sqrt{\\frac{M_2}{M_1}} = \\sqrt{4} = 2$."
+    },
+    {
+     "id": "c",
+     "label": "1 : 2",
+     "explain_ru": "Неверно: отношение перевёрнуто: лёгкие молекулы метана быстрее.",
+     "explain_ky": "Туура эмес: катыш тескери: метандын жеңил молекулалары тезирээк."
+    },
+    {
+     "id": "d",
+     "label": "1 : 4",
+     "explain_ru": "Неверно: отношение перевёрнуто и забыт корень.",
+     "explain_ky": "Туура эмес: катыш тескери алынып, тамыр да унутулган."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "При равных температурах равны средние энергии: $\\frac{m_1 v_1^2}{2} = \\frac{m_2 v_2^2}{2}$.",
+    "$\\frac{v_1}{v_2} = \\sqrt{\\frac{64}{16}} = 2$."
+   ],
+   "solution_ky": [
+    "Температуралар бирдей болгондо орточо энергиялар барабар: $\\frac{m_1 v_1^2}{2} = \\frac{m_2 v_2^2}{2}$.",
+    "$\\frac{v_1}{v_2} = \\sqrt{\\frac{64}{16}} = 2$."
+   ],
+   "terms": [
+    {
+     "en": "root-mean-square speed",
+     "ru": "среднеквадратичная скорость",
+     "ky": "орточо квадраттык ылдамдык"
+    },
+    {
+     "en": "molar mass",
+     "ru": "молярная масса",
+     "ky": "молярдык масса"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-006",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "pressure-density-energy",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "In a gas the number of molecules per unit volume is doubled, while the average translational kinetic energy of the molecules is halved. How does the pressure change?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It doubles.",
+     "explain_ru": "Неверно: учтена только концентрация, а энергия стала вдвое меньше.",
+     "explain_ky": "Туура эмес: концентрация гана эске алынган, энергия болсо эки эсе азайган."
+    },
+    {
+     "id": "b",
+     "label": "It is halved.",
+     "explain_ru": "Неверно: учтена только энергия, а молекул в единице объёма стало вдвое больше.",
+     "explain_ky": "Туура эмес: энергия гана эске алынган, көлөм бирдигиндеги молекулалар эки эсе көбөйгөн."
+    },
+    {
+     "id": "c",
+     "label": "It becomes 4 times larger.",
+     "explain_ru": "Неверно: множители 2 и 1/2 перемножены неверно: вместе они дают 1.",
+     "explain_ky": "Туура эмес: 2 жана 1/2 көбөйтүүчүлөрү туура эмес көбөйтүлгөн: алар чогуу 1 берет."
+    },
+    {
+     "id": "d",
+     "label": "It does not change.",
+     "explain_ru": "Верно: $p = \\frac{2}{3}n\\bar E_k$: произведение $n\\bar E_k$ остаётся прежним.",
+     "explain_ky": "Туура: $p = \\frac{2}{3}n\\bar E_k$: $n\\bar E_k$ көбөйтүндүсү өзгөрбөйт."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Основное уравнение: $p = \\frac{2}{3}n\\bar E_k$.",
+    "$p_2 = \\frac{2}{3}(2n)\\left(\\frac{\\bar E_k}{2}\\right) = p_1$."
+   ],
+   "solution_ky": [
+    "Негизги теңдеме: $p = \\frac{2}{3}n\\bar E_k$.",
+    "$p_2 = \\frac{2}{3}(2n)\\left(\\frac{\\bar E_k}{2}\\right) = p_1$."
+   ],
+   "terms": [
+    {
+     "en": "pressure",
+     "ru": "давление",
+     "ky": "басым"
+    },
+    {
+     "en": "average kinetic energy",
+     "ru": "средняя кинетическая энергия",
+     "ky": "орточо кинетикалык энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42217"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-007",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "number-of-molecules",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "How many molecules are there in 11 g of carbon dioxide (molar mass 44 g/mol)? Avogadro's number is 6.0×10²³ mol⁻¹.",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.5×10²³",
+     "explain_ru": "Верно: $\\nu = \\frac{11}{44} = 0.25$ моль, $N = 0.25\\cdot 6.0\\times10^{23} = 1.5\\times10^{23}$.",
+     "explain_ky": "Туура: $\\nu = \\frac{11}{44} = 0.25$ моль, $N = 0.25\\cdot 6.0\\times10^{23} = 1.5\\times10^{23}$."
+    },
+    {
+     "id": "b",
+     "label": "4.5×10²³",
+     "explain_ru": "Неверно: это число всех атомов: в каждой молекуле CO₂ их три.",
+     "explain_ky": "Туура эмес: бул бардык атомдордун саны: көмүр кычкыл газынын ар бир молекуласында үч атом бар."
+    },
+    {
+     "id": "c",
+     "label": "6.6×10²⁴",
+     "explain_ru": "Неверно: масса умножена на число Авогадро без деления на молярную массу.",
+     "explain_ky": "Туура эмес: масса молярдык массага бөлүнбөй, Авогадро санына көбөйтүлгөн."
+    },
+    {
+     "id": "d",
+     "label": "2.4×10²⁴",
+     "explain_ru": "Неверно: отношение перевёрнуто: вместо 11/44 взято 44/11.",
+     "explain_ky": "Туура эмес: катыш тескери: 11/44 ордуна 44/11 алынган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Количество вещества $\\nu = \\frac{m}{M} = \\frac{11}{44} = 0.25$ моль.",
+    "$N = \\nu N_A = 0.25\\cdot 6.0\\times10^{23} = 1.5\\times10^{23}$."
+   ],
+   "solution_ky": [
+    "Заттын саны $\\nu = \\frac{m}{M} = \\frac{11}{44} = 0.25$ моль.",
+    "$N = \\nu N_A = 0.25\\cdot 6.0\\times10^{23} = 1.5\\times10^{23}$."
+   ],
+   "terms": [
+    {
+     "en": "Avogadro's number",
+     "ru": "число Авогадро",
+     "ky": "Авогадро саны"
+    },
+    {
+     "en": "molecule",
+     "ru": "молекула",
+     "ky": "молекула"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-008",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "intermolecular-equilibrium",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Two molecules are at their equilibrium separation r₀. What is the net force between them?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Attractive, because molecules always attract one another",
+     "explain_ru": "Неверно: отталкивание тоже есть, и на $r_0$ оно уравновешивает притяжение.",
+     "explain_ky": "Туура эмес: түртүлүү да бар, ал $r_0$ аралыгында тартылуу менен тең салмакташат."
+    },
+    {
+     "id": "b",
+     "label": "Repulsive, because their electron shells push each other away",
+     "explain_ru": "Неверно: отталкивание преобладает только при $r < r_0$.",
+     "explain_ky": "Туура эмес: түртүлүү $r < r_0$ болгондо гана басымдуулук кылат."
+    },
+    {
+     "id": "c",
+     "label": "Zero, because attraction and repulsion balance",
+     "explain_ru": "Верно: на расстоянии $r_0$ притяжение и отталкивание равны по модулю.",
+     "explain_ky": "Туура: $r_0$ аралыгында тартылуу менен түртүлүү чоңдугу боюнча барабар."
+    },
+    {
+     "id": "d",
+     "label": "As large as possible, because r₀ is the closest approach",
+     "explain_ru": "Неверно: это не предельное сближение, а положение равновесия, где результирующая сила равна нулю.",
+     "explain_ky": "Туура эмес: бул эң жакын келүү эмес, жыйынды күч нөл болгон тең салмактуулук абалы."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "При $r = r_0$ силы притяжения и отталкивания равны по модулю и противоположны.",
+    "Результирующая сила равна нулю."
+   ],
+   "solution_ky": [
+    "$r = r_0$ болгондо тартылуу жана түртүлүү күчтөрү чоңдугу боюнча барабар жана карама-каршы.",
+    "Жыйынды күч нөлгө барабар."
+   ],
+   "terms": [
+    {
+     "en": "intermolecular force",
+     "ru": "сила межмолекулярного взаимодействия",
+     "ky": "молекулалар аралык күч"
+    },
+    {
+     "en": "equilibrium",
+     "ru": "равновесие",
+     "ky": "тең салмактуулук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-009",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "force-from-collisions",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "Gas molecules of mass 5.0×10⁻²⁶ kg hit a wall head on at 400 m/s and bounce back elastically. If 1.0×10²⁰ molecules hit the wall every second, what is the average force on the wall?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.0×10⁻³ N",
+     "explain_ru": "Неверно: взят импульс $m_0v$ вместо изменения импульса $2m_0v$.",
+     "explain_ky": "Туура эмес: импульстун өзгөрүшү $2m_0v$ ордуна $m_0v$ алынган."
+    },
+    {
+     "id": "b",
+     "label": "4.0×10⁻³ N",
+     "explain_ru": "Верно: за секунду передаётся импульс $N\\cdot 2m_0v = 4.0\\times10^{-3}$ кг·м/с.",
+     "explain_ky": "Туура: бир секундда $N\\cdot 2m_0v = 4.0\\times10^{-3}$ кг·м/с импульс берилет."
+    },
+    {
+     "id": "c",
+     "label": "4.0×10⁻²³ N",
+     "explain_ru": "Неверно: это изменение импульса одной молекулы, а не сила от всех ударов за секунду.",
+     "explain_ky": "Туура эмес: бул бир молекуланын импульсунун өзгөрүшү, бир секунддагы бардык урунуулардын күчү эмес."
+    },
+    {
+     "id": "d",
+     "label": "0 N",
+     "explain_ru": "Неверно: модуль скорости не меняется, но её направление меняется, значит импульс меняется и сила есть.",
+     "explain_ky": "Туура эмес: ылдамдыктын чоңдугу өзгөрбөйт, бирок багыты өзгөрөт, демек импульс өзгөрөт жана күч бар."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Изменение импульса одной молекулы: $\\Delta p = 2m_0v = 2\\cdot 5.0\\times10^{-26}\\cdot 400 = 4.0\\times10^{-23}$ кг·м/с.",
+    "Сила равна импульсу за секунду: $F = 1.0\\times10^{20}\\cdot 4.0\\times10^{-23} = 4.0\\times10^{-3}$ Н."
+   ],
+   "solution_ky": [
+    "Бир молекуланын импульсунун өзгөрүшү: $\\Delta p = 2m_0v = 2\\cdot 5.0\\times10^{-26}\\cdot 400 = 4.0\\times10^{-23}$ кг·м/с.",
+    "Күч бир секунддагы импульска барабар: $F = 1.0\\times10^{20}\\cdot 4.0\\times10^{-23} = 4.0\\times10^{-3}$ Н."
+   ],
+   "terms": [
+    {
+     "en": "momentum",
+     "ru": "импульс",
+     "ky": "импульс"
+    },
+    {
+     "en": "elastic collision",
+     "ru": "упругое столкновение",
+     "ky": "серпилгичтүү урунуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

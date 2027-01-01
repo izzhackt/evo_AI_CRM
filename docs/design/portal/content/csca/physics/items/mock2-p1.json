@@ -1,0 +1,665 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-kinematics-031",
+      "topic_key": "m1-kinematics",
+      "syllabus_point": "1.1",
+      "skill": "xt-graph-shape",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": "kinematics-xt-shapes",
+      "stem_en": "The four graphs show position x against time t for bodies moving along a straight line. Which graph shows a body that moves in the positive x direction while its speed decreases?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Graph 1",
+          "explain_ru": "Неверно: прямая означает постоянную скорость: наклон не меняется.",
+          "explain_ky": "Туура эмес: түз сызык ылдамдык турактуу экенин билдирет: жантайышы өзгөрбөйт."
+        },
+        {
+          "id": "b",
+          "label": "Graph 2",
+          "explain_ru": "Верно: координата растёт, а наклон графика, то есть скорость, уменьшается.",
+          "explain_ky": "Туура: координата өсөт, ал эми графиктин жантайышы, б.а. ылдамдык, азаят."
+        },
+        {
+          "id": "c",
+          "label": "Graph 3",
+          "explain_ru": "Неверно: наклон увеличивается: тело разгоняется.",
+          "explain_ky": "Туура эмес: жантайышы чоңоёт: тело ылдамдайт."
+        },
+        {
+          "id": "d",
+          "label": "Graph 4",
+          "explain_ru": "Неверно: координата убывает, тело движется в отрицательном направлении.",
+          "explain_ky": "Туура эмес: координата азаят, тело терс багытта кыймылдайт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Скорость равна наклону графика x(t): если x растёт, движение идёт в положительном направлении.",
+        "Модуль скорости убывает, когда кривая становится всё положе.",
+        "Этим условиям отвечает график 2."
+      ],
+      "solution_ky": [
+        "Ылдамдык x(t) графигинин жантайышына барабар: x өссө, кыймыл оң багытта болот.",
+        "Ийри барган сайын жайпак болсо, ылдамдыктын модулу азаят.",
+        "Бул шарттарга 2-график туура келет."
+      ],
+      "terms": [
+        {
+          "en": "position-time graph",
+          "ru": "график координаты от времени",
+          "ky": "координатанын убакытка көз карандылык графиги"
+        },
+        {
+          "en": "slope of a graph",
+          "ru": "наклон графика",
+          "ky": "графиктин жантайышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42103"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-kinematics-032",
+      "topic_key": "m1-kinematics",
+      "syllabus_point": "1.1",
+      "skill": "resultant-displacement",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A hiker walks 3 km north, then 4 km east, and then 6 km south. What is the magnitude of the hiker's displacement from the start?",
+      "options": [
+        {
+          "id": "a",
+          "label": "5 km",
+          "explain_ru": "Верно: по направлению север-юг остаётся 3 км на юг, на восток 4 км, и по теореме Пифагора получаем 5 км.",
+          "explain_ky": "Туура: түндүк-түштүк багытында түштүккө 3 км калат, чыгышка 4 км, Пифагор теоремасы боюнча 5 км чыгат."
+        },
+        {
+          "id": "b",
+          "label": "13 km",
+          "explain_ru": "Неверно: 13 км это весь пройденный путь, а не перемещение.",
+          "explain_ky": "Туура эмес: 13 км басып өткөн бүт жол, орун которуу эмес."
+        },
+        {
+          "id": "c",
+          "label": "√97 km",
+          "explain_ru": "Неверно: 3 км на север и 6 км на юг противоположны: их нужно вычитать, а не складывать.",
+          "explain_ky": "Туура эмес: түндүккө 3 км жана түштүккө 6 км карама-каршы: аларды кошпой, кемитүү керек."
+        },
+        {
+          "id": "d",
+          "label": "1 km",
+          "explain_ru": "Неверно: восток перпендикулярен северу, поэтому эти длины нельзя складывать как числа.",
+          "explain_ky": "Туура эмес: чыгыш багыты түндүккө перпендикуляр, ошондуктан бул узундуктарды сандай кошууга болбойт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "По оси север-юг: $3-6=-3$ км. По оси запад-восток: 4 км.",
+        "Модуль перемещения: $\\sqrt{3^2+4^2}=5$ км."
+      ],
+      "solution_ky": [
+        "Түндүк-түштүк огунда: $3-6=-3$ км. Батыш-чыгыш огунда: 4 км.",
+        "Орун которуунун модулу: $\\sqrt{3^2+4^2}=5$ км."
+      ],
+      "terms": [
+        {
+          "en": "displacement",
+          "ru": "перемещение",
+          "ky": "орун которуу"
+        },
+        {
+          "en": "vector sum",
+          "ru": "сумма векторов",
+          "ky": "векторлордун суммасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-031",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "maximum-height-from-flight-time",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A ball is thrown vertically upward and returns to the thrower 8 s later. Ignore air resistance and take g = 10 m/s². What maximum height does it reach above the point of the throw?",
+      "options": [
+        {
+          "id": "a",
+          "label": "320 m",
+          "explain_ru": "Неверно: взято всё время полёта 8 с, а подъём длится только половину, 4 с.",
+          "explain_ky": "Туура эмес: учуунун бүт 8 секундасы алынган, ал эми көтөрүлүү анын жарымына гана, 4 секундага созулат."
+        },
+        {
+          "id": "b",
+          "label": "160 m",
+          "explain_ru": "Неверно: в формуле высоты gt²/2 пропущено деление на 2.",
+          "explain_ky": "Туура эмес: бийиктиктин gt²/2 формуласында 2-ге бөлүү калып калган."
+        },
+        {
+          "id": "c",
+          "label": "40 m",
+          "explain_ru": "Неверно: 40 это начальная скорость в м/с, а не высота.",
+          "explain_ky": "Туура эмес: 40 бул м/с менен алынган баштапкы ылдамдык, бийиктик эмес."
+        },
+        {
+          "id": "d",
+          "label": "80 m",
+          "explain_ru": "Верно: подъём длится 4 с, и высота 10·4²/2 = 80 м.",
+          "explain_ky": "Туура: көтөрүлүү 4 с созулат, бийиктик 10·4²/2 = 80 м."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Подъём и спуск симметричны, значит, подъём длится 4 с.",
+        "Начальная скорость $v_0=gt=40$ м/с, высота $H=\\frac{v_0^2}{2g}=\\frac{1600}{20}=80$ м."
+      ],
+      "solution_ky": [
+        "Көтөрүлүү менен түшүү симметриялуу, демек көтөрүлүү 4 с созулат.",
+        "Баштапкы ылдамдык $v_0=gt=40$ м/с, бийиктик $H=\\frac{v_0^2}{2g}=\\frac{1600}{20}=80$ м."
+      ],
+      "terms": [
+        {
+          "en": "maximum height",
+          "ru": "наибольшая высота подъёма",
+          "ky": "эң чоң көтөрүлүү бийиктиги"
+        },
+        {
+          "en": "free fall",
+          "ru": "свободное падение",
+          "ky": "эркин түшүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42102"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-032",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "catching-up",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 100,
+      "figure_key": null,
+      "stem_en": "A car moving at a constant 18 m/s passes a stationary police car, which at that instant starts from rest with a constant acceleration of 3 m/s². How far from that point does the police car catch up with it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "108 m",
+          "explain_ru": "Неверно: для первой машины взята средняя скорость 9 м/с, а она всё время едет со скоростью 18 м/с.",
+          "explain_ky": "Туура эмес: биринчи машина үчүн 9 м/с орточо ылдамдык алынган, ал эми ал дайыма 18 м/с менен жүрөт."
+        },
+        {
+          "id": "b",
+          "label": "54 m",
+          "explain_ru": "Неверно: это путь полицейской машины до момента, когда скорости сравнялись, а первая машина ещё впереди.",
+          "explain_ky": "Туура эмес: бул ылдамдыктар теңелгенге чейин полиция машинасы басып өткөн жол, биринчи машина дагы эле алдыда."
+        },
+        {
+          "id": "c",
+          "label": "216 m",
+          "explain_ru": "Верно: 18t = 3t²/2 даёт t = 12 с, и путь равен 18·12 = 216 м.",
+          "explain_ky": "Туура: 18t = 3t²/2 теңдемесинен t = 12 с, жол 18·12 = 216 м."
+        },
+        {
+          "id": "d",
+          "label": "432 m",
+          "explain_ru": "Неверно: в пути полицейской машины at²/2 пропущена половина.",
+          "explain_ky": "Туура эмес: полиция машинасынын at²/2 жолунда жарымы калып калган."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Машина: $x_1=18t$. Полицейская машина: $x_2=\\frac{3t^2}{2}$.",
+        "Встреча: $18t=\\frac{3t^2}{2}$, откуда $t=12$ с.",
+        "Расстояние: $x=18\\cdot12=216$ м."
+      ],
+      "solution_ky": [
+        "Машина: $x_1=18t$. Полиция машинасы: $x_2=\\frac{3t^2}{2}$.",
+        "Кууп жетүү: $18t=\\frac{3t^2}{2}$, мындан $t=12$ с.",
+        "Аралык: $x=18\\cdot12=216$ м."
+      ],
+      "terms": [
+        {
+          "en": "uniform acceleration",
+          "ru": "равноускоренное движение",
+          "ky": "бир калыпта ылдамдатылган кыймыл"
+        },
+        {
+          "en": "catch up",
+          "ru": "догнать",
+          "ky": "кууп жетүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-031",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "third-law-boats",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Two boats float side by side on a calm lake, and a person in boat A pushes boat B away. Boat A with its load has a mass of 120 kg and boat B a mass of 180 kg. During the push boat A has an acceleration of 0.60 m/s². Ignore water resistance. What is the magnitude of the acceleration of boat B?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.60 m/s²",
+          "explain_ru": "Неверно: равны силы, а не ускорения: у более тяжёлой лодки ускорение меньше.",
+          "explain_ky": "Туура эмес: күчтөр барабар, ылдамдануулар эмес: оорураак кайыктын ылдамдануусу кичине."
+        },
+        {
+          "id": "b",
+          "label": "0.90 m/s²",
+          "explain_ru": "Неверно: отношение масс взято наоборот: ускорение обратно пропорционально массе.",
+          "explain_ky": "Туура эмес: массалардын катышы тескери алынган: ылдамдануу массага тескери пропорционал."
+        },
+        {
+          "id": "c",
+          "label": "0.40 m/s²",
+          "explain_ru": "Верно: сила на B равна 120·0.60 = 72 Н, и a = 72/180 = 0.40 м/с².",
+          "explain_ky": "Туура: B-га аракет эткен күч 120·0.60 = 72 Н, a = 72/180 = 0.40 м/с²."
+        },
+        {
+          "id": "d",
+          "label": "0.24 m/s²",
+          "explain_ru": "Неверно: силу разделили на сумму масс, а она действует только на лодку B.",
+          "explain_ky": "Туура эмес: күч массалардын суммасына бөлүнгөн, ал эми ал B кайыгына гана аракет этет."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Сила на лодку A: $F=m_Aa_A=120\\cdot0.60=72$ Н.",
+        "По третьему закону такая же по модулю сила действует на лодку B.",
+        "$a_B=\\frac{72}{180}=0.40$ м/с²."
+      ],
+      "solution_ky": [
+        "A кайыгына аракет эткен күч: $F=m_Aa_A=120\\cdot0.60=72$ Н.",
+        "Үчүнчү мыйзам боюнча B кайыгына модулу ошондой эле күч аракет этет.",
+        "$a_B=\\frac{72}{180}=0.40$ м/с²."
+      ],
+      "terms": [
+        {
+          "en": "Newton's third law",
+          "ru": "третий закон Ньютона",
+          "ky": "Ньютондун үчүнчү мыйзамы"
+        },
+        {
+          "en": "Newton's second law",
+          "ru": "второй закон Ньютона",
+          "ky": "Ньютондун экинчи мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-032",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "rope-tension",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Two teams pull on opposite ends of a light rope, each with a force of 500 N, and the rope does not move. What is the tension in the rope?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0 N",
+          "explain_ru": "Неверно: силы на концах уравновешивают канат, но внутри него натяжение есть.",
+          "explain_ky": "Туура эмес: учтарга аракет эткен күчтөр арканды тең салмакта кармайт, бирок анын ичинде керилүү бар."
+        },
+        {
+          "id": "b",
+          "label": "1000 N",
+          "explain_ru": "Неверно: натяжение не равно сумме сил на концах: в любом сечении оно равно силе на одном конце.",
+          "explain_ky": "Туура эмес: керилүү учтардагы күчтөрдүн суммасына барабар эмес: ар бир кесилишинде ал бир учундагы күчкө барабар."
+        },
+        {
+          "id": "c",
+          "label": "250 N",
+          "explain_ru": "Неверно: делить силу пополам не нужно: каждый конец тянут с силой 500 Н.",
+          "explain_ky": "Туура эмес: күчтү экиге бөлүүнүн кереги жок: ар бир уч 500 Н күч менен тартылат."
+        },
+        {
+          "id": "d",
+          "label": "500 N",
+          "explain_ru": "Верно: для любой части каната натяжение уравновешивает тягу одной команды, то есть 500 Н.",
+          "explain_ky": "Туура: аркандын каалаган бөлүгү үчүн керилүү бир команданын тартуу күчүн теңдештирет, б.а. 500 Н."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Мысленно разрежьте канат в любом месте и рассмотрите одну его часть.",
+        "Она покоится, поэтому тяга команды 500 Н уравновешена натяжением в месте разреза.",
+        "Натяжение равно 500 Н."
+      ],
+      "solution_ky": [
+        "Арканды каалаган жеринен ой жүзүндө кесип, бир бөлүгүн карайлы.",
+        "Ал тынч турат, ошондуктан команданын 500 Н тартуу күчү кесилген жердеги керилүү менен теңелет.",
+        "Керилүү 500 Н болот."
+      ],
+      "terms": [
+        {
+          "en": "tension",
+          "ru": "сила натяжения нити",
+          "ky": "жиптин керилүү күчү"
+        },
+        {
+          "en": "equilibrium",
+          "ru": "равновесие",
+          "ky": "тең салмактуулук"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42075"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-applications-031",
+      "topic_key": "m1-newton-applications",
+      "syllabus_point": "1.2",
+      "skill": "friction-on-truck",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A crate rests on the flat bed of a truck that accelerates forward at 2.5 m/s². Take g = 10 m/s². What is the minimum coefficient of static friction needed so that the crate does not slide?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.25",
+          "explain_ru": "Верно: ящик разгоняет только трение: μmg ≥ ma, значит, μ ≥ a/g = 0.25.",
+          "explain_ky": "Туура: жашикти сүрүлүү гана ылдамдатат: μmg ≥ ma, демек μ ≥ a/g = 0.25."
+        },
+        {
+          "id": "b",
+          "label": "2.5",
+          "explain_ru": "Неверно: это ускорение в м/с², а коэффициент трения не имеет единиц.",
+          "explain_ky": "Туура эмес: бул м/с² менен ылдамдануу, ал эми сүрүлүү коэффициентинин бирдиги жок."
+        },
+        {
+          "id": "c",
+          "label": "4.0",
+          "explain_ru": "Неверно: отношение взято наоборот: μ = a/g.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: μ = a/g."
+        },
+        {
+          "id": "d",
+          "label": "0.75",
+          "explain_ru": "Неверно: вычитать a из g не нужно: по горизонтали достаточно равенства μmg = ma.",
+          "explain_ky": "Туура эмес: g маанисинен a чоңдугун кемитүүнүн кереги жок: горизонталь боюнча μmg = ma гана керек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Ускорение ящику сообщает только сила трения покоя.",
+        "Нужно $\\mu mg\\geq ma$.",
+        "$\\mu\\geq\\frac{a}{g}=\\frac{2.5}{10}=0.25$."
+      ],
+      "solution_ky": [
+        "Жашикке ылдамданууну тынч абалдагы сүрүлүү күчү гана берет.",
+        "$\\mu mg\\geq ma$ болушу керек.",
+        "$\\mu\\geq\\frac{a}{g}=\\frac{2.5}{10}=0.25$."
+      ],
+      "terms": [
+        {
+          "en": "static friction",
+          "ru": "трение покоя",
+          "ky": "тынч абалдагы сүрүлүү"
+        },
+        {
+          "en": "coefficient of friction",
+          "ru": "коэффициент трения",
+          "ky": "сүрүлүү коэффициенти"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-applications-032",
+      "topic_key": "m1-newton-applications",
+      "syllabus_point": "1.2",
+      "skill": "incline-and-hanging-mass",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 100,
+      "figure_key": "newton-applications-incline-pulley",
+      "stem_en": "A 4 kg block on a smooth incline of angle 30° is connected by a light string over a light, smooth pulley at the top to a 6 kg block that hangs vertically, as shown. Take g = 10 m/s² and sin 30° = 0.5. What is the acceleration of the blocks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2.0 m/s²",
+          "explain_ru": "Неверно: взята вся сила тяжести бруска на склоне, 40 Н, а вдоль склона действует только 20 Н.",
+          "explain_ky": "Туура эмес: жантаймадагы брусоктун бүт 40 Н оордук күчү алынган, ал эми жантайма боюнча 20 Н гана аракет этет."
+        },
+        {
+          "id": "b",
+          "label": "4.0 m/s²",
+          "explain_ru": "Верно: движущая сила 60 − 20 = 40 Н разгоняет 10 кг, и a = 4 м/с².",
+          "explain_ky": "Туура: кыймылга келтирүүчү 60 − 20 = 40 Н күч 10 кг массаны ылдамдатат, a = 4 м/с²."
+        },
+        {
+          "id": "c",
+          "label": "6.0 m/s²",
+          "explain_ru": "Неверно: не учтена составляющая силы тяжести бруска вдоль склона, которая мешает движению.",
+          "explain_ky": "Туура эмес: брусоктун жантайма боюнча кыймылга тоскоол болгон оордук түзүүчүсү эске алынган эмес."
+        },
+        {
+          "id": "d",
+          "label": "8.0 m/s²",
+          "explain_ru": "Неверно: силы направлены в противоположные стороны, поэтому их вычитают.",
+          "explain_ky": "Туура эмес: күчтөр карама-каршы тарапка багытталган, ошондуктан аларды кемитүү керек."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Тянет груз: $6\\cdot10=60$ Н. Мешает составляющая силы тяжести бруска: $4\\cdot10\\cdot0.5=20$ Н.",
+        "$a=\\frac{60-20}{4+6}=4$ м/с²."
+      ],
+      "solution_ky": [
+        "Жүк тартат: $6\\cdot10=60$ Н. Брусоктун оордук түзүүчүсү тоскоол кылат: $4\\cdot10\\cdot0.5=20$ Н.",
+        "$a=\\frac{60-20}{4+6}=4$ м/с²."
+      ],
+      "terms": [
+        {
+          "en": "connected bodies",
+          "ru": "связанные тела",
+          "ky": "байланышкан телолор"
+        },
+        {
+          "en": "inclined plane",
+          "ru": "наклонная плоскость",
+          "ky": "жантайма тегиздик"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-031",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "water-jet-force",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A jet of water hits a wall head-on at 10 m/s and does not bounce back. The jet delivers 2 kg of water to the wall each second. What is the magnitude of the force on the wall?",
+      "options": [
+        {
+          "id": "a",
+          "label": "200 N",
+          "explain_ru": "Неверно: расход умножен на квадрат скорости, а импульс равен mv, а не mv².",
+          "explain_ky": "Туура эмес: чыгым ылдамдыктын квадратына көбөйтүлгөн, ал эми импульс mv, mv² эмес."
+        },
+        {
+          "id": "b",
+          "label": "5 N",
+          "explain_ru": "Неверно: скорость поделили на массу.",
+          "explain_ky": "Туура эмес: ылдамдык массага бөлүнгөн."
+        },
+        {
+          "id": "c",
+          "label": "40 N",
+          "explain_ru": "Неверно: так было бы, если бы вода отскакивала назад с той же скоростью.",
+          "explain_ky": "Туура эмес: суу ошол эле ылдамдык менен артка серпилсе ушундай болмок."
+        },
+        {
+          "id": "d",
+          "label": "20 N",
+          "explain_ru": "Верно: за секунду импульс меняется на 2·10 = 20 кг·м/с.",
+          "explain_ky": "Туура: бир секундада импульс 2·10 = 20 кг·м/с чоңдугуна өзгөрөт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "За 1 с стена останавливает 2 кг воды, летящей со скоростью 10 м/с.",
+        "Изменение импульса за 1 с: $2\\cdot10=20$ кг·м/с.",
+        "$F=\\frac{\\Delta p}{\\Delta t}=20$ Н."
+      ],
+      "solution_ky": [
+        "1 секундада дубал 10 м/с ылдамдыктагы 2 кг сууну токтотот.",
+        "1 секундадагы импульс өзгөрүшү: $2\\cdot10=20$ кг·м/с.",
+        "$F=\\frac{\\Delta p}{\\Delta t}=20$ Н."
+      ],
+      "terms": [
+        {
+          "en": "impulse",
+          "ru": "импульс силы",
+          "ky": "күч импульсу"
+        },
+        {
+          "en": "momentum",
+          "ru": "импульс",
+          "ky": "импульс"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-032",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "conservation-condition",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which of these conditions, taken alone, is enough for the total momentum of a system of bodies to stay constant?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The net external force on the system is zero",
+          "explain_ru": "Верно: только внешние силы меняют полный импульс системы.",
+          "explain_ky": "Туура: системанын толук импульсун сырткы күчтөр гана өзгөртөт."
+        },
+        {
+          "id": "b",
+          "label": "Every collision inside the system is elastic",
+          "explain_ru": "Неверно: упругость касается энергии, а внешняя сила всё равно может менять импульс.",
+          "explain_ky": "Туура эмес: серпилгичтүүлүк энергияга тиешелүү, ал эми сырткы күч импульсту баары бир өзгөртө алат."
+        },
+        {
+          "id": "c",
+          "label": "The bodies of the system exert no forces on each other",
+          "explain_ru": "Неверно: внутренние силы не важны, а внешняя сила может менять импульс.",
+          "explain_ky": "Туура эмес: ички күчтөр маанилүү эмес, ал эми сырткы күч импульсту өзгөртө алат."
+        },
+        {
+          "id": "d",
+          "label": "The total kinetic energy of the system is constant",
+          "explain_ru": "Неверно: при движении по окружности энергия постоянна, а импульс меняет направление.",
+          "explain_ky": "Туура эмес: айлана боюнча кыймылда энергия туруктуу, ал эми импульстун багыты өзгөрөт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Полный импульс меняют только внешние силы: $F_{\\mathrm{ext}}=\\frac{\\Delta p}{\\Delta t}$.",
+        "Если $F_{\\mathrm{ext}}=0$, то $\\Delta p=0$, импульс постоянен."
+      ],
+      "solution_ky": [
+        "Толук импульсту сырткы күчтөр гана өзгөртөт: $F_{\\mathrm{ext}}=\\frac{\\Delta p}{\\Delta t}$.",
+        "$F_{\\mathrm{ext}}=0$ болсо, $\\Delta p=0$, импульс туруктуу."
+      ],
+      "terms": [
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        },
+        {
+          "en": "external force",
+          "ru": "внешняя сила",
+          "ky": "сырткы күч"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42162"
+        ]
+      }
+    }
+  ]
+}

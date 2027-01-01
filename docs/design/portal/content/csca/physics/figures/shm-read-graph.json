@@ -1,0 +1,7 @@
+{
+ "figure_key": "shm-read-graph",
+ "view_box": "0 0 420 250",
+ "alt_ru": "График смещения x (см) от времени t (с): синусоида начинается в нуле и идёт вверх, наибольшее значение 4 см, наименьшее −4 см, ось времени пересекает при 0.4, 0.8, 1.2 и 1.6 с.",
+ "alt_ky": "x жылышуусунун (см) t убакытынан (с) графиги: синусоида нөлдөн башталып өйдө кетет, эң чоң мааниси 4 см, эң кичинеси −4 см, убакыт огун 0.4, 0.8, 1.2 жана 1.6 секундда кесет.",
+ "alt_en": "Displacement x in cm against time t in s: a sine curve starts at zero going up, has maximum 4 cm and minimum minus 4 cm, and crosses the time axis at 0.4, 0.8, 1.2 and 1.6 s."
+}

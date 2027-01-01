@@ -1,0 +1,7 @@
+{
+ "figure_key": "circuits-capacitor",
+ "view_box": "0 0 400 222",
+ "alt_ru": "Схема: источник 12 В, резисторы 2 Ом и 4 Ом соединены последовательно, конденсатор 3 мкФ подключён параллельно резистору 4 Ом.",
+ "alt_ky": "Чынжыр: 12 В булак, 2 Ом жана 4 Ом резисторлор удаалаш туташкан, 3 мкФ конденсатор 4 Ом резисторго параллель туташкан.",
+ "alt_en": "Circuit: a 12 V source, resistors of 2 Ω and 4 Ω in series and a 3 μF capacitor connected across the 4 Ω resistor."
+}

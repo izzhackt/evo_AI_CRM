@@ -1,0 +1,7 @@
+{
+  "figure_key": "nuclear-decay-curve",
+  "view_box": "0 0 420 300",
+  "alt_ru": "Кривая радиоактивного распада: число оставшихся ядер убывает со временем. Через T остаётся N₀/2, через 2T N₀/4, через 3T N₀/8.",
+  "alt_ky": "Радиоактивдүү ажыроо ийри сызыгы: калган ядролордун саны убакыт өткөн сайын азаят. T убактысынан кийин N₀/2, 2T дан кийин N₀/4, 3T дан кийин N₀/8 калат.",
+  "alt_en": "Radioactive decay curve: the number of nuclei left falls with time. It is N₀/2 after T, N₀/4 after 2T and N₀/8 after 3T."
+}

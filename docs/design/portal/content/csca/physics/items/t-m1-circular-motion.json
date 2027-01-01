@@ -1,0 +1,623 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-circular-motion-001",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "acceleration-direction",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "A car moves at a constant speed around a circular track. Which statement about its acceleration is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The acceleration is zero because the speed is constant",
+     "explain_ru": "Неверно: постоянен только модуль скорости, а направление меняется, значит ускорение есть.",
+     "explain_ky": "Туура эмес: ылдамдыктын чоңдугу гана туруктуу, багыты өзгөрөт, демек ылдамдануу бар."
+    },
+    {
+     "id": "b",
+     "label": "The acceleration points towards the centre of the circle",
+     "explain_ru": "Верно: при равномерном движении по окружности ускорение центростремительное.",
+     "explain_ky": "Туура: тегерек боюнча бир калыпта кыймылда ылдамдануу борборго умтулуучу болот."
+    },
+    {
+     "id": "c",
+     "label": "The acceleration points in the direction of the velocity",
+     "explain_ru": "Неверно: такое ускорение увеличивало бы модуль скорости, а он постоянен.",
+     "explain_ky": "Туура эмес: мындай ылдамдануу ылдамдыктын чоңдугун өстүрмөк, бирок ал туруктуу."
+    },
+    {
+     "id": "d",
+     "label": "The acceleration points away from the centre of the circle",
+     "explain_ru": "Неверно: ускорение направлено к центру, потому что туда направлена равнодействующая сил.",
+     "explain_ky": "Туура эмес: ылдамдануу борборго багытталган, анткени күчтөрдүн тең таасир этүүчүсү ошол жакка багытталган."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Скорость меняет направление, поэтому ускорение не равно нулю.",
+    "Модуль скорости не меняется, значит ускорение перпендикулярно скорости.",
+    "Оно направлено к центру окружности."
+   ],
+   "solution_ky": [
+    "Ылдамдыктын багыты өзгөрөт, ошондуктан ылдамдануу нөл эмес.",
+    "Ылдамдыктын чоңдугу өзгөрбөйт, демек ылдамдануу ылдамдыкка перпендикуляр.",
+    "Ал айлананын борборуна багытталган."
+   ],
+   "terms": [
+    {
+     "en": "centripetal acceleration",
+     "ru": "центростремительное ускорение",
+     "ky": "борборго умтулуучу ылдамдануу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42084"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-002",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "centripetal-acceleration",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "A car goes round a bend of radius 50 m at a constant speed of 10 m/s. What is the magnitude of its centripetal acceleration?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.20 m/s²",
+     "explain_ru": "Неверно: это $\\frac{v}{r}$, то есть угловая скорость в рад/с, а не ускорение.",
+     "explain_ky": "Туура эмес: бул $\\frac{v}{r}$, башкача айтканда рад/с менен бурчтук ылдамдык, ылдамдануу эмес."
+    },
+    {
+     "id": "b",
+     "label": "5.0 m/s²",
+     "explain_ru": "Неверно: взято отношение $\\frac{r}{v}$.",
+     "explain_ky": "Туура эмес: $\\frac{r}{v}$ катышы алынган."
+    },
+    {
+     "id": "c",
+     "label": "500 m/s²",
+     "explain_ru": "Неверно: скорость умножена на радиус.",
+     "explain_ky": "Туура эмес: ылдамдык радиуска көбөйтүлгөн."
+    },
+    {
+     "id": "d",
+     "label": "2.0 m/s²",
+     "explain_ru": "Верно: $a = \\frac{v^2}{r} = \\frac{100}{50} = 2.0$ м/с².",
+     "explain_ky": "Туура: $a = \\frac{v^2}{r} = \\frac{100}{50} = 2.0$ м/с²."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "$a = \\frac{v^2}{r}$.",
+    "$a = \\frac{10^2}{50} = 2.0$ м/с²."
+   ],
+   "solution_ky": [
+    "$a = \\frac{v^2}{r}$.",
+    "$a = \\frac{10^2}{50} = 2.0$ м/с²."
+   ],
+   "terms": [
+    {
+     "en": "bend",
+     "ru": "поворот",
+     "ky": "бурулуш"
+    },
+    {
+     "en": "centripetal acceleration",
+     "ru": "центростремительное ускорение",
+     "ky": "борборго умтулуучу ылдамдануу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42084"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-003",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "rigid-rotation",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A disc rotates about its centre at a steady rate. Point P is 0.10 m from the centre and point Q is 0.30 m from the centre. Which statement is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "P and Q have the same linear speed",
+     "explain_ru": "Неверно: одинакова угловая скорость, а линейная $v = \\omega r$ растёт с радиусом.",
+     "explain_ky": "Туура эмес: бурчтук ылдамдык бирдей, ал эми сызыктуу $v = \\omega r$ радиус менен өсөт."
+    },
+    {
+     "id": "b",
+     "label": "Q has three times the angular velocity of P",
+     "explain_ru": "Неверно: все точки диска поворачиваются на один угол за одно время.",
+     "explain_ky": "Туура эмес: дисктин бардык чекиттери бир эле убакытта бир бурчка бурулат."
+    },
+    {
+     "id": "c",
+     "label": "Q has three times the linear speed of P",
+     "explain_ru": "Верно: $v = \\omega r$, а радиус Q втрое больше.",
+     "explain_ky": "Туура: $v = \\omega r$, ал эми Q чекитинин радиусу үч эсе чоң."
+    },
+    {
+     "id": "d",
+     "label": "P has a greater centripetal acceleration than Q",
+     "explain_ru": "Неверно: $a = \\omega^2 r$, поэтому ускорение больше у точки Q.",
+     "explain_ky": "Туура эмес: $a = \\omega^2 r$, ошондуктан ылдамдануу Q чекитинде чоң."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Диск вращается как целое: угловая скорость всех точек одна.",
+    "Линейная скорость $v = \\omega r$ пропорциональна радиусу.",
+    "$\\frac{v_Q}{v_P} = \\frac{0.30}{0.10} = 3$."
+   ],
+   "solution_ky": [
+    "Диск бүтүн нерсе катары айланат: бардык чекиттердин бурчтук ылдамдыгы бир.",
+    "Сызыктуу ылдамдык $v = \\omega r$ радиуска пропорциялуу.",
+    "$\\frac{v_Q}{v_P} = \\frac{0.30}{0.10} = 3$."
+   ],
+   "terms": [
+    {
+     "en": "disc",
+     "ru": "диск",
+     "ky": "диск"
+    },
+    {
+     "en": "angular velocity",
+     "ru": "угловая скорость",
+     "ky": "бурчтук ылдамдык"
+    },
+    {
+     "en": "linear speed",
+     "ru": "линейная скорость",
+     "ky": "сызыктуу ылдамдык"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42083"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-004",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "belt-drive",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Two wheels are joined by a belt that does not slip. Wheel A has a radius of 0.20 m and wheel B has a radius of 0.10 m. What is the ratio of the angular velocity of A to that of B?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1 : 2",
+     "explain_ru": "Верно: ремень даёт ободьям одну линейную скорость, а $\\omega = \\frac{v}{r}$, поэтому у A она меньше.",
+     "explain_ky": "Туура: кайыш дөңгөлөктөрдүн четине бир сызыктуу ылдамдык берет, ал эми $\\omega = \\frac{v}{r}$, ошондуктан A дөңгөлөгүндө ал азыраак."
+    },
+    {
+     "id": "b",
+     "label": "2 : 1",
+     "explain_ru": "Неверно: отношение перевёрнуто: большое колесо поворачивается медленнее.",
+     "explain_ky": "Туура эмес: катыш тескери коюлган: чоң дөңгөлөк жайыраак айланат."
+    },
+    {
+     "id": "c",
+     "label": "1 : 1",
+     "explain_ru": "Неверно: равны линейные скорости на ободьях, а не угловые.",
+     "explain_ky": "Туура эмес: четтериндеги сызыктуу ылдамдыктар барабар, бурчтук ылдамдыктар эмес."
+    },
+    {
+     "id": "d",
+     "label": "1 : 4",
+     "explain_ru": "Неверно: угловая скорость обратно пропорциональна радиусу, а не его квадрату.",
+     "explain_ky": "Туура эмес: бурчтук ылдамдык радиуска тескери пропорциялуу, анын квадратына эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Точки на ободьях движутся со скоростью ремня: $\\omega_A r_A = \\omega_B r_B$.",
+    "$\\frac{\\omega_A}{\\omega_B} = \\frac{r_B}{r_A}$.",
+    "Отношение равно $1 : 2$."
+   ],
+   "solution_ky": [
+    "Дөңгөлөктөрдүн четиндеги чекиттер кайыштын ылдамдыгы менен кыймылдайт: $\\omega_A r_A = \\omega_B r_B$.",
+    "$\\frac{\\omega_A}{\\omega_B} = \\frac{r_B}{r_A}$.",
+    "Катыш $1 : 2$ болот."
+   ],
+   "terms": [
+    {
+     "en": "belt",
+     "ru": "ремень",
+     "ky": "кайыш"
+    },
+    {
+     "en": "wheel",
+     "ru": "колесо",
+     "ky": "дөңгөлөк"
+    },
+    {
+     "en": "angular velocity",
+     "ru": "угловая скорость",
+     "ky": "бурчтук ылдамдык"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-005",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "string-tension",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A 0.50 kg ball on a string moves in a horizontal circle of radius 0.80 m on a smooth table at 4.0 m/s. What is the tension in the string?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.5 N",
+     "explain_ru": "Неверно: скорость не возведена в квадрат.",
+     "explain_ky": "Туура эмес: ылдамдык квадратка көтөрүлгөн эмес."
+    },
+    {
+     "id": "b",
+     "label": "6.4 N",
+     "explain_ru": "Неверно: на радиус умножили, а нужно делить.",
+     "explain_ky": "Туура эмес: радиуска көбөйтүлгөн, ал эми бөлүү керек."
+    },
+    {
+     "id": "c",
+     "label": "10 N",
+     "explain_ru": "Верно: $T = \\frac{mv^2}{r} = \\frac{0.50\\cdot 16}{0.80} = 10$ Н.",
+     "explain_ky": "Туура: $T = \\frac{mv^2}{r} = \\frac{0.50\\cdot 16}{0.80} = 10$ Н."
+    },
+    {
+     "id": "d",
+     "label": "20 N",
+     "explain_ru": "Неверно: это ускорение 20 м/с², его ещё нужно умножить на массу.",
+     "explain_ky": "Туура эмес: бул 20 м/с² ылдамдануу, аны дагы массага көбөйтүү керек."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Натяжение нити создаёт центростремительное ускорение.",
+    "$T = \\frac{mv^2}{r}$.",
+    "$T = \\frac{0.50\\cdot 4.0^2}{0.80} = 10$ Н."
+   ],
+   "solution_ky": [
+    "Жиптин керилүү күчү борборго умтулуучу ылдамданууну жаратат.",
+    "$T = \\frac{mv^2}{r}$.",
+    "$T = \\frac{0.50\\cdot 4.0^2}{0.80} = 10$ Н."
+   ],
+   "terms": [
+    {
+     "en": "tension",
+     "ru": "натяжение нити",
+     "ky": "жиптин керилүү күчү"
+    },
+    {
+     "en": "smooth table",
+     "ru": "гладкий стол",
+     "ky": "жылма стол"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42086"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-006",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "rpm-to-rad",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A wheel rotates at 300 revolutions per minute. What is its angular velocity?",
+   "options": [
+    {
+     "id": "a",
+     "label": "5π rad/s",
+     "explain_ru": "Неверно: за один оборот угол равен $2\\pi$ радиан, а не $\\pi$.",
+     "explain_ky": "Туура эмес: бир айланууда бурч $\\pi$ эмес, $2\\pi$ радианга барабар."
+    },
+    {
+     "id": "b",
+     "label": "10π rad/s",
+     "explain_ru": "Верно: 300 оборотов в минуту это 5 оборотов в секунду, и $2\\pi\\cdot 5 = 10\\pi$ рад/с.",
+     "explain_ky": "Туура: мүнөтүнө 300 айлануу секундуна 5 айлануу, $2\\pi\\cdot 5 = 10\\pi$ рад/с."
+    },
+    {
+     "id": "c",
+     "label": "300 rad/s",
+     "explain_ru": "Неверно: число оборотов в минуту не переведено в радианы в секунду.",
+     "explain_ky": "Туура эмес: мүнөтүнө айланууларды секундуна радианга которушкан эмес."
+    },
+    {
+     "id": "d",
+     "label": "600π rad/s",
+     "explain_ru": "Неверно: $2\\pi\\cdot 300$ это радианы в минуту, нужно разделить на 60.",
+     "explain_ky": "Туура эмес: $2\\pi\\cdot 300$ бул мүнөтүнө радиан, 60 секундага бөлүү керек."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "300 оборотов в минуту это $\\frac{300}{60} = 5$ оборотов в секунду.",
+    "Один оборот это $2\\pi$ радиан.",
+    "$\\omega = 2\\pi\\cdot 5 = 10\\pi$ рад/с."
+   ],
+   "solution_ky": [
+    "Мүнөтүнө 300 айлануу секундуна $\\frac{300}{60} = 5$ айланууга барабар.",
+    "Бир айлануу $2\\pi$ радианга барабар.",
+    "$\\omega = 2\\pi\\cdot 5 = 10\\pi$ рад/с."
+   ],
+   "terms": [
+    {
+     "en": "revolution",
+     "ru": "оборот",
+     "ky": "айлануу"
+    },
+    {
+     "en": "angular velocity",
+     "ru": "угловая скорость",
+     "ky": "бурчтук ылдамдык"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42083"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-007",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "flat-curve",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A car goes round a flat bend of radius 45 m. The coefficient of static friction between the tyres and the road is 0.50. What is the greatest speed at which the car can take the bend without skidding? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "15 m/s",
+     "explain_ru": "Верно: $v = \\sqrt{\\mu gr} = \\sqrt{0.50\\cdot 10\\cdot 45} = 15$ м/с.",
+     "explain_ky": "Туура: $v = \\sqrt{\\mu gr} = \\sqrt{0.50\\cdot 10\\cdot 45} = 15$ м/с."
+    },
+    {
+     "id": "b",
+     "label": "4.7 m/s",
+     "explain_ru": "Неверно: пропущено $g$, посчитано $\\sqrt{\\mu r}$.",
+     "explain_ky": "Туура эмес: $g$ калтырылып, $\\sqrt{\\mu r}$ эсептелген."
+    },
+    {
+     "id": "c",
+     "label": "21 m/s",
+     "explain_ru": "Неверно: не учтён коэффициент трения, посчитано $\\sqrt{gr}$.",
+     "explain_ky": "Туура эмес: сүрүлүү коэффициенти эске алынбай, $\\sqrt{gr}$ эсептелген."
+    },
+    {
+     "id": "d",
+     "label": "225 m/s",
+     "explain_ru": "Неверно: забыт квадратный корень.",
+     "explain_ky": "Туура эмес: квадраттык тамыр унутулган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Центростремительную силу даёт трение покоя: $\\frac{mv^2}{r} \\leq \\mu mg$.",
+    "Масса сокращается: $v^2 \\leq \\mu gr = 225$.",
+    "$v_{\\mathrm{max}} = 15$ м/с."
+   ],
+   "solution_ky": [
+    "Борборго умтулуучу күчтү тынч абалдагы сүрүлүү берет: $\\frac{mv^2}{r} \\leq \\mu mg$.",
+    "Масса кыскарат: $v^2 \\leq \\mu gr = 225$.",
+    "$v_{\\mathrm{max}} = 15$ м/с."
+   ],
+   "terms": [
+    {
+     "en": "static friction",
+     "ru": "трение покоя",
+     "ky": "тынч абалдагы сүрүлүү"
+    },
+    {
+     "en": "to skid",
+     "ru": "идти юзом",
+     "ky": "тайгаланып кетүү"
+    },
+    {
+     "en": "flat bend",
+     "ru": "плоский поворот",
+     "ky": "жалпак бурулуш"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42086"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-008",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "vertical-circle-top",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A bucket of water is swung in a vertical circle of radius 0.90 m. What is the minimum speed of the bucket at the top of the circle for which the water does not fall out? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "0 m/s",
+     "explain_ru": "Неверно: при нулевой скорости вода в верхней точке просто упадёт.",
+     "explain_ky": "Туура эмес: ылдамдык нөл болсо, суу эң жогорку чекитте жөн эле төгүлөт."
+    },
+    {
+     "id": "b",
+     "label": "4.2 m/s",
+     "explain_ru": "Неверно: в формуле появился лишний множитель 2, посчитано $\\sqrt{2gr}$.",
+     "explain_ky": "Туура эмес: формулада ашыкча 2 көбөйтүүчүсү пайда болуп, $\\sqrt{2gr}$ эсептелген."
+    },
+    {
+     "id": "c",
+     "label": "9.0 m/s",
+     "explain_ru": "Неверно: это $gr = 9.0$, забыт квадратный корень.",
+     "explain_ky": "Туура эмес: бул $gr = 9.0$, квадраттык тамыр унутулган."
+    },
+    {
+     "id": "d",
+     "label": "3.0 m/s",
+     "explain_ru": "Верно: при наименьшей скорости центростремительное ускорение создаёт только тяжесть, $v = \\sqrt{gr}$.",
+     "explain_ky": "Туура: эң кичине ылдамдыкта борборго умтулуучу ылдамданууну оордук күчү гана берет, $v = \\sqrt{gr}$."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "На грани вытекания дно не давит на воду: действует только тяжесть.",
+    "$mg = \\frac{mv^2}{r}$, поэтому $v = \\sqrt{gr}$.",
+    "$v = \\sqrt{10\\cdot 0.90} = 3.0$ м/с."
+   ],
+   "solution_ky": [
+    "Суу төгүлүү чегинде чаканын түбү сууну баспайт: оордук күчү гана аракет этет.",
+    "$mg = \\frac{mv^2}{r}$, ошондуктан $v = \\sqrt{gr}$.",
+    "$v = \\sqrt{10\\cdot 0.90} = 3.0$ м/с."
+   ],
+   "terms": [
+    {
+     "en": "bucket",
+     "ru": "ведро",
+     "ky": "чака"
+    },
+    {
+     "en": "vertical circle",
+     "ru": "вертикальная окружность",
+     "ky": "вертикалдуу айлана"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42086"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-circular-motion-009",
+   "topic_key": "m1-circular-motion",
+   "syllabus_point": "1.5",
+   "skill": "humpback-bridge",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A 1000 kg car drives at 10 m/s over the top of a hill with a radius of curvature of 40 m. What is the force exerted by the road on the car at the top? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "7.5 kN",
+     "explain_ru": "Верно: $N = mg - \\frac{mv^2}{r} = 10000 - 2500 = 7500$ Н.",
+     "explain_ky": "Туура: $N = mg - \\frac{mv^2}{r} = 10000 - 2500 = 7500$ Н."
+    },
+    {
+     "id": "b",
+     "label": "10 kN",
+     "explain_ru": "Неверно: это вес в покое. На вершине часть веса уходит на центростремительное ускорение.",
+     "explain_ky": "Туура эмес: бул тынч абалдагы салмак. Чокуда салмактын бир бөлүгү борборго умтулуучу ылдамданууга кетет."
+    },
+    {
+     "id": "c",
+     "label": "12.5 kN",
+     "explain_ru": "Неверно: силы сложены, как в нижней точке впадины.",
+     "explain_ky": "Туура эмес: күчтөр чуңкурдун түбүндөгүдөй кошулган."
+    },
+    {
+     "id": "d",
+     "label": "2.5 kN",
+     "explain_ru": "Неверно: это только $\\frac{mv^2}{r}$, не учтена тяжесть.",
+     "explain_ky": "Туура эмес: бул $\\frac{mv^2}{r}$ гана, оордук күчү эске алынган эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "На вершине центр окружности внизу: $mg - N = \\frac{mv^2}{r}$.",
+    "$\\frac{mv^2}{r} = \\frac{1000\\cdot 100}{40} = 2500$ Н.",
+    "$N = 10000 - 2500 = 7500$ Н = 7.5 кН."
+   ],
+   "solution_ky": [
+    "Чокуда айлананын борбору төмөндө: $mg - N = \\frac{mv^2}{r}$.",
+    "$\\frac{mv^2}{r} = \\frac{1000\\cdot 100}{40} = 2500$ Н.",
+    "$N = 10000 - 2500 = 7500$ Н = 7.5 кН."
+   ],
+   "terms": [
+    {
+     "en": "radius of curvature",
+     "ru": "радиус кривизны",
+     "ky": "ийрилик радиусу"
+    },
+    {
+     "en": "normal force",
+     "ru": "сила реакции опоры",
+     "ky": "таянычтын реакция күчү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42086"
+    ]
+   }
+  }
+ ]
+}

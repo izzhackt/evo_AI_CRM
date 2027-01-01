@@ -1,0 +1,620 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-geometrical-optics-031",
+      "topic_key": "m4-geometrical-optics",
+      "syllabus_point": "4.1",
+      "skill": "apparent-depth",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A coin lies at the bottom of a pool 2.4 m deep. It is viewed from almost straight above. How deep does the coin appear to be? (refractive index of water 4/3)",
+      "options": [
+        {
+          "id": "a",
+          "label": "3.2 m",
+          "explain_ru": "Неверно: глубину умножили на $n$, а из воздуха дно кажется ближе, а не дальше.",
+          "explain_ky": "Туура эмес: тереңдик $n$ ге көбөйтүлгөн, ал эми абадан караганда түбү алыс эмес, жакыныраак көрүнөт."
+        },
+        {
+          "id": "b",
+          "label": "2.4 m",
+          "explain_ru": "Неверно: из-за преломления на поверхности кажущаяся глубина отличается от настоящей.",
+          "explain_ky": "Туура эмес: суунун бетиндеги сынуудан улам көрүнүүчү тереңдик чыныгысынан айырмаланат."
+        },
+        {
+          "id": "c",
+          "label": "1.8 m",
+          "explain_ru": "Верно: $h'=h/n=2.4:(4/3)=1.8$ м.",
+          "explain_ky": "Туура: $h'=h/n=2.4:(4/3)=1.8$ м."
+        },
+        {
+          "id": "d",
+          "label": "0.60 m",
+          "explain_ru": "Неверно: это разность настоящей и кажущейся глубины, а не сама кажущаяся глубина.",
+          "explain_ky": "Туура эмес: бул чыныгы жана көрүнүүчү тереңдиктердин айырмасы, көрүнүүчү тереңдиктин өзү эмес."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "При взгляде почти по вертикали кажущаяся глубина $h'=h/n$.",
+        "$h'=2.4:(4/3)=1.8$ м."
+      ],
+      "solution_ky": [
+        "Дээрлик тик карай караганда көрүнүүчү тереңдик $h'=h/n$.",
+        "$h'=2.4:(4/3)=1.8$ м."
+      ],
+      "terms": [
+        {
+          "en": "apparent depth",
+          "ru": "кажущаяся глубина",
+          "ky": "көрүнүүчү тереңдик"
+        },
+        {
+          "en": "refraction",
+          "ru": "преломление",
+          "ky": "сынуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-geometrical-optics-032",
+      "topic_key": "m4-geometrical-optics",
+      "syllabus_point": "4.1",
+      "skill": "lens-equal-size-image",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A converging lens forms an inverted image exactly as tall as the object when the object is 24 cm from the lens. What is the focal length of the lens?",
+      "options": [
+        {
+          "id": "a",
+          "label": "12 cm",
+          "explain_ru": "Верно: равный размер бывает при $d_o=d_i=2f$, значит $f=12$ см.",
+          "explain_ky": "Туура: бирдей өлчөм $d_o=d_i=2f$ болгондо гана болот, демек $f=12$ см."
+        },
+        {
+          "id": "b",
+          "label": "24 cm",
+          "explain_ru": "Неверно: 24 см это удвоенный фокус; при $d_o=f$ изображение вообще не получается.",
+          "explain_ky": "Туура эмес: 24 см эки эселенген фокус; $d_o=f$ болгондо сүрөттөлүш таптакыр пайда болбойт."
+        },
+        {
+          "id": "c",
+          "label": "48 cm",
+          "explain_ru": "Неверно: фокус вдвое меньше расстояния до предмета, а не вдвое больше.",
+          "explain_ky": "Туура эмес: фокус буюмга чейинки аралыктан эки эсе кичине, эки эсе чоң эмес."
+        },
+        {
+          "id": "d",
+          "label": "Infinitely large",
+          "explain_ru": "Неверно: бесконечный фокус означал бы плоское стекло без увеличения и переворота.",
+          "explain_ky": "Туура эмес: чексиз фокус чоңойтпай да, тескери кылбай да турган жалпак айнекти билдирмек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Равные размеры: $m=-1$, поэтому $d_i=d_o=24$ см.",
+        "$\\frac{1}{f}=\\frac{1}{24}+\\frac{1}{24}=\\frac{1}{12}$, значит $f=12$ см."
+      ],
+      "solution_ky": [
+        "Бирдей өлчөм: $m=-1$, ошондуктан $d_i=d_o=24$ см.",
+        "$\\frac{1}{f}=\\frac{1}{24}+\\frac{1}{24}=\\frac{1}{12}$, демек $f=12$ см."
+      ],
+      "terms": [
+        {
+          "en": "inverted image",
+          "ru": "перевёрнутое изображение",
+          "ky": "тескери сүрөттөлүш"
+        },
+        {
+          "en": "focal length",
+          "ru": "фокусное расстояние",
+          "ky": "фокустук аралык"
+        },
+        {
+          "en": "magnification",
+          "ru": "увеличение",
+          "ky": "чоңойтуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-wave-optics-031",
+      "topic_key": "m4-wave-optics",
+      "syllabus_point": "4.2",
+      "skill": "dark-fringe-position",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "In a double-slit experiment the third dark fringe is 10 mm from the central bright fringe. What is the distance between neighbouring bright fringes?",
+      "options": [
+        {
+          "id": "a",
+          "label": "3.3 mm",
+          "explain_ru": "Неверно: третья тёмная полоса стоит не на трёх промежутках, а на двух с половиной.",
+          "explain_ky": "Туура эмес: үчүнчү караңгы тилке үч аралыкта эмес, эки жарым аралыкта турат."
+        },
+        {
+          "id": "b",
+          "label": "2.9 mm",
+          "explain_ru": "Неверно: так выходит, если считать, что третья тёмная полоса стоит на 3.5 промежутка; первая тёмная стоит на 0.5.",
+          "explain_ky": "Туура эмес: үчүнчү караңгы тилке 3.5 аралыкта деп эсептегенде чыгат; биринчи караңгы тилке 0.5 аралыкта."
+        },
+        {
+          "id": "c",
+          "label": "5.0 mm",
+          "explain_ru": "Неверно: расстояние до третьей тёмной полосы нельзя делить на 2.",
+          "explain_ky": "Туура эмес: үчүнчү караңгы тилкеге чейинки аралыкты 2 ге бөлүүгө болбойт."
+        },
+        {
+          "id": "d",
+          "label": "4.0 mm",
+          "explain_ru": "Верно: третья тёмная на $2.5\\Delta y$, $10:2.5=4.0$ мм.",
+          "explain_ky": "Туура: үчүнчү караңгы тилке $2.5\\Delta y$ аралыкта, $10:2.5=4.0$ мм."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Тёмные полосы на расстояниях $0.5\\Delta y$, $1.5\\Delta y$, $2.5\\Delta y$ и так далее.",
+        "Третья из них $2.5\\Delta y=10$ мм.",
+        "$\\Delta y=4.0$ мм."
+      ],
+      "solution_ky": [
+        "Караңгы тилкелер $0.5\\Delta y$, $1.5\\Delta y$, $2.5\\Delta y$ жана андан ары аралыктарда жатат.",
+        "Алардын үчүнчүсү $2.5\\Delta y=10$ мм.",
+        "$\\Delta y=4.0$ мм."
+      ],
+      "terms": [
+        {
+          "en": "dark fringe",
+          "ru": "тёмная полоса",
+          "ky": "караңгы тилке"
+        },
+        {
+          "en": "central bright fringe",
+          "ru": "центральная светлая полоса",
+          "ky": "борбордук жарык тилке"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-wave-optics-032",
+      "topic_key": "m4-wave-optics",
+      "syllabus_point": "4.2",
+      "skill": "coherence",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Two separate light bulbs do not produce a steady pattern of interference fringes on a wall. Why?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Light from a bulb is not a wave, so it cannot interfere",
+          "explain_ru": "Неверно: свет лампы тоже волна, просто картина быстро меняется.",
+          "explain_ky": "Туура эмес: лампанын жарыгы да толкун, болгону сүрөт тез өзгөрүп турат."
+        },
+        {
+          "id": "b",
+          "label": "The waves from the two bulbs have no constant phase difference",
+          "explain_ru": "Верно: фазы скачут случайно, светлые и тёмные места всё время смещаются, и глаз видит ровный свет.",
+          "explain_ky": "Туура: фазалар кокустан өзгөрүп турат, жарык жана караңгы орундар тынымсыз жылат, көз бир калыптагы жарыкты көрөт."
+        },
+        {
+          "id": "c",
+          "label": "The bulbs give too little light for interference",
+          "explain_ru": "Неверно: яркость не определяет, будет ли устойчивая картина.",
+          "explain_ky": "Туура эмес: туруктуу сүрөт болор-болбосун жарыктык аныктабайт."
+        },
+        {
+          "id": "d",
+          "label": "Waves from two different sources never add together",
+          "explain_ru": "Неверно: волны от любых источников складываются, но устойчивую картину дают только когерентные.",
+          "explain_ky": "Туура эмес: кайсы булактын толкуну болбосун кошулат, бирок туруктуу сүрөттү когеренттүү булактар гана берет."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Для устойчивой картины нужны когерентные источники.",
+        "Атомы в двух лампах излучают независимо, разность фаз меняется случайно."
+      ],
+      "solution_ky": [
+        "Туруктуу сүрөт үчүн когеренттүү булактар керек.",
+        "Эки лампадагы атомдор бири-бирине көз карандысыз нурланат, фаза айырмасы кокустан өзгөрөт."
+      ],
+      "terms": [
+        {
+          "en": "coherent sources",
+          "ru": "когерентные источники",
+          "ky": "когеренттүү булактар"
+        },
+        {
+          "en": "phase difference",
+          "ru": "разность фаз",
+          "ky": "фаза айырмасы"
+        },
+        {
+          "en": "steady pattern",
+          "ru": "устойчивая картина",
+          "ky": "туруктуу сүрөт"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42508"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-photoelectric-031",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "compare-metals",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Metals P and Q have work functions 2.0 eV and 4.0 eV. Photons of energy 5.0 eV fall on both. What is the ratio of the maximum kinetic energy of electrons from P to that from Q?",
+      "options": [
+        {
+          "id": "a",
+          "label": "3 : 1",
+          "explain_ru": "Верно: $5.0-2.0=3.0$ эВ и $5.0-4.0=1.0$ эВ, отношение $3:1$.",
+          "explain_ky": "Туура: $5.0-2.0=3.0$ эВ жана $5.0-4.0=1.0$ эВ, катыш $3:1$."
+        },
+        {
+          "id": "b",
+          "label": "1 : 2",
+          "explain_ru": "Неверно: это отношение работ выхода, а не энергий электронов.",
+          "explain_ky": "Туура эмес: бул чыгуу жумуштарынын катышы, электрондордун энергияларынын эмес."
+        },
+        {
+          "id": "c",
+          "label": "2 : 1",
+          "explain_ru": "Неверно: энергии электронов не обратно пропорциональны работе выхода.",
+          "explain_ky": "Туура эмес: электрондордун энергиясы чыгуу жумушуна тескери пропорциялуу эмес."
+        },
+        {
+          "id": "d",
+          "label": "1 : 3",
+          "explain_ru": "Неверно: отношение перевёрнуто: у металла с меньшей работой выхода энергия больше.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: чыгуу жумушу аз металлда энергия көбүрөөк."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "$KE_P=5.0-2.0=3.0$ эВ.",
+        "$KE_Q=5.0-4.0=1.0$ эВ.",
+        "Отношение $3:1$."
+      ],
+      "solution_ky": [
+        "$KE_P=5.0-2.0=3.0$ эВ.",
+        "$KE_Q=5.0-4.0=1.0$ эВ.",
+        "Катыш $3:1$."
+      ],
+      "terms": [
+        {
+          "en": "ratio",
+          "ru": "отношение",
+          "ky": "катыш"
+        },
+        {
+          "en": "work function",
+          "ru": "работа выхода",
+          "ky": "чыгуу жумушу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-photoelectric-032",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "photon-model-evidence",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which observation of the photoelectric effect cannot be explained by the classical wave theory of light?",
+      "options": [
+        {
+          "id": "a",
+          "label": "More intense light can eject more electrons per second",
+          "explain_ru": "Неверно: волна большей интенсивности несёт больше энергии, это объяснимо и волновой теорией.",
+          "explain_ky": "Туура эмес: интенсивдүүрөөк толкун көбүрөөк энергия алып жүрөт, муну толкундук теория да түшүндүрө алат."
+        },
+        {
+          "id": "b",
+          "label": "Electrons leave almost at once, even when the light is very weak",
+          "explain_ru": "Верно: по волновой теории слабому свету понадобилось бы много времени, чтобы накопить нужную энергию.",
+          "explain_ky": "Туура: толкундук теория боюнча алсыз жарыкка керектүү энергияны топтоо үчүн көп убакыт керек болмок."
+        },
+        {
+          "id": "c",
+          "label": "A metal surface can take in energy from light",
+          "explain_ru": "Неверно: передача энергии волной веществу вполне обычна.",
+          "explain_ky": "Туура эмес: толкундун затка энергия бериши кадимки көрүнүш."
+        },
+        {
+          "id": "d",
+          "label": "The ejected electrons can be collected and measured as a current",
+          "explain_ru": "Неверно: измерение тока это свойство электронов, а не света.",
+          "explain_ky": "Туура эмес: токту өлчөө электрондордун касиети, жарыктыкы эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "По волновой теории энергия поступает непрерывно и небольшими порциями.",
+        "На опыте электроны вылетают почти мгновенно даже при слабом свете: энергия приходит сразу целым фотоном."
+      ],
+      "solution_ky": [
+        "Толкундук теория боюнча энергия үзгүлтүксүз, аз-аздан келет.",
+        "Тажрыйбада алсыз жарыкта да электрондор дээрлик заматта учуп чыгат: энергия бүт фотон менен дароо келет."
+      ],
+      "terms": [
+        {
+          "en": "wave theory",
+          "ru": "волновая теория",
+          "ky": "толкундук теория"
+        },
+        {
+          "en": "almost at once",
+          "ru": "почти мгновенно",
+          "ky": "дээрлик заматта"
+        },
+        {
+          "en": "intensity",
+          "ru": "интенсивность",
+          "ky": "интенсивдүүлүк"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42558"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-atomic-structure-031",
+      "topic_key": "m5-atomic-structure",
+      "syllabus_point": "5.2",
+      "skill": "spectral-series",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Which group of transitions in a hydrogen atom includes the lines of its visible spectrum?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Transitions that end at n = 1",
+          "explain_ru": "Неверно: это серия Лаймана, все её линии в ультрафиолете.",
+          "explain_ky": "Туура эмес: бул Лайман сериясы, анын бардык сызыктары ультрафиолетте."
+        },
+        {
+          "id": "b",
+          "label": "Transitions that end at n = 3",
+          "explain_ru": "Неверно: это серия Пашена в инфракрасной области.",
+          "explain_ky": "Туура эмес: бул инфракызыл аймактагы Пашен сериясы."
+        },
+        {
+          "id": "c",
+          "label": "Transitions that end at n = 2",
+          "explain_ru": "Верно: это серия Бальмера, часть её линий лежит в видимой области.",
+          "explain_ky": "Туура: бул Бальмер сериясы, анын сызыктарынын бир бөлүгү көрүнгөн аймакта жатат."
+        },
+        {
+          "id": "d",
+          "label": "Transitions that start at n = 1",
+          "explain_ru": "Неверно: с основного уровня атом только поглощает, причём ультрафиолет.",
+          "explain_ky": "Туура эмес: негизги деңгээлден атом жутат гана, анда да ультрафиолетти."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Переходы на $n=1$ дают ультрафиолет, на $n=3$ инфракрасный свет.",
+        "Видимые линии дают переходы на $n=2$ (серия Бальмера)."
+      ],
+      "solution_ky": [
+        "$n=1$ ге өтүүлөр ультрафиолет, $n=3$ ко өтүүлөр инфракызыл берет.",
+        "Көрүнгөн сызыктарды $n=2$ ге өтүүлөр берет (Бальмер сериясы)."
+      ],
+      "terms": [
+        {
+          "en": "visible spectrum",
+          "ru": "видимый спектр",
+          "ky": "көрүнгөн спектр"
+        },
+        {
+          "en": "Balmer series",
+          "ru": "серия Бальмера",
+          "ky": "Бальмер сериясы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42596"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-nuclear-031",
+      "topic_key": "m5-nuclear",
+      "syllabus_point": "5.3",
+      "skill": "decay-chain",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A nucleus of thorium-232 (atomic number 90) emits 6 alpha particles and 4 beta-minus particles and becomes stable. What are the mass number A and atomic number Z of the final nucleus?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A = 208, Z = 78",
+          "explain_ru": "Неверно: не учтены бета-распады, каждый увеличивает $Z$ на 1.",
+          "explain_ky": "Туура эмес: бета-ажыроолор эске алынган эмес, ар бири $Z$ ти 1 ге көбөйтөт."
+        },
+        {
+          "id": "b",
+          "label": "A = 220, Z = 82",
+          "explain_ru": "Неверно: каждая альфа-частица уносит 4 нуклона, а не 2.",
+          "explain_ky": "Туура эмес: ар бир альфа-бөлүкчө 2 эмес, 4 нуклон алып кетет."
+        },
+        {
+          "id": "c",
+          "label": "A = 208, Z = 82",
+          "explain_ru": "Верно: $A=232-6\\cdot4=208$, $Z=90-6\\cdot2+4=82$ (свинец).",
+          "explain_ky": "Туура: $A=232-6\\cdot4=208$, $Z=90-6\\cdot2+4=82$ (коргошун)."
+        },
+        {
+          "id": "d",
+          "label": "A = 208, Z = 74",
+          "explain_ru": "Неверно: при бета-минус-распаде $Z$ растёт, а не убывает.",
+          "explain_ky": "Туура эмес: бета-минус-ажыроодо $Z$ азайбайт, өсөт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Альфа-распады: $A$ меняется на $-24$, $Z$ на $-12$.",
+        "Бета-минус: $Z$ растёт на 4, $A$ не меняется.",
+        "$A=208$, $Z=82$."
+      ],
+      "solution_ky": [
+        "Альфа-ажыроолор: $A$ 24 кө, $Z$ 12 ге азаят.",
+        "Бета-минус: $Z$ 4 кө өсөт, $A$ өзгөрбөйт.",
+        "$A=208$, $Z=82$."
+      ],
+      "terms": [
+        {
+          "en": "decay chain",
+          "ru": "цепочка распадов",
+          "ky": "ажыроо чынжыры"
+        },
+        {
+          "en": "thorium",
+          "ru": "торий",
+          "ky": "торий"
+        },
+        {
+          "en": "stable nucleus",
+          "ru": "стабильное ядро",
+          "ky": "туруктуу ядро"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-nuclear-032",
+      "topic_key": "m5-nuclear",
+      "syllabus_point": "5.3",
+      "skill": "radiation-in-field",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "A narrow beam of alpha, beta-minus and gamma radiation passes between two oppositely charged plates. Which radiation bends towards the positive plate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Alpha radiation",
+          "explain_ru": "Неверно: альфа-частицы положительны и отклоняются к отрицательной пластине.",
+          "explain_ky": "Туура эмес: альфа-бөлүкчөлөр оң заряддуу, терс пластинага бурулат."
+        },
+        {
+          "id": "b",
+          "label": "Gamma radiation",
+          "explain_ru": "Неверно: гамма-кванты не имеют заряда и не отклоняются.",
+          "explain_ky": "Туура эмес: гамма кванттарынын заряды жок, алар бурулбайт."
+        },
+        {
+          "id": "c",
+          "label": "Alpha and gamma radiation",
+          "explain_ru": "Неверно: альфа уходит к отрицательной пластине, а гамма не отклоняется вовсе.",
+          "explain_ky": "Туура эмес: альфа терс пластинага кетет, ал эми гамма такыр бурулбайт."
+        },
+        {
+          "id": "d",
+          "label": "Beta-minus radiation",
+          "explain_ru": "Верно: это электроны с отрицательным зарядом, они притягиваются к положительной пластине.",
+          "explain_ky": "Туура: бул терс заряддуу электрондор, алар оң пластинага тартылат."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Отрицательные частицы притягиваются к положительной пластине.",
+        "Бета-минус-излучение это электроны."
+      ],
+      "solution_ky": [
+        "Терс бөлүкчөлөр оң пластинага тартылат.",
+        "Бета-минус нурлануу бул электрондор."
+      ],
+      "terms": [
+        {
+          "en": "charged plates",
+          "ru": "заряженные пластины",
+          "ky": "заряддалган пластиналар"
+        },
+        {
+          "en": "deflection",
+          "ru": "отклонение",
+          "ky": "бурулуу"
+        },
+        {
+          "en": "beta-minus radiation",
+          "ru": "бета-минус-излучение",
+          "ky": "бета-минус нурлануу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42623"
+        ]
+      }
+    }
+  ]
+}

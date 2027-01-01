@@ -1,0 +1,7 @@
+{
+  "figure_key": "photoelectric-graph",
+  "view_box": "0 0 400 300",
+  "alt_ru": "График максимальной кинетической энергии фотоэлектронов от частоты света. Прямая начинается в точке f₀ на оси частот, её наклон равен постоянной Планка h, а пунктирное продолжение пересекает вертикальную ось в точке −W.",
+  "alt_ky": "Фотоэлектрондордун эң чоң кинетикалык энергиясынын жарыктын жыштыгынан көз карандылык графиги. Түз сызык жыштык огундагы f₀ чекитинен башталат, анын жантайышы Планк туруктуусу h ка барабар, ал эми үзүк сызык вертикалдуу окту −W чекитинде кесет.",
+  "alt_en": "Graph of the maximum kinetic energy of photoelectrons against the frequency of light. The straight line starts at f₀ on the frequency axis, its slope is Planck's constant h, and its dashed extension meets the vertical axis at −W."
+}

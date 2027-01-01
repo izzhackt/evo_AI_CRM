@@ -6,8 +6,10 @@ import { parseMathJaxSvg, typesetTex } from "@/features/learning/math/mathjax-sv
 import { splitMathText } from "@web/lib/portal/csca";
 
 const DIR = path.join(__dirname, "../../../test-fixtures/csca");
-/** Весь выпуск контента математики CSCA (28 файлов уроков, 228 заданий, формы, темы): то, что студент увидит в приложении. */
-const CONTENT_DIR = path.join(__dirname, "../../../../../docs/design/portal/content/csca/math");
+/** Весь выпуск контента CSCA по предметам (уроки, задания, формы, темы): то, что студент увидит в приложении. */
+const CONTENT_ROOT = path.join(__dirname, "../../../../../docs/design/portal/content/csca");
+const SUBJECTS = ["math", "physics"];
+const CONTENT_DIRS = SUBJECTS.map((subject) => path.join(CONTENT_ROOT, subject));
 
 /** Все `.json` каталога и вложенных каталогов, по имени. */
 function jsonFiles(dir: string): string[] {
@@ -39,7 +41,7 @@ function formulasOf(file: string, found: Set<string>): void {
 function allFormulas(): Set<string> {
   const found = new Set<string>();
   for (const file of readdirSync(DIR).filter((n) => n.startsWith("csca_") && !n.includes(".error"))) formulasOf(path.join(DIR, file), found);
-  for (const file of jsonFiles(CONTENT_DIR)) formulasOf(file, found);
+  for (const file of CONTENT_DIRS.flatMap(jsonFiles)) formulasOf(file, found);
   return found;
 }
 
@@ -109,24 +111,26 @@ describe("TeX: набор MathJax (SVG, без WebView)", () => {
 /** Команды TeX, разрешённые контрактом §14 (docs/portal/csca-contract.md): шире этого набора формулы контента быть не должны. */
 const CONTRACT_COMMANDS = new Set(
   ("frac sqrt log ln sin cos tan lim to infty in mathbb cdot times leq geq ne pm Rightarrow Leftrightarrow left right quad Delta parallel perp pi " +
-    "alpha beta theta mu sigma omega varphi approx circ ldots cap cup subseteq emptyset notin").split(" "),
+    "alpha beta theta mu sigma omega varphi approx circ ldots cap cup subseteq emptyset notin " +
+    // Физика и химия (31.12.2026): единицы, векторы, средние, греческие буквы и стрелка реакции.
+    "mathrm vec bar lambda rho nu tau eta gamma varepsilon epsilon phi Phi Omega Sigma propto angle rightarrow").split(" "),
 );
 
 /** Строки выпуска, где формулы бывают: (файл, ключ, текст). */
 function contentStrings(): { file: string; key: string | null; text: string }[] {
   const out: { file: string; key: string | null; text: string }[] = [];
-  for (const file of jsonFiles(CONTENT_DIR)) {
-    walkStrings(JSON.parse(readFileSync(file, "utf8")), null, (text, key) => out.push({ file: path.relative(CONTENT_DIR, file), key, text }));
+  for (const file of CONTENT_DIRS.flatMap(jsonFiles)) {
+    walkStrings(JSON.parse(readFileSync(file, "utf8")), null, (text, key) => out.push({ file: path.relative(CONTENT_ROOT, file), key, text }));
   }
   return out;
 }
 
-describe("TeX: весь выпуск контента математики CSCA (аудит паритета, U14)", () => {
+describe("TeX: весь выпуск контента CSCA (аудит паритета, U14)", () => {
   it("выпуск прочитан целиком: файлы уроков, задания и формы", () => {
-    const files = jsonFiles(CONTENT_DIR).map((file) => path.relative(CONTENT_DIR, file));
-    expect(files.filter((name) => name.startsWith("lessons/")).length).toBeGreaterThanOrEqual(28);
-    expect(files).toEqual(expect.arrayContaining(["items.json", "forms.json", "topics.json", "release.json"]));
-    const items = JSON.parse(readFileSync(path.join(CONTENT_DIR, "items.json"), "utf8")).items as unknown[];
+    const files = CONTENT_DIRS.flatMap(jsonFiles).map((file) => path.relative(CONTENT_ROOT, file));
+    expect(files.filter((name) => name.startsWith("math/lessons/")).length).toBeGreaterThanOrEqual(28);
+    expect(files).toEqual(expect.arrayContaining(["math/items.json", ...SUBJECTS.flatMap((subject) => ["forms.json", "topics.json", "release.json"].map((name) => `${subject}/${name}`))]));
+    const items = JSON.parse(readFileSync(path.join(CONTENT_ROOT, "math", "items.json"), "utf8")).items as unknown[];
     expect(items.length).toBeGreaterThanOrEqual(228);
     // Строки разных видов: условия, варианты, объяснения, шаги решения, блоки уроков.
     expect(contentStrings().length).toBeGreaterThan(5000);

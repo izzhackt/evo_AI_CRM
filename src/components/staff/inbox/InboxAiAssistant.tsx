@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icons";
+import { companyFactDateLabel } from "@/lib/ai-agents/company-facts";
 import { AI_CONSENT_MISSING_CODE } from "@/lib/ai-agents/consent";
 import {
   aiErrorBlocked,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/v3/ai-agent";
 
 import { InboxAiAutosend } from "./InboxAiAutosend";
+import { InboxAiNextStep, InboxAiProfile, type PackageState } from "./InboxAiInsights";
 import { InboxAiMemory } from "./InboxAiMemory";
 
 /**
@@ -161,7 +163,8 @@ function SourceRow({
   onToggle,
 }: Readonly<{ source: AiSource; open: boolean; highlighted: boolean; onToggle: () => void }>) {
   const id = useId();
-  const place = sourcePlace(source);
+  const place = source.kind === "document" ? sourcePlace(source)
+    : [source.kind === "fact" ? "Факт компании" : "Каталог вузов", source.checkedOn ? `проверено ${companyFactDateLabel(source.checkedOn)}` : null].filter(Boolean).join(", ");
   const [whole, setWhole] = useState(false);
   const internal = source.audience === "internal";
   const long = (source.quote?.length ?? 0) > QUOTE_CLAMP_FROM;
@@ -237,7 +240,10 @@ export function InboxAiAssistant({
   config,
   triggerSlot,
   fieldHasText,
+  fieldHasFiles,
   onInsert,
+  onInsertPackage,
+  onHasPackage,
   autoreply = true,
 }: Readonly<{
   conversationId: string;
@@ -247,8 +253,14 @@ export function InboxAiAssistant({
   triggerSlot: HTMLElement | null;
   /** В поле ответа есть текст: добавленный ответ остаётся «Уже в поле ответа», пока поле не опустеет. */
   fieldHasText: boolean;
+  /** К полю приложены файлы: пакет может состоять из одних файлов. */
+  fieldHasFiles: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
   onInsert: (text: string) => void;
+  /** Кладёт пакет быстрых ответов в поле (текст и файлы); `false` — пакета нет или список не прочитан. */
+  onInsertPackage: (id: string) => Promise<boolean>;
+  /** Есть ли этот пакет в списке быстрых ответов самого сотрудника. */
+  onHasPackage: (id: string) => Promise<boolean>;
   /** Ночной автоответчик этого чата; в Instagram его нет (476). */
   autoreply?: boolean;
 }>) {
@@ -273,6 +285,8 @@ export function InboxAiAssistant({
   const [inserting, setInserting] = useState<"reply" | "question" | null>(null);
   /** Что из этого ответа уже добавлено в поле — до того, как поле опустеет. */
   const [inserted, setInserted] = useState<Readonly<{ answerId: string; reply: boolean; question: boolean }> | null>(null);
+  /** Пакет этого ответа: живёт здесь, чтобы свёрнутое и открытое снова окно не добавило его второй раз. */
+  const [packed, setPacked] = useState<Readonly<{ answerId: string; state: PackageState }> | null>(null);
   const [openSources, setOpenSources] = useState<readonly number[]>([]);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -288,6 +302,13 @@ export function InboxAiAssistant({
   if (seenFieldText !== fieldHasText) {
     setSeenFieldText(fieldHasText);
     if (!fieldHasText && inserted) setInserted(null);
+  }
+  // Поле снова пусто — отправили или убрали: пакет можно добавить ещё раз.
+  const fieldFilled = fieldHasText || fieldHasFiles;
+  const [seenFieldFilled, setSeenFieldFilled] = useState(fieldFilled);
+  if (seenFieldFilled !== fieldFilled) {
+    setSeenFieldFilled(fieldFilled);
+    if (!fieldFilled && packed?.state === "added") setPacked(null);
   }
 
   const finishStream = useCallback(() => {
@@ -600,6 +621,16 @@ export function InboxAiAssistant({
     }
   }
 
+  async function insertPackage(answerId: string, id: string) {
+    setPacked({ answerId, state: "adding" });
+    const added = await onInsertPackage(id).catch(() => false);
+    setPacked({ answerId, state: added ? "added" : "failed" });
+    if (added) {
+      setAnnouncement("Пакет добавлен в поле — отправьте сами");
+      collapse(false);
+    }
+  }
+
   function selectSource(n: number) {
     setHighlight(n);
     setOpenSources((previous) => (previous.includes(n) ? previous : [...previous, n]));
@@ -832,6 +863,10 @@ export function InboxAiAssistant({
               {note ? <p className="v3-ai-flag" data-tone="danger" role="alert" data-testid="v3-ai-note">{note}</p> : null}
             </div>
 
+            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} result={result} stale={isStale}
+              packageState={packed?.answerId === ready.answerId ? packed.state : "idle"}
+              onAddPackage={(id) => void insertPackage(ready.answerId, id)} onHasPackage={onHasPackage} /> : null}
+
             {ready && result && result.question.trim() ? (
               <section className="v3-ai-section" aria-labelledby={`${titleId}-question`}>
                 <h3 id={`${titleId}-question`} className="t-caption text-fg-3">Стоит уточнить</h3>
@@ -846,6 +881,8 @@ export function InboxAiAssistant({
                 </button>
               </section>
             ) : null}
+
+            {ready && result ? <InboxAiProfile titleId={titleId} result={result} /> : null}
 
             {ready && result ? (
               <section className="v3-ai-section" aria-labelledby={`${titleId}-sources`}>

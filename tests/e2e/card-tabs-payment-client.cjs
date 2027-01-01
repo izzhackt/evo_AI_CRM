@@ -151,6 +151,25 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       await context.close();
     }
 
+    // Оплата больше договора (проверка 30.12.2026, №14): сначала вопрос, в действие уходит только после «Да, сохранить».
+    {
+      const { context, page, errors } = await open("same", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      await slot.locator("input[name=amount]").fill("100000");
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      const question = slot.getByTestId("v3-save-confirm");
+      const asked = (await question.innerText()).replace(/\s+/gu, " ");
+      const held = (await calls(page)).length;
+      await question.getByRole("button", { name: "Да, сохранить" }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: a payment above the contract is asked about before it is sent`, /Оплата больше договора, верно\? Переплата/u.test(asked)
+        && held === 0 && call.action === "recordCasePaymentAction" && field(call, "amount") === "100000" && errors.length === 0, { asked, held, call, errors });
+      await context.close();
+    }
+
     // Курс EVO: рядом с «Осталось» и под полем суммы - сомы, и они меняются, пока сумму печатают; отправляется прежняя сумма в валюте.
     {
       const { context, page, errors } = await open("kgs", key);

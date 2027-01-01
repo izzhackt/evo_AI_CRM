@@ -14,10 +14,11 @@ import { coverageHref, type StudentsCoverage } from "./students-coverage-view";
 const LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg";
 
 /**
- * «Сменить куратора» прямо в карточке дела (чек-лист 23.11): та же форма замещения, что в «Нагрузке кураторов»
+ * «Назначить замещение» прямо в карточке дела (чек-лист 23.11): та же форма замещения, что в «Нагрузке кураторов»
  * (`manage_case_coverage`, перенос задач, плановый возврат), но в боковой панели, без ухода со страницы. Панель
  * открыта адресом `panel=curator`; закрыть — вернуться на тот же адрес без панели. Постоянной смены куратора без
- * возврата в базе нет: это замещение, и форма так и говорит.
+ * возврата в базе нет: это замещение, поэтому кнопка и заголовок так и называются. Замещение уже идёт — в панели
+ * возврат дела, и заголовок «Замещение куратора».
  *
  * Как у «Нагрузки кураторов»: прочитанное однажды не пропадает при неудачном перечитывании — форма остаётся с
  * черновиком (сама не даёт отправить без свежих данных). Esc в поле не закрывает панель (`sheetEscape`), а пока
@@ -48,7 +49,7 @@ export function CuratorChangeSheet({ coverage, requestId, today, closeHref }: Re
   // Куратора уже сменили (закладка, другой сотрудник): форма показывает актуального, а это сказано строкой.
   const moved = preview !== null && curatorId !== null && preview.owner_id !== curatorId;
   return (
-    <DetailSheet title="Сменить куратора" open={open} onOpenChange={close}
+    <DetailSheet title={preview?.coverage ? "Замещение куратора" : "Назначить замещение"} open={open} onOpenChange={close}
       onEscapeKeyDown={(event) => { if (pending) { event.preventDefault(); return; } sheetEscape(event); }}>
       {moved ? <p role="status" className="t-body-compact text-fg-2">Куратор этого дела уже сменился: форма — по актуальному назначению.</p> : null}
       {lastCurators ? (
@@ -56,7 +57,7 @@ export function CuratorChangeSheet({ coverage, requestId, today, closeHref }: Re
           returnHref={closeHref} onPendingChange={setPending} />
       ) : null}
       {!lastCurators || (ready && !preview) ? (
-        <p role="alert" className="t-body-compact text-fg-2">Данные для смены куратора сейчас недоступны. Закройте панель и попробуйте ещё раз.</p>
+        <p role="alert" className="t-body-compact text-fg-2">Данные для замещения сейчас недоступны. Закройте панель и попробуйте ещё раз.</p>
       ) : null}
       {curatorId ? <Link href={coverageHref(curatorId)} className={LINK}>Все дела куратора — в «Нагрузке кураторов»</Link> : null}
     </DetailSheet>

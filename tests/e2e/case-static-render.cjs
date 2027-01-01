@@ -251,6 +251,9 @@ function draft(fields = {}) {
     documents: fields.documents === false ? [] : fields.documentGroups ?? DOCUMENTS,
     otherFiles: [], budget: null, currency: null, payments: [], paid: fields.paid ?? null, remaining: fields.remaining ?? null,
     paidPercent: fields.paidPercent ?? null,
+    // Доля от стоимости договора (обычный случай); «по графику» сценарий задаёт сам.
+    paidBasis: fields.paidBasis ?? (fields.paidPercent == null ? null : "contract"), paidRemaining: fields.paidRemaining ?? fields.remaining ?? null,
+    overpaid: fields.overpaid ?? null,
     admissions: {
       studentCaseId: CASE_ID, caseState: fields.state ?? "active", direction: fields.direction === undefined ? "CN" : fields.direction,
       applications: APPLICATIONS, applicationIntakes: null,
@@ -1107,7 +1110,7 @@ async function drawerCheck() {
         check(after.inside && now.focused === "button:Нужно уточнить" && now.pressed.join() === "Нужно уточнить",
           `${w}: after «Нужно уточнить» focus stays in the panel, on the chosen decision (${now.focused})`);
         const answerText = await page.getByTestId("v3-case-accept-context").innerText();
-        check(answerText.replace(/\s+/gu, " ").includes("Текущий ответ Нужно уточнение от Sales Уточните, оплачен ли перевод аттестата."),
+        check(answerText.replace(/\s+/gu, " ").includes("Текущий ответ Нужно уточнение от продаж Уточните, оплачен ли перевод аттестата."),
           `${w}: the panel's «Текущий ответ» is the saved clarification`);
         const calls = await page.evaluate(() => window.__s360.calls);
         const call = calls[index] ?? {};
@@ -1193,6 +1196,8 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
 const { CaseCabinetAccount } = require("@/components/staff/profile/CaseCabinetAccount");
+const { CaseCabinetCard } = require("@/components/staff/profile/CaseCabinetCard");
+const { cabinetCardView } = require("@/components/staff/profile/cabinet-card-view");
 const h = React.createElement;
 window.__cab = { calls: [], refreshes: 0, flips: 0 };
 const fixture = JSON.parse(document.getElementById("cabinet-fixture").textContent);
@@ -1204,15 +1209,21 @@ function Page() {
     refresh() { window.__cab.refreshes += 1; setTimeout(() => { window.__cab.flips += 1; setPhase({ mode: "reset", label: "Выдать новый пароль" }); }, 0); },
     push() {}, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {},
   }), []);
+  // Карточка вокруг действия, как в деле: до открытия — «Портала нет», после — строки открытого портала с логином.
+  const view = cabinetCardView({
+    caseState: "active", application: null, canDecide: false, today: "2026-09-23",
+    cabinet: phase.mode === "open" ? { state: "none", refusal: null, login: null, email: null, lastSignInAt: null }
+      : { state: "open", refusal: "case_has_cabinet", login: "aidai.chynarova", email: null, lastSignInAt: null },
+  });
   return h(AppRouterContext.Provider, { value: router },
     h("main", { className: "p-6" },
       h("section", { "data-testid": "cabinet-slot", className: "max-w-xl space-y-3" },
         h("p", { "data-testid": "cabinet-phase" }, phase.mode === "open" ? "Портал не открыт" : "Портал открыт"),
-        h(CaseCabinetAccount, {
+        h(CaseCabinetCard, { view, action: h(CaseCabinetAccount, {
           studentCaseId: fixture.caseId, requestId: fixture.requestId, firstName: "Айдай", lastName: "Чынарова",
           portalOrigin: "https://app.example.invalid", mode: phase.mode,
           reset: { requestId: fixture.resetRequestId, login: "aidai.chynarova", email: null, label: phase.label },
-        }))));
+        }) }))));
 }
 createRoot(document.getElementById("root")).render(h("div", { className: "v3-world" }, h(Page)));
 `;
@@ -1325,6 +1336,8 @@ async function cabinetCheck() {
         check(phase === "Портал открыт" && await created.isVisible() && (await created.innerText()).includes("Временный пароль: 482915"),
           `${w}: after the card refreshes («Портал не открыт» → «Портал открыт») the password shown once is still on screen`);
         check(await page.getByRole("button", { name: "Выдать новый пароль" }).count() === 0, `${w}: the new-password button does not replace the shown password`);
+        check(await page.getByText("Логин: aidai.chynarova").filter({ visible: true }).count() === 1,
+          `${w}: the refreshed card does not write the login a second time next to the shown password`);
         await page.screenshot({ path: join(outDir, `cabinet-created-${w}.png`) });
         await page.getByRole("button", { name: "Скопировать сообщение для WhatsApp" }).click();
         const clip = await page.evaluate(() => window.__clip);
@@ -1356,6 +1369,7 @@ async function cabinetCheck() {
         await opener.waitFor();
         check(await page.locator('button[type="submit"]').count() === 0, `${w}: «${label}» is not a submit: nothing is sent before the confirmation`);
         check(await page.getByLabel("Имя").count() === 0, `${w}: «${label}»: there is no form to open a cabinet`);
+        check(await page.getByText("Логин: aidai.chynarova").filter({ visible: true }).count() === 1, `${w}: «${label}»: the card names the login`);
         await opener.click();
         const confirm = page.getByTestId("case-cabinet-reset-confirm");
         await confirm.waitFor();
@@ -1378,6 +1392,7 @@ async function cabinetCheck() {
         check(calls.length === 1 && calls[0].action === "reset" && calls[0].fields.student_case_id === CASE_ID && calls[0].fields.request_id === `${uuid("12121212", 21)}`
           && Object.keys(calls[0].fields).sort().join() === "request_id,student_case_id", `${w}: the reset sends exactly the case and its own request id, once`);
         check(await focused(page) === "div:case-cabinet-reset-done", `${w}: focus moves to the new password, which the staff member dictates or copies`);
+        check(await page.getByText("Логин: aidai.chynarova").filter({ visible: true }).count() === 1, `${w}: «${label}»: the login is written once next to the new password`);
         await page.getByRole("button", { name: "Скопировать сообщение для WhatsApp" }).click();
         const clip = await page.evaluate(() => window.__clip);
         check(clip.length === 1 && clip[0] === RESET_MESSAGE, `${w}: «${label}»: the copied message names the login and the new password`);

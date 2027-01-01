@@ -7,7 +7,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 import * as access from "../src/lib/platform-access.ts";
+import * as salesContract from "../src/lib/platform-sales-register-contract.ts";
 import * as wording from "../src/lib/v3/wording.ts";
+import * as dateWarnings from "../src/lib/date-warnings.ts";
 import * as profileTypes from "../src/components/staff/profile/types.ts";
 import * as stripView from "../src/components/staff/profile/handoff-strip-view.ts";
 
@@ -25,9 +27,13 @@ function compile(path, resolve = require) {
   return compiledModule.exports;
 }
 const pill = compile("src/components/staff/Pill.tsx");
+const dateWarning = compile("src/components/staff/blocks/DateWarning.tsx", id => (id === "@/lib/date-warnings" ? dateWarnings : require(id)));
+const warnedDate = compile("src/components/staff/blocks/WarnedDateInput.tsx", id => (id === "./DateWarning" ? dateWarning : require(id)));
 const ui = compile("src/components/ui.tsx");
 const icons = compile("src/components/icons.tsx");
 const unavailableAction = () => { throw new Error("SSR outcome check never executes a server mutation"); };
+const moneyInput = compile("src/lib/money-input.ts");
+const amountInput = compile("src/components/staff/blocks/AmountInput.tsx", (id) => (id === "@/lib/money-input" ? moneyInput : require(id)));
 // Actual component, React, Link and visual components; only server-action
 // references are inert. This is not real Auth or browser acceptance.
 //
@@ -39,6 +45,7 @@ const unavailableAction = () => { throw new Error("SSR outcome check never execu
 // slice — is dropped too.
 const component = compile("src/components/staff/profile/ProfileSalesTransition.tsx", id => {
   if (id === "@/lib/platform-access") return access;
+  if (id === "@/lib/platform-sales-register-contract") return salesContract;
   if (id === "@/lib/v3/wording") return wording;
   if (id === "@/components/ui") return ui;
   if (id === "@/components/icons") return icons;
@@ -48,6 +55,9 @@ const component = compile("src/components/staff/profile/ProfileSalesTransition.t
   };
   if (id === "@/lib/platform-handoff-acknowledgement-actions") return { respondToHandoffAction: unavailableAction };
   if (id === "./handoff-strip-view") return stripView;
+  if (id === "../blocks/DateWarning") return dateWarning;
+  if (id === "../blocks/WarnedDateInput") return warnedDate;
+  if (id === "../blocks/AmountInput") return amountInput;
   return require(id);
 });
 

@@ -35,9 +35,12 @@ export async function UniversityProgramsTab({
   packetsInitiallyOpen = false,
   packetApplicationId = null,
   nextUi = false,
+  portalOpen = null,
 }: {
   actor: ActivePlatformActor;
   draft: ProfileDraft;
+  /** Открыт ли Портал студента; null — не прочитано. */
+  portalOpen?: boolean | null;
   /** Адрес этой вкладки с возвратом (`hrefFor("route")`) — для «⋯ → Пакет партнёру». */
   routeHref: string;
   packetsInitiallyOpen?: boolean;
@@ -56,7 +59,7 @@ export async function UniversityProgramsTab({
   return (
     <UniversityProgramsView actor={actor} draft={draft} routeHref={routeHref} partnerDetails={partnerDetails}
       preparations={preparations} packets={packets} packetsInitiallyOpen={packetsInitiallyOpen}
-      packetApplicationId={packetApplicationId} nowIso={new Date().toISOString()} nextUi={nextUi} />
+      packetApplicationId={packetApplicationId} nowIso={new Date().toISOString()} nextUi={nextUi} portalOpen={portalOpen} />
   );
 }
 
@@ -89,9 +92,11 @@ export function UniversityProgramsView({
   packetApplicationId = null,
   nowIso,
   nextUi = false,
+  portalOpen = null,
 }: {
   actor: ActivePlatformActor;
   draft: ProfileDraft;
+  portalOpen?: boolean | null;
   routeHref: string;
   partnerDetails: readonly ApplicationPartnerDetails[];
   preparations: StaffPreparationRead<readonly CatalogPreparation[]>;
@@ -138,6 +143,8 @@ export function UniversityProgramsView({
           canSelect={canSelect}
           canInitialize={canSelect && staffHasPermission(actor, "document.read.full") && staffHasPermission(actor, "document.manage")}
           initialPreparations={preparations}
+          portalOpen={portalOpen}
+          countryCode={admissions.countryCode ?? null}
         />
       ) : null}
     </>

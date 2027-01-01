@@ -85,7 +85,7 @@ function ApplicationCreateForm({
             <ApplicationCountryField />
             <ApplicationDegreeField />
             <label>
-              <span className={fieldLabelCls}>Ссылка на подтверждение</span>
+              <span className={fieldLabelCls}>Ссылка или номер подтверждения</span>
               <input name="evidence_reference" maxLength={1000} className={inputCls} />
             </label>
             <label>

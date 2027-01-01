@@ -3,8 +3,10 @@
 // Чистые функции проверяются как есть; разметка и CSS - по исходникам, а страницы целиком - в tests/ui-next-card.test.mjs и
 // tests/v3-case-work.test.mjs (настоящая сборка на синтетических данных). Данные здесь выдуманы.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { aiConsentLine } from "../src/lib/ai-agents/consent.ts";
 import {
@@ -106,6 +108,8 @@ test("#9: строка сводки — «Документы 0/21 · Оплат�
   assert.equal(line({ documents: counts(0, 21), documentsAwaitCurator: false, payment: { percent: 50 } }), "Документы 0/21 · Оплата 50%");
   assert.equal(line({ documents: counts(21, 21), documentsAwaitCurator: false, payment: { percent: 100 } }), "Документы 21/21 · Оплата 100%");
   assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: { percent: 10 } }), "Оплата 10%", "нет чтения документов — части нет, а не «0»");
+  assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: { percent: 100, basis: "schedule" } }), "Оплата 100% по графику", "без стоимости договора - доля по графику, и это сказано");
+  assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: { percent: 10, basis: "contract" } }), "Оплата 10%");
   assert.equal(line({ documents: counts(1, 2), documentsAwaitCurator: false, payment: null }), "Документы 1/2", "оплаты не видно — части нет");
   assert.equal(line({ documents: counts(0, 0), documentsAwaitCurator: false, payment: { percent: null } }), "Документы чек-лист не собран · Оплата плана платежей нет");
   assert.equal(line({ documents: counts(0, 5), documentsAwaitCurator: true, payment: null }), "Документы ждут куратора");
@@ -121,10 +125,10 @@ test("#9: куратор и направление с их действиями 
   // Документы и оплата с 08.12.2026 — в «Ходе дела» слева, под задачами.
   const progress = read("src/components/staff/profile/next/CaseProgressCard.tsx");
   for (const label of ["Документы", "Оплата"]) assert.match(progress, new RegExp(`label: "${label}"`, "u"), label);
-  // Значения — те же, что были в шапке: «Сменить куратора» и «Задать направление / Сменить» не потеряны.
-  const values = read("src/components/staff/profile/CaseOverview.tsx");
-  assert.match(values, /Сменить куратора/u);
-  assert.match(values, /<CaseDirection studentCaseId=\{input\.studentCaseId\}/u);
+  // Значения — те же, что были в шапке: замещение куратора и «Задать направление / Сменить» не потеряны (настоящая сборка дела).
+  const admin = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("./e2e/case-static-render.cjs", import.meta.url)), "--json"],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).find((surface) => surface.name === "admin").html;
+  assert.match(admin.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Направление Китай Сменить направление Куратор [^·]*? Назначить замещение /u);
 });
 
 test("#9: вкладки — «Обзор», «Документы», «Вузы», «Деньги», «История»; «Анкета» — раздел «Обзора» у дела; те же права", () => {

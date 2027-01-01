@@ -9,6 +9,7 @@ import {
   PALETTE_MIN_QUERY,
   isPaletteShortcut,
   paletteDestinations,
+  paletteHasText,
   paletteMatches,
   paletteQuery,
   paletteSearchAccess,
@@ -31,6 +32,7 @@ type Option = Readonly<{
   key: string;
   label: string;
   meta: string | null;
+  details?: readonly string[];
   icon: IconName;
   /** Переход по адресу или «Создать задачу» (тот же диалог, что у меню). */
   target: Readonly<{ kind: "navigate"; href: string }> | Readonly<{ kind: "create-task" }>;
@@ -171,6 +173,7 @@ export function CommandPalette({ actor, navigation }: Readonly<{ actor: ActivePl
     key: `${kind}:${row.id}`,
     label: row.label,
     meta: row.meta ?? (kind === "lead" ? "Лид" : "Дело студента"),
+    details: row.details,
     icon: kind === "lead" ? "funnel" : "users",
     target: { kind: "navigate", href: row.href },
   }));
@@ -189,7 +192,8 @@ export function CommandPalette({ actor, navigation }: Readonly<{ actor: ActivePl
   const searching = searchQuery !== null && (remote === null || remote.query !== searchQuery || remote.status === "loading");
   const notes = result ? [groupNote(result.students, "студентов"), groupNote(result.leads, "лидов")].filter(Boolean) : [];
   const whom = searchable.students && searchable.leads ? "Студентов и лидов" : searchable.students ? "Студентов" : "Лидов";
-  const status = (searchable.students || searchable.leads) && trimmed.length > 0 && trimmed.length < PALETTE_MIN_QUERY
+  const status = trimmed && !paletteHasText(trimmed) ? "Ничего не найдено."
+    : (searchable.students || searchable.leads) && trimmed.length > 0 && trimmed.length < PALETTE_MIN_QUERY
     ? `${whom} ищем от двух символов.`
     : searching ? "Ищем…"
     : remote?.status === "failed" && remote.query === searchQuery ? "Поиск не удался. Повторите."
@@ -296,7 +300,10 @@ export function CommandPalette({ actor, navigation }: Readonly<{ actor: ActivePl
                     className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-nav px-3 py-1.5 ${selected ? "bg-surface-2 text-fg" : "text-fg-2"}`}
                   >
                     <Icon name={option.icon} size={18} className="shrink-0 text-fg-3" />
-                    <span className="min-w-0 flex-1 truncate t-item text-fg">{option.label}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate t-item text-fg">{option.label}</span>
+                      {option.details ? <span className="flex gap-x-3 truncate t-meta text-fg-2">{option.details.map((detail) => <span key={detail}>{detail}</span>)}</span> : null}
+                    </span>
                     {option.meta ? <span className="max-w-[45%] shrink-0 truncate t-meta text-fg-2">{option.meta}</span> : null}
                     {selected ? <Icon name="arrow-right" size={16} className="shrink-0 text-fg-3" /> : null}
                   </div>

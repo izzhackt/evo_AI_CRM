@@ -10,7 +10,7 @@ export type CaseSummaryPart = Readonly<{ key: "documents" | "payment"; label: st
 export function caseSummaryParts(input: Readonly<{
   documents: StudentCaseChecklistCounts | null;
   documentsAwaitCurator: boolean;
-  payment: Readonly<{ percent: number | null }> | null;
+  payment: Readonly<{ percent: number | null; basis?: "contract" | "schedule" | null }> | null;
 }>): readonly CaseSummaryPart[] {
   const parts: CaseSummaryPart[] = [];
   if (input.documentsAwaitCurator) {
@@ -26,7 +26,8 @@ export function caseSummaryParts(input: Readonly<{
     parts.push({
       key: "payment",
       label: "Оплата",
-      value: input.payment.percent === null ? "плана платежей нет" : `${input.payment.percent}%`,
+      // Без стоимости договора доля считается от суммы платежей графика — это сказано словом.
+      value: input.payment.percent === null ? "плана платежей нет" : `${input.payment.percent}%${input.payment.basis === "schedule" ? " по графику" : ""}`,
     });
   }
   return parts;

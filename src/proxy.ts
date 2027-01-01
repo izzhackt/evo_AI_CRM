@@ -74,6 +74,30 @@ function copyResponseCookies(source: NextResponse, target: NextResponse) {
   return target;
 }
 
+/** Маршруты, которых нет ни для кого: скрытый 404 раньше входа. */
+function isHiddenRoute(path: string): boolean {
+  return path === "/register" || path.startsWith("/register/")
+    || path === "/auth/platform-session" || path.startsWith("/auth/platform-session/")
+    || isRetiredPlatformRoute(path);
+}
+
+/**
+ * `/tasks/` открывается как `/tasks`: один переход на адрес без черты в конце (`next.config.ts` выключает редирект
+ * Next — он увёл бы и API, чьи «почти такие же» адреса с чертой отклоняются). Скрытый и без черты адрес остаётся
+ * скрытым. Начальные черты схлопнуты в одну, иначе `//чужой.сайт/` стал бы переходом на другой сайт; адрес строится
+ * заново, потому что копия `nextUrl` черту сохраняет.
+ */
+function trailingSlashRedirect(request: NextRequest, id: string): NextResponse | null {
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/" || !pathname.endsWith("/") || pathname.startsWith("/api/")
+    || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  const bare = `/${pathname.replace(/^\/+|\/+$/gu, "")}`;
+  if (isHiddenRoute(bare)) return null;
+  const response = setResponseHeaders(NextResponse.redirect(new URL(`${bare}${search}`, request.url), 308), id);
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
+
 function hiddenNotFound(id: string) {
   const response = new NextResponse(null, { status: 404 });
   response.headers.set("x-request-id", id);
@@ -319,15 +343,10 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  if (
-    path === "/register" ||
-    path.startsWith("/register/") ||
-    path === "/auth/platform-session" ||
-    path.startsWith("/auth/platform-session/") ||
-    isRetiredPlatformRoute(path)
-  ) {
-    return hiddenNotFound(id);
-  }
+  const slashRedirect = observabilityPathCandidate ? null : trailingSlashRedirect(request, id);
+  if (slashRedirect) return slashRedirect;
+
+  if (isHiddenRoute(path)) return hiddenNotFound(id);
 
   if (path === "/api/readiness" || path === "/metrics") {
     const response = nextResponse(requestHeaders);

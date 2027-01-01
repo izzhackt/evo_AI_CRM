@@ -39,7 +39,7 @@ export function CuratorCoverageForm({ preview, curators, requestId, today, retur
   /** Сегодня в Бишкеке, YYYY-MM-DD. */
   today: string;
   /**
-   * Форма открыта из карточки дела («Сменить куратора»): после сохранения и по «Отмене» — назад в карточку, а не на
+   * Форма открыта из карточки дела («Назначить замещение»): после сохранения и по «Отмене» — назад в карточку, а не на
    * «Нагрузку кураторов». null — прежнее поведение раздела «Нагрузка кураторов».
    */
   returnHref?: string | null;
@@ -101,7 +101,7 @@ function CoverageDraft({ preview, curators, requestId, readUnavailable, today, r
         <p className="mt-1 text-sm text-fg-2">
           {returning
             ? `Дело вернётся: ${destinationName ?? "прежний куратор"}. Открытые задачи — указанным ниже исполнителям.`
-            : "Заместитель станет единственным куратором этого студента. Возврат подтверждает Admin вручную."}
+            : "Заместитель станет единственным куратором этого студента. Возврат подтверждает администратор вручную."}
         </p>
         {reviewed.coverage ? <p className="mt-1 text-sm text-fg-2">Плановый возврат: <CoverageDueTime value={{ due_on: reviewed.coverage.planned_end_on, due_at: null }} today={today} /></p> : null}
       </div>
@@ -142,7 +142,7 @@ function CoverageDraft({ preview, curators, requestId, readUnavailable, today, r
               const targetName = returning ? task.return_assignee_name : destinationName;
               return <li key={task.id} className="space-y-2 py-3 first:pt-0">
                 <p className="break-words text-sm font-medium text-fg">{task.title}</p>
-                <p className="text-sm text-fg-2">{task.assignee_name} · <CoverageDueTime value={task} today={today} /></p>
+                <p className="text-sm text-fg-2">{task.assignee_name} · <CoverageDueTime value={task} today={today} markPast /></p>
                 {task.required || !task.can_transfer ? <>
                   <input type="hidden" name={`task_${task.id}`} value={transfer ? "true" : "false"} />
                   <p className="text-sm text-fg-2">{transfer ? `Переносится: ${targetName ?? "выбранный заместитель"}` : "Остаётся у текущего исполнителя"}</p>

@@ -3,6 +3,7 @@
 //   node --conditions=react-server --experimental-strip-types --test tests/pipeline-stage-ticks.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
 
 import { PLATFORM_SALES_STAGES } from "../src/lib/platform-sales-contract.ts";
@@ -11,6 +12,13 @@ import { createClosedLeadsHandler } from "../src/lib/server/closed-leads-route-h
 import { appendClosedLeads } from "../src/lib/v3/closed-leads-column.ts";
 import { parsePipelineReturnTo, pipelineReturnHref } from "../src/lib/v3/pipeline-return.ts";
 import { DEFAULT_STAGE_VIEW, parseStageView, stageViewParam, toggleAllStageTicks, toggleStageTick, WORKING_TICKS } from "../src/lib/v3/pipeline-stage-ticks.ts";
+
+// Модуль панели «Фильтры» пишет импорты через «@/»: здесь они читаются из `src`.
+registerHooks({ resolve(specifier, context, next) {
+  if (specifier.startsWith("@/")) return { shortCircuit: true, url: new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href };
+  return next(specifier, context);
+} });
+const { pipelineFilterMenus, pipelineStageView, stageTickRows } = await import("../src/components/staff/pipeline-next/pipeline-stage-view.ts");
 
 const ticksOf = (raw) => parseStageView(raw)?.ticks ?? null;
 
@@ -61,6 +69,36 @@ test("every stage of the list has its own colour, and its word on it is at least
   }
 });
 
+test("«Ответственный» lists you once, as «Мои», and not by your own name (№49)", () => {
+  const owners = [{ membershipId: "me", displayLabel: "Тестова Айгуль" }, { membershipId: "other", displayLabel: "Образцов Тимур" }];
+  const options = (owner, viewerId = "me") => pipelineFilterMenus({ query: { q: null, due: "all", assignment: "all", owner, handed: "latest" },
+    stage: null, dated: [], truncated: false, owners, viewerId }).find((menu) => menu.key === "owner").options;
+  assert.deepEqual(options(null).map((option) => option.label), ["Все", "Мои", "Без ответственного", "Образцов Тимур"]);
+  // A link with your own id is «Мои», not a stranger called «Выбранный сотрудник».
+  assert.deepEqual(options("me").filter((option) => option.selected).map((option) => option.label), ["Мои"]);
+  assert.deepEqual(options("other").filter((option) => option.selected).map((option) => option.label), ["Образцов Тимур"]);
+  assert.deepEqual(options("someone-else").filter((option) => option.selected).map((option) => option.label), ["Выбранный сотрудник"]);
+  assert.equal(options(null, null).length, 5, "без своего номера список прежний");
+});
+
+test("a test lead stands on the board but is in none of its numbers (№46)", () => {
+  const lead = (id, stageKey, extra = {}) => ({ id, stageKey, due: "today", workflow: { currentOwnerMembershipId: "me" }, ...extra });
+  const leads = [lead("1", "new"), lead("2", "new", { isTest: true }), lead("3", "qualified", { isTest: true })];
+  const unsorted = { total: 1, rows: [{ leadId: "4" }, { leadId: "5", isTest: true }] };
+  const data = { stages: ["new", "qualified"].map((key) => ({ key, title: key })), leads, unsorted, truncated: false,
+    query: { q: null, due: "all", assignment: "all", owner: null, handed: "latest" } };
+  const all = pipelineStageView(data, DEFAULT_STAGE_VIEW);
+  assert.equal(all.count, 2, "один обычный лид на этапе и один в «Неразобранном»");
+  assert.equal(all.leads.length, 3, "карточки тестовых остаются на доске");
+  const rows = new Map(stageTickRows(data, DEFAULT_STAGE_VIEW, true).map((row) => [row.key, row.count]));
+  assert.deepEqual([rows.get("unsorted"), rows.get("new"), rows.get("qualified")], [1, 1, 0]);
+  const due = pipelineFilterMenus({ query: data.query, stage: null, dated: all.dated, truncated: false, owners: [] }).find((menu) => menu.key === "due");
+  assert.equal(due.options.find((option) => option.key === "today").count, 1);
+  // Этап «Неразобранное» не отмечен, а нашёлся только тестовый лид: пустой поиск всё равно не говорит, что лидов нет.
+  const hidden = pipelineStageView({ ...data, unsorted: { total: 0, rows: [{ leadId: "5", isTest: true }] } }, parseStageView("qualified"));
+  assert.ok(hidden.hiddenUnsorted > 0);
+});
+
 /* ---------------------------------------------------------------- колонка «Проваленные» */
 
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -103,6 +141,14 @@ test("closed leads: a refusal, a bad cursor and a failed read never look like an
   for (const query of ["?cursor=x", "?cursor=", "?limit=100", `?cursor=${encodeURIComponent(CURSOR)}&limit=1`]) assert.equal((await handler(async () => ({}))(new Request(URL_BASE + query))).status, 400, query);
   assert.equal(reads, 0);
   assert.equal((await handler(async () => ({}), async () => { throw new Error("down"); })(new Request(URL_BASE))).status, 503);
+});
+
+test("closed test leads keep their card with the mark (№46); an unread mark leaves the rows as they are", async () => {
+  const handler = (testIds) => createClosedLeadsHandler({ authorize: async () => ({}), read: async () => ({ rows: [closed(1), closed(2)], nextCursor: null }), photos: async () => null, testIds });
+  const marked = await (await handler(async () => new Set([ID(2)]))(new Request(URL_BASE))).json();
+  assert.deepEqual(marked.rows.map((lead) => lead.isTest === true), [false, true]);
+  const unread = await (await handler(async () => null)(new Request(URL_BASE))).json();
+  assert.deepEqual(unread.rows.map((lead) => "isTest" in lead), [false, false]);
 });
 
 test("the next page goes under the shown one without repeating a lead that moved between the reads", () => {

@@ -12,8 +12,9 @@
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { staffCanAccessRoute, staffPresentationCan, staffWorksSales } from "../platform-access.ts";
 import type { V3Navigation, V3NavigationLink } from "./navigation.ts";
+import { salesStageChip } from "./stages.ts";
 import { caseCountry, caseDegree } from "./wording.ts";
-import { SEARCH_LEVEL, searchLevel } from "../search-match.ts";
+import { hasSearchText, SEARCH_LEVEL, searchLevel } from "../search-match.ts";
 
 /** Поиск начинается с двух символов: один символ находит почти всех. */
 export const PALETTE_MIN_QUERY = 2;
@@ -21,7 +22,8 @@ export const PALETTE_MIN_QUERY = 2;
 export const PALETTE_GROUP_LIMIT = 6;
 export const PALETTE_MAX_QUERY = 200;
 
-export type PaletteRow = Readonly<{ id: string; label: string; meta: string | null; href: string }>;
+/** `details` — вторая строка: то, чем различаются лиды с одним именем (№60). */
+export type PaletteRow = Readonly<{ id: string; label: string; meta: string | null; details?: readonly string[]; href: string }>;
 export type PaletteGroupRead = Readonly<{
   /** hidden — роли группа не положена; unavailable — чтение не удалось. */
   status: "ready" | "hidden" | "unavailable";
@@ -44,7 +46,14 @@ export type PaletteStudentCase = Readonly<{
   targetDegree: string | null;
   state: "pending" | "active" | "closed";
 }>;
-export type PaletteLead = Readonly<{ leadId: string; clientDisplayName: string | null }>;
+/** Этап, ответственный и телефон — то, что сотрудник и так видит на странице этого лида. */
+export type PaletteLead = Readonly<{
+  leadId: string;
+  clientDisplayName: string | null;
+  stageKey?: string;
+  ownerMembershipId?: string | null;
+  phone?: string | null;
+}>;
 
 /** Чтения поиска: запрос и предел строк; «ещё» — есть ли следующая страница. */
 export type PaletteReaders = Readonly<{
@@ -62,11 +71,16 @@ export function paletteSearchAccess(actor: ActivePlatformActor): Readonly<{ stud
 
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 
-/** null — запрос не годится (короче двух символов, длиннее предела, управляющие символы). */
+/** Есть ли в запросе буквы или цифры: из одних знаков ничего не ищется. */
+export function paletteHasText(query: string): boolean {
+  return /[\p{L}\p{N}]/u.test(query);
+}
+
+/** null — запрос не годится (короче двух символов, длиннее предела, управляющие символы, одни знаки). */
 export function paletteQuery(value: unknown): string | null {
   if (typeof value !== "string" || CONTROL.test(value)) return null;
   const query = value.trim().replace(/\s+/gu, " ");
-  return query.length >= PALETTE_MIN_QUERY && query.length <= PALETTE_MAX_QUERY ? query : null;
+  return query.length >= PALETTE_MIN_QUERY && query.length <= PALETTE_MAX_QUERY && paletteHasText(query) ? query : null;
 }
 
 const STATE_WORD: Readonly<Record<PaletteStudentCase["state"], string | null>> = {
@@ -85,12 +99,21 @@ export function paletteStudentRow(row: PaletteStudentCase): PaletteRow {
   };
 }
 
+/** «тел. …46 64» — конец номера (полного или прежней маски): различает тёзок, номер целиком не повторяет. */
+function phoneTail(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/gu, "");
+  return digits.length >= 7 ? `тел. …${digits.slice(-4, -2)} ${digits.slice(-2)}` : null;
+}
+
 export function paletteLeadRow(row: PaletteLead): PaletteRow {
+  const stage = row.stageKey ? salesStageChip(row.stageKey, row.ownerMembershipId)?.label : null;
+  const details = [stage, phoneTail(row.phone)].filter((part): part is string => Boolean(part));
   // Почта и телефон вместо имени не показываются: имени нет — так и сказано.
   return {
     id: row.leadId,
     label: row.clientDisplayName ?? "Лид без имени",
     meta: null,
+    ...(details.length ? { details } : {}),
     href: `/profile?id=${encodeURIComponent(row.leadId)}`,
   };
 }
@@ -157,9 +180,10 @@ export function paletteDestinations(navigation: Pick<V3Navigation, "home" | "gro
 /**
  * Совпадение названия или отдела общим поиском (`src/lib/search-match.ts`): начало слова («зад» → «Задачи», «вор» → обе
  * «Воронки»), опечатка, ё = е и латиница. Подстрока внутри слова здесь не считается: разделов два десятка, и «ск» нашло бы
- * половину. Пустой запрос подходит всем.
+ * половину. Пустой запрос подходит всем, запрос из одних знаков — никому.
  */
 export function paletteMatches(query: string, ...texts: readonly string[]): boolean {
+  if (query.trim() && !hasSearchText(query)) return false;
   const level = searchLevel(query, ...texts);
   return level !== null && level !== SEARCH_LEVEL.substring;
 }

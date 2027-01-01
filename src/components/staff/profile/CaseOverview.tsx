@@ -51,7 +51,9 @@ export type CaseOverviewInput = Readonly<{
   documentsAwaitCurator: boolean;
   applications: readonly CaseApplicationLine[];
   /** null — оплаты в этом деле этому сотруднику не видно. */
-  payment: Readonly<{ percent: number | null; remaining: string | null; financeStop: string | null }> | null;
+  payment: Readonly<{
+    percent: number | null; basis?: "contract" | "schedule" | null; remaining: string | null; overpaid?: string | null; financeStop: string | null;
+  }> | null;
   /** Телефон и почта студента с пометкой состояния (`caseContacts`); оба null - строки «Контакты» нет. */
   contacts: CaseContacts;
   /** «Изменить» у «Контактов» (457): есть право менять анкету и это не просмотр роли. */
@@ -67,7 +69,7 @@ export type CaseOverviewInput = Readonly<{
   curator: Readonly<{
     name: string | null; membershipId: string | null; coverage: boolean;
     /**
-     * «Сменить куратора» в самой карточке: адрес этой же карточки с панелью (`panel=curator`) и сама панель, когда она
+     * «Назначить замещение» в самой карточке: адрес этой же карточки с панелью (`panel=curator`) и сама панель, когда она
      * открыта (`CuratorChangeSheet`). null — ссылка ведёт в «Нагрузку кураторов», как раньше.
      */
     change?: Readonly<{ href: string; sheet: ReactNode }> | null;
@@ -282,7 +284,7 @@ export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ lin
         {curator.coverage && !input.work.needsCurator ? (
           <Link href={curator.membershipId ? curator.change?.href ?? coverageHref(curator.membershipId, input.studentCaseId) : COVERAGE_VIEW_HREF}
             className={FACT_LINK} scroll={curator.change ? false : undefined} aria-haspopup={curator.change ? "dialog" : undefined}>
-            {curator.membershipId ? "Сменить куратора" : "Нагрузка кураторов"}
+            {curator.membershipId ? "Назначить замещение" : "Нагрузка кураторов"}
           </Link>
         ) : null}
         {curator.membershipId && curator.coverage && !input.work.needsCurator ? curator.change?.sheet ?? null : null}
@@ -330,7 +332,9 @@ export function caseFactValues(input: CaseOverviewInput, options: Readonly<{ lin
     payment: payment ? (
       <>
         {payment.percent === null ? <span className="text-fg-2">плана платежей нет</span> : (
-          <><span className="font-semibold tabular-nums">{payment.percent}%</span> оплачено{payment.remaining ? <span className="text-fg-2"> · остаток <span className="tabular-nums">{payment.remaining}</span></span> : null}</>
+          <><span className="font-semibold tabular-nums">{payment.percent}%</span> оплачено{payment.basis === "schedule" ? " по графику" : ""}
+            {payment.remaining ? <span className="text-fg-2"> · остаток <span className="tabular-nums">{payment.remaining}</span></span> : null}
+            {payment.overpaid ? <span className="text-fg-2"> · переплата <span className="tabular-nums">{payment.overpaid}</span></span> : null}</>
         )}
         {payment.financeStop ? <span className="block text-danger">Финансовый стоп: {payment.financeStop}</span> : null}
         {links && payment.percent === null && input.hrefs.money ? <Link href={input.hrefs.money} className={FACT_LINK}>Открыть договор и оплату</Link> : null}

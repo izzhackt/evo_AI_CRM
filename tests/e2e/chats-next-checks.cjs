@@ -13,7 +13,7 @@ const { pathToFileURL } = require("node:url");
 const { lazySettled } = require("./lazy-settled.cjs");
 const { blankBandBelowRoot, clippedTables, headerWrapViolations } = require("./layout-probes.cjs");
 
-const READ_ONLY_LINE = "Только чтение: отвечайте в amoCRM или Wazzup.";
+const READ_ONLY_LINE = "Только чтение: отвечайте в Wazzup.";
 
 async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pageFixtures, fx }) {
   const ROOT = resolve(__dirname, "../..");
@@ -236,8 +236,16 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     report(`inbox list ${key}: first row = name, time, start of the last message, waiting badge (no number)`, /^Аружан Примерова\n13:40\nСпасибо! Жду\.\s*20 мин\s*ждёт ответа 20 минут$/u.test(facts), facts);
     const unnamed = await page.locator("[data-testid=v3-inbox-row]").nth(1).innerText();
     report(`inbox list ${key}: a chat without a name shows its number instead of «WhatsApp»`, /^\+996 ••• 55 48 21/u.test(unnamed) && /Голосовое$/u.test(unnamed) && !/^WhatsApp/u.test(unnamed), unnamed);
-    const form = await page.evaluate(() => { const f = document.querySelector("form[role=search]"); return { action: f.getAttribute("action"), method: f.getAttribute("method"), input: f.querySelector("input[name=q]")?.getAttribute("placeholder"), button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") }; });
-    report(`inbox list ${key}: search is the same GET form`, form.action === "/inbox" && form.method === "get" && form.input === "Имя, телефон или текст" && form.button === "Найти", form);
+    const form = await page.evaluate(() => {
+      const f = document.querySelector("form[role=search]");
+      const input = f.querySelector("input[name=q]");
+      const style = getComputedStyle(input);
+      const ink = document.createElement("canvas").getContext("2d");
+      ink.font = style.font;
+      const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return { action: f.getAttribute("action"), method: f.getAttribute("method"), hint: Math.ceil(ink.measureText(input.placeholder).width), room, button: f.querySelector("button[type=submit]")?.getAttribute("aria-label") };
+    });
+    report(`inbox list ${key}: search is the same GET form, its hint fits the field`, form.action === "/inbox" && form.method === "get" && form.hint > 0 && form.hint <= form.room && form.button === "Найти", form);
     // Строка — ссылка на диалог: мышь и клавиатура.
     await page.locator("[data-testid=v3-inbox-row] a").nth(2).click();
     report(`inbox list ${key}: a row opens its conversation`, (await harness(page)).pushes.at(-1) === `/inbox?conversation=${fx.waId(3)}`, (await harness(page)).pushes);
@@ -283,7 +291,7 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     await editor.getByRole("button", { name: "Отмена" }).click();
     report("lead pane d1440: «Отмена» closes the field, nothing was written", await editor.count() === 0 && (await harness(page)).errors.length === 0, (await harness(page)).errors);
     await page.locator("[data-testid=v3-lead-pane-budget] button").first().click();
-    report("lead pane d1440: the budget field has amount, currency and period", await page.locator("[data-testid=v3-lead-pane-budget] form [name=amount]").inputValue() === "4000.00" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=currency]").inputValue() === "USD" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=period]").inputValue() === "year", null);
+    report("lead pane d1440: the budget field has amount, currency and period", await page.locator("[data-testid=v3-lead-pane-budget] form [name=amount]").inputValue() === "4 000" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=currency]").inputValue() === "USD" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=period]").inputValue() === "year", null);
     await page.locator("[data-testid=v3-lead-pane-budget]").getByRole("button", { name: "Отмена" }).click();
     // Сворачивание: колонка уходит, чат занимает её место, выбор помнится после перезагрузки.
     const chatBefore = await page.locator("[data-testid=v3-inbox-thread]").boundingBox();

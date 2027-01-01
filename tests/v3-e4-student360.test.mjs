@@ -7,8 +7,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+
+import ts from "typescript";
 
 import {
   caseChecklistCounts,
@@ -147,11 +150,11 @@ test("no capability is lost: every action of the case overview is still on the p
   for (const href of ["/messages?case=cccccccc-2222-4222-8222-000000000001", "tab=documents", "tab=route", "tab=money"]) {
     assert.ok(admin.includes(href), href);
   }
-  // Ответ на передачу можно изменить; назначение куратора и «Сменить куратора» (нагрузка кураторов по этому делу) — у того, кто назначает.
+  // Ответ на передачу можно изменить; назначение куратора и «Назначить замещение» (нагрузка кураторов по этому делу) — у того, кто назначает.
   assert.match(text(curator), /Изменить ответ/u);
   assert.match(text(pages.get("needs-curator")), /Назначить куратора/u);
   assert.match(text(pages.get("needs-curator")), /Куратор нужен куратор/u);
-  assert.match(text(admin), /Сменить куратора/u);
+  assert.match(text(admin), /Назначить замещение/u);
   // «Данных продажи» на «Обзоре» дела нет (03.12.2026); закрытое дело — «Вернуть в работу».
   assert.doesNotMatch(admin, /id="sales-data"|id="sale-conditions"|Данные продажи/u);
   assert.match(text(pages.get("closed-outcome")), /Вернуть в работу/u);
@@ -240,11 +243,11 @@ test("«Нужно уточнить» keeps the panel open; «Отклонить
   assert.equal(solidRed(shown(html)), 1, "one solid red");
   assert.match(html, /data-testid="v3-case-primary">Принять дело<\/button>/u);
   const drawer = html.slice(html.indexOf("<dialog"), html.indexOf("</dialog>"));
-  assert.match(text(drawer), /Текущий ответ Нужно уточнение от Sales Уточните, оплачен ли перевод аттестата\./u, "the panel's current answer");
+  assert.match(text(drawer), /Текущий ответ Нужно уточнение от продаж Уточните, оплачен ли перевод аттестата\./u, "the panel's current answer");
   // Ответ виден и без панели — в «Сведениях»; изменить его — в панели, второй формы на странице нет.
   const page = shown(html);
   const facts = page.slice(page.indexOf('data-testid="v3-case-facts"'));
-  assert.match(text(facts), /Приём дела Нужно уточнение от Sales Уточните, оплачен ли перевод аттестата\./u, "the answer in «Сведения»");
+  assert.match(text(facts), /Приём дела Нужно уточнение от продаж Уточните, оплачен ли перевод аттестата\./u, "the answer in «Сведения»");
   assert.doesNotMatch(text(html), /Изменить ответ/u);
   assert.equal((html.match(/name="assignment_event_id"/gu) ?? []).length, 1, "one answer form");
   // Ждёт ответа и ответа ещё нет — «Приёма дела» в «Сведениях» нет: главное действие у заголовка.
@@ -276,4 +279,31 @@ test("no invented progress: the documents bar is the read checklist, and there i
   assert.doesNotMatch(text(pages.get("curator")), /Оплата /u);
   assert.match(text(pages.get("admin")), /Оплата 40% оплачено · остаток 900 USD/u);
   assert.doesNotMatch(text(pages.get("unread")), /Передал/u);
+});
+
+// QA №3: постоянной смены куратора в базе нет — это замещение, и панель так и называется.
+test("the curator panel in the case card names what it really does: a substitution, or the return of one", () => {
+  const require = createRequire(import.meta.url);
+  const React = require("react");
+  const compiled = { exports: {} };
+  const code = ts.transpileModule(read("src/components/staff/profile/CuratorChangeSheet.tsx"), { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText;
+  const stubs = {
+    "next/link": { __esModule: true, default: (props) => React.createElement("a", props) },
+    "next/navigation": { useRouter: () => ({ replace() {} }) },
+    "@/components/kit/DetailSheet": { DetailSheet: ({ title, open, children }) => (open ? React.createElement("section", null, React.createElement("h2", null, title), children) : null) },
+    "../panel/sheet-escape": { sheetEscape() {} },
+    "./CuratorCoverageForm": { CuratorCoverageForm: () => null },
+    "./students-coverage-view": { coverageHref: (id) => `/profile?view=curators&coverage_curator=${id}` },
+  };
+  new Function("require", "module", "exports", code)((id) => (id in stubs ? stubs[id] : require(id)), compiled, compiled.exports);
+  const panel = (coverage) => text(require("react-dom/server").renderToStaticMarkup(React.createElement(compiled.exports.CuratorChangeSheet, {
+    coverage, requestId: "99999999-9999-4999-8999-999999999999", today: "2027-01-01", closeHref: "/profile",
+  })));
+  const ready = (active) => ({ kind: "ready", curatorId: "c1", workspace: { curators: [], preview: { owner_id: "c1", coverage: active } } });
+  assert.match(panel(ready(null)), /^Назначить замещение /u);
+  assert.match(panel(ready({ id: "v1" })), /^Замещение куратора /u);
+  // Чтения нет: панель называется так же и говорит, что замещение сейчас недоступно.
+  assert.match(panel({ kind: "unavailable", curatorId: "c1" }), /^Назначить замещение Данные для замещения сейчас недоступны/u);
 });

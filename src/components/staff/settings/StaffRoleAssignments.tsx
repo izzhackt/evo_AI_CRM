@@ -73,7 +73,7 @@ function StaffMemberAccessEditor({ member: initial, workspace, organizationId, m
   return <div className="space-y-5">
     {initial.systemRole === "admin" ? <p className="text-sm leading-6 text-fg-2">У администратора полный рабочий доступ, включая подтверждение договоров и платежей. Обход условий передачи требует отдельного разрешения; личные тесты студентов остаются закрытыми.</p> : null}
     <StaffRoleCommandForm label={`${mode === "assignments" ? "Назначения" : "Доступ администратора"}: ${initial.displayName}`}
-      submitLabel={mode === "assignments" ? "Сохранить назначения" : initial.systemRole === "admin" ? "Снять доступ Admin" : "Назначить администратором"}
+      submitLabel={mode === "assignments" ? "Сохранить назначения" : initial.systemRole === "admin" ? "Снять доступ администратора" : "Назначить администратором"}
       onComplete={onComplete} keepDraftOnReset>
       {(locked, state) => state.status === "success" ? null : <>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Изменить доступ сотрудника">
@@ -120,7 +120,7 @@ function StaffMemberAccessEditor({ member: initial, workspace, organizationId, m
             <button type="button" className={btnGhostCls} disabled={locked} onClick={() => setRows((current) => current.filter((entry) => entry.clientId !== row.clientId))}>Убрать назначение</button>
           </fieldset>;
         })}</div>
-        {!rows.length ? <p className="text-sm leading-6 text-fg-3">Без назначений рабочие разделы недоступны сотруднику без системного Admin. Пустой список не снимает доступ Admin — он изменяется отдельно.</p> : null}
+        {!rows.length ? <p className="text-sm leading-6 text-fg-3">Без назначений рабочие разделы недоступны сотруднику без доступа администратора. Пустой список не снимает этот доступ — он изменяется отдельно.</p> : null}
         <button type="button" className={btnGhostCls} disabled={locked || rows.length >= 100 || !roles.length}
           onClick={() => setRows((current) => [...current, { clientId: crypto.randomUUID(), roleId: "", scope: initialScope("own") }])}>Добавить роль</button>
         {!roles.length ? <p className="text-sm text-fg-3">Сначала создайте и опубликуйте роль.</p> : null}

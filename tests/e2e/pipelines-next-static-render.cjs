@@ -508,7 +508,7 @@ async function main() {
       const trigger = page.locator(`[data-student-case-id="${caseOf(2)}"] button[popovertarget]`);
       await trigger.click();
       await page.waitForSelector('[data-testid="v3-admissions-pipeline-move"]:popover-open');
-      const item = page.locator('[data-testid="v3-admissions-pipeline-move"]:popover-open').getByRole("button", { name: "Документы", exact: true });
+      const item = page.locator('[data-testid="v3-admissions-pipeline-move"]:popover-open').getByRole("button", { name: "Сбор документов / Документы", exact: true });
       await item.hover();
       const box = await item.boundingBox();
       await page.mouse.down();

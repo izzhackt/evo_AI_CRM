@@ -74,7 +74,7 @@ export type CaseWorkPartsInput = Readonly<{
     tags: readonly CaseTag[]; options: readonly CaseTagOption[]; requestIds: Readonly<{ add: string; remove: string }>;
   }> | null;
   hrefFor: (tab: string) => string;
-  /** `?panel=curator`: открыта панель «Сменить куратора» — прочитанное замещение по делу; null — панель закрыта. */
+  /** `?panel=curator`: открыта панель замещения — прочитанное замещение по делу; null — панель закрыта. */
   curatorChange?: Readonly<{ coverage: StudentsCoverage; requestId: string }> | null;
 }>;
 
@@ -258,6 +258,8 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     // Убранные пункты (бывшая «История удалённых пунктов» на «Документах»): только у того, кто читает документы дела.
     removedDocuments: draft.access.documents
       ? draft.documents.flatMap((group) => group.kind === "removed" ? group.items : []) : [],
+    // Этап переноса называется так же, как колонка доски этого дела (та же строка, что у шапки).
+    boardRow: work.row,
   }) : null;
   const history = historySource && historyView ? (
     <CaseHistoryNext profile={profile} history={historyView} composer={noteComposer} today={work.today}
@@ -277,7 +279,9 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
     documents: draft.access.documents ? caseChecklistCounts(draft.documents) : null,
     documentsAwaitCurator: caseDocumentsAwaitCurator(admissions.caseState),
     applications: applicationLines,
-    payment: draft.access.finance ? { percent: draft.paidPercent, remaining: draft.remaining, financeStop: profile.financeStop } : null,
+    payment: draft.access.finance ? {
+      percent: draft.paidPercent, basis: draft.paidBasis, remaining: draft.paidRemaining, overpaid: draft.overpaid, financeStop: profile.financeStop,
+    } : null,
     // Клиент лида, если лид прочитан; дело прямого студента лида для чтения не имеет — тогда поля анкеты.
     contacts: caseContacts({ phone: profile.phone, email: profile.email }, draft.profileFields),
     contactsEdit: personEditAllowed,
@@ -310,8 +314,8 @@ export function caseWorkParts(input: CaseWorkPartsInput): Readonly<{ header: Rea
 }
 
 /**
- * «Сменить куратора» в карточке: адрес этой же карточки на «Обзоре» с панелью (`panel=curator`) и сама панель, когда
- * адрес её открыл. Нет куратора — нечего менять (ссылка ведёт в «Нагрузку»).
+ * «Назначить замещение» в карточке: адрес этой же карточки на «Обзоре» с панелью (`panel=curator`) и сама панель, когда
+ * адрес её открыл. Нет куратора — замещать некого (ссылка ведёт в «Нагрузку»).
  */
 function curatorChangeLink(input: CaseWorkPartsInput, curatorId: string | null, today: string) {
   if (!curatorId) return null;

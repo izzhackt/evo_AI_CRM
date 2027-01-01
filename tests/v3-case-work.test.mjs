@@ -269,10 +269,10 @@ test("Admin: no «Данные продажи» group and no sale forms on the c
   // «Доступ к порталу» (03.12.2026) больше не группа и не строка «Сведений»: кабинет студента — карточка (tests/cabinet-card.test.mjs).
   assert.doesNotMatch(html, /id="portal-access"|data-testid="v3-case-portal"/u);
   assert.doesNotMatch(text, /Доступ к порталу|Портал анкета/u);
-  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
+  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Назначить замещение Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
   assert.match(html, /href="tel:\+996000000001"/u);
-  // «Сменить куратора» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
-  assert.match(html, /aria-haspopup="dialog" href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview&amp;returnTo=%2Fprofile%3Fview%3Dmine&amp;panel=curator">Сменить куратора</u);
+  // «Назначить замещение» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
+  assert.match(html, /aria-haspopup="dialog" href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview&amp;returnTo=%2Fprofile%3Fview%3Dmine&amp;panel=curator">Назначить замещение</u);
   assert.doesNotMatch(html, /href="\/profile\?view=curators[^"]*coverage_case=cccccccc-2222-4222-8222-000000000001/u);
 });
 
@@ -768,9 +768,10 @@ test("статус заявки одним словом во всей карто
   }
 });
 
-test("«Сменить куратора» в карточке: замещение в боковой панели, адрес открывает её, закрытие и сохранение возвращают в карточку", () => {
+test("«Назначить замещение» в карточке: замещение в боковой панели, адрес открывает её, закрытие и сохранение возвращают в карточку", () => {
+  // Заголовок панели проверяется поведением: tests/v3-e4-student360.test.mjs.
   const sheet = read("src/components/staff/profile/CuratorChangeSheet.tsx");
-  assert.match(sheet, /<DetailSheet title="Сменить куратора" open=\{open\} onOpenChange=\{close\}/u);
+  assert.match(sheet, /open=\{open\} onOpenChange=\{close\}/u);
   // Пока идёт сохранение, панель не закрывается; Esc в поле не закрывает её (sheetEscape).
   assert.match(sheet, /if \(!next && pending\) return;/u);
   assert.match(sheet, /onEscapeKeyDown=\{\(event\) => \{ if \(pending\) \{ event\.preventDefault\(\); return; \} sheetEscape\(event\); \}\}/u);

@@ -16,7 +16,7 @@
  * Отдельные слова этапа процесса (`operational_stage`, «индивидуальный …»)
  * экраны сотрудников не показывают: их читает только портал студента.
  */
-import { columnFor, isStageOnBoard, pipelineStepsFor, stageLabel, stageTabFor } from "../admissions-pipeline-steps.ts";
+import { boardStageLabel, columnFor, isStageOnBoard, pipelineStepsFor, stageLabel, stageTabFor } from "../admissions-pipeline-steps.ts";
 import {
   ADMISSIONS_PIPELINE_STAGES,
   type AdmissionsPipelineStage,
@@ -121,14 +121,15 @@ export function stageTrack(kind: StageTrackKind, current: string | null | undefi
 
 /**
  * Фильтр «Этап» списков дел: шаги доски направления, выбранного в фильтре «Направление» (без него — общий файл,
- * девять шагов). Фильтр отбирает дела по самому шагу в базе: дело Китая в `new` под «Сбор документов» не попадает,
- * хотя на доске стоит в этой колонке (уровень 1).
+ * все шаги). Фильтр отбирает дела по самому шагу в базе: дело Китая в `new` под «Сбор документов» не попадает,
+ * хотя на доске стоит в этой колонке (уровень 1). Без одной страны — слова всех стран (`boardStageLabel`, №8): в строке
+ * списка этап назван словом страны дела.
  */
 export function admissionsStageFilterSteps(direction?: string | null): readonly Readonly<{ key: AdmissionsPipelineStage; label: string }>[] {
-  return pipelineStepsFor(direction).map(({ key, label }) => ({ key, label }));
+  return pipelineStepsFor(direction).map(({ key }) => ({ key, label: boardStageLabel(key, direction)! }));
 }
 
-/** Слово выбранного в фильтре шага: со своей доски, а шаг, которого на ней нет (адрес), — общим словом. */
+/** Слово выбранного в фильтре шага: со своей доски, а шаг, которого на ней нет (адрес), — общими словами стран. */
 export function admissionsStageFilterWord(stage: string | null | undefined, direction?: string | null): string | null {
-  return isStageOnBoard(stage, direction) ? stageLabel(stage, direction) : stageLabel(stage, null);
+  return boardStageLabel(stage, isStageOnBoard(stage, direction) ? direction : null);
 }

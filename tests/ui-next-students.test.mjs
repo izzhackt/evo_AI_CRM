@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 import { searchHref } from "../src/components/staff/list-next/link-filters-model.ts";
@@ -222,7 +223,7 @@ test("страница «Студенты»: чтения те же в обои�
   assert.deepEqual(seenBy.next.queue, seenBy.off.queue, "параметры очереди одни и те же");
   assert.ok(seenBy.next.queue[0].open === "cccccccc-2222-4222-8222-000000000001" && seenBy.next.queue[0].view === "active");
   const states = [
-    ["forbidden", /Список студентов для вашей учётной записи недоступен\./u, /Обратитесь к администратору: повторная попытка не поможет\./u],
+    ["forbidden", /Список студентов для вас недоступен\./u, /Обратитесь к администратору: повторная попытка не поможет\./u],
     ["page-error", /Не удалось загрузить список студентов\./u, /Повторить/u],
     ["invalid", /Не удалось применить фильтры\./u, /Сбросить фильтры/u],
     ["empty-mine", /Дел, требующих действия, нет/u, /Все в работе · 20/u],
@@ -248,6 +249,18 @@ test("страница «Нагрузка кураторов»: читается
   assert.equal(run.seen.coverage, 1, "нагрузка кураторов читается один раз, тем же чтением");
   assert.match(html, /aria-label="Нагрузка кураторов"/u);
   assert.match(text(html), /Айгүл Осмонова/u);
+});
+
+test("срок в нагрузке кураторов: прошедший день назван проблемой, сегодняшний и будущий — нет; плановый возврат не помечается", () => {
+  const { CoverageDueTime } = load("src/components/staff/profile/CoverageDueTime.tsx");
+  const shown = (value, markPast = true) => renderToStaticMarkup(createElement(CoverageDueTime, { value, today: "2026-09-24", markPast }));
+  assert.match(text(shown({ due_on: "2026-09-21", due_at: null })), /21\.09 прошёл 3 дн/u);
+  assert.match(shown({ due_on: "2026-09-21", due_at: null }), /data-due="overdue"/u);
+  assert.match(text(shown({ due_on: null, due_at: "2026-09-22T20:00:00Z" })), /23\.09 02:00 · Бишкек прошёл 1 дн/u, "день считается по Бишкеку");
+  for (const value of [{ due_on: "2026-09-24", due_at: null }, { due_on: "2026-10-01", due_at: null }, { due_on: null, due_at: "2026-09-24T03:00:00Z" }]) {
+    assert.doesNotMatch(shown(value), /data-due|прошёл|text-danger/u);
+  }
+  assert.doesNotMatch(shown({ due_on: "2026-09-01", due_at: null }, false), /прошёл|text-danger/u);
 });
 
 test("прежний адрес EVO Docs (`?section=docs`, с видом и поиском) — страница «Студенты» (17.11.2026): та же очередь, один заход на чтение", async () => {
@@ -714,9 +727,13 @@ test("отказ ленивого куска: у обоих маршрутов �
   }
 });
 
-test("«?» и текст: пояснения за «?», предупреждения о чтении и рисках остаются на виду; новый текст не повторяет прежние абзацы", () => {
+test("«?» и текст: пояснения за «?», предупреждения о чтении и рисках остаются на виду; новый текст не повторяет прежние абзацы", async () => {
+  // «?» шапки говорит о том виде, который открыт: у очереди — про очередь, у нагрузки — какие задачи она считает.
+  const shownHelp = { "src/components/kit/HelpTip.tsx": { HelpTip: ({ children }) => createElement("p", { "data-page-help": "" }, children) } };
+  const helpOf = async (scene) => /data-page-help="">([^<]*)</u.exec(await profilePage("next", ADMIN, paramsOf(scene.search), scene.input, shownHelp).run())?.[1] ?? "";
+  assert.match(await helpOf(sceneOf(fixtures.students, "queue")), /Очередь дел по сроку/u);
+  assert.match(await helpOf(sceneOf({ c: fixtures.students.curators }, "c")), /Задач по студентам.*рабочие задачи сюда не входят.*тире — сроков нет/u);
   const page = read("src/components/staff/students-next/StudentsNextPage.tsx");
-  assert.match(page, /help=\{HELP_QUEUE\}/u, "пояснение страницы — в «?» шапки");
   assert.match(page, /Обратитесь к администратору: повторная попытка не поможет\./u);
   assert.match(page, /Не удалось применить фильтры\./u);
   assert.match(read("src/components/staff/students-next/StudentsQueueNext.tsx"), /Счётчики недоступны, список работает\./u);
@@ -746,6 +763,8 @@ test("«Воронка поступления»: фильтры тегов, на
   assert.deepEqual(all.props.rows.map((card) => card.studentCaseId), [id(1), id(2), id(3)]);
   assert.deepEqual(all.props.rows[0].tags, [{ id: TAG_A, name: "Agent A" }], "теги — на карточке");
   assert.deepEqual(["tag", "intake", "tasks", "cabinet"].map((key) => Boolean(menu(all, key))), [true, true, true, true]);
+  assert.deepEqual([menu(all, "cabinet").label, menu(all, "cabinet").options.map((option) => option.label)],
+    ["Портал", ["Все", "Входил", "Не входил", "Портал не открыт"]], "одно слово «Портал» (№34)");
   assert.equal(menu(all, "tag").options.find((option) => option.key === TAG_B).href, `/admissions-pipeline?country=CN&tag=${TAG_B}`);
   assert.equal(boardFilterPanel(all).props.resetHref, "/admissions-pipeline", "выбранная страна — фильтр: «Сбросить» есть");
 

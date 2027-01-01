@@ -32,8 +32,8 @@ export function CuratorCoverageFacts({ selected, today }: Readonly<{ selected: C
   return (
     <dl className="flex flex-wrap gap-x-5 gap-y-1">
       <div><dt className="inline">Активных дел: </dt><dd className="inline tabular-nums text-fg">{selected.active_case_count}</dd></div>
-      <div><dt className="inline">Открытых задач: </dt><dd className="inline tabular-nums text-fg">{selected.open_task_count}</dd></div>
-      <div><dt className="inline">Ближайший срок: </dt><dd className="inline text-fg"><CoverageDueTime value={selected.nearest_due} today={today} /></dd></div>
+      <div><dt className="inline">Задач по студентам: </dt><dd className="inline tabular-nums text-fg">{selected.open_task_count}</dd></div>
+      <div><dt className="inline">Ближайший срок: </dt><dd className="inline text-fg"><CoverageDueTime value={selected.nearest_due} today={today} markPast /></dd></div>
       {!selected.active ? <div><dt className="sr-only">Назначение: </dt><dd className="inline">недоступен для нового назначения</dd></div> : null}
     </dl>
   );

@@ -23,10 +23,10 @@ import { resumedUndoDeadline } from "@/components/staff/tasks/undo-deadline";
 import {
   admissionsNarrowStage,
   admissionsPipelineDirectionOfCountry,
+  boardStageLabel,
   columnFor,
   isStageOnBoard,
   pipelineStepsFor,
-  stageLabel,
 } from "@/lib/admissions-pipeline-steps";
 import { moveCasePipelineAction } from "@/lib/platform-admissions-pipeline-actions";
 import { ADMISSIONS_COMPLETED_COLUMN, type AdmissionsPipelineRow, type AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
@@ -60,6 +60,8 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   // колонки, «Все страны» — общий файл со всеми двенадцатью шагами. Дело в шаге, которого на доске нет,
   // стоит в ближайшей колонке (`columnFor`).
   const direction = admissionsPipelineDirectionOfCountry(query.country);
+  // Слова этапов (№8): доска страны — её слова; «Все страны» и раздел «Европа» — слова всех их стран.
+  const board = direction ?? query.country;
   const router = useRouter();
   const idPrefix = useId();
   const [retrying, startRetry] = useTransition();
@@ -202,7 +204,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
 
   /** Отказ одной строкой: причина и где дело сейчас (`position` — только то, что назвал сервер). */
   function refusal(message: string, name: string, position: BoardServerPosition | null): BoardError {
-    return { message, where: whereNow(name, position, direction) };
+    return { message, where: whereNow(name, position, board) };
   }
 
   /** «Завершить дело» с доски отклонено: строка ошибки доски. */
@@ -226,7 +228,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
     if (!target.remove && (target.stage === previousStage || (via === "drag" && target.stage === columnFor(previousStage, direction)))) return;
     // Шага нет на доске направления самого дела (доска «Все страны» показывает девять колонок и китайским делам).
     if (!target.remove && !isStageOnBoard(target.stage, admissionsPipelineDirectionOfCountry(previousRow.targetCountry))) {
-      setError({ message: notOnBoardMessage(stageLabel(target.stage, direction)) });
+      setError({ message: notOnBoardMessage(boardStageLabel(target.stage, board)) });
       return;
     }
     setError(null);
@@ -296,7 +298,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
             // Позднее перечитывание доски (от самого перемещения) могло вернуть
             // карточку на прежнее место — ставим её туда, где она по квитанции.
             setCards((current) => current.map((row) => (row.studentCaseId === studentCaseId ? { ...row, pipelineStage: fromStage } : row)));
-            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${stageLabel(fromStage, direction)}».`);
+            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${boardStageLabel(fromStage, board)}».`);
             showStage(fromStage);
             if (hadFocus) setRefocus({ studentCaseId });
             return;
@@ -363,7 +365,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   // (UndoToast), а слова перемещения здесь — только для читалки. У каждой
   // строки своя вежливая живая область.
   const moved = undo ? { name: undo.row.studentDisplayName, stage: undo.toStage } : null;
-  const movedText = moved ? `Дело «${moved.name}» перемещено в «${stageLabel(moved.stage, direction)}».` : null;
+  const movedText = moved ? `Дело «${moved.name}» перемещено в «${boardStageLabel(moved.stage, board)}».` : null;
   const moveText = undoNote ?? movedText;
   const moveShown = Boolean(undoNote);
   // Строка называет дело, как «Задачи» свою задачу: карточка ушла с видимого
@@ -383,10 +385,11 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
     cards, error, errorRef, noticeRef, removal, restoreRemoved, moveShown, moveText, retrying, boardEmpty,
     retry: () => startRetry(() => router.refresh()),
     narrowStage, chooseNarrowStage, stages, idPrefix, moveCard, showCurator, toasts, hold, refuseCompletion, settleCompletion,
-    direction,
+    /** Доска карточек и их меню: страна, раздел «Европа» или null («Все страны»). */
+    direction: board,
     /** Колонка карточки на этой доске. */
     columnOf: (row: AdmissionsPipelineRow) => columnFor(row.pipelineStage, direction),
     /** Слово колонки этой доски. */
-    stageWord: (stage: AdmissionsPipelineStage) => stageLabel(stage, direction),
+    stageWord: (stage: AdmissionsPipelineStage) => boardStageLabel(stage, board),
   };
 }

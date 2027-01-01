@@ -11,6 +11,7 @@
  */
 import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
+import { formatFullPhone } from "./phone-display.ts";
 import { bishkekDay } from "./platform-organization-time.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
@@ -255,6 +256,19 @@ export function admissionsDirectPhone(value: string): string | null {
   if (/^\+9960\d{9}$/u.test(canonical)) canonical = `+996${canonical.slice(5)}`;
   if (canonical.startsWith("+996")) return /^\+996\d{9}$/u.test(canonical) ? canonical : null;
   return /^\+[1-9]\d{6,14}$/u.test(canonical) ? canonical : null;
+}
+
+/**
+ * Записанный у клиента номер для показа: «+996 700 12 46 64». Форма лида и сайт принимают номер Кыргызстана и без кода
+ * страны («0700…», «700…»): прочитанный как международный он стал бы чужим, поэтому код дописывает то же правило, каким
+ * база узнаёт клиента по звонку (`person_phone_match_keys`, 281). Номер другой страны без «+» неоднозначен, как и запись
+ * со словами («… доб. 2»): он стоит так, как записан. null — номера нет.
+ */
+export function storedPhoneText(stored: string | null | undefined): string | null {
+  const typed = stored?.trim() ?? "";
+  const bare = /^(?:9960)?(\d{9})$/u.exec(typed.replace(/[\s().-]/gu, ""));
+  const full = admissionsDirectPhone(bare ? `+996${bare[1]}` : typed);
+  return formatFullPhone(full) ?? (typed || null);
 }
 
 const PHONE_ERROR = "Телефон с кодом страны, например +996 555 123 456. Номер Кыргызстана можно и так: 0555 123 456.";
@@ -534,7 +548,7 @@ export function admissionsDirectMessage(result: AdmissionsDirectResult): string 
       ? "Получено больше стоимости договора в той же валюте. Проверьте суммы."
       : result.field === "curator" ? "Этого сотрудника нельзя назначить куратором. Выберите другого."
       : result.field === null ? "Проверьте поля формы и повторите." : "Проверьте отмеченные поля.";
-    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите Admin проверить вашу роль.";
+    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите администратора проверить вашу роль.";
     case "curator_forbidden": return "Этого куратора вы назначить не можете. Выберите куратора своего отдела или оставьте «Без куратора».";
     case "case_exists": return "У человека с этим телефоном или почтой уже есть открытое дело. Найдите его в «Студентах».";
     case "lead_exists": return "Этот человек уже есть в продажах как открытый лид, например после звонка. Дело появится, когда продажи передадут его в поступление.";

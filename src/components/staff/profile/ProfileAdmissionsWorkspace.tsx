@@ -211,7 +211,7 @@ function ApplicationStatusForm({
         </label>
         {needsEvidence ? (
           <label>
-            <span className={fieldLabelCls}>Ссылка на подтверждение</span>
+            <span className={fieldLabelCls}>Ссылка или номер подтверждения</span>
             <input name="evidence_reference" required maxLength={1000} className={inputCls} />
           </label>
         ) : (
@@ -539,7 +539,7 @@ const MENU_ITEM = "flex min-h-11 w-full items-center rounded-nav px-3 text-start
 
 /** Внешняя ссылка партнёра становится ссылкой только по http(s); остальное — текстом. */
 function webLink(value: string | null | undefined): string | null {
-  return value && /^https?:\/\//iu.test(value) ? value : null;
+  return value && /^https?:\/\/\S+$/iu.test(value) ? value : null;
 }
 
 /**
@@ -602,6 +602,8 @@ function UniversityRowItem({
     requestAnimationFrame(() => document.getElementById(menu.triggerId)?.focus());
   };
   const partnerLink = webLink(details?.externalLink);
+  const evidence = application?.latestEvidenceReference ?? null;
+  const evidenceLink = webLink(evidence);
   const partner = [
     details?.partnerContact ? `Партнёр: ${details.partnerContact}` : null,
     details?.externalLink && !partnerLink ? `Ссылка: ${details.externalLink}` : null,
@@ -609,7 +611,7 @@ function UniversityRowItem({
     details?.decisionNote ?? null,
   ].filter((part): part is string => part !== null);
   const meta = [...row.facts, row.addedBy ? `Добавил: ${row.addedBy}` : null].filter((part): part is string => part !== null);
-  const more = Boolean(application?.latestEvidenceReference) || partner.length > 0 || partnerLink !== null;
+  const more = Boolean(evidence) || partner.length > 0 || partnerLink !== null;
 
   const panels = writable && application ? (
     [
@@ -674,9 +676,15 @@ function UniversityRowItem({
         </div>
         {more ? (
           <div className="min-w-0 space-y-0.5 [grid-area:more]">
-            {application?.latestEvidenceReference ? (
-              <p className="break-words t-meta text-fg-2">Подтверждение: {application.latestEvidenceReference}</p>
-            ) : null}
+            {evidenceLink ? (
+              <p className="flex flex-wrap items-center gap-x-1 t-meta text-fg-2">
+                <span>Подтверждение:</span>
+                <a href={evidenceLink} target="_blank" rel="noopener noreferrer" className="-my-1.5 inline-flex min-h-11 min-w-0 items-center break-all underline underline-offset-4 hover:text-fg">
+                  {evidenceLink}
+                  <span className="sr-only"> (откроется в новой вкладке)</span>
+                </a>
+              </p>
+            ) : evidence ? <p className="break-words t-meta text-fg-2">Подтверждение: {evidence}</p> : null}
             {partner.length ? <p className="break-words t-meta text-fg-2">{partner.join(" · ")}</p> : null}
             {partnerLink ? (
               <a href={partnerLink} target="_blank" rel="noopener noreferrer" className="-my-1.5 inline-flex min-h-11 items-center t-meta text-fg-2 underline underline-offset-4 hover:text-fg">

@@ -73,7 +73,7 @@ export function CuratorWorkloadView({
                 <caption className="sr-only">Нагрузка кураторов: {workload.length}</caption>
                 <thead role="rowgroup" className="sr-only @min-[40rem]/curators:not-sr-only @min-[40rem]/curators:block">
                   <tr role="row" className={`grid gap-x-3 ${COLUMNS} shadow-[inset_0_-1px_0_var(--border)]`}>
-                    {(["Куратор", "Активных дел", "Открытых задач", "Ближайший срок"] as const).map((label) => <th key={label} role="columnheader" scope="col" className={HEAD}>{label}</th>)}
+                    {(["Куратор", "Активных дел", "Задач по студентам", "Ближайший срок"] as const).map((label) => <th key={label} role="columnheader" scope="col" className={HEAD}>{label}</th>)}
                   </tr>
                 </thead>
                 <tbody role="rowgroup" className="block">
@@ -102,12 +102,12 @@ export function CuratorWorkloadView({
                           <span className="@min-[40rem]/curators:hidden text-fg-2">Активных дел: </span>{curator.active_case_count}
                         </td>
                         <td role="cell" className={`${CELL} [grid-area:tasks] tabular-nums text-fg`}>
-                          <span className="@min-[40rem]/curators:hidden text-fg-2">Открытых задач: </span>{curator.open_task_count}
+                          <span className="@min-[40rem]/curators:hidden text-fg-2">Задач по студентам: </span>{curator.open_task_count}
                         </td>
                         <td role="cell" className={`${CELL} [grid-area:due] text-fg`}>
                           <span className="@min-[40rem]/curators:hidden text-fg-2">Ближайший срок: </span>
                           {coverageDue(curator.nearest_due, today)
-                            ? <CoverageDueTime value={curator.nearest_due} today={today} />
+                            ? <CoverageDueTime value={curator.nearest_due} today={today} markPast />
                             // «Без срока» в каждой строке — шум: пустой срок — тире, слова остаются читалке.
                             : <><span aria-hidden="true" className="text-fg-3">—</span><span className="sr-only">Без срока</span></>}
                         </td>

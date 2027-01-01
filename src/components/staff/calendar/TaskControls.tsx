@@ -15,6 +15,7 @@ import {
   type PlatformCaseTaskStatus,
 } from "@/lib/platform-admissions-task-contract";
 import { taskStatus } from "@/lib/v3/wording";
+import { VIEW_ONLY_MESSAGE } from "@/lib/view-as";
 
 import type {
   CalendarAssigneeOption,
@@ -69,6 +70,7 @@ const RESULT_COPY: Record<
   saved: "Изменение сохранено.",
   invalid: "Проверьте обязательные поля задачи.",
   forbidden: "У вашей роли нет прав на это изменение.",
+  view_only: VIEW_ONLY_MESSAGE,
   stale: "Задачу уже изменили. Обновите страницу.",
   request_conflict: "Повторите сохранение.",
   unavailable: "Не удалось сохранить. Обновите страницу и повторите.",

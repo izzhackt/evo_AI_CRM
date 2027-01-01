@@ -1,0 +1,51 @@
+import type { CaseAgreement } from "../../../lib/platform-case-agreement-contract.ts";
+import { amountInputMinor } from "../../../lib/money-kgs.ts";
+import { moneyAmount } from "../profile/case-money-view.ts";
+
+/**
+ * «Оплата больше договора, верно?» (проверка 30.12.2026, №14): одно правило для всех форм оплаты. Сравниваются только
+ * суммы в валюте договора — другие валюты не пересчитываются, поэтому вопрос звучит, лишь когда переплата уже видна.
+ */
+type Money = Readonly<{ minor: string; currency: string }>;
+
+const MINOR = /^\d+$/u;
+
+export function overpaymentQuestion(cost: string, currency: string, paid: readonly Money[]): string | null {
+  if (!MINOR.test(cost) || !currency) return null;
+  const over = paid.reduce((sum, one) => (one.currency === currency && /^-?\d+$/u.test(one.minor) ? sum + BigInt(one.minor) : sum), -BigInt(cost));
+  return over > BigInt(0) ? `Оплата больше договора, верно? Переплата ${moneyAmount(over.toString(), currency)}.` : null;
+}
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "");
+
+/** «Условия продажи»: «Оплачено» против «Стоимости». */
+export function saleConditionsOverpayment(form: FormData): string | null {
+  return overpaymentQuestion(text(form, "service_cost_minor"), text(form, "service_cost_currency"),
+    [{ minor: text(form, "paid_minor"), currency: text(form, "paid_currency") }]);
+}
+
+/** Запись отчёта: первая оплата (или она же в валюте договора) и доплаты. */
+export function salesRecordOverpayment(form: FormData): string | null {
+  let extras: readonly Readonly<{ amount_minor?: string; currency?: string }>[] = [];
+  try { extras = JSON.parse(text(form, "extra_payments") || "[]"); } catch { /* Разбор формы скажет сервер. */ }
+  return overpaymentQuestion(text(form, "service_cost_minor"), text(form, "service_cost_currency"), [
+    { minor: text(form, "paid_minor"), currency: text(form, "paid_currency") },
+    { minor: text(form, "paid_contract_minor"), currency: text(form, "paid_contract_currency") },
+    ...extras.map((one) => ({ minor: one.amount_minor ?? "", currency: one.currency ?? "" })),
+  ]);
+}
+
+/** Оплата по делу: уже оплаченное (за вычетом возвратов) и новая сумма против стоимости договора. */
+export function casePaymentOverpayment(agreement: CaseAgreement, form: FormData): string | null {
+  if (agreement.costMinor === null || agreement.costCurrency === null) return null;
+  // В договор идут только платежи услуг EVO (`tranches`): оплата по другому обязательству (расходы третьих сторон —
+  // по чеку студента такое тоже выбирается) стоимость не превышает. Пустой id — новый платёж, он создаётся платежом услуг.
+  const due = text(form, "payment_obligation_id");
+  if (due && !agreement.tranches.some((one) => one.id === due)) return null;
+  const typed = amountInputMinor(text(form, "amount"));
+  if (typed === null) return null;
+  return overpaymentQuestion(agreement.costMinor, agreement.costCurrency, [
+    ...agreement.payments.map((one) => ({ minor: one.eventType === "refund" ? `-${one.amountMinor}` : one.amountMinor, currency: one.currency })),
+    { minor: typed, currency: text(form, "currency") },
+  ]);
+}

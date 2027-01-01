@@ -219,6 +219,7 @@ export function ProfileDocumentsClient({
   today,
   progress = null,
   checklistEmpty = false,
+  listWillAssemble = false,
   nextUi = false,
   sorting = null,
   kindOptions,
@@ -246,13 +247,19 @@ export function ProfileDocumentsClient({
   progress?: ReactNode;
   /** В чек-листе нет ни одного пункта: формы «+ Документ» открыты сразу. */
   checklistEmpty?: boolean;
+  /**
+   * Портал ещё не открыт, а у страны есть готовый список: он соберётся при открытии. Формы тогда сами не открываются —
+   * добавленный раньше пункт отменил бы список.
+   */
+  listWillAssemble?: boolean;
 }>) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [uploads, setUploads] = useState<Readonly<Record<string, DocumentUploadState>>>({});
   const inFlight = useRef(new Set<string>());
   const canChangeChecklist = uploadAccess === "allowed" && studentCaseId !== null && createRequestId !== null;
-  const [addOpen, setAddOpen] = useState(checklistEmpty);
+  const formsAlwaysOpen = checklistEmpty && !listWillAssemble;
+  const [addOpen, setAddOpen] = useState(formsAlwaysOpen);
 
   function record(itemId: string, next: DocumentUploadResult | "sending", file: File | null) {
     const state: DocumentUploadState = next === "sending"
@@ -320,7 +327,7 @@ export function ProfileDocumentsClient({
       </p>
     ) : null;
 
-  const addToggle = canChangeChecklist && !checklistEmpty ? (
+  const addToggle = canChangeChecklist && !formsAlwaysOpen ? (
     <button
       type="button"
       className={`${QUEUE_SECONDARY} v3-choice`}
@@ -345,7 +352,8 @@ export function ProfileDocumentsClient({
     </p>
   ) : null;
   const addRegion = canChangeChecklist && studentCaseId && createRequestId ? (
-    <div id={ADD_REGION_ID} hidden={!(addOpen || checklistEmpty)} className="space-y-4 border-y border-border py-4" data-testid="v3-document-add">
+    <div id={ADD_REGION_ID} hidden={!(addOpen || formsAlwaysOpen)} className="space-y-4 border-y border-border py-4" data-testid="v3-document-add">
+      {listWillAssemble ? <p className="t-body-compact text-fg">Если добавить пункт сейчас, готовый список не соберётся.</p> : null}
       {baseline}
       <CreateChecklistItem
         key={createRequestId}
@@ -376,7 +384,8 @@ export function ProfileDocumentsClient({
   ) : null;
   const emptyNote = (
     <p className="py-4 t-body-compact text-fg-2" data-testid="v3-document-empty">
-      {checklistEmpty && canChangeChecklist ? emptyChecklistText(baselineOptions.length > 0, baselineTemplatesAbsent) : "В чек-листе пока нет документов."}
+      {listWillAssemble ? "Список соберётся сам после открытия Портала."
+        : checklistEmpty && canChangeChecklist ? emptyChecklistText(baselineOptions.length > 0, baselineTemplatesAbsent) : "В чек-листе пока нет документов."}
     </p>
   );
   const groupRows = (group: ActiveDocumentGroup) => (

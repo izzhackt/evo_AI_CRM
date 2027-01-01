@@ -14,7 +14,9 @@ import { PLATFORM_SALES_STAGES } from "../src/lib/platform-sales-contract.ts";
 import { parseLeadHandoffStrip, parseSalesCount } from "../src/lib/sales-numbers-contract.ts";
 import { isWorkingSalesStage, resolveSalesStage, SALES_BOARD_STAGES } from "../src/lib/v3/sales-stage.ts";
 import * as access from "../src/lib/platform-access.ts";
+import * as salesContract from "../src/lib/platform-sales-register-contract.ts";
 import * as wording from "../src/lib/v3/wording.ts";
+import * as dateWarnings from "../src/lib/date-warnings.ts";
 import { SALES_STAGE_TITLE, salesStage } from "../src/lib/sales-pipeline-steps.ts";
 import * as stripView from "../src/components/staff/profile/handoff-strip-view.ts";
 const { handoffFootnote, handoffStripView, salesRecordHref, stripCaseMoney, stripDay, stripPlain } = stripView;
@@ -205,6 +207,7 @@ test("Lead 360 «Передача» (Э8.4): the case's uploaded contract and re
   assert.deepEqual(stripCaseMoney(agreement), { contractUploadedAt: "2026-09-18T06:10:00Z", paidText: "оплачено 600 из 1\u00a0500\u00a0USD", firstPaymentOn: "2026-09-18" });
   // Разные валюты или нет стоимости — «N из M» не сказать: первый платёж с датой.
   assert.deepEqual(stripCaseMoney({ ...agreement, currencyMismatch: true }).paidText, null);
+  assert.equal(stripCaseMoney({ ...agreement, paidMinor: "60050", costMinor: "150050" }).paidText, "оплачено 600,50 из 1\u00a0500,50\u00a0USD", "копейки — двумя знаками, как в полях карточки");
   assert.deepEqual(stripCaseMoney({ ...agreement, costMinor: null }).firstPaymentOn, "2026-09-18");
   // Всё возвращено или платежей нет — оплаты нет; договора в деле нет — null.
   assert.deepEqual(stripCaseMoney({ ...agreement, paidMinor: "0" }), { contractUploadedAt: "2026-09-18T06:10:00Z", paidText: null, firstPaymentOn: null });
@@ -390,11 +393,16 @@ test("Lead 360 «Передача»: the footnote names only what the items do n
 });
 
 const pill = compile("src/components/staff/Pill.tsx");
+const dateWarning = compile("src/components/staff/blocks/DateWarning.tsx", (id) => (id === "@/lib/date-warnings" ? dateWarnings : require(id)));
+const warnedDate = compile("src/components/staff/blocks/WarnedDateInput.tsx", (id) => (id === "./DateWarning" ? dateWarning : require(id)));
 const ui = compile("src/components/ui.tsx");
 const icons = compile("src/components/icons.tsx");
 const inert = () => { throw new Error("SSR check never executes a server mutation"); };
+const moneyInput = compile("src/lib/money-input.ts");
+const amountInput = compile("src/components/staff/blocks/AmountInput.tsx", (id) => (id === "@/lib/money-input" ? moneyInput : require(id)));
 const transition = compile("src/components/staff/profile/ProfileSalesTransition.tsx", (id) => {
   if (id === "@/lib/platform-access") return access;
+  if (id === "@/lib/platform-sales-register-contract") return salesContract;
   if (id === "@/lib/v3/wording") return wording;
   if (id === "@/components/ui") return ui;
   if (id === "@/components/icons") return icons;
@@ -402,6 +410,9 @@ const transition = compile("src/components/staff/profile/ProfileSalesTransition.
   if (id === "@/lib/platform-student-handoff-actions") return { mutatePlatformLeadAdmissionsGateAction: inert };
   if (id === "@/lib/platform-handoff-acknowledgement-actions") return { respondToHandoffAction: inert };
   if (id === "./handoff-strip-view") return stripView;
+  if (id === "../blocks/DateWarning") return dateWarning;
+  if (id === "../blocks/WarnedDateInput") return warnedDate;
+  if (id === "../blocks/AmountInput") return amountInput;
   return require(id);
 });
 const GATE = {
@@ -548,7 +559,8 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   // Продажа в уже открытое дело (208): дата по квитанции; договор и оплата — по той
   // же записи «Отчёта продаж» (22.09, 600 USD); ответа куратора не бывает — сказано словами.
   const sold = pages.get("lead-sold");
-  assert.match(text(sold), /Что дальше Передано 23\.09 · Айгерим Условная Обзор/u);
+  // Без «принято». Вкладок у этой карточки нет: «История» — только тому, кто читает дело (п. 42 проверки 31.12).
+  assert.match(text(sold), /Что дальше Передано 23\.09 · Айгерим Условная(?! · принято)/u);
   // Э8.4: приём в CRM не отмечается — это слово в «Принято»; предупреждения без действия нет.
   assert.doesNotMatch(sold, /data-testid="v3-handoff-warnings"|не отмечается:/u);
   assert.match(text(sold), /Договор есть по отчёту 22\.09 Оплата есть по отчёту: оплачено 600 USD Запись в отчёте есть 22\.09 .*? Принято — нет не отмечается/u);
@@ -556,7 +568,7 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   const report = pages.get("report");
   assert.match(text(report), /Алина Переданная Малайзия · Бакалавриат Санжар Эскизов 22\.09 1 500 USD 600 USD/u, "the same record says the same numbers");
   // До передачи: нейтрально. Э8.4: формы подтверждения — не в «Данных лида», а наверху вкладки
-  // «Договор и оплата»; полоса ведёт туда «Изменить» (якорь форм). Исключение Admin там свёрнуто.
+  // «Договор и оплата»; полоса ведёт туда «Изменить» (якорь форм). Исключение администратора там свёрнуто.
   const working = pages.get("lead-working");
   assert.match(working, /<span class="sr-only">Лид квалифицирован, текущий этап, Продажи<\/span>/u);
   assert.doesNotMatch(working, /v3-handoff-summary|v3-handoff-warnings/u);
@@ -566,7 +578,7 @@ test("rendered pages: Lead 360 strip, the report headline and the board funnel t
   const gateSection = money.slice(money.indexOf('<section id="handoff-confirm"'));
   assert.match(gateSection, /^<section id="handoff-confirm" aria-labelledby="handoff-confirm-title" class="max-w-3xl scroll-mt-4" data-testid="v3-lead-gate"><h2 id="handoff-confirm-title" class="t-section text-fg">Подтверждение вручную<\/h2>/u);
   assert.match(gateSection, /<h3 class="t-item text-fg">Договор<\/h3>.*?data-testid="v3-gate-contract-form"/u);
-  assert.match(gateSection, /<details class="group\/override py-1"><summary[^>]*>Исключение Admin<svg[^>]*group-open\/override:rotate-180[^>]*>.*?<\/summary>/u);
+  assert.match(gateSection, /<details class="group\/override py-1"><summary[^>]*>Исключение администратора<svg[^>]*group-open\/override:rotate-180[^>]*>.*?<\/summary>/u);
   // У лида без дела пустого «Все обязательства по делу» нет; сплошной красный — только главное действие.
   assert.doesNotMatch(money, /Все обязательства по делу|Обязательств пока нет/u);
   assert.match(money, /aria-current="page" class="v3-choice inline-flex min-h-11 [^"]*" href="[^"]*tab=money">Деньги<\/a>/u);

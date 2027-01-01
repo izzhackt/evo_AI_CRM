@@ -240,16 +240,37 @@ export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string |
 }
 
 /**
+ * Слово шага там, где страна не одна («Все страны», раздел «Европа», фильтр «Этап» без страны): у стран шаг называется
+ * по-разному, поэтому показываются все их слова по порядку досок («Подача / Готовы к подаче»). Доска одной страны — слово
+ * её файла. Этапы самих дел и их слова не меняются. `board` — доска страны, раздел «EUROPE» или ничего («Все страны»).
+ */
+export function boardStageLabel(stage: string | null | undefined, board?: string | null): string | null {
+  if (!isStage(stage)) return null;
+  // Читается до проверки доски: тип направления — строка, и после неё `board` для компилятора уже не строка.
+  const europe = board === PER_COUNTRY_DIRECTION;
+  if (isAdmissionsPipelineDirection(board)) return stageLabel(stage, board);
+  const boards = europe
+    ? ADMISSIONS_PIPELINE_DIRECTIONS.filter((code) => studyCountryDirection(code) === PER_COUNTRY_DIRECTION)
+    : ADMISSIONS_PIPELINE_DIRECTIONS;
+  // Общий файл (`null`) — последним: так называется дело без известной страны, и там есть все шаги.
+  const words = [...boards, null].flatMap((code) => pipelineStepsFor(code).filter((step) => step.key === stage).map((step) => step.label));
+  return [...new Set(words)].join(" / ");
+}
+
+/**
  * Куда меню «⋯ → Переместить в…» карточки предлагает перенести дело: все шаги доски (страна фильтра) по порядку, кроме
  * шага самого дела и шагов, которых нет на доске страны дела (их перемещение отказывает). Дело в шаге, которого на доске
  * нет (Китай: `new`), стоит в ближайшей колонке — её шаг предлагается: так дело переводят в шаг своей доски.
+ * Слова пунктов — слова колонок этой доски (`boardStageLabel`).
  */
 export function admissionsMoveTargets(
   boardDirection: string | null | undefined,
   row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
 ): readonly AdmissionsPipelineStep[] {
   const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
-  return pipelineStepsFor(boardDirection).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
+  return pipelineStepsFor(boardDirection)
+    .filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection))
+    .map((step) => ({ ...step, label: boardStageLabel(step.key, boardDirection)! }));
 }
 
 /**

@@ -46,6 +46,23 @@ export function universityListItem(university: PublishedUniversity): UniversityL
   };
 }
 
+/** Вуз в окне «Вуз из каталога»: название и место; программы читаются по `id`, когда вуз открыли. */
+export type PreparationUniversity = Readonly<{ id: string; name: string; city: string | null; country: string }>;
+export type PreparationUniversityPage = Readonly<{ items: readonly PreparationUniversity[]; nextOffset: number | null }>;
+export const PREPARATION_UNIVERSITY_PAGE = 30;
+
+/** Страница окна по `offset`: вузы страны дела — первыми, внутри обеих групп порядок каталога (по названию). */
+export function preparationUniversityPage(items: readonly UniversityListItem[], countryCode: string | null, offset: number): PreparationUniversityPage {
+  const ordered = countryCode
+    ? [...items.filter((item) => item.content.country === countryCode), ...items.filter((item) => item.content.country !== countryCode)]
+    : items;
+  const end = offset + PREPARATION_UNIVERSITY_PAGE;
+  return {
+    items: ordered.slice(offset, end).map(({ id, content }) => ({ id, name: content.name, city: content.city, country: content.country })),
+    nextOffset: end < ordered.length ? end : null,
+  };
+}
+
 /** Сколько программ в карточке; с фильтром уровня — сколько программ этого уровня. */
 export function listItemProgramCount(item: UniversityListItem, level: UniversityLevel | ""): number {
   if (level) return item.levels[level] ?? 0;

@@ -58,7 +58,7 @@ type SearchParams = Readonly<{
   view?: string | string[];
   /** Этап, открытый на телефоне (Э8.11); чужой или неизвестный — не учитывается. */
   stage?: string | string[];
-  /** Фильтры 04.12.2026 (`admissions-board-filters.ts`): теги (несколько), набор, задачи, кабинет. */
+  /** Фильтры 04.12.2026 (`admissions-board-filters.ts`): теги (несколько), набор, задачи, Портал (`cabinet`). */
   tag?: string | string[];
   intake?: string | string[];
   tasks?: string | string[];
@@ -143,7 +143,7 @@ export default async function AdmissionsPipelinePart({
   ]);
   const board = boardResult.status === "fulfilled" ? boardResult.value : null;
   const completed = completedResult.status === "fulfilled" ? completedResult.value : null;
-  // Теги, открытые задачи и кабинет дел доски и колонки завершённых (397): теги — на карточках, остальное — для фильтров.
+  // Теги, открытые задачи и Портал дел доски и колонки завершённых (397): теги — на карточках, остальное — для фильтров.
   const [boardFacts, completedFacts] = await Promise.all([
     board ? readAdmissionsBoardFacts(actor, board.rows.map((row) => row.studentCaseId)) : new Map(),
     completed ? readAdmissionsBoardFacts(actor, completed.rows.map((row) => row.studentCaseId)) : new Map(),
@@ -218,7 +218,7 @@ export default async function AdmissionsPipelinePart({
     ...(choices.tags.length > 0 ? [{ key: "tag", label: "Тег", valueLabel: null, options: asOptions(choices.tags) }] : []),
     ...(choices.intake.length > 0 ? [{ key: "intake", label: "Набор", valueLabel: null, options: asOptions(choices.intake) }] : []),
     { key: "tasks", label: "Задачи", valueLabel: null, options: asOptions(choices.tasks) },
-    ...(choices.cabinet.length > 0 ? [{ key: "cabinet", label: "Кабинет", valueLabel: null, options: asOptions(choices.cabinet) }] : []),
+    ...(choices.cabinet.length > 0 ? [{ key: "cabinet", label: "Портал", valueLabel: null, options: asOptions(choices.cabinet) }] : []),
   ];
 
   const search = (
@@ -253,7 +253,7 @@ export default async function AdmissionsPipelinePart({
           {search}{filters}
           {factsMissing ? (
             <p role="status" className="basis-full t-meta text-fg-2" data-testid="v3-admissions-facts-missing">
-              Не удалось прочитать теги, задачи и кабинеты — фильтры по ним сейчас не применены.
+              Не удалось прочитать теги, задачи и вход в Портал — фильтры по ним сейчас не применены.
             </p>
           ) : null}
         </div>

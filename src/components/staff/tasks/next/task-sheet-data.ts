@@ -6,6 +6,7 @@
 import type { StaffParticipant, StaffTask } from "../../../../lib/platform-staff-task-contract.ts";
 import type { TaskLead } from "./task-table-model.ts";
 import type { CalendarCaseTask, CalendarTaskCapabilities, Day } from "../../calendar/types.ts";
+import type { CaseTaskResult } from "../../../../lib/v3/case-task-result-source.ts";
 
 export type TaskSheetOutcome = Readonly<{ requestId: string; note: string; author: string; createdAt: string }>;
 
@@ -27,6 +28,10 @@ export type TaskSheetData =
       kind: "case"; task: CalendarCaseTask; caseId: string;
       assignees: readonly Readonly<{ membershipId: string; displayName: string }>[];
       capabilities: CalendarTaskCapabilities;
+      /** Результат выполненной задачи; `null` — прочитать не удалось. */
+      outcomes: readonly TaskSheetOutcome[] | null;
+      /** Можно ли вернуть закрытую задачу: база это уже умеет (миграция 514). */
+      reopenable: boolean;
     }>);
 
 const NO_EXTRA: TaskSheetStaffExtra = Object.freeze({
@@ -55,8 +60,13 @@ export function staffSheetData(input: Readonly<{
 
 export function caseSheetData(input: Readonly<{
   task: CalendarCaseTask; caseId: string; assignees: TaskSheetDataCase["assignees"]; capabilities: CalendarTaskCapabilities; day: Day; nowIso: string;
+  /** Результат выполненной задачи (нет — не выполнена или без текста); `resultUnavailable` — прочитать не удалось. */
+  result?: CaseTaskResult | null; resultUnavailable?: boolean; reopenable?: boolean;
 }>): TaskSheetData {
-  return { key: `case:${input.task.id}`, kind: "case", task: input.task, caseId: input.caseId, assignees: input.assignees, capabilities: input.capabilities, day: input.day, nowIso: input.nowIso };
+  const { result } = input;
+  const outcomes = input.resultUnavailable ? null
+    : result ? [{ requestId: result.completedAt, note: result.note, author: result.author, createdAt: result.completedAt }] : [];
+  return { key: `case:${input.task.id}`, kind: "case", task: input.task, caseId: input.caseId, assignees: input.assignees, capabilities: input.capabilities, day: input.day, nowIso: input.nowIso, outcomes, reopenable: input.reopenable !== false };
 }
 
 type TaskSheetDataCase = Extract<TaskSheetData, { kind: "case" }>;

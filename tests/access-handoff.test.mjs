@@ -238,11 +238,19 @@ test("the parallel Student read starts both RPCs together and keeps the sequenti
     { status: "unavailable", authority: null });
 });
 
+test("a client's handoff header never reaches the render, also on routes that return before any sign-in check", async () => {
+  const run = proxyHarness({ role: "staff" });
+  for (const path of ["/api/health", "/api/version", "/api/readiness", "/metrics", "/.well-known/apple-app-site-association", "/auth/staff"]) {
+    const response = await run.proxy(request("crm.evoadmissions.com", path, "GET", { [handoff.ACCESS_HANDOFF_HEADER]: "forged.value" }));
+    assert.equal(response.headers.get("x-middleware-next"), "1", path);
+    assert.equal(forwarded(response, "x-request-id"), REQUEST_ID, path);
+    assert.equal(forwarded(response, handoff.ACCESS_HANDOFF_HEADER), null, path);
+  }
+  assert.deepEqual(run.calls, [], "no live check on these routes");
+});
+
 test("proxy and resolvers keep the handoff narrow (source contract)", () => {
   const proxy = readFileSync(new URL("../src/proxy.ts", import.meta.url), "utf8");
-  const strip = proxy.indexOf("requestHeaders.delete(ACCESS_HANDOFF_HEADER);");
-  assert.ok(strip > proxy.indexOf('requestHeaders.set("x-request-id", id);'), "strip right after the request id is set");
-  assert.ok(strip < proxy.indexOf("isRetiredPlatformRoute(path)"), "before any early return");
   assert.match(proxy, /const handoffRequestId = request\.method === "GET" \|\| request\.method === "HEAD"/u);
   const platformAuth = readFileSync(new URL("../src/lib/platform-auth.ts", import.meta.url), "utf8");
   assert.match(platformAuth, /verifyAccessHandoff\(\s*requestHeaders\.get\(ACCESS_HANDOFF_HEADER\),\s*requestHeaders\.get\("x-request-id"\),\s*claims,/u);

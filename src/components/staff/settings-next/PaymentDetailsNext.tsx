@@ -30,6 +30,7 @@ export function PaymentDetailsNext({ read, readOnly, requestId }: Readonly<{ rea
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
   const [qrName, setQrName] = useState("");
+  const [savedEmpty, setSavedEmpty] = useState(false);
   if (read.status !== "ok") {
     return (
       <WidgetCard headingLevel={3} title="Реквизиты для оплаты" bodyClassName="grid gap-3">
@@ -48,6 +49,8 @@ export function PaymentDetailsNext({ read, readOnly, requestId }: Readonly<{ rea
     form.set("request_id", attempt.current);
     form.set("qr_mode", qrMode);
     if (qrMode !== "replace") form.delete("file");
+    // Пустой текст и нет QR - блока у студентов нет (правило 358), и «видят новые» было бы неправдой.
+    const empty = !String(form.get("text") ?? "").trim() && !(qrMode === "replace" || (qrMode === "keep" && details.hasQr));
     if (qrMode === "replace" && !fileRef.current?.files?.[0]) {
       setState("error");
       setMessage("Выберите файл QR или оставьте прежний.");
@@ -59,6 +62,7 @@ export function PaymentDetailsNext({ read, readOnly, requestId }: Readonly<{ rea
       const response = await fetch("/api/v3/settings/payment-details", { method: "POST", body: form });
       if (response.ok) {
         attempt.current = crypto.randomUUID();
+        setSavedEmpty(empty);
         setState("saved");
         setQrMode("keep");
         if (fileRef.current) fileRef.current.value = "";
@@ -112,7 +116,7 @@ export function PaymentDetailsNext({ read, readOnly, requestId }: Readonly<{ rea
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button className={QUEUE_CONFIRM} disabled={readOnly || state === "saving"}>{state === "saving" ? "Сохраняем…" : "Сохранить"}</button>
-          {state === "saved" ? <p role="status" className="t-body-compact text-fg">Сохранено. Студенты видят новые реквизиты.</p> : null}
+          {state === "saved" ? <p role="status" className="t-body-compact text-fg">{savedEmpty ? "Сохранено. Студенты реквизитов не видят." : "Сохранено. Студенты видят новые реквизиты."}</p> : null}
           {state === "error" ? <p role="alert" className="t-body-compact text-danger">{message}</p> : null}
         </div>
         {details.updatedAt ? (

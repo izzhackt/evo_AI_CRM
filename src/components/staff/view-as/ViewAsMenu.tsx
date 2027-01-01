@@ -36,7 +36,7 @@ export function ViewAsMenu({ people, viewing, pickAction, exitAction, rail, chil
           <Icon name="eye" size={18} className="shrink-0" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" className="min-w-56">
+      <DropdownMenuContent side="top" className="min-w-56 max-w-80">
         {viewing === null ? <DropdownMenuLabel>Смотреть как</DropdownMenuLabel> : (
           <>
             <DropdownMenuItem onSelect={() => startTransition(() => exitAction())}>Вернуться к себе</DropdownMenuItem>
@@ -45,7 +45,7 @@ export function ViewAsMenu({ people, viewing, pickAction, exitAction, rail, chil
         )}
         {people.map((person) => (
           <DropdownMenuItem key={person.id} title={person.name} onSelect={() => startTransition(() => pickAction(person.id))}>
-            {shortPersonName(person.name)}
+            <span className="min-w-0 truncate">{shortPersonName(person.name)}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

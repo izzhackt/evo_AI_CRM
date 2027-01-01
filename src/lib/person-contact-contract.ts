@@ -1,5 +1,5 @@
 import { isLeadDirection } from "./lead-contact-contract.ts";
-import type { LEAD_DIRECTIONS } from "./platform-manual-lead-contract.ts";
+import { PERSON_NAME_LIMIT, type LEAD_DIRECTIONS } from "./platform-manual-lead-contract.ts";
 import { parseSalesUuid } from "./platform-sales-register-contract.ts";
 
 /**
@@ -23,7 +23,7 @@ export type PersonContactEdit = Readonly<{
 
 export const PERSON_CONTACT_REFUSALS = {
   invalid: "Проверьте значения и повторите.",
-  name_invalid: "Напишите имя, до 160 знаков.",
+  name_invalid: `Напишите имя, до ${PERSON_NAME_LIMIT} знаков.`,
   phone_invalid: "Проверьте номер: нужен код страны, например +996 555 123 456. Стереть номер нельзя.",
   email_invalid: "Проверьте почту. Стереть её можно, только если записан телефон.",
   forbidden: "Нет права менять эти данные.",

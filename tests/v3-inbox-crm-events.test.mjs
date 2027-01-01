@@ -106,6 +106,13 @@ test("повторная загрузка не дублирует события
   assert.ok(merged[0].at < merged[1].at);
 });
 
+test("причина передачи появилась после выката базы (514): открытый чат меняет строку, а не добавляет вторую", () => {
+  const handover = (payload) => parseLeadTimelineEvents([row("owner_changed", "2026-10-06T08:00:00.000Z", { ownerName: "Айгерим Синтетическая", ...payload })]);
+  const merged = mergeLeadTimelineEvents(handover({}), handover({ reason: "Уходит в отпуск" }));
+  assert.equal(merged.length, 1);
+  assert.match(merged[0].text, /причина: Уходит в отпуск/u);
+});
+
 // --- Звонки лида в ленте чата (владелец 26.12.2026). Что отдаёт база — supabase/tests/platform_telephony_lead_feed.sql.
 
 const callRow = (n, fields = {}) => ({

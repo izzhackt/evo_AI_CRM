@@ -195,8 +195,11 @@ const SCENARIOS = {
     applications: [
       application(1, { institution: "Шанхайский университет", program: "Международная торговля", primary: true }),
       application(2, { institution: "Пекинский университет языка и культуры", program: "Китайский язык", degree: "language", deadline: TODAY }),
-      application(3, { institution: "Университет Фудань", program: "Финансы", status: "ready", deadline: "2026-09-18" }),
-      application(4, { institution: "Университет Малайи", program: "Компьютерные науки", country: "MY", status: "under_review", deadline: "2026-09-01" }),
+      application(3, { institution: "Университет Фудань", program: "Финансы", status: "ready", deadline: "2026-09-18",
+        evidence: "https://example.invalid/confirmation/0001" }),
+      // Не веб-адрес: остаётся текстом, ссылкой не становится.
+      application(4, { institution: "Университет Малайи", program: "Компьютерные науки", country: "MY", status: "under_review", deadline: "2026-09-01",
+        evidence: "javascript:alert(1)" }),
       application(5, { institution: "Стамбульский технический университет", program: null, country: "TR", addedBy: null }),
       application(6, { institution: "Чжэцзянский университет", program: "Экономика", status: "rejected" }),
       application(7, { institution: "Карлов университет", program: "Медицина", country: "CZ", status: "withdrawn", degree: "master" }),
@@ -307,6 +310,20 @@ function renderWorkspace(name) {
   const { actions, body } = caseBody(name);
   return renderToStaticMarkup(withContexts(createElement("div", null, actions, body), search(name)));
 }
+
+// Программы выбранного вуза в окне «Вуз из каталога»: одна уже выбрана, вторая — новая; Портал закрыт, открыт, не прочитан;
+// страна вуза, для которой база подготовку не принимает (Портал при этом тоже закрыт).
+const { StaffPreparationPrograms } = require(join(ROOT, "src/components/staff/profile/StaffPreparationPrograms.tsx"));
+const chosen = preparation(1, { institution: "Шанхайский университет", program: "Международная торговля" });
+const PICKED_UNIVERSITY = {
+  id: chosen.institutionId, version: 3, publishedAt: "2026-09-01T00:00:00.000Z",
+  content: { ...chosen.content, programs: [chosen.content.programs[0], { ...chosen.content.programs[0], id: "program-9", title: "Экономика" }] },
+};
+const PROGRAM_SURFACES = [["programs-portal-closed", false], ["programs-portal-open", true], ["programs-portal-unknown", null],
+  ["programs-country-unsupported", false, true]]
+  .map(([name, portalOpen, unsupportedCountry = false]) => ({ name, html: () => renderToStaticMarkup(createElement(StaffPreparationPrograms, {
+    university: PICKED_UNIVERSITY, preparations: [chosen], busy: false, locked: false, unsupportedCountry, portalOpen, onOpen() {}, onChoose() {},
+  })) }));
 
 function renderPage(name) {
   const { AppShell } = require(join(ROOT, "src/components/staff/AppShell.tsx"));
@@ -570,7 +587,7 @@ async function clientCheck() {
   const failures = [];
   const check = (ok, what) => { process.stdout.write(`${ok ? "ok" : "FAIL"} — ${what}\n`); if (!ok) failures.push(what); };
   const submitted = item.applications[1];
-  const selectionKey = `evo.staff.preparation.v1:${ORG}:${ME}:${CASE_ID}:selection:case`;
+  const selectionKey = `evo.staff.preparation.v2:${ORG}:${ME}:${CASE_ID}:selection:case`;
   const requirementsKey = `evo.staff.preparation.v1:${ORG}:${ME}:${CASE_ID}:requirements:${item.preparations[0].applicationId}`;
   try {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
@@ -645,7 +662,7 @@ async function clientCheck() {
         && JSON.stringify(prepares[1].input) === JSON.stringify(prepares[0].input),
         `${w}: «Проверить сохранение» resends the retained payload with the same requestId (${prepares.map((entry) => entry.input?.requestId).join(", ")})`);
       // «Документы программы»: раскрытие в строке, чтение документов (заглушка отвечает ошибкой — это видно словами).
-      const disclosure = page.getByTestId("v3-profile-application").first().getByRole("button", { name: "Документы программы" });
+      const disclosure = page.getByTestId("v3-profile-application").first().getByRole("button", { name: "Документы программы", exact: true });
       await disclosure.click();
       await page.waitForTimeout(150);
       check(await disclosure.getAttribute("aria-expanded") === "true"
@@ -674,7 +691,7 @@ async function clientCheck() {
       }, {
         selectionKey, requirementsKey,
         selection: { studentCaseId: CASE_ID, institutionId: item.preparations[0].institutionId, programId: item.preparations[0].programId,
-          intakeId: item.preparations[0].intakeId, publicationVersion: 3, requestId: uuid("98989898", 1) },
+          publicationVersion: 3, requestId: uuid("98989898", 1) },
         requirements: { studentCaseId: CASE_ID, applicationId: item.preparations[0].applicationId, requestId: uuid("98989898", 2) },
       });
       await page.reload({ waitUntil: "load" });
@@ -685,7 +702,7 @@ async function clientCheck() {
         && await page.getByRole("button", { name: "Повторить сохранённый запрос" }).first().isVisible(),
         `${w}: «Проверить» opens the picker with the retained request and its exact retry`);
       await page.keyboard.press("Escape");
-      await page.getByTestId("v3-profile-application").first().getByRole("button", { name: "Документы программы" }).click();
+      await page.getByTestId("v3-profile-application").first().getByRole("button", { name: "Документы программы", exact: true }).click();
       await page.waitForTimeout(150);
       check(await page.getByTestId("v3-profile-application").first().getByRole("button", { name: "Повторить сохранённый запрос" }).isVisible(),
         `${w}: a retained programme-documents request stays reachable inside the row`);
@@ -711,7 +728,8 @@ if (process.argv.includes("--client")) {
     process.exit(1);
   });
 } else if (process.argv.includes("--json")) {
-  process.stdout.write(JSON.stringify(Object.keys(SCENARIOS).map((name) => ({ name, html: renderWorkspace(name) }))));
+  process.stdout.write(JSON.stringify([...Object.keys(SCENARIOS).map((name) => ({ name, html: renderWorkspace(name) })),
+    ...PROGRAM_SURFACES.map(({ name, html }) => ({ name, html: html() }))]));
 } else if (process.argv.includes("--screenshots")) {
   screenshots().catch((error) => {
     console.error(error);

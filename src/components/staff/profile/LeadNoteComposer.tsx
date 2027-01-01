@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 
 import {
   createCaseNoteAction,
@@ -8,7 +8,9 @@ import {
 } from "@/lib/platform-case-note-actions";
 import { isPlatformCaseNoteBodyWithinCodePointLimit } from "@/lib/platform-case-note-contract";
 
+import { useDirtyGuard } from "../ai-agents/useDirtyGuard";
 import { QUEUE_SECONDARY } from "../queue/queue-buttons";
+import { LEAVE_CONFIRM } from "./card/lead-fields";
 import type { ProfileNotesSnapshot } from "./types";
 
 const STATUS_COPY: Readonly<
@@ -32,11 +34,14 @@ export function LeadNoteComposer({
   subject,
   requestId,
   fieldId = "lead-note-body",
+  guardLeave = false,
 }: Readonly<{
   subject: ProfileNotesSnapshot["subject"];
   requestId: string;
   /** Окно звонка открыто поверх карточки лида: у второй формы на странице свой id поля. */
   fieldId?: string;
+  /** Карточка лида: уход с набранной заметкой спрашивает (п. 43). Окно звонка переживает переходы — там вопрос не нужен. */
+  guardLeave?: boolean;
 }>) {
   const formRef = useRef<HTMLFormElement>(null);
   const acceptedBodyRef = useRef("");
@@ -47,6 +52,8 @@ export function LeadNoteComposer({
     createdAt: null,
   }) as PlatformCaseNoteActionState);
   const [lengthRejected, setLengthRejected] = useState(false);
+  const [typed, setTyped] = useState(false);
+  useDirtyGuard(guardLeave && typed && !pending, LEAVE_CONFIRM);
 
   useEffect(() => {
     if (state.status === "saved") {
@@ -56,7 +63,13 @@ export function LeadNoteComposer({
   }, [state.status, state.caseNoteId]);
 
   return (
-    <form ref={formRef} action={action} className="space-y-1" data-testid="v3-lead-note-composer">
+    <form ref={formRef} action={action} onReset={() => setTyped(false)} className="space-y-1" data-testid="v3-lead-note-composer"
+      onSubmit={(event) => {
+        // Своя отправка: после `action` React сам очищает поле и при отказе, а набранное должно остаться.
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        startTransition(() => action(form));
+      }}>
       <input type="hidden" name="lead_id" value={subject.leadId ?? ""} />
       <input type="hidden" name="student_case_id" value={subject.studentCaseId ?? ""} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -78,6 +91,7 @@ export function LeadNoteComposer({
             }
             acceptedBodyRef.current = value;
             setLengthRejected(false);
+            setTyped(value.trim() !== "");
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -86,7 +100,7 @@ export function LeadNoteComposer({
             }
           }}
           aria-describedby={lengthRejected ? `${fieldId}-length-error` : undefined}
-          className="min-h-11 min-w-0 flex-1 resize-y supports-[field-sizing:content]:max-h-60 supports-[field-sizing:content]:resize-none supports-[field-sizing:content]:field-sizing-content rounded-ctl border border-control-edge bg-surface px-3 py-2.5 t-body text-fg placeholder:text-fg-3 focus-visible:border-accent disabled:bg-surface-2 disabled:text-fg-3"
+          className="min-h-11 min-w-0 flex-1 resize-y [overflow-wrap:anywhere] supports-[field-sizing:content]:max-h-60 supports-[field-sizing:content]:resize-none supports-[field-sizing:content]:field-sizing-content rounded-ctl border border-control-edge bg-surface px-3 py-2.5 t-body text-fg placeholder:text-fg-3 focus-visible:border-accent disabled:bg-surface-2 disabled:text-fg-3"
         />
         <button type="submit" disabled={pending || lengthRejected} className={QUEUE_SECONDARY}>
           {pending ? "Сохраняем…" : "Добавить заметку"}

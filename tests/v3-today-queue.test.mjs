@@ -174,7 +174,8 @@ test("leads and requests: working stages only, the board's due words, unowned re
     lead(7, { stage: "handed_off", due: "overdue", dueDate: "2026-09-01", action: "Старое" }),
   ], TODAY);
   assert.deepEqual(leads.map((item) => [item.title, item.band, item.reason]), [
-    ["Перезвонить", "overdue", "действие просрочено"],
+    // «Просрочено» — только у задач (16.12): шаг с прошедшим сроком стоит в «Сегодня».
+    ["Перезвонить", "today", "следующее действие"],
     ["Договор", "today", "действие на сегодня"],
     ["Назначить следующее действие", "no_step", "действие не назначено"],
     ["Без даты", "no_step", "срок не назначен"],
@@ -369,7 +370,7 @@ test("merged rows: a partial read hides the numbers of every band its missing ro
   assert.deepEqual(todayBandsDependingOn("handoffs"), ["waiting", "no_step"]);
   assert.deepEqual(todayBandsDependingOn("students"), ["waiting", "no_step"]);
   assert.deepEqual(todayBandsDependingOn("requests"), ["calls", "waiting", "no_step", "upcoming"]);
-  assert.deepEqual(todayBandsDependingOn("leads"), TODAY_BANDS, "лид и заявка — одна строка, а заявка бывает и звонком");
+  assert.deepEqual(todayBandsDependingOn("leads"), ["today", "calls", "waiting", "no_step", "upcoming"], "лид и заявка — одна строка, а заявка бывает и звонком; «Просрочено» от лидов не зависит");
   assert.deepEqual(todayBandsDependingOn("tasks"), ["overdue", "today", "calls", "upcoming"]);
   assert.deepEqual(todayBandsDependingOn("chats"), ["waiting"]);
   for (const source of TODAY_SOURCES) {
@@ -619,6 +620,9 @@ test("the report funnel uses the board definition: a handed-off lead is «Пер
     "этап без лидов показан с нулём, как на доске");
   assert.deepEqual(salesBoardFunnel({ leads: [lead("new")], truncated: true }, stages), { status: "truncated" });
   assert.throws(() => salesBoardFunnel({ leads: [lead("lost")], truncated: false }, stages), /outside its stages/u);
+  // Тестовый лид (№46) не входит ни в один этап и не в «в работе».
+  const withTest = salesBoardFunnel({ leads: [lead("new"), { ...lead("new"), isTest: true }, { ...lead("handed_off"), isTest: true }], truncated: false }, stages);
+  assert.deepEqual([withTest.working, withTest.stages.map((stage) => stage.value)], [1, [1, 0, 0]]);
 });
 
 test("«Динамика по дням» links keep the report period and filters and return to the section", () => {
@@ -1021,12 +1025,14 @@ test("источник не прочитан — без числа только 
   });
   const byTasks = ["overdue", "today", "calls", "upcoming"];
   const byStudents = ["waiting", "no_step"];
+  // Шаг лида не бывает «просроченным», поэтому доска не гасит это число.
+  const byBoard = TODAY_BANDS.filter((band) => band !== "overdue");
   const whole = (await pageOf(ADMIN)).board;
   for (const [what, section, who, broken, blind, notices] of [
     ["задачи не загрузились", "sales", MARAT, () => ({ listStaffTaskPages: offline }), byTasks, ["tasks"]],
     ["задачи прочитаны не все", "sales", MARAT, () => ({ listStaffTaskPages: async () => ({ rows: OFFICE.staff, complete: false }) }), byTasks, ["tasks"]],
-    ["доска не загрузилась", "sales", MARAT, () => ({ readLeads: offline }), TODAY_BANDS, ["leads", "requests"]],
-    ["доска прочитана не вся", "sales", MARAT, () => ({ readLeads: async () => ({ leads: OFFICE.leads, truncated: true }) }), TODAY_BANDS, ["leads", "requests"]],
+    ["доска не загрузилась", "sales", MARAT, () => ({ readLeads: offline }), byBoard, ["leads", "requests"]],
+    ["доска прочитана не вся", "sales", MARAT, () => ({ readLeads: async () => ({ leads: OFFICE.leads, truncated: true }) }), byBoard, ["leads", "requests"]],
     ["студенты прочитаны не все", "admissions", NURAI, cutStudents("active", "mine"), byStudents, ["students", "handoffs"]],
     ["дела без куратора прочитаны не все", "admissions", NURAI, cutStudents("needs_curator", "needs_action"), byStudents, ["handoffs"]],
     ["переписки не загрузились", "admissions", NURAI, () => ({ readChats: offline }), ["waiting"], ["chats"]],
@@ -1069,7 +1075,7 @@ test("число точное и у длинной группы: руковод�
     ],
   };
   const { own } = (await pageOf(MARAT, { office })).board;
-  assert.deepEqual(own.counts, { ...tally([]), overdue: 45, no_step: 35, waiting: 40 });
+  assert.deepEqual(own.counts, { ...tally([]), today: 45, no_step: 35, waiting: 40 });
   assert.equal(own.rows.length, 120);
 
   const { board } = await pageOf(SALES_HEAD, { office });
@@ -1244,7 +1250,8 @@ test("слова строки: кто, что сделать, на каком э
   const caller = { leadId: uuid("ffffffff", 7), name: "Клиент Пробный", href: "", stage: salesStageTitle("qualified") };
   const [atLead, atCase] = [salesStageTitle("no_answer"), admissionsStageTitle("documents", "CN")];
   for (const [what, item, { lead: taskLead = null, group = null }, expected] of [
-    ["лид, срок прошёл", leadOf({ action: "Отправить договор", due: "overdue", dueDate: "2026-09-24" }), {}, ["Лид 1", "Отправить договор", atLead, "прошёл 2 дн", "overdue"]],
+    // Шаг с прошедшим сроком — не «просрочен» и не красный: просто его дата (16.12).
+    ["лид, срок прошёл", leadOf({ action: "Отправить договор", due: "overdue", dueDate: "2026-09-24" }), {}, ["Лид 1", "Отправить договор", atLead, "24.09", "upcoming"]],
     ["лид без шага", leadOf({ age: 12 }), {}, ["Лид 1", "Назначить шаг", atLead, "12 дн на этапе", "upcoming"]],
     ["лид, у действия нет срока", leadOf({ action: "Отправить договор", age: null }), {}, ["Лид 1", "Отправить договор · срока нет", atLead, "без шага", "upcoming"]],
     ["студент без шага", noStep, {}, ["Студент 1", "Назначить шаг", atCase, "без шага", "upcoming"]],
@@ -1269,6 +1276,11 @@ test("слова строки: кто, что сделать, на каком э
     assert.deepEqual([name, note, stage, word?.text ?? null, word?.tone ?? null], expected, what);
     assert.equal(todayNote(item, taskLead), note, what);
   }
+  // Пока не прошли сутки — часы и минуты, как в Inbox, а не «1 дн» оттого, что наступила полночь.
+  const waited = (at) => todayRowWords(todayChatItems([thread(1, { at })])[0], NOW, { lead: null, group: null }).word.text;
+  const ago = (minutes) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+  assert.deepEqual([0, 14, 59, 4 * 60, 23 * 60 + 59, 24 * 60, 50 * 60].map((minutes) => waited(ago(minutes))),
+    ["ждёт 1 мин", "ждёт 14 мин", "ждёт 59 мин", "ждёт 4 ч", "ждёт 23 ч", "ждёт 1 дн", "ждёт 2 дн"]);
   // Точная дата — в подсказке и для машин; чего не знаем, того не пишем.
   const hint = (item) => { const { word } = todayRowWords(item, NOW, { lead: null, group: null }); return [word.title, word.dateTime]; };
   assert.deepEqual([callback, leadOf({ action: "Позвонить", due: "overdue", dueDate: "2026-09-24" }), chat, noStep].map(hint), [

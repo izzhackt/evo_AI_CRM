@@ -666,6 +666,14 @@ test("«Воронка продаж»: поиск несёт с собой фи�
   assert.ok(menus.find((menu) => menu.key === "owner").options.some((option) => new URL(option.href, "https://x").searchParams.get("stage") === "new.qualified"), "смена ответственного не снимает галочки");
 });
 
+test("«Фильтры» продавца: своё имя рядом с «Мои» не повторяется, пока его не выбрали по имени", () => {
+  const owners = (name) => boardSurfaces.find((surface) => surface.name === name).menus.find((menu) => menu.key === "owner").options;
+  const labels = (name) => owners(name).map((option) => option.label);
+  assert.deepEqual(labels("next-sales-seller"), ["Все", "Мои", "Без ответственного", "Менеджер Второй"]);
+  assert.deepEqual(owners("next-sales-seller-own").filter((option) => option.selected).map((option) => option.label), ["Менеджер Первый"], "старая ссылка по имени читается");
+  assert.deepEqual(labels("next-sales"), ["Все", "Мои", "Без ответственного", "Менеджер Первый", "Менеджер Второй"], "другому сотруднику видны все имена");
+});
+
 test("«Воронка продаж» (26.11.2026): рабочая колонка «Всех этапов» — первые 20 и «Показать ещё»; один этап — список строк по 50", async () => {
   const model = read("src/components/staff/pipeline-next/pipeline-next-model.ts");
   assert.match(model, /export const COLUMN_STEP = 20;/u);
@@ -868,4 +876,11 @@ test("«Воронка поступления» (04.12.2026): у каждой к
   }
   const board = nextBoards.get("next-admissions");
   assert.equal(count(board, /data-testid="v3-admissions-card-stage"/gu), count(board, /data-testid="v3-admissions-(?:pipeline|completed)-card"/gu), "точка у каждой карточки");
+});
+
+test("«Продажа добавлена»: кнопка называется по тому, куда ведёт, — «Открыть лида» или «Открыть дело»", () => {
+  const lead = report.get("admin-saved-lead");
+  assert.match(lead, /<a [^>]*href="\/profile\?id=90909090-5555-4555-8555-000000000005"[^>]*>Открыть лида<\/a>/u);
+  assert.doesNotMatch(lead, />Открыть дело<\/a>/u);
+  assert.match(report.get("admin-saved-case"), /<a [^>]*href="\/profile\?case=15151515-5555-4555-8555-000000000001"[^>]*>Открыть дело<\/a>/u);
 });

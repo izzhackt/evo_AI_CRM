@@ -38,10 +38,10 @@ function columns(today: string): DataTableColumn<Curator>[] {
     { id: "name", header: "Куратор", accessorFn: (curator) => curator.name, sortFn: "text", enableHiding: false, meta: { label: "Куратор", mobile: "title", opensRow: true },
       cell: ({ row }) => <NameCell curator={row.original} /> },
     { id: "cases", header: "Активных дел", accessorFn: (curator) => curator.active_case_count, sortFn: "basic", meta: { label: "Активных дел" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.active_case_count}</span> },
-    { id: "tasks", header: "Открытых задач", accessorFn: (curator) => curator.open_task_count, sortFn: "basic", meta: { label: "Открытых задач" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.open_task_count}</span> },
+    { id: "tasks", header: "Задач по студентам", accessorFn: (curator) => curator.open_task_count, sortFn: "basic", meta: { label: "Задач по студентам" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.open_task_count}</span> },
     { id: "due", header: "Ближайший срок", accessorFn: (curator) => curator.nearest_due?.due_on ?? curator.nearest_due?.due_at ?? "9999", sortFn: "text", meta: { label: "Ближайший срок" },
       cell: ({ row }) => coverageDue(row.original.nearest_due, today)
-        ? <CoverageDueTime value={row.original.nearest_due} today={today} />
+        ? <CoverageDueTime value={row.original.nearest_due} today={today} markPast />
         // «Без срока» в каждой строке — шум: пустой срок — тире, слова остаются читалке.
         : <><span aria-hidden="true" className="text-fg-3">—</span><span className="sr-only">Без срока</span></> },
   ];
@@ -57,7 +57,7 @@ export function CuratorsNext({ coverage, today, requestId }: Readonly<{ coverage
   const selectedId = coverage.kind === "hidden" || coverage.kind === "invalid" ? null : coverage.curatorId;
   const sheet = useDismissedSheet(selectedId);
   const defs = useMemo(() => columns(today), [today]);
-  if (coverage.kind === "hidden") return <p role="status" className="t-body-compact text-fg-2">Нагрузка кураторов для вашей учётной записи недоступна.</p>;
+  if (coverage.kind === "hidden") return <p role="status" className="t-body-compact text-fg-2">Нагрузка кураторов для вас недоступна.</p>;
   if (coverage.kind === "invalid") return <CuratorCoveragePanel coverage={coverage} fallbackName={null} requestId={requestId} today={today} />;
   if (!workload) {
     return (

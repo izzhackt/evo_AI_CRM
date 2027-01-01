@@ -22,6 +22,7 @@ import * as bulkRun from "../src/components/staff/queue/bulk-run.ts";
 import * as taskCommands from "../src/components/staff/tasks/task-commands.ts";
 import * as composerRequestId from "../src/components/staff/tasks/composer-request-id.ts";
 import * as composerDraft from "../src/components/staff/tasks/composer-draft.ts";
+import * as viewAs from "../src/lib/view-as.ts";
 import * as nextStepInput from "../src/components/staff/students/next-step-input.ts";
 import * as studentsView from "../src/components/staff/students/students-queue-view.ts";
 import { buildV3Navigation } from "../src/lib/v3/navigation.ts";
@@ -34,6 +35,7 @@ import {
   searchCommandPalette,
 } from "../src/lib/v3/command-palette.ts";
 import { LIST_KEYS, PALETTE_KEY, QUEUE_KEYS, SELECT_KEY, SHELL_KEYS } from "../src/components/staff/queue/keyboard-keys.ts";
+import { salesStage, SALES_UNSORTED_TITLE } from "../src/lib/sales-pipeline-steps.ts";
 
 const require = createRequire(import.meta.url);
 const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime.js");
@@ -91,6 +93,7 @@ const composer = compile("src/components/staff/tasks/TaskComposerDialog.tsx", (i
   if (id === "@/lib/platform-admissions-task-actions") return { createPlatformAdmissionsTaskAction: forbiddenAction };
   if (id === "@/lib/v3/task-case-actions") return { readTaskCaseAssigneesAction: forbiddenAction };
   if (id === "@/lib/v3/task-composer-actions") return { readTaskComposerAssigneesAction: forbiddenAction };
+  if (id === "@/lib/view-as") return viewAs;
   if (id === "./ComposerDeadlineField") return deadlineField;
   if (id === "./TaskCasePicker") return casePicker;
   if (id === "./composer-request-id") return composerRequestId;
@@ -623,6 +626,28 @@ test("Ctrl+K search never returns what the role cannot open", async () => {
   assert.equal(paletteQuery("  Ай  бек "), "Ай бек");
 });
 
+test("Ctrl+K: две записи с одним именем различает вторая строка; запрос из одних знаков не находит ничего (№60)", async () => {
+  const lead = (n, extra) => ({ leadId: `c0000000-0000-4000-8000-00000000000${n}`, clientDisplayName: "Айдана Тестова", ...extra });
+  const found = await searchCommandPalette(admin, "Тестова", readers([], { leads: async () => ({ hasNext: false, rows: [
+    lead(1, { stageKey: "new", ownerMembershipId: null, phone: "+996 700 00 46 64" }),
+    lead(2, { stageKey: "qualified", ownerMembershipId: OTHER, phone: "+996 ••• 00 11 22" }),
+    lead(3, {}),
+  ] }) }));
+  const [first, second, bare] = found.leads.rows;
+  assert.deepEqual(first.details, [SALES_UNSORTED_TITLE, "тел. …46 64"]);
+  assert.deepEqual(second.details, [salesStage("qualified"), "тел. …11 22"]);
+  assert.equal("details" in bare, false, "сказать нечего — второй строки нет");
+  assert.doesNotMatch(JSON.stringify(found), /700 00 46/u, "номер целиком в ответ не уходит");
+
+  const log = [];
+  for (const query of ["??", "...", "+-"]) {
+    assert.equal((await searchCommandPalette(admin, query, readers(log))).status, "invalid", query);
+    assert.equal(paletteMatches(query, "Задачи", "Общее"), false, query);
+  }
+  assert.equal(log.length, 0);
+  assert.equal(paletteMatches("", "Задачи"), true, "пустой запрос показывает все разделы");
+});
+
 test("Ctrl+K destinations are exactly the menu links the role can open", () => {
   const query = new URLSearchParams();
   const sales = staffActor(["lead.read", "lead.sales.workflow.manage", "sales.register.read", "staff.task.read"]);
@@ -814,4 +839,70 @@ test("palette footer hides on phone without a status; the «?» window lists two
   assert.match(help, /<h3 className="mt-3 t-item text-fg">Везде<\/h3>\s*<KeyList keys=\{SHELL_KEYS\}/u);
   assert.match(help, /<h3 className="mt-4 t-item text-fg">В списках<\/h3>/u);
   assert.match(read("src/components/staff/queue/KeyList.tsx"), /grid-cols-\[var\(--key-column,auto\)_1fr\]/u);
+});
+
+/** Окно задачи как функция с ручными хуками: без браузера видно, что делает отправка формы и что после неё нарисовано. */
+function composerFrame(props) {
+  const slots = [];
+  let index = 0;
+  const useState = (initial) => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = typeof initial === "function" ? initial() : initial;
+    return [slots[slot], (next) => { slots[slot] = typeof next === "function" ? next(slots[slot]) : next; }];
+  };
+  const react = { ...require("react"), useState, useRef: (initial) => useState(() => ({ current: initial }))[0], useEffect: () => {}, useId: () => "composer" };
+  const stubbed = compile("src/components/staff/tasks/TaskComposerDialog.tsx", (id) => {
+    if (id === "react") return react;
+    if (id === "next/navigation") return { useRouter: () => ({ refresh() {} }) };
+    if (id === "@/components/icons") return icons;
+    if (id === "@/lib/platform-access") return access;
+    if (id === "@/lib/platform-admissions-task-contract") return taskContract;
+    if (id === "@/lib/platform-staff-task-actions") return { mutateStaffTaskAction: forbiddenAction };
+    if (id === "@/lib/platform-admissions-task-actions") return { createPlatformAdmissionsTaskAction: forbiddenAction };
+    if (id === "@/lib/v3/task-case-actions") return { readTaskCaseAssigneesAction: forbiddenAction };
+    if (id === "@/lib/v3/task-composer-actions") return { readTaskComposerAssigneesAction: forbiddenAction };
+    if (id === "./ComposerDeadlineField") return deadlineField;
+    if (id === "./TaskCasePicker") return casePicker;
+    if (id === "./composer-request-id") return composerRequestId;
+    if (id === "./composer-draft") return composerDraft;
+    if (id === "../queue/queue-buttons") return queueButtons;
+    return require(id);
+  });
+  const wrapper = stubbed.TaskComposerDialog({
+    participants: [{ membershipId: ME, displayName: "Сотрудник А", role: "admissions" }], actorMembershipId: ME, actor: admin, day: "2026-09-24",
+    staffAllowed: true, caseAllowed: true, hideTrigger: true, openIntent: "test", ...props,
+  });
+  const modal = elements(wrapper).find((element) => typeof element.type === "function" && element.type.name === "TaskComposerModal");
+  slots.length = 0;
+  return () => { index = 0; return modal.type(modal.props); };
+}
+function elements(node, found = []) {
+  if (Array.isArray(node)) node.forEach((child) => elements(child, found));
+  else if (node && typeof node === "object" && node.props) {
+    found.push(node);
+    elements(node.props.children, found);
+  }
+  return found;
+}
+const textOf = (tree) => elements(tree).flatMap((element) => [element.props.children].flat().filter((child) => typeof child === "string")).join(" ");
+
+test("название из одних пробелов: под полем «Введите название задачи», фокус в поле, команда не отправляется", async () => {
+  const frame = composerFrame({ initialTitle: "   " });
+  const before = frame();
+  assert.doesNotMatch(textOf(before), /Введите название задачи/u);
+  const input = elements(before).find((element) => element.type === "input" && element.props.name === "title");
+  let focused = 0;
+  input.props.ref.current = { focus: () => { focused += 1; } };
+  // Заглушки действий бросают при вызове: отправка с пустым названием до них не доходит.
+  await elements(before).find((element) => element.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  const after = frame();
+  assert.equal(focused, 1);
+  assert.match(textOf(after), /Введите название задачи/u);
+  const marked = elements(after).find((element) => element.type === "input" && element.props.name === "title");
+  assert.equal(marked.props["aria-invalid"], true);
+  const message = elements(after).find((element) => element.props.id === marked.props["aria-describedby"]);
+  assert.equal(message.props.children, "Введите название задачи");
+  // Человек набирает название — замечание уходит.
+  marked.props.onChange({ target: { value: "Позвонить семье" } });
+  assert.doesNotMatch(textOf(frame()), /Введите название задачи/u);
 });

@@ -52,11 +52,13 @@ export function PageHeader({
   const inline = Boolean(leading) && !meta;
   return (
     <div data-slot="page-header" className={cn("flex flex-wrap items-start justify-between gap-4", toolbar && "-mt-1.5", className)}>
-      <div className={cn("flex min-w-0 items-center gap-x-2 gap-y-1", inline ? "flex-nowrap" : "flex-wrap", toolbar && "min-h-11")}>
+      {/* Имя без пробелов переносится, а не уезжает за край: `anywhere` уменьшает и минимальную ширину заголовка. */}
+      <div className={cn("flex min-w-0 items-center gap-x-2 gap-y-1", inline ? "flex-nowrap" : "flex-wrap [overflow-wrap:anywhere]", toolbar && "min-h-11")}>
         {leading}
         <h1 className={cn("t-page-title text-fg", inline && "min-w-0")}>
           {title}
-          {typeof count === "number" ? <span className="ml-2.5 font-normal tabular-nums text-fg-3">{count}</span> : null}
+          {/* Пробел — не отступом: читалка иначе читает название и число одним словом. */}
+          {typeof count === "number" ? <>{" "}<span className="ml-1 font-normal tabular-nums text-fg-3">{count}</span></> : null}
         </h1>
         {help ? <HelpTip label={helpLabel ?? `Пояснение: ${title}`} className={helpClassName}>{help}</HelpTip> : null}
         {meta ? <p className="t-meta basis-full text-fg-3">{meta}</p> : null}

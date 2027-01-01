@@ -2,13 +2,15 @@
 
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { isStaffPreview } from "@/lib/platform-access";
+import { SALES_CURRENCIES } from "@/lib/platform-sales-register-contract";
 
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { btnCls, btnGhostCls, Card, cn, inputCls, fieldLabelCls } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { AmountInput } from "../blocks/AmountInput";
 import {
   mutatePlatformLeadAdmissionsGateAction,
   type PlatformLeadAdmissionsGateActionState,
@@ -23,6 +25,8 @@ import type { HandoffAcknowledgement, HandoffDecision, SalesHandoffAcknowledgeme
 import { respondToHandoffAction, type HandoffResponseActionState } from "@/lib/platform-handoff-acknowledgement-actions";
 import { handoffAcknowledgementLabel } from "@/lib/v3/wording";
 import { handoffFootnote, type HandoffStripItem, type HandoffStripView, type StripText } from "./handoff-strip-view";
+import { DateWarning } from "../blocks/DateWarning";
+import { WarnedDateInput } from "../blocks/WarnedDateInput";
 import type {
   ProfileSalesRequestIds,
 } from "./types";
@@ -110,10 +114,9 @@ function GateActionForm({
         <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1fr)_7rem_10rem]">
           <label>
             <span className={fieldLabelCls}>Сумма первого платежа</span>
-            <input
+            <AmountInput
               name="amount"
-              inputMode="decimal"
-              pattern="(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?"
+              positive
               required
               disabled={locked}
               className={inputCls}
@@ -122,27 +125,15 @@ function GateActionForm({
           </label>
           <label>
             <span className={fieldLabelCls}>Валюта</span>
-            <input
-              name="currency"
-              pattern="[A-Za-z]{3}"
-              minLength={3}
-              maxLength={3}
-              required
-              disabled={locked}
-              placeholder="KGS"
-              className={cn(inputCls, "uppercase")}
-              autoComplete="off"
-            />
+            {/* Тот же список, что у «Условий продажи»; сервер принимает только эти коды. */}
+            <select name="currency" required disabled={locked} defaultValue="" className={cn(inputCls, "min-h-11 w-full")}>
+              <option value="">Выберите</option>
+              {SALES_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+            </select>
           </label>
           <label>
             <span className={fieldLabelCls}>Срок первого платежа</span>
-            <input
-              type="date"
-              name="due_date"
-              required
-              disabled={locked}
-              className={cn(inputCls, "font-mono text-sm")}
-            />
+            <WarnedDateInput kind="plan" name="due_date" required disabled={locked} className={cn(inputCls, "font-mono text-sm")} />
           </label>
         </div>
       ) : (
@@ -156,13 +147,7 @@ function GateActionForm({
       {payment ? (
         <label className="block max-w-60">
           <span className={fieldLabelCls}>Дата получения</span>
-          <input
-            type="date"
-            name="received_date"
-            required
-            disabled={locked}
-            className={cn(inputCls, "font-mono text-sm")}
-          />
+          <WarnedDateInput kind="received" name="received_date" required disabled={locked} className={cn(inputCls, "font-mono text-sm")} />
         </label>
       ) : (
         <input type="hidden" name="received_date" value="" />
@@ -388,7 +373,7 @@ export function HandoffGateForms({
         // Редкий инструмент Admin — свёрнут: он не должен занимать карточку каждого лида.
         <details className={bare ? "group/override py-1" : "group/override border-t border-border px-4 py-1"}>
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-nav t-item text-fg [&::-webkit-details-marker]:hidden">
-            Исключение Admin
+            Исключение администратора
             <Icon name="chevron-down" size={18} className="shrink-0 text-fg-3 transition-transform duration-150 group-open/override:rotate-180 motion-reduce:transition-none" />
           </summary>
           <div className="pb-3">
@@ -510,6 +495,7 @@ export function ProfileHandoffAcknowledgement({ snapshot, onSaved, drawer }: {
   const [decision, setDecision] = useState<HandoffDecision>("accepted");
   const [clarification, setClarification] = useState("");
   const [contactDate, setContactDate] = useState(snapshot.current?.agreedContactDate ?? "");
+  const contactWarningId = useId();
   const [state, action, pending] = useActionState<HandoffResponseActionState, FormData>(
     async (previous, formData) => {
       const next = await respondToHandoffAction(previous, formData);
@@ -608,8 +594,9 @@ export function ProfileHandoffAcknowledgement({ snapshot, onSaved, drawer }: {
               <label className={fieldLabelCls}>
                 Когда свяжетесь со студентом · необязательно
                 <input type="date" name="agreed_contact_date" className={cn(inputCls, "mt-1 min-h-11")}
-                  min="0001-01-01" max="9999-12-31" value={contactDate}
+                  min="0001-01-01" max="9999-12-31" value={contactDate} aria-describedby={contactWarningId}
                   onChange={(event) => setContactDate(event.target.value)} disabled={pending} />
+                <DateWarning id={contactWarningId} value={contactDate} kind="plan" />
               </label>
             )}
             <div className="flex flex-wrap gap-2">

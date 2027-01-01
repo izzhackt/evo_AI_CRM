@@ -6,6 +6,8 @@
     "sales_report",
     "payments_summary",
     "funnel_stats",
+    "sales_activity",
+    "student_debts",
     "list_leads",
     "list_student_cases",
     "get_case",

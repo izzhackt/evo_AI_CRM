@@ -16,6 +16,8 @@ export const AI_AGENT_TOOL_GRANTS: Readonly<Record<AiAgentKey, readonly AiAgentT
     "sales_report",
     "payments_summary",
     "funnel_stats",
+    "sales_activity",
+    "student_debts",
     "list_tasks",
     "search_knowledge",
     "get_company_facts",

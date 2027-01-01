@@ -357,7 +357,10 @@ test("the menu check: preview and a missing right never read; the Admin never re
   assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: [] }), false);
   assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: sellerKeys }), false);
   assert.equal(await none.readFinanceSectionAccess(admin), true);
-  assert.equal(none.rpcs.length, 0, "zero RPC calls for preview, no right and the Admin");
+  // «Расходы: вносить и отменять» открывает раздел «Отчёты» (ради вкладки «Расходы»), читать ради этого нечего.
+  assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: ["finance.expenses.manage"] }), true);
+  assert.equal(await none.readFinanceSectionAccess({ ...admin, presentationRole: "sales", permissionKeys: ["finance.expenses.manage"] }), false);
+  assert.equal(none.rpcs.length, 0, "zero RPC calls for preview, no right, the Admin and the expenses keeper");
 
   const holder = sourceWith(answer(readJson()));
   assert.equal(await holder.readFinanceSectionAccess(accountant), true);
@@ -507,6 +510,8 @@ async function financePage(actor, readResult, tab = "finance") {
     "@/lib/platform-guards": guardsFor(actor),
     "@/lib/v3/report-links-source": { readReportLink: async (a, key) => { reads.push([a === actor, key]); return readResult; } },
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
+    "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
+    "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
   });
   // «Новый вид» — единственный вид (#1327): страница отдаёт ленивому входу данные, экран рисует `FinanceNextPage`;

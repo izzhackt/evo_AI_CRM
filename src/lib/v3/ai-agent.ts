@@ -20,8 +20,14 @@ export type AiAudience = "client" | "internal";
 export type AiIntent = "reply" | "followup";
 export type AiLanguage = "ru" | "ky" | "en";
 
-/** Строка источника — из базы (270), не из JSON агента. */
+/** Откуда источник: фрагмент материалов, факт компании или вуз каталога (два последних — поиск помощника, миграция 532). */
+export type AiSourceKind = "document" | "fact" | "university";
+
+/** Строка источника: фрагмент материалов — из базы (270), факт и вуз — из сохранённого ответа. */
 export type AiSource = Readonly<{
+  kind: AiSourceKind;
+  /** Когда проверены факт или цены вуза, `YYYY-MM-DD`. */
+  checkedOn: string | null;
   n: number | null;
   chunkId: number | null;
   documentId: string | null;
@@ -44,6 +50,11 @@ export type AiSource = Readonly<{
 export type AiCitation = Readonly<{ n: number; chunkId: number }>;
 export type AiReplyCitation = Readonly<{ n: number; start: number; end: number }>;
 
+/** Что известно о клиенте: постоянный код поля и значение из переписки или «Данных продажи». */
+export type AiProfileItem = Readonly<{ key: string; value: string }>;
+/** Готовый пакет быстрых ответов, который помощник советует отправить. */
+export type AiSuggestedPackage = Readonly<{ id: string; title: string }>;
+
 export type AiAnswerResult = Readonly<{
   reply: string;
   reason: string;
@@ -53,6 +64,12 @@ export type AiAnswerResult = Readonly<{
   replyCitations: readonly AiReplyCitation[];
   sources: readonly AiSource[];
   warnings: readonly string[];
+  /** Подсказка сотруднику, клиенту не показывается; у ответов до миграции 532 пусто. */
+  nextStep: string;
+  package: AiSuggestedPackage | null;
+  profile: readonly AiProfileItem[];
+  /** Почему чат похож на предложение сотрудничества, а не на запрос поступающего; пусто — не похож. Только подсказка. */
+  partnership: string;
 }>;
 
 export type AiSavedAnswer = Readonly<{
@@ -101,6 +118,8 @@ export function normalizeSource(value: unknown): AiSource | null {
   const audience = value.audience === "client" || value.audience === "internal" ? value.audience : null;
   const missing = value.missing === true;
   return Object.freeze({
+    kind: "document" as const,
+    checkedOn: null,
     n: smallInt(value.n, 999),
     chunkId: smallInt(value.chunk_id, Number.MAX_SAFE_INTEGER),
     documentId: uuidOrNull(value.document_id),
@@ -118,6 +137,26 @@ export function normalizeSource(value: unknown): AiSource | null {
       ? value.unverified_values.filter((item): item is string => typeof item === "string").slice(0, 20).map((item) => item.slice(0, 100))
       : []),
   });
+}
+
+/** Факт или вуз из `lookups` ответа: тот же вид, что у источника; чужая строка пропускается. */
+function normalizeLookup(value: unknown): AiSource | null {
+  if (!isObject(value) || (value.kind !== "fact" && value.kind !== "university")) return null;
+  const n = smallInt(value.n, 999);
+  if (n === null || (value.audience !== "client" && value.audience !== "internal")) return null;
+  return Object.freeze({
+    kind: value.kind,
+    checkedOn: typeof value.checked_on === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value.checked_on) ? value.checked_on : null,
+    n, chunkId: null, documentId: null, title: nullableText(value.title, 240), audience: value.audience,
+    pageFrom: null, pageTo: null, sheetName: null, sectionPath: "", quote: nullableText(value.quote, 4000),
+    live: true, missing: false, unverified: false, unverifiedValues: Object.freeze([]),
+  });
+}
+
+function normalizePackage(value: unknown): AiSuggestedPackage | null {
+  const id = isObject(value) ? uuidOrNull(value.id) : null;
+  const title = isObject(value) ? text(value.title, 240).trim() : "";
+  return id && title ? Object.freeze({ id, title }) : null;
 }
 
 /** Результат ответа (`result` в 269/270): так же хранит ответ Лаборатории (P2, 273). */
@@ -141,8 +180,18 @@ export function normalizeResult(value: unknown): AiAnswerResult | null {
     language,
     citations: Object.freeze(citations),
     replyCitations: Object.freeze(replyCitations),
-    sources: Object.freeze((Array.isArray(value.sources) ? value.sources : []).map(normalizeSource).filter((item): item is AiSource => item !== null).slice(0, 20)),
+    sources: Object.freeze([
+      ...(Array.isArray(value.sources) ? value.sources : []).map(normalizeSource),
+      ...(Array.isArray(value.lookups) ? value.lookups : []).map(normalizeLookup),
+    ].filter((item): item is AiSource => item !== null).sort((left, right) => (left.n ?? 1000) - (right.n ?? 1000)).slice(0, 30)),
     warnings: Object.freeze((Array.isArray(value.warnings) ? value.warnings : []).filter((item): item is string => typeof item === "string").slice(0, 6).map((item) => item.slice(0, 200))),
+    nextStep: text(value.next_step, 600).trim(),
+    package: normalizePackage(value.package),
+    profile: Object.freeze((Array.isArray(value.profile) ? value.profile : []).flatMap((item): AiProfileItem[] => {
+      const key = isObject(item) ? text(item.key, 40) : "", shown = isObject(item) ? text(item.value, 300).trim() : "";
+      return key && shown ? [Object.freeze({ key, value: shown })] : [];
+    }).slice(0, 24)),
+    partnership: isObject(value.partnership) ? text(value.partnership.reason, 200).trim() : "",
   });
 }
 
@@ -351,6 +400,23 @@ export function sourcePlace(source: Pick<AiSource, "pageFrom" | "pageTo" | "shee
     ? `стр. ${source.pageFrom}–${source.pageTo}` : `стр. ${source.pageFrom}`;
 }
 
+/** Подписи полей анкеты помощника; коды задаёт агент (`planner.PROFILE_KEYS`) и миграция 532. Порядок — порядок на экране. */
+const AI_PROFILE_LABELS: ReadonlyMap<string, string> = new Map([
+  ["who", "Кто пишет"], ["age", "Возраст"], ["education", "Образование"], ["grade", "Класс или курс"], ["school", "Школа"], ["marks", "Оценки"],
+  ["language_level", "Уровень языка"], ["hsk", "HSK"], ["certificates", "Сертификаты"], ["city", "Город"], ["countries", "Страны"],
+  ["universities", "Вузы"], ["study_level", "Куда поступает"], ["field", "Специальность"], ["intake", "Когда"], ["intake_year", "Год поступления"],
+  ["intake_season", "Сезон"], ["budget", "Бюджет"], ["scholarship", "Грант"], ["parents", "Родители"], ["concerns", "Что смущает"],
+]);
+
+/** Строки «Что известно о клиенте»; незнакомый код не показывается. */
+export function aiProfileRows(profile: readonly AiProfileItem[]): readonly Readonly<{ key: string; label: string; value: string }>[] {
+  const values = new Map(profile.map((item) => [item.key, item.value]));
+  return [...AI_PROFILE_LABELS].flatMap(([key, label]) => {
+    const value = values.get(key);
+    return value ? [{ key, label, value }] : [];
+  });
+}
+
 export type ReplySegment = Readonly<{ text: string; marks: readonly number[] }>;
 
 /**
@@ -360,8 +426,10 @@ export type ReplySegment = Readonly<{ text: string; marks: readonly number[] }>;
  */
 export function replySegments(result: Pick<AiAnswerResult, "reply" | "replyCitations" | "citations" | "sources">): readonly ReplySegment[] {
   const chars = Array.from(result.reply);
-  const allowed = new Set(result.citations.map((item) => item.n)
-    .filter((n) => result.sources.some((source) => source.n === n && source.audience === "client" && !source.missing)));
+  const cited = new Set(result.citations.map((item) => item.n));
+  // Факт и вуз в `citations` не входят: там только фрагменты материалов, их номера сверяет база.
+  const allowed = new Set(result.sources.flatMap((source) =>
+    source.n !== null && source.audience === "client" && !source.missing && (source.kind !== "document" || cited.has(source.n)) ? [source.n] : []));
   const marksAt = new Map<number, number[]>();
   for (const citation of result.replyCitations) {
     if (!allowed.has(citation.n)) continue;

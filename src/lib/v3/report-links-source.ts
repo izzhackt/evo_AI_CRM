@@ -56,7 +56,8 @@ export const readReportLink: (actor: ActivePlatformActor, key: ReportKey) => Pro
  */
 export async function readFinanceSectionAccess(actor: ActivePlatformActor): Promise<boolean> {
   if (isStaffPreview(actor)) return false;
-  if (actor.systemRole === "admin") return true;
+  // «Расходы: вносить и отменять» — только на всю организацию: читать ради этого нечего.
+  if (actor.systemRole === "admin" || staffHasPermission(actor, "finance.expenses.manage")) return true;
   if (!staffHasPermission(actor, "finance.read.full")) return false;
   return (await readReportLink(actor, "finance")).status === "available";
 }

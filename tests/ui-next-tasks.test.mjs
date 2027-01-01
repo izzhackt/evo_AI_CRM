@@ -394,14 +394,17 @@ test("неполное чтение честно: «12+» вместо числ�
   assert.doesNotMatch(renderNext(nextProps()), /Показаны не все задачи/u);
 });
 
-test("«Сделано»: закрытые задачи, когда закрыты, и «Вернуть» у рабочей; открытые стопки — ссылки обратно", () => {
+test("«Сделано»: закрытые задачи, когда закрыты, и «Вернуть»; открытые стопки — ссылки обратно", () => {
   const done = STAFF[5];
   const html = renderNext(nextProps({ board: boardOf({ finishedStaff: [done, staffTask(9, { title: "Отменённая", status: "cancelled" })], cases: [...CASES, caseRow(8, { title: "Выдать документы", student: "Дина Пробная", status: "done" })] }) }));
   assert.equal(titleOf(html), "Сделано");
   assert.match(rowText(html, `staff:${done.id}`), /Закрытая задача вчера Вернуть/u);
   assert.match(html, /aria-label="Вернуть: Закрытая задача"/u);
   assert.match(rowText(html, `staff:${sid(9)}`), /Отменённая отменена/u);
-  assert.doesNotMatch(rowText(html, `case:${cid(8)}`), /Вернуть|Готово/u, "закрытую задачу по студенту список обратно не открывает");
+  assert.match(rowText(html, `case:${cid(8)}`), /Вернуть/u, "закрытую задачу по студенту тоже можно вернуть");
+  assert.doesNotMatch(rowText(html, `case:${cid(8)}`), /Готово|Действия/u);
+  const noCaseRight = renderNext(nextProps({ permissions: { ...PERMISSIONS, caseManage: false }, board: boardOf({ finishedStaff: [done], cases: [caseRow(8, { title: "Выдать документы", student: "Дина Пробная", status: "done" })] }) }));
+  assert.doesNotMatch(rowText(noCaseRight, `case:${cid(8)}`), /Вернуть|Готово/u, "без права на задачи по студенту — нет");
   assert.equal(pileLink(html, "overdue"), "/tasks#overdue");
   assert.equal(pileLink(html, "done"), "/tasks?status=done");
   assert.match(renderNext(nextProps({ board: boardOf({ finishedStaff: [], cases: [] }) })), /Закрытых задач пока нет\./u);
@@ -769,6 +772,208 @@ test("страница: ошибка чтения называется и пре
     readStaffTaskContext: async () => { throw new Error("db"); }, readStaffTaskLeadContext: async () => null, readLeadTaskLinks: async () => null, readStaffTaskChatSource: async () => null } } });
   await run();
   assert.equal(seen.panel.sheet.extra.outcomesUnavailable, true);
+});
+
+/* ---------------------------------------------------------------- находки проверки 30.12.2026 */
+
+test("ссылка на чужую или удалённую задачу: список на месте, над ним «Задача не найдена или недоступна», панели нет", async (t) => {
+  stopClock(t);
+  const said = /Задача не найдена или недоступна\./u;
+  assert.doesNotMatch(await page(ADMIN).run(), said);
+  const staff = page(ADMIN, { task: sid(77) }, { workspace: { selectedTask: null, assignees: [] } });
+  const html = await staff.run();
+  assert.match(html, said);
+  assert.equal(titleOf(html), "Перезвонить");
+  assert.equal(staff.seen.panel.sheet, null);
+  assert.equal((await staff.element()).props.composer.participants, null, "исполнителей «Новая задача» прочитает сама");
+  const forCase = page(ADMIN, { task: cid(77), kind: "case", case: CASES[0].studentCaseId },
+    { overrides: { "src/lib/v3/calendar-source.ts": { readCalendarTaskTarget: async () => { throw new Error("foreign"); } } } });
+  const caseHtml = await forCase.run();
+  assert.match(caseHtml, said);
+  assert.equal(titleOf(caseHtml), "Перезвонить");
+  assert.equal(forCase.seen.panel.sheet, null);
+  assert.equal(forCase.seen.reads[0].selectedCaseId, null, "чужое дело список не читает");
+});
+
+/** Цель ссылки на задачу по студенту, как её отдаёт чтение календаря. */
+const caseTarget = (state) => {
+  const row = CASES[0];
+  return { task: { kind: "case", key: `case:${row.caseTaskId}`, id: row.caseTaskId, studentCaseId: row.studentCaseId, taskType: "follow_up", title: row.title, details: null,
+    dueOn: row.dueOn, dueAt: null, day: row.dueOn, minutes: null, overdue: false, state, cancelReason: null, person: row.studentDisplayName, priority: "normal",
+    studentVisible: false, assigneeMembershipId: ME, assigneeDisplayName: NAMES[ME], caseState: "active", version: row.version },
+    assignees: [], capabilities: { taskId: row.caseTaskId, studentCaseId: row.studentCaseId, canAssign: true, canChangeVisibility: false, canReadCase: true } };
+};
+
+test("выполненная задача по студенту: в панели виден результат и есть «Вернуть», переносить нечего", async (t) => {
+  stopClock(t);
+  const row = CASES[0];
+  const asked = [];
+  const open = async (state, read) => {
+    const { run, seen } = page(ADMIN, { task: row.caseTaskId, kind: "case", case: row.studentCaseId }, { workspace: { selectedCase: null }, overrides: {
+      "src/lib/v3/calendar-source.ts": { readCalendarTaskTarget: async () => caseTarget(state) },
+      "src/lib/v3/case-task-result-source.ts": { readCaseTaskResult: async (...args) => { asked.push(args.slice(1)); return read(); } },
+    } });
+    await run();
+    return seen.panel.sheet;
+  };
+  const { TaskSheetBody } = nextLoad(`${NEXT_DIR}/TaskSheetBody.tsx`);
+  const body = (sheet, over = {}) => renderToStaticMarkup(createElement(TaskSheetBody, { data: sheet, moveOpen: false, readOnly: false, ...over }));
+
+  const done = body(await open("done", async () => ({ note: "Паспорт переведён и загружен", author: "Эрмек Токтосунов", completedAt: "2026-09-22T09:15:00.000Z" })));
+  assert.deepEqual(asked, [[row.studentCaseId, row.caseTaskId]]);
+  assert.match(words(done), /Результат Паспорт переведён и загружен Эрмек Токтосунов/u);
+  assert.match(done, />Вернуть</u);
+  assert.doesNotMatch(done, /Перенести или передать|>Готово</u);
+  const failed = body(await open("done", async () => { throw new Error("db"); }));
+  assert.match(words(failed), /Не удалось загрузить результат\. Обновите страницу\./u);
+  const silent = body(await open("done", async () => null));
+  assert.doesNotMatch(silent, />Результат</u);
+  const running = body(await open("open", async () => { throw new Error("открытую не спрашивают"); }));
+  assert.equal(asked.length, 3);
+  assert.doesNotMatch(running, />Вернуть</u);
+  assert.match(running, /Перенести или передать/u);
+  assert.doesNotMatch(body(await open("done", async () => null), { readOnly: true }), />Вернуть</u, "в просмотре роли команд нет");
+});
+
+test("результат задачи: спрашиваем базу о своей паре дело — задача; лишние ключи не мешают, чужой формы нет", async () => {
+  const source = loader({ "src/lib/supabase/server.ts": { createSupabaseServerClient: async () => assert.fail("клиент передан") } })("src/lib/v3/case-task-result-source.ts");
+  const calls = [];
+  const client = (data, error = null) => ({ schema: (schema) => ({ rpc: async (name, args, options) => { calls.push([schema, name, args, options]); return { data, error }; } }) });
+  const actor = actorOf();
+  const read = (data, error) => source.readCaseTaskResult(actor, cid(1), cid(2), client(data, error));
+  assert.deepEqual(await read({ result: "Готово: анкета у студента", completed_by: "Эрмек Токтосунов", completed_at: "2026-09-22T15:15:00+06:00", extra: 1 }),
+    { note: "Готово: анкета у студента", author: "Эрмек Токтосунов", completedAt: "2026-09-22T09:15:00.000Z" });
+  assert.deepEqual(calls[0], ["platform", "staff_case_task_result_v1", { p_organization_id: ORG, p_student_case_id: cid(1), p_case_task_id: cid(2) }, { get: true }]);
+  assert.equal(await read(null), null);
+  assert.equal(await read({ result: null, completed_by: "Эрмек", completed_at: "2026-09-22T09:15:00.000Z" }), null);
+  await assert.rejects(() => read("нечто"));
+  await assert.rejects(() => read(null, { code: "42501" }));
+  // Приложение выложено раньше миграции: функции ещё нет — это не сбой чтения.
+  assert.equal(await read(null, { code: "PGRST202" }), "unsupported");
+  assert.equal(await read(null, { code: "42883" }), "unsupported");
+});
+
+test("прежняя база (до миграции 516): задача по студенту выглядит как раньше — без «Вернуть», результата и ошибки", async (t) => {
+  stopClock(t);
+  const row = CASES[0];
+  const unsupported = { "src/lib/v3/case-task-result-source.ts": { readCaseTaskResult: async () => "unsupported" } };
+  const panel = page(ADMIN, { task: row.caseTaskId, kind: "case", case: row.studentCaseId }, { workspace: { selectedCase: null }, overrides: {
+    "src/lib/v3/calendar-source.ts": { readCalendarTaskTarget: async () => caseTarget("done") }, ...unsupported } });
+  await panel.run();
+  const { TaskSheetBody } = nextLoad(`${NEXT_DIR}/TaskSheetBody.tsx`);
+  const body = renderToStaticMarkup(createElement(TaskSheetBody, { data: panel.seen.panel.sheet, moveOpen: false, readOnly: false }));
+  assert.doesNotMatch(body, />Вернуть<|>Результат<|Не удалось загрузить результат/u);
+
+  const finished = { staff: OPEN_STAFF, cases: [caseRow(8, { title: "Выдать документы", student: "Дина Пробная", status: "done" })], cutOff: [], finishedStaff: [STAFF[5]], finishedComplete: true };
+  const list = async (read) => page(ADMIN, { status: "done" }, { workspace: { queue: finished }, overrides: { "src/lib/v3/case-task-result-source.ts": { readCaseTaskResult: read } } }).run();
+  const before = await list(async () => "unsupported");
+  assert.doesNotMatch(rowText(before, `case:${cid(8)}`), /Вернуть/u);
+  assert.match(rowText(before, `staff:${STAFF[5].id}`), /Вернуть/u, "рабочую задачу прежняя база возвращает");
+  for (const read of [async () => null, async () => { throw new Error("результат недоступен этому сотруднику"); }]) {
+    assert.match(rowText(await list(read), `case:${cid(8)}`), /Вернуть/u);
+  }
+});
+
+test("«История» дела: у события о завершении задачи по студенту — её результат, если база его отдаёт", async () => {
+  const load = loader({ ...browserStubs, "src/lib/supabase/server.ts": { createSupabaseServerClient: async () => assert.fail("клиент передан") } });
+  const { readCaseHistoryResults } = load("src/lib/v3/case-task-result-source.ts");
+  const asked = [];
+  const client = (error) => ({ schema: () => ({ rpc: async (_name, args) => {
+    asked.push(args.p_case_task_id);
+    if (error || args.p_case_task_id !== cid(1)) return { data: null, error: error ?? { code: "42501" } };
+    return { data: { result: "Паспорт загружен", completed_by: "Эрмек", completed_at: "2026-09-22T15:15:00.000001+06:00",
+      earlier: [{ result: "Анкета отправлена", completed_by: "Эрмек", completed_at: "2026-09-21T15:00:00+06:00" }] }, error: null };
+  } }) });
+  const event = (n, fields = {}) => ({ id: `e${n}`, transition: "task.change", targetKind: "task", targetId: cid(1), changedFields: ["status"],
+    occurredAt: "2026-09-22T09:15:00.000001+00:00", href: null, ...fields });
+  const events = [event(1), event(2, { occurredAt: "2026-09-21T09:00:00+00:00" }), event(3, { changedFields: ["due_on"] }),
+    event(4, { transition: "task.create" }), event(5, { targetId: cid(2) })];
+  const results = await readCaseHistoryResults(ADMIN, "case", events, client());
+  assert.deepEqual([...results].map(([id, one]) => [id, one.note]).sort(), [["e1", "Паспорт загружен"], ["e2", "Анкета отправлена"]],
+    "каждое завершение подписывает своё событие — и прежнее, до «Вернуть»");
+  assert.deepEqual(asked.sort(), [cid(1), cid(2)], "по одному чтению на задачу");
+  assert.equal((await readCaseHistoryResults(ADMIN, "case", events, client({ code: "PGRST202" }))).size, 0);
+  asked.length = 0;
+  assert.equal((await readCaseHistoryResults(actorOf({ systemRole: "staff" }), "case", events, client())).size, 0);
+  assert.deepEqual(asked, [], "без права на задачи по студенту базу не спрашиваем");
+
+  const { caseHistory } = load("src/components/staff/profile/case-history-view.ts");
+  const history = caseHistory({ notes: { rows: [], more: false }, journal: { kind: "ready", next: null, events: events.slice(0, 2), results },
+    cursors: { notes: null, activity: null }, chat: { kind: "forbidden" }, links: { overview: "/profile", route: null, money: null, documents: null, messages: "/inbox" }, applications: [] });
+  assert.deepEqual(history.items.map((item) => item.result), ["Паспорт загружен", "Анкета отправлена"]);
+  const { CaseHistoryNext } = load("src/components/staff/profile/next/tabs/CaseHistoryNext.tsx");
+  const html = renderToStaticMarkup(createElement(CaseHistoryNext, { profile: { handoff: null, source: null, arrived: null }, history, composer: null, today: DAY, olderHref: null, latestHref: null }));
+  assert.equal(words(html).match(/Результат: Паспорт загружен/gu)?.length, 1);
+});
+
+/** Кадры окна «Отменить задачу?» с ручными хуками и записывающими командами. */
+function cancelFrames(task, { canComplete = true, answer = "saved" } = {}) {
+  const slots = [];
+  const sent = [];
+  const said = [];
+  let index = 0;
+  let closed = 0;
+  const useState = (initial) => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = typeof initial === "function" ? initial() : initial;
+    return [slots[slot], (next) => { slots[slot] = typeof next === "function" ? next(slots[slot]) : next; }];
+  };
+  const react = { ...require("react"), useState, useRef: (initial) => useState(() => ({ current: initial }))[0], useId: () => "cancel" };
+  const action = (kind) => async (_state, form) => { sent.push({ kind, ...Object.fromEntries(form.entries()) }); return { status: answer }; };
+  const { TaskCancelDialog } = loader({ ...browserStubs, react,
+    "src/lib/platform-staff-task-actions.ts": { mutateStaffTaskAction: action("staff") },
+    "src/lib/platform-admissions-task-actions.ts": { changePlatformAdmissionsTaskAction: action("case") },
+    "src/components/staff/tasks/next/TaskTableContext.tsx": { useTaskTable: () => ({ announce: (text) => said.push(text) }) },
+  })(`${NEXT_DIR}/TaskCancelDialog.tsx`);
+  const walk = (node, found = []) => {
+    if (Array.isArray(node)) node.forEach((child) => walk(child, found));
+    else if (node?.props) { found.push(node); walk(node.props.children, found); }
+    return found;
+  };
+  const frame = () => {
+    index = 0;
+    const tree = walk(TaskCancelDialog({ task, canComplete, open: true, onClose: () => { closed += 1; }, returnFocus: { current: null } }));
+    return {
+      submit: () => tree.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} }),
+      reason: tree.find((node) => node.props.id === "cancel" && node.props.onChange),
+      alert: tree.find((node) => node.props.role === "alert")?.props.children ?? null,
+      note: [tree.find((node) => node.type === "span" && [node.props.children].flat()[0]?.startsWith?.("Задача уйдёт"))?.props.children].flat().filter(Boolean).join(""),
+    };
+  };
+  return { frame, sent, said, closed: () => closed };
+}
+
+test("«Отменить задачу»: рабочая — командой того, кто завершает, или правкой автора; удаления нет", async () => {
+  const task = queueFor("").queue.rows.find((row) => row.kind === "staff" && row.dueOn);
+  const doer = cancelFrames(task);
+  assert.equal(doer.frame().reason, undefined, "причина у рабочей задачи не нужна");
+  assert.equal(doer.frame().note, "Задача уйдёт из открытых. Вернуть её можно из «Сделано».");
+  await doer.frame().submit();
+  assert.deepEqual([doer.sent.length, doer.sent[0].kind, doer.sent[0].operation, doer.sent[0].status, doer.sent[0].task_id], [1, "staff", "status", "cancelled", task.id]);
+  assert.deepEqual([doer.closed(), doer.said], [1, [`Задача «${task.title}» отменена.`]]);
+  const author = cancelFrames(task, { canComplete: false });
+  assert.equal(author.frame().note, "Задача уйдёт из открытых. Вернуть её сможет исполнитель из «Сделано».", "у кого «Вернуть» не будет, тому его не обещают");
+  await author.frame().submit();
+  assert.deepEqual([author.sent[0].operation, author.sent[0].status, author.sent[0].title, author.sent[0].due_on, author.sent[0].assignee_membership_id],
+    ["edit", "cancelled", task.title, task.dueOn, task.assigneeMembershipId]);
+  const refused = cancelFrames(task, { answer: "forbidden" });
+  await refused.frame().submit();
+  assert.equal(refused.frame().alert, "Нет доступа к изменению этой задачи. Обновите страницу.");
+  assert.equal(refused.closed(), 0);
+});
+
+test("«Отменить задачу» по студенту: без причины не отправляется, с причиной уходит командой дела", async () => {
+  const task = queueFor("").queue.rows.find((row) => row.kind === "case");
+  const dialog = cancelFrames(task);
+  let focused = 0;
+  dialog.frame().reason.props.ref.current = { focus: () => { focused += 1; } };
+  await dialog.frame().submit();
+  assert.deepEqual([dialog.sent, focused, dialog.frame().alert], [[], 1, "Напишите причину отмены."]);
+  dialog.frame().reason.props.onChange({ target: { value: " Поставлена по ошибке " } });
+  await dialog.frame().submit();
+  assert.deepEqual([dialog.sent.length, dialog.sent[0].kind, dialog.sent[0].status, dialog.sent[0].reason, dialog.sent[0].case_task_id, dialog.sent[0].expected_version],
+    [1, "case", "cancelled", "Поставлена по ошибке", task.id, task.version]);
+  assert.equal(dialog.closed(), 1);
 });
 
 test("загрузка: заголовок страницы и слово читалке, пока данные идут", () => {

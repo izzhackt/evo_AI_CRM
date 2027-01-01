@@ -19,6 +19,8 @@ export type ClosedLeadsRouteDependencies = Readonly<{
   read(actor: ActivePlatformActor, options: Readonly<{ cursor: string | null }>): Promise<ClosedLeadsPage>;
   /** Фото лидов этой страницы; `null` — не положены или не прочитались, карточки без фото. */
   photos(actor: ActivePlatformActor, leadIds: readonly string[]): Promise<FunnelPhotos | null>;
+  /** Пометки «Тестовый лид» этой страницы (№46); `null` — не прочитались, карточки без пометок. */
+  testIds?(actor: ActivePlatformActor, leadIds: readonly string[]): Promise<ReadonlySet<string> | null>;
 }>;
 
 const defaultDependencies: ClosedLeadsRouteDependencies = {
@@ -31,6 +33,7 @@ const defaultDependencies: ClosedLeadsRouteDependencies = {
   },
   read: async (actor, options) => (await import("../platform-closure.ts")).readClosedLeads(actor, options),
   photos: async (actor, leadIds) => (await import("../v3/lead-photos-source.ts")).readFunnelPhotos(actor, leadIds, []),
+  testIds: async (actor, leadIds) => (await import("../platform-lead-test.ts")).readTestLeadIds(actor, leadIds),
 };
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: HEADERS });
@@ -44,10 +47,12 @@ export function createClosedLeadsHandler(dependencies: ClosedLeadsRouteDependenc
       const cursor = params.length === 1 && params[0]![0] === "cursor" ? parseClosedLeadsCursor(params[0]![1]) : null;
       if (params.length > 0 && cursor === null) return json(400, { error: "invalid_request" });
       const page = await dependencies.read(actor, { cursor });
-      const photos = await dependencies.photos(actor, page.rows.map((row) => row.leadId));
+      const leadIds = page.rows.map((row) => row.leadId);
+      const [photos, testIds] = await Promise.all([dependencies.photos(actor, leadIds), dependencies.testIds?.(actor, leadIds)]);
       const body: ClosedLeadsColumnPage = {
         rows: page.rows.map(({ leadId, name, ownerName, closedAt, reason, note }) => ({ leadId, name, ownerName, closedAt, reason, note,
-          ...(photos ? { photoUrl: photos.byLead.get(leadId) ?? null } : {}) })),
+          ...(photos ? { photoUrl: photos.byLead.get(leadId) ?? null } : {}),
+          ...(testIds?.has(leadId) ? { isTest: true } : {}) })),
         nextCursor: page.nextCursor,
       };
       return json(200, body);

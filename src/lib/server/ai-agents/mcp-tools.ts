@@ -587,7 +587,7 @@ const TRIGGER_SCOPE_MESSAGE =
   "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
   + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
 
-/** Перечень всех чатов и отчёты ОП по всей организации (513): в запуске по событию закрыты. */
+/** Перечень всех чатов и отчёты ОП по всей организации: в запуске по событию закрыты. */
 const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
   "list_conversations", "sales_report", "funnel_stats", "sales_activity", "student_debts",
 ]);
@@ -693,12 +693,12 @@ export async function executeAiAgentTool(
   let value: unknown = data;
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
-  // 513: суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
+  // Суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
   if (def.name === "sales_report") {
     value = buildAgentSalesReport(data);
     if (value === null) return fail("internal_error", args);
   }
-  // 513: коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
+  // Коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
   if (def.name === "funnel_stats") value = labelAgentFunnel(data);
   if (def.name === "student_debts") value = labelAgentDebts(data);
   if (def.name === "get_document_file" || def.name === "send_message") {

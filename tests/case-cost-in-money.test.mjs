@@ -46,6 +46,12 @@ test("only a changed cost is sent; below paid, erasing and junk are refused befo
   assert.deepEqual(contract.caseCostChange(cost(), "499", "EUR"), { kind: "invalid", reason: "below_paid" });
   assert.deepEqual(contract.caseCostChange(cost(), "", "EUR"), { kind: "invalid", reason: "empty" });
   assert.deepEqual(contract.caseCostChange(cost(), "много", "EUR"), { kind: "invalid", reason: "amount" });
+  assert.deepEqual(contract.caseCostChange(cost(), "1 900", "EUR"), { kind: "invalid", reason: "amount" });
+  // Двадцать девяток — число, а не «не число»: отказ называет причину (проверка 30.12.2026, №53).
+  for (const huge of ["99999999999999999999", "100000000000"]) {
+    assert.deepEqual(contract.caseCostChange(cost(), huge, "EUR"), { kind: "invalid", reason: "too_large" });
+    assert.equal(costRefusal(contract.caseCostChange(cost(), huge, "EUR")), "Слишком большая сумма.");
+  }
   const unknown = cost({ cost_minor: null, currency: null, revision: "0", paid: {} });
   assert.deepEqual(contract.caseCostChange(unknown, "", "USD"), { kind: "none" });
   assert.deepEqual(contract.caseCostChange(unknown, "900", "KGS"), { kind: "save", costMinor: "90000", currency: "KGS" });

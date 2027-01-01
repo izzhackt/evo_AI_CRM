@@ -27,14 +27,19 @@ const columns: DataTableColumn<StaffDepartment>[] = [
   { id: "state", accessorFn: (department) => department.status, header: "Состояние", cell: ({ row }) => <StatusBadge tone={row.original.status === "active" ? "ok" : "neutral"} label={row.original.status === "active" ? "Действует" : "В архиве"} /> },
 ];
 
+const DEPARTMENTS_HREF = "/settings?section=staff&view=departments";
+const departmentHref = (id: string | null) => (id ? `${DEPARTMENTS_HREF}&department=${encodeURIComponent(id)}` : DEPARTMENTS_HREF);
+
 /**
  * «Отделы»: таблица (название и описание, сотрудников, состояние) с «Показать архивные», «Добавить отдел» и отдел в панели. Архивация и
  * правка — прежний бланк с причиной и версией. Незавершённый запрос или запрос с неизвестным итогом держит панель открытой (закрывать
  * нельзя, пока результат не проверен); на другой отдел переходят только после результата. Несохранённую правку Esc и щелчок мимо не
- * выбрасывают молча: панель спрашивает (`useSheetGuard`).
+ * выбрасывают молча: панель спрашивает (`useSheetGuard`). Открытый отдел живёт в адресе (`?department=`), как сотрудник и роль.
  */
-export function DepartmentsNext({ departments }: Readonly<{ departments: readonly StaffDepartment[] }>) {
-  const [openId, setOpenId] = useState<string | null>(null);
+export function DepartmentsNext({ departments, selectedDepartmentId }: Readonly<{ departments: readonly StaffDepartment[]; selectedDepartmentId?: string }>) {
+  const [openId, setOpenId] = useState<string | null>(selectedDepartmentId ?? null);
+  const [synced, setSynced] = useState(selectedDepartmentId);
+  if (synced !== selectedDepartmentId) { setSynced(selectedDepartmentId); setOpenId(selectedDepartmentId ?? null); }
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -43,16 +48,20 @@ export function DepartmentsNext({ departments }: Readonly<{ departments: readonl
   const archivedCount = departments.filter((department) => department.status === "archived").length;
   const visible = useMemo(() => departments.filter((department) => showArchived || department.status === "active" || department.id === openId), [departments, showArchived, openId]);
   const open = departments.find((department) => department.id === openId) ?? null;
+  // `null`, а не `history.state`: с собственным состоянием Next считает запись своей, адрес не запоминает и после
+  // сохранения отдела вернул бы в строку прежний, без `department`.
+  const choose = (id: string | null) => { setOpenId(id); window.history.replaceState(null, "", departmentHref(id)); };
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-settings-departments">
       <div className="flex flex-wrap items-center justify-end gap-2"><Button onClick={() => setCreating(true)}><PlusIcon aria-hidden="true" />Добавить отдел</Button></div>
+      {selectedDepartmentId && openId === selectedDepartmentId && !open ? <p role="alert" className="t-body-compact text-danger">Отдел не найден или больше недоступен. <Button variant="link" onClick={() => choose(null)}>К списку отделов</Button></p> : null}
       <DataTable
         label="Список отделов"
         data={visible}
         columns={columns}
         getRowId={(department) => department.id}
         getRowLabel={(department) => department.name}
-        onRowClick={(department) => setOpenId(department.id)}
+        onRowClick={(department) => choose(department.id)}
         searchPlaceholder="Найти отдел"
         columnMenu={false}
         pageSize={25}
@@ -63,7 +72,7 @@ export function DepartmentsNext({ departments }: Readonly<{ departments: readonl
         ) : undefined}
         empty={<EmptyState title={departments.length ? "Все отделы в архиве. Включите их отображение или добавьте действующий." : "Отделов пока нет. Добавьте первый, чтобы назначить его сотрудникам."} />}
       />
-      <DetailSheet onEscapeKeyDown={sheetEscape} open={open !== null} onOpenChange={(next) => { if (!next && guard.allowClose(locked)) setOpenId(null); }} title={open?.name ?? "Отдел"}>
+      <DetailSheet onEscapeKeyDown={sheetEscape} open={open !== null} onOpenChange={(next) => { if (!next && guard.allowClose(locked)) choose(null); }} title={open?.name ?? "Отдел"}>
         <GuardedBody guard={guard}>
           {open ? <DepartmentSheetBody key={open.id} department={open} onArchived={() => setShowArchived(true)} onLockedChange={onLockedChange} /> : null}
         </GuardedBody>

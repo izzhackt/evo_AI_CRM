@@ -46,7 +46,8 @@ export function StaffNext({ data, roles, organizationId, selectedMemberId }: Rea
   const open = data.members.find((member) => member.membershipId === openId) ?? null;
   const choose = (id: string | null) => {
     setOpenId(id);
-    window.history.replaceState(window.history.state, "", memberHref(id));
+    // `null`, а не `history.state` — как у отделов: иначе Next не запоминает адрес и после сохранения вернёт прежний, без `member`.
+    window.history.replaceState(null, "", memberHref(id));
   };
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-settings-staff">

@@ -1172,7 +1172,7 @@ async function whatsappScreenshots() {
         if (name === "read-only") check(/Только просмотр/u.test(metrics.unavailable ?? ""), `${file}: ${metrics.unavailable}`);
         if (name.startsWith("wazzup")) {
           // Только чтение: ни поля ответа, ни кнопки «Отправить»; одна строка причины; ответ продавца подписан.
-          check(metrics.unavailable === "Только чтение: отвечайте в amoCRM или Wazzup.", `${file}: ${metrics.unavailable}`);
+          check(metrics.unavailable === "Только чтение: отвечайте в Wazzup.", `${file}: ${metrics.unavailable}`);
           check(metrics.composer === null, `${file}: a read-only chat shows a composer ${JSON.stringify(metrics.composer)}`);
           check(JSON.stringify(metrics.echoLabels) === JSON.stringify(["· отправлено в amoCRM/Wazzup"]), `${file}: echo labels ${JSON.stringify(metrics.echoLabels)}`);
           check(JSON.stringify(metrics.origins) === JSON.stringify(["client", "wazzup", "client"]), `${file}: origins ${JSON.stringify(metrics.origins)}`);

@@ -524,32 +524,33 @@ test("sessions.json is the calendar the database serves: the newest row of every
   }
 });
 
-test("the sessions refresh migration is append-only, keeps every published date and window and only moves provenance", () => {
-  const refresh = migrationFiles().filter((name) => name.endsWith(SESSIONS_REFRESH_SUFFIX));
-  assert.equal(refresh.length, 1, "one refresh migration, found by name");
-  const sql = readFileSync(resolve(repoRoot, MIGRATIONS_DIR, refresh[0]), "utf8");
-  const code = sql.replace(/^--.*$/gmu, "");
-  assert.equal((code.match(/INSERT INTO /gu) ?? []).length, 1);
-  assert.doesNotMatch(code, /ON CONFLICT|\bUPDATE\b|DELETE FROM|TRUNCATE|DROP |ALTER |CREATE /u, "data only: no schema or row rewrite");
-  assert.match(sql, /^BEGIN;$/mu);
-  assert.ok(sql.trimEnd().endsWith("COMMIT;"));
-  const seeded = readSqlRows(readFileSync(migrationPath(PART1_SUFFIX), "utf8"), SESSIONS_TABLE);
-  const refreshed = readSqlRows(sql, SESSIONS_TABLE);
-  assert.deepEqual(refreshed.map((row) => row.session_key), seeded.map((row) => row.session_key), "the same six sessions");
-  assert.equal(new Set([...seeded, ...refreshed].map((row) => row.id)).size, seeded.length + refreshed.length, "new ids");
-  for (const row of refreshed) {
-    const old = seeded.find((candidate) => candidate.session_key === row.session_key);
-    for (const column of ["exam_from", "exam_to", "registration_opens_at", "registration_closes_at"]) {
-      assert.equal(row[column], old[column], `${row.session_key} ${column} is as published`);
+test("every sessions refresh migration is append-only: exam dates stay, a window only appears where none was published", () => {
+  const [seed, ...refreshes] = sessionRowsByMigration();
+  assert.ok(seed.name.endsWith(PART1_SUFFIX));
+  assert.ok(refreshes.length >= 2, "313 and the later refreshes");
+  const latest = new Map(seed.rows.map((row) => [row.session_key, row]));
+  const ids = new Set(seed.rows.map((row) => row.id));
+  for (const { name, sql, rows: refreshed } of refreshes) {
+    assert.ok(name.endsWith(SESSIONS_REFRESH_SUFFIX), `${name} is named as a refresh`);
+    const code = sql.replace(/^--.*$/gmu, "");
+    assert.equal((code.match(/INSERT INTO /gu) ?? []).length, 1);
+    assert.doesNotMatch(code, /ON CONFLICT|\bUPDATE\b|DELETE FROM|TRUNCATE|DROP |ALTER |CREATE /u, "data only: no schema or row rewrite");
+    assert.match(sql, /^BEGIN;$/mu);
+    assert.ok(sql.trimEnd().endsWith("COMMIT;"));
+    for (const row of refreshed) {
+      const old = latest.get(row.session_key);
+      assert.ok(old, `${name}: ${row.session_key} was published before`);
+      assert.ok(!ids.has(row.id), `${name}: ${row.session_key} has a new id`);
+      ids.add(row.id);
+      for (const column of ["exam_from", "exam_to"]) assert.equal(row[column], old[column], `${name}: ${row.session_key} ${column} is as published`);
+      for (const column of ["registration_opens_at", "registration_closes_at"]) {
+        if (instant(old[column]) !== null) assert.equal(instant(row[column]), instant(old[column]), `${name}: ${row.session_key} ${column} is as published`);
+      }
+      assert.ok(row.verified_on > old.verified_on, `${name}: ${row.session_key} is verified later than before`);
+      assert.ok(sql.includes(`('${row.session_key}', '${row.exam_from}'::DATE, '${row.exam_to}'::DATE`), `${name}: ${row.session_key} anchor`);
+      latest.set(row.session_key, row);
     }
-    assert.ok(row.verified_on > old.verified_on, `${row.session_key} is verified later than before`);
   }
-  // The anchors of the migration name the same facts as its rows.
-  for (const row of refreshed) {
-    assert.ok(sql.includes(`('${row.session_key}', '${row.exam_from}'::DATE, '${row.exam_to}'::DATE, `), `${row.session_key} anchor`);
-  }
-  assert.match(sql, /p313_anchor_drift/u);
-  assert.match(sql, /p313_anchor_rerun/u);
 });
 
 test("the applied part 2 migration keeps its 16.10.2026 stamp of the calendar; the live file moved on", () => {

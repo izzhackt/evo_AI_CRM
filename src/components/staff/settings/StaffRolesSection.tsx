@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { Icon } from "@/components/icons";
 import { btnCls, btnGhostCls, inputCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { staffRolesAction } from "@/lib/staff-roles-actions";
 import { selectStaffRolePreviewAction } from "@/lib/staff-auth-actions";
 import { roleTitle } from "@/lib/v3/wording";
@@ -87,7 +88,7 @@ export function RolePublication({ role, workspace }: { role: StaffEditableRole; 
   const permissionLabel = (key: string) => workspace.permissions.find((permission) => permission.key === key)?.label;
   const impact = state.impact;
   return <div className="space-y-4 border-t border-border pt-4">
-    {!impact ? <form action={action} aria-label="Проверить публикацию роли" className="space-y-3" aria-busy={pending}>
+    {!impact ? <form ref={keepFormValues} action={action} aria-label="Проверить публикацию роли" className="space-y-3" aria-busy={pending}>
       <input type="hidden" name="operation" value="impact" />
       <input type="hidden" name="role_id" value={initial.id} />
       <input type="hidden" name="expected_version" value={initial.version} />
@@ -134,7 +135,7 @@ function RoleArchiveReview({ role, workspace, onRestart }: {
   const permissionLabel = (key: string) => workspace.permissions.find((permission) => permission.key === key)?.label
     ?? "Разрешение больше недоступно — обновите данные";
   return <div className="space-y-4">
-    {!impact ? <form action={action} aria-label="Проверить архивирование" aria-busy={pending} className="space-y-4">
+    {!impact ? <form ref={keepFormValues} action={action} aria-label="Проверить архивирование" aria-busy={pending} className="space-y-4">
       <input type="hidden" name="operation" value="archive-impact" />
       <input type="hidden" name="role_id" value={initial.id} />
       <input type="hidden" name="expected_version" value={initial.version} />

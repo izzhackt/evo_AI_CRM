@@ -62,7 +62,7 @@ export function CaseCabinetAccount({ studentCaseId, requestId, firstName, lastNa
       }
     };
     return (
-      <div ref={createdRef} tabIndex={-1} aria-labelledby={`${id}-created`} className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created">
+      <div ref={createdRef} tabIndex={-1} aria-labelledby={`${id}-created`} className="space-y-2 text-sm text-fg-2" data-testid="case-cabinet-created" data-shows-sign-in="">
         <p id={`${id}-created`} role="alert" className="t-body-compact text-danger">{cabinetWords.once.warning}</p>
         <p>{cabinetWords.labels.login}: <span className="break-all font-mono text-fg">{account.login}</span></p>
         <p>{cabinetWords.reset.temporary}: <span className="font-mono text-fg">{account.password}</span></p>

@@ -47,7 +47,7 @@ export function NamedCard({
             data-queue-heading={titleId ? "" : undefined}
           >
             {title}
-            {typeof count === "number" ? <span className="ml-2 font-normal tabular-nums text-fg-3">{count}</span> : null}
+            {typeof count === "number" ? <>{" "}<span className="ml-1 font-normal tabular-nums text-fg-3">{count}</span></> : null}
           </CardTitle>
           {help ? <HelpTip label={`Пояснение: ${title}`}>{help}</HelpTip> : null}
         </div>

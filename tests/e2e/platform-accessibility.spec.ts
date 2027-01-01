@@ -292,6 +292,7 @@ test("an unknown module fails closed without accessibility violations", async ({
   await signInAsStaff(page, "admin");
   await page.goto("/not-yet-connected");
   await expect(page).toHaveURL(/\/platform-pending/);
+  await expect(page.getByTestId("v3-not-found")).toBeVisible();
   await expectExactlyOneMainHeading(page, "platform-pending");
   await expectNoDocumentOverflow(page, "platform-pending");
   await expectNoAutomatedWcagViolations(page, "platform-pending");

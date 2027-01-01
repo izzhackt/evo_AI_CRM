@@ -7,8 +7,13 @@ import { Button } from "@/components/ui/button";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
 
+import { useDirtyGuard } from "../../ai-agents/useDirtyGuard";
+import { saleConditionsOverpayment } from "../../blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "../../blocks/SaveConfirm";
+
+import { ageWarning, fieldIssue, zeroSumWarning, type FieldIssue } from "./lead-field-checks";
 import { FIELD_ACTIONS, FIELD_LINK } from "./lead-field-styles";
-import { dirtyGroups, fieldValues, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields";
+import { dirtyGroups, fieldValues, groupPayload, LEAVE_CONFIRM, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields";
 import { LeadFieldRow } from "./LeadFieldRow";
 import { SAVE_ERRORS, useSaveLeadFields } from "./useSaveLeadFields";
 
@@ -53,11 +58,24 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
   const [saved, setSaved] = useState<LeadFieldValues>(() => fieldValues(conditions));
   const [values, setValues] = useState<LeadFieldValues>(saved);
   const [open, setOpen] = useState(false);
+  const [issue, setIssue] = useState<FieldIssue | null>(null);
   const { save, pending, error } = useSaveLeadFields(conditions.leadId, conditions.revision);
   const block = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDetailsElement>(null);
   const dirty = dirtyGroups(saved, values).length > 0;
-  const change = (key: string, value: string) => setValues((previous) => ({ ...previous, [key]: value }));
+  // Стоимость ниже оплаченного — тот же вопрос, что в панели переписки (проверка 30.12.2026, №14): когда уходит продажа.
+  const confirm = useSaveConfirm(() => {
+    if (!dirtyGroups(saved, values).includes("sale")) return null;
+    const body = new FormData();
+    for (const [key, value] of Object.entries(groupPayload("sale", values))) body.set(key, value);
+    return saleConditionsOverpayment(body);
+  });
+  const change = (key: string, value: string) => {
+    setIssue(null);
+    confirm.cancel();
+    setValues((previous) => ({ ...previous, [key]: value }));
+  };
+  useDirtyGuard(dirty && !readOnly, LEAVE_CONFIRM);
   // Отчёт продаж ведёт сюда (`#sale-conditions`): дата и оплата лежат под «Ещё поля», поэтому оно раскрывается.
   useEffect(() => {
     if (window.location.hash !== "#sale-conditions") return;
@@ -66,13 +84,24 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
   }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSaved(await save(saved, values));
+    const found = fieldIssue(saved, values);
+    setIssue(found);
+    if (!found) {
+      if (confirm.guard(event)) setSaved(await save(saved, values));
+      return;
+    }
+    // Поле с замечанием показываем и ставим на него курсор, даже если «Ещё поля» свёрнуты.
+    if (more.current && MORE_FIELDS.some((spec) => spec.key === found.key)) more.current.open = true;
+    document.getElementById(`lead-field-${found.key}`)?.focus();
   };
   const linked = conditions.linkedSalesRegister;
   const filled = MORE_FIELDS.filter((spec) => (saved[spec.key] ?? "") !== "").length;
   const Rows = readOnly ? "dl" : "div";
   const row = (spec: (typeof PRIMARY_FIELDS)[number]) => (
     <LeadFieldRow key={spec.key} spec={spec} values={values} formId={formId} readOnly={readOnly} disabled={pending} onChange={change}
+      issue={issue?.key === spec.key ? issue.message : null}
+      warning={spec.key === "student_age" ? ageWarning(saved[spec.key] ?? "", values[spec.key] ?? "")
+        : spec.key === "service_cost_raw" ? zeroSumWarning(saved[spec.key] ?? "", values[spec.key] ?? "") : null}
       extra={spec.kind === "date" && today ? <Button type="button" variant="ghost" className="h-8 px-1.5 pointer-coarse:h-11" disabled={pending} onClick={() => change(spec.key, today)}>Сегодня</Button> : null} />
   );
 
@@ -116,6 +145,7 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
         ) : null}
         {actions}
       </div>
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={pending} form={formId} />
     </div>
   );
 }

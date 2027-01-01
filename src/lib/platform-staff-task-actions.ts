@@ -11,6 +11,8 @@ export async function mutateStaffTaskAction(previous: StaffTaskActionState, form
   const actor = await requirePlatformStaffActor();
   let requestId = staffTaskUuid(form.get("request_id")) ?? previous.requestId;
   const failed = (status: StaffTaskActionState["status"]): StaffTaskActionState => ({ status, requestId, taskId: null, version: null });
+  // «Смотреть как»: запись отклонит сама база (только чтение) — говорим это, а не «не удалось сохранить».
+  if (actor.viewOnly) return failed("view_only");
   if (!staffCan(actor, "tasks.write") || isStaffPreview(actor)) return failed("forbidden");
   const fields = exactActionStringFields(form, STAFF_TASK_FORM_FIELDS);
   const command = fields ? parseStaffTaskCommand(fields) : null;

@@ -180,7 +180,8 @@ test("manual send: the database's receive_only refusal (55000) becomes a staff-r
 
 test("manual send: the chat shows the refusal in words and hands the text back to the field", () => {
   assert.match(SEND_REFUSAL_COPY.receive_only, /только на чтение/u);
-  assert.match(SEND_REFUSAL_COPY.receive_only, /amoCRM или Wazzup/u);
+  assert.match(SEND_REFUSAL_COPY.receive_only, /из Wazzup/u);
+  assert.doesNotMatch(SEND_REFUSAL_COPY.receive_only, /amoCRM/iu);
   assert.match(SEND_REFUSAL_COPY.receive_only, /Текст остался в поле/u);
   assert.equal(isRefusal("receive_only"), true, "no record on the server: the text may go back to the field");
   const action = read("src/lib/platform-provider-actions.ts");

@@ -118,8 +118,8 @@ export type CaseMoneySummary = Readonly<{
   paid: readonly string[];
   /** Были возвраты: оплачено — с их учётом. */
   refunds: boolean;
-  /** Остаток: значения и пояснение словами; пусто — посчитать не из чего. */
-  remaining: Readonly<{ values: readonly string[]; note: string | null }>;
+  /** Остаток: значения и пояснение словами; пусто — посчитать не из чего. `overpaid` — договор переплачен, значение — на сколько. */
+  remaining: Readonly<{ values: readonly string[]; note: string | null; overpaid?: true }>;
   /** Сумма траншей не равна стоимости (одна валюта): «Транши: X из Y». */
   tranchesAgainstCost: string | null;
 }>;
@@ -146,9 +146,12 @@ export function caseMoneySummary(agreement: CaseAgreement): CaseMoneySummary {
       note: `по траншам, без пересчёта валют${overpaid.length > 0 ? ` · переплата в ${overpaid.join(", ")}` : ""}`,
     };
   } else if (agreement.remainingMinor !== null && agreement.costCurrency) {
+    // Переплата договора — словом «Переплата» и суммой без минуса, а не долгом «−100 USD» (проверка 30.12.2026, №14).
+    const over = BigInt(agreement.remainingMinor) < BigInt(0);
     remaining = {
-      values: [financeMoney(agreement.remainingMinor, agreement.costCurrency)],
-      note: BigInt(agreement.remainingMinor) < BigInt(0) ? "переплата" : null,
+      values: [financeMoney(over ? agreement.remainingMinor.slice(1) : agreement.remainingMinor, agreement.costCurrency)],
+      note: null,
+      ...(over ? { overpaid: true as const } : {}),
     };
   } else {
     // Сумма есть, валюты нет — остаток не считается, и сказано почему.
@@ -174,8 +177,9 @@ export function caseMoneySums(agreement: CaseAgreement): Readonly<Record<"cost" 
   return {
     cost: costMinor !== null && costCurrency ? [{ currency: costCurrency, minor: costMinor }] : [],
     paid: plain(paidSums(agreement.payments, order)),
+    // Переплата договора подписана словом, поэтому и в сомах она без минуса.
     remaining: bySchedule ? plain(openSums(tranches, order))
-      : remainingMinor !== null && costCurrency ? [{ currency: costCurrency, minor: remainingMinor }] : [],
+      : remainingMinor !== null && costCurrency ? [{ currency: costCurrency, minor: remainingMinor.replace("-", "") }] : [],
   };
 }
 
@@ -224,9 +228,9 @@ export function caseTrancheState(tranche: CaseAgreementTranche, today: string): 
 }
 
 /**
- * Доля оплаченного от стоимости, 0–100. Одна валюта и указанная стоимость —
- * иначе полосы нет: суммы разных валют не пересчитываются и не выдумываются.
- * Переплата — полная полоса; слово «переплата» остаётся у остатка.
+ * Доля оплаченного от стоимости, целые 0–100, вниз: «100» только когда всё оплачено. Одно число для шапки дела и
+ * полосы вкладки «Деньги». Одна валюта и указанная стоимость — иначе полосы нет: суммы разных валют не пересчитываются
+ * и не выдумываются. Переплата — полная полоса; слово «переплата» остаётся у остатка.
  */
 export function casePaidPercent(agreement: CaseAgreement): number | null {
   if (agreement.currencyMismatch || agreement.costMinor === null || agreement.costCurrency === null || agreement.remainingMinor === null) return null;
@@ -235,7 +239,7 @@ export function casePaidPercent(agreement: CaseAgreement): number | null {
   const paid = cost - BigInt(agreement.remainingMinor);
   if (paid <= BigInt(0)) return 0;
   if (paid >= cost) return 100;
-  return Number((paid * BigInt(1000)) / cost) / 10;
+  return Number((paid * BigInt(100)) / cost);
 }
 
 /** «Условия продажи» ведут на группу; «Изменить стоимость» — на поле суммы в ней. */

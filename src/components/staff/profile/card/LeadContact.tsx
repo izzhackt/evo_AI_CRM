@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Icon } from "@/components/icons";
 import { HelpTip } from "@/components/kit/HelpTip";
+import { storedPhoneText } from "@/lib/admissions-direct-student-contract";
 
 import { DialButton } from "../../telephony/DialButton";
 import { PersonDetailsEdit } from "../PersonDetailsEdit";
@@ -22,14 +23,16 @@ export function LeadContact({ leadId, phone, email, dial, dialHint, writeHref, e
   writeHref: string | null;
   editable: boolean;
 }>) {
+  // Тем же видом, что в Inbox: «+996 700 12 46 64»; ссылка `tel:` берёт цифры записанного номера.
+  const shown = storedPhoneText(phone);
   return (
     <div className="grid gap-1" data-testid="v3-lead-contact">
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1 [&>button]:w-full">
-          {dial ? <DialButton leadId={leadId} mapped={dial.mapped} display={phone} />
+          {dial ? <DialButton leadId={leadId} mapped={dial.mapped} display={shown} />
             : phone ? (
               <a href={`tel:${phone.replace(/[^\d+]/gu, "")}`} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-ctl border border-control-edge bg-surface px-3 t-label tabular-nums text-fg hover:bg-surface-2">
-                <Icon name="phone" size={18} className="shrink-0 text-fg-3" />{phone}
+                <Icon name="phone" size={18} className="shrink-0 text-fg-3" />{shown}
               </a>
             ) : <p className="t-body-compact text-fg-2">Телефон не указан</p>}
         </div>

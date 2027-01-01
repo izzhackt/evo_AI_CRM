@@ -109,13 +109,16 @@ test("эталоны «Директора»: каждый называет вы�
   }
 });
 
-test("расписание: поручение только у «Директора», остальные null", () => {
+test("расписание: поручение есть у «Директора» и «Партнёров», у остальных null", () => {
   const schedule = AI_AGENT_DEFAULTS.director.schedulePrompt;
   assert.ok(schedule && schedule.length > 200);
   for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "list_student_cases", "post_digest", "notify_staff"]) {
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
-  for (const key of AI_AGENT_KEYS.filter((item) => item !== "director")) {
+  // «Партнёры»: расписание по умолчанию не задано (contract.ts, scheduleCron null); поручение нужно, когда его включат.
+  const partners = AI_AGENT_DEFAULTS.b2b.schedulePrompt;
+  for (const tool of ["list_partners", "draft_partner_message", "add_partner", "notify_staff"]) assert.ok(partners.includes(tool), `b2b: ${tool}`);
+  for (const key of AI_AGENT_KEYS.filter((item) => item !== "director" && item !== "b2b")) {
     assert.equal(AI_AGENT_DEFAULTS[key].schedulePrompt, null, key);
   }
 });
@@ -574,6 +577,15 @@ test("наборы инструментов агентов: сгенериров
   }
   assert.ok(AI_AGENT_TOOL_GRANTS["curator-my"].includes("get_document_file"));
   assert.equal(AI_AGENT_TOOL_GRANTS["curator-my"].includes("sales_report"), false);
+  // «Партнёры» с открытым вебом не видят клиентов, лидов и студентов и никому не пишут: только свои инструменты и факты.
+  // Партнёрские инструменты есть только у них.
+  const partnerTools = ["list_partners", "get_partner", "add_partner", "add_partner_contact", "update_partner", "draft_partner_message",
+    "add_partner_note", "stop_partner"];
+  assert.deepEqual([...AI_AGENT_TOOL_GRANTS.b2b].sort(),
+    [...partnerTools, "get_company_facts", "get_my_settings", "notify_staff", "search_catalog", "search_knowledge"].sort());
+  for (const key of AI_AGENT_KEYS.filter((item) => item !== "b2b")) {
+    for (const name of partnerTools) assert.equal(AI_AGENT_TOOL_GRANTS[key].includes(name), false, `${key}: ${name}`);
+  }
 });
 
 test("каждый инструмент, который инструкция или расписание велят вызвать, входит в набор агента", () => {

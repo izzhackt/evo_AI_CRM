@@ -522,3 +522,14 @@ test("есть стенды и снимки: Chromium-стенд вкладок 
     assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
   }
 });
+
+// QA №58: обрезанный номер в адресе карточки — это «Профиль не найден», а не «Не удалось открыть экран».
+test("a broken id in the card address says «Профиль не найден» and reads nothing", () => {
+  const page = (params, name) => new Map(harness("--page-json", "--page-params", JSON.stringify(params)).map((surface) => [surface.name, surface.html])).get(name);
+  for (const params of [{ case: "abc" }, { case: "cccccccc-2222-4222-8222" }]) {
+    assert.match(text(page(params, "docs-all:admin-cookie")), /Профиль не найден или недоступен вам\./u, JSON.stringify(params));
+  }
+  const closed = page({ id: "abc" }, "lead-closed:admin-cookie");
+  assert.match(text(closed), /Профиль не найден или недоступен вам\./u);
+  assert.doesNotMatch(closed, /data-testid="v3-lead-closed-card"/u, "чтения по обрезанному номеру не было");
+});

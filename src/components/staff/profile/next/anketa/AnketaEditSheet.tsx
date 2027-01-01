@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { dateWarning } from "@/lib/date-warnings";
 import { reviewPlatformStudentProfileFieldAction } from "@/lib/platform-student-profile-field-actions";
 import { fieldFormatIssue, PROFILE_FIELD_INPUT_MAX_LENGTH, type ProfileFieldKey } from "@/lib/student-profile-fields";
 import { anketaChanges, anketaControl, anketaInputValue, anketaStored, saveAnketaChanges, type AnketaChange, type AnketaSaveOutcome, type AnketaSendResult } from "@/lib/v3/case-anketa-save";
@@ -99,9 +100,12 @@ export function AnketaEditSheet({ caseId, revision, title, fields }: Props) {
               const change = changes.find((item) => item.key === field.key);
               const issue = change?.value ? fieldFormatIssue(field.key, change.value) : null;
               const hint = change?.decision === "clear" ? "Значение будет очищено." : issue;
+              // Просроченный паспорт виден сразу, и у записанного раньше значения тоже. Не запрет: «Сохранить» работает.
+              const warning = field.key === "passport_expiry_date" ? dateWarning(anketaStored(field.key, current), "passport") : null;
               const control = anketaControl(field.key, field.value);
               const shared = {
-                id, name: field.key, value: current, disabled: pending, "aria-describedby": hint ? `${id}-hint` : undefined,
+                id, name: field.key, value: current, disabled: pending,
+                "aria-describedby": [hint ? `${id}-hint` : null, warning ? `${id}-warning` : null].filter(Boolean).join(" ") || undefined,
                 onChange: (event: { target: { value: string } }) => setTyped((values) => ({ ...values, [field.key]: event.target.value })),
               };
               return (
@@ -121,6 +125,7 @@ export function AnketaEditSheet({ caseId, revision, title, fields }: Props) {
                     <Input {...shared} maxLength={PROFILE_FIELD_INPUT_MAX_LENGTH} autoComplete="off" />
                   )}
                   {hint ? <p id={`${id}-hint`} className="t-meta text-fg-2">{hint}</p> : null}
+                  {warning ? <p id={`${id}-warning`} className="t-meta text-warn">{warning}</p> : null}
                 </div>
               );
             })}

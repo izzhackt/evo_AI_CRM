@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { PERSON_CONTACT_REFUSALS, type PersonContact, type PersonContactResult, type PersonContactSubject } from "@/lib/person-contact-contract";
 import { caseCostChange, type CaseCostReadResult, type CaseCostSaveStatus, type CaseServiceCost } from "@/lib/platform-case-cost-contract";
 import { readCaseServiceCostAction, saveCaseServiceCostAction } from "@/lib/platform-case-agreement-actions";
-import { LEAD_DIRECTIONS } from "@/lib/platform-manual-lead-contract";
+import { LEAD_DIRECTIONS, PERSON_NAME_LIMIT } from "@/lib/platform-manual-lead-contract";
 import { readPersonContactAction, updatePersonContactAction } from "@/lib/platform-person-contact-actions";
 import { caseCostWords } from "@/lib/v3/wording";
 
@@ -143,7 +143,7 @@ export function PersonDetailsEdit({ subject, id, className, link = false, cost: 
         {loading ? <p role="status" className="t-body-compact text-fg-2">Загружаем…</p> : contact || cost ? (
           <form onSubmit={save} noValidate aria-busy={pending} className="grid gap-4">
             {contact ? <>
-              <Field label="Имя"><Input name="name" defaultValue={contact.name} autoComplete="off" maxLength={160} /></Field>
+              <Field label="Имя"><Input name="name" defaultValue={contact.name} autoComplete="off" maxLength={PERSON_NAME_LIMIT} /></Field>
               {contact.hasContact ? <>
                 <Field label={contact.otherPhone ? "Телефон клиента" : "Телефон"}><Input name="phone" type="tel" inputMode="tel" defaultValue={contact.phone ?? ""} autoComplete="off" placeholder="+996 555 123 456" /></Field>
                 <Field label={contact.otherEmail ? "Почта клиента" : "Почта"}><Input name="email" type="email" inputMode="email" defaultValue={contact.email ?? ""} autoComplete="off" placeholder="name@example.com" /></Field>

@@ -12,6 +12,9 @@ import {
   moneyDay,
   moneyMomentDay,
 } from "../src/components/staff/profile/case-money-view.ts";
+import { contractPaymentHeadline } from "../src/components/staff/profile/case-payment-headline.ts";
+import { casePaymentOverpayment, overpaymentQuestion, saleConditionsOverpayment, salesRecordOverpayment }
+  from "../src/components/staff/blocks/overpayment.ts";
 
 /**
  * Вкладка «Договор и оплата» (Э8.3, PLAN_CHANGES 28.09 «Э8: срезы по
@@ -93,7 +96,7 @@ test("one currency: paid from the payment events, remaining from the server, ove
   assert.equal(same.tranchesAgainstCost, null);
 
   const over = plainSummary(agreement({ payments: [payment(1, "160000", "USD")], remainingMinor: "-10000" }));
-  assert.deepEqual(over.remaining, { values: ["−100,00 USD"], note: "переплата" });
+  assert.deepEqual(over.remaining, { values: ["100,00 USD"], note: null, overpaid: true });
 
   const partial = plainSummary(agreement({ tranches: [tranche(1, "100000", "USD", "100000")], trancheSumMinor: "100000", costMismatch: true }));
   assert.equal(partial.tranchesAgainstCost, "Транши: 1 000,00 USD из 1 500,00 USD");
@@ -331,6 +334,9 @@ test("payment card lines: paid events and open tranches in one list, archived pa
   const table = read("src/components/staff/profile/PaymentTable.tsx");
   assert.match(table, /line\.kind === "plan" && line\.remainderOf \? <> · \{caseMoneyWords\.schedule\.remainderOf\} /u);
   assert.equal(view.casePaidPercent(same), 40);
+  // Вниз до целого: полоса и подпись не скажут «100%», пока что-то не оплачено.
+  assert.equal(view.casePaidPercent({ ...same, remainingMinor: "60" }), 99);
+  assert.equal(view.casePaidPercent({ ...same, remainingMinor: "50000" }), 66, "66,7% is 66, not 67");
   assert.equal(view.casePaidPercent({ ...same, currencyMismatch: true, remainingMinor: null }), null);
   assert.equal(view.casePaidPercent({ ...same, costMinor: null, costCurrency: null, remainingMinor: null }), null);
   const archived = view.casePaymentLines({ ...same, payments: [{ ...payment(1, "40000", "USD"), obligationId: id(99) }] }, "2026-09-23");
@@ -363,4 +369,65 @@ test("«Условия продажи» of a case lead to the lead card (the cas
   assert.doesNotMatch(linked, /panel=sales|case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview[^"]*#sale-conditions/u, "no link to a case group that does not exist");
   // Дело прямого студента (лид закрыт для лидовых чтений): условий в чтении нет - ссылки нет.
   assert.doesNotMatch(pages.get("admin-same-currency"), />Условия продажи<|#sale-conditions/u);
+});
+
+test("the card percent is counted from the contract cost: 100% only when all is paid, overpayment in words", () => {
+  const head = (fields) => JSON.parse(JSON.stringify(contractPaymentHeadline(agreement(fields))).replace(/[\u00a0\u202f]/gu, " "));
+  assert.deepEqual(head({ remainingMinor: "90000" }), { paidPercent: 40, paidBasis: "contract", paidRemaining: "900 USD", overpaid: null });
+  assert.equal(head({ remainingMinor: "60" }).paidPercent, 99, "99,96% is not «100%»");
+  assert.equal(head({ remainingMinor: "50000" }).paidPercent, 66, "the header and the bar share one rule");
+  assert.deepEqual(head({ remainingMinor: "0" }), { paidPercent: 100, paidBasis: "contract", paidRemaining: null, overpaid: null });
+  assert.deepEqual(head({ remainingMinor: "-20000" }), { paidPercent: 100, paidBasis: "contract", paidRemaining: null, overpaid: "200 USD" });
+  assert.equal(contractPaymentHeadline(agreement({ costMinor: null, costCurrency: null, remainingMinor: null })), null);
+  // Разные валюты — процента нет вовсе: доля по графику читалась бы как «оплачено всё» (№1).
+  assert.deepEqual(head({ currencyMismatch: true, remainingMinor: null }), { paidPercent: null, paidBasis: "mixed", paidRemaining: null, overpaid: null });
+  assert.equal(contractPaymentHeadline(null), null);
+});
+
+// №14 проверки 30.12.2026: оплата больше договора — сначала вопрос, а не молчаливое сохранение.
+const plain = (value) => value?.replace(/[\u00a0\u202f]/gu, " ") ?? value;
+const formOf = (fields) => { const form = new FormData(); for (const [key, value] of Object.entries(fields)) form.set(key, value); return form; };
+
+test("overpayment is asked about only when it shows in the contract currency", () => {
+  assert.equal(overpaymentQuestion("150000", "USD", [{ minor: "150000", currency: "USD" }]), null);
+  assert.equal(plain(overpaymentQuestion("150000", "USD", [{ minor: "150001", currency: "USD" }])),
+    "Оплата больше договора, верно? Переплата 0,01 USD.");
+  assert.equal(overpaymentQuestion("150000", "USD", [{ minor: "90000000", currency: "KGS" }]), null, "другая валюта не пересчитывается");
+  for (const [cost, currency] of [["", "USD"], ["150000", ""], ["invalid", "USD"]]) {
+    assert.equal(overpaymentQuestion(cost, currency, [{ minor: "900000", currency: "USD" }]), null);
+  }
+});
+
+test("the sale conditions and the report record count what is being saved", () => {
+  const cost = { service_cost_minor: "150000", service_cost_currency: "USD" };
+  assert.match(plain(saleConditionsOverpayment(formOf({ ...cost, paid_minor: "500000", paid_currency: "USD" }))), /Переплата 3 500 USD/u);
+  assert.equal(saleConditionsOverpayment(formOf({ ...cost, paid_minor: "", paid_currency: "" })), null);
+  const extras = JSON.stringify([{ amount_minor: "60000", currency: "USD" }, { amount_minor: "9000000", currency: "KGS" }]);
+  assert.match(plain(salesRecordOverpayment(formOf({ ...cost, paid_minor: "100000", paid_currency: "USD", extra_payments: extras }))),
+    /Переплата 100 USD/u);
+  // Первая оплата в другой валюте: берётся сумма в валюте договора.
+  assert.match(plain(salesRecordOverpayment(formOf({ ...cost, paid_minor: "9000000", paid_currency: "KGS",
+    paid_contract_minor: "160000", paid_contract_currency: "USD" }))), /Переплата 100 USD/u);
+  assert.equal(salesRecordOverpayment(formOf({ ...cost, paid_minor: "100000", paid_currency: "USD", extra_payments: "{" })), null);
+  // Оплата в сомах без суммы в валюте договора — по курсу EVO, как «Долг» отчёта: 500 000 KGS при 87,5 = 5 714,29 USD.
+  const som = formOf({ ...cost, paid_minor: "50000000", paid_currency: "KGS" });
+  assert.match(plain(salesRecordOverpayment(som, { USD: 87.5 })), /Переплата 4 214,29 USD/u);
+  assert.equal(salesRecordOverpayment(som), null, "без курса переплаты не видно");
+});
+
+test("a case payment is compared with what is already paid, refunds subtracted", () => {
+  const paid = agreement({ payments: [payment(1, "100000", "USD"), payment(2, "20000", "USD", "refund")] });
+  assert.equal(casePaymentOverpayment(paid, formOf({ amount: "700", currency: "USD" })), null);
+  assert.match(plain(casePaymentOverpayment(paid, formOf({ amount: "800,00", currency: "USD" }))), /Переплата 100 USD/u);
+  assert.equal(casePaymentOverpayment(paid, formOf({ amount: "800", currency: "KGS" })), null);
+  assert.equal(casePaymentOverpayment(agreement({ costMinor: null, costCurrency: null }), formOf({ amount: "9000", currency: "USD" })), null);
+  // График больше договора: вопрос есть, пока сумма помещается в платёж. Чек принимается и на расходы третьих сторон
+  // (их нет среди платежей услуг EVO): стоимость договора они не превышают. Больше остатка платежа сервер не примет.
+  const planned = agreement({ tranches: [tranche(1, "200000", "USD", "120000")], payments: [payment(1, "80000", "USD")] });
+  const due = (paymentObligationId, amount = "800") => formOf({ amount, currency: "USD", payment_obligation_id: paymentObligationId });
+  assert.match(plain(casePaymentOverpayment(planned, due(id(1)))), /Переплата 100 USD/u);
+  assert.match(plain(casePaymentOverpayment(planned, due(""))), /Переплата 100 USD/u, "новый платёж — услуги EVO");
+  assert.equal(casePaymentOverpayment(planned, due(id(9))), null);
+  assert.match(plain(casePaymentOverpayment(planned, due(id(1), "1200"))), /Переплата 500 USD/u, "ровно остаток платежа ещё проходит");
+  assert.equal(casePaymentOverpayment(planned, due(id(1), "1200,01")), null);
 });

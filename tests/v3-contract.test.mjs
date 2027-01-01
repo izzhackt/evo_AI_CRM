@@ -1,11 +1,16 @@
 // «Договор» из карточки лида: суммы прописью, строгие поля, подстановка в Word и права маршрута. Данные выдуманные.
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import PizZip from "pizzip";
 
 import { fillContractTemplate } from "../src/lib/server/contract-docx.ts";
 import { createContractHandler } from "../src/lib/server/contract-route-handlers.ts";
-import { contractDefaults, contractFileName, contractPlaceholders, parseContractValues } from "../src/lib/v3/contract-fields.ts";
+import {
+  CONTRACT_FIELD_LIMITS, contractDefaults, contractFileName, contractPlaceholders, contractProblem, parseContractValues,
+} from "../src/lib/v3/contract-fields.ts";
 import { amountInWords, amountToMinor, currencyName, formatAmount, integerInWords } from "../src/lib/v3/russian-amount.ts";
 
 const ID = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -162,4 +167,51 @@ test("готовый Word заполнен данными и назван по �
   assert.deepEqual(await (await handler({ rpc: { data: null } }).post(request())).json(), { error: "template_missing" });
   assert.equal((await handler({ rpc: { data: null, error: { code: "42501" } } }).post(request())).status, 403);
   assert.equal((await handler({ rpc: { data: null, error: { code: "XX000" } } }).post(request())).status, 503);
+});
+
+// QA №45: слишком длинное ФИО отвечало «Проверьте суммы и даты».
+test("форма называет неверное поле и что в нём исправить; сервер отвергает то же самое", () => {
+  const good = values();
+  assert.equal(contractProblem(good), null);
+  assert.equal(contractProblem(values({ clientName: "А".repeat(200), price: "1500,50" })), null, "ровно на пределе — можно");
+  for (const [fields, field] of [
+    [{ clientName: "А".repeat(201) }, "clientName"],
+    [{ program: "Б".repeat(201) }, "program"],
+    [{ address: "Адрес\t1" }, "address"],
+    [{ contractDate: "2026-02-30" }, "contractDate"],
+    [{ reviewDays: "три" }, "reviewDays"],
+    [{ price: "1 500" }, "price"],
+    [{ clientName: "А".repeat(201), price: "x" }, "clientName"],
+  ]) {
+    const problem = contractProblem({ ...good, ...fields });
+    assert.equal(problem.field, field, JSON.stringify(fields).slice(0, 60));
+    assert.ok(problem.message.length > 0);
+    assert.equal(parseContractValues({ ...good, ...fields }), null);
+  }
+  assert.match(contractProblem({ ...good, clientName: "А".repeat(201) }).message, /200/);
+});
+
+test("поля формы не дают ввести больше, чем принимает проверка", async () => {
+  const bundle = await build({
+    stdin: {
+      contents: `import { createElement } from "react";
+        import { renderToStaticMarkup } from "react-dom/server";
+        import { ContractBuilder } from "@/components/staff/contract/ContractBuilder";
+        export const render = (defaults) => renderToStaticMarkup(createElement(ContractBuilder, { leadId: "l", defaults }));`,
+      resolveDir: fileURLToPath(new URL("..", import.meta.url)), loader: "tsx",
+    },
+    bundle: true, platform: "node", format: "cjs", jsx: "automatic", write: false, logLevel: "silent",
+    tsconfig: fileURLToPath(new URL("../tsconfig.json", import.meta.url)),
+  });
+  const compiled = { exports: {} };
+  new Function("require", "module", "exports", bundle.outputFiles[0].text)(createRequire(import.meta.url), compiled, compiled.exports);
+  const html = compiled.exports.render(values());
+  const inputs = [...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => ({
+    field: /\bid="contract-([^"]+)"/.exec(tag)?.[1], type: /\btype="([^"]+)"/.exec(tag)?.[1], max: /\bmaxLength="(\d+)"/i.exec(tag)?.[1],
+  }));
+  assert.equal(inputs.length, Object.keys(CONTRACT_FIELD_LIMITS).length - 1, "все поля, кроме списка валюты");
+  for (const { field, type, max } of inputs) {
+    assert.equal(max ?? null, type === "date" ? null : String(CONTRACT_FIELD_LIMITS[field]), field);
+  }
+  assert.doesNotMatch(html, /role="alert"|\saria-invalid=/, "без ошибок до нажатия");
 });

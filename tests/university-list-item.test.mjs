@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { parseInstitutionGeography } from "../src/lib/catalog-geography.ts";
 import { UNIVERSITY_LEVELS, parseUniversityContent } from "../src/lib/platform-university-catalog.ts";
-import { listItemProgramCount, parseUniversityListRead, universityListItem } from "../src/lib/university-list-item.ts";
+import { listItemProgramCount, parseUniversityListRead, preparationUniversityPage, universityListItem } from "../src/lib/university-list-item.ts";
 import { sortCatalogueRows } from "../src/lib/v3/university-view.ts";
 
 /**
@@ -167,4 +167,22 @@ test("«Порядок» в адресе сортирует весь прочи�
   assert.equal(parseUniversityFilters({ sort: "deadline" }), null, "порядок по умолчанию в адрес не пишется");
   assert.equal(parseUniversityFilters({ sort: "zzz" }), null);
   assert.equal("sort" in (parseUniversityFilters({}) ?? {}), false);
+});
+
+test("the «Вуз из каталога» window lists the case country first, 30 per page, otherwise in catalogue order", () => {
+  const item = (n, country) => ({ id: `u-${n}`, version: 1, publishedAt: "2026-11-10T08:00:00+00:00",
+    content: { name: `Вуз ${n}`, country, city: null, verifiedOn: "2026-11-01", photoKey: null }, levels: [], languages: [] });
+  const catalogue = [item(0, "KZ"), item(1, "CN"), item(2, "MY"), item(3, "CN")];
+  assert.deepEqual(preparationUniversityPage(catalogue, "CN", 0).items.map((row) => row.id), ["u-1", "u-3", "u-0", "u-2"]);
+  assert.deepEqual(preparationUniversityPage(catalogue, null, 0).items.map((row) => row.id), ["u-0", "u-1", "u-2", "u-3"]);
+  assert.deepEqual(preparationUniversityPage(catalogue, "CN", 0).items[0], { id: "u-1", name: "Вуз 1", city: null, country: "CN" });
+  const long = Array.from({ length: 35 }, (_, n) => item(n, n % 2 ? "CN" : "MY"));
+  const first = preparationUniversityPage(long, "CN", 0);
+  assert.equal(first.items.length, 30);
+  assert.equal(first.nextOffset, 30);
+  assert.ok(first.items.slice(0, 17).every((row) => row.country === "CN") && first.items[17].country === "MY");
+  const second = preparationUniversityPage(long, "CN", first.nextOffset);
+  assert.equal(second.items.length, 5);
+  assert.equal(second.nextOffset, null);
+  assert.equal(new Set([...first.items, ...second.items].map((row) => row.id)).size, 35, "no university is repeated or lost between pages");
 });

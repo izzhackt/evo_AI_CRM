@@ -110,6 +110,11 @@ export const PROFILE_GROUP_LABELS: Readonly<Record<ProfileGroup, string>> = {
   emergency: "Экстренная связь и дополнительные сведения",
 };
 
+/** Счётчик сверенных полей анкеты: одно и то же слово на карточке «Обзора» и в панели «Проверка и файлы». */
+export function profileCheckedCounter(checked: number, total: number): string {
+  return `Проверено ${checked} из ${total}`;
+}
+
 // These three values belong to the canonical profile columns, not extensions.
 export const PROFILE_CANONICAL_FIELDS = {
   date_of_birth: "date_of_birth",

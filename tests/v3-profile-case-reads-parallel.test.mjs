@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
+import { moneyAmount } from "../src/components/staff/profile/case-money-view.ts";
+import { contractPaymentHeadline } from "../src/components/staff/profile/case-payment-headline.ts";
+
 /**
  * «Студенты» · карточка дела (`/profile?case=`): независимые чтения стартуют вместе.
  *
@@ -74,7 +77,7 @@ function gate() {
 }
 const settle = () => new Promise((done) => setImmediate(done));
 
-function setup({ salesRead, state = "pending" }) {
+function setup({ salesRead, state = "pending", answers = {} }) {
   const started = [];
   const pending = new Map();
   const reads = (name) => { started.push(name); const g = gate(); (pending.get(name) ?? pending.set(name, []).get(name)).push(g); return g.promise; };
@@ -94,6 +97,7 @@ function setup({ salesRead, state = "pending" }) {
     getPlatformLeadAdmissionsGate: () => reads("gate"),
     createSupabaseServerClient: async () => ({ schema: () => ({ rpc: (name) => reads(`rpc:${name}`) }) }),
   };
+  Object.assign(handlers, answers);
   globalThis.__pc = { call: (name, args) => handlers[name]?.(...args) };
   const actor = { organizationId: ORG };
   const run = readProfileTarget(actor, { leadId: null, studentCaseId: CASE });
@@ -157,4 +161,43 @@ test("a failing Sales branch leaves no unhandled rejection from the sections it 
     process.off("unhandledRejection", listener);
   }
   assert.deepEqual(unhandled, []);
+});
+
+/** Договор 5 000 USD, оплачено 500; график — один платёж на 500 USD, оплачен полностью (по графику «100%»). */
+async function cardPayment(agreement, { amount = 50000, paid = 50000 } = {}) {
+  const t = setup({ salesRead: false, answers: {
+    getPlatformStudentCaseView: async () => ({ access: "full", studentCase: { studentCaseId: CASE, state: "active", studentDisplayName: "Test", createdAt: "2026-09-01T00:00:00Z", handoff: null } }),
+    listPlatformStudentCaseLeadLinks: async () => [],
+    readCaseNotes: async () => ({ rows: [], hasNext: false }),
+    createSupabaseServerClient: async () => ({ schema: () => ({ rpc: async (name) => name === "staff_case_access_snapshot"
+      ? { data: { organizationId: ORG, studentCaseId: CASE, documents: false, finance: true, studentProfile: false, contract: false,
+        handoff: true, applications: true, visa: true }, error: null }
+      : { data: null, error: { code: "unavailable" } } }) }),
+    listPlatformApplicationsForStudentCase: async () => ({ rows: [], hasNext: false }),
+    getPlatformCaseVisa: async () => null,
+    getPlatformCaseFinanceControl: async () => ({ obligations: [{ paymentObligationId: "first", label: "Первый платёж", amountMinor: amount,
+      currency: "USD", totalPaidMinor: paid, totalRefundedMinor: 0, outstandingMinor: amount - paid, status: paid === amount ? "paid" : "due", overdue: false,
+      lastPaymentAt: "2026-09-12T08:00:00Z", dueAt: null, activeStopFactors: [] }] }),
+    getPlatformStudentCaseHandoffContext: async () => null,
+    getHandoffAcknowledgement: async () => ({ organizationId: ORG, studentCaseId: CASE, assignmentEventId: null, canRespond: false, current: null }),
+    readCaseAgreement: async () => agreement,
+    contractPaymentHeadline,
+    moneyAmount,
+  } });
+  const { details } = await t.run;
+  return { percent: details.paidPercent, basis: details.paidBasis, remaining: details.paidRemaining?.replace(/\s/gu, " ") ?? null };
+}
+
+test("the card's payment percent comes from the contract cost; without it, from the schedule and says so", async () => {
+  const contract = { status: "ok", agreement: { costMinor: "500000", costCurrency: "USD", remainingMinor: "450000", currencyMismatch: false } };
+  assert.deepEqual(await cardPayment(contract), { percent: 10, basis: "contract", remaining: "4 500 USD" });
+  const noCost = { status: "ok", agreement: { costMinor: null, costCurrency: null, remainingMinor: null, currencyMismatch: false } };
+  assert.deepEqual(await cardPayment(noCost), { percent: 100, basis: "schedule", remaining: null });
+  assert.deepEqual(await cardPayment({ status: "unavailable" }), { percent: 100, basis: "schedule", remaining: null });
+  // Разные валюты: график оплачен, а стоимость в другой валюте — нет. Доля по графику читалась бы как «оплачено всё».
+  const mixed = { status: "ok", agreement: { costMinor: "500000", costCurrency: "USD", remainingMinor: null, currencyMismatch: true } };
+  assert.deepEqual(await cardPayment(mixed), { percent: null, basis: "mixed", remaining: null });
+  // По графику тоже вниз: 199,99 из 200 — ещё не «100%», 20 000 из 30 000 — 66, а не 67.
+  assert.equal((await cardPayment(noCost, { amount: 20000, paid: 19999 })).percent, 99);
+  assert.equal((await cardPayment(noCost, { amount: 30000, paid: 20000 })).percent, 66);
 });

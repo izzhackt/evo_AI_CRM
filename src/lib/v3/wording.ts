@@ -26,6 +26,7 @@ import type {
   PlatformDocumentReviewDecision,
   PlatformDocumentSlotStatus,
 } from "../platform-private-documents.ts";
+import { moneyInputWords } from "../money-input.ts";
 import { PROFILE_FIELDS } from "../student-profile-fields.ts";
 import { salesPipelineSteps, salesStage } from "../sales-pipeline-steps.ts";
 import { shortPersonName } from "../../components/staff/queue/person-name.ts";
@@ -408,7 +409,7 @@ const SOURCE: Record<string, string> = {
   whatsapp_manual: "WhatsApp (вручную)",
   instagram: "Instagram Direct",
   website: "сайт",
-  platform_application: "платформа",
+  platform_application: "Портал",
   /** Миграция 281: клиент добавлен поступлением без отдела продаж (в том числе импорт из amoCRM). */
   admissions_direct: "добавлен поступлением",
   /** Миграция 417: студент Портала без сопровождения записался на бесплатный урок «Китайского» (код — CHINESE_LESSON_SOURCE_KEY). */
@@ -418,6 +419,8 @@ const SOURCE: Record<string, string> = {
   phone_call: "звонок",
   other: "другой источник",
 };
+/** Коды источников со словом: по ним же поиск доски в базе (`platform_private.sales_search_source_word`). */
+export const LEAD_SOURCE_KEYS: readonly string[] = Object.freeze(Object.keys(SOURCE));
 
 /**
  * Событие канонического audit journal, вида `объект.действие`.
@@ -919,7 +922,8 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   "document.slot.visa.unlink": "Документ отвязан от визы",
   "document.upload.finalize": "Документ загружен",
   "document.upload.reserve": "Загрузка документа начата",
-  "document.validation.attest": "Документ заверен",
+  // Пишет проверка на вирусы после загрузки, а не заверение: отдельного заверения человеком нет.
+  "document.validation.attest": "Файл загружен и проверен на вирусы",
   "document.version.record": "Версия документа записана",
   "document.version.review": "Версия документа проверена",
   "finance.obligation.create": "Платёжное обязательство создано",
@@ -971,7 +975,7 @@ const JOURNAL_EVENT_WORD: Readonly<Record<string, string>> = {
   // С 363 кабинет по делу открывает и куратор, с 374 он же сбрасывает пароль: кто именно, журнал показывает отдельно.
   "student.account.create": "Сотрудник создал портал студента",
   "student.password.reset": "Сотрудник сбросил пароль студента",
-  "student.portal.authority.activate": "Доступ студента на портал активирован",
+  "student.portal.authority.activate": "Открыт Портал",
   "student.profile.upsert": "Анкета студента обновлена",
   "task.change": "Задача изменена",
   "task.create": "Задача создана",
@@ -1245,8 +1249,11 @@ const JOURNAL_ACTOR_WORD: Readonly<Record<string, string>> = {
   System: "система",
 } satisfies Readonly<Record<PlatformAuditActorDisplayLabel, string>>;
 
+/** Действия вне списка «Журнала действий», но в «Истории» дела: значения имени, телефона и почты не идут, только сам факт. */
+const HISTORY_ONLY_EVENT_WORD: Readonly<Record<string, string>> = { "student.contact.update": "Изменены контакты" };
+
 export const journalEvent = (v: string | null | undefined) =>
-  lookup(JOURNAL_EVENT_WORD, v);
+  lookup(JOURNAL_EVENT_WORD, v) ?? lookup(HISTORY_ONLY_EVENT_WORD, v);
 
 const TASK_CHANGE_FIELD: Readonly<Record<string, string>> = {
   status: "статус", priority: "приоритет", due_at: "срок", due_on: "срок",
@@ -1286,7 +1293,7 @@ const CASE_DOCUMENT_EVENT: Readonly<Record<string, string>> = {
   "document.slot.custom.create": "пункт добавлен",
   "document.slot.metadata.change": "пункт изменён",
   "document.version.record": "записана новая версия",
-  "document.validation.attest": "заверен",
+  "document.validation.attest": "файл загружен",
   "document.version.review": "проверен",
 };
 
@@ -1332,7 +1339,7 @@ export function journalEventText(
 export function handoffAcknowledgementLabel(value: string): string | null {
   const labels: Record<string, string> = {
     accepted: "Дело принято куратором",
-    clarification_requested: "Нужно уточнение от Sales",
+    clarification_requested: "Нужно уточнение от продаж",
     declined: "Назначение отклонено куратором",
   };
   return Object.hasOwn(labels, value) ? labels[value] : null;
@@ -1940,9 +1947,16 @@ export function leadTestOutcome(value: string, isTest: boolean | null): string |
   return labels[value] ?? null;
 }
 
+/** Вместо «Карточки лида» и «Заметки» у чата, лид которого сотруднику не открыт (№17, №22). */
+export const inboxLeadCardWords = {
+  other_owner: "Лид у другого менеджера",
+  unowned: "Возьмите лида в воронке",
+} as const;
+
 /** «Стоимость договора» в окне «Данные студента» и действие рядом с суммой в «Оплате» (владелец 29.12.2026). */
 export const caseCostWords = {
   amount: "Стоимость договора",
+  amountHint: moneyInputWords.hint,
   currency: "Валюта",
   edit: "Изменить",
   set: "Указать стоимость",
@@ -1953,6 +1967,7 @@ export const caseCostWords = {
   costNotSaved: "Стоимость не сохранена.",
   invalid: {
     amount: "Стоимость — число, например 1800 или 1800,50.",
+    too_large: `${moneyInputWords.tooLarge}.`,
     empty: "Укажите стоимость: стереть её нельзя.",
     below_paid: "Стоимость меньше уже оплаченного.",
     currency: "Стоимость в этой валюте здесь не меняется.",
@@ -1975,6 +1990,8 @@ export const caseCostWords = {
  */
 export const caseMoneyWords = {
   title: "Договор и оплата",
+  /** Процента на карточке дела нет: суммы разных валют не складываются (проверка 30.12.2026, №1), иначе считать не от чего. */
+  noPercent: (basis?: string | null) => basis === "mixed" ? "разные валюты" : "плана платежей нет",
   more: "Ещё: договор и оплата",
   close: "Закрыть",
   panels: {
@@ -1989,6 +2006,8 @@ export const caseMoneyWords = {
     contract: "Договор",
     paid: "Оплачено",
     remaining: "Остаток",
+    /** Оплачено больше стоимости договора (проверка 30.12.2026, №14). */
+    overpaid: "Переплата",
     /** 10.11.2026: стоимость не указана — остаток считается по графику платежей. */
     remainingBySchedule: "Осталось по графику",
     stop: "Финансовый стоп",
@@ -2534,7 +2553,12 @@ export function leadTimelineLine(
     }
     case "owner_changed": {
       const owner = payload.ownerName?.trim();
-      return owner ? `Ответственный: ${shortPersonName(owner)}` : null;
+      const removed = payload.ownerRemoved === "true";
+      if (!owner && !removed) return null;
+      // Причину передачи пишет сотрудник (518). Постоянный код вместо слов («sales_workflow_update») на экран не идёт.
+      const reason = payload.reason?.trim();
+      const said = reason && !/^[a-z0-9]+(?:[_.:-][a-z0-9]+)+$/u.test(reason) ? ` · причина: ${reason}` : "";
+      return `Ответственный: ${owner ? shortPersonName(owner) : "не назначен"}${said}`;
     }
     case "task_created": {
       const title = payload.title?.trim();

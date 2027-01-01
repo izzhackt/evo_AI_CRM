@@ -55,8 +55,8 @@ export function DocumentsNextLayout({
         <div key={group.title} className={CARD_FRAME} data-testid="v3-documents-group">
           <div className={CARD_HEADER}>
             <h3 className={CARD_TITLE}>
-              {group.title}
-              <span className="ml-2 font-normal tabular-nums text-fg-3">{group.count}</span>
+              {group.title}{" "}
+              <span className="ml-1 font-normal tabular-nums text-fg-3">{group.count}</span>
             </h3>
           </div>
           <div className={CARD_BODY}>{group.rows}</div>

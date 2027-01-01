@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from "react";
+import { type Ref, type RefObject, useActionState, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
 import { teamChatCommandAction } from "@/lib/platform-team-chat-actions";
 import { postTeamChatV2Action } from "@/lib/platform-team-chat-v2-actions";
@@ -9,7 +9,12 @@ import { TEAM_CHAT_INITIAL_ACTION, type TeamChatActionState, type TeamChatChanne
 import { TEAM_CHAT_COMMAND_FAILURE_COPY } from "@/lib/team-chat-command-feedback";
 import type { TeamChatQuote } from "@/lib/platform-team-chat-timeline";
 import { decodeTeamChatDraft, newTeamChatDraft, teamChatDraftHasContent, teamChatDraftInput, teamChatDraftLabel, teamChatDraftPrefix, type TeamChatDraft } from "@/lib/team-chat-drafts";
+import { syncMentions, TEAM_CHAT_MENTION_LIMIT } from "@/lib/team-chat-mentions";
+import { Popover, PopoverAnchor } from "@/components/ui/popover";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { TeamChatAttachButton, TeamChatStagedFiles, TeamChatVoiceSlot, useTeamChatUploads } from "./TeamChatComposerFiles";
+import { TeamChatMentionMenu } from "./TeamChatMentionMenu";
+import { useTeamChatMentions } from "./useTeamChatMentions";
 import styles from "./team-chat.module.css";
 
 export type TeamChatComposerHandle = { reply: (message: TeamChatMessage) => void; edit: (message: TeamChatMessage) => void; focus: () => void };
@@ -181,6 +186,8 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   const [dragging, setDragging] = useState(false);
   const sendAfterVoice = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  // Неудачная отправка не снимает отмеченные «@»: новое сообщение пересоздаёт форму (`key`).
+  const keepForm = useCallback((node: HTMLFormElement | null) => { form.current = node; return keepFormValues(node); }, []);
   const composing = useRef(false);
   const mounted = useRef(true);
   useLayoutEffect(() => {
@@ -198,12 +205,6 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
     channel, count: files.length,
     onUploaded: (attachment) => update({ ...draftRef.current, attachments: [...(draftRef.current.attachments ?? []), attachment] }),
     onVoiceUploaded: () => { sendAfterVoice.current = true; },
-  });
-  // «Отправить» у записи голосового: когда файл загружен и лежит в черновике, сообщение уходит само.
-  useEffect(() => {
-    if (!sendAfterVoice.current || uploads.uploading || !files.length) return;
-    sendAfterVoice.current = false;
-    form.current?.requestSubmit();
   });
   useLayoutEffect(() => {
     const field = fieldRef.current;
@@ -259,13 +260,26 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
     else if (result.status !== "unavailable") update({ ...draft, requestId: crypto.randomUUID(), retryInput: undefined });
     return result;
   }, initial.retryInput ? { status: "unavailable", requestId: initial.requestId, messageId: null } : TEAM_CHAT_INITIAL_ACTION);
+  // «Отправить» у записи голосового: когда файл загружен и лежит в черновике, сообщение уходит само. Эффект стоит после
+  // `useActionState`: React обновляет его действие эффектом, и отправка раньше ушла бы прежним черновиком — без записи.
+  useEffect(() => {
+    if (!sendAfterVoice.current || uploads.uploading || !files.length) return;
+    sendAfterVoice.current = false;
+    form.current?.requestSubmit();
+  });
   const pending = actionPending || disabled;
   const uncertain = Boolean(draft.retryInput);
   const bodyTooLong = Array.from(draft.body).length > 8000;
   const fieldId = `team-composer-${initial.requestId}`;
   const locked = pending || uncertain;
   const dropFiles = canAttach && !locked;
-  return <form ref={form} action={action} aria-label={teamChatDraftLabel(draft)}
+  const withMention = (id: string) => draft.mentions.includes(id) ? draft.mentions : [...draft.mentions, id].slice(0, TEAM_CHAT_MENTION_LIMIT);
+  // Кого сняло стирание имени из текста: вернётся имя — вернётся и упоминание. Свой выбор в списке «@» это отменяет.
+  const erased = useRef<readonly string[]>([]);
+  const decided = (id: string) => { erased.current = erased.current.filter((value) => value !== id); };
+  const mentions = useTeamChatMentions({ value: draft.body, participants, disabled: locked, textareaRef: fieldRef,
+    onPick: (body, id) => { decided(id); update({ ...draft, body, mentions: withMention(id) }); } });
+  return <form ref={keepForm} action={action} aria-label={teamChatDraftLabel(draft)}
     onDragOver={(event) => { if (dropFiles && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
     onDrop={(event) => { setDragging(false); if (dropFiles && event.dataTransfer.files.length) { event.preventDefault(); uploads.add(Array.from(event.dataTransfer.files)); } }}>
@@ -278,23 +292,34 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
       onRetry={uploads.retry} onDismiss={uploads.dismiss} /> : null}
     {uploads.notice ? <p role="status" className={styles.muted}>{uploads.notice}</p> : null}
     <label className={styles.srOnly} htmlFor={fieldId}>{edit ? "Правка сообщения" : "Сообщение в канал"}</label>
-    <div className={styles.composerInput} data-recording={recording || undefined} data-dragging={dragging || undefined}>
+    <Popover open={mentions.open} onOpenChange={(open) => { if (!open) mentions.dismiss(); }}>
+    <PopoverAnchor asChild><div className={styles.composerInput} data-recording={recording || undefined} data-dragging={dragging || undefined}>
       {canAttach ? <TeamChatAttachButton disabled={locked} onFiles={(picked) => uploads.add(picked)} /> : null}
       <textarea ref={fieldRef} id={fieldId} value={draft.body} rows={1} readOnly={pending || uncertain} maxLength={16000}
         placeholder="Напишите коллегам…" aria-invalid={bodyTooLong || undefined} aria-describedby={bodyTooLong ? `${fieldId}-limit` : undefined}
-        onChange={(event) => update({ ...draft, body: event.target.value })}
+        {...mentions.fieldProps} onSelect={(event) => mentions.syncCaret(event.currentTarget.selectionStart)}
+        onChange={(event) => {
+          const body = event.target.value;
+          mentions.syncCaret(event.target.selectionStart);
+          const synced = syncMentions(draft.mentions, erased.current, participants, draft.body, body);
+          erased.current = synced.erased;
+          update({ ...draft, body, mentions: synced.mentions });
+        }}
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
+          if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;
+          if (mentions.onKeyDown(event)) { event.preventDefault(); return; }
+          if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (!pending && teamChatDraftInput(draft)) form.current?.requestSubmit();
+            // Пока файл загружается, Enter не отправляет: иначе файл добавился бы в уже отправленный черновик.
+            if (!pending && !uploads.uploading && teamChatDraftInput(draft)) form.current?.requestSubmit();
           }
         }} />
       <details className={styles.mentions}>
-        <summary aria-label="Упомянуть коллегу"><span aria-hidden="true">@{draft.mentions.length ? <small>{draft.mentions.length}</small> : null}</span></summary>
+        <summary aria-label="Упомянуть коллегу" title="Упомянуть коллегу"><span aria-hidden="true">@{draft.mentions.length ? <small>{draft.mentions.length}</small> : null}</span></summary>
         <div className={styles.mentionOptions}>
           {participants.map((person) => <label key={person.membershipId}><input type="checkbox" checked={draft.mentions.includes(person.membershipId)} disabled={pending || uncertain}
-            onChange={(event) => update({ ...draft, mentions: event.target.checked ? [...draft.mentions, person.membershipId].slice(0, 20) : draft.mentions.filter((id) => id !== person.membershipId) })} />{person.displayName}</label>)}
+            onChange={(event) => { decided(person.membershipId); update({ ...draft, mentions: event.target.checked ? withMention(person.membershipId) : draft.mentions.filter((id) => id !== person.membershipId) }); }} />{person.displayName}</label>)}
           {draft.mentions.filter((id) => !participants.some((person) => person.membershipId === id)).map((id) => <label key={id}><input type="checkbox" checked disabled={pending || uncertain}
             onChange={() => update({ ...draft, mentions: draft.mentions.filter((value) => value !== id) })} />Недоступный участник — снимите упоминание перед отправкой</label>)}
           {!participants.length ? <p>Нет доступных участников.</p> : null}
@@ -305,7 +330,10 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
       <button className={styles.sendButton} type="submit" disabled={pending || uploads.uploading || !teamChatDraftInput(draft)} aria-label={pending ? "Отправляется…" : uncertain ? "Повторить тот же запрос" : edit ? "Сохранить" : "Отправить"}>
         <Icon name={pending ? "clock" : edit ? "check" : "send"} size={22} />
       </button>
-    </div>
+    </div></PopoverAnchor>
+    <TeamChatMentionMenu listId={mentions.listId} items={mentions.items} activeIndex={mentions.activeIndex} field={fieldRef}
+      onPick={mentions.pick} onHover={mentions.hover} />
+    </Popover>
     {bodyTooLong ? <p id={`${fieldId}-limit`} role="alert" className={styles.error}>Сократите сообщение до 8000 символов.</p> : null}
     <div aria-live="polite" className={styles.muted}>{pending ? "Ожидаем подтверждения сервера…" : null}</div>
     {state.status !== "idle" && state.status !== "saved" ? <p role="alert" className={styles.error}>{TEAM_CHAT_COMMAND_FAILURE_COPY[edit ? "edit" : "post"][state.status]}</p> : null}

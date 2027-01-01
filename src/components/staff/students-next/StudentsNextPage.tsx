@@ -11,6 +11,7 @@ import { CuratorsNext } from "./CuratorsNext";
 import { StudentsQueueNext } from "./StudentsQueueNext";
 
 const HELP_QUEUE = "Очередь дел по сроку «Следующего шага»: сверху просроченные. Строка открывает панель дела, стрелка справа — дело целиком. Поиск идёт по всей очереди, а не только по этой странице.";
+const HELP_CURATORS = "«Задач по студентам» — открытые задачи по делам в работе, назначенные куратору; рабочие задачи сюда не входят. «Ближайший срок» — самый ранний срок этих задач, тире — сроков нет.";
 
 function Alert({ title, description, action, testId }: Readonly<{ title: string; description?: string; action?: React.ReactNode; testId?: string }>) {
   return (
@@ -37,7 +38,7 @@ export function StudentsNextPage({ input }: Readonly<{ input: StudentsQueueScree
       </>
     );
   } else if (read.forbidden) {
-    body = <Alert testId="queue-forbidden" title="Список студентов для вашей учётной записи недоступен."
+    body = <Alert testId="queue-forbidden" title="Список студентов для вас недоступен."
       description="Обратитесь к администратору: повторная попытка не поможет."
       action={input.actor.coverage ? <Button variant="outline" asChild><Link href={studentsListHref(params, { view: "curators" })}>Открыть «Нагрузку кураторов»</Link></Button> : undefined} />;
   } else if (params.view === "curators") {
@@ -45,14 +46,14 @@ export function StudentsNextPage({ input }: Readonly<{ input: StudentsQueueScree
     body = (
       <>
         <SectionTabs label="Виды списка студентов" tabs={tabs} value={params.view} />
-        <CuratorsNext coverage={input.coverage ?? { kind: "hidden" }} today={input.today} requestId={input.requestIds.coverage} />
+        <CuratorsNext coverage={input.coverage ?? { kind: "hidden" }} today={input.today} nowIso={input.nowIso} requestId={input.requestIds.coverage} />
       </>
     );
   } else {
     body = <StudentsQueueNext input={input} />;
   }
   return (
-    <PageShell title="Студенты" testId="v3-students-next" help={HELP_QUEUE}>
+    <PageShell title="Студенты" testId="v3-students-next" help={params.view === "curators" ? HELP_CURATORS : HELP_QUEUE}>
       {/* Контейнер очереди для проверки выпуска (`scripts/release/evo-production-browser-smoke.mjs`): стоит в любом состоянии — очередь, отказ, ошибка. */}
       <div className="grid min-w-0 gap-4" data-testid="v3-student-case-directory">{body}</div>
     </PageShell>

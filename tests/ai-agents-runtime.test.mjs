@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AI_AGENT_DEFAULTS } from "../src/content/ai-agents/index.ts";
+import { AI_AGENT_PROHIBITIONS, effectiveAiAgentInstructions } from "../src/content/ai-agents/index.ts";
 import { AnthropicApiError, createAnthropicClient } from "../src/lib/server/ai-agents/anthropic.ts";
 import {
   ANTHROPIC_API_BASE_URL,
@@ -424,7 +424,12 @@ test("sync: отказы до обращения к Claude — нет ключа
   const uae = syncSetup({ config: { ...FRESH_CONFIG, key: "curator-ae", title: "Куратор ОАЭ", instructionsOverride: null, scheduleCron: null, schedulePromptOverride: null, enabled: false } });
   const synced = await syncAiAgent(uae.ctx, { key: "curator-ae", requestId: REQ_ID }, uae.deps);
   assert.equal(synced.ok, true);
-  assert.equal(uae.claude.callsFor("POST", "/v1/agents")[0].body.system, AI_AGENT_DEFAULTS["curator-ae"].instructions);
+  assert.equal(uae.claude.callsFor("POST", "/v1/agents")[0].body.system, effectiveAiAgentInstructions("curator-ae", null));
+
+  // Свои правила из CRM уходят в Claude вместе с общими запретами.
+  const own = syncSetup({ config: { ...FRESH_CONFIG, instructionsOverride: "Свои правила директора." } });
+  assert.equal((await syncAiAgent(own.ctx, { key: "director", requestId: REQ_ID }, own.deps)).ok, true);
+  assert.equal(own.claude.callsFor("POST", "/v1/agents")[0].body.system, `Свои правила директора.\n\n---\n\n${AI_AGENT_PROHIBITIONS}`);
 });
 
 test("sync: ошибка Claude фиксируется статусом error без значений ключей; повторный запуск одновременно — conflict", async () => {
@@ -836,7 +841,8 @@ test("продолжение разговора: пока идёт запуск 
 });
 
 /** Открытый чат: сессия помнит правила на момент создания и присланные позже; в CRM лежит `saved`. */
-function talkWithRules({ started = "Старые правила.", saved, sent = null, post = { data: [] }, rulesRead } = {}) {
+const withBans = (rules) => effectiveAiAgentInstructions("director", rules);
+function talkWithRules({ started = withBans("Старые правила."), saved, sent = null, post = { data: [] }, rulesRead } = {}) {
   const setup = runSetup({
     staff: { ai_agents_run_get_v1: () => ({ data: { run: runRow({ status: "completed" }), actions: [], drafts: [] } }) },
     service: { ai_agent_runtime_get_v1: rulesRead ?? (() => ({ data: { instructionsOverride: saved } })) },
@@ -859,7 +865,7 @@ test("правила поправили посреди разговора: но�
   const [events] = first.posted();
   assert.deepEqual(events.map((event) => event.type), ["user.message", "system.message"], "system.message — последним, сразу после сообщения");
   const update = events[1];
-  assert.ok(update.content[0].text.endsWith("Новые правила."), update.content[0].text);
+  assert.ok(update.content[0].text.endsWith(withBans("Новые правила.")), "новые правила приходят вместе с общими запретами");
   const listed = first.claude.callsFor("GET", "/v1/sessions/sesn_1/events")[0].queryAll;
   assert.deepEqual([listed.getAll("types[]"), listed.get("order"), listed.get("limit")], [["system.message"], "desc", "1"]);
   assert.ok(!JSON.stringify(first.logs).includes("Новые правила"), "текст правил в журнал не попадает");
@@ -871,11 +877,11 @@ test("правила поправили посреди разговора: но�
   // Вернули прежний текст — действующей всё ещё числится присланная редакция, прежнюю надо прислать заново.
   const back = talkWithRules({ saved: "Старые правила.", sent: update });
   assert.deepEqual(await back.say(), { ok: true });
-  assert.ok(back.posted()[0][1].content[0].text.endsWith("Старые правила."));
+  assert.ok(back.posted()[0][1].content[0].text.endsWith(withBans("Старые правила.")));
 });
 
 test("правила не менялись — только сообщение; CRM не прочитала правила — не отправляем; Claude не принял новые — чат не идёт по старым", async () => {
-  const same = talkWithRules({ started: "Правила.\nВторая строка.\n", saved: "Правила.\r\nВторая строка." });
+  const same = talkWithRules({ started: `${withBans("Правила.\nВторая строка.")}\n`, saved: "Правила.\r\nВторая строка." });
   assert.deepEqual(await same.say(), { ok: true });
   assert.deepEqual(same.posted()[0].map((event) => event.type), ["user.message"], "разница в переносах и хвосте — не правка");
 
@@ -888,6 +894,11 @@ test("правила не менялись — только сообщение; 
   const refused = await rejected.say();
   assert.deepEqual([refused.ok, refused.code], [false, "rules_rejected"]);
   assert.equal(rejected.serviceRpc.called("ai_agent_runtime_run_update_v1").length, 0, "запуск не помечен работающим");
+
+  // Чат, начатый до общих запретов, получает их со следующим сообщением, даже когда свои правила не менялись.
+  const early = talkWithRules({ started: "Старые правила.", saved: "Старые правила." });
+  assert.deepEqual(await early.say(), { ok: true });
+  assert.ok(early.posted()[0][1].content[0].text.includes(AI_AGENT_PROHIBITIONS));
 
   // Тот же 400 без новых правил — обычная ошибка Claude.
   const plain = talkWithRules({ saved: "Старые правила.", post: claudeError(400, "invalid_request_error", "bad") });

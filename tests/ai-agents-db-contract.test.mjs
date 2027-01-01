@@ -1023,8 +1023,11 @@ test("381 seeds every organization once from the agent instructions, without per
     "src/content/ai-agents/curator-cn/rules.md#Календарь набора на сентябрь 2027",
     "src/content/ai-agents/curator-my/rules.md#Базовый пакет документов (для всех университетов)",
   ]);
+  // 01.01.2027: разделы запретов переехали из преамбулы в общие запреты; посев не переписывается.
+  const movedToProhibitions = new Set(["Нельзя обещать и выдумывать", "Красные линии"]);
   for (const row of seed) {
-    const [file, heading] = row.source_ref.split("#");
+    const [cited, heading] = row.source_ref.split("#");
+    const file = cited.endsWith("_shared/preamble.md") && movedToProhibitions.has(heading) ? cited.replace("preamble.md", "prohibitions.md") : cited;
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const present = text.split("\n").some((line) => /^#{1,4} /u.test(line) && line.replace(/^#+ /u, "").trim() === heading);
     assert.ok(present || movedToFacts.has(row.source_ref), `${row.topic}: «${heading}» is a heading of ${file}`);

@@ -6,6 +6,7 @@ import {
   SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesDay, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder, salesRowReview,
   salesWithdrawalTone,
 } from "@/lib/sales-register-view";
+import { amountNumber } from "@/lib/money-text";
 import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { salesWithdrawalWord } from "@/lib/v3/wording";
@@ -14,8 +15,7 @@ import { SalesPaymentRows } from "./sales-next/SalesPaymentRows";
 
 const withdrawnOn = new Intl.DateTimeFormat("ru-RU", { timeZone: ORG_TIMEZONE, day: "2-digit", month: "2-digit" });
 
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-const money = (minor: number, currency: string) => `${number.format(minor / 100)} ${currency}`;
+const money = (minor: number, currency: string) => `${amountNumber(minor / 100)} ${currency}`;
 const tidy = (value: string) => value.trim().replace(/\s+/gu, " ");
 
 /** Карточка клиента записи продажи. */
@@ -161,9 +161,10 @@ export function SalesRecordPreview({ record, backHref, editHref, panelHeadingId,
           {contract !== null ? <span className="tabular-nums">{money(contract.minor, record.serviceCostCurrency!)}</span> : <span className="text-fg-2">не указано</span>}
           {contract?.byRate ? <span className="block t-meta font-normal text-fg-2">по курсу EVO</span> : null}
         </dd></div> : null}
-      <div className={moneyRow} data-record-remainder=""><dt className="text-fg-2">Остаток</dt>
+      <div className={moneyRow} data-record-remainder="">
+        <dt className="text-fg-2">{remainderMinor !== null && remainderMinor < 0 ? "Переплата" : "Остаток"}</dt>
         <dd className="text-right font-semibold text-fg">
-          {remainderMinor !== null ? <span className="tabular-nums">{money(remainderMinor, record.serviceCostCurrency!)}</span> : "—"}
+          {remainderMinor !== null ? <span className="tabular-nums">{money(Math.abs(remainderMinor), record.serviceCostCurrency!)}</span> : "—"}
         </dd>
         {/* Причина — своей строкой строки списка: <p> внутри <div> списка определений читалка не признаёт (axe `definition-list`). */}
         {remainderMinor === null && noRemainder ? <dd className="col-span-2 text-left font-normal t-meta text-fg-2">Остатка нет: {SALES_NO_REMAINDER_TEXT[noRemainder]}.</dd> : null}

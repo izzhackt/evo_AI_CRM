@@ -54,7 +54,7 @@ export function TodoCard({ overview, body }: Readonly<{ overview: MarketingOverv
         ) : null}
         {unknown > 0 ? (
           <Item name="unknown" warn={manyUnknown} action={<Button variant="outline" asChild><Link href={body.unknownHref}>Указать источник</Link></Button>}>
-            Не известно, откуда узнали, — у {ofLeadsWord(unknown)}{overview.cohort.cabinetForms > 0 ? " (без регистраций на Портале)" : ""}
+            Не известно, откуда узнали, — у {ofLeadsWord(unknown)}{overview.cohort.cabinetForms > 0 ? " (без анкет из Портала)" : ""}
           </Item>
         ) : null}
         {lull ? <Item name="lull" warn>{lull.text}</Item> : null}

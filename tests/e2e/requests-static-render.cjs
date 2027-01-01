@@ -715,8 +715,9 @@ globalThis.__open = (key) => new Promise((done) => { render(key); requestAnimati
  * выражения Go: без флага `u`.
  */
 const SWITCH_ACTIONS = {
-  // Э8.11: форма лида — только запись отправленных полей; ответ «такой контакт уже есть», ничего не сохраняется.
-  createManualLeadAction: "(globalThis.__manualLeads ||= []).push(Object.fromEntries(arguments[1])); return { status: \"duplicate\", requestId: arguments[1].get(\"request_id\"), leadId: null };",
+  // Э8.11: форма лида — только запись отправленных полей; ответ «такой контакт уже есть» (или тот, что задала проверка),
+  // ничего не сохраняется.
+  createManualLeadAction: "(globalThis.__manualLeads ||= []).push(Object.fromEntries(arguments[1])); return { status: \"duplicate\", leadId: null, ...globalThis.__manualLeadAnswer, requestId: arguments[1].get(\"request_id\") };",
   decideStudentApplicationAction: "(globalThis.__decisions ||= []).push(Object.fromEntries(arguments[1])); return { status: \"conflict\", requestId: arguments[1].get(\"request_id\") };",
   // М1: исправление канала и расход — запись полей и ответ из очереди (по умолчанию «неизвестно»).
   correctLeadChannelAction: "const f = Object.fromEntries(arguments[1]); (globalThis.__corrections ||= []).push(f); const next = (globalThis.__correctionResults ||= []).shift() ?? \"unavailable\"; return next === \"saved\" ? { status: \"saved\", requestId: f.request_id, read: { channel: f.channel, basis: \"corrected\", corrected: true, at: \"2026-10-06T08:00:00Z\" } } : { status: next, requestId: f.request_id, read: null };",
@@ -944,8 +945,7 @@ async function manualLeadForm() {
         options: [...select.options].map((option) => [option.value, option.textContent]),
         required: select.required,
         invalid: select.getAttribute("aria-invalid"),
-        message: select.validationMessage,
-        error: select.parentElement.querySelector('[role="alert"]')?.textContent ?? null,
+        error: select.closest("label").parentElement.querySelector('[role="alert"]')?.textContent ?? null,
         focused: document.activeElement === select,
         height: Math.round(select.getBoundingClientRect().height),
         hint: select.getAttribute("aria-describedby") ? document.getElementById(select.getAttribute("aria-describedby"))?.textContent ?? null : null,
@@ -973,14 +973,14 @@ async function manualLeadForm() {
       const blocked = { ...(await field()), sent: await tab.evaluate(() => (globalThis.__manualLeads ?? []).length) };
       const channelBlocked = await channelField();
       expect(`${width}: without a source nothing is sent; the source says «Выберите источник» and keeps focus as the first invalid field`,
-        blocked.sent === 0 && blocked.invalid === "true" && blocked.message === "Выберите источник" && blocked.error === "Выберите источник" && blocked.focused, blocked);
+        blocked.sent === 0 && blocked.invalid === "true" && blocked.error === "Выберите источник" && blocked.focused, blocked);
       expect(`${width}: the empty «Откуда узнал» says «Выберите, откуда узнал клиент» without taking focus`,
-        channelBlocked.invalid === "true" && channelBlocked.message === "Выберите, откуда узнал клиент" && channelBlocked.error === "Выберите, откуда узнал клиент" && !channelBlocked.focused, channelBlocked);
+        channelBlocked.invalid === "true" && channelBlocked.error === "Выберите, откуда узнал клиент" && !channelBlocked.focused, channelBlocked);
       await tab.screenshot({ path: join(outDir, `e811-manual-lead-required-${width}.png`), fullPage: true });
 
       await source.selectOption("phone_call");
       const chosen = await field();
-      expect(`${width}: choosing a source clears the error`, chosen.invalid === null && chosen.message === "" && chosen.error === null, chosen);
+      expect(`${width}: choosing a source clears the error`, chosen.invalid === null && chosen.error === null, chosen);
       await tab.getByRole("button", { name: "Сохранить лида" }).click();
       await tab.waitForTimeout(150);
       const channelOnly = { ...(await channelField()), sent: await tab.evaluate(() => (globalThis.__manualLeads ?? []).length) };
@@ -989,12 +989,31 @@ async function manualLeadForm() {
       await channel.selectOption("unknown");
       const unknownChosen = await channelField();
       expect(`${width}: «Не известно» clears the error and shows «Спросите клиента»`,
-        unknownChosen.invalid === null && unknownChosen.message === "" && unknownChosen.error === null && unknownChosen.hint === "Спросите клиента", unknownChosen);
+        unknownChosen.invalid === null && unknownChosen.error === null && unknownChosen.hint === "Спросите клиента", unknownChosen);
       await channel.selectOption("referral");
+      await tab.locator('input[name="phone"]').fill("abc");
+      await tab.getByRole("button", { name: "Сохранить лида" }).click();
+      await tab.waitForTimeout(150);
+      const kept = await tab.evaluate(() => {
+        const value = (name) => document.querySelector(`[name="${name}"]`).value;
+        return { sent: (globalThis.__manualLeads ?? []).length, name: value("name"), phone: value("phone"), source: value("source"),
+          error: document.querySelector('[name="phone"]').closest("label").parentElement.querySelector('[role="alert"]')?.textContent ?? null,
+          focused: document.activeElement?.getAttribute("name") };
+      });
+      expect(`${width}: a wrong phone is named under its field, focused, and nothing typed is lost`,
+        kept.sent === 0 && kept.name === "Тест Синтетический" && kept.phone === "abc" && kept.source === "phone_call"
+          && Boolean(kept.error) && kept.focused === "phone", kept);
+      await tab.locator('input[name="phone"]').fill("+996 555 000 000");
       await tab.getByRole("button", { name: "Сохранить лида" }).click();
       await tab.waitForFunction(() => (globalThis.__manualLeads ?? []).length === 1, null, { timeout: 5_000 }).catch(() => {});
       const sent = await tab.evaluate(() => globalThis.__manualLeads ?? []);
       expect(`${width}: the chosen keys are what the form sends`, sent.length === 1 && sent[0].source === "phone_call" && sent[0].channel === "referral", sent);
+      // Ответ сервера (здесь «Такой контакт уже есть») тоже не очищает поля: React сбрасывает только `<form action>`.
+      await tab.locator('#manual-lead-panel [role="alert"]').first().waitFor({ timeout: 5_000 }).catch(() => {});
+      const answered = await tab.evaluate(() => Object.fromEntries(["name", "phone", "source", "channel"]
+        .map((name) => [name, document.querySelector(`[name="${name}"]`).value])));
+      expect(`${width}: the server answer keeps what was typed`, answered.name === "Тест Синтетический" && answered.phone === "+996 555 000 000"
+        && answered.source === "phone_call" && answered.channel === "referral", answered);
 
       // «Отмена»/«Закрыть» возвращают фокус на «Добавить лида», а новое открытие получает свежий идентификатор запроса:
       // прежний уже занят отправленным лидом, и другой ввод под ним получил бы request_conflict.
@@ -1008,6 +1027,19 @@ async function manualLeadForm() {
       const reopened = await tab.locator('input[name="request_id"]').inputValue();
       expect(`${width}: reopening carries a fresh request id, not the one already used`,
         reopened !== sent[0].request_id && reopened !== "99999999-5555-4555-8555-000000000001", { reopened, used: sent[0].request_id });
+
+      // QA №48: «Открыть лида» и «Добавить ещё одного» после сохранения стоят раздельно, а не одной строкой.
+      await tab.evaluate(() => { globalThis.__manualLeadAnswer = { status: "saved", leadId: "dddddddd-3333-4333-8333-000000000001" }; });
+      await tab.locator('input[name="name"]').fill("Тест Синтетический");
+      await tab.locator('input[name="phone"]').fill("+996 555 000 000");
+      await tab.locator('select[name="source"]').selectOption("phone_call");
+      await tab.locator('select[name="channel"]').selectOption("referral");
+      await tab.getByRole("button", { name: "Сохранить лида" }).click();
+      const open = await tab.getByRole("link", { name: "Открыть лида" }).boundingBox({ timeout: 5_000 });
+      const another = await tab.getByRole("button", { name: "Добавить ещё одного" }).boundingBox({ timeout: 5_000 });
+      const apart = another.x - (open.x + open.width);
+      expect(`${width}: the two links after saving do not stick together`, apart >= 8 || another.y >= open.y + open.height, { open, another });
+      await tab.screenshot({ path: join(outDir, `e811-manual-lead-saved-${width}.png`), fullPage: true });
 
       if (errors.length) failures.push(`${width} browser errors: ${errors.join(" | ")}`);
       await browserContext.close();

@@ -221,7 +221,7 @@ test("«Маркетинг»: вкладки и адреса; на обзоре 
 test("«Маркетинг → Каналы»: таблицы лидов по «Откуда узнал» и договоров периода; сверка с «Продажами» на виду", () => {
   for (const mode of ["admin-cookie", "admin-no-cookie"]) {
     const value = text(html(`marketing-channels:${mode}`));
-    for (const word of ["11 из 18", "Совпадает", "связано вручную 1", "Повторные обращения", "Откуда узнал", "Без привязки к лиду", "Регистрации на Портале"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    for (const word of ["11 из 18", "Совпадает", "связано вручную 1", "Повторные обращения", "Откуда узнал", "Без привязки к лиду", "Анкеты в Портале"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
     assert.match(html(`marketing-channels:${mode}`), /data-testid="marketing-website-source"[^>]*>10</u, "источник «Сайт» — то же число");
   }
   const next = html("marketing-channels:admin-cookie");

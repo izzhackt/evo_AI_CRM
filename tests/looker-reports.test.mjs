@@ -295,7 +295,7 @@ test("the «Финансы» menu item is the exact check: it follows `financeSe
   assert.deepEqual(menuIds(accountant, { financeSection: true }).model.sections.map((link) => link.id), ["finance"], "no «Маркетинг» for the accountant");
   // Палитра команд берёт тот же объект `navigation`: пункт исчезает и там.
   const sections = (actor, options) => menuIds(actor, options).model.sections.map((link) => link.href);
-  assert.deepEqual(sections(admin), ["/marketing", "/finance"]);
+  assert.deepEqual(sections(admin), ["/marketing", "/partners", "/finance"]);
   assert.deepEqual(sections(accountant, { financeSection: false }), []);
   // Сотрудник без права, но с true — права маршрута всё равно решают; продажник с true получает раздел ради «Отчёта продаж».
   assert.equal(menuIds(admin, { financeSection: false }).ids.includes("finance"), true, "the Admin always reads the sales report");

@@ -253,7 +253,8 @@ export function createPaymentDetailsSaveHandler() {
       const mode = form.get("qr_mode");
       const key = form.get("request_id");
       const requestId = typeof key === "string" ? uuid(key) : randomUUID();
-      const cleanBody = typeof body === "string" ? cleanPaymentDetailsText(body) : null;
+      // Текст из одних переводов строк - пустой: иначе база (`btrim` убирает только пробелы) показала бы студенту пустой блок.
+      const cleanBody = typeof body === "string" ? cleanPaymentDetailsText(body).trim() : null;
       if (cleanBody === null || cleanBody.length > 4000 || typeof mode !== "string" || !["keep", "replace", "remove"].includes(mode) || !requestId) {
         return errorResponse(400, "payment_details_invalid");
       }

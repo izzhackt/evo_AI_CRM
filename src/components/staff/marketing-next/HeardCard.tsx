@@ -16,7 +16,7 @@ export function HeardCard({ overview, channelsHref }: Readonly<{ overview: Marke
   const rows: SourceRow[] = [
     ...cohort.channels.filter((row) => row.channel !== "unknown").map((row) => ({ key: row.channel as ChannelKey, title: LEAD_CHANNELS[row.channel], leads: row.leads })),
     { key: "unknown" as ChannelKey, title: LEAD_CHANNELS.unknown, leads: unknown },
-    { key: "cabinet" as ChannelKey, title: "Регистрации на Портале", leads: cohort.cabinetForms },
+    { key: "cabinet" as ChannelKey, title: "Анкеты в Портале", leads: cohort.cabinetForms },
   ].filter((row) => row.leads > 0).map((row) => ({ key: row.key, channel: row.key, leads: row.leads, label: <ChannelLabel channel={row.key}>{row.title}</ChannelLabel> }));
   return (
     <WidgetCard

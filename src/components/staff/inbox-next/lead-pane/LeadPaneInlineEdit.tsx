@@ -3,6 +3,7 @@
 import { PencilIcon } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { SaveConfirm, useSaveConfirm } from "@/components/staff/blocks/SaveConfirm";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -10,13 +11,15 @@ import { Button } from "@/components/ui/button";
  * открывает маленькое поле с «Сохранить» и «Отмена». Поля — обычные неуправляемые (`name` → `FormData`); запись и слова
  * отказа даёт `submit`: null — записано, строка — отказ словами, он остаётся под полем, поле не закрывается.
  * Номер запроса держится, пока поля те же: повтор после обрыва — тот же запрос (идемпотентность), другое значение — новый.
+ * `question` — переспросить перед записью (`useSaveConfirm`): вопрос по полям или null.
  */
-export function LeadPaneInlineEdit({ label, value, editable, fields, submit, addLabel = "Добавить", testId }: Readonly<{
+export function LeadPaneInlineEdit({ label, value, editable, fields, submit, question, addLabel = "Добавить", testId }: Readonly<{
   label: string;
   value: string | null;
   editable: boolean;
   fields: ReactNode;
   submit: (form: FormData, requestId: string) => Promise<string | null>;
+  question?: (form: FormData) => string | null;
   addLabel?: string;
   testId?: string;
 }>) {
@@ -24,8 +27,10 @@ export function LeadPaneInlineEdit({ label, value, editable, fields, submit, add
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const last = useRef<{ key: string; id: string } | null>(null);
+  const confirm = useSaveConfirm(question ?? (() => null));
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    if (!confirm.guard(event)) return;
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const key = JSON.stringify([...form.entries()]);
@@ -43,13 +48,14 @@ export function LeadPaneInlineEdit({ label, value, editable, fields, submit, add
       <dt className="t-meta text-fg-2">{label}</dt>
       {editing ? (
         <dd>
-          <form onSubmit={onSubmit} aria-busy={pending} className="mt-1 space-y-2">
+          <form onSubmit={onSubmit} onChange={confirm.cancel} aria-busy={pending} className="mt-1 space-y-2">
             {fields}
             {refusal ? <p role="alert" className="t-meta text-danger">{refusal}</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="outline" disabled={pending}>{pending ? "Сохраняем…" : "Сохранить"}</Button>
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setEditing(false); setRefusal(null); }}>Отмена</Button>
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setEditing(false); setRefusal(null); confirm.cancel(); }}>Отмена</Button>
             </div>
+            <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={pending} />
           </form>
         </dd>
       ) : (

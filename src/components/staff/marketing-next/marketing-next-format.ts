@@ -17,11 +17,11 @@ export const contractsWord = (count: number) => plural(count, "договор", 
 
 const BASIS_ORDER: readonly LeadChannelBasis[] = ["utm", "referrer", "staff", "corrected", "unknown"];
 
-/** Чем подтверждён канал: «по метке 3 · со слов клиента 2»; регистрации на Портале и ИИ-помощник названы отдельно. */
+/** Чем подтверждён канал: «по метке 3 · со слов клиента 2»; анкеты из Портала и ИИ-помощник названы отдельно. */
 export function channelBasisLine(row: CohortChannelRow, cabinetForms: number): string | null {
   const parts = BASIS_ORDER.filter((key) => row.basis[key] > 0 && !(row.channel === "unknown" && key === "unknown"))
     .map((key) => `${LEAD_CHANNEL_BASES[key]} ${n(row.basis[key])}`);
-  if (row.channel === "unknown" && cabinetForms > 0) parts.push(`из них регистрации на Портале ${n(cabinetForms)}`);
+  if (row.channel === "unknown" && cabinetForms > 0) parts.push(`из них анкеты в Портале ${n(cabinetForms)}`);
   if (row.aiAssistant > 0) parts.push(`${LEAD_CHANNEL_AI_NOTE} ${n(row.aiAssistant)}`);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -34,7 +34,7 @@ export function shortSpan(from: string, to: string): string {
 }
 
 // Ручной и автоматический WhatsApp — одна строка (план «Маркетинга» §3.1); «платформа» по словарю продукта — «Портал».
-const CONNECTION_OVERRIDES: Readonly<Record<string, string>> = { whatsapp_manual: "WhatsApp", platform_application: "Регистрация на Портале" };
+const CONNECTION_OVERRIDES: Readonly<Record<string, string>> = { whatsapp_manual: "WhatsApp", platform_application: "Анкета в Портале" };
 
 /** Канал связи словом; незнакомый ключ — «Другой источник», а не ключ из базы. */
 export function connectionWord(sourceKey: string): string {

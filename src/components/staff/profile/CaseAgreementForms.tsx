@@ -4,7 +4,9 @@ import { useActionState, useRef, useState, type ChangeEvent, type RefObject } fr
 import { useRouter } from "next/navigation";
 import { btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/native-select";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { moneyCurrencyChoices } from "@/lib/money-currencies";
+import { AmountInput } from "../blocks/AmountInput";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import {
   saveCaseTrancheAction,
@@ -26,6 +28,7 @@ const MESSAGES: Record<CaseAgreementState["status"], string> = {
   forbidden: "Нет доступа для этого действия.",
   request_conflict: "Этот запрос уже использован. Проверьте историю перед новой попыткой.",
   unavailable: "Результат неизвестен. Ввод сохранён; повторите тот же запрос.",
+  over_balance: "Сумма больше остатка по платежу.",
   tranche_paid: "Транш уже оплачен — сумма и валюта фиксированы. Обновите карточку.",
 };
 
@@ -263,7 +266,7 @@ function TrancheEditor({
     (state.status === "request_conflict" && currentRequestId === state.requestId);
 
   const form = (
-      <form action={action} className="mt-2 max-w-xl space-y-3 pb-2">
+      <form ref={keepFormValues} action={action} className="mt-2 max-w-xl space-y-3 pb-2">
         <input type="hidden" name="request_id" value={currentRequestId} />
         <input type="hidden" name="student_case_id" value={studentCaseId} />
         <input type="hidden" name="payment_obligation_id" value={tranche?.id ?? ""} />
@@ -282,10 +285,9 @@ function TrancheEditor({
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
               <span className={fieldLabelCls}>Сумма</span>
-              <input
+              <AmountInput
                 name="amount"
-                inputMode="decimal"
-                pattern="[0-9]+([.,][0-9]{1,2})?"
+                positive
                 defaultValue={tranche ? (Number(tranche.amountMinor) / 100).toString() : ""}
                 // readOnly (not disabled) once paid: the field must still be
                 // submitted with its unchanged value — the RPC only blocks an
@@ -480,7 +482,7 @@ function PaymentForm({
       <summary className={ADD_SUMMARY}>
         Записать оплату
       </summary>
-      <form action={action} className="mt-2 max-w-xl space-y-3 pb-2">
+      <form ref={keepFormValues} action={action} className="mt-2 max-w-xl space-y-3 pb-2">
         <input type="hidden" name="request_id" value={currentRequestId} />
         <input type="hidden" name="student_case_id" value={studentCaseId} />
         <input type="hidden" name="at" value={`${paidDay}${now.slice(10)}`} />
@@ -509,13 +511,7 @@ function PaymentForm({
           ) : null}
           <label className="block">
             <span className={fieldLabelCls}>Сумма{obligation ? ` (${obligation.currency})` : ""}</span>
-            <input
-              name="amount"
-              inputMode="decimal"
-              pattern="[0-9]+([.,][0-9]{1,2})?"
-              required
-              className={inputCls}
-            />
+            <AmountInput name="amount" required positive className={inputCls} />
           </label>
           <label className="block">
             <span className={fieldLabelCls}>День оплаты</span>

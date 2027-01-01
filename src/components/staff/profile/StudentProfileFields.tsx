@@ -13,14 +13,15 @@ import type {
   PlatformStudentProfileFieldsSnapshot,
 } from "@/lib/platform-student-profile-fields";
 import {
-  PROFILE_FIELDS, PROFILE_GROUPS, PROFILE_GROUP_LABELS,
-  getProfileExportValues, getProfileReadiness, type ProfileFieldKey, type ProfileIssue,
+  PROFILE_FIELDS, PROFILE_GROUPS, PROFILE_GROUP_LABELS, profileCheckedCounter,
+  getProfileExportValues, getProfileReadiness, normalizeDate, type ProfileFieldKey, type ProfileIssue,
 } from "@/lib/student-profile-fields";
 import {
   studentProfileExportIssue, studentProfileFiles,
   studentProfileFieldActionMessage, studentProfileFieldState, studentProfileProposalState,
 } from "@/lib/v3/wording";
 import { Icon } from "@/components/icons";
+import { DateWarning } from "../blocks/DateWarning";
 import { StatusChip } from "../blocks/StatusChip";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import { StaffDisclosure } from "../settings/StaffDisclosure";
@@ -239,7 +240,7 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
         <h2 id="student-profile-fields-title" className="t-section">Анкета студента</h2>
         <StatusChip label={readiness.ready ? "Проверена" : "Черновик"} tone={readiness.ready ? "ok" : "neutral"} />
       </div>
-      <p className="text-sm leading-6 text-fg-2">Подтверждено {confirmedCount} из {PROFILE_FIELDS.length}{readiness.missingRequired.length > 0 ? ` · не заполнены обязательные: ${readiness.missingRequired.length}` : ""}</p>
+      <p className="text-sm leading-6 text-fg-2">{profileCheckedCounter(confirmedCount, PROFILE_FIELDS.length)}{readiness.missingRequired.length > 0 ? ` · не заполнены обязательные: ${readiness.missingRequired.length}` : ""}</p>
       {readiness.conflicts.length > 0 ? <p className="text-sm text-danger">Источники расходятся: {readiness.conflicts.length}. Выберите верные значения.</p> : null}
       {!mayReview ? <p className="text-sm text-fg-3">Только просмотр. Изменения в этом режиме недоступны.</p> : null}
       {state.status === "stale" ? <div className="space-y-2"><ActionMessage state={state} pending={pending} /><button type="button" className={BUTTON} disabled={busy} onClick={() => router.refresh()}>Обновить анкету</button></div> : null}
@@ -258,7 +259,7 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
       {PROFILE_GROUPS.map(group => {
         const definitions = PROFILE_FIELDS.filter(field => field.group === group);
         const confirmed = definitions.filter(definition => byKey.get(definition.key)?.state === "confirmed").length;
-        return <StaffDisclosure key={group} label={`${PROFILE_GROUP_LABELS[group]} · ${confirmed}/${definitions.length} подтверждено`}
+        return <StaffDisclosure key={group} label={`${PROFILE_GROUP_LABELS[group]} · ${confirmed}/${definitions.length} проверено`}
           className={cardClass ? "min-w-0 px-5 py-1" : "min-w-0 px-4 py-1"} buttonClassName="font-semibold [overflow-wrap:anywhere]">
           <div className="divide-y divide-border pb-3">
             {definitions.map(definition => {
@@ -303,7 +304,9 @@ function ReviewWorkspace({ snapshot, requestId, readOnly, sourceVersions, docume
                         <label htmlFor={fieldId} className="block text-sm font-medium">{definition.label}</label>
                         <textarea id={fieldId} name="value" rows={definition.maxLength > 150 ? 3 : 2} className={INPUT}
                           value={value} disabled={blocked} required maxLength={4096}
+                          aria-describedby={field.key === "passport_expiry_date" ? `${fieldId}-warning` : undefined}
                           onChange={event => changeDraft({ value: event.currentTarget.value })} />
+                        {field.key === "passport_expiry_date" ? <DateWarning id={`${fieldId}-warning`} value={normalizeDate(value) ?? ""} kind="passport" /> : null}
                         <StaffDisclosure label="Привязать оригинал — необязательно" buttonClassName="text-fg-2">
                           <div className="space-y-3 pb-2">
                             <label htmlFor={`${fieldId}-source`} className="block text-sm">Версия документа</label>

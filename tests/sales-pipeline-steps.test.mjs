@@ -87,9 +87,11 @@ test("drift guard: «Маркетинг» counts as qualified every step from «
   const list = read("supabase/migrations/485_platform_marketing_counts.sql").match(/c\.stage_key IN \(([^)]*)\)/u)?.[1] ?? "";
   assert.deepEqual([...list.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key),
     PLATFORM_SALES_STAGES.slice(PLATFORM_SALES_STAGES.indexOf("qualified")));
-  // Функцию не переопределили позже: иначе тест сверял бы устаревший список.
+  // Функцию не переопределили позже: иначе тест сверял бы устаревший список. «B2B-партнёры» добавляют в выборку только
+  // исключение партнёров и список этапов не трогают.
   const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
     .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 485)
+    .filter((name) => !name.endsWith("_platform_b2b_partners.sql"))
     .filter((name) => /marketing_cohort/u.test(read(`supabase/migrations/${name}`)));
   assert.deepEqual(later, []);
 });

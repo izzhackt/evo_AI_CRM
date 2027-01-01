@@ -121,7 +121,8 @@ export function DataTableBodyRow<C extends BodyCell>({
       className="cursor-pointer has-[:is([data-row-open],[data-queue-open]):focus-visible]:bg-surface-2"
       onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest(INTERACTIVE)) return;
+        // Окно или меню, открытое из ячейки, лежит порталом вне строки: щелчок в нём — не щелчок по строке.
+        if (!event.currentTarget.contains(target) || target.closest(INTERACTIVE)) return;
         // Пустое место раскрытой формы — тоже не строка. Раскрытие вокруг всей таблицы нажатию не мешает.
         const disclosure = target.closest("details");
         if (disclosure && event.currentTarget.contains(disclosure)) return;

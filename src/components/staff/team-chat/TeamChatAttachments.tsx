@@ -17,8 +17,12 @@ const focusCls = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-v
  * тем же плеером (1× / 1,5× / 2×); остальные файлы — «Скачать». Адрес один: `/api/v3/team-chat-attachments/<id>`, маршрут
  * проверяет доступ к каналу и отдаёт короткую подписанную ссылку.
  */
-export function TeamChatAttachments({ attachments }: Readonly<{ attachments: readonly TeamChatAttachment[] }>) {
-  return <ul className={styles.attachments} aria-label="Вложения">
+export function TeamChatAttachments({ attachments, seenId }: Readonly<{
+  attachments: readonly TeamChatAttachment[];
+  /** Метка «увидено» (`useTeamChatSeen`) для сообщения без текста: у сообщения с текстом её несёт текст. */
+  seenId?: string;
+}>) {
+  return <ul className={styles.attachments} aria-label="Вложения" data-chat-body={seenId}>
     {attachments.map((item) => {
       const href = teamChatAttachmentHref(item.id);
       const downloadHref = teamChatAttachmentHref(item.id, true);

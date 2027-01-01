@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import ts from "typescript";
+
+import * as platformAccess from "../src/lib/platform-access.ts";
+import * as caseTaskContract from "../src/lib/platform-admissions-task-contract.ts";
+import * as staffTaskContract from "../src/lib/platform-staff-task-contract.ts";
 import {
   VIEW_AS_HEADER, parseViewAsState, requestViewAsFetch, setViewAsReader, viewAsAllows, viewAsFetch, viewAsOpensAsSelf, viewAsTarget,
 } from "../src/lib/view-as.ts";
@@ -83,4 +89,53 @@ test("the database answer is read tolerantly and junk is nobody", () => {
     { people: [{ id: TARGET, name: "Тестовый Сотрудник" }], viewing: null });
   assert.deepEqual(parseViewAsState({ people: [], viewing: { authUserId: TARGET, email: "a@example.test" } }).viewing,
     { authUserId: TARGET, email: "a@example.test" });
+});
+
+// QA №25: под чужими глазами база отклоняет запись (транзакция только для чтения). Команды говорят это сразу, а не «не удалось».
+const actionModule = (path, stubs) => {
+  const code = ts.transpileModule(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"), { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  } }).outputText;
+  const compiled = { exports: {} };
+  new Function("require", "module", "exports", code)((id) => {
+    assert.ok(Object.hasOwn(stubs, id), `unexpected dependency ${id}`);
+    return stubs[id];
+  }, compiled, compiled.exports);
+  return compiled.exports;
+};
+
+test("saving a task while viewing answers «только просмотр» and never reaches the database", async () => {
+  const noDatabase = { createSupabaseServerClient: async () => { throw new Error("database must not be reached"); } };
+  const common = {
+    "./platform-access.ts": platformAccess,
+    "next/cache": { revalidatePath() {} },
+    "./platform-guards": { requirePlatformStaffActor: async () => ({ viewOnly: true, systemRole: "staff", presentationRole: null, permissionKeys: [] }) },
+    "./supabase/server": noDatabase,
+  };
+  const staffActions = actionModule("src/lib/platform-staff-task-actions.ts", {
+    ...common, "./platform-staff-task-contract": staffTaskContract, "./server/action-form-fields": {},
+  });
+  const caseActions = actionModule("src/lib/platform-admissions-task-actions.ts", {
+    ...common, "node:crypto": { randomUUID: () => TARGET }, "./platform-admissions-task-contract.ts": caseTaskContract, "./server/action-form-fields": {},
+  });
+  const form = new FormData();
+  form.set("request_id", TARGET);
+  assert.equal((await staffActions.mutateStaffTaskAction({ status: "idle", requestId: TARGET, taskId: null, version: null }, form)).status, "view_only");
+  const idle = { status: "idle", requestId: TARGET, caseTaskId: null, version: null, changedAt: null };
+  assert.equal((await caseActions.createPlatformAdmissionsTaskAction(idle, form)).status, "view_only");
+  assert.equal((await caseActions.changePlatformAdmissionsTaskAction(idle, form)).status, "view_only");
+});
+
+test("saving a card note while viewing answers «только просмотр», not «временно недоступны»", async () => {
+  const notes = actionModule("src/lib/platform-case-note-actions.ts", {
+    "./platform-access.ts": platformAccess,
+    "node:crypto": { randomUUID: () => TARGET },
+    "next/cache": { revalidatePath() {} },
+    "./platform-guards": { requirePlatformStaffActor: async () => ({ viewOnly: true, systemRole: "staff", presentationRole: null, permissionKeys: [] }) },
+    "./platform-case-notes": { createCaseNote: async () => { throw new Error("database must not be reached"); } },
+    "./server/action-form-fields": {},
+  });
+  const form = new FormData();
+  form.set("request_id", TARGET);
+  assert.equal((await notes.createCaseNoteAction({ status: "idle", requestId: TARGET, caseNoteId: null, createdAt: null }, form)).status, "view_only");
 });

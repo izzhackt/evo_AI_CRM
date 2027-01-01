@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
+import { mayLeave } from "@/components/staff/ai-agents/useDirtyGuard";
 import { placeMenu } from "@/components/staff/board/menu-position";
 import { loadStaffNotificationsAction, markAllStaffNotificationsReadAction, markStaffNotificationReadAction } from "@/lib/v3/staff-notification-actions";
 import type { StaffNotification, StaffNotificationCursor, StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
@@ -217,6 +218,8 @@ export function StaffNotifications({ initialPage, onCountChange, onChatUnreadCha
     if (owedReload.current && mutationsInFlight.current === 0) { owedReload.current = false; void load(); }
   }
   async function openItem(item: StaffNotification) {
+    // Несохранённые поля на странице: спрашиваем до того, как отметить уведомление прочитанным.
+    if (!mayLeave()) return;
     setBusy(true); mutationsInFlight.current++;
     try {
       const result = await markStaffNotificationReadAction(item.id);
@@ -308,7 +311,7 @@ export function StaffNotifications({ initialPage, onCountChange, onChatUnreadCha
         <ul className="mt-3 divide-y divide-border">{page?.items.map((item) => <li key={item.id}>
           <button type="button" disabled={locked} onClick={() => void openItem(item)}
             className="min-h-11 w-full rounded-nav py-3 text-start focus-visible:outline-2 focus-visible:outline-focus-ring">
-            <span className={`block ${item.readAt ? "t-body-compact text-fg-2" : "t-item text-fg"}`}>{rowCopy(item)}</span>
+            <span title={rowCopy(item)} className={`line-clamp-3 break-words ${item.readAt ? "t-body-compact text-fg-2" : "t-item text-fg"}`}>{rowCopy(item)}</span>
             {item.kind === "ai_notice" && item.aiBody ? <span className="mt-1 block whitespace-pre-line t-body-compact text-fg-2">{item.aiBody}</span> : null}
             <span className="mt-1 block t-meta text-fg-3"><time dateTime={item.createdAt} className="font-mono tabular-nums">{stamp(item.createdAt)}</time>{item.readAt ? "" : " · Не прочитано"}</span>
           </button>

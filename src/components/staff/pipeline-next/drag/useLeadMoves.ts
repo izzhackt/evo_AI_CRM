@@ -9,7 +9,7 @@ import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 import { buildWorkflowForm } from "@/components/staff/profile/card/workflow-form";
 import { updatePlatformSalesWorkflowAction, type PlatformSalesWorkflowActionState } from "@/lib/platform-sales-actions";
 import type { PlatformSalesStage } from "@/lib/platform-sales-contract";
-import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
+import { countedLeads, SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 import { takeUnsortedLeadToStageAction } from "@/lib/sales-unsorted-actions";
 import type { SalesUnsorted, UnsortedLead } from "@/lib/v3/sales-unsorted";
 
@@ -88,7 +88,8 @@ export function useLeadMoves(leads: readonly PipelineLead[], unsorted: SalesUnso
   return {
     leads: placeLeads(leads, moves, recent),
     unsorted: unsorted && hidden.size > 0
-      ? { total: unsorted.total - hidden.size, rows: unsorted.rows.filter((row) => !hidden.has(row.leadId)) } : unsorted,
+      ? { total: unsorted.total - countedLeads(unsorted.rows.filter((row) => hidden.has(row.leadId))), rows: unsorted.rows.filter((row) => !hidden.has(row.leadId)) }
+      : unsorted,
     taking, error, done, moveLead, takeLead,
     /** Ответа по этому лиду ещё нет: второй раз его не берут. */
     busy: (leadId: string) => moves.get(leadId)?.version === null,

@@ -688,7 +688,7 @@ test("канал связи — словом, а не ключом; два Whats
   assert.deepEqual(contactGroups({ whatsapp: 2, whatsapp_manual: 3, instagram: 4, sales_new_magic: 1, website: 0 }, connectionWord), [
     { label: "WhatsApp", leads: 5 }, { label: "Instagram Direct", leads: 4 }, { label: "Другой источник", leads: 1 },
   ]);
-  assert.equal(connectionWord("platform_application"), "Регистрация на Портале");
+  assert.equal(connectionWord("platform_application"), "Анкета в Портале");
   assert.deepEqual([1, 4, 11, 21, 210].map(ofLeadsWord), ["1 лида", "4 лидов", "11 лидов", "21 лида", "210 лидов"], "после «у» — родительный");
 });
 

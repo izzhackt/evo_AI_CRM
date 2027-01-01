@@ -1,6 +1,6 @@
 import type { LinkFilterMenu } from "@/components/staff/list-next/link-filters-model";
 import type { PipelineLead, PipelineStage, PipelineStageKey } from "@/components/staff/pipeline-next/types";
-import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
+import { countedLeads, isSalesUnsorted, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
 import { pipelineHref, pipelineNarrowed, type PipelineQuery } from "@/lib/v3/pipeline-query";
 import { stageViewParam, WORKING_TICKS, type StageTick, type StageView } from "@/lib/v3/pipeline-stage-ticks";
@@ -31,8 +31,8 @@ export function pipelineStageView<Unsorted extends SalesUnsorted>({ stages, lead
   const onScreen = own.filter((lead) => ticked.has(lead.stageKey));
   // База отдаёт не больше 200 неразобранных строк, а `total` считает все. Остальных администратор видит и среди лидов, на «Лид
   // распределён», поэтому в числе шапки каждый входит один раз. Кто не видит лидов без ответственного, у того вычитать нечего.
-  const unlisted = shownUnsorted ? shownUnsorted.total - shownUnsorted.rows.length : 0;
-  const twice = unlisted > 0 ? Math.min(unlisted, onScreen.filter((lead) => isSalesUnsorted(lead.stageKey, lead.workflow.currentOwnerMembershipId)).length) : 0;
+  const unlisted = shownUnsorted ? shownUnsorted.total - countedLeads(shownUnsorted.rows) : 0;
+  const twice = unlisted > 0 ? Math.min(unlisted, countedLeads(onScreen.filter((lead) => isSalesUnsorted(lead.stageKey, lead.workflow.currentOwnerMembershipId)))) : 0;
   // Со сроком «Неразобранного» на доске нет, и его лиды возвращаются в свой этап: число у «Срока» — то, что откроется по нажатию.
   const dated = leads.filter((lead) => ticked.has(lead.stageKey));
   const closed = ticked.has("closed");
@@ -43,10 +43,10 @@ export function pipelineStageView<Unsorted extends SalesUnsorted>({ stages, lead
     /** Поиск, срок и ответственный среди закрытых не ищут: колонки нет, вместо неё строка об этом. */
     closed: closed && !pipelineNarrowed(query),
     closedNarrowed: closed && pipelineNarrowed(query),
-    /** Лидов в работе на экране. Прочитаны не все или отмечены одни «Проваленные» (их читают страницами) — числа нет. */
-    count: truncated || (closed && ticked.size === 1) ? null : onScreen.length + (shownUnsorted?.total ?? 0) - twice,
+    /** Лидов в работе на экране, без тестовых. Прочитаны не все или отмечены одни «Проваленные» (их читают страницами) — числа нет. */
+    count: truncated || (closed && ticked.size === 1) ? null : countedLeads(onScreen) + (shownUnsorted?.total ?? 0) - twice,
     /** Найдены в «Неразобранном», а этап не отмечен: пустой поиск не говорит, что лидов нет. */
-    hiddenUnsorted: shownUnsorted ? 0 : unsorted?.total ?? 0,
+    hiddenUnsorted: shownUnsorted ? 0 : unsorted?.rows.length ?? 0,
     nothingTicked: ticked.size === 0,
   };
 }
@@ -57,7 +57,7 @@ export type StageTickRow = Readonly<{ key: StageTick; title: string; checked: bo
 export function stageTickRows<Unsorted extends SalesUnsorted>(data: BoardData<Unsorted>, view: StageView, hasUnsorted: boolean): readonly StageTickRow[] {
   const { leads } = pipelineStageView(data, view);
   const titles = new Map<string, string>([["unsorted", SALES_UNSORTED_TITLE], ...data.stages.map((stage): [string, string] => [stage.key, stage.title])]);
-  const countOf = (key: StageTick) => (data.truncated ? null : key === "unsorted" ? data.unsorted?.total ?? 0 : leads.filter((lead) => lead.stageKey === key).length);
+  const countOf = (key: StageTick) => (data.truncated ? null : key === "unsorted" ? data.unsorted?.total ?? 0 : countedLeads(leads.filter((lead) => lead.stageKey === key)));
   return [
     ...WORKING_TICKS.filter((key) => key !== "unsorted" || hasUnsorted)
       .map((key) => ({ key, title: titles.get(key) ?? key, checked: view.ticks.includes(key), count: countOf(key) })),
@@ -79,19 +79,23 @@ export function stageViewWord(rows: readonly StageTickRow[], view: StageView): s
  * «Ответственный» и «Срок» панели — ссылки: их отбирает сервер. Числа «Срока» считают лидов отмеченных этапов: при «Все» видны все группы, с
  * выбранным сроком известно только его собственное число; чтение обрезано — чисел нет.
  */
-export function pipelineFilterMenus({ query, stage, dated, truncated, owners }: Readonly<{
+export function pipelineFilterMenus({ query, stage, dated, truncated, owners, viewerId = null }: Readonly<{
   query: PipelineQuery;
   stage: string | null;
   dated: readonly PipelineLead[];
   truncated: boolean;
   owners: readonly PlatformSalesOwnerOption[];
+  /** Сам сотрудник: в списке его имени нет — это «Мои» (№49). */
+  viewerId?: string | null;
 }>): readonly LinkFilterMenu[] {
-  const responsible = query.owner ?? query.assignment;
-  const listed = query.owner === null || owners.some((row) => row.membershipId === query.owner);
+  const others = owners.filter((row) => row.membershipId !== viewerId);
+  // Адрес с собственным номером (ссылка) — тоже «Мои».
+  const responsible = query.owner === null ? query.assignment : query.owner === viewerId ? "mine" : query.owner;
+  const listed = query.owner === null || query.owner === viewerId || others.some((row) => row.membershipId === query.owner);
   const ownerOptions = [
     ...([["all", "Все"], ["mine", "Мои"], ["unassigned", "Без ответственного"]] as const)
       .map(([key, label]) => ({ key: key as string, label, patch: { assignment: key, owner: null } })),
-    ...[...(listed ? [] : [{ membershipId: query.owner!, displayLabel: "Выбранный сотрудник" }]), ...owners]
+    ...[...(listed ? [] : [{ membershipId: query.owner!, displayLabel: "Выбранный сотрудник" }]), ...others]
       .map((row) => ({ key: row.membershipId, label: row.displayLabel, patch: { assignment: "all" as const, owner: row.membershipId } })),
   ];
   const dueOptions = [["all", "Все", null], ["overdue", "Просрочено", "overdue"], ["today", "Сегодня", "today"], ["unscheduled", "Без действия", "none"]] as const;
@@ -105,8 +109,8 @@ export function pipelineFilterMenus({ query, stage, dated, truncated, owners }: 
       options: dueOptions.map(([key, label, due]) => ({
         key, label, href: pipelineHref({ ...query, due: key }, stage), selected: key === query.due,
         count: truncated || due === null ? null
-          : query.due === "all" ? dated.filter((lead) => lead.due === due).length
-          : query.due === key ? dated.length : null,
+          : query.due === "all" ? countedLeads(dated.filter((lead) => lead.due === due))
+          : query.due === key ? countedLeads(dated) : null,
       })),
     },
   ];

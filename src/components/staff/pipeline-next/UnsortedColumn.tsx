@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
+import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import { DragCard } from "@/components/staff/pipeline-next/drag/DragCard";
 import { useLeadDrag } from "@/components/staff/pipeline-next/drag/lead-drag-context";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
@@ -77,6 +78,7 @@ export function UnsortedColumn({ unsorted, requestIds, today }: Readonly<{
                         <Link href={`/inbox?conversation=${lead.conversationId}`} prefetch={false} draggable={false} title={lead.name}
                           className="t-item line-clamp-2 min-w-min max-w-max flex-auto [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
                           <UnbrokenPhone text={lead.name} />
+                          {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
                         </Link>
                         <time dateTime={lead.lastAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.lastAt, today)}</time>
                       </p>

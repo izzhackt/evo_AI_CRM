@@ -9,7 +9,7 @@ import type { LeadSaleConditionsGroup } from "@/lib/lead-sale-conditions-contrac
 import { dirtyGroups, groupPayload, type LeadFieldValues } from "./lead-fields";
 
 export const SAVE_ERRORS: Record<Exclude<SaveLeadSaleConditionsActionState["status"], "idle" | "saved">, string> = {
-  invalid: "Проверьте поля: у суммы нужна валюта.",
+  invalid: "Не сохранено: одно из значений не подходит. Проверьте поля.",
   forbidden: "Нет доступа к этому действию.",
   stale: "Данные изменил другой сотрудник. Обновите карточку: несохранённое пропадёт.",
   request_conflict: "Этот запрос уже использован. Обновите карточку.",

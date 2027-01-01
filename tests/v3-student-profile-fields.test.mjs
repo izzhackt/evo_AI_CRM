@@ -8,6 +8,7 @@ import ts from "typescript";
 
 import * as registry from "../src/lib/student-profile-fields.ts";
 import * as wording from "../src/lib/v3/wording.ts";
+import * as dateWarnings from "../src/lib/date-warnings.ts";
 import * as exportClient from "../src/lib/document-export-client.ts";
 import { profileFieldSourceVersions } from "../src/components/staff/profile/types.ts";
 
@@ -28,6 +29,7 @@ const disclosure = compile("src/components/staff/settings/StaffDisclosure.tsx");
 const queueButtons = compile("src/components/staff/queue/queue-buttons.ts");
 const icons = compile("src/components/icons.tsx");
 const statusChip = compile("src/components/staff/blocks/StatusChip.tsx");
+const dateWarning = compile("src/components/staff/blocks/DateWarning.tsx", id => (id === "@/lib/date-warnings" ? dateWarnings : require(id)));
 const universityFormExport = compile("src/components/staff/profile/UniversityFormExportPanel.tsx", id => {
   if (id === "../queue/queue-buttons") return queueButtons;
   if (id === "@/lib/document-export-client") return exportClient;
@@ -49,6 +51,7 @@ const component = compile("src/components/staff/profile/StudentProfileFields.tsx
   if (id === "../queue/queue-buttons") return queueButtons;
   if (id === "@/components/icons") return icons;
   if (id === "../blocks/StatusChip") return statusChip;
+  if (id === "../blocks/DateWarning") return dateWarning;
   if (id === "@/lib/student-profile-fields") return registry;
   if (id === "@/lib/v3/wording") return wording;
   if (id === "../settings/StaffDisclosure") return disclosure;
@@ -100,7 +103,7 @@ test("61 fields live in six initially collapsed groups; editors are mounted only
   const html = render(snapshot());
   for (const label of Object.values(registry.PROFILE_GROUP_LABELS)) assert.ok(html.includes(label), label);
   // Подпись группы — слово в кнопке-переключателе, шеврон справа (StaffDisclosure): по одной на группу.
-  assert.equal([...html.matchAll(/подтверждено<\/span><svg\b/g)].length, 6);
+  assert.equal([...html.matchAll(/проверено<\/span><svg\b/g)].length, 6);
   // Вся строка поля — переключатель (отдельной «Проверить поле» у каждого из 61 полей нет).
   assert.equal([...html.matchAll(/aria-controls="profile-field-[a-z0-9_]+-editor"/g)].length, 61);
   assert.doesNotMatch(html, /Проверить поле/);
@@ -109,7 +112,7 @@ test("61 fields live in six initially collapsed groups; editors are mounted only
   assert.doesNotMatch(html, /<textarea\b|<form\b/);
   assert.ok(html.length < 100000, "initial workspace does not render 61 hidden editor forms");
   assert.match(html, /Черновик/);
-  assert.match(html, /Подтверждено 0 из 61 · не заполнены обязательные: 9/);
+  assert.match(html, /Проверено 0 из 61 · не заполнены обязательные: 9/);
 });
 
 test("confirmed empty and conflict remain visible decisions and previews cannot mutate", () => {

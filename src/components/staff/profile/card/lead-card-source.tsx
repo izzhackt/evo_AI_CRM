@@ -127,7 +127,7 @@ export function leadCardSource(input: LeadWorkPartsInput, c: LeadCardComputed): 
     feed: {
       callsUnavailable: c.callsUnavailable,
       composer: c.composer || task ? (
-        <div className="grid gap-1" data-testid="v3-lead-composer">
+        <div className="grid grid-cols-1 gap-1" data-testid="v3-lead-composer">
           {c.composer}
           {task ? <div className="flex">{task}</div> : null}
         </div>

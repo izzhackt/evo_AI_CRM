@@ -67,6 +67,7 @@ export type SettingsNextProps = Readonly<{
     organizationId: string;
     selectedMemberId?: string;
     selectedRoleId?: string;
+    selectedDepartmentId?: string;
   }>;
   telephony?: Readonly<{ read: TelephonyAdminRead | null; readOnly: boolean }>;
   reports?: Readonly<{ reads: Readonly<Record<ReportKey, ReportLinkRead>>; readOnly: boolean; ids: Readonly<Record<ReportKey, Readonly<{ save: string; remove: string }>>> }>;

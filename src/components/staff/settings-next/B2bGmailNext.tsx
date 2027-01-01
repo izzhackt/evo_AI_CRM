@@ -4,17 +4,18 @@ import { AlertTriangleIcon, CircleCheckIcon, CircleIcon } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
 import { KeyFacts, WidgetCard } from "@/components/kit";
+import { B2bGmailDisconnect } from "@/components/staff/settings-next/B2bGmailDisconnect";
 import { Button } from "@/components/ui/button";
-import { disconnectB2bGmailAction, startB2bGmailSignInAction } from "@/lib/b2b-gmail-actions";
+import { startB2bGmailSignInAction } from "@/lib/b2b-gmail-actions";
 import { formatBishkekMoment } from "@/lib/marketing-view";
 import {
   B2B_GMAIL_ERROR_LABELS, B2B_GMAIL_MAILBOX, B2B_GMAIL_NOTICES, b2bGmailText, type B2bGmailView,
 } from "@/lib/v3/b2b-gmail";
 
 function headline({ configured, status }: B2bGmailView) {
-  if (!configured) return [CircleIcon, "text-fg-3", "Не настроен на сервере"] as const;
+  if (!configured) return [CircleIcon, "text-fg-3", "Почта не подключена"] as const;
   if (!status) return [AlertTriangleIcon, "text-warn", "Не удалось прочитать состояние"] as const;
-  if (status.state === "none") return [CircleIcon, "text-fg-3", "Не подключён"] as const;
+  if (status.state === "none") return [CircleIcon, "text-fg-3", "Почта не подключена"] as const;
   if (status.state === "reconnect") return [AlertTriangleIcon, "text-danger", "Нужно подключить заново"] as const;
   return status.errorCode
     ? [AlertTriangleIcon, "text-warn", "Подключён, синхронизация не прошла"] as const
@@ -22,26 +23,18 @@ function headline({ configured, status }: B2bGmailView) {
 }
 
 // Без красной: в «Интеграциях» несколько блоков, а сплошной красный на странице один (DESIGN.md).
-function Submit({ children, variant }: Readonly<{ children: string; variant: "outline" | "ghost" }>) {
+function Submit({ children }: Readonly<{ children: string }>) {
   const { pending } = useFormStatus();
-  return <Button type="submit" variant={variant} disabled={pending}>{pending ? "Подождите…" : children}</Button>;
+  return <Button type="submit" variant="outline" disabled={pending}>{pending ? "Подождите…" : children}</Button>;
 }
 
-function Actions({ state }: Readonly<{ state: "none" | "connected" | "reconnect" }>) {
+function Actions({ state, letters }: Readonly<{ state: "none" | "connected" | "reconnect"; letters: number }>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <form action={startB2bGmailSignInAction}>
-        <Submit variant="outline">{state === "none" ? "Подключить" : "Переподключить"}</Submit>
+        <Submit>{state === "none" ? "Подключить" : "Переподключить"}</Submit>
       </form>
-      {state === "none" ? null : (
-        <form action={disconnectB2bGmailAction} onSubmit={(event) => {
-          if (!window.confirm(`Отключить ${B2B_GMAIL_MAILBOX}? Синхронизация и отправка из CRM остановятся, сохранённые письма останутся в «Партнёрах».`)) {
-            event.preventDefault();
-          }
-        }}>
-          <Submit variant="ghost">Отключить</Submit>
-        </form>
-      )}
+      {state === "none" ? null : <B2bGmailDisconnect letters={letters} />}
     </div>
   );
 }
@@ -57,7 +50,7 @@ export function B2bGmailNext({ view, notice }: Readonly<{ view: B2bGmailView; no
   const linked = status && status.state !== "none";
   return (
     <WidgetCard headingLevel={3} title="Gmail для B2B" bodyClassName="grid gap-4"
-      help={`Подключается только ${B2B_GMAIL_MAILBOX}. CRM сохраняет письма, где есть адрес партнёра, остальную почту не сохраняет. Отправляет письма только человек.`}>
+      help={`Подключается только ${B2B_GMAIL_MAILBOX}. CRM сохраняет письма, где есть адрес партнёра, остальную почту не сохраняет. Отправляет письма только человек. «Отключить» удаляет загруженные из ящика письма.`}>
       <div className="grid gap-4" data-testid="v3-settings-b2b-gmail">
         {answer ? <p role="status" className={`t-body-compact ${answer.ok ? "text-ok" : "text-warn"}`}>{answer.text}</p> : null}
         <p className="flex items-center gap-1.5 t-body-compact text-fg"><Icon aria-hidden="true" className={`size-4 shrink-0 ${tone}`} />{word}</p>
@@ -72,7 +65,7 @@ export function B2bGmailNext({ view, notice }: Readonly<{ view: B2bGmailView; no
           ]} />
         ) : null}
         {!configured ? <p className="t-body-compact text-fg-2">Сначала нужно добавить ключи Google на сервере.</p> : null}
-        {configured && status && !readOnly ? <Actions state={status.state} /> : null}
+        {configured && status && !readOnly ? <Actions state={status.state} letters={status.letters} /> : null}
       </div>
     </WidgetCard>
   );

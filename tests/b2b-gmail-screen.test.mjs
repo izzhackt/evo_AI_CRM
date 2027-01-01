@@ -14,11 +14,12 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 // --- Блок в настройках ------------------------------------------------------
 const screen = loader({ "server-only": {}, "@/lib/b2b-gmail-actions": { startB2bGmailSignInAction: async () => {}, disconnectB2bGmailAction: async () => {} } });
 const { B2bGmailNext } = screen("src/components/staff/settings-next/B2bGmailNext.tsx");
-const { B2B_GMAIL_MAILBOX, parseB2bGmailStatus } = screen("src/lib/v3/b2b-gmail.ts");
+const { B2B_GMAIL_MAILBOX, b2bGmailDisconnectText, parseB2bGmailStatus } = screen("src/lib/v3/b2b-gmail.ts");
 
-const status = (over = {}) => ({ state: "connected", errorCode: null, syncedAt: "2027-01-02T06:30:00.000Z", checkedAt: null, loading: false, addresses: 118, ...over });
+const status = (over = {}) => ({ state: "connected", errorCode: null, syncedAt: "2027-01-02T06:30:00.000Z", checkedAt: null, loading: false, addresses: 118, letters: 42, ...over });
 const show = (view, notice) => renderToStaticMarkup(createElement(B2bGmailNext, { view: { configured: true, status: status(), readOnly: false, ...view }, notice }));
-const buttons = (html) => [...html.matchAll(/<button[^>]*type="submit"[^>]*>(.*?)<\/button>/gu)].map(([, label]) => label);
+// «Отключить» открывает окно подтверждения, поэтому это кнопка-открывалка, а не отправка формы.
+const buttons = (html) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/gu)].map(([, label]) => label).filter((label) => !label.includes("<"));
 
 test("the screen names the same mailbox as the adapter", () => {
   assert.equal(B2B_GMAIL_MAILBOX, screen("src/lib/integrations/gmail/config.ts").B2B_GMAIL_ADDRESS);
@@ -33,7 +34,8 @@ test("each state offers only what makes sense there", () => {
   for (const view of [{ configured: false, status: null }, { status: null }, { readOnly: true }]) {
     assert.deepEqual(buttons(show(view)), [], JSON.stringify(view));
   }
-  assert.match(show({ configured: false, status: null }), /ключи Google на сервере/u);
+  assert.match(show({ configured: false, status: null }), /Почта не подключена[\s\S]*ключи Google на сервере/u);
+  assert.match(show({ status: status({ state: "none" }) }), /Почта не подключена/u);
   // Неизвестный ключ из базы на экран не попадает.
   const odd = show({ status: status({ errorCode: "some_new_code" }) });
   assert.ok(!odd.includes("some_new_code") && odd.includes("Повторим сами"));
@@ -45,8 +47,15 @@ test("the answer after signing in is shown, an unknown one is not", () => {
   for (const unknown of ["nonsense", "constructor", "__proto__"]) assert.doesNotMatch(show({}, unknown), /role="status"/u, unknown);
 });
 
+test("before disconnecting the person is told how many letters will go and what stays", () => {
+  assert.match(b2bGmailDisconnectText(42), /удалятся письма, загруженные из ящика: 42\./u);
+  assert.match(b2bGmailDisconnectText(0), /Писем, загруженных из ящика, в CRM нет/u);
+  for (const letters of [0, 42]) assert.match(b2bGmailDisconnectText(letters), /из архива и отправленные из CRM останутся/u);
+});
+
 test("the status reader keeps only known states", () => {
-  assert.equal(parseB2bGmailStatus({ state: "broken", addresses: 1 }), null);
+  assert.equal(parseB2bGmailStatus({ state: "broken", addresses: 1, letters: 0 }), null);
+  assert.equal(parseB2bGmailStatus({ ...status(), letters: undefined }), null);
   assert.equal(parseB2bGmailStatus(null), null);
   assert.deepEqual(parseB2bGmailStatus({ ...status(), secretExtra: "x" }), status());
 });

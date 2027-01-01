@@ -12,6 +12,8 @@ export type B2bGmailStatus = Readonly<{
   loading: boolean;
   /** Сколько адресов партнёров сейчас открывают почту. */
   addresses: number;
+  /** Сколько писем загружено из ящика: их удалит «Отключить». */
+  letters: number;
 }>;
 
 export type B2bGmailView = Readonly<{
@@ -32,12 +34,16 @@ export function parseB2bGmailStatus(value: unknown): B2bGmailStatus | null {
   if (typeof value !== "object" || value === null) return null;
   const row = value as Record<string, unknown>;
   const state = row.state === "none" || row.state === "connected" || row.state === "reconnect" ? row.state : null;
-  if (!state || typeof row.addresses !== "number") return null;
+  if (!state || typeof row.addresses !== "number" || typeof row.letters !== "number") return null;
   return {
     state, errorCode: text(row.errorCode), syncedAt: text(row.syncedAt), checkedAt: text(row.checkedAt),
-    loading: row.loading === true, addresses: row.addresses,
+    loading: row.loading === true, addresses: row.addresses, letters: row.letters,
   };
 }
+
+/** Что случится по «Отключить»: письма из ящика удаляются (база), остальное остаётся. */
+export const b2bGmailDisconnectText = (letters: number): string =>
+  `${letters ? `Из CRM удалятся письма, загруженные из ящика: ${letters}.` : "Писем, загруженных из ящика, в CRM нет."} Письма из архива и отправленные из CRM останутся. Синхронизация и отправка из CRM остановятся.`;
 
 /** Почему не прошла последняя синхронизация. Коды пишет проход синхронизации. */
 export const B2B_GMAIL_ERROR_LABELS: Readonly<Record<string, string>> = {
@@ -54,8 +60,8 @@ export const B2B_GMAIL_ERROR_LABELS: Readonly<Record<string, string>> = {
 /** Ответ после входа в Google или отключения (`?gmail=` в адресе настроек). */
 export const B2B_GMAIL_NOTICES: Readonly<Record<string, Readonly<{ ok: boolean; text: string }>>> = {
   connected: { ok: true, text: "Ящик подключён. Письма партнёров загрузятся в течение нескольких минут." },
-  disconnected: { ok: true, text: "Ящик отключён." },
-  not_revoked: { ok: false, text: "Ящик отключён, но Google не подтвердил отзыв. Уберите приложение в настройках аккаунта Google." },
+  disconnected: { ok: true, text: "Ящик отключён, письма из Gmail удалены из CRM." },
+  not_revoked: { ok: false, text: "Ящик отключён, письма из Gmail удалены, но Google не подтвердил отзыв. Уберите приложение в настройках аккаунта Google." },
   wrong_account: { ok: false, text: "Это другой ящик. Выберите evoadmissions@gmail.com." },
   missing_scope: { ok: false, text: "Google не выдал оба разрешения. Отметьте чтение и черновики." },
   no_offline: { ok: false, text: "Google не выдал постоянный доступ. Уберите приложение в настройках аккаунта Google и подключите снова." },

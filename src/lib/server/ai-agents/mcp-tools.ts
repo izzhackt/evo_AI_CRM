@@ -17,6 +17,7 @@ import {
 } from "../../ai-agents/contract.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
 import { buildAgentB2bReport } from "../../ai-agents/b2b-report.ts";
+import { buildAgentMarketingReport } from "../../ai-agents/marketing-report.ts";
 import { labelAgentDebts, labelAgentFunnel } from "../../ai-agents/report-labels.ts";
 import { buildAgentSalesReport } from "../../ai-agents/sales-report.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../../../content/ai-agents/tool-grants.generated.ts";
@@ -588,9 +589,9 @@ const TRIGGER_SCOPE_MESSAGE =
   "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
   + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
 
-/** Перечень всех чатов и отчёты ОП по всей организации: в запуске по событию закрыты. */
+/** Перечень всех чатов, отчёты ОП и «Маркетинг» по всей организации: в запуске по событию закрыты. */
 const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
-  "list_conversations", "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report",
+  "list_conversations", "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "marketing_report",
 ]);
 
 /**
@@ -705,6 +706,11 @@ export async function executeAiAgentTool(
   // Партнёры считаются тем же разбором и «Ждут вас», что экран «Партнёры».
   if (def.name === "b2b_report") {
     value = buildAgentB2bReport(data);
+    if (value === null) return fail("internal_error", args);
+  }
+  // «Маркетинг»: цены и слова считает приложение теми же функциями, что экран; не разобрать — отчёт не отдаётся.
+  if (def.name === "marketing_report") {
+    value = buildAgentMarketingReport(data, { organizationId: ctx.organizationId, from: String(args.from), to: String(args.to) });
     if (value === null) return fail("internal_error", args);
   }
   if (def.name === "get_document_file" || def.name === "send_message") {

@@ -388,6 +388,8 @@ export const AI_AGENT_TOOL_NAMES = [
   // Партнёры, только у агента b2b (tools.json и список в ai_agent_tool_begin).
   "list_partners", "get_partner", "add_partner", "add_partner_contact", "update_partner", "draft_partner_message",
   "add_partner_note", "stop_partner",
+  // «Маркетинг» для «Директора».
+  "marketing_report",
 ] as const;
 export type AiAgentToolName = (typeof AI_AGENT_TOOL_NAMES)[number];
 
@@ -720,6 +722,11 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
     name: "stop_partner", title: "Не писать партнёру", kind: "write", audit: "write", rpc: toolRpc("stop_partner"),
     description: "The organisation asked not to be contacted or refused clearly: stop all messages to it, drafts are discarded. Only staff can lift it. Организация просит не писать или отказалась: стоп, снимает только человек.",
     inputSchema: objectArg({ partner_id: uuidArg("Partner id."), reason: textArg("Why, short.", 300) }, ["partner_id", "reason"]),
+  },
+  {
+    name: "marketing_report", title: "Маркетинг", kind: "read", audit: "none", rpc: toolRpc("marketing_report"),
+    description: "Marketing for a period: the «Маркетинг» screen numbers (leads and how many signed, contracts of the period, ad spend, cost per lead, channels «откуда узнал» and contact channels, site campaigns, spend entries) plus cost per contract, which only this report has. No personal data. Маркетинг за период, как на экране: лиды, договоры, расход на рекламу, цена лида, каналы, кампании; цена договора — только здесь.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
 ];
 

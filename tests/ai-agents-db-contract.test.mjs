@@ -95,6 +95,9 @@ const TEST_SCRIPT = readFileSync(new URL("../scripts/test-runners/test-postgres-
 // «Партнёры (B2B)»: восьмой агент и восемь инструментов партнёров. Файл ищется по имени — номер временный до слияния.
 const B2B_AGENT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_agent.sql"));
 const SOURCE_B2B = readFileSync(new URL(`../supabase/migrations/${B2B_AGENT_FILE[0]}`, import.meta.url), "utf8");
+// «Директору» — отчёт «Маркетинга»: один инструмент чтения. Файл ищется по имени — номер временный до слияния.
+const MARKETING_REPORT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_marketing_report.sql"));
+const SOURCE_MARKETING_REPORT = readFileSync(new URL(`../supabase/migrations/${MARKETING_REPORT_FILE[0]}`, import.meta.url), "utf8");
 const SUITE_B2B = readFileSync(new URL("../supabase/tests/platform_b2b_agent.sql", import.meta.url), "utf8");
 const PARTNER_TOOLS = ["add_partner", "add_partner_contact", "add_partner_note", "draft_partner_message", "get_partner", "list_partners", "stop_partner", "update_partner"];
 
@@ -116,7 +119,10 @@ test("the tool schema table is the contract's registry, row for row", () => {
   assert.equal(B2B_REPORT_FILE.length, 1, "one B2B report migration");
   const rowsB2bReport = seedRows(SOURCE_B2B_REPORT);
   assert.deepEqual(rowsB2bReport.map((row) => [row.name, row.kind, row.audit]), [["b2b_report", "read", "none"]]);
-  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsReports, ...rowsB2bReport];
+  assert.equal(MARKETING_REPORT_FILE.length, 1, "one marketing report migration");
+  const rowsMarketing = seedRows(SOURCE_MARKETING_REPORT);
+  assert.deepEqual(rowsMarketing.map((row) => [row.name, row.kind, row.audit]), [["marketing_report", "read", "none"]]);
+  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsReports, ...rowsB2bReport, ...rowsMarketing];
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
   assert.equal(B2B_HISTORY_FILE.length, 1, "one B2B history migration");
@@ -164,6 +170,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   const createdB2bReport = new Set([...SOURCE_B2B_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdB2bReport], ["ai_agent_tool_b2b_report_v1"], "it adds exactly the B2B report tool");
   const createdB2b = new Set([...SOURCE_B2B.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  const createdMarketing = new Set([...SOURCE_MARKETING_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdMarketing], ["ai_agent_tool_marketing_report_v1"], "it adds exactly the marketing report tool");
   assert.deepEqual([...createdB2b].sort(), [...PARTNER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), AI_AGENT_RUNTIME_RPC.b2bFollowUp].sort(),
     "the B2B migration adds exactly the partner tools and the follow-up hold");
   for (const name of [
@@ -174,9 +182,9 @@ test("every RPC the contract names exists in the migration, in the right schema"
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
       || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
-      || createdReports.has(name) || createdB2bReport.has(name),
+      || createdReports.has(name) || createdB2bReport.has(name) || createdMarketing.has(name),
       `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, the approve-and-send, the B2B, `
-      + "the sales reports or the B2B report migration");
+      + "the sales reports, the B2B report or the marketing report migration");
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);

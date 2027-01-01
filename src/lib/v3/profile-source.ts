@@ -7,6 +7,7 @@ import { caseSectionAccessForState, parseCaseSectionAccess, readCaseProfileSecti
 import { loadProfileSalesContext } from "./profile-route-load";
 import { loadStudentApplicationForCase, loadStudentApplicationForLead } from "./student-application-source";
 import { readLeadSaleConditions } from "./lead-sale-conditions-source";
+import { readSalesEvoRates } from "./sales-evo-rate-source";
 import { readLeadCabinetCase } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
 import { readCaseAgreement } from "./case-agreement-source";
@@ -866,6 +867,9 @@ async function readLeadProfile(
   // Сбой виден в той же точке; ранний выход просто отбрасывает ответ.
   const saleConditionsRead = readLeadSaleConditions(actor, leadId);
   saleConditionsRead.catch(() => {});
+  // Курс EVO для вопроса «Оплата больше договора» (№14) — только тому, кто правит условия; never throws.
+  const evoRatesRead = !isStaffPreview(actor) && staffHasPermission(actor, "lead.sales.workflow.manage")
+    ? readSalesEvoRates(actor) : null;
   // Чаты лида называются как в списке WhatsApp (278): имя и номер; never throws.
   const linkedConversationsRead = withWhatsAppTitles(actor, lead.linkedConversations);
 
@@ -952,7 +956,7 @@ async function readLeadProfile(
   // «Условия продажи» (unified workflow S2): the same card block the report
   // later reads back through platform.create_sales_report_handoff. Keep this
   // same revisioned row available after handoff for linked full-case cards.
-  const saleConditions = await saleConditionsRead;
+  const saleConditions = { ...await saleConditionsRead, evoRates: await evoRatesRead };
   // Кабинет студента (unified workflow S7): whether this lead already
   // has a linked case — regardless of anketa (site/WhatsApp leads never have
   // one) and regardless of admissions.read (a handed-off case the actor can't

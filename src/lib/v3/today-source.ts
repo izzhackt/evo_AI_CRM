@@ -12,7 +12,7 @@ import { shiftDay } from "../../components/staff/calendar/types.ts";
 import { CASE_QUEUE_PAGE_SIZE, taskQueueAccess } from "./staff-task-source.ts";
 import type { WaitingChats } from "./today-inbox.ts";
 import { TODAY_HORIZON_DAYS, type TodayLink, type TodayRoleSections, type TodaySource, type TodaySourceRead } from "./today-queue.ts";
-import { buildTodayTeam, todayCaseCurators, todayReadOf, todayRequestLeads, todayStages, todayTeammates, type TodayDepartment, type TodayRows, type TodayRowsContext, type TodayTeammate } from "./today-team.ts";
+import { buildTodayTeam, todayCaseCurators, todayChatSince, todayReadOf, todayRequestLeads, todayStages, todayTeammates, type TodayDepartment, type TodayRows, type TodayRowsContext, type TodayTeammate } from "./today-team.ts";
 
 /**
  * Чтения «Сегодня» — только существующие: те же функции и параметры, что у
@@ -357,12 +357,14 @@ export async function readTodayQueue(
   const pending = access.sources.map((source) => ({ source, rows: readRows(source) }));
   const students = pending.find((entry) => entry.source === "students")?.rows;
   const requests = pending.find((entry) => entry.source === "requests")?.rows;
+  const inbox = pending.find((entry) => entry.source === "inbox")?.rows;
   const context = async (source: TodaySource | "team"): Promise<TodayRowsContext> => ({
     now: options.now, assign: access.assign, team,
-    // Чья переписка, видно только по студентам, а чаты без заявки-дубля — только по заявкам: ждут их лишь эти источники,
-    // остальные готовы сразу.
+    // Чья переписка, видно только по студентам, чаты без заявки-дубля — только по заявкам, а сколько ждёт заявка — по чатам: ждут их
+    // лишь эти источники, остальные готовы сразу.
     curators: todayCaseCurators(source === "chats" || source === "team" ? await students : null),
     requestLeads: todayRequestLeads(source === "inbox" || source === "team" ? await requests : null),
+    chatSince: todayChatSince(source === "requests" || source === "team" ? await inbox : null),
   });
   const reads = await Promise.all(pending.map(async ({ source, rows }) => {
     const result = todayReadOf(await rows, { kind: "own", membershipId: actor.membershipId }, await context(source));

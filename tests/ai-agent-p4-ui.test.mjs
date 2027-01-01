@@ -8,7 +8,7 @@
 // решает база (275–277, supabase/tests/platform_ai_agent_p4.sql в ветке P4 SQL).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -240,7 +240,7 @@ test("live test before three shadow nights: the link field is not offered, the r
   assert.match(read("src/components/staff/ai-agent-next/AiAutosendNext.tsx"), /liveTestLock=\{aiAutosendLiveTestLock\(state\)\}/u);
 });
 
-test("RPC names the CRM calls exist in the P4 schema (275–277): the chat read is ai_agent_autosend_conversation_v1", (t) => {
+test("RPC names the CRM calls exist in the autoresponder schema: the chat read is ai_agent_autosend_conversation_v1", (t) => {
   const files = ["src/lib/server/ai-agent-route-handlers.ts", "src/lib/v3/ai-agent-autosend-source.ts", "src/lib/server/ai-agent-send.ts"];
   const called = new Set(files.flatMap((file) => [...read(file).matchAll(/"(ai_(?:agent_)?autosend[a-z_]*_v1)"/gu)].map((match) => match[1])));
   assert.ok(called.has("ai_agent_autosend_conversation_v1") && !called.has("ai_agent_autosend_chat_v1"));
@@ -260,8 +260,12 @@ test("RPC names the CRM calls exist in the P4 schema (275–277): the chat read 
       return;
     }
   }
-  const defined = new Set([...sql.matchAll(/CREATE OR REPLACE FUNCTION platform\.(ai_(?:agent_)?autosend[a-z_]*_v1)\(/gu)].map((match) => match[1]));
-  for (const name of called) assert.ok(defined.has(name), `${name} is not a platform function of 275–277`);
+  // Ночной режим (пакеты и их части) добавляет свои функции позже 277; номер миграции временный — ищем по названию.
+  const night = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .filter((name) => /_platform_ai_autosend_[a-z_]+\.sql$/u.test(name)).map((name) => read(`supabase/migrations/${name}`)).join("\n");
+  const defined = new Set([...`${sql}\n${night}`.matchAll(/CREATE (?:OR REPLACE )?FUNCTION platform\.(ai_(?:agent_)?autosend[a-z_]*_v1)\(/gu)]
+    .map((match) => match[1]));
+  for (const name of called) assert.ok(defined.has(name), `${name} is not a platform function of the autoresponder`);
   // Коды итога, которые пишут маршрут отправки и закрытие зависших решений (277), имеют слова в журнале.
   for (const code of ["provider_restricted", "authorization_expired", "provider_down", "send_failed", "send_unknown", "lease_expired"]) {
     assert.equal(typeof AI_AUTOSEND_OUTCOME_RU[code], "string", code);

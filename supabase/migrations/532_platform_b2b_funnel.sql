@@ -6,7 +6,8 @@
 -- workflow_key = 'sales_manager' (208), а не имя и не подпись. Им открыты чтение и команды «Партнёров». Агент
 -- «Партнёры (B2B)» (поручения, настройки, запуски) остаётся только у админа: это решает ai_agent_role_keys (515).
 -- «Это партнёр» (514) теперь закрывает нетронутый лид самой командой: у руководителя продаж охват «отдел», а новый лид с
--- чата без ответственного в него не входит, поэтому общая команда закрытия ему отказывала (01.01.2027).
+-- чата без ответственного в него не входит, поэтому общая команда закрытия ему отказывала (01.01.2027). Лид с
+-- ответственным по-прежнему закрывает только тот, кому это разрешает общая команда.
 
 BEGIN;
 SET LOCAL search_path = '';
@@ -82,7 +83,9 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 3. «Это партнёр»: нетронутый лид (этап new) закрывает сама команда — право уже проверил b2b_actor. Делается то же, что
 -- в set_lead_closed_v1 (246) и 308: меняется только lifecycle_state и пишется событие lead.lifecycle.change; этап,
--- ответственный и версия остаются, поэтому квитанция этапа не нужна. Проданный лид и лид с открытым делом остаются.
+-- ответственный и версия остаются, поэтому квитанция этапа не нужна. Ничей лид закрывается без проверки охвата; лид с
+-- ответственным — только с правами общей команды. Проданный лид и лид с делом остаются.
+-- Ответ: TRUE — закрыт; NULL — оставлен намеренно (продан, есть дело, уже не новый); FALSE — этому человеку нельзя.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION platform_private.b2b_close_new_lead(p_organization_id UUID, p_lead_id UUID, p_profile_id UUID,
   p_membership_id UUID, p_auth_user_id UUID, p_request_id UUID)
@@ -98,6 +101,11 @@ BEGIN
     OR EXISTS (SELECT 1 FROM platform_private.sales_lead_handoffs(p_organization_id, ARRAY[p_lead_id]))
     OR EXISTS (SELECT 1 FROM platform.student_cases AS c
       WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id) THEN
+    RETURN NULL;
+  END IF;
+  IF v_lead.current_owner_membership_id IS NOT NULL AND NOT (
+    platform_private.staff_can_access(p_organization_id, p_membership_id, 'lead.sales.workflow.manage', 'lead', p_lead_id)
+    AND platform_private.staff_can_access(p_organization_id, p_membership_id, 'lead.read', 'lead', p_lead_id)) THEN
     RETURN FALSE;
   END IF;
   UPDATE platform.leads AS l SET lifecycle_state = 'disqualified'::platform.lead_lifecycle_state
@@ -144,10 +152,12 @@ SELECT pg_temp.b2b_funnel_replace('platform.b2b_command_v1(uuid,text,jsonb,uuid)
         END IF;$new$);
 SELECT pg_temp.b2b_funnel_replace('platform.b2b_command_v1(uuid,text,jsonb,uuid)',
   $old$'leadKept', v_lead.id IS NOT NULL AND NOT v_closed);$old$,
-  $new$'leadKept', v_lead.id IS NOT NULL AND v_lead.stage_key <> 'new')
-      -- «В работе» — не первый этап; новый лид, который закрыть не удалось, называется отдельно.
-      || CASE WHEN v_lead.id IS NOT NULL AND v_lead.stage_key = 'new' AND NOT v_closed
+  $new$'leadKept', v_lead.id IS NOT NULL AND (v_lead.stage_key <> 'new' OR v_closed IS NULL))
+      -- Оставленный намеренно — «в работе»; новый лид, который закрыть нельзя или не вышло, называется отдельно.
+      || CASE WHEN v_lead.id IS NOT NULL AND v_lead.stage_key = 'new' AND v_closed IS FALSE
         THEN jsonb_build_object('leadNotClosed', TRUE) ELSE '{}'::JSONB END;$new$);
+SELECT pg_temp.b2b_funnel_replace('platform.b2b_command_v1(uuid,text,jsonb,uuid)',
+  $old$'leadClosed', v_closed,$old$, $new$'leadClosed', COALESCE(v_closed, FALSE),$new$);
 
 -- ---------------------------------------------------------------------------
 -- 4. Права и самопроверка.

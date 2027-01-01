@@ -350,13 +350,72 @@ SELECT pg_temp.f_assert(:'f_claim'::JSONB = '{"status":"linked","leadClosed":tru
 SELECT pg_temp.f_assert((SELECT l.lifecycle_state = 'disqualified' AND l.stage_key = 'new'
     AND platform_private.lead_is_partner(pg_temp.f_org(), l.id)
     AND EXISTS (SELECT 1 FROM platform.audit_events AS a WHERE a.resource_id = l.id AND a.action = 'lead.lifecycle.change'
-      AND a.actor_membership_id = pg_temp.f_id(302) AND a.after_state ->> 'reason' = 'other')
+      AND a.actor_membership_id = pg_temp.f_id(302) AND a.after_state ->> 'reason' = 'other'
+      AND a.after_state ->> 'lifecycle' = 'closed')
   FROM pg_temp.f_lead_of('996000052403') AS l), 'closed, journalled and counted as a partner lead');
 SELECT pg_temp.f_assert(NOT (pg_temp.f_as(n, 'SELECT platform.staff_sales_lead_pages_v1(25, 4)') ? 'error'),
   'the sales board still reads for actor ' || n) FROM unnest(ARRAY[1, 2]) AS n;
 SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format(
     'SELECT platform.staff_requests_queue_v5(%L::UUID, ''all'', ''waiting'', 50, NULL, 0)', pg_temp.f_org())) ? 'error'),
   'the requests queue still reads');
+
+-- Возврат в работу цел (этап и версия не тронуты: доска и очередь читают открытый лид), «Это партнёр» снова закрывает.
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, FALSE, NULL, NULL, %L)',
+    pg_temp.f_org(), l.id, l.workflow_version, pg_temp.f_rq())) ? 'error'), 'the admin returns the lead to work')
+  FROM pg_temp.f_lead_of('996000052403') AS l;
+SELECT pg_temp.f_assert((SELECT l.lifecycle_state = 'open' AND NOT platform_private.lead_is_partner(pg_temp.f_org(), l.id)
+  FROM pg_temp.f_lead_of('996000052403') AS l), 'a returned lead counts as a lead again');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, 'SELECT platform.staff_sales_lead_pages_v1(25, 4)') ? 'error')
+  AND NOT (pg_temp.f_as(1, format('SELECT platform.staff_requests_queue_v5(%L::UUID, ''all'', ''waiting'', 50, NULL, 0)',
+    pg_temp.f_org())) ? 'error'), 'the board and the queue read the returned lead');
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленный колледж «Берег»'),
+    'conversationId', pg_temp.f_chat_of('996000052403')), 2) AS f_again \gset
+SELECT pg_temp.f_assert(:'f_again'::JSONB ->> 'leadClosed' = 'true' AND (SELECT l.lifecycle_state = 'disqualified'
+    AND platform_private.lead_is_partner(pg_temp.f_org(), l.id) FROM pg_temp.f_lead_of('996000052403') AS l),
+  'claimed again, closed again: ' || :'f_again');
+
+-- Лид с ответственным: свой отдел руководитель продаж закрывает; чужой остаётся и называется прямо, админ закрывает.
+SELECT pg_temp.f_early('b2bf-own', '996000052405', 'Вымышленная гимназия «Дуб»');
+SELECT pg_temp.f_early('b2bf-else', '996000052406', 'Вымышленный фонд «Кедр»');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format(
+    'SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''new'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), pg_temp.f_id(x.owner))) ? 'error'), 'fixture: an owner for ' || x.digits)
+  FROM (VALUES ('996000052405', 303), ('996000052406', 301)) AS x(digits, owner)
+  CROSS JOIN LATERAL pg_temp.f_lead_of(x.digits) AS l;
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленная гимназия «Дуб»'),
+    'conversationId', pg_temp.f_chat_of('996000052405')), 2) AS f_own \gset
+SELECT pg_temp.f_assert(:'f_own'::JSONB = '{"status":"linked","leadClosed":true,"leadKept":false}'::JSONB,
+  'a lead owned inside the department is closed: ' || :'f_own');
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленный фонд «Кедр»'),
+    'conversationId', pg_temp.f_chat_of('996000052406')), 2) AS f_else \gset
+SELECT pg_temp.f_assert(:'f_else'::JSONB = '{"status":"linked","leadClosed":false,"leadKept":false,"leadNotClosed":true}'::JSONB
+  AND (SELECT l.lifecycle_state = 'open' FROM pg_temp.f_lead_of('996000052406') AS l),
+  'a colleague outside the department keeps their lead: ' || :'f_else');
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленный фонд «Кедр»'),
+    'conversationId', pg_temp.f_chat_of('996000052406')), 1) AS f_admin \gset
+SELECT pg_temp.f_assert(:'f_admin'::JSONB ->> 'leadClosed' = 'true', 'the admin closes it: ' || :'f_admin');
+
+-- Лид, на который заведено дело, команда не закрывает даже на первом этапе (как 308).
+SELECT pg_temp.f_early('b2bf-case', '996000052407', 'Вымышленная платформа «Парус»');
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(402), pg_temp.f_org(), 'student_case', pg_temp.f_id(507), 1);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
+  target_country, target_degree, operational_stage, state, current_scope_id, current_scope_version, pipeline_stage,
+  canonical_lead_id, canonical_client_id)
+SELECT pg_temp.f_id(507), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bf:case', 'B2BF Student', 'MY', 'Bachelor',
+  'contract_confirmed', 'pending', pg_temp.f_id(402), 1, 'new', l.id, l.client_id
+FROM pg_temp.f_lead_of('996000052407') AS l;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(platform_private.b2b_close_new_lead(pg_temp.f_org(), l.id, pg_temp.f_id(201), pg_temp.f_id(301),
+    pg_temp.f_id(101), pg_temp.f_rq()) IS NULL, 'a lead with a case is kept on purpose')
+  FROM pg_temp.f_lead_of('996000052407') AS l;
+SELECT pg_temp.f_assert((SELECT l.lifecycle_state = 'open' FROM pg_temp.f_lead_of('996000052407') AS l),
+  'and stays open');
 
 -- Закрыть не вышло (здесь — сбой записи): чат всё равно отнесён, а итог называет это прямо, а не «уже в работе».
 CREATE FUNCTION pg_temp.f_refuse() RETURNS TRIGGER LANGUAGE plpgsql AS $$

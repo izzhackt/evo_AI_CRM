@@ -522,7 +522,7 @@ export type B2bCommandResult = Readonly<{
   leadClosed: boolean;
   /** Лид уже в работе и оставлен намеренно. */
   leadKept: boolean;
-  /** Новый лид, который закрыть не удалось. */
+  /** Новый лид, который этому человеку закрыть нельзя (чужой, вне его охвата) или не вышло: он остаётся. */
   leadNotClosed: boolean;
 }>;
 

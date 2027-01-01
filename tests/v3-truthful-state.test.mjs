@@ -410,8 +410,9 @@ test("lead card from the board panel returns to the same board state", () => {
   assert.equal(parsePipelineReturnTo(board), board);
   assert.equal(parsePipelineReturnTo("/pipeline"), "/pipeline");
   assert.equal(parsePipelineReturnTo("/pipeline?stage=handed_off"), "/pipeline?stage=handed_off");
+  assert.equal(parsePipelineReturnTo(`/pipeline?partner=${OWNER}`), `/pipeline?partner=${OWNER}`, "back from «Партнёры»");
   for (const bad of [
-    "/pipeline?evil=1", "/pipeline?due=later", "/pipeline?stage=nope", "/pipeline?lead=x",
+    "/pipeline?evil=1", "/pipeline?due=later", "/pipeline?stage=nope", "/pipeline?lead=x", "/pipeline?partner=x",
     "/pipeline?due=today&due=overdue", "/pipeline?owner=", "/pipeline#x", "/v3/pipelines",
     "/profile?id=1", "https://evil.example/pipeline", "//evil.example/v3/pipeline", `/pipeline?q=${"я".repeat(201)}`, 42, null,
   ]) {

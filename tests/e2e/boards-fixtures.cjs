@@ -291,6 +291,8 @@ const STUBS = {
     }),
   },
   "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => { refusePreview("передачи"); return HANDED; } },
+  // Партнёры в «Сотрудничестве»: как настоящее чтение — `null` тому, кому они не открыты; в этих замерах партнёров нет.
+  "@/lib/v3/b2b-source": { readB2bFunnel: async (actor) => (actor.systemRole === "admin" ? { status: "ready", value: [] } : null) },
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
   "@/lib/v3/sales-unsorted-source": {
     readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; },

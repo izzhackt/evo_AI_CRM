@@ -13,7 +13,7 @@ import { build } from "esbuild";
 import {
   B2B_CONTACT_CHANNELS, B2B_KINDS, B2B_LOG_LABELS, B2B_MESSAGE_CHANNELS, B2B_MESSAGE_KINDS, B2B_OPERATIONS, B2B_PRIORITIES,
   B2B_REFUSAL_LABELS, B2B_STAGES, b2bHref, b2bMailto, b2bMailtoAddress, b2bSafeUrl, parseB2bBoard, parseB2bCard,
-  parseB2bCommandResult, parseB2bKind, parseB2bLetters,
+  parseB2bCommandResult, parseB2bFunnel, parseB2bKind, parseB2bLetters, b2bFunnelColumn,
 } from "../src/lib/v3/b2b.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -83,6 +83,36 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
   assert.equal(parseB2bCommandResult({ status: "nope" }), null);
 });
 
+const funnelRow = (n, extra = {}) => ({ id: id(n), name: `Партнёр ${n}`, kind: "university", country: "Малайзия", stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00Z", ...extra });
+
+test("the funnel read: unknown keys are ignored, broken rows are dropped", () => {
+  assert.deepEqual(parseB2bFunnel({ partners: [funnelRow(1, { extra: 1, country: "" }), funnelRow(2, { kind: "bank" }), null, { id: "x" }] }),
+    [{ id: id(1), name: "Партнёр 1", kind: "university", country: null, stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00Z" }]);
+  assert.equal(parseB2bFunnel({ partners: "no" }), null);
+  assert.equal(parseB2bFunnel(null), null);
+});
+
+test("the «Сотрудничество» column: waiting first, then the latest; search covers name and country; lead filters hide partners", () => {
+  const rows = parseB2bFunnel({ partners: [
+    funnelRow(1, { lastAt: "2026-12-01T06:00:00Z" }), funnelRow(2, { lastAt: "2026-12-29T06:00:00Z" }),
+    funnelRow(3, { lastAt: null, waiting: true, name: "Вуз Выдуманный" }), funnelRow(4, { lastAt: "2026-11-01T06:00:00Z", waiting: true, country: "Китай" }),
+  ] });
+  const open = { q: null, due: "all", assignment: "all", owner: null };
+  const column = (read, filters = open) => b2bFunnelColumn(read, filters);
+  const ready = { status: "ready", value: rows };
+  assert.deepEqual(column(ready).map((partner) => partner.id), [id(4), id(3), id(2), id(1)]);
+  assert.deepEqual(column(ready, { ...open, q: "  КИТАЙ " }).map((partner) => partner.id), [id(4)]);
+  assert.deepEqual(column(ready, { ...open, q: "вуз выд" }).map((partner) => partner.id), [id(3)]);
+  assert.deepEqual(column(ready, { ...open, q: "нет такого" }), []);
+  for (const filters of [{ due: "today" }, { assignment: "mine" }, { assignment: "unassigned" }, { owner: id(1) }]) {
+    assert.equal(column(ready, { ...open, ...filters }), null, JSON.stringify(filters));
+  }
+  assert.equal(column({ status: "unavailable" }), "failed");
+  assert.equal(column({ status: "missing" }), "failed");
+  assert.equal(column({ status: "denied" }), null);
+  assert.equal(column(null), null, "not allowed to see partners at all");
+});
+
 test("the address carries the filter, the card and how many messages are shown; junk is ignored", () => {
   assert.equal(b2bHref({}), "/partners");
   assert.equal(b2bHref({ partner: id(1), kind: "university", about: true, letters: 130 }),
@@ -116,25 +146,32 @@ const STUBS = {
 };
 const dir = mkdtempSync(join(tmpdir(), "b2b-actions-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
-await build({
-  entryPoints: [root("src/lib/b2b-actions.ts")], outfile: join(dir, "actions.mjs"), bundle: true, format: "esm",
-  platform: "node", logLevel: "silent",
-  plugins: [{
-    name: "stubs",
-    setup(b) {
-      b.onResolve({ filter: /(platform-guards|supabase\/server|platform-provider-actions|^server-only)(\.ts)?$/ },
-        (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/u, ""), namespace: "stub" }));
-      b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
-    },
-  }],
-});
-const actions = await import(pathToFileURL(join(dir, "actions.mjs")).href);
+const bundle = async (entry, name) => {
+  await build({
+    entryPoints: [root(entry)], outfile: join(dir, name), bundle: true, format: "esm",
+    platform: "node", logLevel: "silent",
+    plugins: [{
+      name: "stubs",
+      setup(b) {
+        b.onResolve({ filter: /(platform-guards|supabase\/server|platform-provider-actions|^server-only)(\.ts)?$/ },
+          (args) => ({ path: args.path.split("/").at(-1).replace(/\.ts$/u, ""), namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], loader: "js" }));
+      },
+    }],
+  });
+  return import(pathToFileURL(join(dir, name)).href);
+};
+const actions = await bundle("src/lib/b2b-actions.ts", "actions.mjs");
+const source = await bundle("src/lib/v3/b2b-source.ts", "source.mjs");
 
 const ORG = id(1);
 const ADMIN = { organizationId: ORG, systemRole: "admin", presentationRole: null, viewOnly: false, permissionKeys: [] };
 const SALES = { ...ADMIN, systemRole: "staff", permissionKeys: ["lead.read", "lead.sales.workflow.manage"] };
 const PREVIEW = { ...ADMIN, presentationRole: "sales" };
 const VIEW_AS = { ...ADMIN, viewOnly: true };
+// Руководитель отдела продаж (роль Sales Manager): право есть и у продавцов, роль знает только база.
+const SALES_MANAGER = { ...SALES, permissionKeys: [...SALES.permissionKeys, "sales.register.manage"] };
+const MANAGER_VIEW_AS = { ...SALES_MANAGER, viewOnly: true };
 const [PARTNER, MESSAGE, CHAT, INBOUND, REQUEST, OTHER_CHAT, OTHER_INBOUND] = [id(2), id(3), id(4), id(5), id(6), id(7), id(8)];
 
 function world({ actor = ADMIN, rpc = () => ({ data: null, error: null }), delivery = { status: "sent" } } = {}) {
@@ -152,8 +189,42 @@ const command = (operation = "note.add", payload = { partnerId: PARTNER, body: "
 const send = (conversationId = CHAT) =>
   actions.sendB2bChatMessageAction({ partnerId: PARTNER, messageId: MESSAGE, conversationId, requestId: REQUEST });
 
-test("only a real administrator who is not previewing or viewing as someone reaches the database", async () => {
-  for (const actor of [SALES, PREVIEW, VIEW_AS]) {
+const access = (answer) => (fn) => (fn === "b2b_access_v1" ? answer : { data: { status: "saved", partnerId: PARTNER }, error: null });
+
+test("the head of sales writes when the database says so; a seller with the same permission is refused by it", async () => {
+  let run = world({ actor: SALES_MANAGER, rpc: access({ data: true, error: null }) });
+  assert.equal((await actions.runB2bCommandAction(command())).ok, true);
+  assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_access_v1", "b2b_command_v1"]);
+  assert.deepEqual(run.calls[0].args, { p_organization_id: ORG });
+  for (const answer of [{ data: false, error: null }, { data: null, error: { code: "XX000" } }, { data: "true", error: null }]) {
+    run = world({ actor: SALES_MANAGER, rpc: access(answer) });
+    assert.deepEqual(await actions.runB2bCommandAction(command()), { ok: false, code: "forbidden" });
+    assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_access_v1"], "nothing else is asked");
+  }
+});
+
+test("partners for the funnel: read only when allowed; a failed read is not a refusal", async () => {
+  const funnel = { data: { partners: [funnelRow(1)] }, error: null };
+  const reply = (answer, read = funnel) => (fn) => (fn === "b2b_access_v1" ? answer : read);
+  let run = world({ actor: SALES_MANAGER, rpc: reply({ data: true, error: null }) });
+  let result = await source.readB2bFunnel(SALES_MANAGER);
+  assert.deepEqual([result.status, result.value.map((partner) => partner.name)], ["ready", ["Партнёр 1"]]);
+  assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_access_v1", "b2b_funnel_v1"]);
+  run = world({ actor: ADMIN, rpc: reply({ data: false, error: null }) });
+  assert.equal((await source.readB2bFunnel({ ...ADMIN })).status, "ready", "the administrator needs no question");
+  assert.deepEqual(run.calls.map((call) => call.fn), ["b2b_funnel_v1"]);
+  for (const actor of [{ ...SALES }, { ...PREVIEW }, { ...SALES_MANAGER }]) {
+    run = world({ actor, rpc: reply({ data: false, error: null }) });
+    assert.equal(await source.readB2bFunnel(actor), null, "not for this person");
+    assert.ok(run.calls.every((call) => call.fn === "b2b_access_v1"), "no names are read");
+  }
+  run = world({ actor: ADMIN, rpc: reply(null, { data: null, error: { code: "57014" } }) });
+  result = await source.readB2bFunnel({ ...ADMIN });
+  assert.equal(result.status, "unavailable");
+});
+
+test("only a real administrator or the head of sales, not previewing or viewing as someone, reaches the database", async () => {
+  for (const actor of [SALES, PREVIEW, VIEW_AS, MANAGER_VIEW_AS]) {
     const { calls, sent } = world({ actor });
     assert.deepEqual(await actions.runB2bCommandAction(command()), { ok: false, code: "forbidden" });
     assert.deepEqual(await send(), { ok: false, code: "forbidden" });

@@ -74,6 +74,8 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
   if (route === "/finance") return staffCanFinanceTabHint(actor) || staffCanSalesTab(actor);
   // «Заявки» — тоже только настоящий администратор (решение владельца 28.12.2026: «чисто чтобы admin мог это видеть»). Права на сами
   // лиды это не меняет: продажи работают с ними на воронке, в «Неразобранном» и в Inbox.
+  // «Партнёры» открыты ещё и руководителю отдела продаж, но роль Sales Manager знает только база: для этой страницы и пункта
+  // меню решает `readB2bAccess` (`src/lib/v3/b2b-source.ts`), а не эта функция.
   if (route === "/requests" || route === "/knowledge" || route === "/marketing" || route === "/partners" || route === "/ui-kit") return actor.systemRole === "admin" && !isStaffPreview(actor);
   if (isStaffPreview(actor) && actor.presentationRole !== null) return fixedRoleCanAccessRoute(actor.presentationRole, route);
   // «Быстрые ответы» (26.12.2026): то же право, что проверяет база (миграция 461); администратор проходит.

@@ -1,16 +1,15 @@
 "use server";
 
 /**
- * «Партнёры»: команды экрана. Только настоящий администратор и не в просмотре («Preview never writes»); права, поля,
- * лимиты и стоп-слова проверяет база. Наружу уходят только постоянные коды, тексты базы остаются на сервере.
+ * «Партнёры»: команды экрана. Администратор или руководитель отдела продаж (Sales Manager), не в просмотре («Preview never
+ * writes»); права, поля, лимиты и стоп-слова проверяет база. Наружу уходят только постоянные коды, тексты базы остаются на сервере.
  */
 import { randomUUID } from "node:crypto";
 
-import { isStaffPreview } from "./platform-access";
 import { requirePlatformStaffActor } from "./platform-guards";
 import { createSupabaseServerClient } from "./supabase/server";
 import { B2B_OPERATIONS, parseB2bCommandResult, parseB2bId, type B2bCommandResult, type B2bOperation } from "./v3/b2b";
-import { readB2bCard } from "./v3/b2b-source";
+import { readB2bAccess, readB2bCard } from "./v3/b2b-source";
 import type { WhatsAppChatSendStatus } from "./v3/whatsapp-chat";
 
 export type B2bErrorCode = "forbidden" | "invalid" | "duplicate" | "missing" | "unavailable";
@@ -24,9 +23,9 @@ export type B2bSendResult =
 
 const MAX_PAYLOAD = 32_000;
 
-async function adminActor() {
+async function partnersActor() {
   const actor = await requirePlatformStaffActor();
-  return actor.systemRole === "admin" && !isStaffPreview(actor) && !actor.viewOnly ? actor : null;
+  return !actor.viewOnly && (await readB2bAccess(actor)) ? actor : null;
 }
 
 function errorCode(code: unknown): B2bErrorCode {
@@ -60,7 +59,7 @@ function isRow(value: unknown): value is Record<string, unknown> {
 }
 
 export async function runB2bCommandAction(input: unknown): Promise<B2bActionResult> {
-  const actor = await adminActor();
+  const actor = await partnersActor();
   if (!actor) return { ok: false, code: "forbidden" };
   if (!isRow(input) || Object.keys(input).length !== 3) return { ok: false, code: "invalid" };
   const operation = (B2B_OPERATIONS as readonly string[]).includes(input.operation as string) ? (input.operation as B2bOperation) : null;
@@ -75,7 +74,7 @@ export async function runB2bCommandAction(input: unknown): Promise<B2bActionResu
  * нажавшего. `conversationId` — чат, который человек видел на экране; `requestId` нажатия — ключ отправки.
  */
 export async function sendB2bChatMessageAction(input: unknown): Promise<B2bSendResult> {
-  const actor = await adminActor();
+  const actor = await partnersActor();
   if (!actor) return { ok: false, code: "forbidden" };
   if (!isRow(input) || Object.keys(input).length !== 4) return { ok: false, code: "invalid" };
   const partnerId = parseB2bId(input.partnerId);

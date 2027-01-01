@@ -29,7 +29,7 @@ function App() {
   window.__setProps = (patch) => setProps((current) => ({ ...current, ...patch }));
   return <BroadcastContext value={props.picking ? picking : null}>
     <PipelineBoardNext stages={props.ticked ? stages.filter((stage) => props.ticked.includes(stage.key)) : stages} ownerOptions={[]} handedExpanded={false} filteredStage="all" showOwner today="2026-12-28"
-      leads={props.leads} unsorted={props.unsorted} canMove={props.canMove} trailing={<section data-stage="closed">Закрытые</section>} />
+      leads={props.leads} unsorted={props.unsorted} canMove={props.canMove} partners={props.partners} trailing={<section data-stage="closed">Закрытые</section>} />
   </BroadcastContext>;
 }
 createRoot(document.getElementById("root")).render(<App />);`;
@@ -37,7 +37,7 @@ createRoot(document.getElementById("root")).render(<App />);`;
 // Действия отвечают, когда скажет тест (`__answer`), поэтому видно и доску до ответа.
 const wait = "return new Promise((resolve) => { window.__answer = resolve; });";
 const STUBS = {
-  "next/navigation": `const router = { refresh() { window.__refreshed += 1; } }; const params = new URLSearchParams();
+  "next/navigation": `const router = { refresh() { window.__refreshed += 1; } }; const params = new URLSearchParams(window.__SETUP.search ?? "");
 export const useRouter = () => router; export const usePathname = () => "/pipeline"; export const useSearchParams = () => params;`,
   "next/link": `import { createElement } from "react";
 export default function Link({ prefetch, scroll, ...props }) { return createElement("a", props); }`,
@@ -310,3 +310,67 @@ test("взять и поставить: на «Лид распределён» �
   const other = await takeTo("region", { ...TAKEN, staff_sales_lead_detail: () => ({ data: [detail(id(901))], error: null }) });
   assert.deepEqual([other.status, other.names.length], ["taken_only", 2], "лида успели передать другому: этап не трогаем");
 });
+
+// Партнёры «Сотрудничества» (владелец 01.01.2027): карточки из «Партнёров», а не лиды. Имена и даты выдуманы.
+const partner = (n, name, extra = {}) => ({ id: id(n), name, kind: "university", country: "Малайзия", stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00.000Z", ...extra });
+const PARTNERS = [partner(20, "Вуз Выдуманный", { waiting: true }), partner(21, "Агентство Пример", { kind: "agency", country: "Китай" })];
+const COOPERATING = [...LEADS, lead(6, "Лид Партнёрский", "partnership")];
+const cards = (board) => board.column("partnership").getByTestId("v3-pipeline-partner");
+
+test("партнёры стоят в «Сотрудничестве»: в шапке оба числа, «Ответить» только у ждущих ответа", async (t) => {
+  const board = await open(t, { leads: COOPERATING, partners: PARTNERS });
+  if (!board) return;
+  assert.equal(await cards(board).count(), 2);
+  assert.match(await board.column("partnership").textContent(), /1 лид, 2 партнёра/u);
+  assert.equal(await cards(board).nth(0).getByText("Ответить").count(), 1);
+  assert.equal(await cards(board).nth(1).getByText("Ответить").count(), 0);
+  assert.match(await cards(board).nth(1).textContent(), /Агентство, Китай/u);
+});
+
+test("карточку партнёра не перетащить, а лид, брошенный на партнёров, ложится в «Сотрудничество» и партнёры не пропадают", async (t) => {
+  const board = await open(t, { leads: COOPERATING, partners: PARTNERS });
+  if (!board) return;
+  await board.drag("Вуз Выдуманный", board.column("no_answer"));
+  assert.deepEqual(await board.sent(), []);
+  assert.equal(await board.in("partnership", "Вуз Выдуманный"), 1);
+  assert.equal(await board.in("no_answer", "Вуз Выдуманный"), 0);
+  await board.drag("Айбек Тестовый", cards(board).nth(0));
+  assert.equal((await board.sent())[0].stage_key, "partnership");
+  assert.equal(await board.in("partnership", "Айбек Тестовый"), 1);
+  assert.equal(await cards(board).count(), 2);
+});
+
+test("партнёры не загрузились — колонка говорит об этом, лиды на месте", async (t) => {
+  const board = await open(t, { leads: COOPERATING, partners: "failed" });
+  if (!board) return;
+  assert.match(await board.column("partnership").textContent(), /Партнёры не загрузились/u);
+  assert.equal(await board.in("partnership", "Лид Партнёрский"), 1);
+  assert.equal(await cards(board).count(), 0);
+});
+
+test("партнёры порциями по 20; нажатие открывает «Партнёров» с возвратом на эту доску и к этому партнёру", async (t) => {
+  const many = Array.from({ length: 50 }, (_, index) => partner(100 + index, `Партнёр Выдуманный ${index + 1}`));
+  const board = await open(t, { partners: many });
+  if (!board) return;
+  assert.equal(await cards(board).count(), 20);
+  await board.page.getByRole("button", { name: "Показать ещё 20 партнёров" }).click();
+  assert.equal(await cards(board).count(), 40);
+  await board.page.waitForFunction(() => document.activeElement?.textContent === "Партнёр Выдуманный 21");
+  const link = board.link("Партнёр Выдуманный 3");
+  const href = new URL(await link.getAttribute("href"), "http://localhost:4173");
+  assert.equal(href.pathname, "/partners");
+  assert.equal(href.searchParams.get("partner"), id(102));
+  assert.equal(href.searchParams.get("returnTo"), `/pipeline?partner=${id(102)}`);
+  await Promise.all([board.page.waitForURL(/\/partners\?/u), link.click()]);
+  await board.page.goBack();
+  assert.equal(new URL(board.page.url()).searchParams.get("partner"), id(102), "«Назад» возвращает к этой карточке");
+});
+
+test("пришли назад с ?partner=: карточка видна, даже дальше первых 20, и в фокусе", async (t) => {
+  const many = Array.from({ length: 50 }, (_, index) => partner(100 + index, `Партнёр Выдуманный ${index + 1}`));
+  const board = await open(t, { partners: many, search: `partner=${id(130)}` });
+  if (!board) return;
+  await board.page.waitForFunction(() => document.activeElement?.textContent === "Партнёр Выдуманный 31");
+  assert.equal(await cards(board).nth(30).getAttribute("aria-current"), "true");
+});
+

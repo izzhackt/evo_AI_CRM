@@ -640,7 +640,7 @@ test("Ctrl+K: две записи с одним именем различает 
   assert.doesNotMatch(JSON.stringify(found), /700 00 46/u, "номер целиком в ответ не уходит");
 
   const log = [];
-  for (const query of ["??", "...", "+-"]) {
+  for (const query of ["??", "...", "+-", "№"]) {
     assert.equal((await searchCommandPalette(admin, query, readers(log))).status, "invalid", query);
     assert.equal(paletteMatches(query, "Задачи", "Общее"), false, query);
   }

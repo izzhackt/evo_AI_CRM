@@ -183,7 +183,8 @@ export function paletteDestinations(navigation: Pick<V3Navigation, "home" | "gro
  * половину. Пустой запрос подходит всем, запрос из одних знаков — никому.
  */
 export function paletteMatches(query: string, ...texts: readonly string[]): boolean {
-  if (query.trim() && !hasSearchText(query)) return false;
+  // `paletteHasText` смотрит на сам запрос: «№» при разложении превращается в «no», а букв в нём нет.
+  if (query.trim() && (!paletteHasText(query) || !hasSearchText(query))) return false;
   const level = searchLevel(query, ...texts);
   return level !== null && level !== SEARCH_LEVEL.substring;
 }

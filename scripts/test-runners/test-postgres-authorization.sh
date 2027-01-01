@@ -1215,6 +1215,13 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_china_entry_stage_pre.sql </dev/null
   fi
+  # The company expenses journal (platform_company_expenses, 01.01.2027) moves «Маркетинг» spend into the journal: the
+  # pre-seed commits such spend (one of it cancelled) right before the migration; the suite after it proves it moved once.
+  if [[ "$(basename "$migration")" == *_platform_company_expenses.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_expenses_pre.sql </dev/null
+  fi
 
   docker exec "$container_name" \
     psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -10060,6 +10067,31 @@ SQL
     printf '%s\n' "$onec_export_log"
     if ! grep -q 'ONEC_EXPORT_SUITE_PASSED' <<<"$onec_export_log"; then
       echo "platform_onec_export.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # The company expenses journal («Финансы → Расходы»). Matched by name, not number. A second apply refuses
+  # (company_expenses_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_company_expenses.sql ]]; then
+    company_expenses_again_log="$(mktemp -t evo-company-expenses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$company_expenses_again_log" 2>&1; then
+      echo "the company expenses migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "company_expenses_already_applied" "$company_expenses_again_log"; then
+      echo "a second apply of the company expenses migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$company_expenses_again_log" >&2
+      exit 1
+    fi
+    rm -f "$company_expenses_again_log"
+    company_expenses_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_expenses.sql </dev/null)"
+    printf '%s\n' "$company_expenses_log"
+    if ! grep -q 'COMPANY_EXPENSES_SUITE_PASSED' <<<"$company_expenses_log"; then
+      echo "platform_company_expenses.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

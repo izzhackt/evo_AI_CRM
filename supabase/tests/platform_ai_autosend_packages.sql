@@ -430,10 +430,20 @@ SELECT pg_temp.k_assert(pg_temp.k_parts(:'d6') = '1:text:Новый список
     || ' | 3:file:📎 Китай документы · photo.jpg:pending | 4:link:Файл 2:pending', 'Instagram: ' || :'d6_commit' || pg_temp.k_parts(:'d6'));
 
 -- 9. The morning summary counts the package parts of sent answers only; the journal names why a part stayed.
-UPDATE platform_private.ai_autosend_log SET status = 'sent' WHERE id = :'d1';
+-- The answer really goes (authorise, claim, finish, record); the parts' outcomes are then set as delivery would leave them.
+SELECT pg_temp.k_inbound('pk-7', '996000008005') AS c7 \gset
+SELECT pg_temp.k_lease(:'c7'::JSONB) AS d7 \gset
+SELECT pg_temp.k_commit2(:'d7', jsonb_build_object('packageId', :'pk_p1')) AS d7_commit \gset
+UPDATE platform_private.ai_autosend_log SET send_at = clock_timestamp() - INTERVAL '1 second' WHERE id = :'d7';
+SELECT pg_temp.k_authorize(:'d7') AS d7_auth \gset
+SELECT pg_temp.k_claim((:'d7_auth'::JSONB ->> 'work_item_id')::UUID) AS d7_claim \gset
+SELECT pg_temp.k_finish(:'d7_claim'::JSONB, 'wz-pk-7') AS d7_finish \gset
+SELECT pg_temp.k_record(:'d7') AS d7_record \gset
+SELECT pg_temp.k_assert((SELECT l.status = 'sent' FROM platform_private.ai_autosend_log l WHERE l.id = :'d7'),
+  'the answer of d7 is sent: ' || :'d7_commit' || :'d7_auth' || :'d7_claim' || :'d7_finish' || :'d7_record');
 UPDATE platform_private.ai_autosend_parts SET status = CASE WHEN part_index < 3 THEN 'sent' ELSE 'skipped' END,
   reason_code = CASE WHEN part_index >= 3 THEN 'previous_part' END, finished_at = clock_timestamp()
-WHERE decision_id = :'d1';
+WHERE decision_id = :'d7';
 UPDATE platform_private.ai_autosend_log SET interval_start = statement_timestamp() - INTERVAL '10 hours',
   interval_end = statement_timestamp() - INTERVAL '1 hour' WHERE organization_id = pg_temp.k_id(1);
 SELECT pg_temp.k_agent('SELECT platform_ai_agent.autosend_summary_due_v1()') AS summary_due \gset
@@ -446,7 +456,7 @@ SELECT pg_temp.k_assert(
 SELECT pg_temp.k_as('admin', format('SELECT platform.ai_agent_autosend_log_v1(%L)', pg_temp.k_id(1))) AS pk_log2 \gset
 SELECT pg_temp.k_assert((SELECT e -> 'parts' -> 2 ->> 'reasonRu' = 'Предыдущая часть пакета не ушла'
     AND e -> 'parts' -> 0 ->> 'reasonRu' IS NULL
-  FROM jsonb_array_elements(:'pk_log2'::JSONB -> 'items') e WHERE e ->> 'id' = :'d1'), 'journal reasons: ' || :'pk_log2');
+  FROM jsonb_array_elements(:'pk_log2'::JSONB -> 'items') e WHERE e ->> 'id' = :'d7'), 'journal reasons: ' || :'pk_log2');
 
 -- 10. Only the agent reaches the agent functions; nobody reads the tables.
 SELECT pg_temp.k_assert(has_function_privilege('evo_ai_agent',

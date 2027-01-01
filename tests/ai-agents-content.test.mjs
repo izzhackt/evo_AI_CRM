@@ -110,7 +110,7 @@ test("эталоны «Директора»: каждый называет вы�
 test("расписание: поручение есть у «Директора» и «Партнёров», у остальных null", () => {
   const schedule = AI_AGENT_DEFAULTS.director.schedulePrompt;
   assert.ok(schedule && schedule.length > 200);
-  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "list_student_cases", "post_digest", "notify_staff"]) {
+  for (const tool of ["sales_report", "funnel_stats", "sales_activity", "student_debts", "payments_summary", "admissions_report", "post_digest", "notify_staff"]) {
     assert.ok(schedule.includes(tool), `в schedule_prompt нет ${tool}`);
   }
   assert.ok(schedule.includes("b2b_report"), "в schedule_prompt нет b2b_report");
@@ -127,8 +127,8 @@ test("размеры: пределы контракта и объём по ро�
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
-  // У «Директора» два отчёта — ОП и ОЗО, поэтому его предел выше прежних 1500 слов.
-  const ranges = { director: [800, 2500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
+  // У «Директора» отчёты ОП и ОЗО и разделы «Маркетинг» и «B2B», поэтому его предел выше прежних 1500 слов.
+  const ranges = { director: [800, 3000], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);

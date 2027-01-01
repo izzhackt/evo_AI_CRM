@@ -65992,10 +65992,11 @@ Reviewer notes: pending independent review on the exact PR head.
   китайский и календарь сессий не меняются; исправления после прохода ученика (`feat/csca-ux`) касаются общих экранов, значит
   и математики.
 - Architecture: треки `csca-physics` и `csca-chemistry` на движке 285. Открытые предметы —
-  `platform_private.learning_track_releases` (миграция 514); все читающие и пишущие RPC ученика закрытому предмету отвечают
+  `platform_private.learning_track_releases` (миграция 522); все читающие и пишущие RPC ученика закрытому предмету отвечают
   пустым списком или отказом, список открытых отдаёт `platform.learning_csca_tracks_v1()`. Веб — `/portal/csca/[subject]/...`
   и `?subject=`, приложение — выбор над путём. Содержимое — `docs/design/portal/content/csca/{physics,chemistry}/`, сиды —
-  миграции 515 и 516, их пишет `scripts/portal/generate-csca-science-seed.mjs`. Номера миграций временные.
+  миграции 523 и 524, их пишет `scripts/portal/generate-csca-science-seed.mjs`. Номера миграций временные:
+  окончательные даются при слиянии.
 - Права: раздел по-прежнему только у выбравших Китай; новых ролей и записей сотрудников нет. Открыть предмет — отдельной
   миграцией с `INSERT` в таблицу открытых, только по слову владельца.
 - Источники: часть текстов переделана из OpenStax College Physics 2e и Chemistry 2e (CC BY 4.0, снимок от 04.02.2026),

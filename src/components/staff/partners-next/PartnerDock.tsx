@@ -20,9 +20,11 @@ type Mode = "write" | "reply" | "note";
  * Низ переписки: письмо, которое ждёт решения, или «Написать»; редкое — под «Ещё». Поля открываются здесь же, под перепиской, а не
  * в окне поверх неё. При «Не писать» писать нельзя — остаются ответ, заметка и «Разрешить писать».
  */
-export function PartnerDock({ partner, contacts, pending, chats, channel, kind, thread, tall = false, readOnly }: Readonly<{
+export function PartnerDock({ partner, contacts, pending, chats, channel, kind, thread, awaitingSince = null, tall = false, readOnly }: Readonly<{
   partner: B2bPartner; contacts: readonly B2bContact[]; pending: B2bPending | null; chats: readonly B2bChat[];
   channel: B2bMessageChannel; kind: B2bMessageKind; thread: string | null;
+  /** Когда пришло входящее, на которое ещё не ответили. */
+  awaitingSince?: string | null;
   /** Переписки ещё нет: читать выше нечего, и письму отдаётся вся колонка. */
   tall?: boolean; readOnly: boolean;
 }>) {
@@ -46,6 +48,12 @@ export function PartnerDock({ partner, contacts, pending, chats, channel, kind, 
   const more: DockMore = {
     onNote: () => open("note"),
     onStop: partner.doNotContact ? undefined : () => { if (!busy) { setRefusal(null); run("stop.set", { partnerId: partner.id }, keepFocus); } },
+    // Отмечается то входящее, которое человек видит: пришедшее позже снова поставит партнёра в «Ждут вас».
+    onNoReply: awaitingSince ? () => {
+      if (busy) return;
+      setRefusal(null);
+      run("reply.not_needed", { partnerId: partner.id, through: awaitingSince }, () => done("Отмечено: ответ не нужен"));
+    } : undefined,
   };
   // Причину исправили (добавили почту, привязали чат) — старый отказ с экрана уходит.
   const why = pending?.refusal ?? null;

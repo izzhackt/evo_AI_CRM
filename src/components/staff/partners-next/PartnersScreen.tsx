@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { EmptyState, HelpTip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import type { B2bBoard, B2bCard } from "@/lib/v3/b2b";
+import type { B2bBoard, B2bCard, B2bKind } from "@/lib/v3/b2b";
 import type { B2bRead } from "@/lib/v3/b2b-source";
 import { aiAgentHref } from "@/lib/v3/ai-agents-view";
 
@@ -11,12 +11,14 @@ import { PartnerConversation } from "./PartnerConversation";
 import { PartnerForm } from "./PartnerForm";
 import { PartnersWorkspace } from "./PartnersWorkspace";
 
-const HELP = "Школы, курсы, агентства и работодатели. Они не попадают в воронку и отчёты отдела продаж. "
+const HELP = "Вузы, школы, агентства и другие организации-партнёры. Они не попадают в воронку и отчёты отдела продаж. "
   + "Первое письмо — почтой: «Открыть в почте», отправьте у себя и нажмите «Отметить отправленным». В WhatsApp и Instagram только отвечаем тем, кто написал.";
 
-function openPartner(card: B2bRead<B2bCard> | null, about: boolean, readOnly: boolean, nowIso: string) {
+function openPartner(card: B2bRead<B2bCard> | null, kind: B2bKind | null, about: boolean, readOnly: boolean, nowIso: string) {
   // Ключ по партнёру: начатый текст и сообщения об ошибках не переезжают в другую карточку.
-  if (card?.status === "ready") return <PartnerConversation key={card.value.partner.id} card={card.value} about={about} readOnly={readOnly} nowIso={nowIso} />;
+  if (card?.status === "ready") {
+    return <PartnerConversation key={card.value.partner.id} card={card.value} kind={kind} about={about} readOnly={readOnly} nowIso={nowIso} />;
+  }
   const missing = !card || card.status === "missing";
   return (
     <div className="flex min-w-0 items-center justify-center bg-bg">
@@ -26,8 +28,10 @@ function openPartner(card: B2bRead<B2bCard> | null, about: boolean, readOnly: bo
 }
 
 /** «Партнёры» на высоту окна: слева кто ждёт человека и поручение агенту, справа переписка и следующее письмо. */
-export function PartnersScreen({ board, card, selectedId, about = false, readOnly, nowIso, agent = null }: Readonly<{
-  board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null; about?: boolean; readOnly: boolean; nowIso: string;
+export function PartnersScreen({ board, card, selectedId, kind = null, about = false, readOnly, nowIso, agent = null }: Readonly<{
+  board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null;
+  /** Фильтр списка по виду организации из адреса. */
+  kind?: B2bKind | null; about?: boolean; readOnly: boolean; nowIso: string;
   agent?: PartnerAgentState | null;
 }>) {
   const ready = board.status === "ready" ? board.value : null;
@@ -55,8 +59,9 @@ export function PartnersScreen({ board, card, selectedId, about = false, readOnl
     <main className="flex w-full flex-col bg-surface md:min-h-0 md:flex-1">
       <div className="flex min-h-0 flex-1 flex-col" data-testid="v3-partners">
         {ready && !empty ? (
-          <PartnersWorkspace partners={ready.partners} selectedId={selectedId} nowIso={nowIso} title={title} command={command}>
-            {openPartner(card, about, readOnly, nowIso)}
+          <PartnersWorkspace partners={ready.partners} selectedId={selectedId} kind={kind} nowIso={nowIso} title={title} command={command}
+            view={{ about, letters: card?.status === "ready" ? card.value.feed.length : undefined }}>
+            {openPartner(card, kind, about, readOnly, nowIso)}
           </PartnersWorkspace>
         ) : (
           <>

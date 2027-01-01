@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useEffectEvent, useId, useRef, useState, useTransition } from "react";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { btnCls, btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
 import { AmountInput } from "./blocks/AmountInput";
 import { salesRecordOverpayment } from "./blocks/overpayment";
@@ -157,16 +158,6 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   // Форму могли закрыть, пока чек загружался: тогда с открытой страницы не уводим.
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  // React 19 после `action` сбрасывает форму: списки показали бы «Не указана» и «Не назначен» при сохранённых значениях.
-  // Все поля ведёт состояние, поэтому сброс не нужен. `onReset` здесь не сработает: сброс идёт во время коммита.
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form) return;
-    const keep = (event: Event) => event.preventDefault();
-    form.addEventListener("reset", keep);
-    return () => form.removeEventListener("reset", keep);
-  }, []);
   const initialLeadRef = useRef(initialLead ?? null);
   const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => ({
     ...await saveSalesRegisterAction(previous, form), submittedVersion: base.version,
@@ -288,7 +279,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     </>}
     {!panel && record?.sourceKind === "pipeline" && record.leadId ? <Link href={`/profile?id=${encodeURIComponent(record.leadId)}`} className="inline-flex min-h-11 items-center t-body-compact underline underline-offset-4">Открыть профиль студента</Link> : null}
     {record?.archived ? <p className="t-body-compact text-fg-2">Эта запись в архиве и не входит в рабочие итоги. Для редактирования сначала восстановите её.</p> : null}
-    <form ref={formRef} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
       <input type="hidden" name="operation" value={recordId ? "update" : "create"} />
       <input type="hidden" name="record_id" value={recordId ?? ""} />
       <input type="hidden" name="expected_version" value={base.version} />

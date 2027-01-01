@@ -26,7 +26,8 @@ export function mayLeave(): boolean {
  * Охрана несохранённых правок (инструкция, настройки, текст черновика): закрытие
  * вкладки браузера, переход по ссылке на другую страницу и «Назад»/«Вперёд» спрашивают подтверждение,
  * пока `dirty`. Набранное лежит только в памяти — ни в `localStorage`, ни в
- * сессии. Ссылка на тот же адрес, новая вкладка, якорь и `tel:`/`mailto:` не
+ * сессии. Ссылка на тот же адрес, новая вкладка, якорь, `tel:`/`mailto:` и
+ * ссылка, открывающая окно на этой же странице (`data-opens-here`), не
  * прерываются. Им же пользуется карточка лида, со своим вопросом (`question`).
  */
 export function useDirtyGuard(dirty: boolean, question: string = CONFIRM_TEXT): void {
@@ -45,7 +46,7 @@ export function useDirtyGuard(dirty: boolean, question: string = CONFIRM_TEXT): 
     const leave = (event: MouseEvent) => {
       if (confirmed.has(event) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      if (!link || link.hasAttribute("download") || link.hasAttribute("data-opens-here") || (link.target && link.target !== "_self")) return;
       if (/^(?:tel|mailto):$/u.test(link.protocol)) {
         external = true;
         window.setTimeout(() => { external = false; }, 0);

@@ -39,6 +39,7 @@ import type {
   DocumentItem,
   DocumentUploadAccess,
 } from "./document-types";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 const ACCESS_MESSAGE: Record<Exclude<DocumentUploadAccess, "allowed">, string> = {
   forbidden: "В режиме этой роли документы доступны только для просмотра.",
@@ -74,6 +75,7 @@ function ApplyBaselineChecklist({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
       aria-busy={pending}
@@ -166,6 +168,7 @@ function CreateChecklistItem({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="flex flex-wrap items-end gap-3"
       aria-busy={pending}

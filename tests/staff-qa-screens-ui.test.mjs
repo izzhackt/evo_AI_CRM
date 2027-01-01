@@ -29,6 +29,31 @@ import { TelephonyNext } from "./src/components/staff/settings-next/TelephonyNex
 import { TeamChatComposer } from "./src/components/staff/team-chat/TeamChatComposer.tsx";
 import { TeamChatMessageRow } from "./src/components/staff/team-chat/TeamChatMessageRow.tsx";
 import { useAdmissionsBoard } from "./src/components/staff/admissions-board/useAdmissionsBoard.ts";
+import { ApplicationDecision } from "./src/components/staff/admissions/StudentApplications.tsx";
+import { FinanceEntryForm } from "./src/components/staff/profile/FinanceEntryForms.tsx";
+import { useDirtyGuard } from "./src/components/staff/ai-agents/useDirtyGuard.ts";
+import { ViewAsMenu } from "./src/components/staff/view-as/ViewAsMenu.tsx";
+import { LoginForm } from "./src/components/AuthForms.tsx";
+import { InboxMessageMedia } from "./src/components/staff/inbox/InboxMessageMedia.tsx";
+import { ApplicationCreateDialog } from "./src/components/staff/profile/ApplicationCreateDialog.tsx";
+import { ProfileDocumentsClient } from "./src/components/staff/profile/ProfileDocumentsClient.tsx";
+import { StaffRoleCommandForm } from "./src/components/staff/settings/StaffRoleForms.tsx";
+// Настоящая форма команды ролей с причиной и галочкой проверки.
+function RoleFormProbe() {
+  return createElement(StaffRoleCommandForm, { label: "Опубликовать роль", submitLabel: "Применить изменения" }, () => createElement("div", null,
+    createElement("textarea", { name: "reason", "aria-label": "Причина" }),
+    createElement("input", { type: "checkbox", name: "confirm_impact", value: "yes", "aria-label": "Проверено" })));
+}
+// Страница с несохранённым полем: ссылка окна «Новая задача», обычная ссылка и «Смотреть как».
+function GuardProbe() {
+  useDirtyGuard(true, "Уйти без сохранения?");
+  const record = (name) => window.__calls.push({ name, args: [] });
+  return createElement("div", null,
+    createElement("a", { href: "/tasks?create=staff", "data-opens-here": "", onClick: (event) => { event.preventDefault(); record("composer"); } }, "Создать задачу"),
+    createElement("a", { href: "/students" }, "Студенты"),
+    createElement(ViewAsMenu, { people: [{ id: "p-1", name: "Айдай Примерова" }], viewing: null, rail: false,
+      pickAction: () => { record("pick"); }, exitAction: () => {} }, "Меню"));
+}
 // Движок доски поступления без вёрстки: перемещение, «Отменить», строка итога и этап узкого вида.
 function BoardProbe(props) {
   const board = useAdmissionsBoard(props);
@@ -38,7 +63,7 @@ function BoardProbe(props) {
     createElement("p", { role: "status" }, board.moveText ?? ""),
     createElement("span", { "data-narrow": "" }, board.narrowStage));
 }
-const COMPONENTS = { BoardProbe, ChineseLessonForm, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
+const COMPONENTS = { ApplicationCreateDialog, InboxMessageMedia, LoginForm, ProfileDocumentsClient, RoleFormProbe, ApplicationDecision, BoardProbe, ChineseLessonForm, FinanceEntryForm, GuardProbe, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
 const app = createRoot(document.getElementById("root"));
 const noop = () => {};
 window.__mount = (name, props) => app.render(createElement(COMPONENTS[name], {
@@ -51,7 +76,9 @@ function actionStubs(path) {
   const names = [...readFileSync(path, "utf8").matchAll(/^export async function (\w+)/gmu)].map((match) => match[1]);
   return names.map((name) => `export async function ${name}(...args) {
     window.__calls.push({ name: "${name}", args: args.map((arg) => arg instanceof FormData ? Object.fromEntries(arg) : arg) });
-    return window.__answers?.["${name}"] ?? { status: "saved", receipt: { messageId: null } };
+    const answer = window.__answers?.["${name}"];
+    if (typeof answer === "function") return answer(...args);
+    return answer ?? { status: "saved", receipt: { messageId: null } };
   }`).join("\n");
 }
 const LINK_STUB = `import { createElement } from "react";
@@ -91,7 +118,7 @@ function browserKit() {
             b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_STUB, resolveDir: root(""), loader: "js" }));
             b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-navigation", namespace: "navigation" }));
             b.onLoad({ filter: /.*/, namespace: "navigation" }, () => ({ contents: NAVIGATION_STUB, loader: "js" }));
-            b.onLoad({ filter: /-actions\.ts$/ }, ({ path }) => ({ contents: actionStubs(path), loader: "js" }));
+            b.onLoad({ filter: /-actions?\.ts$/ }, ({ path }) => ({ contents: actionStubs(path), loader: "js" }));
           },
         }],
       });
@@ -525,5 +552,216 @@ test("Enter while a file uploads does not send; it sends once the file is in", a
   await page.waitForFunction(() => window.__calls.some((call) => call.name === "postTeamChatV2Action"), null, { timeout: 5000 });
   const [posted] = await calls("postTeamChatV2Action");
   assert.deepEqual(posted.args[0].input.attachmentIds, [file.id]);
+  assert.deepEqual(errors, []);
+});
+
+/* ---------------------------------------------------------------- отказ не подменяет выбранное */
+
+// React сбрасывает форму после любого ответа действия: без защиты «Отклонить» после сбоя уходило одобрением (разбор 01.01.2027).
+test("a refused decision stays «Отклонить»: the second press does not approve the portal", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { decideStudentApplicationAction: (_previous, form) => ({ status: "unavailable", requestId: form.get("request_id") }) }; });
+  await mount("ApplicationDecision", { application: { id: "60000000-0000-4000-8000-000000000001", revision: 1 }, requestId: "60000000-0000-4000-8000-000000000002" });
+  await page.getByRole("radio", { name: "Отклонить" }).check();
+  await page.getByRole("textbox").fill("Нет аттестата");
+  const reject = page.locator("fieldset button[type=submit]");
+  await reject.click();
+  await page.getByRole("status").filter({ hasText: "Повторите отправку" }).waitFor();
+  assert.equal(await page.getByRole("radio", { name: "Отклонить" }).isChecked(), true);
+  await reject.click();
+  await page.waitForFunction(() => window.__calls.filter((call) => call.name === "decideStudentApplicationAction").length === 2);
+  const [first, second] = await calls("decideStudentApplicationAction");
+  assert.deepEqual([first.args[1].decision, second.args[1].decision], ["reject", "reject"]);
+  assert.equal(second.args[1].reason, "Нет аттестата");
+  assert.deepEqual(errors, []);
+});
+
+test("a refused payment keeps the chosen obligation and amount", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { saveFinanceEntryAction: (previous) => ({ ...previous, status: "invalid" }) }; });
+  const obligation = (id, label) => ({ id, label, currency: "USD", amountMinor: "100000", outstandingMinor: "100000", dueAt: null });
+  await mount("FinanceEntryForm", { operation: "payment", requestId: "60000000-0000-4000-8000-000000000003",
+    workspace: { caseId: "60000000-0000-4000-8000-000000000004", events: [], canCreate: true, canRecord: true, canReadEvents: true,
+      obligations: [obligation("60000000-0000-4000-8000-00000000000a", "Первый платёж"), obligation("60000000-0000-4000-8000-00000000000b", "Второй платёж")] } });
+  await page.locator("summary").click();
+  await page.locator("select[name=obligation_id]").selectOption("60000000-0000-4000-8000-00000000000b");
+  await page.locator("input[name=source]").fill("касса");
+  await page.locator("input[name=evidence]").fill("чек 7");
+  await page.locator("input[name=amount]").fill("250");
+  await page.locator("input[name=at]").fill("2027-01-01T10:00");
+  await page.locator("input[name=reason]").fill("второй платёж по договору");
+  const save = page.locator("fieldset button");
+  await save.click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await page.locator("select[name=obligation_id]").inputValue(), "60000000-0000-4000-8000-00000000000b");
+  await save.click();
+  await page.waitForFunction(() => window.__calls.filter((call) => call.name === "saveFinanceEntryAction").length === 2);
+  const [, second] = await calls("saveFinanceEntryAction");
+  assert.equal(second.args[1].obligation_id, "60000000-0000-4000-8000-00000000000b");
+  assert.equal(second.args[1].amount.replace(/\s/gu, ""), "250");
+  assert.deepEqual(errors, []);
+});
+
+test("unsaved fields: «Смотреть как» asks first, the in-place «Создать задачу» link does not", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  const questions = [];
+  let accept = false;
+  page.on("dialog", (dialog) => { questions.push(dialog.message()); void (accept ? dialog.accept() : dialog.dismiss()); });
+  await mount("GuardProbe", {});
+  await page.getByRole("link", { name: "Создать задачу" }).click();
+  assert.deepEqual([questions.length, (await calls("composer")).length], [0, 1]);
+  await page.getByRole("link", { name: "Студенты" }).click();
+  assert.deepEqual([questions, new URL(page.url()).pathname], [["Уйти без сохранения?"], "/"]);
+  const pick = async () => {
+    await page.getByTestId("view-as-open").click();
+    await page.getByRole("menuitem", { name: "Айдай П." }).click();
+  };
+  await pick();
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  assert.deepEqual([questions.length, (await calls("pick")).length], [2, 0]);
+  accept = true;
+  await pick();
+  await page.waitForFunction(() => window.__calls.some((call) => call.name === "pick"));
+  assert.equal(questions.length, 3);
+  assert.deepEqual(errors, []);
+});
+
+// Отказ сервера не подменяет то, что сотрудник выбрал и набрал: React 19 сбрасывает форму после каждого действия.
+const ID = (tail) => `60000000-0000-4000-8000-${String(tail).padStart(12, "0")}`;
+const callCount = (page, name, count) => page.waitForFunction(
+  ([action, expected]) => window.__calls.filter((call) => call.name === action).length === expected, [name, count]);
+
+test("a refused sign-in keeps the email and «Это моё устройство» and clears the password", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { loginStaffAction: () => "accessDenied" }; });
+  await mount("LoginForm", { labels: { accessDenied: "Неверная почта или пароль.", authUnavailable: "Вход недоступен.",
+    staffAccessDenied: "Нет доступа.", email: "Почта", password: "Пароль", signIn: "Войти",
+    rememberDevice: "Это моё устройство", rememberDeviceHint: "Вход запомнится." } });
+  const ownDevice = page.locator("input[name=remember_device]");
+  await ownDevice.uncheck();
+  await page.locator("input[name=email]").fill("probe@example.test");
+  await page.locator("input[name=password]").fill("made-up-wrong-password");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await page.locator("input[name=email]").inputValue(), "probe@example.test");
+  assert.equal(await page.locator("input[name=password]").inputValue(), "");
+  assert.equal(await ownDevice.isChecked(), false);
+  await page.locator("input[name=password]").fill("made-up-second-password");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await callCount(page, "loginStaffAction", 2);
+  const [, second] = await calls("loginStaffAction");
+  assert.equal(second.args[1].remember_device, undefined);
+  assert.deepEqual(errors, []);
+});
+
+test("refused checklist forms keep the chosen template, document and group", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  const refuse = (previous) => ({ ...previous, status: "unavailable" });
+  await page.evaluate((source) => { const answer = new Function(`return ${source}`)();
+    window.__answers = { applyCaseBaselineChecklistAction: answer, createPlatformCustomDocumentSlotAction: answer }; }, refuse.toString());
+  await mount("ProfileDocumentsClient", { groups: [], uploadAccess: "allowed", studentCaseId: ID(1), createRequestId: ID(2),
+    baselineChecklistRequestId: ID(3), today: "2027-01-01", checklistEmpty: true,
+    baselineOptions: [{ countryRequirementVersionId: ID(11), label: "Пробный список, бакалавр" },
+      { countryRequirementVersionId: ID(12), label: "Пробный список, магистр" }],
+    kindOptions: { country: [], other: [{ kind: "passport", label: "Паспорт", group: "core" }, { kind: "photo", label: "Фото", group: "core" }] } });
+
+  const template = page.locator("select[name=country_requirement_version_id]");
+  await template.selectOption(ID(12));
+  await page.getByRole("button", { name: "Применить базовый чек-лист" }).click();
+  await page.getByRole("status").filter({ hasText: "Чек-лист не изменён" }).waitFor();
+  assert.equal(await template.inputValue(), ID(12));
+  await page.getByRole("button", { name: "Применить базовый чек-лист" }).click();
+  await callCount(page, "applyCaseBaselineChecklistAction", 2);
+  assert.equal((await calls("applyCaseBaselineChecklistAction"))[1].args[1].country_requirement_version_id, ID(12));
+
+  const create = page.getByTestId("v3-document-checklist-create");
+  await create.locator("select[name=kind]").selectOption("photo");
+  await create.locator("select[name=group]").selectOption("visa");
+  await create.getByRole("button", { name: "Добавить" }).click();
+  await create.getByRole("status").waitFor();
+  assert.equal(await create.locator("select[name=kind]").inputValue(), "photo");
+  assert.equal(await create.locator("select[name=group]").inputValue(), "visa");
+  await create.getByRole("button", { name: "Добавить" }).click();
+  await callCount(page, "createPlatformCustomDocumentSlotAction", 2);
+  const second = (await calls("createPlatformCustomDocumentSlotAction"))[1].args[1];
+  assert.deepEqual([second.kind, second.group, second.label], ["photo", "visa", "Фото"]);
+  assert.deepEqual(errors, []);
+});
+
+test("a refused «Добавить вуз» keeps everything typed, and the retry sends it all", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { createPlatformUniversityApplicationAction: (previous) => ({ ...previous, status: "unavailable" }) }; });
+  await mount("ApplicationCreateDialog", { workspace: { studentCaseId: ID(1), requestIds: { createApplication: ID(4) } } });
+  await page.getByTestId("v3-application-create-launcher").click();
+  const form = page.getByTestId("v3-application-create");
+  await form.locator("input[name=institution_name]").fill("Пробный университет");
+  await form.locator("input[name=program_name]").fill("Пробная программа");
+  await form.locator("summary").click();
+  await form.locator("input[name=university_deadline_on]").fill("2027-03-01");
+  await form.locator("textarea[name=note]").fill("пробная заметка");
+  await form.getByRole("button", { name: "Добавить" }).click();
+  await callCount(page, "createPlatformUniversityApplicationAction", 1);
+  await form.getByRole("button", { name: "Добавить" }).waitFor();
+  assert.equal(await form.locator("input[name=program_name]").inputValue(), "Пробная программа");
+  await form.getByRole("button", { name: "Добавить" }).click();
+  await callCount(page, "createPlatformUniversityApplicationAction", 2);
+  const second = (await calls("createPlatformUniversityApplicationAction"))[1].args[1];
+  assert.deepEqual([second.institution_name, second.program_name, second.university_deadline_on, second.note],
+    ["Пробный университет", "Пробная программа", "2027-03-01", "пробная заметка"]);
+  assert.deepEqual(errors, []);
+});
+
+test("a chat file keeps its chosen document after a refusal, and drops it once attached", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { attachPlatformMessageMediaToCaseAction: (previous) => ({ ...previous, status: "unavailable" }) }; });
+  await mount("InboxMessageMedia", { inbound: true, items: [{ mediaId: ID(5), kindLabel: "Файл", fileName: "proba.pdf",
+    mimeType: "application/pdf", fileSizeLabel: "1 МБ", state: "available", stateLabel: "", previewHref: null, downloadHref: null, attachable: true }],
+    attachmentContext: { conversationId: ID(6), studentCaseId: ID(1), requestIdsByMediaId: { [ID(5)]: ID(7) },
+      slots: [{ documentSlotId: ID(8), label: "Паспорт", expectedVersion: "1" }, { documentSlotId: ID(9), label: "Фото", expectedVersion: "1" }] } });
+  const slot = page.locator("select[name=document_slot_id]");
+  const attach = page.getByRole("button", { name: "В дело студента" });
+  await slot.selectOption(ID(9));
+  await attach.click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await slot.inputValue(), ID(9));
+  await page.evaluate(() => { window.__answers = { attachPlatformMessageMediaToCaseAction: () => ({ status: "attached", requestId: "new-request", documentVersionId: "v" }) }; });
+  await attach.click();
+  await page.getByRole("status").filter({ hasText: "Вложение добавлено" }).waitFor();
+  assert.equal(await slot.inputValue(), "");
+  assert.equal(await attach.count(), 0);
+  assert.equal((await calls("attachPlatformMessageMediaToCaseAction"))[1].args[1].document_slot_id, ID(9));
+  assert.deepEqual(errors, []);
+});
+
+test("a refused role change keeps the reason and the confirmation tick", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await page.evaluate(() => { window.__answers = { staffRolesAction: () => ({ status: "error", message: "Недостаточно прав." }) }; });
+  await mount("RoleFormProbe", {});
+  await page.getByRole("textbox", { name: "Причина" }).fill("пробная причина");
+  await page.getByRole("checkbox", { name: "Проверено" }).check();
+  await page.getByRole("button", { name: "Применить изменения" }).click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Причина" }).inputValue(), "пробная причина");
+  assert.equal(await page.getByRole("checkbox", { name: "Проверено" }).isChecked(), true);
+  await page.getByRole("button", { name: "Применить изменения" }).click();
+  await callCount(page, "staffRolesAction", 2);
+  const second = (await calls("staffRolesAction"))[1].args[1];
+  assert.deepEqual([second.reason, second.confirm_impact], ["пробная причина", "yes"]);
   assert.deepEqual(errors, []);
 });

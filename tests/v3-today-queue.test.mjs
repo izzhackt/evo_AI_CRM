@@ -31,7 +31,7 @@ import {
 } from "../src/lib/v3/today-queue.ts";
 import { parseWaitingChats, withWaitingChatNames } from "../src/lib/v3/today-inbox.ts";
 import { TODAY_TEAM_READ_PAGES, TodaySourceDenied, readTodayQueue, todayAccess, todayLinks } from "../src/lib/v3/today-source.ts";
-import { TODAY_TEAM_ROWS, buildTodayBoard, todayTeammates } from "../src/lib/v3/today-team.ts";
+import { TODAY_TEAM_ROWS, buildTodayBoard, todayTeammates, todayStages } from "../src/lib/v3/today-team.ts";
 import { todayAddress, todayCounts, todayHref, todayItemsByView, todayLines, todayNote, todayRowWords, todaySelection, todaySubject, todayTabRows } from "../src/lib/v3/today-view.ts";
 import roleTemplates from "./e2e/staff-role-templates.cjs";
 
@@ -161,6 +161,13 @@ test("handoffs: only my acceptance, and «нужен куратор» only for t
   // Руководителю — дело названного куратора, и открывается оно в списке этого куратора.
   assert.deepEqual(todayHandoffItems(rows, { coverage: false, curator: OTHER }).map((item) => [item.key, item.openHref]),
     [[`student:${uuid("dddddddd", 2)}`, `/profile?view=needs_action&curator=${OTHER}&open=${uuid("dddddddd", 2)}`]]);
+});
+
+test("a Europe case names its step with its country's board words on «Сегодня» (№8)", () => {
+  const italian = { ...caseRow(9, { band: "no_step", stage: "visa", flags: ["awaiting_ack"] }), admissionsDirection: "EUROPE", targetCountry: "IT" };
+  assert.equal(todayStudentItems([italian], TODAY)[0].stage, "Виза", "the Italian board says «Виза», the shared one «Оформление визы»");
+  assert.equal(todayHandoffItems([italian], { coverage: false })[0].stage, "Виза");
+  assert.equal(todayStages([{ source: "students", state: "complete", students: [italian] }]).get(italian.studentCaseId), "Виза");
 });
 
 test("leads and requests: working stages only, the board's due words, unowned requests", () => {

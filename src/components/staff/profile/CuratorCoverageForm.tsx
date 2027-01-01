@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 
 import { btnGhostCls, fieldLabelCls, inputCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { manageCaseCoverageAction, type CaseCoverageActionState } from "@/lib/platform-case-coverage-actions";
 import type { CoverageCurator, CoveragePreview } from "@/lib/platform-case-coverage-contract";
 import { coverageConflictLabel } from "@/lib/v3/wording";
@@ -97,7 +98,7 @@ function CoverageDraft({ preview, curators, requestId, readUnavailable, today, n
   }, [destination, returnHref, reviewed.id, router, status]);
 
   return (
-    <form action={action} aria-busy={pending} className="space-y-4 border-t border-border pt-5" data-testid="v3-curator-coverage-form">
+    <form ref={keepFormValues} action={action} aria-busy={pending} className="space-y-4 border-t border-border pt-5" data-testid="v3-curator-coverage-form">
       <div>
         <h3 className="t-section text-fg">{returning ? "Вернуть дело студента" : "Назначить замещение"}: {reviewed.name}</h3>
         <p className="mt-1 text-sm text-fg-2">

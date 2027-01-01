@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { fieldLabelCls, inputCls } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/native-select";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { isMoneyCurrency, MONEY_CURRENCIES } from "@/lib/money-currencies";
 import { recordCasePaymentAction, saveCaseTrancheAction } from "@/lib/platform-case-agreement-actions";
 import {
@@ -268,7 +269,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
     return <p className="t-body-compact text-fg-2">{words.needPlan}</p>;
   }
   return (
-    <form action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid gap-3">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid gap-3">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="student_case_id" value={agreement.studentCaseId} />
       <input type="hidden" name="at" value={`${day}${now.slice(10)}`} />
@@ -336,7 +337,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
   const [state, action, pending] = useAgreementAction((previous, form) => saveCaseTrancheAction(previous, form), requestId);
   const lockedForm = pending || ["saved", "unavailable"].includes(state.status) || (state.status === "request_conflict" && requestId === state.requestId);
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={keepFormValues} action={action} className="grid gap-3">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="student_case_id" value={agreement.studentCaseId} />
       <input type="hidden" name="payment_obligation_id" value="" />

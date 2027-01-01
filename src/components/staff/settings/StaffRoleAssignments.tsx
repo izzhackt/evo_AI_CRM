@@ -74,7 +74,7 @@ function StaffMemberAccessEditor({ member: initial, workspace, organizationId, m
     {initial.systemRole === "admin" ? <p className="text-sm leading-6 text-fg-2">У администратора полный рабочий доступ, включая подтверждение договоров и платежей. Обход условий передачи требует отдельного разрешения; личные тесты студентов остаются закрытыми.</p> : null}
     <StaffRoleCommandForm label={`${mode === "assignments" ? "Назначения" : "Доступ администратора"}: ${initial.displayName}`}
       submitLabel={mode === "assignments" ? "Сохранить назначения" : initial.systemRole === "admin" ? "Снять доступ администратора" : "Назначить администратором"}
-      onComplete={onComplete} keepDraftOnReset>
+      onComplete={onComplete}>
       {(locked, state) => state.status === "success" ? null : <>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Изменить доступ сотрудника">
           <button type="button" className={`${btnGhostCls} v3-choice`} disabled={locked} aria-pressed={mode === "assignments"} onClick={() => setMode("assignments")}>Назначения ролей</button>

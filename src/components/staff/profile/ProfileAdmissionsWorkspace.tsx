@@ -11,6 +11,7 @@ import { useActionState, useEffect, useId, useState, type ReactNode } from "reac
 import { Icon } from "@/components/icons";
 import { btnGhostCls, cn, inputCls, fieldLabelCls } from "@/components/ui";
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import {
   changePlatformUniversityApplicationAction,
   updateApplicationPartnerDetailsAction,
@@ -188,7 +189,7 @@ function ApplicationStatusForm({
   const needsNote = nextStatus === "rejected" || nextStatus === "withdrawn";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -251,7 +252,7 @@ function ApplicationDetailsForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value={state.version ?? application.version} />
@@ -307,7 +308,7 @@ function ApplicationPartnerFacts({
   });
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -383,7 +384,7 @@ function FinanceStopCreateForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="payment_obligation_id" value={obligationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -446,7 +447,7 @@ function FinanceStopResolveForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-2 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-2 space-y-3" aria-busy={pending}>
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="stop_factor_id" value={stopFactorId} />
       <input type="hidden" name="request_id" value={state.requestId} />
@@ -493,7 +494,7 @@ function ApplicationIntakeForm({
   const locked = pending || state.status === "saved" || state.status === "stale";
 
   return (
-    <form action={action} className="mt-3 space-y-3" aria-busy={pending}>
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-3" aria-busy={pending}>
       <input type="hidden" name="application_id" value={application.universityApplicationId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value={state.version ?? application.version} />

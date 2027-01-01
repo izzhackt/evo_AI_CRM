@@ -29,7 +29,7 @@ import type { StudentCaseQueueRow } from "../platform-student-case-queue-contrac
 import { isLeadSource } from "../requests-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
-import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
+import { caseStageTitle, salesStageTitle } from "./stages.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import type { WaitingChat } from "./today-inbox.ts";
 import { leadDisplayName, source as sourceWord } from "./wording.ts";
@@ -405,7 +405,7 @@ export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: 
       who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
       reason: "шаг не задан",
       note: "Назначить шаг",
-      stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
+      stage: caseStageTitle(row),
       due: null,
       since: null,
       waitingDays: null,
@@ -441,7 +441,7 @@ function todayDocumentItem(row: StudentCaseQueueRow): TodayItem | null {
     who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
     reason: `на проверке: ${documentsWord(submitted)}`,
     note: `Проверить: ${documentsWord(submitted)}`,
-    stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
+    stage: caseStageTitle(row),
     due: null,
     since: row.documents?.oldestSubmittedAt ?? null,
     waitingDays: null,
@@ -459,7 +459,7 @@ export function todayHandoffItems(rows: readonly StudentCaseQueueRow[], options:
   const items: TodayItem[] = [];
   for (const row of rows) {
     const who = { name: row.studentDisplayName, href: studentHref(row.studentCaseId) };
-    const stage = admissionsStageTitle(row.pipelineStage, row.admissionsDirection);
+    const stage = caseStageTitle(row);
     if (row.attentionFlags.includes("awaiting_ack") && curatedBy(row, options.curator ?? null)) {
       items.push(Object.freeze({
         key: `student:${row.studentCaseId}`, source: "handoffs", band: "waiting", title: "Принять дело", who,

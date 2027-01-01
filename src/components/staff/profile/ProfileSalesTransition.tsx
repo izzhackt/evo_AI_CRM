@@ -30,6 +30,7 @@ import { WarnedDateInput } from "../blocks/WarnedDateInput";
 import type {
   ProfileSalesRequestIds,
 } from "./types";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 const ACTION_MESSAGES: Record<
   Exclude<PlatformStudentHandoffActionStatus, "idle">,
@@ -101,6 +102,7 @@ function GateActionForm({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="mt-3 space-y-3"
       data-testid={`v3-gate-${contract ? "contract" : payment ? "payment" : "override"}-form`}

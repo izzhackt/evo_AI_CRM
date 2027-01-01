@@ -16,6 +16,7 @@ import type {
   V3InboxMediaAttachmentSlot,
   V3InboxMessageMedia,
 } from "@/lib/v3/inbox-media";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 const ATTACH_STATUS_COPY: Readonly<
   Record<Exclude<PlatformMediaAttachActionStatus, "idle">, string>
@@ -73,7 +74,7 @@ function MediaAttachmentForm({
   requestId: string;
 }>) {
   const router = useRouter();
-  const [selectedSlotId, setSelectedSlotId] = useState("");
+  const [selection, setSelection] = useState({ requestId: "", slotId: "" });
   const [state, action] = useActionState(
     attachPlatformMessageMediaToCaseAction,
     Object.freeze({
@@ -82,6 +83,8 @@ function MediaAttachmentForm({
       documentVersionId: null,
     }),
   );
+  // Выбор держится, пока действие не прошло: успех меняет request_id, и второе нажатие не приложит файл ещё раз.
+  const selectedSlotId = selection.requestId === state.requestId ? selection.slotId : "";
   const selectedSlot = context.slots.find(
     (slot) => slot.documentSlotId === selectedSlotId,
   );
@@ -96,6 +99,7 @@ function MediaAttachmentForm({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="mt-2 flex flex-col gap-2 border-t border-current/20 pt-2"
       aria-label={`Добавить ${media.fileName ?? "вложение"} в дело студента`}
@@ -115,7 +119,7 @@ function MediaAttachmentForm({
         <select
           name="document_slot_id"
           value={selectedSlotId}
-          onChange={(event) => setSelectedSlotId(event.currentTarget.value)}
+          onChange={(event) => setSelection({ requestId: state.requestId, slotId: event.currentTarget.value })}
           className="min-h-11 w-full rounded-ctl border border-control-edge bg-surface px-2 t-body text-fg"
           required
         >

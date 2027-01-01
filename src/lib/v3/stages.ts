@@ -16,7 +16,7 @@
  * Отдельные слова этапа процесса (`operational_stage`, «индивидуальный …»)
  * экраны сотрудников не показывают: их читает только портал студента.
  */
-import { boardStageNames, columnFor, isStageOnBoard, pipelineStepsFor, stageLabel, stageTabFor } from "../admissions-pipeline-steps.ts";
+import { admissionsPipelineDirectionOfCountry, boardStageNames, columnFor, isStageOnBoard, pipelineStepsFor, stageLabel, stageTabFor } from "../admissions-pipeline-steps.ts";
 import {
   ADMISSIONS_PIPELINE_STAGES,
   type AdmissionsPipelineStage,
@@ -67,6 +67,11 @@ export function salesStageChip(stage: string, ownerMembershipId: string | null |
 /** Слово этапа дела — слово колонки «Воронки поступления» на доске направления дела. */
 export function admissionsStageTitle(key: string | null | undefined, direction?: string | null): string | null {
   return stageLabel(key, direction);
+}
+
+/** То же по строке дела: доска — страны дела (в «Европе» у каждой свои слова), без страны — его направления. */
+export function caseStageTitle(row: Readonly<{ pipelineStage: string | null; targetCountry: string | null; admissionsDirection: string | null }>): string | null {
+  return admissionsStageTitle(row.pipelineStage, admissionsPipelineDirectionOfCountry(row.targetCountry) ?? row.admissionsDirection);
 }
 
 function isAdmissionsStage(key: string): key is AdmissionsPipelineStage {

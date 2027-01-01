@@ -10,6 +10,7 @@ import type { UniversityFormVersionMetadata } from "@/lib/university-form-regist
 import type { UniversityTemplatePageMetadata } from "@/lib/university-template-page";
 import { universityTemplateSourceUrl } from "@/lib/university-template-upload-client";
 import { readUniversityPdfPage, universityPdfPoint, universityPdfFit, universityPdfGesturePosition, universityPdfRegionError } from "@/lib/university-pdf-region-client";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { universityFormActionMessage, universityFormSourceLabel, universityFormManagement as words,
   universityFormWorkspace as shared, universityPdfMapping as pdf } from "@/lib/v3/wording";
 
@@ -172,7 +173,7 @@ export function UniversityPdfMappingEditor({ catalogId, templateId, revision, ve
   return <section aria-labelledby={`${id}-title`} className="space-y-5">
     <div className="max-w-2xl space-y-2"><h3 id={`${id}-title`} className="t-section text-fg">{readOnly ? words.savedMapping : words.edit}</h3>
       <p className="text-sm leading-6 text-fg-2">{readOnly ? words.reviewExplanation : pdf.explanation}</p></div>
-    <form action={readOnly ? undefined : submit} aria-busy={pending} className="space-y-5"
+    <form ref={keepFormValues} action={readOnly ? undefined : submit} aria-busy={pending} className="space-y-5"
       onSubmit={event => { if (gesture.current) { event.preventDefault(); stopGesture(); } }}
       onKeyDown={event => { if (event.key === "Escape" && (gesture.current || drawing)) { event.preventDefault(); stopGesture(); } }}>
       {!readOnly ? Object.entries({ operation: "save_mapping", template_id: templateId, request_id: requestId, expected_revision: String(revision),

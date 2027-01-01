@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from "react";
+import { type Ref, type RefObject, useActionState, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
 import { teamChatCommandAction } from "@/lib/platform-team-chat-actions";
 import { postTeamChatV2Action } from "@/lib/platform-team-chat-v2-actions";
@@ -11,6 +11,7 @@ import type { TeamChatQuote } from "@/lib/platform-team-chat-timeline";
 import { decodeTeamChatDraft, newTeamChatDraft, teamChatDraftHasContent, teamChatDraftInput, teamChatDraftLabel, teamChatDraftPrefix, type TeamChatDraft } from "@/lib/team-chat-drafts";
 import { syncMentions, TEAM_CHAT_MENTION_LIMIT } from "@/lib/team-chat-mentions";
 import { Popover, PopoverAnchor } from "@/components/ui/popover";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { TeamChatAttachButton, TeamChatStagedFiles, TeamChatVoiceSlot, useTeamChatUploads } from "./TeamChatComposerFiles";
 import { TeamChatMentionMenu } from "./TeamChatMentionMenu";
 import { useTeamChatMentions } from "./useTeamChatMentions";
@@ -185,6 +186,8 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   const [dragging, setDragging] = useState(false);
   const sendAfterVoice = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  // Неудачная отправка не снимает отмеченные «@»: новое сообщение пересоздаёт форму (`key`).
+  const keepForm = useCallback((node: HTMLFormElement | null) => { form.current = node; return keepFormValues(node); }, []);
   const composing = useRef(false);
   const mounted = useRef(true);
   useLayoutEffect(() => {
@@ -276,7 +279,7 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
   const decided = (id: string) => { erased.current = erased.current.filter((value) => value !== id); };
   const mentions = useTeamChatMentions({ value: draft.body, participants, disabled: locked, textareaRef: fieldRef,
     onPick: (body, id) => { decided(id); update({ ...draft, body, mentions: withMention(id) }); } });
-  return <form ref={form} action={action} aria-label={teamChatDraftLabel(draft)}
+  return <form ref={keepForm} action={action} aria-label={teamChatDraftLabel(draft)}
     onDragOver={(event) => { if (dropFiles && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
     onDrop={(event) => { setDragging(false); if (dropFiles && event.dataTransfer.files.length) { event.preventDefault(); uploads.add(Array.from(event.dataTransfer.files)); } }}>

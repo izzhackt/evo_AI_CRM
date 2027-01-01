@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 
 import { StatusBadge } from "@/components/kit/StatusBadge";
 import { fieldLabelCls, inputCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { AmountInput } from "../blocks/AmountInput";
 import { casePaymentOverpayment } from "../blocks/overpayment";
 import { SaveConfirm, useSaveConfirm } from "../blocks/SaveConfirm";
@@ -70,7 +71,7 @@ function AcceptForm({ receipt, agreement, onDone }: Readonly<{ receipt: StudentR
   // Оплата больше договора — сначала вопрос (проверка 30.12.2026, №14).
   const confirm = useSaveConfirm((form) => (agreement ? casePaymentOverpayment(agreement, form) : null));
   return (
-    <form action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-accept">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-accept">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="receipt_id" value={receipt.id} />
       <input type="hidden" name="payment_obligation_id" value={creating ? "" : dueId} />
@@ -145,7 +146,7 @@ function RejectForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
   );
   const locked = pending || state.status === "saved";
   return (
-    <form action={action} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-reject">
+    <form ref={keepFormValues} action={action} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-reject">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="receipt_id" value={receipt.id} />
       <fieldset disabled={locked} className="grid gap-3">

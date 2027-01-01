@@ -4,6 +4,7 @@ import { useActionState, useRef, useState, type ChangeEvent, type RefObject } fr
 import { useRouter } from "next/navigation";
 import { btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/native-select";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { moneyCurrencyChoices } from "@/lib/money-currencies";
 import { AmountInput } from "../blocks/AmountInput";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
@@ -265,7 +266,7 @@ function TrancheEditor({
     (state.status === "request_conflict" && currentRequestId === state.requestId);
 
   const form = (
-      <form action={action} className="mt-2 max-w-xl space-y-3 pb-2">
+      <form ref={keepFormValues} action={action} className="mt-2 max-w-xl space-y-3 pb-2">
         <input type="hidden" name="request_id" value={currentRequestId} />
         <input type="hidden" name="student_case_id" value={studentCaseId} />
         <input type="hidden" name="payment_obligation_id" value={tranche?.id ?? ""} />
@@ -481,7 +482,7 @@ function PaymentForm({
       <summary className={ADD_SUMMARY}>
         Записать оплату
       </summary>
-      <form action={action} className="mt-2 max-w-xl space-y-3 pb-2">
+      <form ref={keepFormValues} action={action} className="mt-2 max-w-xl space-y-3 pb-2">
         <input type="hidden" name="request_id" value={currentRequestId} />
         <input type="hidden" name="student_case_id" value={studentCaseId} />
         <input type="hidden" name="at" value={`${paidDay}${now.slice(10)}`} />

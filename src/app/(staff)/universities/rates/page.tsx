@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { UniversityShell } from "@/components/staff/universities-next/UniversityShell";
 import { FxRates } from "@/components/staff/universities/geography/FxRates";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { bishkekDay } from "@/lib/platform-organization-time";
 import { canManageCatalogGeography, readStaffCatalogGeography } from "@/lib/v3/catalog-geography-source";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +23,7 @@ export default async function UniversityRatesPage({ searchParams }: { searchPara
   }
   return (
     <UniversityShell title="Курсы валют" back={back}>
-      {/* День по UTC: с ним сравнивают действие сохранения и current_date базы. */}
-      <FxRates geography={geography} today={new Date().toISOString().slice(0, 10)} />
+      <FxRates geography={geography} today={bishkekDay()} />
     </UniversityShell>
   );
 }

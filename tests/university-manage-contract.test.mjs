@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as manageContract from '../src/lib/university-manage-contract.ts';
 import * as organizationTime from '../src/lib/platform-organization-time.ts';
 import * as studyCountries from '../src/lib/study-countries.ts';
+import { planImport } from '../scripts/catalog/import-catalog-costs.mjs';
 import { normalizeManageQuery, isManageTimestamp, parseManageCursor, parseManageRoute, parseManageListContext, manageListContext, manageListHref, manageEditorHref, parseManageDraftPage } from '../src/lib/university-manage-contract.ts';
 const id = n => `11111111-1111-4111-8111-${String(n).padStart(12,'0')}`;
 const time = '2026-09-21T10:00:00.123456Z';
@@ -83,9 +84,8 @@ test('navigation lifecycle preserves a filtered page across each editor and rese
  assert.deepEqual(route(''),{kind:'index',index:{q:'',cursor:null}});
 });
 
-// QA №73: с полуночи до 6:00 по Бишкеку день по UTC ещё вчерашний. Новую карточку вуза датируем по Бишкеку. Города,
-// курсы и стоимость берут день по UTC: с ним сравнивают действие сохранения и current_date базы, и бишкекское
-// «сегодня» они в эти часы отклоняют.
+// QA №73: с полуночи до 6:00 по Бишкеку день по UTC ещё вчерашний. Города, курсы, стоимость и новая карточка вуза берут
+// день по Бишкеку; с ним же сравнивают действие сохранения и база (миграция 520).
 const rpcCalls = [];
 globalThis.__catalogueNightRpc = rpcCalls;
 const stubUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
@@ -125,21 +125,37 @@ const propValue = (node, read) => {
   if (!node || typeof node !== 'object' || !node.props) return undefined;
   return read(node.props) ?? propValue(Object.values(node.props), read);
 };
-test('at night the city, rate and cost forms offer a day the save action accepts, a new card is dated by Bishkek', async (t) => {
+test('at night the city, rate and cost forms offer the Bishkek day, the save action takes it and refuses tomorrow', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T19:30:00.000Z') }); // 2 января, 01:30 по Бишкеку
   const { mutateCatalogGeographyAction } = await import('../src/lib/catalog-geography-actions.ts');
   const offered = [];
   for (const [file, params] of [['rates', {}], ['cities', { new: 'CN' }], ['[id]', { id: id(3) }]]) {
     offered.push(propValue(await pageElement(file, params), (props) => props.today));
   }
-  for (const day of offered) {
+  const save = (asOf) => {
     const form = new FormData();
     form.set('operation', 'fx_rate_set'); form.set('request_id', id(2));
-    form.set('payload', JSON.stringify({ currency: 'CNY', asOf: day, unitsPerUsd: 7.1, sourceName: null, sourceUrl: null }));
-    await mutateCatalogGeographyAction({ status: 'idle', requestId: '', operation: null, reason: null }, form);
-  }
-  // Каждое предложенное число прошло проверку действия и дошло до базы (по UTC это ещё 1 января).
-  assert.deepEqual(offered, ['2027-01-01', '2027-01-01', '2027-01-01']);
+    form.set('payload', JSON.stringify({ currency: 'CNY', asOf, unitsPerUsd: 7.1, sourceName: null, sourceUrl: null }));
+    return mutateCatalogGeographyAction({ status: 'idle', requestId: '', operation: null, reason: null }, form);
+  };
+  for (const day of offered) await save(day);
+  const tomorrow = await save('2027-01-03');
+  // Предложенный день по Бишкеку (по UTC ещё 1 января) дошёл до базы, а завтрашний действие отклонило само.
+  assert.deepEqual(offered, ['2027-01-02', '2027-01-02', '2027-01-02']);
   assert.deepEqual(rpcCalls.map((call) => call.args.p_as_of), offered);
+  assert.equal(tomorrow.status, 'invalid');
   assert.equal(propValue(await pageElement('manage', { new: '1' }), (props) => props.content?.verifiedOn), '2027-01-02');
+});
+test('at night the cost import takes a file dated today in Bishkek and refuses tomorrow', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T19:30:00.000Z') }); // 2 января, 01:30 по Бишкеку
+  // Одна строка агентства с подтверждением и один курс: три даты файла.
+  const problems = (day) => planImport({
+    schemaVersion: 1,
+    rows: [{ importKey: 'night:1', institutionId: id(3), costKind: 'tuition', period: 'year', amountMin: '1000', currency: 'CNY',
+      sourceKind: 'agency', sourceName: 'Synthetic agency', sourceUrl: 'https://agency.example.org/fees', verifiedOn: day,
+      confirmation: { confirmedOn: day, reason: 'Synthetic confirmation' } }],
+    fxRates: [{ currency: 'CNY', asOf: day, unitsPerUsd: '7.1', sourceName: 'Synthetic bank' }],
+  }, { fileSha256: '0'.repeat(64), organizationId: id(1) }).problems;
+  assert.deepEqual(problems('2027-01-02'), []);
+  assert.equal(problems('2027-01-03').length, 3);
 });

@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
-import type { B2bGroup, B2bKind } from "@/lib/v3/b2b";
+import type { B2bGroup, B2bKind, B2bView } from "@/lib/v3/b2b";
 import { cn } from "@/lib/utils";
 
 import { PartnerRow } from "./PartnerRow";
@@ -14,8 +14,8 @@ import { PartnerRow } from "./PartnerRow";
 const FIRST = 8;
 
 /** Группа списка. Раскрыты только «Ждут вас» и группа открытого партнёра: остальное ищут редко. Поиск раскрывает всё. */
-export function PartnerGroup({ group, selectedId, kind, nowIso, searching }: Readonly<{
-  group: B2bGroup; selectedId: string | null; kind: B2bKind | null; nowIso: string; searching: boolean;
+export function PartnerGroup({ group, selectedId, kind, view, nowIso, searching }: Readonly<{
+  group: B2bGroup; selectedId: string | null; kind: B2bKind | null; view?: B2bView; nowIso: string; searching: boolean;
 }>) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const [more, setMore] = useState(false);
@@ -38,7 +38,7 @@ export function PartnerGroup({ group, selectedId, kind, nowIso, searching }: Rea
       </h2>
       <ul ref={rows} id={list} hidden={!shown} className="pb-2">
         {(cut ? group.partners.slice(0, FIRST) : group.partners).map((partner) => (
-          <PartnerRow key={partner.id} partner={partner} selected={partner.id === selectedId} kind={kind} nowIso={nowIso} />
+          <PartnerRow key={partner.id} partner={partner} selected={partner.id === selectedId} kind={kind} view={view} nowIso={nowIso} />
         ))}
       </ul>
       {shown && cut ? (

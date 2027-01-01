@@ -274,12 +274,17 @@ export function b2bOfKind(partners: readonly B2bBoardPartner[], kind: B2bKind | 
   return kind ? partners.filter((partner) => partner.kind === kind) : partners;
 }
 
-/** Поиск по названию, городу, стране и адресу контакта. */
+/** Поиск по названию, городу, стране и адресу контакта. Номер записан как угодно, поэтому набранный сверяется и по цифрам. */
 export function b2bSearch(partners: readonly B2bBoardPartner[], query: string): readonly B2bBoardPartner[] {
   const words = query.trim().toLocaleLowerCase("ru");
   if (words === "") return partners;
+  const digits = /^[\d\s()+.\p{Dash}]+$/u.test(words) ? words.replace(/\D/gu, "") : "";
+  // «0555…» — местная запись: в сохранённом «+996 555…» этого нуля нет.
+  const numbers = digits.length < 5 ? [] : [digits, ...(digits.startsWith("0") ? [digits.slice(1)] : [])];
+  const byNumber = (value: string) => !value.includes("@") && numbers.some((number) => value.replace(/\D/gu, "").includes(number));
   return partners.filter((partner) =>
-    [partner.name, partner.city, partner.country, ...partner.addresses].join("\n").toLocaleLowerCase("ru").includes(words));
+    [partner.name, partner.city, partner.country, ...partner.addresses].join("\n").toLocaleLowerCase("ru").includes(words)
+    || partner.addresses.some(byNumber));
 }
 
 /** Сколько последних сообщений открывается сразу, сколько добавляет «Показать раньше» и сколько отдаёт база. */
@@ -292,8 +297,11 @@ export function parseB2bLetters(value: unknown): number {
   return Math.min(Math.max(asked, B2B_FEED_PAGE), B2B_FEED_MAX);
 }
 
+/** Как открыт выбранный партнёр: карточка вместо переписки и сколько писем показано. */
+export type B2bView = Readonly<{ about?: boolean; letters?: number }>;
+
 /** Адрес экрана: открытый партнёр, фильтр, карточка и сколько писем показано. */
-export function b2bHref(at: Readonly<{ partner?: string | null; kind?: B2bKind | null; about?: boolean; letters?: number }>): string {
+export function b2bHref(at: B2bView & Readonly<{ partner?: string | null; kind?: B2bKind | null }>): string {
   const query = new URLSearchParams();
   if (at.partner) query.set("partner", at.partner);
   if (at.kind) query.set("kind", at.kind);

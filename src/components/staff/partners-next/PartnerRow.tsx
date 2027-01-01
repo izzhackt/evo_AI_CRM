@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { StatusChip } from "@/components/staff/blocks/StatusChip";
-import { B2B_HOME_COUNTRY, B2B_KIND_LABELS, B2B_TODO_LABELS, b2bHref, b2bTodo, type B2bBoardPartner, type B2bKind } from "@/lib/v3/b2b";
+import { B2B_HOME_COUNTRY, B2B_KIND_LABELS, B2B_TODO_LABELS, b2bHref, b2bTodo, type B2bBoardPartner, type B2bKind, type B2bView } from "@/lib/v3/b2b";
 import { chatDayLabel, chatTime } from "@/lib/v3/whatsapp-chat";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +13,8 @@ function when(at: string, nowIso: string): string {
 }
 
 /** Две строки: кто и когда; ниже — что с ним сделать и откуда он, если не отсюда, а без дела — начало последнего сообщения. */
-export function PartnerRow({ partner, selected, kind, nowIso }: Readonly<{
-  partner: B2bBoardPartner; selected: boolean; kind: B2bKind | null; nowIso: string;
+export function PartnerRow({ partner, selected, kind, view, nowIso }: Readonly<{
+  partner: B2bBoardPartner; selected: boolean; kind: B2bKind | null; view?: B2bView; nowIso: string;
 }>) {
   const todo = b2bTodo(partner);
   const abroad = partner.country && partner.country !== B2B_HOME_COUNTRY ? partner.country : null;
@@ -23,8 +23,8 @@ export function PartnerRow({ partner, selected, kind, nowIso }: Readonly<{
     : [B2B_KIND_LABELS[partner.kind], partner.city].filter(Boolean).join(", ");
   return (
     <li>
-      <Link href={b2bHref({ partner: partner.id, kind })} prefetch={false} aria-current={selected ? "true" : undefined}
-        // Открытый партнёр остаётся на экране, начатый под перепиской текст не пропадает.
+      <Link href={b2bHref({ ...(selected ? view : null), partner: partner.id, kind })} prefetch={false} aria-current={selected ? "true" : undefined}
+        // Открытый партнёр остаётся на экране: вкладка, раскрытая история и начатый под перепиской текст не пропадают.
         data-keeps-input={selected ? "" : undefined}
         className={cn("grid grid-cols-[minmax(0,1fr)] gap-1 rounded-ctl px-2 py-2.5 focus-visible:-outline-offset-2!",
           selected ? "bg-accent-weak" : "hover:bg-surface-2")}>

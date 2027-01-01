@@ -4,7 +4,7 @@ import { SearchIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
-import { b2bOfKind, b2bSearch, type B2bBoardPartner, type B2bKind } from "@/lib/v3/b2b";
+import { b2bOfKind, b2bSearch, type B2bBoardPartner, type B2bKind, type B2bView } from "@/lib/v3/b2b";
 
 import { PartnerKindFilter } from "./PartnerKindFilter";
 import { PartnerList } from "./PartnerList";
@@ -15,9 +15,9 @@ import { PartnerList } from "./PartnerList";
  * поиск не сбрасывает. Фильтр по виду — в адресе.
  * Поручение агенту (`command`) прибито к низу левой колонки: список прокручивается над ним.
  */
-export function PartnersWorkspace({ partners, selectedId, kind = null, nowIso, title, command = null, children }: Readonly<{
-  partners: readonly B2bBoardPartner[]; selectedId: string | null; kind?: B2bKind | null; nowIso: string; title: React.ReactNode;
-  command?: React.ReactNode; children: React.ReactNode;
+export function PartnersWorkspace({ partners, selectedId, kind = null, view, nowIso, title, command = null, children }: Readonly<{
+  partners: readonly B2bBoardPartner[]; selectedId: string | null; kind?: B2bKind | null; view?: B2bView; nowIso: string;
+  title: React.ReactNode; command?: React.ReactNode; children: React.ReactNode;
 }>) {
   const [query, setQuery] = useState("");
   const shown = b2bSearch(b2bOfKind(partners, kind), query);
@@ -31,9 +31,9 @@ export function PartnersWorkspace({ partners, selectedId, kind = null, nowIso, t
             <Input type="search" aria-label="Найти партнёра" placeholder="Название, город, почта" className="pl-9" value={query}
               onChange={(event) => setQuery(event.target.value)} />
           </div>
-          <PartnerKindFilter partners={partners} selectedId={selectedId} kind={kind} />
+          <PartnerKindFilter partners={partners} selectedId={selectedId} kind={kind} view={view} />
         </div>
-        <PartnerList partners={shown} selectedId={selectedId} kind={kind} nowIso={nowIso} searching={query.trim() !== ""} />
+        <PartnerList partners={shown} selectedId={selectedId} kind={kind} view={view} nowIso={nowIso} searching={query.trim() !== ""} />
         {command ? <div className="border-t border-border">{command}</div> : null}
       </div>
       {children}

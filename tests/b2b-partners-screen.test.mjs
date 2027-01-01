@@ -583,6 +583,25 @@ test("the list is filtered by kind from the address, and search finds a country 
   assert.equal(render({}).includes("Категория:"), false, "one kind only: nothing to filter");
 });
 
+test("a phone is found however it was written, by five digits or more", () => {
+  const partners = [uni(5, { addresses: ["+996 (000) 12-34-56", "office@north.invalid"] })];
+  for (const typed of ["0000 123456", "996 000 12 34", "+996000123456"]) assert.equal(b2bSearch(partners, typed).length, 1, typed);
+  for (const typed of ["55 99 123", "1 2 3 4"]) assert.equal(b2bSearch(partners, typed).length, 0, typed);
+});
+
+test("choosing a category or the open row keeps the card tab and how far the history is opened", () => {
+  const long = card({ feed: Array.from({ length: 40 }, (_, n) => letter(100 + n)), feedTotal: 41 });
+  const html = render({ card: long, about: true, kind: "school" });
+  const rows = [...html.matchAll(/<li><a href="(\/partners[^"]+)"/g)].map((match) => match[1].replaceAll("&amp;", "&"));
+  assert.deepEqual(rows, [`/partners?partner=${id(2)}&kind=school&view=about&letters=40`, `/partners?partner=${id(3)}&kind=school`,
+    `/partners?partner=${id(4)}&kind=school`]);
+  const { PartnerKindFilter } = load("src/components/staff/partners-next/PartnerKindFilter.tsx");
+  const hrefs = (node) => Array.isArray(node) ? node.flatMap(hrefs) : !node?.props ? []
+    : [...(node.props.href ? [node.props.href] : []), ...hrefs(node.props.children)];
+  const filter = PartnerKindFilter({ partners: board.value.partners, selectedId: id(2), kind: "school", view: { about: true, letters: 40 } });
+  assert.deepEqual(hrefs(filter), [`/partners?partner=${id(2)}&view=about&letters=40`, `/partners?partner=${id(2)}&kind=school&view=about&letters=40`]);
+});
+
 test("a partner's country is in the list when it is not at home, and in the header and the card", () => {
   const html = render({ board: ready([uni(3), uni(4, { country: "Кыргызстан" })]), card: card({}, { country: "Китай" }), selectedId: id(2) });
   assert.equal(html.match(/title="Китай"/g)?.length, 1, "only the partner abroad");

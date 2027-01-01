@@ -59,7 +59,8 @@ export function PartnersScreen({ board, card, selectedId, kind = null, about = f
     <main className="flex w-full flex-col bg-surface md:min-h-0 md:flex-1">
       <div className="flex min-h-0 flex-1 flex-col" data-testid="v3-partners">
         {ready && !empty ? (
-          <PartnersWorkspace partners={ready.partners} selectedId={selectedId} kind={kind} nowIso={nowIso} title={title} command={command}>
+          <PartnersWorkspace partners={ready.partners} selectedId={selectedId} kind={kind} nowIso={nowIso} title={title} command={command}
+            view={{ about, letters: card?.status === "ready" ? card.value.feed.length : undefined }}>
             {openPartner(card, kind, about, readOnly, nowIso)}
           </PartnersWorkspace>
         ) : (

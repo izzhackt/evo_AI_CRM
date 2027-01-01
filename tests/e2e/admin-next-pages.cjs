@@ -84,7 +84,6 @@ const settingsSource = require(join(ROOT, "src/lib/v3/settings-source.ts"));
 const { settingsIntegrations } = require(join(ROOT, "src/lib/v3/settings-health.ts"));
 const telephonyAdmin = require(join(ROOT, "src/lib/server/platform-telephony-admin.ts"));
 const reportLinks = require(join(ROOT, "src/lib/v3/report-links-source.ts"));
-const onecExport = require(join(ROOT, "src/lib/v3/onec-export-source.ts"));
 const staffWorkspace = require(join(ROOT, "src/lib/v3/staff-workspace-source.ts"));
 const staffRoles = require(join(ROOT, "src/lib/server/staff-roles-service.ts"));
 const deletion = require(join(ROOT, "src/lib/v3/account-deletion-source.ts"));
@@ -109,8 +108,6 @@ settingsSource.readWhatsAppConnection = async () => (scenario.wazzup ? { status:
 telephonyAdmin.readTelephonyAdmin = async () => S.telephonyRead();
 reportLinks.readReportLink = async (_actor, key) => (key === "finance" && scenario.finance === "denied" ? { status: "denied" } : S.REPORT_LINK(key, key === "finance" ? scenario.finance === "configured" : scenario.reports));
 staffWorkspace.readStaffWorkspace = async () => S.STAFF_DATA;
-// Блок «Выгрузка в 1С» проверяют tests/onec-export.test.mjs и tests/finance-dashboard.test.mjs; здесь права на него нет.
-onecExport.readOnecStatus = async () => ({ status: "denied" });
 staffRoles.readStaffRoles = async () => S.ROLE_WORKSPACE;
 deletion.readAccountDeletionQueue = async () => ({ status: "ready", rows: S.DELETION_ROWS });
 deletion.readAccountDeletionDetail = async (_actor, requestId) => {

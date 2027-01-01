@@ -193,8 +193,6 @@ test("«Финансы» opens for the real Admin and a holder of finance.read.f
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => ({ status: "denied" }) },
     "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
     "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
-    "@/lib/v3/onec-export-source": { readOnecStatus: async () => ({ status: "denied" }) },
-    "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView: () => null },
   });
   // «Новый вид» — единственный вид (#1327): страница отдаёт ленивому входу данные, экран рисует `FinanceNextPage`.

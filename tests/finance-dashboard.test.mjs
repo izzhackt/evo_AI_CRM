@@ -223,21 +223,17 @@ test("the page: the dashboard sits above the debts and Looker; without any read 
       "@/lib/v3/student-debts-source": { readStudentDebts: async () => reads.debts },
       "@/lib/v3/month-received-source": { readMonthReceived: async (_actor, year, month) => { calls.push([year, month]); return reads.received; } },
       "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => reads.schedule },
-      "@/lib/v3/onec-export-source": { readOnecStatus: async () => reads.onec },
-      "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) },
       "@/components/staff/sales-next/SalesTabView": { SalesTabView: () => null },
     });
     const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({ tab: "finance" }) });
     const html = renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
     return { html, calls };
   };
-  const onec = { status: "ok", value: { today: "2026-12-31", firstFrom: null, last: null, pending: null, held: [], heldCount: 0, batches: [] } };
-  const shown = await page({ received, debts, schedule: available(), onec });
+  const shown = await page({ received, debts, schedule: available() });
   assert.equal(shown.calls.length, 1);
-  const order = ['data-testid="v3-finance-dashboard"', 'data-testid="v3-onec-export"', 'id="debts"', "Цифры — из Google Таблицы финансиста"]
-    .map((part) => shown.html.indexOf(part));
-  assert.ok(order[0] >= 0 && order.every((at, i) => i === 0 || order[i - 1] < at), String(order));
+  const order = ['data-testid="v3-finance-dashboard"', 'id="debts"', "Цифры — из Google Таблицы финансиста"].map((part) => shown.html.indexOf(part));
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], String(order));
   assert.equal((shown.html.match(/Курс EVO:/gu) ?? []).length, 1, "the rate is named once");
-  const hidden = await page({ received: { status: "denied" }, debts: { status: "denied" }, schedule: { status: "denied" }, onec: { status: "denied" } });
-  assert.doesNotMatch(hidden.html, /v3-finance-dashboard|v3-onec-export/u);
+  const hidden = await page({ received: { status: "denied" }, debts: { status: "denied" }, schedule: { status: "denied" } });
+  assert.doesNotMatch(hidden.html, /v3-finance-dashboard/u);
 });

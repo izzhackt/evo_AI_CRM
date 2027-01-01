@@ -87,7 +87,7 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
       return (
         <NextRules
           agentKey={key} configVersion={detail.configVersion} current={detail.instructionsOverride?.trim() ? detail.instructionsOverride : (defaults.instructions ?? "")}
-          isOverride={Boolean(detail.instructionsOverride?.trim())} defaultText={defaults.instructions ?? ""} starter={defaults.starter ?? ""}
+          isOverride={Boolean(detail.instructionsOverride?.trim())} defaultText={defaults.instructions ?? ""} starter={defaults.starter ?? ""} prohibitions={defaults.prohibitions ?? ""}
           canEdit={canEdit} runtimeConfigured={runtimeConfigured}
         />
       );

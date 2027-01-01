@@ -66206,6 +66206,90 @@ Reviewer notes: pending independent review on the exact PR head.
   тесты поведения доски и меню, проход по одноразовому стенду с выдуманными данными (1000 лидов, 120 партнёров) и замер
   доски до и после.
 
+## 2027-01-01 - Event runs of agents: one at a time, own chat only, missed events queued
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture; acceptance criteria.
+
+Affected plan section: AI agents, event triggers (website lead, incoming WhatsApp).
+
+Reason: MCP tools identify the agent, not the run, so parallel event runs of one agent could read each other's chats; lists and search were not limited at all; messages that arrived during a run, in the same five-minute window or over the daily cap were dropped.
+
+Decision: one open event run per agent (a run whose session may exist, including `start_lost`, still counts for an hour); continuing any conversation of that agent is refused while another event run is open, and a continued event run holds its boundary again; an event whose run never started (`rate_limited`, `anthropic_error`, `start_lost`) stays queued, retried five minutes apart, three starts in all; during it only the event's chat, lead, case and client plus references without client data are open; events wait in `ai_agent_event_queue` and are claimed on the next event or maintenance pass, longest since the last try first; a wake-up without a chat id queues unanswered chats instead of starting an organisation-wide run. No switch is turned on by this change.
+
+Validation impact: SQL suite `platform_ai_agent_event_queue.sql` in the migration boundary; dispatch, maintenance, MCP and webhook tests updated.
+
+Reviewer notes: while an event run is open, a staff «Поручить» to the same agent is limited the same way (tools cannot tell runs apart). An open «Авто» run of a curator keeps its case tools; its cases are also readable by an event run of the same agent that is open at the same time (that union is how «Авто» was built, not changed here).
+
+## 2027-01-02 - Closer prepares no reply on an incoming message
+
+Date: 2027-01-02, workspace timezone.
+
+Author: Claude (closer-common thread), working rule set by the lead session of the agent fix plan (on the owner's decision that one assistant answers the client); the owner has not seen this rule yet.
+
+Change type: acceptance criteria.
+
+Affected plan section: AI agents, Closer (`sales`), incoming WhatsApp event.
+
+Reason: the chat assistant and Closer could prepare two different drafts for one client message.
+
+Decision: on an incoming-message event only the chat assistant writes the reply. Closer in that run keeps notes and tasks; `send_message` to that client (the chat, another chat of the same lead, or the case portal) returns a plain `not_created` result from the database. Drafts stay for website requests, staff assignments (an authority code always works) and staff-prepared follow-ups; «Одобрить и отправить» is unchanged. Cost: by day a ready draft no longer appears by itself; the seller presses «Помочь с ответом».
+
+Validation impact: new SQL suite `platform_ai_agent_closer_no_reply.sql` in the migration boundary.
+
+Reviewer notes: the database identifies the agent, not the run, so while such a run is open (up to an hour) Closer also refuses a code-less draft to that client from a staff assignment. A saved «Правила агента» text for Closer replaces the new rules; the refusal still holds.
+
+## 2027-01-01 - One place answers who handles an incoming message
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture.
+
+Affected plan section: AI agents and the chat assistant, incoming WhatsApp and Instagram.
+
+Reason: the night mode, the partner agent and the sales agent each needed to know whether a chat belongs to sales, to a partner or to a student, and were about to answer that separately.
+
+Decision: `platform_private.inbound_route_v1` (service wrapper `platform.inbound_route_v1`) answers `student`, `partner` or `sales` with a reason, channel and ids; the partner part is `platform_private.inbound_partner_v1`, which the partner agent may replace with its own rule. Read only; no caller is switched to it by this change.
+
+Validation impact: SQL suite `platform_inbound_route.sql` in the migration boundary.
+
+## 2027-01-02 - Shared agent prohibitions are always added; saved rules show their differences
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: architecture and acceptance criteria.
+Affected plan section: AI agents prompt assembly, the 27.12.2026 decision that the code adds nothing to a saved text.
+Reason: owner's fix plan of 01.01.2027: keep the shared prohibitions in one place that is always added to every agent, and show how a saved text differs from the repository standard.
+Decision: the prohibitions move from `_shared/preamble.md` to `_shared/prohibitions.md`; `effectiveAiAgentInstructions` appends them to the saved or standard rules. The CRM field holds the rules only. «Правила агента» shows «Общие запреты» (collapsed) and, for a saved text, a tab «Отличия».
+Validation impact: agent content, runtime, MCP, UI and database contract tests; the client bundle check also looks for the prohibitions.
+Reviewer notes: after release the enabled agents receive the new prompt through automatic sync and open chats with their next message; disabled agents show that they need a sync. A saved text copied from the old standard keeps its copy of the moved sections, so they are sent twice until the text is reset or edited.
+
+## 2027-01-02 · «Похоже на сотрудничество»: кнопка в чате (ветка `feat/partnership-button`)
+
+- Что: под пометкой помощника «Перевести в Сотрудничество» (обычная смена этапа лида этого чата) и «Не сотрудничество».
+  Миграция добавляет скрытые пометки и две функции для сотрудников с доступом к помощнику в этом чате.
+- Лид из «Неразобранного» кнопкой не переводится (этап лида без ответственного не меняют, решение 28.12.2026): вместо кнопки
+  сказано сначала взять лид. Уже переведённый лид считается переведённым.
+- Скрытая пометка в этом чате не возвращается: CRM не отличает новую причину от пересказа старой.
+- Ничего не отправляется клиенту и не включается.
+
+## 2027-01-02 - AI knowledge search skips pages «На уточнении»
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: acceptance criteria.
+Affected plan section: knowledge search of the AI agents and the chat assistant.
+Reason: owner's fix plan of 01.01.2027, shared layer item 1: a page with an open question must not be used by AI.
+Decision: migration `platform_ai_knowledge_review_filter` (number given before merge) adds the pages with a review question, and their copies among the assistant documents, to what `search_knowledge` and the assistant ranking already hide. Staff search is unchanged. Search over knowledge-base files is a separate piece and is not built.
+Review fixes of 02.01: a confirmed lab answer built on such a page is not served while the question is open; a question appearing or being answered raises the knowledge version, so prepared assistant drafts go stale; the editor's assistant mark says the page is skipped until the question is answered.
+Validation impact: new SQL suite in the authorization chain; one browser test for the mark.
+Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release. This part goes after the chat-assistant change (PR 1964) and is built on its branch.
+
 ## 2027-01-02 · «Gmail для B2B»: подключение ящика партнёров (ветка `feat/b2b-gmail`)
 
 - Scope: план исправления агентов §6.2, п. 3: один ящик `evoadmissions@gmail.com` для «Партнёров»: вход в настройках,

@@ -58,6 +58,37 @@ export function fakeRpc(handlers = {}) {
   return { client, calls, called };
 }
 
+/**
+ * Очередь событий базы в памяти: положили — взяли по одному на агента (взятое уходит). `busy` — агенты, у которых в первую
+ * выборку «открыт запуск»: приложение должно закрыть законченные и взять ещё раз. Что и когда база убирает из очереди,
+ * проверяет supabase/tests/platform_ai_agent_event_queue.sql.
+ */
+export function eventQueue({ sweep = [], busy = [] } = {}) {
+  const rows = [];
+  const pending = new Set(busy);
+  return {
+    rows,
+    handlers: {
+      ai_agent_runtime_event_defer_v1: (args) => {
+        rows.push({ agentKey: args.p_key, kind: args.p_trigger_kind, ref: args.p_ref });
+        return { data: { queued: true } };
+      },
+      ai_agent_runtime_event_sweep_v1: () => {
+        for (const ref of sweep) rows.push({ agentKey: "sales", kind: "whatsapp_inbound", ref });
+        return { data: { queued: sweep.length } };
+      },
+      ai_agent_runtime_event_claim_v1: () => {
+        const taken = new Map();
+        for (const row of rows) if (!pending.has(row.agentKey) && !taken.has(row.agentKey)) taken.set(row.agentKey, row);
+        for (const row of taken.values()) rows.splice(rows.indexOf(row), 1);
+        const blocked = [...pending].filter((key) => rows.some((row) => row.agentKey === key));
+        pending.clear();
+        return { data: { items: [...taken.values()], busy: blocked } };
+      },
+    },
+  };
+}
+
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 export { json as jsonResponse };

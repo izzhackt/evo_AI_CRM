@@ -51,7 +51,7 @@ export function CaseCabinetReset({ studentCaseId, requestId, login, email, label
     };
     return (
       <div key="done" ref={doneRef} tabIndex={-1} aria-labelledby={`${id}-done`} className="space-y-2 text-sm text-fg-2"
-        data-testid="case-cabinet-reset-done">
+        data-testid="case-cabinet-reset-done" data-shows-sign-in={signIn ? "" : undefined}>
         <p id={`${id}-done`} role="alert" className="t-body-compact text-danger">{cabinetWords.once.warning}</p>
         {signIn}
         <p>{cabinetWords.reset.temporary}: <span className="font-mono text-fg">{password}</span></p>

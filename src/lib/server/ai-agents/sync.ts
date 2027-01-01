@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { effectiveAiAgentInstructions } from "../../../content/ai-agents/index.ts";
 import {
-  AI_AGENT_DISABLED_BUILTIN_TOOLS,
+  aiAgentBuiltinToolConfigs,
   AI_AGENTS_CLAUDE_MCP_SERVER_NAME,
   AI_AGENT_RUNTIME_RPC,
   ANTHROPIC_API,
@@ -42,6 +42,10 @@ import { userMessageEvent } from "./runs.ts";
  */
 
 export const AI_AGENTS_ENVIRONMENT_NAME = "evo-crm-agents";
+/** Отдельная среда агента «Партнёры»: сеть открыта (веб-поиск и чтение страниц); у остальных — только хост MCP. */
+export const AI_AGENTS_B2B_ENVIRONMENT_NAME = "evo-crm-agents-b2b";
+
+const environmentName = (key: AiAgentKey): string => (key === "b2b" ? AI_AGENTS_B2B_ENVIRONMENT_NAME : AI_AGENTS_ENVIRONMENT_NAME);
 
 const inFlight = new Set<string>();
 
@@ -123,18 +127,26 @@ function describeAnthropicError(error: AnthropicApiError): string {
   return "Claude вернул ошибку — повторите позже";
 }
 
-/** Среда с именем `evo-crm-agents` в Claude: находится по имени среди неархивных, иначе создаётся. */
+/**
+ * Среда агента в Claude: находится по имени среди неархивных, иначе создаётся. Обычная (`evo-crm-agents`) ограничена
+ * хостом MCP. У «Партнёров» своя с открытой сетью: при `limited` список разрешённых хостов действует и на web_search /
+ * web_fetch (platform.claude.com/docs/en/managed-agents/environments). Песочница этого агента не запускает bash и ничего
+ * не пишет (`aiAgentBuiltinToolConfigs`).
+ */
 async function findOrCreateEnvironment(
-  anthropic: AnthropicClient, mcpUrl: string,
+  anthropic: AnthropicClient, mcpUrl: string, key: AiAgentKey,
 ): Promise<Readonly<{ id: string; created: boolean }>> {
-  const existing = (await anthropic.environments.list()).find((item) => item.name === AI_AGENTS_ENVIRONMENT_NAME && !item.archived_at);
+  const name = environmentName(key);
+  const existing = (await anthropic.environments.list()).find((item) => item.name === name && !item.archived_at);
   const existingId = existing ? stringOrNull(existing.id) : null;
   if (existingId) return { id: existingId, created: false };
   const made = await anthropic.environments.create({
-    name: AI_AGENTS_ENVIRONMENT_NAME,
+    name,
     config: {
       type: "cloud",
-      networking: { type: "limited", allowed_hosts: [mcpHost(mcpUrl)], allow_mcp_servers: true },
+      networking: key === "b2b"
+        ? { type: "unrestricted" }
+        : { type: "limited", allowed_hosts: [mcpHost(mcpUrl)], allow_mcp_servers: true },
     },
   });
   const madeId = stringOrNull(made.id);
@@ -165,7 +177,7 @@ async function resolveSharedEnvironment(args: Readonly<{
     const claim = await callRpc(client, AI_AGENT_RUNTIME_RPC.environmentClaim, { p_organization_id: organizationId, p_key: key });
     if (!claim.ok) {
       if (!isMissingRpc(claim)) throw new Error("environment_claim_failed");
-      const found = await findOrCreateEnvironment(anthropic, mcpUrl);
+      const found = await findOrCreateEnvironment(anthropic, mcpUrl, key);
       await record({ status: "pending", environmentId: found.id });
       return found;
     }
@@ -178,7 +190,7 @@ async function resolveSharedEnvironment(args: Readonly<{
     const token = data.status === "claimed" ? stringOrNull(data.claimToken) : null;
     if (token) {
       try {
-        const found = await findOrCreateEnvironment(anthropic, mcpUrl);
+        const found = await findOrCreateEnvironment(anthropic, mcpUrl, key);
         // Следующий держатель аренды увидит среду только если она записана: иначе он создал бы вторую.
         const recorded = await record({ status: "pending", environmentId: found.id });
         if (!recorded.ok) throw new Error("environment_record_failed");
@@ -451,14 +463,14 @@ export async function runAiAgentSync(
   try {
     await record({ status: "pending" });
 
-    // 1. Среда: одна на все агенты (под арендой в БД), сеть ограничена хостом MCP.
+    // 1. Среда: общая для агентов с данными CRM (под арендой в БД), у «Партнёров» своя.
     let environmentId = config.environmentId;
     if (!environmentId) {
       const shared = await resolveSharedEnvironment({ client, anthropic, deps, organizationId, key, mcpUrl, record });
       environmentId = shared.id;
       created.environment = shared.created;
     } else if (config.mcpUrl && normalizeUrl(config.mcpUrl) !== normalizeUrl(mcpUrl)) {
-      warnings.push("Адрес MCP изменился: проверьте список разрешённых хостов среды evo-crm-agents в Claude Console");
+      warnings.push(`Адрес MCP изменился: проверьте список разрешённых хостов среды ${environmentName(key)} в Claude Console`);
     }
 
     // 2. Vault агента.
@@ -524,10 +536,11 @@ export async function runAiAgentSync(
       tools: [
         // Интернета у агентов нет (решение владельца 24.10.2026): web_search и web_fetch выключены поштучно,
         // остальной набор (bash и файловые инструменты) работает: platform.claude.com/docs/en/managed-agents/tools.
+        // Исключение — «Партнёры»: веб открыт, bash и запись выключены.
         {
           type: ANTHROPIC_API.agentToolset,
           default_config: permission,
-          configs: AI_AGENT_DISABLED_BUILTIN_TOOLS.map((name) => ({ name, enabled: false })),
+          configs: aiAgentBuiltinToolConfigs(key),
         },
         { type: "mcp_toolset", mcp_server_name: AI_AGENTS_CLAUDE_MCP_SERVER_NAME, default_config: permission },
       ],

@@ -147,6 +147,8 @@ const documents = {
       await clickRow(page, key, rowOf(page, key, "Компания"), 1);
       await page.getByRole("navigation", { name: "Путь к папке" }).waitFor();
       report(`${label}: a folder row opens the folder and shows the path`, /Документы\s*Компания/u.test((await page.getByRole("navigation", { name: "Путь к папке" }).innerText()).replace(/\s+/gu, " ")) && await rowOf(page, key, "Бланки договоров").isVisible(), null);
+      const address = await page.evaluate(() => window.__harness.history.at(-1));
+      report(`${label}: the open folder is kept in the address`, new URLSearchParams(address).get("documentFolder") === "company", address);
       // Поиск идёт по файлам всех папок, под названием — папка.
       await page.getByRole("searchbox", { name: "Поиск документов" }).fill("Аттестат");
       const found = rowOf(page, key, "Аттестат — скан.pdf");

@@ -10,6 +10,21 @@ export type FileEntry =
 
 const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, "ru");
 
+/** Открытая папка живёт в адресе: обновление страницы и «Назад» браузера возвращают её. В адресе только id, без имён. */
+const FOLDER_PARAM = "documentFolder";
+
+export function folderFromAddress(folders: readonly KnowledgeFolder[], search: Pick<URLSearchParams, "get">): string | null {
+  const requested = search.get(FOLDER_PARAM);
+  return requested && folders.some((folder) => folder.id === requested) ? requested : null;
+}
+
+export function folderAddress(location: Readonly<{ pathname: string; search: string }>, folderId: string | null): string {
+  const query = new URLSearchParams(location.search);
+  if (folderId) query.set(FOLDER_PARAM, folderId); else query.delete(FOLDER_PARAM);
+  const text = query.toString();
+  return text ? `${location.pathname}?${text}` : location.pathname;
+}
+
 /**
  * Что показывает «Документы» для текущей папки и запроса: без запроса — подпапки и файлы папки; с запросом — файлы всех
  * уже загруженных папок, в названии которых есть слово (под названием — папка), и папки студентов с таким именем.

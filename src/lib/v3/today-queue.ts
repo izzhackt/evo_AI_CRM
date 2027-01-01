@@ -29,7 +29,7 @@ import type { StudentCaseQueueRow } from "../platform-student-case-queue-contrac
 import { isLeadSource, requestLeadTab } from "../requests-queue-contract.ts";
 import { dayInOrganizationTimezone, platformTaskDeadlineSortTime, projectPlatformTaskDeadline } from "../platform-task-deadline.ts";
 import { queueTaskFromCase, queueTaskFromStaff, taskIsOpen, type QueueTask } from "./task-queue.ts";
-import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
+import { caseStageTitle, salesStageTitle } from "./stages.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import type { WaitingChat } from "./today-inbox.ts";
 import { leadDisplayName, source as sourceWord } from "./wording.ts";
@@ -74,7 +74,8 @@ export const TODAY_SOURCE_BANDS: Readonly<Record<TodaySource, readonly TodayBand
   // «Ждут вас» у студентов — документы на проверке куратора (`todayDocumentItem`); срочное несут задачи (миграция 450).
   students: ["waiting", "no_step"],
   handoffs: ["waiting"],
-  leads: ["overdue", "today", "no_step", "upcoming"],
+  // «Просрочено» — только у задач: шаг лида с прошедшим сроком стоит в «Сегодня».
+  leads: ["today", "no_step", "upcoming"],
   requests: ["calls", "waiting"],
   chats: ["waiting"],
   inbox: ["waiting"],
@@ -404,7 +405,7 @@ export function todayStudentItems(rows: readonly StudentCaseQueueRow[], _today: 
       who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
       reason: "шаг не задан",
       note: "Назначить шаг",
-      stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
+      stage: caseStageTitle(row),
       due: null,
       since: null,
       waitingDays: null,
@@ -440,7 +441,7 @@ function todayDocumentItem(row: StudentCaseQueueRow): TodayItem | null {
     who: { name: row.studentDisplayName, href: studentHref(row.studentCaseId) },
     reason: `на проверке: ${documentsWord(submitted)}`,
     note: `Проверить: ${documentsWord(submitted)}`,
-    stage: admissionsStageTitle(row.pipelineStage, row.admissionsDirection),
+    stage: caseStageTitle(row),
     due: null,
     since: row.documents?.oldestSubmittedAt ?? null,
     waitingDays: null,
@@ -458,7 +459,7 @@ export function todayHandoffItems(rows: readonly StudentCaseQueueRow[], options:
   const items: TodayItem[] = [];
   for (const row of rows) {
     const who = { name: row.studentDisplayName, href: studentHref(row.studentCaseId) };
-    const stage = admissionsStageTitle(row.pipelineStage, row.admissionsDirection);
+    const stage = caseStageTitle(row);
     if (row.attentionFlags.includes("awaiting_ack") && curatedBy(row, options.curator ?? null)) {
       items.push(Object.freeze({
         key: `student:${row.studentCaseId}`, source: "handoffs", band: "waiting", title: "Принять дело", who,
@@ -478,8 +479,9 @@ export function todayHandoffItems(rows: readonly StudentCaseQueueRow[], options:
 
 /**
  * Мои лиды из чтения доски продаж: только рабочие этапы (переданный лид —
- * колонка «Переданы», его работа закончена). Срок следующего действия — то
- * же слово доски: «Просрочено», «Сегодня», «Без действия» (срок не
+ * колонка «Переданы», его работа закончена). Срок следующего действия:
+ * сегодня или уже прошёл — «Сегодня» («просроченной» бывает только задача,
+ * решение владельца 16.12; у строки стоит сама дата), «Без действия» (срок не
  * назначен), позже — «Ближайшие 14 дней».
  */
 export function todayLeadItems(leads: readonly PipelineLead[], today: string): readonly TodayItem[] {
@@ -488,8 +490,7 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
   for (const lead of leads) {
     if (lead.stageKey === "handed_off") continue;
     const dueOn = lead.workflow.nextActionDueDate;
-    const band: TodayBand | null = lead.due === "overdue" ? "overdue"
-      : lead.due === "today" ? "today"
+    const band: TodayBand | null = lead.due === "overdue" || lead.due === "today" ? "today"
       : lead.due === "none" ? "no_step"
       : dueOn !== null && dueOn <= horizon ? "upcoming" : null;
     if (band === null) continue;
@@ -499,8 +500,7 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
       band,
       title: lead.nextAction ?? "Назначить следующее действие",
       who: { name: leadDisplayName(lead.source, lead.name, lead.phone), href: queueHref("/profile", { id: lead.id }) },
-      reason: band === "overdue" ? "действие просрочено"
-        : band === "today" ? "действие на сегодня"
+      reason: lead.due === "today" ? "действие на сегодня"
         : band === "no_step" ? lead.nextAction ? "срок не назначен" : "действие не назначено"
         : "следующее действие",
       note: band !== "no_step" ? lead.nextAction : lead.nextAction ? `${lead.nextAction} · срока нет` : "Назначить шаг",

@@ -80,5 +80,6 @@ export type SalesSavedData = Readonly<{
   name: string;
   facts: string;
   caseCreated: boolean;
-  openHref: string | null;
+  /** Куда ведёт кнопка и как она называется: дело — «Открыть дело», лид — «Открыть лида». */
+  open: Readonly<{ href: string; label: string }> | null;
 }>;

@@ -17,6 +17,12 @@ import {
 // `student_catalog_preparations_v2` / `staff_case_catalog_preparations_v2`. Запись строгая, чтение терпимое
 // (правило 3): нужные ключи обязательны и проверяются, лишние ключи ответа пропускаются.
 
+/**
+ * Страны, вузы которых база принимает в подготовку из каталога (`select_catalog_program`, 392); для остальных стран
+ * продукта (Польша, Австрия, Германия) доступна только заявка вручную. Тест сверяет список с миграцией.
+ */
+export const CATALOG_PREPARATION_COUNTRIES: ReadonlySet<string> = new Set(["CN", "MY", "AE", "TR", "IT", "CZ"]);
+
 /** Keep this intent unchanged until the server confirms the result. */
 export type CatalogPreparationIntent = Readonly<{
   studentCaseId: string;

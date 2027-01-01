@@ -1,4 +1,5 @@
 import { decimal, toMinor } from "./lead-sale-conditions-form-values.ts";
+import { moneyInputProblem } from "./money-input.ts";
 import { parseSalesUuid } from "./platform-sales-register-contract.ts";
 
 /**
@@ -78,14 +79,18 @@ export function caseCostFieldValues(cost: CaseServiceCost): Readonly<{ amount: s
 
 export type CaseCostChange =
   | Readonly<{ kind: "none" }>
-  | Readonly<{ kind: "invalid"; reason: "amount" | "empty" | "below_paid" | "currency" }>
+  | Readonly<{ kind: "invalid"; reason: "amount" | "too_large" | "empty" | "below_paid" | "currency" }>
   | Readonly<{ kind: "save"; costMinor: string; currency: CaseCostCurrency }>;
 
 /** Что из набранного отправлять. Пустое поле у дела без стоимости — не правка; стереть указанную стоимость нельзя. */
 export function caseCostChange(cost: CaseServiceCost, amount: string, currency: string): CaseCostChange {
   const minor = toMinor(amount);
   if (minor === "") return cost.costMinor === null ? { kind: "none" } : { kind: "invalid", reason: "empty" };
-  if (minor === "invalid") return { kind: "invalid", reason: "amount" };
+  // Число, только не помещается в суммы CRM (база такую стоимость тоже не примет) — это не «не число».
+  const problem = moneyInputProblem(amount);
+  if (problem === "tooLarge") return { kind: "invalid", reason: "too_large" };
+  // Как в самом поле: число без пробелов (общий разбор сумм пробелы прощает, здесь подсказка их не разрешает).
+  if (problem === "format" || minor === "invalid") return { kind: "invalid", reason: "amount" };
   if (minor === cost.costMinor && currency === cost.currency) return { kind: "none" };
   // Это уже правка. Сохраняются только свои валюты: сумму в чужой (рубли) здесь не меняют.
   if (!isCurrency(currency)) return { kind: "invalid", reason: "currency" };

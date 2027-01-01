@@ -15,6 +15,7 @@ import {
   type PlatformCaseTaskStatus,
 } from "@/lib/platform-admissions-task-contract";
 import { taskStatus } from "@/lib/v3/wording";
+import { VIEW_ONLY_MESSAGE } from "@/lib/view-as";
 
 import type {
   CalendarAssigneeOption,
@@ -25,6 +26,7 @@ import type {
   Day,
 } from "./types";
 import { taskDeadlineInputDefaults } from "./types";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 // h-11 без вертикальных отступов, как QUEUE_FIELD: поля t-body (16/24 px) и
 // выпадающие списки одной высоты 44 px и стоят в ряд без ступеньки.
@@ -69,6 +71,7 @@ const RESULT_COPY: Record<
   saved: "Изменение сохранено.",
   invalid: "Проверьте обязательные поля задачи.",
   forbidden: "У вашей роли нет прав на это изменение.",
+  view_only: VIEW_ONLY_MESSAGE,
   stale: "Задачу уже изменили. Обновите страницу.",
   request_conflict: "Повторите сохранение.",
   unavailable: "Не удалось сохранить. Обновите страницу и повторите.",
@@ -292,8 +295,7 @@ function CalendarChangeTaskForm({
   requestId: string;
 }>) {
   const router = useRouter();
-  // Controlled inputs survive a rejected Action's automatic form reset.
-  // https://react.dev/reference/react/useActionState
+  // Отказ действия не сбрасывает форму (`keepFormValues`): выбранное остаётся и отправится тем же.
   const [status, setStatus] = useState(task.state);
   const [priority, setPriority] = useState(task.priority);
   const [assigneeId, setAssigneeId] = useState(task.assigneeMembershipId);
@@ -339,6 +341,7 @@ function CalendarChangeTaskForm({
       {/* Одна колонка: панель узкая (22rem), и поля 16 px в две колонки
           обрезали имя ответственного и время срока. */}
       <form
+        ref={keepFormValues}
         action={action}
         className="grid gap-3 pt-3"
         data-testid="v3-calendar-task-change-form"

@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  type FormEvent,
 } from "react";
 
 import type { AccountDeletionOpenCount } from "@/lib/account-deletion-contract";
@@ -49,6 +50,7 @@ import {
 import { forgetQuickReplies } from "@/lib/v3/quick-replies-cache";
 import { roleTitle } from "@/lib/v3/wording";
 import { onCreateTaskClick, PaletteButton, PaletteIconButton, ShellCommands } from "@/components/staff/palette/ShellCommands";
+import { mayLeave } from "@/components/staff/ai-agents/useDirtyGuard";
 
 /*
  * Оболочка staff CRM — Э1.2 плана редизайна 25.09.2026
@@ -113,6 +115,11 @@ type MenuBadge = Readonly<{ count: number; name: string }>;
 type MenuBadges = Partial<Record<V3NavigationLinkId, MenuBadge>>;
 
 /** Кружок с числом поверх значка; смысл числа называет доступное имя пункта. */
+/** «Выйти» и выход из просмотра роли уводят со страницы без ссылки: спросить о несохранённых полях. */
+function keepIfUnsaved(event: FormEvent<HTMLFormElement>) {
+  if (!mayLeave()) event.preventDefault();
+}
+
 function CountBadge({ count, className }: { count: number; className: string }) {
   return (
     <span aria-hidden="true" data-testid="v3-shell-badge" className={cn("t-caption absolute min-w-5 rounded-full bg-fg px-1 text-center tabular-nums text-surface", className)}>
@@ -749,7 +756,7 @@ export function AppShell({
               <p className={cn("t-item text-fg", rail && "md:hidden")}>{previewRole}</p>
               {/* Рейка: роль видна подписью, а не только подсказкой. */}
               {rail ? <p aria-hidden="true" className="t-caption hidden text-center text-fg md:block">{previewRole}</p> : null}
-              <form action={selectStaffRolePreviewAction} className={cn("mt-2", rail && "md:flex md:justify-center")}>
+              <form action={selectStaffRolePreviewAction} onSubmit={keepIfUnsaved} className={cn("mt-2", rail && "md:flex md:justify-center")}>
                 <button
                   type="submit"
                   name="role"
@@ -771,10 +778,12 @@ export function AppShell({
               {canCreateTask ? (
                 <IntentPrefetchLink
                   href="/tasks?create=staff"
+                  // Открывает окно здесь же: охрана несохранённых полей не спрашивает.
+                  data-opens-here=""
                   // Э7: диалог «Новая задача» на месте, с контекстом страницы; из листа «Ещё» фокус потом — на «Ещё».
                   onClick={(event) => {
                     const returnFocus = sheetOpen ? moreRef.current : null;
-                    onCreateTaskClick(event, () => router.push(`/tasks?create=staff&open=${crypto.randomUUID()}`), returnFocus, () => closeSheet(false));
+                    onCreateTaskClick(event, () => { if (mayLeave()) router.push(`/tasks?create=staff&open=${crypto.randomUUID()}`); }, returnFocus, () => closeSheet(false));
                   }}
                   className={cn(SHELL_BUTTON, "flex-1", rail && "md:w-11 md:flex-none md:px-0")}
                   {...hint("Создать задачу")}
@@ -829,7 +838,7 @@ export function AppShell({
                   <MenuLink link={navigation.settings} activeId={navigation.activeId} rail={rail} hint={hint(navigation.settings.label)} badge={settingsBadge} onNavigate={closeAfterNavigation} />
                 </div>
               ) : null}
-              <form action={logoutStaffAction} className="shrink-0">
+              <form action={logoutStaffAction} onSubmit={keepIfUnsaved} className="shrink-0">
                 <button
                   type="submit"
                   data-testid="staff-logout"

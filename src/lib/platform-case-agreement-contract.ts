@@ -18,6 +18,8 @@ export type CaseAgreementStatus =
   | "forbidden"
   | "request_conflict"
   | "unavailable"
+  // record_case_payment_v1: 'case_agreement_exceeds_balance' — сумма больше остатка платежа графика.
+  | "over_balance"
   // FIX 7 (adversarial review): save_case_tranche_v1 raises
   // 'case_agreement_tranche_paid' (22023) when an edit would change the
   // amount/currency of an already-paid tranche — previously mapped to the

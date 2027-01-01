@@ -11,7 +11,7 @@ import type { PlatformWhatsAppTransport } from "../platform-whatsapp-transport.t
 export type WazzupTone = "ok" | "warn" | "danger";
 
 /** Первая - под лентой чата (у черновика агента подписи нет), вторая - в карточке канала «Настроек»; в строке «WhatsApp · Wazzup» таблицы их нет (там `detail: null`). */
-export const WAZZUP_READ_ONLY_LINE = "Только чтение: отвечайте в amoCRM или Wazzup.";
+export const WAZZUP_READ_ONLY_LINE = "Только чтение: отвечайте в Wazzup.";
 export const WAZZUP_FALLBACK_LINE = "Запасной путь WAHA выключен, пока работает Wazzup.";
 export const WAZZUP_TITLE = "WhatsApp продаж через Wazzup";
 

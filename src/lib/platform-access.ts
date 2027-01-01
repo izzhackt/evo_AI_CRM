@@ -74,7 +74,7 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
   if (route === "/finance") return staffCanFinanceTabHint(actor) || staffCanSalesTab(actor);
   // «Заявки» — тоже только настоящий администратор (решение владельца 28.12.2026: «чисто чтобы admin мог это видеть»). Права на сами
   // лиды это не меняет: продажи работают с ними на воронке, в «Неразобранном» и в Inbox.
-  if (route === "/requests" || route === "/knowledge" || route === "/marketing" || route === "/ui-kit") return actor.systemRole === "admin" && !isStaffPreview(actor);
+  if (route === "/requests" || route === "/knowledge" || route === "/marketing" || route === "/partners" || route === "/ui-kit") return actor.systemRole === "admin" && !isStaffPreview(actor);
   if (isStaffPreview(actor) && actor.presentationRole !== null) return fixedRoleCanAccessRoute(actor.presentationRole, route);
   // «Быстрые ответы» (26.12.2026): то же право, что проверяет база (миграция 461); администратор проходит.
   if (route === "/quick-replies") return staffHasPermission(actor, "lead.sales.workflow.manage");
@@ -109,6 +109,7 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
     "/universities": ["catalog.read"],
     "/knowledge": ["knowledge.read", "documents.read"],
     "/marketing": ["admin.preview"],
+    "/partners": ["admin.preview"],
     "/finance": ["admin.preview"],
     "/ui-kit": ["admin.preview"],
     "/ai-agent": ["admin.preview"],

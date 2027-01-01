@@ -12,6 +12,8 @@ export const MANUAL_LEAD_SOURCES = {
  * `whatsapp` в ручной список не добавляется.
  */
 export const MANUAL_LEAD_SOURCE_REQUIRED = "Выберите источник";
+/** Длина имени человека: одна при создании лида и при изменении карточки (в базе правка ограничена так же, миграция 457). */
+export const PERSON_NAME_LIMIT = 160;
 export const LEAD_DIRECTIONS = { CN: "Китай", MY: "Малайзия", EU: "Европа", AE: "ОАЭ", TR: "Турция" } as const;
 export type ManualLeadInput = Readonly<{
   requestId: string; name: string; phone: string | null; email: string | null;
@@ -19,7 +21,7 @@ export type ManualLeadInput = Readonly<{
   direction: keyof typeof LEAD_DIRECTIONS | null; nextAction: string | null; dueDate: string | null;
 }>;
 export type ManualLeadState = Readonly<{
-  status: "idle" | "saved" | "duplicate" | "invalid" | "source_required" | "channel_required" | "forbidden" | "request_conflict" | "unavailable";
+  status: "idle" | "saved" | "duplicate" | "invalid" | "source_required" | "channel_required" | "forbidden" | "view_only" | "request_conflict" | "unavailable";
   /** 07.11.2026: «Следующее действие» пишется отдельной командой «Воронки» после создания; failed — лид без шага. */
   step?: "failed";
   requestId: string; leadId: string | null;

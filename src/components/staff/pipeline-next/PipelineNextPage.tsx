@@ -34,7 +34,7 @@ type Unsorted = ComponentProps<typeof PipelineBoardNext>["unsorted"];
  * и столбцы. Сервер отбирает поиском, сроком и ответственным и читает все этапы разом; отмеченные этапы доска отбирает здесь, без запроса.
  * Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, today, actions, form, notes, canMove, canBroadcast = false }: Readonly<{
+export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, viewerId = null, today, actions, form, notes, canMove, canBroadcast = false }: Readonly<{
   query: PipelineQuery;
   /** Прочитаны не все лиды: чисел нет, частичное не выдаётся за общее. */
   truncated: boolean;
@@ -44,6 +44,8 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   /** «Неразобранное» положено роли — даже когда фильтры его сейчас убрали. */
   hasUnsorted: boolean;
   ownerOptions: readonly PlatformSalesOwnerOption[];
+  /** Сам сотрудник — в фильтре «Ответственный» он только «Мои». */
+  viewerId?: string | null;
   today: string;
   actions?: ReactNode;
   form?: ReactNode;
@@ -59,7 +61,7 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   // Галочка отвечает сразу, а сотни карточек доски перерисовываются следом, не задерживая следующее нажатие.
   const board = pipelineStageView(data, useDeferredValue(ticks.view));
   const rows = stageTickRows(data, ticks.view, hasUnsorted);
-  const menus = pipelineFilterMenus({ query, stage: ticks.param, dated: chosen.dated, truncated, owners: ownerOptions });
+  const menus = pipelineFilterMenus({ query, stage: ticks.param, dated: chosen.dated, truncated, owners: ownerOptions, viewerId });
   const resetHref = pipelineHref({ ...query, ...EMPTY_QUERY }, null);
   const stageWord = stageViewWord(rows, ticks.view);
   const toolbar = (

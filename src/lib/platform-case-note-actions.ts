@@ -30,6 +30,7 @@ export type PlatformCaseNoteActionStatus =
   | "saved"
   | "invalid"
   | "forbidden"
+  | "view_only"
   | "request_conflict"
   | "unavailable";
 
@@ -101,6 +102,8 @@ export async function createCaseNoteAction(
   form: FormData,
 ): Promise<PlatformCaseNoteActionState> {
   const actor = await requirePlatformStaffActor();
+  // «Смотреть как»: запись отклонит сама база (только чтение) — говорим это, а не «Заметки временно недоступны».
+  if (actor.viewOnly) return failureState(form, "view_only");
   if (isStaffPreview(actor)) return failureState(form, "forbidden");
   const input = parseInput(form);
   if (!input) return failureState(form, "invalid");

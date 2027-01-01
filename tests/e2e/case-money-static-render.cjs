@@ -239,7 +239,7 @@ function draft(fields = {}) {
     access: { documents: true, finance: true, studentProfile: true, contract: true },
     routeTarget: { leadId: null, studentCaseId: CASE_ID }, responsible: "Айгүл Осмонова", provider: null, person: [], study: [],
     profileFields: null, studentApplication: null, profileFieldSources: [], documents: [], otherFiles: [],
-    budget: "1 500 USD", currency: "USD", paid: "600 USD", remaining: "900 USD", paidPercent: 40,
+    budget: "1 500 USD", currency: "USD", paid: "600 USD", remaining: "900 USD", paidPercent: 40, paidBasis: "contract", paidRemaining: "900 USD", overpaid: null,
     payments: [
       { id: "obligation-1", name: "Первый платёж", amount: "600 USD", paidPart: null, state: "paid", at: "2026-09-12T08:00:00.000Z" },
       { id: "obligation-2", name: "Второй платёж — после оффера", amount: "900 USD", paidPart: null, state: "overdue", at: "2026-09-20T18:00:00.000Z" },

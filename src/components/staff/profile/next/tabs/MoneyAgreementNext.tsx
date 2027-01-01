@@ -43,7 +43,7 @@ export function AgreementNextView({ agreement, canWrite, costEditable, today, pe
           <section id="case-receipts" data-testid="v3-case-student-receipts" className="grid gap-2 border-t border-border pt-3">
             <h3 className="t-item text-fg">{caseMoneyWords.pay.studentReceipts} <span className="font-normal tabular-nums text-fg-3">{studentReceipts.length}</span></h3>
             <p className="t-body-compact text-fg-2">{caseMoneyWords.pay.studentReceiptsNote}</p>
-            <StudentReceiptsReview receipts={studentReceipts} showStudent={false} today={today} />
+            <StudentReceiptsReview receipts={studentReceipts} showStudent={false} today={today} agreement={agreement} />
           </section>
         ) : null}
         <PaymentFormSlot />

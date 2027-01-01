@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useEffectEvent, useId, useRef, useState, useTransition } from "react";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { btnCls, btnGhostCls, inputCls, fieldLabelCls } from "@/components/ui";
+import { AmountInput } from "./blocks/AmountInput";
+import { salesRecordOverpayment } from "./blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "./blocks/SaveConfirm";
 import { QUEUE_CONFIRM } from "./queue/queue-buttons";
 import {
   saveSalesRegisterAction, saveSalesTargetAction, importSalesRegisterAction,
@@ -13,6 +17,7 @@ import {
 import { SALES_CREATE_DETAIL_KEYS, SALES_CURRENCIES, type SalesRegisterRow, type SalesRegisterTarget, type SalesRegisterIntakeOptions } from "@/lib/platform-sales-register-contract";
 import { bishkekDay } from "@/lib/platform-organization-time";
 import { UPLOAD_DOCUMENT_ACCEPT, UPLOAD_DOCUMENT_MIME_TYPES, UPLOAD_MAX_BYTES } from "@/lib/portal/upload-limits";
+import { DateWarning } from "./blocks/DateWarning";
 import { SalesExtraPayments } from "./sales-next/SalesExtraPayments";
 import { SalesReceipts, uploadSalesReceipt } from "./sales-next/SalesReceipts";
 import { decimal, extraDraftsOf, extraPaymentsText, extraPaymentsWire, minor } from "./sales-next/sales-payment-draft";
@@ -20,9 +25,10 @@ import { salesManualReview, salesRowContractPaid } from "@/lib/sales-register-vi
 import { salesCountryCurator, salesCountryDirection } from "@/lib/sales-country-curator";
 import { isStudyCountryCode, studyCountryFromText, studyCountryOptions } from "@/lib/study-countries";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
+import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 
 const MESSAGES: Record<Exclude<SalesRegisterActionState["status"], "idle">, string> = {
-  saved: "Сохранено в платформе.", invalid: "Проверьте поля, суммы, даты, валюту и причину изменения.",
+  saved: "Сохранено.", invalid: "Проверьте поля, суммы, даты, валюту и причину изменения.",
   forbidden: "Нет доступа к этому действию или сотруднику.",
   stale: "Запись изменил другой сотрудник. Ваш ввод сохранён. Обновите данные и сравните изменения.",
   request_conflict: "Это уже сохранялось. Откройте запись и проверьте, всё ли на месте.",
@@ -84,6 +90,8 @@ type FormProps = Readonly<{
    * сам по имени лида и выбирает его, если он найден; иначе — прежний выбор.
    */
   initialLead?: Readonly<{ id: string; query: string }> | null;
+  /** Курсы EVO: вопрос «Оплата больше договора» пересчитывает оплату в другой валюте, как «Долг» отчёта (№14). */
+  rates?: SalesEvoRates | null;
 }>;
 
 export function SalesRegisterForm(props: FormProps) {
@@ -124,7 +132,7 @@ function ConditionsPreview({ leadId, preview, pending }: {
   </dl>;
 }
 
-function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwner, ownMembershipId, ownLabel, requestId, archiveRequestId, backHref, readUnavailable, intakeOptions, panelHeadingId, initialLead }: FormProps) {
+function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwner, ownMembershipId, ownLabel, requestId, archiveRequestId, backHref, readUnavailable, intakeOptions, panelHeadingId, initialLead, rates }: FormProps) {
   const panel = Boolean(panelHeadingId);
   const pair = panel ? "grid gap-4" : "grid gap-4 sm:grid-cols-2";
   const router = useRouter();
@@ -136,6 +144,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const [chosenCurator, setChosenCurator] = useState<string | null>(null);
   const [chosenCountry, setChosenCountry] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState("");
+  const warningId = useId();
   const [studentResults, setStudentResults] = useState<SalesRegisterIntakeOptions["leads"]>([]);
   const [searchStatus, setSearchStatus] = useState<"idle" | "ready" | "invalid" | "unavailable">("idle");
   const [searchPending, startSearch] = useTransition();
@@ -165,9 +174,20 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     router.push(`/finance?${params.toString()}#saved-sale`);
   });
   useEffect(() => { void finishSale(); }, [state.status, state.recordId]);
-  const status = state.submittedVersion === base.version ? state.status : "idle";
+  // Своё сохранение поднимает версию на одну: форма берёт её за основу, а не показывает «изменения другого сотрудника» (№21).
+  // «Архивировать» и «Восстановить» — тоже своё сохранение: `ArchiveForm` называет версию, с которой отправил.
+  const [archivedFrom, setArchivedFrom] = useState<number | null>(null);
+  const savedHere = state.status === "saved" && record !== null && record.version === state.submittedVersion + 1;
+  const archivedHere = record !== null && archivedFrom !== null && record.version === archivedFrom + 1;
+  const status = savedHere || state.submittedVersion === base.version ? state.status : "idle";
   const uploadingReceipt = !recordId && status === "saved" && receiptFile !== null && receiptProblem !== "upload";
   const fresh = fields(record, reportMonth, ownMembershipId, ownLabel);
+  if (savedHere && base.version !== record.version) { setBase({ version: record.version, values: fresh }); setDraft(fresh); }
+  else if (archivedHere && base.version === archivedFrom) {
+    // Архив не меняет поля: набранное и несохранённое остаётся.
+    setDraft(previous => Object.fromEntries(Object.keys(fresh).map(key => [key, previous[key] === base.values[key] ? fresh[key] : previous[key]])));
+    setBase({ version: record.version, values: fresh });
+  }
   const displayValue = (key: string, value: string) => {
     if (key === "owner_membership_id") {
       if (!value) return "Не назначен";
@@ -189,6 +209,8 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   const canSubmit = !locked && !readUnavailable && !changed && status !== "stale" && !record?.archived
     && (Boolean(recordId) || (Boolean(intakeOptions) && Boolean(curatorId) && Boolean(leadId) && Boolean(country) && conditionsReady));
   const update = (key: string, value: string) => setDraft(previous => ({ ...previous, [key]: value }));
+  // Оплачено больше стоимости — сначала вопрос (проверка 30.12.2026, №14).
+  const confirm = useSaveConfirm((form) => salesRecordOverpayment(form, rates ?? undefined));
   /** Страна договора, файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
   function forgetStudentDetails() {
     setChosenCountry(null); setChosenCurator(previous => previous || null); setReceiptFile(null); setReceiptProblem(null);
@@ -239,7 +261,8 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       min={type === "month" ? "1900-01" : type === "date" ? "1900-01-01" : undefined}
       // Оплата — не из будущего (так же проверяет база).
       max={key === "paid_date" ? bishkekDay() : type === "month" ? "2100-12" : type === "date" ? "2100-12-31" : undefined}
-      className={`${inputCls} min-h-11 w-full`} /></label>;
+      aria-describedby={type === "date" ? `${warningId}-${key}` : undefined}
+      className={`${inputCls} min-h-11 w-full`} />{type === "date" ? <DateWarning id={`${warningId}-${key}`} value={draft[key]} kind="received" /> : null}</label>;
   function chooseReceipt(file: File | null) {
     const usable = Boolean(file && (UPLOAD_DOCUMENT_MIME_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size <= UPLOAD_MAX_BYTES);
     setReceiptFile(usable ? file : null);
@@ -256,7 +279,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     </>}
     {!panel && record?.sourceKind === "pipeline" && record.leadId ? <Link href={`/profile?id=${encodeURIComponent(record.leadId)}`} className="inline-flex min-h-11 items-center t-body-compact underline underline-offset-4">Открыть профиль студента</Link> : null}
     {record?.archived ? <p className="t-body-compact text-fg-2">Эта запись в архиве и не входит в рабочие итоги. Для редактирования сначала восстановите её.</p> : null}
-    <form action={action} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
       <input type="hidden" name="operation" value={recordId ? "update" : "create"} />
       <input type="hidden" name="record_id" value={recordId ?? ""} />
       <input type="hidden" name="expected_version" value={base.version} />
@@ -287,12 +310,12 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
               }} maxLength={200} enterKeyHint="search" className={`${inputCls} min-h-11 min-w-0 flex-1`} />
               <button type="button" disabled={searchPending || studentQuery.trim().length < 2} className={`${btnGhostCls} min-h-11`} onClick={searchStudents}>{searchPending ? "Ищем…" : "Найти"}</button>
             </div></label>
-            {searchStatus === "ready" && studentResults.length > 0 ? <label className="block"><span className={fieldLabelCls}>Выберите студента</span><select value={leadId} required onChange={e => {
+            {searchStatus === "ready" && studentResults.length > 0 ? <label className="block"><span className={fieldLabelCls}>Выберите лида</span><select value={leadId} required onChange={e => {
               chooseLead(studentResults.find(item => item.id === e.target.value) ?? null);
             }} className={`${inputCls} min-h-11 w-full`}>
-              <option value="">Выберите студента</option>{studentResults.map(lead => <option key={lead.id} value={lead.id}>{lead.label}{lead.phone ? ` · ${lead.phone}` : ""}</option>)}
+              <option value="">Выберите лида</option>{studentResults.map(lead => <option key={lead.id} value={lead.id}>{lead.label}{lead.phone ? ` · ${lead.phone}` : ""}</option>)}
             </select></label> : null}
-            {searchStatus === "ready" && studentResults.length === 0 ? <p role="status" className="t-body-compact text-fg-2">Непереданных студентов не найдено. Уточните имя или телефон.</p> : null}
+            {searchStatus === "ready" && studentResults.length === 0 ? <p role="status" className="t-body-compact text-fg-2">Непереданных лидов не найдено. Уточните имя или телефон.</p> : null}
             {searchStatus === "unavailable" ? <p role="alert" className="t-body-compact text-fg-2">Поиск недоступен. Попробуйте ещё раз.</p> : null}
           </div>
           {selectedLead ? <div className={pair}>
@@ -328,17 +351,17 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
         <div className={pair}>{input("applicant_name", "text", true, 300)}{input("phone", "tel")}{input("parent_name", "text", false, 500)}{input("parent_phone", "tel", false, 300)}{input("report_month", "month", true)}{input("signing_date", "date")}</div>
         <div className={panel ? "grid gap-5" : "grid gap-5 sm:grid-cols-2"}>
           <div className="space-y-3 border-t border-border pt-4"><div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
-            <label><span className={fieldLabelCls}>Стоимость услуг</span><input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={draft.cost} onChange={e => update("cost", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("service_cost_currency")}
+            <label><span className={fieldLabelCls}>Стоимость услуг</span><AmountInput value={draft.cost} onChange={e => update("cost", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("service_cost_currency")}
           </div>{record?.serviceCostRaw ? <p className="break-words t-meta text-fg-3">В источнике: {record.serviceCostRaw}</p> : null}</div>
           <div className="space-y-3 border-t border-border pt-4"><div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
-            <label><span className={fieldLabelCls}>Оплачено</span><input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={draft.paid} onChange={e => update("paid", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("paid_currency")}
+            <label><span className={fieldLabelCls}>Оплачено</span><AmountInput value={draft.paid} onChange={e => update("paid", e.target.value)} className={`${inputCls} min-h-11 w-full`} /></label>{currency("paid_currency")}
           </div>{record?.paidRaw ? <p className="break-words t-meta text-fg-3">В источнике: {record.paidRaw}</p> : null}
           {input("paid_date", "date")}{input("receipt_note", "text", false, 200, "например, нал")}
           {/* Оплата в другой валюте: сколько это в валюте договора — вводит менеджер, система не пересчитывает (Э8.6). */}
           {otherCurrency ? <div className="space-y-1" data-testid="sales-contract-amount">
             <label className="block"><span className={fieldLabelCls}>Оплачено в валюте договора</span>
               <span className="flex items-center gap-3">
-                <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={draft.paid_contract} onChange={e => update("paid_contract", e.target.value)}
+                <AmountInput hint={false} value={draft.paid_contract} onChange={e => update("paid_contract", e.target.value)}
                   aria-describedby="sales-contract-amount-hint" className={`${inputCls} min-h-11 w-full min-w-0`} />
                 <span className="w-12 shrink-0 t-label text-fg-2">{draft.service_cost_currency}</span>
               </span></label>
@@ -376,22 +399,26 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
       </div> : null}
       {status === "stale" || status === "unavailable" || readUnavailable ? <button type="button" className={`${btnGhostCls} min-h-11`} disabled={pending} onClick={() => router.refresh()}>Обновить данные без сброса ввода</button> : null}
       <div className="flex flex-wrap gap-3"><button type="submit" disabled={!canSubmit} className={panel ? QUEUE_CONFIRM : `${btnCls} min-h-11`}>{pending ? "Сохраняем…" : recordId ? "Сохранить продажу" : "Сохранить"}</button>{uploadingReceipt ? null : <Link href={backHref} className={`${btnGhostCls} min-h-11`}>{status === "saved" ? panel ? "Готово" : "Готово — к отчёту" : "Отмена"}</Link>}</div>
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={!canSubmit} />
     </form>
     {record ? <SalesReceipts record={record} canWrite={!record.archived && !readUnavailable} /> : null}
     {record ? <details className="border-t border-border pt-3"><summary className="t-label cursor-pointer py-3">Источник и архив</summary>
       {record.sourceSheet ? <p className="my-3 t-body-compact text-fg-3">Импорт: {record.sourceSheet}, строка {record.sourceRow}.</p> : null}
-      <ArchiveForm key={record.id} record={record} expectedVersion={base.version} requestId={archiveRequestId} disabled={readUnavailable || changed || pending || status === "saved"} backHref={backHref} />
+      <ArchiveForm key={record.id} record={record} expectedVersion={base.version} requestId={archiveRequestId} disabled={readUnavailable || changed || pending || status === "saved"} backHref={backHref} onSaved={setArchivedFrom} />
     </details> : null}
   </div>;
 }
 
-function ArchiveForm({ record, expectedVersion, requestId, disabled, backHref }: { record: SalesRegisterRow; expectedVersion: number; requestId: string; disabled: boolean; backHref: string }) {
+function ArchiveForm({ record, expectedVersion, requestId, disabled, backHref, onSaved }: { record: SalesRegisterRow; expectedVersion: number; requestId: string; disabled: boolean; backHref: string; onSaved: (version: number) => void }) {
   const router = useRouter();
   const [reason, setReason] = useState("");
-  const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => ({
-    ...await saveSalesRegisterAction(previous, form), submittedVersion: expectedVersion,
-  }), { status: "idle", requestId, recordId: record.id, leadId: null, submittedVersion: expectedVersion } as SalesRegisterActionState & { submittedVersion: number });
-  const status = state.submittedVersion === expectedVersion ? state.status : "idle";
+  const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => {
+    const result = await saveSalesRegisterAction(previous, form);
+    if (result.status === "saved") onSaved(expectedVersion);
+    return { ...result, submittedVersion: expectedVersion };
+  }, { status: "idle", requestId, recordId: record.id, leadId: null, submittedVersion: expectedVersion } as SalesRegisterActionState & { submittedVersion: number });
+  // После своего сохранения форма берёт новую версию за основу, а «Сохранено» остаётся на месте.
+  const status = state.submittedVersion === expectedVersion || (state.status === "saved" && expectedVersion === state.submittedVersion + 1) ? state.status : "idle";
   return <form action={action} className="space-y-3" aria-busy={pending}>
     <input type="hidden" name="operation" value={record.archived ? "restore" : "archive"} /><input type="hidden" name="record_id" value={record.id} />
     <input type="hidden" name="expected_version" value={expectedVersion} /><input type="hidden" name="request_id" value={state.requestId} />
@@ -415,7 +442,10 @@ export function SalesTargetForm({ reportMonth, target, requestId, readUnavailabl
     if (readUnavailable) return { ...previous, status: "unavailable" as const };
     return { ...await saveSalesTargetAction(previous, form), submittedVersion: base?.version ?? 0 };
   }, { status: "idle", requestId, recordId: target?.id ?? null, leadId: null, submittedVersion: base?.version ?? 0 } as SalesRegisterActionState & { submittedVersion: number });
-  const status = state.submittedVersion === (base?.version ?? 0) ? state.status : "idle";
+  // Как у записи продажи (№21): новая версия плана после своего сохранения — не чужое изменение.
+  const savedHere = state.status === "saved" && !readUnavailable && current?.version === state.submittedVersion + 1;
+  if (savedHere && base?.version !== current.version) { setBase(current); setCount(String(current.targetCount)); }
+  const status = savedHere || state.submittedVersion === (base?.version ?? 0) ? state.status : "idle";
   const changed = !readUnavailable && base?.version !== current?.version;
   return <form action={action} aria-busy={pending} className="mt-3 max-w-md space-y-3">
     <input type="hidden" name="request_id" value={state.requestId} /><input type="hidden" name="record_id" value={base?.id ?? ""} />
@@ -449,6 +479,6 @@ export function SalesRegisterImport({ requestId, readUnavailable = false }: { re
     {state.importResult ? <div role="status" className="space-y-2 t-body-compact"><p>Добавлено записей: {state.importResult.inserted}. Уже были перенесены: {state.importResult.skipped}. Добавлено планов: {state.importResult.targetsInserted}.</p>
       {state.importResult.mismatches || state.importResult.targetsMismatched ? <p>Есть расхождения с ранее перенесёнными данными: записи — {state.importResult.mismatches}, планы — {state.importResult.targetsMismatched}. Существующие данные не перезаписаны.</p> : null}</div> : null}
     {readUnavailable ? <div className="space-y-2"><p role="alert" className="t-body-compact">{file ? "Перенос временно недоступен. Выбранный файл сохранён; отправка остановлена." : "Перенос временно недоступен. Проверьте доступ перед выбором файла."}</p><button type="button" disabled={pending} className={`${btnGhostCls} min-h-11`} onClick={() => router.refresh()}>Проверить доступ к переносу</button></div> : null}
-    <button disabled={!file || pending || readUnavailable || state.status === "saved"} className={`${btnCls} min-h-11`}>{pending ? "Переносим записи…" : "Перенести записи в платформу"}</button>
+    <button disabled={!file || pending || readUnavailable || state.status === "saved"} className={`${btnCls} min-h-11`}>{pending ? "Переносим записи…" : "Перенести записи в CRM"}</button>
   </form>;
 }

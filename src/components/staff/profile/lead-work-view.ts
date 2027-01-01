@@ -6,7 +6,9 @@
  */
 import type { LeadSaleConditions } from "../../../lib/lead-sale-conditions-contract.ts";
 import type { PlatformSalesStage } from "../../../lib/platform-sales-contract.ts";
+import type { LeadTimelineEvent } from "../../../lib/v3/lead-timeline.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
+import { moneyAmount } from "./case-money-view.ts";
 import {
   callContact, callOutcomeText, callPeopleText, callPressWords, callRecordingText, callResultText, callTalkText, callTitle,
   type LeadCall, type LeadCallPress, type LeadCallRecordings,
@@ -98,11 +100,9 @@ export function contractWorkspaceWritable(workspace: ContractWriteInput): boolea
     || (workspace.canReviewReport && workspace.reports.some((report) => report.status === "draft"));
 }
 
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-
-/** Сумма из минимальных единиц: «1 500 USD». */
+/** Сумма из минимальных единиц, тем же видом, что у денег дела: «1 500 USD», «1 500,50 USD». Число и валюту не разрываем. */
 export function leadMoney(minor: number | null, currency: string | null): string | null {
-  return minor === null || !currency ? null : `${number.format(minor / 100)} ${currency}`;
+  return minor === null || !currency ? null : moneyAmount(String(minor), currency).replace(/ (?=[A-Z]{3}$)/u, "\u00a0");
 }
 
 const joined = (parts: readonly (string | null | undefined)[]): string | null => {
@@ -130,6 +130,7 @@ export type LeadFeedEvent = Readonly<{ key: string; at: string; text: string }>;
 export type LeadFeedItem =
   | Readonly<{ kind: "note"; at: string; note: LeadFeedNote }>
   | Readonly<{ kind: "event"; at: string; event: LeadFeedEvent }>
+  | Readonly<{ kind: "journal"; at: string; event: LeadTimelineEvent }>
   | Readonly<{ kind: "call"; at: string; call: LeadCall }>;
 
 /**
@@ -137,13 +138,15 @@ export type LeadFeedItem =
  * первую страницу заметок: на более ранних страницах лента — только заметки,
  * иначе события повторялись бы на каждой странице. Звонки приходят уже в окне
  * своей страницы заметок (`leadCallsWindow`): каждый — на той странице, где по
- * времени стоят заметки рядом с ним, а не все сразу и не повторно.
+ * времени стоят заметки рядом с ним, а не все сразу и не повторно. `journal` —
+ * события CRM (432: этап, ответственный, задачи), прочитаны тем же окном, что звонки.
  */
 export function leadFeed(
   notes: readonly LeadFeedNote[],
   events: readonly LeadFeedEvent[],
   firstPage: boolean,
   calls: readonly LeadCall[] = [],
+  journal: readonly LeadTimelineEvent[] = [],
 ): readonly LeadFeedItem[] {
   const items: LeadFeedItem[] = notes.map((note) => ({ kind: "note", at: note.createdAt, note }));
   if (firstPage) {
@@ -151,6 +154,7 @@ export function leadFeed(
       if (Number.isFinite(Date.parse(event.at))) items.push({ kind: "event", at: event.at, event });
     }
   }
+  for (const event of journal) items.push({ kind: "journal", at: event.at, event });
   for (const call of calls) {
     if (Number.isFinite(Date.parse(call.startedAt))) items.push({ kind: "call", at: call.startedAt, call });
   }

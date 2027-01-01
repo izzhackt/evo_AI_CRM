@@ -80,8 +80,11 @@ export function Profile({
   caseHistory,
   headerMenu,
   nextUi = false,
+  portalOpen = null,
 }: {
   profile: PersonProfile;
+  /** Открыт ли Портал студента по делу (`staff_student_case_cabinet_v1`); null — не прочитано. */
+  portalOpen?: boolean | null;
   /** «Вузы и программы» (unified workflow S4) — replaces the old «Маршрут» tab content. */
   universityProgramsTab?: React.ReactNode;
   /**
@@ -280,6 +283,8 @@ export function Profile({
           actor={actor}
           nextUi={nextUi}
           documentListKey={draft.admissions?.documentListKey ?? null}
+          // Закрытое дело Портал не открывает: готовый список там не соберётся.
+          portalOpen={draft.admissions?.caseState === "closed" ? null : portalOpen}
         />
       ) : null}
       {current === "money" && leadGate ? (

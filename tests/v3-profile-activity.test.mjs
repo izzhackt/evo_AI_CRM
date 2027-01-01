@@ -41,7 +41,7 @@ test("the history page refuses a duplicate event or another case's answer, and l
     target_id: "132e0000-0000-4000-8000-000000007001", occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [] };
   const page = (events, extra = {}) => ({ organization_id: org, student_case_id: caseId, events, next_cursor: null, ...extra });
   const [row] = parseProfileActivityPage(page([task]), org, caseId).events;
-  assert.equal(row.href, `/calendar?case=${caseId}&task=${task.target_id}`);
+  assert.equal(row.href, `/tasks?case=${caseId}&task=${task.target_id}&kind=case`);
   assert.throws(() => parseProfileActivityPage(page([task, task]), org, caseId), /История дела сейчас недоступна/u, "повтор события");
   assert.throws(() => parseProfileActivityPage(page([task], { student_case_id: task.target_id }), org, caseId), /История дела сейчас недоступна/u, "чужое дело");
   assert.throws(() => parseProfileActivityPage(page([task], { organization_id: caseId }), org, caseId), /История дела сейчас недоступна/u, "чужая организация");
@@ -195,7 +195,7 @@ test("388: a document event of the documents reader carries time, title, decisio
       document_detail: { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" },
     }),
     docEvent(4, "document.validation.attest", {
-      author: { kind: "system", name: null },
+      author: { kind: "staff", name: "Бакыт А." },
       document_detail: { at: "2026-10-03T09:00:00+00:00", title: "Загранпаспорт", decision: null },
     }),
     docEvent(6, "document.version.review", {
@@ -211,8 +211,9 @@ test("388: a document event of the documents reader carries time, title, decisio
   assert.deepEqual(review.documentDetail, { at: "2026-10-03T10:00:00+00:00", title: "Загранпаспорт", decision: "approved" });
   assert.equal(journalEventText(review.transition, review.directionChange, review.paymentDetail, review.documentDetail), "Загранпаспорт — принят");
   assert.equal(caseEventAuthorWord(review.author), "Айжан Т.");
-  assert.equal(journalEventText(attest.transition, undefined, undefined, attest.documentDetail), "Загранпаспорт — заверен");
-  assert.equal(caseEventAuthorWord(attest.author), "Система");
+  // Событие проверки на вирусы — это загрузка файла, а не заверение; автор — тот, кто загрузил.
+  assert.equal(journalEventText(attest.transition, undefined, undefined, attest.documentDetail), "Загранпаспорт — файл загружен");
+  assert.equal(caseEventAuthorWord(attest.author), "Бакыт А.");
   assert.equal(journalEventText(student.transition, undefined, undefined, student.documentDetail), "Аттестат — нужно исправить");
   assert.equal(caseEventAuthorWord(student.author), "Студент");
   assert.equal(caseEventAuthorWord(curator.author), "Админ EVO");
@@ -354,4 +355,54 @@ test("history: a reader without the journal still sees notes, and is told the jo
   assert.equal(view.journalForbidden, true);
   assert.deepEqual(view.items.map((item) => item.kind), ["note"]);
   assert.equal(view.older, null);
+});
+
+// Перенос по доске, итог закрытия, контакты и Портал (проверка CRM 30.12.2026). Сам ответ базы той же формы проверяет
+// supabase/tests/platform_qa_history_search.sql.
+const overview = (n, action, extra = {}) => ({ id: id(9900 + n), action, target_kind: "overview", target_id: CASE,
+  occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [], author: { kind: "staff", name: "Айжан Т." }, ...extra });
+
+test("history names the board move from stage to stage, the closing outcome, the contact edit and the opened Portal", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { caseHistory } = await import("../src/components/staff/profile/case-history-view.ts");
+  const move = (from, to, hidden = {}) => ({ from, to, hidden_before: false, hidden_after: false, ...hidden });
+  const { events } = parseProfileActivityPage(answer([
+    overview(6, "case.pipeline.move", { stage_change: move("documents", "ready_to_submit") }),
+    overview(5, "case.lifecycle.change", { closure_detail: { from: "active", state: "closed", outcome: "enrolled" } }),
+    overview(4, "student.contact.update"),
+    overview(3, "student.portal.authority.activate"),
+    overview(2, "case.pipeline.move", { stage_change: move("ready_to_submit", "ready_to_submit", { hidden_after: true }) }),
+    overview(1, "case.lifecycle.change", { closure_detail: { from: "closed", state: "active", outcome: null } }),
+  ]), ORG, CASE);
+  const view = caseHistory({ notes: { rows: [], more: false }, journal: { kind: "ready", next: null, events },
+    cursors: { notes: null, activity: null }, chat: null, links: LINKS, applications: [], boardRow: { targetCountry: "China" } });
+  assert.deepEqual(view.items.map((item) => [item.text, item.by]), [
+    ["Этап: Сбор документов → Подача", "Айжан Т."],
+    ["Дело закрыто: Поступил", "Айжан Т."],
+    ["Изменены контакты", "Айжан Т."],
+    ["Открыт Портал", "Айжан Т."],
+    ["Дело убрано из воронки", "Айжан Т."],
+    [journalEvent("case.lifecycle.change"), "Айжан Т."],
+  ]);
+  assert.equal(view.items[0].href, "#case-header", "этап виден в шапке дела");
+});
+
+test("history stays readable when the move or closing detail is missing or unfamiliar", async () => {
+  const { parseProfileActivityPage } = await import("../src/lib/v3/profile-activity-parse.ts");
+  const { caseEventDetailLine, caseStageChangeLine, caseClosureLine } = await import("../src/lib/v3/case-event-words.ts");
+  const events = parseProfileActivityPage(answer([
+    overview(1, "case.pipeline.move"),
+    overview(2, "case.pipeline.move", { stage_change: { from: "documents", to: "Unknown stage" } }),
+    overview(3, "case.lifecycle.change", { closure_detail: "closed" }),
+    // Лишнее поле у чужого действия не мешает странице: читаем только своё.
+    overview(4, "case.curator.set", { stage_change: { from: "documents", to: "visa" }, extra: 1 }),
+  ]), ORG, CASE).events;
+  assert.deepEqual(events.map((event) => caseEventDetailLine(event)), [null, null, null, null]);
+  assert.equal("stageChange" in events[3], false);
+  assert.equal(caseStageChangeLine({ from: null, to: "visa", hiddenBefore: false, hiddenAfter: false }, "CN"), "Этап: Виза");
+  assert.equal(caseStageChangeLine({ from: "visa", to: "visa", hiddenBefore: true, hiddenAfter: false }, "CN"), "Дело возвращено в воронку: Виза");
+  // Этапы с общей колонкой доски не называются дважды: в Китае «Новые» стоит в «Сборе документов».
+  assert.equal(caseStageChangeLine({ from: "new", to: "documents", hiddenBefore: false, hiddenAfter: false }, "CN"), "Этап: Сбор документов");
+  assert.equal(caseClosureLine({ from: "active", state: "closed", outcome: null }), "Дело закрыто");
+  assert.equal(caseClosureLine({ from: "active", state: "closed", outcome: "not_a_code" }), "Дело закрыто");
 });

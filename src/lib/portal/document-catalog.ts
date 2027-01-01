@@ -1,5 +1,6 @@
 import importReviewGroup from "../import-review-group.json" with { type: "json" };
 import type { Locale } from "../i18n-data.ts";
+import { studyCountryDirection } from "../study-countries.ts";
 
 /**
  * Один источник правды для документов дела (задача владельца 07.12.2026: «почему тут не выборы?»): виды документов с
@@ -324,6 +325,14 @@ export function documentChecklistKey(direction: string | null | undefined, targe
   if (code === "CN" || code === "MY") return code;
   const country = targetCountry?.trim().toUpperCase() ?? "";
   return code === "EUROPE" && (country === "IT" || country === "CZ" || country === "PL") ? country : null;
+}
+
+/**
+ * Ключ списка по полям дела: пока направления сопровождения нет, seed_default_document_checklist берёт направление
+ * целевой страны по её коду (338), поэтому и экран заранее обещает тот же список.
+ */
+export function caseDocumentChecklistKey(direction: string | null | undefined, targetCountry: string | null | undefined): DocumentChecklistKey | null {
+  return documentChecklistKey(direction ?? studyCountryDirection(targetCountry?.trim().toUpperCase()), targetCountry);
 }
 
 /** Список по ключу (`documentChecklistKey`); без списка — пусто. */

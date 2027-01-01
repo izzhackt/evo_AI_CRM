@@ -5,6 +5,7 @@ import { KeyFacts } from "@/components/kit/KeyFacts";
 import { Button } from "@/components/ui/button";
 import { source as sourceWord } from "@/lib/v3/wording";
 
+import { ClampedText } from "../../../blocks/ClampedText";
 import { FeedNoteBody } from "../../FeedNoteBody";
 import type { CaseHistoryItem, CaseHistoryView } from "../../case-history-view";
 import { caseMomentLabel } from "../../case-work-view";
@@ -45,6 +46,7 @@ function HistoryItem({ item, today }: Readonly<{ item: CaseHistoryItem; today: s
         <div className="min-w-0 flex-1"><What item={item} /></div>
         <time dateTime={item.at} className="shrink-0 t-meta font-mono tabular-nums text-fg-3">{caseMomentLabel(item.at, today)}</time>
       </div>
+      {item.kind === "event" && item.result ? <p className="mt-0.5 t-body-compact text-fg-2"><ClampedText text={`Результат: ${item.result}`} /></p> : null}
       {who ? <p className="mt-0.5 break-words t-meta text-fg-2" data-testid="v3-history-by">{who}</p> : null}
       {item.kind === "event" && item.removed ? <CaseHistoryRemoved removed={item.removed} today={today} /> : null}
     </li>

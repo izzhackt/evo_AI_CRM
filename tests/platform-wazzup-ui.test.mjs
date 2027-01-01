@@ -237,7 +237,9 @@ test("reply access: the WAHA rules are exactly as before", () => {
 });
 
 test("the read-only line is one short sentence, shared by the chat, the table and the draft card; no composer for it", () => {
-  assert.equal(WAZZUP_READ_ONLY_LINE, "Только чтение: отвечайте в amoCRM или Wazzup.");
+  // amoCRM продажи больше не открывают: строка ведёт только в Wazzup.
+  assert.match(WAZZUP_READ_ONLY_LINE, /^Только чтение: .*Wazzup/u);
+  assert.doesNotMatch(WAZZUP_READ_ONLY_LINE, /amoCRM/iu);
   assert.equal(REPLY_ACCESS_COPY.receive_only, WAZZUP_READ_ONLY_LINE);
   assert.ok(WAZZUP_READ_ONLY_LINE.length <= 60);
   // Поле ответа есть только при allowed/attention: receive_only показывает строку (data-reason), а не поле.

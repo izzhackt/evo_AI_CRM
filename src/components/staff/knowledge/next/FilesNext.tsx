@@ -14,7 +14,7 @@ import { focusAfterOpen } from "./focus-after-open";
 import { FilesToolbar } from "./FilesToolbar";
 import { FileSheetBody } from "./FileSheetBody";
 import { fileColumns } from "./files-columns";
-import { filesModel, folderExportOf, selectedExportOf, type FileEntry } from "./files-model";
+import { filesModel, folderAddress, folderExportOf, folderFromAddress, selectedExportOf, type FileEntry } from "./files-model";
 import { PhoneSelectAll } from "./PhoneSelectAll";
 import { loadStudentFolderFilesAction } from "@/lib/knowledge-student-documents-action";
 import { useStudentFolderFiles } from "./student-folder-files";
@@ -38,10 +38,7 @@ export function FilesNext({ folders, files: baseFiles, canManage, canUpload, cre
   const params = useSearchParams();
   const student = useStudentFolderFiles(loadStudentFolderFilesAction);
   const files = useMemo(() => [...baseFiles, ...student.files], [baseFiles, student.files]);
-  const [currentId, setCurrentId] = useState<string | null>(() => {
-    const requested = params.get("documentFolder");
-    return requested && folders.some((folder) => folder.id === requested) ? requested : null;
-  });
+  const currentId = folderFromAddress(folders, params);
   const loadStudent = student.load;
   useEffect(() => { if (currentId) loadStudent(currentId); }, [currentId, loadStudent]);
   const folderState = currentId ? student.states[currentId] : undefined;
@@ -49,6 +46,9 @@ export function FilesNext({ folders, files: baseFiles, canManage, canUpload, cre
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [openFileId, setOpenFileId] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"folder" | "selected" | null>(null);
+  // Папка сменилась (нажатие или «Назад» браузера): поиск, выбор и панель файла — от прежней.
+  const [shownId, setShownId] = useState(currentId);
+  if (shownId !== currentId) { setShownId(currentId); setQuery(""); setSelected(new Set()); setOpenFileId(null); }
   const model = useMemo(() => filesModel(folders, files, currentId, query), [folders, files, currentId, query]);
   const openFile = files.find((file) => file.id === openFileId) ?? null;
   const exportable = useMemo(() => (allowExport ? model.exportable.map((file) => file.currentVersionId!) : []), [allowExport, model.exportable]);
@@ -56,7 +56,8 @@ export function FilesNext({ folders, files: baseFiles, canManage, canUpload, cre
   const currentCrumb = useRef<HTMLSpanElement>(null);
   const refocus = useRef(false);
   // Нажатая строка или звено пути пропадает из разметки: после открытия фокус ставится на название папки, а не падает на страницу.
-  const openFolder = (id: string | null) => { refocus.current = true; setSelected(new Set()); setCurrentId(id); setQuery(""); };
+  // Next.js подхватывает `history.pushState`: адрес меняется без запроса к серверу, `useSearchParams` видит новую папку.
+  const openFolder = (id: string | null) => { refocus.current = true; setSelected(new Set()); setQuery(""); window.history.pushState(null, "", folderAddress(window.location, id)); };
   useEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;

@@ -209,9 +209,11 @@ const root = createRoot(document.getElementById("root"));
 const PACKAGE = { id: "p1", source: "shared", title: "Цены", body: "Выдуманный текст.", version: 3,
   files: [{ id: "f1", name: "Пример.jpg", mime: "image/jpeg", byteSize: 1000, sendable: true, link: null }] };
 let renders = 0; // каждый показ — заново, с закрытой панелью
-window.show = (canEditShared, hidden = [], source = "shared", auto = null) => root.render(
-  <QuickRepliesScreen key={++renders} readOnly={false} auto={auto}
+const screen = (canEditShared, hidden = [], source = "shared", auto = null) => (
+  <QuickRepliesScreen key={renders} readOnly={false} auto={auto}
     data={{ canEdit: true, canEditShared, packages: [{ ...PACKAGE, source }], hidden }} />);
+window.show = (...args) => { renders += 1; root.render(screen(...args)); };
+window.refresh = (...args) => root.render(screen(...args)); // новые данные сервера, окно остаётся открытым
 window.show(true);`;
 const STUBS = {
   actions: `export async function saveQuickReplyPackageAction(requestId, command) {
@@ -446,6 +448,29 @@ test("«для автоответа»: видит только админист�
   await open();
   await night.getByText("В тексте есть ссылка").waitFor();
   assert.equal(await night.getByRole("button", { name: "Разрешить снова" }).isDisabled(), true);
+});
+
+test("«для автоответа»: после чужой правки открытое окно не даёт разрешить невиденное — только открыв заново", async (t) => {
+  const page = await openScreen(t);
+  if (!page) return;
+  const sheet = page.getByRole("dialog");
+  const night = sheet.getByRole("region", { name: "Ночной автоответ" });
+  const allow = night.getByRole("button", { name: "Разрешить", exact: true });
+  const open = async () => { await page.getByRole("button", { name: /Цены/ }).click(); await sheet.waitFor(); };
+  const [seen, edited] = ["a".repeat(64), "b".repeat(64)];
+  const items = (version) => ({ canManage: true, items: { p1: { state: "off", problem: null, version } } });
+
+  await page.evaluate((auto) => window.show(true, [], "shared", auto), items(seen));
+  await open();
+  await page.evaluate((auto) => window.refresh(true, [], "shared", auto), items(edited));
+  await night.getByText("Пакет изменили. Откройте его заново.").waitFor();
+  assert.equal(await allow.isDisabled(), true);
+
+  await page.evaluate((auto) => window.show(true, [], "shared", auto), items(edited));
+  await open();
+  await allow.click();
+  await page.waitForFunction(() => window.night?.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.night), [["p1", true, edited]]);
 });
 
 test("отметки читаются терпимо, а незнакомый код проблемы не показывается как есть", async () => {

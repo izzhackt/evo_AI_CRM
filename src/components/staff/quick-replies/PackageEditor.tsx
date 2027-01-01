@@ -20,10 +20,12 @@ import { usePackageDraft } from "./usePackageDraft";
  * Один пакет: название, текст и файлы. Администратор меняет общий пакет; у сотрудника продаж правка общего сохраняется как
  * его копия. «Убрать» спрашивает второй раз.
  */
-export function PackageEditor({ pack, night = null, canEditShared, onClose }: Readonly<{
+export function PackageEditor({ pack, night = null, stale = false, canEditShared, onClose }: Readonly<{
   pack: QuickReplyPackage | null;
   /** Отметка «для автоответа» этого пакета; только администратору. */
   night?: AiAutoPackage | null;
+  /** Пакет изменили, пока окно открыто: показано прежнее. */
+  stale?: boolean;
   canEditShared: boolean;
   onClose: () => void;
 }>) {
@@ -63,7 +65,7 @@ export function PackageEditor({ pack, night = null, canEditShared, onClose }: Re
           </fieldset>
           </form>
         </GuardedBody>
-          {night && pack && shared ? <AutoAnswerRow packageId={pack.id} item={night} unsaved={!draft.unchanged || draft.uploading} /> : null}
+          {night && pack && shared ? <AutoAnswerRow packageId={pack.id} item={night} stale={stale} unsaved={!draft.unchanged || draft.uploading} /> : null}
         </div>
         <SheetFooter>
           {pack ? (

@@ -9,6 +9,9 @@ export const metadata = { title: "Быстрые ответы" };
 
 export default async function QuickRepliesPage() {
   const actor = await requireV3PageActor("/quick-replies");
-  const [data, auto] = await Promise.all([readQuickReplyPackages(actor), readAiAutoPackages(actor)]);
+  // Отметки читаются раньше пакетов: их отпечаток не может оказаться новее того, что окажется на экране, и чужая
+  // правка между двумя чтениями кончится отказом, а не разрешением невиденного.
+  const auto = await readAiAutoPackages(actor);
+  const data = await readQuickReplyPackages(actor);
   return <QuickRepliesScreen data={data} auto={auto?.canManage ? auto : null} readOnly={isStaffPreview(actor)} />;
 }

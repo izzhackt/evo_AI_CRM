@@ -28,7 +28,7 @@ export async function setAiAutoPackageAction(packageId: string, allowed: boolean
     if (error.code === "P0002") return "Пакет не найден. Обновите страницу.";
     if (error.message === "ai_auto_package_changed") {
       revalidatePath(QUICK_REPLIES_ROUTE);
-      return "Пакет изменили, пока вы смотрели. Проверьте его и разрешите снова.";
+      return "Пакет изменили, пока вы смотрели. Откройте его заново и проверьте.";
     }
     const problem = /^ai_auto_package_([a-z_]+)$/u.exec(error.message)?.[1];
     return problem ? `${aiAutoPackageProblem(problem)}.` : "Не получилось. Повторите.";

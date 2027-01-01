@@ -66122,6 +66122,74 @@ Reviewer notes: pending independent review on the exact PR head.
 - Validation: SQL-набор `platform_sales_conversion_dashboard.sql` в цепочке миграций, тесты подсчёта и прав, проверки в браузере, замер на
   одноразовом стенде. Боевая база не меняется.
 
+## 2026-12-31 · Дашборд «Финансового отчёта» и график платежей (ветки `feat/finance-dashboard-db` и `feat/finance-dashboard`, миграция 534 — номер выдала ведущая сессия)
+
+- **Зачем.** Слова владельца 31.12.2026: «Финанс 1. backend + база данных готовы, дешборд допилить + 1С интеграцию сделать». 1С — отдельным PR.
+- **База.** Новое чтение `finance_schedule_v1` (просрочено, ждём за 30 дней, без срока, по странам, с кем говорить на неделе). `student_debts_v2`
+  и `reports_month_received_v1` получают разрез по странам. «Получено за месяц» относит продажу «Отчёта продаж» к одному делу лида
+  (дело, закрытое до подписания продажи или закрытое с полностью оплаченными взносами, берётся последним): раньше она складывалась с
+  платежом другого дела того же лида. Права не меняются, прежние ключи те же, новые прежний код пропускает.
+- **Долги не переопределены.** Какие строки считаются долгом, задаёт исправление пункта 74 проверки CRM (#1967: «долг прятать
+  нельзя»): у лида с делом со взносами и делом без них долг одной продажи по-прежнему виден по каждому делу.
+- **Как меняются функции.** Долги и «Получено» — заменой отдельных кусков (каждый обязан встретиться ровно один раз),
+  в `*_core_v1`, если расчёт уже вынесен для Директора, иначе в самой функции; целиком заменяется только связь «продажа —
+  дело» для «Получено». Порядок слияния с соседними ветками поэтому не важен.
+  Долги, «Получено» и график читают старый код «SOM» и «KGS» как одни сомы: раньше оплата, записанная в деле
+  одним кодом, а в продаже другим, считалась в «Получено» дважды, а в долгах не вычиталась.
+- **Экран.** «Финансовый отчёт»: четыре суммы, «С кем говорить сегодня», «По направлениям», долги ниже; в «Главном» — сигнал о просроченных платежах.
+  Просроченные и ближайшие в «С кем говорить» ограничены порознь, по 100, а в свёрнутом списке ближайшим достаётся не меньше половины
+  строк: старые долги не вытесняют сегодняшние. Прошедшие сроки одного дела складываются в один долг с самым старым днём, а будущие
+  платежи идут каждый в свой день: 100 сегодня и 500 через пять дней — две строки.
+- **Порядок.** Сначала миграция, потом код: без миграции новый экран показывает график и направления как «не загрузилось».
+
+## 2027-01-01 · Журнал расходов компании: база и права (ветка `feat/expenses-journal-db`, миграция 535 — номер выдала ведущая сессия)
+
+- **Зачем.** План исправлений агентов, пункт 5.2.4: в CRM есть расходы только на рекламу; нужен один журнал расходов в «Финансы → Расходы».
+  Экран и отчёт Директору — следующими PR.
+- **База.** Категории и расходы в закрытых таблицах, работа только через функции: дата оплаты, период, сумма и валюта, «Курс EVO» на день
+  внесения (нет курса — сомы пустые), контрагент, комментарий, направление, кампания. Отмена с причиной вместо удаления; каждое изменение —
+  в `platform.audit_events`. Расход за несколько дней делится по дням своего периода: доли соседних периодов складываются в сумму без потерь.
+- **Права.** Новое `finance.expenses.manage` (на всю организацию; у Admin есть, остальным даёт роль в «Настройках»): вносить и отменять.
+  Читают Admin, держатели нового права и «Полного просмотра финансов» на всю организацию. Категории добавляет и архивирует Admin.
+  «Смотреть как» не пишет.
+- **«Маркетинг».** Записи расхода на рекламу переезжают в журнал с теми же номерами; быстрая форма и обзор «Маркетинга» пишут и читают
+  журнал, их ответы прежние, старая таблица только для чтения. Расход виден в обоих местах один раз.
+  Переехавшим записям курс берётся на день переноса (при внесении его тогда не записывали). «Маркетинг»,
+  как и раньше, берёт в итог только расход целиком внутри периода; журнал и отчёты делят по дням.
+- **Не вошло.** Чек-файл, импорт, канал рекламы отдельным полем, экран, отчёт Директору. «Журнал действий» эти события пока не показывает.
+- **Порядок.** Здесь только миграция: нынешний экран «Маркетинг» работает с новой базой без изменений. С
+  переносом расчёта обзора в `marketing_overview_core_v1` (#1968) порядок слияния не важен.
+- **Проверка.** `supabase/tests/platform_company_expenses.sql` (данные прежнего расхода кладёт `platform_company_expenses_pre.sql` до
+  миграции): права, «Смотреть как», курс, доли по дням, отмена, перенос рекламы, без двойного счёта.
+
+## 2027-01-02 · Журнал расходов компании: экран и выгрузка (ветка `feat/expenses-journal`)
+
+- **Зачем.** Тот же пункт плана 5.2.4: вносить и смотреть расходы в «Финансы → Расходы», без таблиц на стороне.
+- **Экран.** Новая вкладка «Расходы» страницы «Отчёты»: период (по умолчанию этот месяц) и фильтры в адресе; итоги по валютам, в сомах по
+  курсу EVO и по категориям; список. Добавить и «Повторить» (ставит следующий такой же период) — окном, отмена — с причиной,
+  категории правит Admin. Боковых панелей нет. Записанный расход, которого не видно в периоде и фильтрах, экран называет и даёт ссылку.
+- **Выгрузка.** CSV и Excel того же периода и фильтров, без отменённых; «в сомах» — за период, как в итогах; до 5000 строк, иначе просит
+  сузить период.
+- **Права.** Вкладку видят Admin, «Расходы компании: вносить и отменять» и «Полный просмотр финансов»; с одним новым правом страница
+  «Отчёты» открывается только с этой вкладкой. Продажи, кураторы и просмотр роли её не видят.
+- **Не вошло.** Импорт, чек-файл, канал рекламы отдельным полем, отчёт Директору (следующий PR).
+- **Код.** Сборщик .xlsx общий, `src/lib/xlsx-workbook.ts` (на `pizzip`, новых пакетов нет).
+- **Проверка.** `tests/finance-expenses.test.mjs` (разбор ответа, фильтры, файлы, действия и права), вкладки и доступ в
+  `tests/finance-tabs.test.mjs` и `tests/looker-reports.test.mjs`, клик-прогон в локальном стенде на выдуманных данных.
+
+## 2027-01-02 · «Директор»: расходы компании (ветка `feat/expenses-report-tool`, поверх журнала расходов, миграция 536)
+
+- **Зачем.** План исправлений, пункт 5.2.4: Директору нужны расходы по категориям рядом с поступлениями.
+- **Инструмент `expenses_report`.** Только «Директор»: итоги по категориям и валютам и в сомах по курсу EVO против прошлого периода
+  (целые месяцы сравниваются с прошлыми месяцами, остальное — с периодом той же длины), категории без записей, отдельно по периодам —
+  валюты без курса. Контрагентов, описаний и имён не отдаёт (персональные выплаты не уходят). Числа из того же ядра, что экран
+  «Расходы». В запуске по событию закрыт. «Маржой» разницу не называть: расходы неполные, пока внесены не все категории; поступления
+  для неё — поле `received` из `sales_report` (есть в main с #1966). Суммы
+  расходов Директор не пересылает сотрудникам (это только в тексте задания, не в коде).
+- **Порядок.** Миграция 536, после 535 (журнал). Раздел «Затраты» вписан в порядок «Какой отчёт нужен» из main; предел слов
+  инструкции «Директора» поднят с 3000 до 3200.
+- **Проверка.** `supabase/tests/platform_ai_agent_expenses_report.sql` (в том числе сверка с экраном) и тесты реестра инструментов.
+
 ## 2027-01-01 · B2B-партнёры в «Воронке продаж» под «Сотрудничество» (ветка `feat/b2b-in-funnel`, миграция 531)
 
 - Scope: слова владельца — `docs/design/v3/product.md`, «01.01.2027 — B2B-база в воронке ОП». Партнёры из `b2b_partners`
@@ -66137,3 +66205,87 @@ Reviewer notes: pending independent review on the exact PR head.
 - Validation: SQL-набор `platform_b2b_funnel.sql` (роли, «Смотреть как», отказы, 120 партнёров не меняют лидов и отчёты),
   тесты поведения доски и меню, проход по одноразовому стенду с выдуманными данными (1000 лидов, 120 партнёров) и замер
   доски до и после.
+
+## 2027-01-01 - Event runs of agents: one at a time, own chat only, missed events queued
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture; acceptance criteria.
+
+Affected plan section: AI agents, event triggers (website lead, incoming WhatsApp).
+
+Reason: MCP tools identify the agent, not the run, so parallel event runs of one agent could read each other's chats; lists and search were not limited at all; messages that arrived during a run, in the same five-minute window or over the daily cap were dropped.
+
+Decision: one open event run per agent (a run whose session may exist, including `start_lost`, still counts for an hour); continuing any conversation of that agent is refused while another event run is open, and a continued event run holds its boundary again; an event whose run never started (`rate_limited`, `anthropic_error`, `start_lost`) stays queued, retried five minutes apart, three starts in all; during it only the event's chat, lead, case and client plus references without client data are open; events wait in `ai_agent_event_queue` and are claimed on the next event or maintenance pass, longest since the last try first; a wake-up without a chat id queues unanswered chats instead of starting an organisation-wide run. No switch is turned on by this change.
+
+Validation impact: SQL suite `platform_ai_agent_event_queue.sql` in the migration boundary; dispatch, maintenance, MCP and webhook tests updated.
+
+Reviewer notes: while an event run is open, a staff «Поручить» to the same agent is limited the same way (tools cannot tell runs apart). An open «Авто» run of a curator keeps its case tools; its cases are also readable by an event run of the same agent that is open at the same time (that union is how «Авто» was built, not changed here).
+
+## 2027-01-02 - Closer prepares no reply on an incoming message
+
+Date: 2027-01-02, workspace timezone.
+
+Author: Claude (closer-common thread), working rule set by the lead session of the agent fix plan (on the owner's decision that one assistant answers the client); the owner has not seen this rule yet.
+
+Change type: acceptance criteria.
+
+Affected plan section: AI agents, Closer (`sales`), incoming WhatsApp event.
+
+Reason: the chat assistant and Closer could prepare two different drafts for one client message.
+
+Decision: on an incoming-message event only the chat assistant writes the reply. Closer in that run keeps notes and tasks; `send_message` to that client (the chat, another chat of the same lead, or the case portal) returns a plain `not_created` result from the database. Drafts stay for website requests, staff assignments (an authority code always works) and staff-prepared follow-ups; «Одобрить и отправить» is unchanged. Cost: by day a ready draft no longer appears by itself; the seller presses «Помочь с ответом».
+
+Validation impact: new SQL suite `platform_ai_agent_closer_no_reply.sql` in the migration boundary.
+
+Reviewer notes: the database identifies the agent, not the run, so while such a run is open (up to an hour) Closer also refuses a code-less draft to that client from a staff assignment. A saved «Правила агента» text for Closer replaces the new rules; the refusal still holds.
+
+## 2027-01-01 - One place answers who handles an incoming message
+
+Date: 2027-01-01, workspace timezone.
+
+Author: Claude (closer-common thread), on the owner's agent fix plan.
+
+Change type: architecture.
+
+Affected plan section: AI agents and the chat assistant, incoming WhatsApp and Instagram.
+
+Reason: the night mode, the partner agent and the sales agent each needed to know whether a chat belongs to sales, to a partner or to a student, and were about to answer that separately.
+
+Decision: `platform_private.inbound_route_v1` (service wrapper `platform.inbound_route_v1`) answers `student`, `partner` or `sales` with a reason, channel and ids; the partner part is `platform_private.inbound_partner_v1`, which the partner agent may replace with its own rule. Read only; no caller is switched to it by this change.
+
+Validation impact: SQL suite `platform_inbound_route.sql` in the migration boundary.
+
+## 2027-01-02 - Shared agent prohibitions are always added; saved rules show their differences
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: architecture and acceptance criteria.
+Affected plan section: AI agents prompt assembly, the 27.12.2026 decision that the code adds nothing to a saved text.
+Reason: owner's fix plan of 01.01.2027: keep the shared prohibitions in one place that is always added to every agent, and show how a saved text differs from the repository standard.
+Decision: the prohibitions move from `_shared/preamble.md` to `_shared/prohibitions.md`; `effectiveAiAgentInstructions` appends them to the saved or standard rules. The CRM field holds the rules only. «Правила агента» shows «Общие запреты» (collapsed) and, for a saved text, a tab «Отличия».
+Validation impact: agent content, runtime, MCP, UI and database contract tests; the client bundle check also looks for the prohibitions.
+Reviewer notes: after release the enabled agents receive the new prompt through automatic sync and open chats with their next message; disabled agents show that they need a sync. A saved text copied from the old standard keeps its copy of the moved sections, so they are sent twice until the text is reset or edited.
+
+## 2027-01-02 · «Похоже на сотрудничество»: кнопка в чате (ветка `feat/partnership-button`)
+
+- Что: под пометкой помощника «Перевести в Сотрудничество» (обычная смена этапа лида этого чата) и «Не сотрудничество».
+  Миграция добавляет скрытые пометки и две функции для сотрудников с доступом к помощнику в этом чате.
+- Лид из «Неразобранного» кнопкой не переводится (этап лида без ответственного не меняют, решение 28.12.2026): вместо кнопки
+  сказано сначала взять лид. Уже переведённый лид считается переведённым.
+- Скрытая пометка в этом чате не возвращается: CRM не отличает новую причину от пересказа старой.
+- Ничего не отправляется клиенту и не включается.
+
+## 2027-01-02 - AI knowledge search skips pages «На уточнении»
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: acceptance criteria.
+Affected plan section: knowledge search of the AI agents and the chat assistant.
+Reason: owner's fix plan of 01.01.2027, shared layer item 1: a page with an open question must not be used by AI.
+Decision: migration `platform_ai_knowledge_review_filter` (number given before merge) adds the pages with a review question, and their copies among the assistant documents, to what `search_knowledge` and the assistant ranking already hide. Staff search is unchanged. Search over knowledge-base files is a separate piece and is not built.
+Review fixes of 02.01: a confirmed lab answer built on such a page is not served while the question is open; a question appearing or being answered raises the knowledge version, so prepared assistant drafts go stale; the editor's assistant mark says the page is skipped until the question is answered.
+Validation impact: new SQL suite in the authorization chain; one browser test for the mark.
+Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release. This part goes after the chat-assistant change (PR 1964) and is built on its branch.

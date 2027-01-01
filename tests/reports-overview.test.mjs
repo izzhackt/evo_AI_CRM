@@ -101,6 +101,14 @@ test("no guess: no pace before day 7 or without a plan, no plan share without a 
   assert.equal(noPlan.sales.pace, null);
 });
 
+test("an overdue payment in the schedule is urgent on «Главное»; no overdue, no row; a failed schedule read is counted", () => {
+  const schedule = (overdueStudents) => ({ status: "available", schedule: { overdueStudents } });
+  const row = reportsOverview(input({ schedule: schedule(3) })).signals.find((signal) => signal.id === "payments");
+  assert.deepEqual([row?.urgent, row?.value, row?.href], [true, "3", "/finance?tab=finance"]);
+  assert.ok(!reportsOverview(input({ schedule: schedule(0) })).signals.some((signal) => signal.id === "payments"));
+  assert.equal(reportsOverview(input({ schedule: { status: "unavailable" } })).missing, 1);
+});
+
 test("a failed read is said, not drawn as zero; a role without the money summary gets no money card", () => {
   const o = reportsOverview(input({ sales: { status: "unavailable" }, departments: { status: "unavailable" }, payments: { status: "unavailable" } }));
   assert.equal(o.sales.status, "unavailable");
@@ -159,7 +167,7 @@ test("«Получено за месяц» (445): the base's answer is read stri
   const answer = (over = {}) => ({ schema_version: 1, organization_id: ORG, year: 2026, month: 12, added_later: true,
     totals: [{ currency: "KGS", received_minor: "6000000", student_count: 2, note: "new key" }, { currency: "USD", received_minor: "85700", student_count: 2 }], ...over });
   assert.deepEqual(parseMonthReceived(answer(), ORG, 2026, 12), { year: 2026, month: 12, totals: [
-    { currency: "KGS", receivedMinor: "6000000", studentCount: 2 }, { currency: "USD", receivedMinor: "85700", studentCount: 2 }] });
+    { currency: "KGS", receivedMinor: "6000000", studentCount: 2 }, { currency: "USD", receivedMinor: "85700", studentCount: 2 }], byCountry: null });
   assert.deepEqual(parseMonthReceived(answer({ totals: [] }), ORG, 2026, 12).totals, []);
   for (const bad of [answer({ schema_version: 2 }), answer({ organization_id: M1 }), answer({ month: 11 }), answer({ totals: null }),
     answer({ totals: [{ currency: "usd", received_minor: "1", student_count: 1 }] }),
@@ -178,7 +186,7 @@ test("«Получено за месяц» reads the 445 function as the staff m
   const salesperson = { ...base, systemRole: "staff", permissionKeys: ["lead.read", "sales.register.read", "sales.report.read"] };
   const read = (result) => loader({ "../supabase/server.ts": { createSupabaseServerClient: async () => client(result) } })("src/lib/v3/month-received-source.ts").readMonthReceived;
   const ok = await read({ data: { schema_version: 1, organization_id: ORG, year: 2026, month: 12, totals: [] }, error: null })(admin, 2026, 12);
-  assert.deepEqual(ok, { status: "available", received: { year: 2026, month: 12, totals: [] } });
+  assert.deepEqual(ok, { status: "available", received: { year: 2026, month: 12, totals: [], byCountry: null } });
   assert.deepEqual(calls.at(-1), { schema: "platform", name: "reports_month_received_v1", args: { p_organization_id: ORG, p_year: 2026, p_month: 12 } });
   assert.deepEqual(await read({ data: null, error: { code: "42501" } })(admin, 2026, 12), { status: "denied" });
   assert.deepEqual(await read({ data: null, error: { code: "57014" } })(admin, 2026, 12), { status: "unavailable" });

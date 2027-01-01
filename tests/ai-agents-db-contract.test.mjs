@@ -72,6 +72,9 @@ const SOURCE_322 = readFileSync(new URL("../supabase/migrations/322_platform_ai_
 // 420 adds the run trigger function (runtime) and the scope check (MCP) and replaces nothing but the reserve guard.
 const SOURCE_420 = readFileSync(new URL("../supabase/migrations/420_platform_ai_agent_trigger_scope.sql", import.meta.url), "utf8");
 const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_leads_is_test.sql", import.meta.url), "utf8");
+// Очередь отложенных событий и «один запуск по событию»: файл ищется по имени, а не номеру.
+const EVENT_QUEUE_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_event_queue.sql"));
+const SOURCE_EVENT_QUEUE = readFileSync(new URL(`../supabase/migrations/${EVENT_QUEUE_FILE[0]}`, import.meta.url), "utf8");
 // Автосинхронизация (03.12.2026): файл ищется по имени, а не номеру — номер берётся свободный на момент слияния.
 const AUTO_SYNC_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agents_auto_sync.sql"));
 const SOURCE_AUTO_SYNC = readFileSync(new URL(`../supabase/migrations/${AUTO_SYNC_FILE[0]}`, import.meta.url), "utf8");
@@ -88,6 +91,9 @@ const SUITE_381 = readFileSync(new URL("../supabase/tests/platform_company_facts
 // 383 adds the write tool propose_next_step (a suggestion a person accepts) and three staff RPCs; no existing body is replaced.
 const SOURCE_383 = readFileSync(new URL("../supabase/migrations/383_platform_agent_suggestions.sql", import.meta.url), "utf8");
 const SUGGESTION_FUNCTIONS = ["agent_case_target_v1", "agent_suggestion_decide_v1", "agent_suggestion_read_v1", "ai_agent_tool_propose_next_step_v1", "case_handoff_note_v1"];
+// Расходы компании у «Директора»: один инструмент чтения. Файл ищется по имени — номер назначается при слиянии.
+const EXPENSES_REPORT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_expenses_report.sql"));
+const SOURCE_EXPENSES_REPORT = readFileSync(new URL(`../supabase/migrations/${EXPENSES_REPORT_FILE[0]}`, import.meta.url), "utf8");
 // Отчёты ОП «Директора»: два инструмента чтения. Файл ищется по имени — номер назначается при слиянии.
 const SALES_REPORTS_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_sales_reports.sql"));
 const SOURCE_SALES_REPORTS = readFileSync(new URL(`../supabase/migrations/${SALES_REPORTS_FILE[0]}`, import.meta.url), "utf8");
@@ -146,7 +152,10 @@ test("the tool schema table is the contract's registry, row for row", () => {
   assert.equal(MARKETING_REPORT_FILE.length, 1, "one marketing report migration");
   const rowsMarketing = seedRows(SOURCE_MARKETING_REPORT);
   assert.deepEqual(rowsMarketing.map((row) => [row.name, row.kind, row.audit]), [["marketing_report", "read", "none"]]);
-  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsCurator, ...rowsReports, ...rowsB2bReport, ...rowsMarketing];
+  assert.equal(EXPENSES_REPORT_FILE.length, 1, "one expenses report migration");
+  const rowsExpenses = seedRows(SOURCE_EXPENSES_REPORT);
+  assert.deepEqual(rowsExpenses.map((row) => [row.name, row.kind, row.audit]), [["expenses_report", "read", "none"]]);
+  const rows = [...rows317, ...rows381, ...rows382, ...rows383, ...rowsB2b, ...rowsCurator, ...rowsReports, ...rowsB2bReport, ...rowsMarketing, ...rowsExpenses];
   assert.deepEqual(rows383.map((row) => row.name), ["propose_next_step"], "383 seeds exactly propose_next_step");
   assert.deepEqual([rows383[0].kind, rows383[0].audit], ["write", "write"], "propose_next_step is an audited write");
   assert.equal(B2B_HISTORY_FILE.length, 1, "one B2B history migration");
@@ -183,6 +192,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
   const created385 = new Set([...SOURCE_385.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   const created420 = new Set([...SOURCE_420.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...created420].sort(), [AI_AGENT_RUNTIME_RPC.runTrigger, AI_AGENT_RUNTIME_RPC.wahaMessageConversation, AI_AGENT_MCP_RPC.scopeCheck].sort(), "420 adds exactly the three functions");
+  assert.equal(EVENT_QUEUE_FILE.length, 1, "one event queue migration");
+  const createdEventQueue = new Set([...SOURCE_EVENT_QUEUE.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdEventQueue].sort(),
+    [AI_AGENT_RUNTIME_RPC.eventClaim, AI_AGENT_RUNTIME_RPC.eventDefer, AI_AGENT_RUNTIME_RPC.eventSweep, AI_AGENT_RUNTIME_RPC.runFollowUp].sort(),
+    "the event queue migration adds exactly the three queue functions and the follow-up check");
   // The auto-sync migration adds exactly the three runtime functions: states, lock claim and lock release.
   assert.equal(AUTO_SYNC_FILE.length, 1, "one auto-sync migration");
   const createdAutoSync = new Set([...SOURCE_AUTO_SYNC.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
@@ -208,6 +222,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
   const createdB2b = new Set([...SOURCE_B2B.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   const createdMarketing = new Set([...SOURCE_MARKETING_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdMarketing], ["ai_agent_tool_marketing_report_v1"], "it adds exactly the marketing report tool");
+  const createdExpenses = new Set([...SOURCE_EXPENSES_REPORT.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdExpenses], ["ai_agent_tool_expenses_report_v1"], "it adds exactly the expenses tool");
   assert.deepEqual([...createdB2b].sort(), [...PARTNER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), AI_AGENT_RUNTIME_RPC.b2bFollowUp].sort(),
     "the B2B migration adds exactly the partner tools and the follow-up hold");
   for (const name of [
@@ -218,10 +234,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...AI_AGENT_TOOLS.map((tool) => tool.rpc).filter((name) => !createdAdmissions.has(name)),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
-      || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
-      || createdCurator.has(name) || createdReports.has(name) || createdB2bReport.has(name) || createdMarketing.has(name),
-      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, approve-and-send, B2B, curator tools, `
-      + "the sales reports, the B2B report or the marketing report migration");
+      || created420.has(name) || createdEventQueue.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name)
+      || createdB2b.has(name) || createdCurator.has(name) || createdReports.has(name) || createdB2bReport.has(name)
+      || createdMarketing.has(name) || createdExpenses.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the event queue, the auto-sync, approve-and-send, `
+      + "B2B, curator tools, the sales reports, the B2B report, the marketing report or the expenses report migration");
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);
@@ -1015,8 +1032,11 @@ test("381 seeds every organization once from the agent instructions, without per
     "src/content/ai-agents/curator-cn/rules.md#Календарь набора на сентябрь 2027",
     "src/content/ai-agents/curator-my/rules.md#Базовый пакет документов (для всех университетов)",
   ]);
+  // 01.01.2027: разделы запретов переехали из преамбулы в общие запреты; посев не переписывается.
+  const movedToProhibitions = new Set(["Нельзя обещать и выдумывать", "Красные линии"]);
   for (const row of seed) {
-    const [file, heading] = row.source_ref.split("#");
+    const [cited, heading] = row.source_ref.split("#");
+    const file = cited.endsWith("_shared/preamble.md") && movedToProhibitions.has(heading) ? cited.replace("preamble.md", "prohibitions.md") : cited;
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const present = text.split("\n").some((line) => /^#{1,4} /u.test(line) && line.replace(/^#+ /u, "").trim() === heading);
     assert.ok(present || movedToFacts.has(row.source_ref), `${row.topic}: «${heading}» is a heading of ${file}`);

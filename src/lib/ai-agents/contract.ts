@@ -352,6 +352,13 @@ export const AI_AGENT_RUNTIME_RPC = {
   eventLeadIsTest: "ai_agent_runtime_event_lead_is_test_v1",
   /** Миграция 420: запись события (заявка сайта, беседа WhatsApp) на запуск по событию; возвращает лид события. */
   runTrigger: "ai_agent_runtime_run_trigger_v1",
+  /** Миграция `platform_ai_agent_event_queue`: отложенные события. Кладём то, что не стартовало, берём по одному на свободного агента, догрузку без id чата
+   * раскладываем по неотвеченным чатам. */
+  eventDefer: "ai_agent_runtime_event_defer_v1",
+  eventClaim: "ai_agent_runtime_event_claim_v1",
+  eventSweep: "ai_agent_runtime_event_sweep_v1",
+  /** Та же миграция: можно ли продолжить разговор, пока у агента идут запуски по событию; запуск по событию снова держит границу. */
+  runFollowUp: "ai_agent_runtime_run_follow_up_v1",
   /** Миграция 420: беседа входящего сообщения WAHA по его id; приём передаёт её в событие агентов. */
   wahaMessageConversation: "ai_agent_runtime_waha_message_conversation_v1",
   draftGet: "ai_agent_runtime_draft_get_v1",
@@ -392,6 +399,8 @@ export const AI_AGENT_TOOL_NAMES = [
   "add_partner_note", "stop_partner",
   // «Маркетинг» для «Директора».
   "marketing_report",
+  // Расходы компании для «Директора».
+  "expenses_report",
 ] as const;
 export type AiAgentToolName = (typeof AI_AGENT_TOOL_NAMES)[number];
 
@@ -788,6 +797,11 @@ export const AI_AGENT_TOOLS: readonly AiAgentToolDefinition[] = [
   {
     name: "marketing_report", title: "Маркетинг", kind: "read", audit: "none", rpc: toolRpc("marketing_report"),
     description: "Marketing for a period: the «Маркетинг» screen numbers (leads and how many signed, contracts of the period, ad spend, cost per lead, channels «откуда узнал» and contact channels, site campaigns, spend entries) plus cost per contract, which only this report has. No personal data. Маркетинг за период, как на экране: лиды, договоры, расход на рекламу, цена лида, каналы, кампании; цена договора — только здесь.",
+    inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
+  },
+  {
+    name: "expenses_report", title: "Расходы компании", kind: "read", audit: "none", rpc: toolRpc("expenses_report"),
+    description: "Company expenses as in «Финансы → Расходы» for up to 366 days, against the previous period (whole months against the months before, otherwise the same number of days): by category and currency, totals, soms at the EVO rate of the day of entry, categories with nothing entered; no counterparties or names. Расходы компании по категориям и валютам против прошлого периода.",
     inputSchema: objectArg({ from: dateArg("First day of the period"), to: dateArg("Last day of the period") }, ["from", "to"]),
   },
 ];

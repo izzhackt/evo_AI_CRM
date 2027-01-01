@@ -12,7 +12,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
-import { isStaffPreview, staffCanAccessRoute, staffCanFinanceTabHint, staffCanSalesTab } from "../src/lib/platform-access.ts";
+import { isStaffPreview, staffCanAccessRoute, staffCanExpensesTab, staffCanFinanceTabHint, staffCanSalesTab } from "../src/lib/platform-access.ts";
 import { salesDynamicsCarry, salesDynamicsHref, salesReportRedirectHref } from "../src/lib/sales-register-navigation.ts";
 import { parseStudentDebts } from "../src/lib/student-debts-contract.ts";
 
@@ -69,17 +69,22 @@ const connected = { status: "available", link: { reportKey: "finance", configure
 async function financePage(actor, tab, { financeRead = connected, debts = { status: "denied" } } = {}) {
   const reads = []; const debtReads = [];
   const SalesTabView = () => null;
+  const ExpensesTabView = () => null;
   const load = loader({
     "@/lib/platform-guards": { requireV3PageActor: async () => actor },
     "@/lib/v3/report-links-source": { readReportLink: async () => { reads.push(1); return financeRead; } },
     "@/lib/v3/student-debts-source": { readStudentDebts: async () => { debtReads.push(1); return debts; } },
+    "@/lib/v3/month-received-source": { readMonthReceived: async () => ({ status: "denied" }) },
+    "@/lib/v3/finance-dashboard-source": { readFinanceSchedule: async () => ({ status: "denied" }) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
+    "@/components/staff/finance-next/expenses/ExpensesTabView": { ExpensesTabView },
   });
   const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve(tab === null ? {} : { tab }) });
   const sales = element.type === SalesTabView;
+  const expenses = element.type === ExpensesTabView;
   const tabs = element.props.tabs ? renderToStaticMarkup(element.props.tabs) : "";
-  const html = sales ? "" : renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
-  return { sales, tabs, html, reads, debtReads, element };
+  const html = sales || expenses ? "" : renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
+  return { sales, tabs, html, reads, debtReads, element, ExpensesTabView };
 }
 const labels = (tabs) => [...tabs.matchAll(/<a [^>]*>([^<]+)<\/a>/gu)].map((match) => match[1].trim());
 
@@ -94,12 +99,12 @@ test("a salesperson sees only «Отчёт продаж»: no finance tab, no fi
   }
 });
 
-test("the Admin and an accountant who reads the register see the three reports (the Admin also «Главное» and «Отчёт поступления»), the debts live inside «Финансовый отчёт», old addresses still open", async () => {
+test("the Admin and an accountant who reads the register see the three reports and «Расходы» (the Admin also «Главное» and «Отчёт поступления»), the debts live inside «Финансовый отчёт», old addresses still open", async () => {
   for (const actor of [accountantWithRegister, admin]) {
     const first = await financePage(actor, actor === admin ? "sales" : null);
     assert.equal(first.sales, true);
     // «Главное» и «Отчёт поступления» видит только настоящий Admin (16.12.2026: три отчёта — продаж, поступления, финансовый).
-    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", ...(actor === admin ? ["Отчёт поступления"] : []), "Финансовый отчёт"]);
+    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", ...(actor === admin ? ["Отчёт поступления"] : []), "Финансовый отчёт", "Расходы"]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
     assert.doesNotMatch(first.tabs, /Долги студентов|Отделы|tab=debts|tab=departments/u);
     for (const tab of ["finance", "debts"]) {
@@ -119,26 +124,48 @@ test("on «Финансовый отчёт» each block says its own source: the
   const report = html.indexOf('data-testid="v3-looker-report-finance"');
   const below = html.indexOf('id="debts"');
   const google = html.indexOf("из Google Таблицы финансиста, а не из CRM");
-  assert.ok(report > 0 && below > report, "the report block, then the debts");
-  assert.ok(google > report && google < below, "the Google caption stands inside the report block, not over the whole tab");
+  // С 31.12 сверху дашборд из CRM: долги стоят выше отчёта Google.
+  assert.ok(below > 0 && report > below, "the debts, then the report block");
+  assert.ok(google > report, "the Google caption stands inside the report block, not over the whole tab");
   assert.equal(html.lastIndexOf("а не из CRM"), html.indexOf("а не из CRM"), "said once");
-  assert.ok(html.indexOf("Цифры — из CRM") > below, "the debts block says its figures are from the CRM");
+  const crm = html.indexOf("Цифры — из CRM");
+  assert.ok(crm > below && crm < report, "the debts block says its figures are from the CRM");
   // Долги не прочитались — о цифрах, которых нет, ничего не говорится.
   const failed = await financePage(accountant, "finance", { debts: { status: "unavailable" } });
   assert.doesNotMatch(failed.html, /Цифры — из CRM/u);
 });
 
-test("an accountant with only finance.read.full sees only «Финансовый отчёт» with the debts inside, never on a dead end", async () => {
+test("an accountant with only finance.read.full sees «Финансовый отчёт» with the debts inside and «Расходы», never on a dead end", async () => {
   for (const tab of [null, "sales", "debts", "unknown"]) {
     const page = await financePage(accountant, tab);
     assert.equal(page.sales, false, `tab=${tab}: no sales tab, no «Нет доступа к отчёту продаж»`);
-    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт"], `tab=${tab}`);
+    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт", "Расходы"], `tab=${tab}`);
     assert.match(page.html, /aria-current="page"[^>]*>Финансовый отчёт</u, `tab=${tab}: the default is the first usable tab`);
     assert.match(page.html, /Отчёт ещё не подключён\./u, `tab=${tab}`);
     assert.doesNotMatch(page.tabs, /tab=sales|Отчёт продаж|Отчёт поступления/u);
   }
   const debts = await financePage(accountant, "finance", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
   assert.match(debts.html, /Долгов нет\./u);
+});
+
+test("«Расходы»: «Расходы компании: вносить и отменять» alone opens just that tab; without the finance right or with a refused scope there is none", async () => {
+  const keeper = { ...base, systemRole: "staff", permissionKeys: ["finance.expenses.manage"] };
+  assert.equal(staffCanAccessRoute(keeper, "/finance"), true);
+  assert.equal(staffCanExpensesTab({ ...admin, presentationRole: "sales" }), false, "role preview sees none");
+  for (const tab of [null, "expenses", "finance", "sales"]) {
+    const page = await financePage(keeper, tab, { financeRead: { status: "denied" } });
+    assert.deepEqual(labels(page.tabs), ["Расходы"], `tab=${tab}`);
+    assert.equal(page.element.type, page.ExpensesTabView, `tab=${tab}: the default is the journal`);
+    assert.deepEqual(page.reads, [], "no finance read for a role without finance.read.full");
+    assert.deepEqual(page.debtReads, []);
+  }
+  const both = await financePage(accountant, "expenses");
+  assert.equal(both.element.type, both.ExpensesTabView);
+  const refused = await financePage(accountantWithRegister, "expenses", { financeRead: { status: "denied" } });
+  assert.deepEqual(labels(refused.tabs), ["Отчёт продаж"], "a refused scope of finance.read.full has no journal");
+  const seller = await financePage(salesperson, "expenses");
+  assert.equal(seller.sales, true);
+  assert.deepEqual(labels(seller.tabs), ["Отчёт продаж"]);
 });
 
 test("a holder of finance.read.full whose scope the database refuses (own, direction, ...) keeps only «Отчёт продаж» if she reads the register, otherwise nothing: no menu item, «Нет доступа»", async () => {
@@ -205,7 +232,7 @@ function debtsSource(handler, actor) {
 test("the debts read asks only the database function, never reaches it for a role without finance.read.full, and maps a refusal to «denied»", async () => {
   const ok = { schema_version: 2, organization_id: ORG, rows: [], totals: [], row_count: 0, truncated: false };
   const allowed = debtsSource(() => ({ data: ok, error: null }), accountant);
-  assert.deepEqual(await allowed.read(), { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false }, rates: RATES });
+  assert.deepEqual(await allowed.read(), { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false, countryTotals: null }, rates: RATES });
   assert.deepEqual(allowed.rpcs, [["platform", "student_debts_v2", { p_organization_id: ORG }]]);
   for (const actor of [salesperson, nobody, { ...admin, presentationRole: "sales" }]) {
     const refused = debtsSource(() => assert.fail("no RPC"), actor);
@@ -219,7 +246,7 @@ test("the debts read asks only the database function, never reaches it for a rol
   assert.doesNotMatch(source, /service_role|SERVICE_ROLE|\.from\(/u, "no table reads and no service key from the page");
 });
 
-test("«Долги студентов»: a case row links its case, a sale without a case links its sales report record, totals per currency, the rule behind «?» and the EVO rate line, a payment without a rate said, an honest empty state and a read failure", () => {
+test("«Долги студентов»: a case row links its case, a sale without a case links its sales report record, the EVO rate line, a payment without a rate said, an honest empty state and a read failure; the totals moved to the dashboard", () => {
   const load = loader({});
   const { StudentDebtsNext } = load("src/components/staff/finance-next/StudentDebtsNext.tsx");
   const debts = { rows: [
@@ -231,16 +258,16 @@ test("«Долги студентов»: a case row links its case, a sale witho
   assert.match(html, new RegExp(`href="/finance\\?tab=sales&amp;record=${SALE_B}"`, "u"), "a sale without a case opens its record in «Отчёт продаж»");
   assert.equal([...html.matchAll(/data-debt-sale-only=""/gu)].length, 2, "only the sale row says it has no case (table and phone card)");
   assert.match(html, /Имя не указано/u, "a sale without a name is named so, not left blank");
-  assert.match(html, /data-testid="student-debts-totals"/u);
+  assert.doesNotMatch(html, /data-testid="student-debts-totals"/u, "the totals are in the dashboard above (31.12.2026), not a second time here");
   assert.equal([...html.matchAll(/data-debt-other-currency=""/gu)].length, 2, "only the flagged row carries the hint (once in the table, once in its phone card)");
   assert.match(html, /есть оплата без курса EVO/u);
-  assert.doesNotMatch(html, /data-testid="student-debts-rule"/u, "the rule is not a paragraph on the screen (16.12.2026): it lives in the «?» of the first total");
-  assert.match(html, /aria-label="Пояснение: как считается долг"/u, "the rule is behind the «?» of the first total");
   assert.match(load("src/components/staff/finance-next/StudentDebtsNext.tsx").DEBT_RULE, /^Долг = стоимость договора минус оплачено\..*«Отчёт продаж».*большая из двух записей.*по курсу EVO/u,
     "the rule in plain Russian: both sources, the larger record, the EVO rate");
   assert.match(html, /data-testid="student-debts-rate"[^>]*>Курс EVO: 1 USD = 87,5 KGS · EUR — не задан</u, "the rate the database used is named");
   assert.doesNotMatch(renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts, rates: null } })), /student-debts-rate/u,
     "without the right to read the rate there is no rate line");
+  assert.doesNotMatch(renderToStaticMarkup(createElement(StudentDebtsNext, { read: { status: "available", debts, rates: { USD: 87.5, EUR: null } }, rateShown: true })), /student-debts-rate/u,
+    "the dashboard already named the rate");
   assert.match(html, /3\s?000 USD/u);
   assert.match(html, /600 KGS/u);
   assert.doesNotMatch(html, /<th[^>]*>\s*Итого\b/u);

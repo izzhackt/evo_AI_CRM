@@ -741,6 +741,7 @@ test("tools/call: the action log failing does not change the answer", async () =
     rpc: (name) => {
       if (name === "ai_agent_mcp_auth_v1") return { data: PRINCIPAL, error: null };
       if (name === "ai_agent_mcp_log_v1") return { data: null, error: { code: "XX000", message: "log is down" } };
+      if (name === "ai_agent_mcp_scope_check_v1") return { data: { scoped: false, allowed: true, reason: null }, error: null };
       return { data: { items: [] }, error: null };
     },
   });
@@ -1290,15 +1291,17 @@ const CASE_B = "77300000-0000-4000-8000-0000000000b2";
 const VERSION_A = "77300000-0000-4000-8000-0000000000f1";
 const VERSION_B = "77300000-0000-4000-8000-0000000000f2";
 
-// Модель правила базы (миграция 420) для проверки проводки: у агента открыт запуск по событию из чата CONVERSATION
-// (дело CASE_A, документ VERSION_A) — всё остальное чужое; запуск сотрудника или без события не ограничен. Настоящее
-// правило считает база; здесь проверяется, что сервер спрашивает её перед инструментом и честно исполняет ответ.
+// Модель правила базы (миграция 420 и очередь событий) для проверки проводки: у агента открыт запуск по событию из чата CONVERSATION
+// (дело CASE_A, документ VERSION_A) — всё остальное чужое, списки и поиск закрыты; запуск сотрудника или без события не
+// ограничен. Настоящее правило считает база (supabase/tests/platform_ai_agent_event_queue.sql); здесь проверяется, что
+// сервер спрашивает её перед каждым инструментом и честно исполняет ответ.
+const EVENT_LISTINGS = new Set(["list_conversations", "list_leads", "search_clients", "students_overview"]);
 function eventScope(open) {
   return (args) => {
     if (!open) return { data: { scoped: false, allowed: true, reason: null }, error: null };
     const a = args.p_args;
     const foreign =
-      args.p_tool === "list_conversations" ||
+      EVENT_LISTINGS.has(args.p_tool) ||
       (a.conversation_id !== undefined && a.conversation_id !== CONVERSATION) ||
       (a.case_id !== undefined && a.case_id !== CASE_A) ||
       (a.document_version_id !== undefined && a.document_version_id !== VERSION_A);
@@ -1366,13 +1369,19 @@ test("event run: its own chat, case and file still work; staff runs and calls wi
   }
 });
 
-test("event run: tools that name no chat, case, lead or file do not ask the database for a scope", async () => {
-  const { handler, state } = harness({ rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null })), scope: eventScope(true) });
+test("event run: every tool asks the database first — references stay open, search across the base is refused", async () => {
+  const { handler, state, toolCalls } = harness({
+    rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null })), scope: eventScope(true),
+  });
   for (const [name, args] of [["search_catalog", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
     const { result } = await toolCall(handler, name, args);
     assert.equal(result.isError, false, name);
   }
-  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+  const refused = await toolCall(handler, "search_clients", { query: "ab" });
+  assert.equal(refused.body.error_code, "forbidden");
+  assert.match(refused.body.message, /списки и поиск по базе закрыты/u);
+  assert.equal(toolCalls().filter((call) => call.functionName === "ai_agent_tool_search_clients_v1").length, 0);
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 4);
 });
 
 test("auto mode switched off: the open auto run cannot write, even with a tool that names no case", async () => {
@@ -1540,7 +1549,7 @@ const REPORTS_SQL = readFileSync(new URL(
   import.meta.url,
 ), "utf8");
 
-test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает миграция отчётов", async () => {
+test("отчёты ОП: в запуске по событию закрытые миграцией отчётов инструменты не доходят до базы без её разрешения", async () => {
   const closed = /p_tool IN \(([^)]*)\)/u.exec(REPORTS_SQL)[1].match(/[a-z_]+/gu);
   assert.deepEqual([...closed].sort(), ["funnel_stats", "sales_activity", "sales_report", "student_debts"]);
   const args = {
@@ -1555,9 +1564,11 @@ test("отчёты ОП: в запуске по событию приложен�
     assert.equal(toolCalls().length, 0, `${name}: функция инструмента не вызывается`);
     assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
   }
-  const other = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null }), { principal: DIRECTOR }), scope: denied });
+  // Справочник тоже сверяется с базой (граница события решается там) и проходит, когда она разрешает.
+  const allowed = () => ({ data: { scoped: true, allowed: true, reason: null }, error: null });
+  const other = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null }), { principal: DIRECTOR }), scope: allowed });
   assert.equal((await toolCall(other.handler, "list_staff", {})).result.isError, false);
-  assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+  assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
 });
 
 test("отчёты по всей организации: всё, что база закрывает в запуске по событию, приложение у неё спрашивает", async () => {
@@ -1660,6 +1671,15 @@ test("B2B-отчёт: в запуске по событию приложение
   const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
   const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
   const { body } = await toolCall(handler, "b2b_report", { from: "2026-09-01", to: "2026-09-07" });
+  assert.equal(body.error_code, "forbidden");
+  assert.equal(toolCalls().length, 0);
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});
+
+test("расходы компании: в запуске по событию приложение спрашивает базу и не зовёт инструмент", async () => {
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+  const { body } = await toolCall(handler, "expenses_report", { from: "2026-12-01", to: "2026-12-31" });
   assert.equal(body.error_code, "forbidden");
   assert.equal(toolCalls().length, 0);
   assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);

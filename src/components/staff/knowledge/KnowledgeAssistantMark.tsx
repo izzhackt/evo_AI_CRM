@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { HelpTip } from "@/components/kit/HelpTip";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -13,6 +14,10 @@ import { QUEUE_CONFIRM } from "../queue/queue-buttons";
 import { knowledgeFetch } from "./client";
 
 type Loaded = Readonly<{ state: "loading" }> | Readonly<{ state: "failed" }> | Readonly<{ state: "ready"; page: AssistantPage | null }>;
+
+/** Пока помощник читает новую версию, состояние перечитывается: раз в 15 с, не больше 20 раз. */
+const POLL_MS = 15_000;
+const POLL_LIMIT = 20;
 
 /**
  * «Помощник в чате» на странице «Базы знаний»: кому помощник может пересказать этот текст. Правка страницы доходит до него сама.
@@ -36,6 +41,23 @@ export function KnowledgeAssistantMark({ nodeId, version }: Readonly<{ nodeId: s
     );
     return () => controller.abort();
   }, [nodeId, version, attempt]);
+
+  const pending = loaded.state === "ready" && loaded.page?.sync === "pending";
+  useEffect(() => {
+    // Во время сохранения не читаем: старый ответ не должен перебить новую отметку.
+    if (!pending || saving) return;
+    const controller = new AbortController();
+    let left = POLL_LIMIT;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      if (--left === 0) clearInterval(timer);
+      knowledgeFetch<AssistantPage | null>(`assistant/${nodeId}`, { signal: controller.signal }).then(
+        (page) => { if (!controller.signal.aborted) setLoaded({ state: "ready", page }); },
+        () => undefined,
+      );
+    }, POLL_MS);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [pending, saving, nodeId, version]);
 
   async function save(audience: AssistantAudience, confirmed: boolean) {
     if (request.current?.audience !== audience) request.current = { audience, id: crypto.randomUUID() };
@@ -71,7 +93,10 @@ export function KnowledgeAssistantMark({ nodeId, version }: Readonly<{ nodeId: s
   return (
     <div className="mt-3 grid gap-2" data-testid="knowledge-assistant" data-audience={page.audience}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label htmlFor={`${id}-audience`} className="t-label text-fg-2">Помощник в чате</label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${id}-audience`} className="t-label text-fg-2">Помощник в чате</label>
+          <HelpTip label="Пояснение: Помощник в чате">После изменения текста страницы разрешение на автоматические ответы нужно дать заново.</HelpTip>
+        </div>
         <div className="w-64">
           <NativeSelect id={`${id}-audience`} value={asking ? "client" : page.audience} disabled={saving}
             onChange={(event) => {

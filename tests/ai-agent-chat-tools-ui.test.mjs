@@ -121,6 +121,7 @@ window.fetch = async (path, init = {}) => {
   const method = init.method ?? "GET", body = init.body ? JSON.parse(init.body) : null;
   window.__log.push([method, String(path), body]);
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  if (path.includes("/answer") && method === "POST") return new Response("event: final\\ndata: {}\\n\\n", { headers: { "content-type": "text/event-stream" } });
   if (path.includes("/answer")) return json({ view: window.__VIEW, featureOn: true });
   if (path.startsWith("/api/v3/knowledge/assistant/")) {
     if (method === "POST") { if (window.__MARK_FAILS) return json({ error: "knowledge_unavailable" }, 503); window.__PAGE = { ...window.__PAGE, audience: body.audience, sync: "pending" }; }
@@ -137,7 +138,7 @@ document.documentElement.dataset.ready = "true";`;
 const BROWSER_STUBS = [
   [/platform-provider-actions$/, `const call = async (input) => { (window.__sent ??= []).push(input); return { status: "sent", workItemId: null, attemptId: null, messageId: null }; };
     export const sendPlatformWhatsAppMessageAction = call, sendPlatformWhatsAppFileAction = call; export const reconcilePlatformWhatsAppSendAction = async () => ({ status: "unavailable" });`],
-  [/inbox-quick-replies-actions$/, `export async function loadQuickRepliesAction() { return window.__REPLIES ?? [
+  [/inbox-quick-replies-actions$/, `export async function loadQuickRepliesAction() { window.__loads = (window.__loads ?? 0) + 1; if (window.__REPLIES_FAIL) throw new Error("offline"); return window.__REPLIES ?? [
       { id: "${PACK}", title: "Ханчжоу Пример", body: "Вот вуз в Ханчжоу.", files: [{ id: "${FILE}", name: "photo_01.jpeg" }], links: ["https://files.example.invalid/tour"] }]; }
     export async function loadCaseChatQuickRepliesAction() { return []; }`],
   [/platform-case-note-actions$/, "export async function createCaseNoteAction(previous) { return previous; }"],
@@ -170,7 +171,7 @@ function browserKit() {
     }
   })();
 }
-async function open(t, state) {
+async function open(t, state, { clock = false } = {}) {
   const { browser, script, skip } = await browserKit();
   if (skip) { t.skip(skip); return null; }
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -179,6 +180,7 @@ async function open(t, state) {
   page.on("pageerror", (error) => crashed.push(error.message));
   t.after(async () => { await page.close(); assert.deepEqual(crashed, [], "страница не падает"); });
   await page.route("**/*", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="ru"><div id="root"></div>' }));
+  if (clock) await page.clock.install();
   await page.goto("http://localhost:4521/");
   await page.evaluate((value) => Object.assign(window, value), state);
   await page.addScriptTag({ content: script });
@@ -213,19 +215,94 @@ test("похоже на сотрудничество: причина видна 
   assert.equal(await usual.getByTestId("v3-ai-partnership").count(), 0);
 });
 
-test("пакет удалили, пока окно было открыто: сказано, что не вышло, поле не тронуто", async (t) => {
+const FIELD = "Сообщение клиенту";
+const button = (page) => page.getByTestId("v3-ai-package").getByRole("button");
+const openWindow = (page) => page.getByTestId("v3-ai-capsule").click();
+/** Список, прочитанный окном, становится старше минуты. */
+const age = (page) => page.evaluate(() => { const real = Date.now; Date.now = () => real() + 61_000; });
+
+for (const [name, gone] of [
+  ["пакет удалили, пока окно было открыто", () => { window.__REPLIES = []; }],
+  ["список заново не прочитался", () => { window.__REPLIES_FAIL = true; }],
+]) {
+  test(`${name}: прежний список старше минуты не вставляется, сказано, что не вышло`, async (t) => {
+    const page = await open(t, { __VIEW: VIEW() });
+    if (!page) return;
+    await openWindow(page);
+    await button(page).waitFor();
+    await page.evaluate(gone);
+    await age(page);
+    await button(page).click();
+    await page.getByTestId("v3-ai-package").getByRole("alert").waitFor();
+    assert.equal(await page.getByLabel(FIELD).inputValue(), "");
+    assert.equal(await page.getByTestId("v3-inbox-attachment").count(), 0);
+  });
+}
+
+test("после свёртывания и открытия пакет «уже в поле» и второй раз не добавляется; у нового ответа кнопка снова есть", async (t) => {
+  const page = await open(t, { __VIEW: VIEW() });
+  if (!page) return;
+  await openWindow(page);
+  await button(page).click();
+  await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
+  await openWindow(page);
+  await button(page).getByText("Пакет уже в поле").waitFor();
+  await button(page).click({ force: true });
+  assert.equal(await page.getByLabel(FIELD).inputValue(), "Вот вуз в Ханчжоу.\nhttps://files.example.invalid/tour");
+  await page.evaluate((view) => { window.__VIEW = view; }, { ...VIEW(), answer: { ...VIEW().answer, answerId: ID(11) } });
+  await page.getByRole("button", { name: "Обновить ответ" }).click();
+  await button(page).getByText("Добавить пакет в поле").waitFor();
+});
+
+test("пакет из одних файлов: после добавления фокус в поле ответа", async (t) => {
+  const page = await open(t, { __VIEW: VIEW(), __REPLIES: [{ id: PACK, title: "Ханчжоу Пример", body: "", files: [{ id: FILE, name: "photo_01.jpeg" }] }] });
+  if (!page) return;
+  await openWindow(page);
+  await button(page).click();
+  await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
+  await page.getByTestId("v3-inbox-attachment").waitFor();
+  assert.equal(await page.getByLabel(FIELD).evaluate((field) => field === document.activeElement), true);
+});
+
+test("пакета нет в списке сотрудника (ответ сохранил коллега): ни строки пакета, ни кнопки", async (t) => {
   const page = await open(t, { __VIEW: VIEW(), __REPLIES: [] });
   if (!page) return;
-  await page.getByTestId("v3-ai-capsule").click();
-  await page.getByTestId("v3-ai-package").getByRole("button").click();
-  await page.getByTestId("v3-ai-package").getByRole("alert").waitFor();
-  assert.equal(await page.getByLabel("Сообщение клиенту").inputValue(), "");
+  await openWindow(page);
+  await page.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
+  await page.waitForFunction(() => window.__loads > 0);
+  assert.equal(await page.getByTestId("v3-ai-package").count(), 0);
+});
+
+test("«помощник читает новую версию» перечитывается сам: на скрытой вкладке — нет, после прочтения — больше нет", async (t) => {
+  const page = await open(t, { __PAGE: { nodeId: ID(5), audience: "internal", sync: "pending" } }, { clock: true });
+  if (!page) return;
+  const reads = async () => (await log(page)).length;
+  await page.getByText("Помощник читает новую версию").waitFor();
+  await page.evaluate(() => Object.defineProperty(document, "hidden", { configurable: true, get: () => window.__HIDDEN === true }));
+  await page.clock.runFor(15_000);
+  assert.equal(await reads(), 2);
+  await page.evaluate(() => { window.__HIDDEN = true; });
+  await page.clock.runFor(60_000);
+  assert.equal(await reads(), 2);
+  await page.evaluate(() => { window.__HIDDEN = false; window.__PAGE = { ...window.__PAGE, sync: "ready" }; });
+  await page.clock.runFor(15_000);
+  await page.getByText("Помощник знает этот текст").waitFor();
+  await page.clock.runFor(60_000);
+  assert.equal(await reads(), 3);
+});
+
+test("новая версия не дочитывается: после двадцати повторов окно перестаёт спрашивать", async (t) => {
+  const page = await open(t, { __PAGE: { nodeId: ID(5), audience: "internal", sync: "pending" } }, { clock: true });
+  if (!page) return;
+  await page.getByText("Помощник читает новую версию").waitFor();
+  await page.clock.runFor(15_000 * 30);
+  assert.equal((await log(page)).length, 21);
 });
 
 test("отметка страницы: «можно клиенту» — только после подтверждения; «Отмена» и отказ сервера ничего не меняют", async (t) => {
   const page = await open(t, { __PAGE: { nodeId: ID(5), audience: "internal", sync: "ready" } });
   if (!page) return;
-  const choice = page.getByLabel("Помощник в чате");
+  const choice = page.getByLabel("Помощник в чате", { exact: true });
   const posts = async () => (await log(page)).filter(([method]) => method === "POST").map(([, , body]) => [body.audience, body.confirmed]);
   await choice.selectOption("client");
   await page.getByRole("button", { name: "Отмена" }).click();

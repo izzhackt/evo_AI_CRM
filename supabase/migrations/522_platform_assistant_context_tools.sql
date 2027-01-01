@@ -11,7 +11,7 @@
 --     чужой чат, чужая организация и отозванное согласие закрыты там же, где и у остальных функций помощника. «Мозг агента»
 --     (493) действует: закрытое для `assistant` сюда не попадает.
 --  3) Цены факта: `client_price` (цена клиенту), `internal_price` (внутренняя), `client_wording_ru` (как сказать: «от …»). Цену и
---     фразу для клиента видят все, внутреннюю - только тот, кто видит внутренние факты.
+--     фразу для клиента видят все, внутреннюю - только агент, который клиентам не пишет: сейчас это «Директор».
 --  4) Изменение факта поднимает версию знаний: сохранённый ответ помощника с прежней ценой больше не показывается как свежий.
 --
 -- Тела действующих функций взяты с рабочей базы и меняются, только если совпал их отпечаток: чужая правка не затирается.
@@ -54,7 +54,11 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     ('conditions_scholarship', 'scholarship')) AS m(field, code)
   WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id
     AND btrim(COALESCE(s.fields ->> m.field, '')) <> ''
-    AND (s.fields ->> m.field) !~ '[0-9]([ ()+.-]*[0-9]){8,}' AND strpos(s.fields ->> m.field, '@') = 0
+    -- Телефон (и через «/» или тире), номер паспорта или ID («N1234567», «ID 1234567»), почта.
+    AND (s.fields ->> m.field) !~ '[0-9]([[:space:]()+./‐‑‒–—―-]*[0-9]){8,}'
+    AND (s.fields ->> m.field) !~ '[[:alpha:]][0-9]{6,9}([^0-9]|$)'
+    AND (s.fields ->> m.field) !~ '(^|[^[:alpha:]])[A-ZА-ЯЁ]{1,2}[[:space:]№-]{1,3}[0-9]{6,9}([^0-9]|$)'
+    AND strpos(s.fields ->> m.field, '@') = 0
 $$;
 
 CREATE OR REPLACE FUNCTION platform_ai_agent.conversation_context_v1(p_redemption_id uuid)
@@ -147,9 +151,10 @@ BEGIN
       'fact_id', x.id, 'topic', x.topic,
       'statement', jsonb_strip_nulls(jsonb_build_object('ru', x.statement_ru, 'ky', x.statement_ky, 'en', x.statement_en)),
       'audience', x.audience, 'source', x.source, 'verified_at', x.verified_at)
-      -- Цены факта: цена и фраза для клиента - всем, внутренняя цена - только тому, кто видит внутренние факты.
+      -- Цены факта: цена и фраза для клиента - всем. Внутренняя цена - только «Директору»: остальные агенты пишут клиентам, и
+      -- держать её в секрете одной просьбой в правилах нельзя.
       || jsonb_strip_nulls(jsonb_build_object('client_price', x.client_price, 'client_wording', x.client_wording_ru,
-        'internal_price', CASE WHEN v_aud <> 'client' THEN x.internal_price END))
+        'internal_price', CASE WHEN p_agent_key = 'director' AND v_aud <> 'client' THEN x.internal_price END))
     ORDER BY x.topic, x.audience), '[]'::JSONB)
   INTO v_out
   FROM (SELECT f.* FROM platform_private.company_facts f
@@ -384,8 +389,15 @@ BEGIN
 END
 $$;
 
--- `catalog_v1`: опубликованный каталог вузов (то, что видит студент в портале), только чтение. Дешёвые - первыми: плата
--- приводится к году (семестр × 2, месяц × 10); цена «за программу» сравнивается как есть.
+-- Плата, приведённая к учебному году, чтобы сравнивать строки между собой: семестр × 2, месяц × 10, неделя × 40, день × 300.
+CREATE FUNCTION platform_private.ai_cost_yearly(p_amount BIGINT, p_period TEXT) RETURNS BIGINT
+LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT p_amount * CASE p_period WHEN 'semester' THEN 2 WHEN 'month' THEN 10 WHEN 'week' THEN 40 WHEN 'day' THEN 300 ELSE 1 END
+$$;
+
+-- `catalog_v1`: опубликованный каталог вузов (то, что видит студент в портале), только чтение. Сравниваются только сравнимые цены:
+-- одна валюта, одна страна, «за всю программу» отдельно от годовой. Внутри такой группы дешёвые первыми, группы идут по очереди.
+-- Цена за день или неделю берётся, только если другой у вуза нет.
 CREATE FUNCTION platform_ai_agent.catalog_v1(p_redemption_id UUID, p_args JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_ticket platform_private.ai_tickets; v_names TEXT[]; v_countries TEXT[]; v_cities TEXT[]; v_programs TEXT[];
@@ -439,35 +451,41 @@ BEGIN
       ) pr
       WHERE pr.total > 0 OR (v_level IS NULL AND v_language IS NULL AND cardinality(v_programs) = 0)
     ), priced AS (
-      SELECT m.*, cost.items, cost.cheapest
+      SELECT m.*, cost.items, cost.cheapest, cost.unit
       FROM matched m
       CROSS JOIN LATERAL (
         SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', k.cost_kind, 'level', k.study_level, 'program', k.program,
             'amount', platform_private.ai_agent_money(k.amount_min_minor),
             'amountMax', CASE WHEN k.amount_max_minor > k.amount_min_minor THEN platform_private.ai_agent_money(k.amount_max_minor) END,
             'currency', k.currency, 'period', k.period, 'note', NULLIF(k.note_ru, ''), 'checkedOn', k.verified_on))
-            ORDER BY (k.cost_kind <> 'tuition'), k.cost_kind, k.yearly), '[]'::JSONB) AS items,
-          min(k.yearly) FILTER (WHERE k.cost_kind = 'tuition') AS cheapest
+            ORDER BY (k.cost_kind <> 'tuition'), k.cost_kind, k.pick), '[]'::JSONB) AS items,
+          min(k.yearly) FILTER (WHERE k.cost_kind = 'tuition' AND k.pick = 1) AS cheapest,
+          min(k.unit) FILTER (WHERE k.cost_kind = 'tuition' AND k.pick = 1) AS unit
         FROM (
-          SELECT c.*, CASE c.period WHEN 'semester' THEN c.amount_min_minor * 2 WHEN 'month' THEN c.amount_min_minor * 10
-              ELSE c.amount_min_minor END AS yearly,
+          SELECT r.*, row_number() OVER (PARTITION BY r.cost_kind ORDER BY r.short_period, r.place, r.unit) AS pick
+          FROM (
+          SELECT c.*, u.unit, u.yearly, u.short_period,
             (SELECT p.value ->> 'title' FROM jsonb_array_elements(COALESCE(m.content -> 'programs', '[]'::JSONB)) p
               WHERE p.value ->> 'id' = c.program_id::TEXT LIMIT 1) AS program,
-            row_number() OVER (PARTITION BY c.cost_kind ORDER BY CASE c.period WHEN 'semester' THEN c.amount_min_minor * 2
-              WHEN 'month' THEN c.amount_min_minor * 10 ELSE c.amount_min_minor END, c.verified_on DESC) AS pick
+            row_number() OVER (PARTITION BY c.cost_kind, u.short_period, u.unit ORDER BY u.yearly, c.verified_on DESC) AS place
           FROM platform.catalog_costs c
+          CROSS JOIN LATERAL (SELECT platform_private.ai_cost_yearly(c.amount_min_minor, c.period) AS yearly, c.period IN ('day', 'week') AS short_period,
+            c.currency || CASE c.period WHEN 'program' THEN ' program' ELSE '' END AS unit) u
           WHERE c.organization_id = v_ticket.organization_id AND c.institution_id = m.id AND c.status = 'published'
             AND c.cost_kind IN ('tuition', 'accommodation', 'application_fee', 'insurance')
             AND (v_level IS NULL OR c.study_level IS NULL OR c.study_level::TEXT = v_level)
             AND (c.program_id IS NULL OR c.program_id::TEXT = ANY (COALESCE(m.ids, '{}')))
+          ) r
         ) k WHERE k.pick <= CASE k.cost_kind WHEN 'tuition' THEN 3 ELSE 1 END
       ) cost
     )
     SELECT jsonb_build_object('total', (SELECT count(*) FROM priced), 'universities', COALESCE(jsonb_agg(
       jsonb_strip_nulls(jsonb_build_object('id', x.id, 'name', x.institution_name, 'country', x.country_code, 'city', x.city,
         'programs', to_jsonb(x.programs), 'programCount', x.program_total, 'costs', x.items))
-      ORDER BY x.language_known DESC, x.cheapest NULLS LAST, x.institution_name, x.id), '[]'::JSONB))
-    FROM (SELECT p.* FROM priced p ORDER BY p.language_known DESC, p.cheapest NULLS LAST, p.institution_name, p.id LIMIT 6) x);
+      ORDER BY x.place), '[]'::JSONB))
+    FROM (SELECT o.*, row_number() OVER (ORDER BY o.language_known DESC, o.cheapest IS NULL, o.turn, o.country_code, o.unit, o.institution_name, o.id) AS place
+      FROM (SELECT p.*, row_number() OVER (PARTITION BY p.language_known, p.country_code, p.unit ORDER BY p.cheapest, p.institution_name, p.id) AS turn
+        FROM priced p) o ORDER BY place LIMIT 6) x);
 END
 $$;
 
@@ -495,7 +513,7 @@ DO $assistant_tools_acl$
 DECLARE f TEXT;
 BEGIN
   FOREACH f IN ARRAY ARRAY['platform_private.ai_lead_profile(uuid,uuid)', 'platform_private.ai_tool_ticket(uuid)',
-    'platform_private.ai_tool_texts(jsonb,integer,text)', 'platform_private.company_facts_bump_knowledge()',
+    'platform_private.ai_tool_texts(jsonb,integer,text)', 'platform_private.company_facts_bump_knowledge()', 'platform_private.ai_cost_yearly(bigint,text)',
     'platform_ai_agent.facts_v1(uuid,jsonb)', 'platform_ai_agent.catalog_v1(uuid,jsonb)', 'platform_ai_agent.packages_v1(uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent', f);
     IF f LIKE 'platform_ai_agent.%' THEN

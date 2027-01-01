@@ -9,7 +9,7 @@ import {
   findSlashTrigger,
   type QuickReply,
 } from "@/lib/v3/quick-replies";
-import { cachedQuickReplies, rememberQuickReplies } from "@/lib/v3/quick-replies-cache";
+import { cachedQuickReplies, QUICK_REPLIES_TTL_MS, rememberQuickReplies } from "@/lib/v3/quick-replies-cache";
 import { quickReplyOptionId } from "./QuickReplyMenu";
 
 /** Откуда читать список: серверное действие своей страницы. */
@@ -17,8 +17,6 @@ export type QuickRepliesLoader = () => Promise<QuickReply[]>;
 
 type Load = Readonly<{ state: "idle" | "failed" } | { state: "ready"; replies: readonly QuickReply[] }>;
 
-/** Список живёт в памяти вкладки минуту: правка папки видна без перезагрузки, а лишних чтений нет. */
-const TTL_MS = 60_000;
 const NONE: readonly QuickReply[] = [];
 
 /**
@@ -44,7 +42,7 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [load, setLoad] = useState<Load>(() => {
     const cached = cachedQuickReplies(loader);
-    return cached && Date.now() - cached.at < TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" };
+    return cached && Date.now() - cached.at < QUICK_REPLIES_TTL_MS ? { state: "ready", replies: cached.replies } : { state: "idle" };
   });
   const [cursor, setCursor] = useState<{ query: string; index: number }>({ query: "", index: 0 });
   const pendingCaret = useRef<number | null>(null);
@@ -68,7 +66,7 @@ export function useQuickReplies({ value, onChange, textareaRef, disabled, loader
 
   useEffect(() => {
     const cached = cachedQuickReplies(loader);
-    const stale = load.state === "ready" && cached !== undefined && Date.now() - cached.at >= TTL_MS;
+    const stale = load.state === "ready" && cached !== undefined && Date.now() - cached.at >= QUICK_REPLIES_TTL_MS;
     if (!wanted || (load.state !== "idle" && !stale)) return;
     let current = true;
     loader().then(

@@ -177,7 +177,7 @@ $$;
 -- 1. Posture.
 SELECT pg_temp.t_assert(NOT EXISTS (
   SELECT 1 FROM unnest(ARRAY['platform_private.ai_lead_profile(uuid,uuid)', 'platform_private.ai_tool_ticket(uuid)', 'platform_private.ai_tool_texts(jsonb,integer,text)',
-      'platform_private.company_facts_bump_knowledge()', 'platform_ai_agent.facts_v1(uuid,jsonb)', 'platform_ai_agent.catalog_v1(uuid,jsonb)', 'platform_ai_agent.packages_v1(uuid)']) f(name)
+      'platform_private.company_facts_bump_knowledge()', 'platform_private.ai_cost_yearly(bigint,text)', 'platform_ai_agent.facts_v1(uuid,jsonb)', 'platform_ai_agent.catalog_v1(uuid,jsonb)', 'platform_ai_agent.packages_v1(uuid)']) f(name)
     CROSS JOIN unnest(ARRAY['anon', 'authenticated', 'service_role', 'evo_ai_agent']) r(name)
   WHERE has_function_privilege(r.name, f.name::REGPROCEDURE, 'EXECUTE') <> (r.name = 'evo_ai_agent' AND f.name LIKE 'platform\_ai\_agent.%')),
   'only the assistant service runs the tools, nobody runs the helpers');
@@ -188,6 +188,20 @@ SELECT pg_temp.t_assert(jsonb_array_length(:'ctx'::JSONB -> 'messages') = 130 AN
   AND :'ctx'::JSONB #>> '{messages,0,text}' = 'сообщение 1' AND :'ctx'::JSONB #>> '{messages,129,text}' = 'сообщение 130', 'the whole chat, oldest first: ' || left(:'ctx', 300));
 SELECT pg_temp.t_assert(:'ctx'::JSONB -> 'profile' = '{"age":"17","grade":"11 класс","language_level":"A1","countries":"Китай"}'::JSONB,
   'the card without a phone, an e-mail or blanks: ' || COALESCE(:'ctx'::JSONB ->> 'profile', 'NULL'));
+SELECT pg_temp.t_assert(platform_private.ai_lead_profile(pg_temp.t_id(1), pg_temp.t_id(501)) -> 'grade' = '"11 класс"'::JSONB, 'an ordinary value is read');
+SAVEPOINT private_values;
+CREATE FUNCTION pg_temp.t_grade(p_value TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE platform_private.lead_sale_conditions SET fields = fields || jsonb_build_object('education_grade', p_value) WHERE lead_id = pg_temp.t_id(702);
+  RETURN platform_private.ai_lead_profile(pg_temp.t_id(1), pg_temp.t_id(501)) ->> 'grade';
+END
+$$;
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.t_assert(pg_temp.t_grade(v) IS NULL, 'a document number or a phone stays in the card: ' || v)
+  FROM unnest(ARRAY['паспорт N1234567', 'AN1234567', 'ID 1234567', 'тел. 0555/12/34/56', '0555–12–34–56']) v;
+SELECT pg_temp.t_assert(pg_temp.t_grade(v) = v, 'an ordinary number is read: ' || v) FROM unnest(ARRAY['до 300000 сомов', 'USD 5000', 'IELTS 6.5', 'сентябрь 2027']) v;
+SET LOCAL session_replication_role = origin;
+ROLLBACK TO SAVEPOINT private_values;
 SAVEPOINT long_chat;
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.communication_messages(id, organization_id, conversation_id, sender_participant_id, direction, body_text, language,
@@ -226,6 +240,8 @@ CREATE FUNCTION pg_temp.t_agent_facts(p_key TEXT, p_args JSONB) RETURNS JSONB LA
 $$;
 SELECT pg_temp.t_assert(r::TEXT LIKE '%от 1 000 $%' AND r::TEXT NOT LIKE '%900 $%' AND r::TEXT NOT LIKE '%internal_price%', 'the sales agent sees the client price only: ' || r::TEXT)
   FROM pg_temp.t_agent_facts('sales', '{}') r;
+SELECT pg_temp.t_assert(NOT r ? 'error' AND r::TEXT NOT LIKE '%900 $%' AND r::TEXT NOT LIKE '%internal_price%', 'an agent that writes to clients cannot ask for the internal price: ' || r::TEXT)
+  FROM pg_temp.t_agent_facts('sales', '{"audience":"both"}') r;
 SELECT pg_temp.t_assert(r::TEXT LIKE '%900 $%', 'the director sees the internal price too: ' || r::TEXT) FROM pg_temp.t_agent_facts('director', '{}') r;
 
 -- 4. Facts for the chat.
@@ -256,6 +272,40 @@ SELECT pg_temp.t_assert(pg_temp.t_names(pg_temp.t_tool('chat', 'catalog_v1', a::
   ('{"countries":["my"]}', 'Synthetic Malaysia University')) v(a, want);
 SELECT pg_temp.t_assert(pg_temp.t_tool('chat', 'catalog_v1', '{"countries":["cn"],"programs":["юриспруденция"]}') = '{"total":0,"universities":[]}', 'nothing fits');
 SELECT pg_temp.t_assert(pg_temp.t_names(pg_temp.t_tool('foreign', 'catalog_v1', '{"countries":["cn"]}')) = 'Foreign Synthetic University', 'another organization has its own catalogue');
+-- Prices are compared only with comparable ones.
+SAVEPOINT prices_compared;
+CREATE FUNCTION pg_temp.t_cost(p_n INTEGER, p_inst INTEGER, p_kind TEXT, p_period TEXT, p_amount BIGINT, p_currency TEXT) RETURNS VOID LANGUAGE SQL AS $$
+  INSERT INTO platform.catalog_costs (id, organization_id, institution_id, program_id, study_level, teaching_language, cost_kind, period,
+    amount_min_minor, currency, source_kind, source_name, source_url, verified_on, status, published_at, published_by_membership_id, request_id,
+    created_by_membership_id, updated_by_membership_id)
+  SELECT pg_temp.t_id(1260 + p_n), c.organization_id, pg_temp.t_id(1200 + p_inst), NULL, NULL, NULL, (jsonb_populate_record(c, jsonb_build_object('cost_kind', p_kind))).cost_kind,
+    (jsonb_populate_record(c, jsonb_build_object('period', p_period))).period, p_amount, p_currency, c.source_kind, c.source_name, c.source_url, c.verified_on, c.status,
+    c.published_at, c.published_by_membership_id, pg_temp.t_id(1280 + p_n), c.created_by_membership_id, c.updated_by_membership_id
+  FROM platform.catalog_costs c WHERE c.id = pg_temp.t_id(1221)
+$$;
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.t_cost(1, 2, 'accommodation', 'day', 5000, 'CNY'), pg_temp.t_cost(2, 1, 'accommodation', 'day', 4000, 'CNY'), pg_temp.t_cost(3, 1, 'accommodation', 'week', 20000, 'CNY');
+INSERT INTO platform.catalog_institutions (id, organization_id, institution_kind, institution_name, country_code, city, source_registry_id,
+  source_revision, import_batch_id, source_record_key, approved_by_membership_id)
+  SELECT pg_temp.t_id(1200 + v.n), pg_temp.t_id(1), 'university', v.name, 'MY', 'Пенанг', pg_temp.t_id(1291), 'synthetic', pg_temp.t_id(1292), 'rec_' || lpad(v.n::TEXT, 32, '0'), pg_temp.t_id(301)
+  FROM (VALUES (6, 'Synthetic Dollar University'), (7, 'Synthetic Ringgit University')) v(n, name);
+INSERT INTO platform_private.university_catalog_publications (id, organization_id, institution_id, base_version, version, content, source_registry_id,
+  status, reason, created_by_membership_id, reviewed_by_membership_id, reviewed_at)
+  SELECT pg_temp.t_id(1210 + n), pg_temp.t_id(1), pg_temp.t_id(1200 + n), 0, 1, pg_temp.t_content(n, '[{"id":"biz","title":"Бизнес","level":"bachelor","language":"Английский","summary":"Synthetic"}]'),
+    pg_temp.t_id(1291), 'published', 'synthetic', pg_temp.t_id(301), pg_temp.t_id(301), clock_timestamp() FROM unnest(ARRAY[6, 7]) n;
+SELECT pg_temp.t_cost(4, 5, 'tuition', 'year', 3000000, 'MYR'), pg_temp.t_cost(5, 6, 'tuition', 'year', 800000, 'USD'), pg_temp.t_cost(6, 7, 'tuition', 'year', 2000000, 'MYR'),
+  pg_temp.t_cost(7, 7, 'tuition', 'program', 1900000, 'MYR');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.t_tool('chat', 'catalog_v1', '{"countries":["cn"]}') AS c \gset
+SELECT pg_temp.t_assert((SELECT string_agg(e ->> 'period' || ' ' || (e ->> 'amount')::NUMERIC::INTEGER, ', ') FROM jsonb_array_elements(:'c'::JSONB -> 'universities') u, jsonb_array_elements(u -> 'costs') e
+    WHERE u ->> 'name' = 'Synthetic City College' AND e ->> 'kind' = 'accommodation') = 'month 800', 'a daily price does not push out the monthly one: ' || :'c');
+SELECT pg_temp.t_assert((SELECT string_agg(e ->> 'period' || ' ' || (e ->> 'amount')::NUMERIC::INTEGER, ', ') FROM jsonb_array_elements(:'c'::JSONB -> 'universities') u, jsonb_array_elements(u -> 'costs') e
+    WHERE u ->> 'name' = 'Synthetic Medical University' AND e ->> 'kind' = 'accommodation') = 'week 200', 'with no other price the cheaper short one is shown with its period: ' || :'c');
+SELECT pg_temp.t_tool('chat', 'catalog_v1', '{"countries":["my"]}') AS c \gset
+SELECT pg_temp.t_assert(pg_temp.t_names(:'c') = 'Synthetic Ringgit University | Synthetic Dollar University | Synthetic Malaysia University',
+  'each currency has its own cheapest, 8 000 dollars are not below 20 000 ringgit: ' || :'c');
+SELECT pg_temp.t_assert(:'c'::JSONB #>> '{universities,0,costs,0,period}' = 'year' AND :'c'::JSONB #>> '{universities,0,costs,1,period}' = 'program', 'a whole programme is not compared with a year: ' || :'c');
+ROLLBACK TO SAVEPOINT prices_compared;
 SAVEPOINT brain;
 SELECT pg_temp.t_assert(NOT r ? 'error', 'the assistant''s catalogue cannot be closed here: ' || r::TEXT) FROM pg_temp.t_tool('lab', 'catalog_v1', '{"countries":["cn"]}') r;
 ROLLBACK TO SAVEPOINT brain;

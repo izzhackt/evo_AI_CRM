@@ -9,6 +9,7 @@ import { resolvePlatformActor } from "@/lib/platform-auth";
 import { isStaffOrigin } from "./same-origin";
 import { KNOWLEDGE_PART_SIZE, KNOWLEDGE_UUID, type KnowledgeCommand, type KnowledgeQuery } from "@/lib/knowledge-library-contract";
 import { KnowledgeError, knowledgeQuery, readKnowledgeBlob, readKnowledgeHistory, readKnowledgeHome, readKnowledgeItem, readKnowledgePage, requireKnowledgeAdmin, runKnowledgeCommand } from "@/lib/v3/knowledge-library-source";
+import { markAssistantPage, readAssistantPage } from "@/lib/v3/assistant-knowledge-source";
 import { completeKnowledgeBlob, knowledgeBlobStream, uploadKnowledgePart } from "./storage";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
@@ -66,6 +67,10 @@ export async function knowledgeHttp(request: Request, segments: string[]): Promi
         const payload = JSON.parse(new TextDecoder().decode(await boundedBody(request, 400_000)));
         return json(await saveKnowledgeSecret(actor, payload));
       }
+    }
+    if (route === "assistant" && id && KNOWLEDGE_UUID.test(id) && segments.length === 2) {
+      if (request.method === "GET") return json(await readAssistantPage(actor, id));
+      if (request.method === "POST") return json(await markAssistantPage(actor, id, JSON.parse(new TextDecoder().decode(await boundedBody(request, 2_000)))));
     }
     if (route === "clients" && request.method === "GET") {
       if (!id && segments.length === 1) return json(await readKnowledgeDossiers(actor, url));

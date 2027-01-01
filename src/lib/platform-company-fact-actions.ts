@@ -20,7 +20,7 @@ import { retireCompanyFact, saveCompanyFact } from "./v3/company-facts-source";
  * Id запроса форма повторяет при неизвестном итоге, и база отвечает прежней квитанцией, а не второй записью.
  */
 
-const SAVE_FIELDS = ["request_id", "fact_id", "topic", "audience", "statement_ru", "statement_ky", "statement_en", "source", "source_ref", "mark_verified"] as const;
+const SAVE_FIELDS = ["request_id", "fact_id", "topic", "audience", "statement_ru", "statement_ky", "statement_en", "client_price", "internal_price", "client_wording_ru", "source", "source_ref", "mark_verified"] as const;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 
 const fail = (status: CompanyFactFormState["status"], requestId: string | null, previous: CompanyFactFormState): CompanyFactFormState =>
@@ -41,14 +41,20 @@ export async function saveCompanyFactAction(previous: CompanyFactFormState, form
   const ru = clean(fields.get("statement_ru")!);
   const ky = clean(fields.get("statement_ky")!);
   const en = clean(fields.get("statement_en")!);
+  const clientPrice = clean(fields.get("client_price")!);
+  const internalPrice = clean(fields.get("internal_price")!);
+  const wording = clean(fields.get("client_wording_ru")!);
   const source = fields.get("source")!;
   const sourceRef = clean(fields.get("source_ref")!);
   const verified = fields.get("mark_verified")! === "1";
   if ((rawFact !== "" && !factId) || ru === "" || !okText(ru, COMPANY_FACT_LIMITS.statementMaxChars) || !okText(ky, COMPANY_FACT_LIMITS.statementMaxChars)
-    || !okText(en, COMPANY_FACT_LIMITS.statementMaxChars) || !isCompanyFactSource(source) || !okText(sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)) return fail("invalid", requestId, previous);
+    || !okText(en, COMPANY_FACT_LIMITS.statementMaxChars) || !okText(clientPrice, COMPANY_FACT_LIMITS.priceMaxChars)
+    || !okText(internalPrice, COMPANY_FACT_LIMITS.priceMaxChars) || !okText(wording, COMPANY_FACT_LIMITS.wordingMaxChars) || !isCompanyFactSource(source) || !okText(sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)) return fail("invalid", requestId, previous);
 
   const patch: Record<string, unknown> = {
-    statementRu: ru, statementKy: ky === "" ? null : ky, statementEn: en === "" ? null : en, source,
+    statementRu: ru, statementKy: ky === "" ? null : ky, statementEn: en === "" ? null : en,
+    clientPrice: clientPrice === "" ? null : clientPrice, internalPrice: internalPrice === "" ? null : internalPrice,
+    clientWordingRu: wording === "" ? null : wording, source,
     sourceRef: sourceRef === "" ? null : sourceRef, markVerified: verified,
   };
   if (factId === null) {

@@ -70,7 +70,7 @@ function ViewOnlyProbe({ panel = false }) {
   useDirtyGuard(true, "Уйти без сохранения?");
   const save = createElement("button", { type: "button", onClick: () => { void fetch("/api/v3/contract", { method: "POST" }).then(() => window.__calls.push({ name: "answered", args: [] })); } }, "Сохранить");
   return createElement("div", null,
-    panel ? createElement(Dialog, { open: true }, createElement(DialogContent, { "aria-describedby": undefined }, createElement(DialogTitle, null, "Анкета"), save)) : save,
+    panel ? createElement(Dialog, { open: true, onOpenChange: (next) => { if (!next) sessionStorage.setItem("panel-closed", "1"); } }, createElement(DialogContent, { "aria-describedby": undefined }, createElement(DialogTitle, null, "Анкета"), save)) : save,
     createElement(ViewOnlyNotice));
 }
 // Окно помощника в чате: кнопка живёт в месте, которое даёт строка поля ответа.
@@ -901,18 +901,24 @@ test("while viewing as someone, a refused write says «Только просмо
   assert.deepEqual(errors, []);
 });
 
-test("the «Только просмотр» button answers the mouse over an open panel", async (t) => {
-  const kit = await open(t, { routes: {
-    "/api/v3/contract": (route) => route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"view_as_read_only"}' }),
-  } });
-  if (!kit) return;
-  const { page, mount, errors } = kit;
-  await mount("ViewOnlyProbe", { panel: true });
-  await page.getByRole("button", { name: "Сохранить" }).click();
-  const notice = page.getByRole("dialog", { name: "Только просмотр: изменения недоступны." });
-  await notice.waitFor();
-  await Promise.all([page.waitForEvent("load", { timeout: 8000 }), notice.getByRole("button", { name: "Понятно" }).click({ timeout: 5000 })]);
-  assert.deepEqual(errors, []);
+test("over an open panel the «Только просмотр» window takes its own click and Escape; the panel gets neither", async (t) => {
+  for (const way of ["click", "escape"]) {
+    const kit = await open(t, { routes: {
+      "/api/v3/contract": (route) => route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"view_as_read_only"}' }),
+    } });
+    if (!kit) return;
+    const { page, mount, errors } = kit;
+    await mount("ViewOnlyProbe", { panel: true });
+    await page.getByRole("button", { name: "Сохранить" }).click();
+    const notice = page.getByRole("dialog", { name: "Только просмотр: изменения недоступны." });
+    await notice.waitFor();
+    await Promise.all([
+      page.waitForEvent("load", { timeout: 8000 }),
+      way === "click" ? notice.getByRole("button", { name: "Понятно" }).click({ timeout: 5000 }) : page.keyboard.press("Escape"),
+    ]);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("panel-closed")), null, way);
+    assert.deepEqual(errors, []);
+  }
 });
 
 test("while viewing as someone, the chat assistant says it is not called here and offers no retry", async (t) => {

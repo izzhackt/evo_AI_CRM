@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -64,17 +64,33 @@ export function ViewOnlyNotice() {
     };
   }, []);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) dialog.showModal();
-  }, [open]);
-
-  if (!open) return null;
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     leaving.current = true;
     window.location.reload();
-  };
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    // Открытая под окном панель считала бы нажатие по нему нажатием мимо себя, а Escape — своим: они только окну.
+    const ownPointer = (event: Event) => event.stopPropagation();
+    const ownEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
+    };
+    dialog.addEventListener("pointerdown", ownPointer);
+    window.addEventListener("keydown", ownEscape, true);
+    return () => {
+      dialog.removeEventListener("pointerdown", ownPointer);
+      window.removeEventListener("keydown", ownEscape, true);
+    };
+  }, [open, close]);
+
+  if (!open) return null;
   return createPortal(
     <dialog
       ref={dialogRef}

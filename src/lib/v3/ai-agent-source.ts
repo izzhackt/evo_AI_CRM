@@ -14,6 +14,7 @@ import {
   type AiSettings,
   type AiSpend,
 } from "./ai-agent.ts";
+import { normalizeAiChannels, type AiChannel, type AiChannels } from "./ai-agent-channels.ts";
 import {
   normalizeAiDocumentDetail,
   normalizeAiDocumentPage,
@@ -154,6 +155,16 @@ async function write(actor: ActivePlatformActor, name: string, args: Record<stri
   } catch {
     return "unavailable";
   }
+}
+
+/** Переключатели каналов помощника (план §4.2 п. 6): читает любой с ai.agent.use. */
+export function readAiChannels(actor: ActivePlatformActor): Promise<AiRead<AiChannels>> {
+  return read("ai_agent_channels_v1", { p_organization_id: actor.organizationId }, normalizeAiChannels);
+}
+
+/** Включить или выключить канал — только admin (решает база); повтор того же значения ничего не меняет. */
+export function saveAiChannel(actor: ActivePlatformActor, input: Readonly<{ channel: AiChannel; enabled: boolean }>) {
+  return write(actor, "ai_agent_channel_set_v1", { p_channel: input.channel, p_enabled: input.enabled });
 }
 
 export function saveAiRules(actor: ActivePlatformActor, input: Readonly<{ body: string; expectedVersion: number | null; requestId: string }>) {

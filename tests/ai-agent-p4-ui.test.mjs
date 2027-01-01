@@ -332,11 +332,14 @@ test("journal: 277 rows with text only for readable chats, outcome codes in word
   assert.equal(journal.items[2].callDate, "2026-10-07");
   // Почему вместо ответа — финальная фраза (277 `finalReasonCode`); у ответа причины финальной фразы нет.
   assert.equal(aiAutosendJournalFinalReason(journal.items[2]), "Вместо ответа: клиент хочет оплатить");
-  assert.equal(aiAutosendJournalFinalReason(journal.items[3]), "Вместо ответа: some new reason");
+  assert.equal(aiAutosendJournalFinalReason(journal.items[3]), "Вместо ответа: нужен человек", "незнакомый код не показывается");
   assert.equal(journal.items[4].finalReasonCode, null);
   assert.equal(aiAutosendJournalFinalReason(journal.items[4]), null);
   assert.equal(aiAutosendJournalFinalReason(journal.items[0]), null);
-  assert.equal(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: "constructor" }), "Вместо ответа: constructor");
+  assert.equal(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: "constructor" }), "Вместо ответа: нужен человек");
+  assert.deepEqual(["intent_complaint", "intent_partnership"].map((finalReasonCode) =>
+    aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode })),
+  ["Вместо ответа: жалоба или возврат", "Вместо ответа: похоже на сотрудничество, нужен человек"]);
   assert.equal(aiAutosendJournalReason(journal.items[3]), "Отправка прервалась — проверьте в чате, дошло ли сообщение");
   assert.deepEqual(journal.next, { beforeCreatedAt: "2026-10-06T22:00:00Z", beforeId: ID(12) });
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "x", status: "sent" }] }), /ai_agent_shape_invalid/u);
@@ -393,7 +396,7 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
         { conversationId: ID(1), considered: 3, answered: 2, finalPhrase: true, callDate: "2026-10-06", statuses: { shadow: 3 },
           reasons: { limit_chat_hour: 1 }, qualification: { country: "Малайзия", grade_or_age: "11 класс", call_time: "после 18:00", phone: "+996" },
           taskId: null, taskSkipped: false, hidden: false },
-        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3 } },
+        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3, some_new_reason: 1 } },
       ],
     },
     shadowNights: 1,
@@ -406,7 +409,8 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
   assert.equal(hidden.conversationId, null);
   assert.equal(hidden.hidden, true);
   assert.deepEqual(hidden.qualification, {});
-  assert.deepEqual(hidden.reasons.map((reason) => reason.ru).sort(), ["В сообщении только медиа", "Сотрудник отвечал или был активен в чате последние 15 минут"]);
+  assert.deepEqual(hidden.reasons.map((reason) => reason.ru).sort(),
+    ["В сообщении только медиа", "Другая причина", "Сотрудник отвечал или был активен в чате последние 15 минут"]);
   assert.deepEqual(read.summary.counts, { conversations: 2, considered: 5, answered: 2, finalPhrases: 1 });
   assert.equal(read.summary.shadow, true);
   assert.deepEqual(normalizeAiAutosendSummary({ summary: null, shadowNights: 0 }), { summary: null, shadowNights: 0 });

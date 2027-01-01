@@ -4,11 +4,13 @@ import { AlertTriangleIcon, CircleCheckIcon, LockIcon } from "lucide-react";
 
 import { KeyFacts, StatusBadge, WidgetCard } from "@/components/kit";
 import { AiActionForm } from "@/components/staff/ai-agent/AiActionForm";
+import { AiChannelSettings } from "@/components/staff/ai-agent/AiChannelSettings";
 import { AiMemoryToggle } from "@/components/staff/ai-agent/AiMemoryToggle";
 import { AiMonthlyCapForm } from "@/components/staff/ai-agent/AiMonthlyCapForm";
-import { recordAiConsentAction, saveAiMemoryAction } from "@/lib/platform-ai-agent-actions";
+import { recordAiConsentAction, saveAiChannelAction, saveAiMemoryAction } from "@/lib/platform-ai-agent-actions";
 import type { AiAgentStatus } from "@/lib/server/ai-agent-route-handlers";
 import { aiDateTime, aiErrorCopy, formatUsd, type AiSettings } from "@/lib/v3/ai-agent";
+import type { AiChannels } from "@/lib/v3/ai-agent-channels";
 import { AI_MEMORY_SETTINGS_COPY } from "@/lib/v3/ai-agent-memory";
 
 import { AI_OUTLINE_BUTTON } from "./ai-buttons";
@@ -46,8 +48,9 @@ function MemoryBlock({ settings, preview, requestId }: Readonly<{ settings: AiSe
  * «Агент и лимит»: подключён ли агент и принял ли поставщик модели ключ (на виду — это состояние работы), модели и лимит запросов (видит администратор), месячный
  * лимит расходов, согласие на передачу текстов ИИ и его отзыв (отзыв ещё и выключает память и удаляет сводки — сказано рядом) и память о клиенте.
  */
-export function AiAgentSettingsCard({ settings, agentStatus, preview, capRequestId, revokeRequestId, memoryRequestId, retryHref }: Readonly<{
+export function AiAgentSettingsCard({ settings, agentStatus, preview, capRequestId, revokeRequestId, memoryRequestId, retryHref, channels, channelRequestId }: Readonly<{
   settings: AiSettings | null; agentStatus: AiAgentStatus; preview: boolean; capRequestId: string; revokeRequestId: string; memoryRequestId: string; retryHref: string;
+  channels: AiChannels | null; channelRequestId: string;
 }>) {
   const status = statusLine(agentStatus, settings?.isAdmin ?? false);
   const Icon = status.tone === "ok" ? CircleCheckIcon : status.tone === "warn" ? AlertTriangleIcon : LockIcon;
@@ -57,6 +60,7 @@ export function AiAgentSettingsCard({ settings, agentStatus, preview, capRequest
         <p className={`flex items-start gap-2 t-body-compact ${status.tone === "ok" ? "text-ok" : status.tone === "warn" ? "text-warn" : "text-fg-2"}`} data-testid="v3-ai-agent-status">
           <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{status.text}
         </p>
+        <AiChannelSettings channels={channels} preview={preview} requestId={channelRequestId} action={saveAiChannelAction} buttonClassName={AI_OUTLINE_BUTTON} />
         {settings === null ? (
           <p role="alert" className="t-body-compact text-fg-2" data-testid="v3-ai-unavailable">Не удалось загрузить настройки агента. <a href={retryHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Повторить</a></p>
         ) : (

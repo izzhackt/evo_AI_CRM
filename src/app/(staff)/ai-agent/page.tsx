@@ -15,6 +15,7 @@ import { readAiAgentsPower } from "@/lib/v3/ai-agents-source";
 import { AI_AGENTS_HUB_HREF } from "@/lib/v3/ai-agents-view";
 import { readAiAutosend, readAiAutosendJournal, readAiAutosendSummary } from "@/lib/v3/ai-agent-autosend-source";
 import {
+  readAiChannels,
   readAiDocumentDetail,
   readAiDocumentPage,
   readAiDocuments,
@@ -132,8 +133,11 @@ export default async function AiAgentPage({ searchParams }: Readonly<{ searchPar
     const autosendIds = { settings: randomUUID(), toggle: randomUUID(), mode: randomUUID(), pause: randomUUID(), resume: randomUUID() };
     nextBody = { kind: "autosend", read: autosend, route: view, journal, summary, serverOn: aiAutosendServerState() === "on", preview, retryHref, requestIds: autosendIds };
   } else {
-    const [spend, agentStatus] = await Promise.all([readAiSpend(actor), readAiAgentStatus(actor.organizationId)]);
-    nextBody = { kind: "spend", spend, settings, agentStatus, preview, capRequestId: randomUUID(), revokeRequestId: randomUUID(), memoryRequestId: randomUUID(), retryHref };
+    const [spend, agentStatus, channels] = await Promise.all([readAiSpend(actor), readAiAgentStatus(actor.organizationId), readAiChannels(actor)]);
+    nextBody = {
+      kind: "spend", spend, settings, agentStatus, preview, capRequestId: randomUUID(), revokeRequestId: randomUUID(), memoryRequestId: randomUUID(), retryHref,
+      channels: channels.status === "available" ? channels.data : null, channelRequestId: randomUUID(),
+    };
   }
 
   if (nextBody === null) notFound();

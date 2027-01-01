@@ -7,9 +7,16 @@
 // supabase/tests/platform_ai_agent_p1.sql и platform_ai_agent_answer_sources.sql.
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+import { AI_CHANNEL_COPY, normalizeAiChannels } from "../src/lib/v3/ai-agent-channels.ts";
 
 import {
   AI_AGENT_SECTIONS,
@@ -689,4 +696,51 @@ test("AI styles: own stylesheet right after staff.css, outside the shared blocks
   for (const selector of selectors) {
     for (const part of selector.split(/,(?![^(]*\))/u)) assert.match(part.trim(), /^\.v3-world /u, `${part.trim()}: inside the CRM world`);
   }
+});
+
+/* ---------------------------------------------------------------- переключатели каналов (план §4.2 п. 6) */
+
+const channelsRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+async function renderChannels() {
+  const dir = mkdtempSync(join(tmpdir(), "ai-channels-"));
+  try {
+    writeFileSync(join(dir, "entry.tsx"), `
+import { renderToStaticMarkup } from "react-dom/server";
+import { AiChannelSettings } from ${JSON.stringify(channelsRoot("src/components/staff/ai-agent/AiChannelSettings.tsx"))};
+const action = async (previous) => previous;
+export const html = (channels, preview = false) => renderToStaticMarkup(
+  <AiChannelSettings channels={channels} preview={preview} requestId="r" action={action} buttonClassName="b" />);`);
+    const outfile = join(dir, "out.cjs");
+    await build({
+      entryPoints: [join(dir, "entry.tsx")], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
+      tsconfig: channelsRoot("tsconfig.json"), nodePaths: [channelsRoot("node_modules")], logLevel: "silent",
+      define: { "process.env.NODE_ENV": '"production"' },
+    });
+    return createRequire(channelsRoot("package.json"))(outfile).html;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("channel switches: tolerant read, strict shape", () => {
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: false, canManage: false, wazzupAutosend: false }),
+    { whatsapp: true, instagram: false, canManage: false });
+  for (const bad of [null, [], {}, { whatsapp: "true", instagram: false, canManage: false }, { whatsapp: true, instagram: false }]) {
+    assert.throws(() => normalizeAiChannels(bad), /ai_channels_invalid/u, JSON.stringify(bad));
+  }
+});
+
+test("channel switches: only the admin outside a role preview gets buttons; a failed read is said, not guessed", async () => {
+  const html = await renderChannels();
+  const admin = html({ whatsapp: true, instagram: false, canManage: true });
+  for (const [channel, enabled] of [["whatsapp", false], ["instagram", true]]) {
+    assert.ok(admin.includes(`aria-label="${AI_CHANNEL_COPY.action(channel, enabled)}"`), channel);
+    assert.match(admin, new RegExp(`name="channel" value="${channel}"[^>]*/><input type="hidden" name="enabled" value="${enabled}"`, "u"));
+  }
+  for (const markup of [html({ whatsapp: true, instagram: false, canManage: false }), html({ whatsapp: true, instagram: false, canManage: true }, true)]) {
+    assert.doesNotMatch(markup, /<form|<button type="submit"/u);
+    assert.ok(markup.includes(AI_CHANNEL_COPY.on) && markup.includes(AI_CHANNEL_COPY.off), "the state is still shown");
+  }
+  assert.ok(html(null).includes(AI_CHANNEL_COPY.unavailable));
 });

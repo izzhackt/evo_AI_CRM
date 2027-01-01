@@ -31,7 +31,7 @@ function priceNotes(spend: AiSpend): readonly string[] {
  * «Расходы»: четыре числа (сегодня, месяц, прогноз, лимит) в долларах по Бишкеку, средняя цена ответа, расходы по назначению и «Агент и лимит».
  * Оценка помечена «≈» (эмбеддинги и прерванные вызовы не сообщают точные токены — это за «?»). Не прочиталось — слова и «Повторить», а не ноль.
  */
-export function AiSpendNext({ spend, settings, agentStatus, preview, capRequestId, revokeRequestId, memoryRequestId, retryHref }: Extract<AiAgentNextBody, { kind: "spend" }>) {
+export function AiSpendNext({ spend, settings, agentStatus, preview, capRequestId, revokeRequestId, memoryRequestId, retryHref, channels, channelRequestId }: Extract<AiAgentNextBody, { kind: "spend" }>) {
   const admin = settings.status === "available" && settings.data.isAdmin;
   return (
     <div className="grid min-w-0 gap-4">
@@ -72,7 +72,8 @@ export function AiSpendNext({ spend, settings, agentStatus, preview, capRequestI
         );
       })()}
       <AiAgentSettingsCard settings={settings.status === "available" ? settings.data : null} agentStatus={agentStatus} preview={preview}
-        capRequestId={capRequestId} revokeRequestId={revokeRequestId} memoryRequestId={memoryRequestId} retryHref={retryHref} />
+        capRequestId={capRequestId} revokeRequestId={revokeRequestId} memoryRequestId={memoryRequestId} retryHref={retryHref}
+        channels={channels} channelRequestId={channelRequestId} />
     </div>
   );
 }

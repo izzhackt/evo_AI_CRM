@@ -692,10 +692,12 @@ BEGIN
     state = CASE WHEN COALESCE((p_result ->> 'reconnect')::BOOLEAN, FALSE) THEN 'reconnect' ELSE a.state END,
     lease_token = NULL, lease_until = NULL
   WHERE a.organization_id = p_organization_id RETURNING a.* INTO account;
-  -- Отправка с неясным исходом: письма не нашлось и после следующего прохода по ящику, значит можно повторить.
+  -- Отправка с неясным исходом: письма не нашлось и после следующего прохода по ящику, значит можно повторить. Только
+  -- по адресу, который уже проверен целиком: письмо на только что добавленный адрес могло ещё не попасть в догрузку.
   IF v_ok AND account.pending_load IS NULL AND account.history_id IS NOT NULL THEN
     UPDATE platform_private.b2b_gmail_outbox AS o SET state = 'failed', finished_at = clock_timestamp()
     WHERE o.organization_id = p_organization_id AND o.state IN ('sending', 'unknown')
+      AND o.to_address = ANY (account.synced_addresses)
       AND o.started_at < account.checked_at - INTERVAL '2 minutes';
   END IF;
   RETURN jsonb_build_object('status', 'ok');

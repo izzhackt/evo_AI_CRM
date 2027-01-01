@@ -397,7 +397,15 @@ UPDATE m_send3 SET first = pg_temp.m_begin(id, 'hello@b.invalid', 'Programs', '�
 SELECT pg_temp.m_end((SELECT id FROM m_send3), (SELECT first ->> 'attempt' FROM m_send3), 'unknown');
 UPDATE platform_private.b2b_gmail_outbox SET started_at = clock_timestamp() - INTERVAL '10 minutes'
   WHERE message_id = (SELECT id FROM m_send3);
-SELECT pg_temp.m_assert(pg_temp.m_finish('{"ok":true,"historyId":"1001","pendingLoad":null}') ->> 'status' = 'ok', 'next pass');
+-- Адрес ещё не проверен целиком (его только что добавили): исход остаётся неизвестным.
+SELECT pg_temp.m_claim();
+SELECT pg_temp.m_assert(pg_temp.m_finish('{"ok":true,"historyId":"1001","syncedAddresses":["office@a.invalid"],"pendingLoad":null}')
+  ->> 'status' = 'ok', 'a pass that has not searched the address yet');
+SELECT pg_temp.m_assert((SELECT state = 'unknown' FROM platform_private.b2b_gmail_outbox
+  WHERE message_id = (SELECT id FROM m_send3)), 'no verdict without a search');
+SELECT pg_temp.m_claim();
+SELECT pg_temp.m_assert(pg_temp.m_finish('{"ok":true,"historyId":"1001","syncedAddresses":["office@a.invalid","hello@b.invalid"],"pendingLoad":null}')
+  ->> 'status' = 'ok', 'next pass');
 SELECT pg_temp.m_assert((SELECT state = 'failed' FROM platform_private.b2b_gmail_outbox
   WHERE message_id = (SELECT id FROM m_send3)), 'not in the mailbox: safe to retry');
 

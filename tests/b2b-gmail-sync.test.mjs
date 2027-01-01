@@ -224,5 +224,8 @@ test("only the shared mailbox with both permissions connects, and only another a
   const half = await attempt({}, "https://www.googleapis.com/auth/gmail.readonly");
   // Отзыв доступа общего ящика убил бы и действующее подключение, поэтому здесь Google не отзываем (токен не храним).
   assert.deepEqual([half.outcome.status, half.left], ["missing_scope", 1]);
-  assert.equal(half.calls.some((call) => call.includes("/profile")), false, "nothing of the mailbox is read");
+  assert.equal(half.calls.some((call) => call.includes("/messages")), false, "no mail is read, only whose account it is");
+  // Чужой ящик с одной галочкой не остаётся с доступом.
+  const halfOther = await attempt({ address: "someone.else@gmail.com" }, "https://www.googleapis.com/auth/gmail.compose");
+  assert.deepEqual([halfOther.outcome.status, halfOther.left], ["wrong_account", 0]);
 });

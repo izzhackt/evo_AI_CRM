@@ -17,12 +17,15 @@ export async function completeGmailSignIn(
   const tokens = await exchangeGmailCode(config, input, fetchImpl);
   // Отзываем только доступ чужого ящика: отзыв у Google снимает весь доступ приложения к аккаунту, то есть убил бы и
   // действующее подключение общего ящика («Переподключить» без одной галочки). Отказанный токен нигде не хранится.
-  if (!GMAIL_SCOPES.every((scope) => tokens.scopes.includes(scope))) return { status: "missing_scope" };
-  const { emailAddress } = await createGmailApi(config, tokens.accessToken, fetchImpl).profile();
-  if (emailAddress.trim().toLowerCase() !== B2B_GMAIL_ADDRESS) {
-    await revokeGmailToken(config, tokens.refreshToken ?? tokens.accessToken, fetchImpl);
-    return { status: "wrong_account" };
+  // Чей это ящик, спрашиваем при любом из двух разрешений: без этого чужой доступ с одной галочкой остался бы.
+  if (GMAIL_SCOPES.some((scope) => tokens.scopes.includes(scope))) {
+    const { emailAddress } = await createGmailApi(config, tokens.accessToken, fetchImpl).profile();
+    if (emailAddress.trim().toLowerCase() !== B2B_GMAIL_ADDRESS) {
+      await revokeGmailToken(config, tokens.refreshToken ?? tokens.accessToken, fetchImpl);
+      return { status: "wrong_account" };
+    }
   }
+  if (!GMAIL_SCOPES.every((scope) => tokens.scopes.includes(scope))) return { status: "missing_scope" };
   if (!tokens.refreshToken) return { status: "no_offline" };
   return { status: "ok", refreshToken: tokens.refreshToken };
 }

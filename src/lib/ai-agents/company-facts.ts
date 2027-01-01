@@ -22,7 +22,7 @@ export type CompanyFactSource = (typeof COMPANY_FACT_SOURCES)[number];
 export const COMPANY_FACT_STATUSES = ["active", "draft", "retired"] as const;
 export type CompanyFactStatus = (typeof COMPANY_FACT_STATUSES)[number];
 
-export const COMPANY_FACT_LIMITS = { statementMaxChars: 1500, sourceRefMaxChars: 300, topicMaxChars: 120, listMax: 500 } as const;
+export const COMPANY_FACT_LIMITS = { statementMaxChars: 1500, sourceRefMaxChars: 300, priceMaxChars: 200, wordingMaxChars: 500, topicMaxChars: 120, listMax: 500 } as const;
 export const COMPANY_FACT_TOPIC_PATTERN = /^[a-z0-9]+(\.[a-z0-9_-]+)+$/u;
 
 export const isCompanyFactAudience = (value: unknown): value is CompanyFactAudience =>
@@ -37,6 +37,10 @@ export type CompanyFact = Readonly<{
   statementKy: string | null;
   statementEn: string | null;
   audience: CompanyFactAudience;
+  /** Цена, которую можно назвать клиенту; внутренняя — только сотрудникам; фраза — так помощник и скажет (миграция 521). */
+  clientPrice: string | null;
+  internalPrice: string | null;
+  clientWordingRu: string | null;
   source: CompanyFactSource;
   sourceRef: string | null;
   /** Дата `YYYY-MM-DD`. */
@@ -83,6 +87,8 @@ function parseFact(raw: unknown): CompanyFact | null {
   if (!uuid(raw.id) || typeof topic !== "string" || topic.length > COMPANY_FACT_LIMITS.topicMaxChars || !COMPANY_FACT_TOPIC_PATTERN.test(topic)
     || !text(raw.statementRu, COMPANY_FACT_LIMITS.statementMaxChars)
     || !optionalText(raw.statementKy, COMPANY_FACT_LIMITS.statementMaxChars) || !optionalText(raw.statementEn, COMPANY_FACT_LIMITS.statementMaxChars)
+    || !optionalText(raw.clientPrice ?? null, COMPANY_FACT_LIMITS.priceMaxChars) || !optionalText(raw.internalPrice ?? null, COMPANY_FACT_LIMITS.priceMaxChars)
+    || !optionalText(raw.clientWordingRu ?? null, COMPANY_FACT_LIMITS.wordingMaxChars)
     || !isCompanyFactAudience(raw.audience) || !isCompanyFactSource(raw.source) || !optionalText(raw.sourceRef, COMPANY_FACT_LIMITS.sourceRefMaxChars)
     || !date(raw.verifiedAt)
     || !(raw.supersedesId === null || uuid(raw.supersedesId))
@@ -91,7 +97,8 @@ function parseFact(raw: unknown): CompanyFact | null {
     || typeof raw.updatedAt !== "string") return null;
   return {
     id: raw.id.toLowerCase(), topic, statementRu: raw.statementRu, statementKy: raw.statementKy, statementEn: raw.statementEn,
-    audience: raw.audience, source: raw.source, sourceRef: raw.sourceRef, verifiedAt: raw.verifiedAt,
+    audience: raw.audience, clientPrice: (raw.clientPrice ?? null) as string | null, internalPrice: (raw.internalPrice ?? null) as string | null,
+    clientWordingRu: (raw.clientWordingRu ?? null) as string | null, source: raw.source, sourceRef: raw.sourceRef, verifiedAt: raw.verifiedAt,
     supersedesId: raw.supersedesId === null ? null : (raw.supersedesId as string).toLowerCase(), verifiedByName: raw.verifiedByName as string | null,
     status: raw.status as CompanyFactStatus, updatedAt: raw.updatedAt,
   };

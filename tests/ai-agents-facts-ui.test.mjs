@@ -48,6 +48,11 @@ test("the list answer is parsed strictly: shape, dates, ids, topics, texts and c
   assert.equal(ok?.today, "2026-11-28");
   assert.deepEqual(ok?.counts, { active: 2 });
   const bad = (patch) => assert.equal(parseCompanyFacts({ ...DATA([FACT(1)]), ...patch }), null);
+  // Цены: три поля миграции 521; база без них — пустые поля, а не ошибка.
+  assert.deepEqual([ok.facts[0].clientPrice, ok.facts[0].internalPrice, ok.facts[0].clientWordingRu], [null, null, null]);
+  const priced = parseCompanyFacts(DATA([FACT(1, { clientPrice: "от 1 000 $", internalPrice: "900 $", clientWordingRu: "Стоимость от 1 000 $" })])).facts[0];
+  assert.deepEqual([priced.clientPrice, priced.internalPrice, priced.clientWordingRu], ["от 1 000 $", "900 $", "Стоимость от 1 000 $"]);
+  assert.equal(parseCompanyFacts(DATA([FACT(1, { internalPrice: 900 })])), null);
   bad({ facts: "no" });
   bad({ truncated: "no" });
   bad({ today: "28.11.2026" });
@@ -235,7 +240,8 @@ function form(fields) {
   return data;
 }
 const SAVE_FIELDS = (over = {}) => ({
-  request_id: ID(200), fact_id: ID(3), topic: "", audience: "", statement_ru: "Новый текст", statement_ky: "", statement_en: "", source: "owner",
+  request_id: ID(200), fact_id: ID(3), topic: "", audience: "", statement_ru: "Новый текст", statement_ky: "", statement_en: "",
+  client_price: "от 1 000 $", internal_price: "", client_wording_ru: "", source: "owner",
   source_ref: "", mark_verified: "1", ...over,
 });
 const PREVIOUS = { status: "idle", requestId: ID(199) };
@@ -249,7 +255,7 @@ test("the save action: preview and malformed forms are refused before the databa
   assert.deepEqual(saved, { status: "saved", requestId: ID(200) });
   assert.deepEqual(globalThis.__rpc.calls[0].args, {
     p_organization_id: ID(1), p_fact_id: ID(3), p_request_id: ID(200),
-    p_patch: { statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, markVerified: true },
+    p_patch: { statementRu: "Новый текст", statementKy: null, statementEn: null, clientPrice: "от 1 000 $", internalPrice: null, clientWordingRu: null, source: "owner", sourceRef: null, markVerified: true },
   });
   assert.deepEqual(globalThis.__revalidated, ["/knowledge"], "the «Факты» tab of «База знаний» reads again");
 
@@ -257,7 +263,7 @@ test("the save action: preview and malformed forms are refused before the databa
   globalThis.__rpc.calls = [];
   await saveCompanyFactAction(PREVIOUS, form(SAVE_FIELDS({ fact_id: "", topic: "promise.test", audience: "internal" })));
   assert.deepEqual(globalThis.__rpc.calls[0].args.p_patch, {
-    statementRu: "Новый текст", statementKy: null, statementEn: null, source: "owner", sourceRef: null, markVerified: true, topic: "promise.test", audience: "internal",
+    statementRu: "Новый текст", statementKy: null, statementEn: null, clientPrice: "от 1 000 $", internalPrice: null, clientWordingRu: null, source: "owner", sourceRef: null, markVerified: true, topic: "promise.test", audience: "internal",
   });
   assert.equal(globalThis.__rpc.calls[0].args.p_fact_id, null);
 
@@ -267,6 +273,8 @@ test("the save action: preview and malformed forms are refused before the databa
     [ACTOR, SAVE_FIELDS({ request_id: "x" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ statement_ru: "   " }), "invalid"],
     [ACTOR, SAVE_FIELDS({ statement_ru: "я".repeat(1501) }), "invalid"],
+    [ACTOR, SAVE_FIELDS({ client_price: "9".repeat(201) }), "invalid"],
+    [ACTOR, SAVE_FIELDS({ client_wording_ru: "я".repeat(501) }), "invalid"],
     [ACTOR, SAVE_FIELDS({ source: "web" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ valid_until: "2027-01-31" }), "invalid"],
     [ACTOR, SAVE_FIELDS({ fact_id: "not-an-id" }), "invalid"],
@@ -305,7 +313,7 @@ test("«Изменить», «Проверено» и «Добавить фак�
   const { saveCompanyFactAction } = await actions();
   const { html } = await view();
   const fact = FACT(3);
-  const patch = { statementRu: fact.statementRu, statementKy: null, statementEn: null, source: fact.source, sourceRef: fact.sourceRef };
+  const patch = { statementRu: fact.statementRu, statementKy: null, statementEn: null, clientPrice: null, internalPrice: null, clientWordingRu: null, source: fact.source, sourceRef: fact.sourceRef };
   globalThis.__actor = ACTOR;
   const send = async (data) => {
     globalThis.__rpc = { calls: [], next: { data: { factId: ID(9), status: "saved", changed: ["statementRu"] }, error: null } };

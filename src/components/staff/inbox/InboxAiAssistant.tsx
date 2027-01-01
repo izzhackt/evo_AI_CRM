@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icons";
+import { companyFactDateLabel } from "@/lib/ai-agents/company-facts";
 import { AI_CONSENT_MISSING_CODE } from "@/lib/ai-agents/consent";
 import {
   aiErrorBlocked,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/v3/ai-agent";
 
 import { InboxAiAutosend } from "./InboxAiAutosend";
+import { InboxAiNextStep, InboxAiProfile } from "./InboxAiInsights";
 import { InboxAiMemory } from "./InboxAiMemory";
 
 /**
@@ -159,7 +161,8 @@ function SourceRow({
   onToggle,
 }: Readonly<{ source: AiSource; open: boolean; highlighted: boolean; onToggle: () => void }>) {
   const id = useId();
-  const place = sourcePlace(source);
+  const place = source.kind === "document" ? sourcePlace(source)
+    : [source.kind === "fact" ? "Факт компании" : "Каталог вузов", source.checkedOn ? `проверено ${companyFactDateLabel(source.checkedOn)}` : null].filter(Boolean).join(", ");
   const [whole, setWhole] = useState(false);
   const internal = source.audience === "internal";
   const long = (source.quote?.length ?? 0) > QUOTE_CLAMP_FROM;
@@ -236,6 +239,7 @@ export function InboxAiAssistant({
   triggerSlot,
   fieldHasText,
   onInsert,
+  onInsertPackage,
   autoreply = true,
 }: Readonly<{
   conversationId: string;
@@ -247,6 +251,8 @@ export function InboxAiAssistant({
   fieldHasText: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
   onInsert: (text: string) => void;
+  /** Кладёт пакет быстрых ответов в поле (текст и файлы); `false` — пакета нет или список не прочитан. */
+  onInsertPackage: (id: string) => Promise<boolean>;
   /** Ночной автоответчик этого чата; в Instagram его нет (476). */
   autoreply?: boolean;
 }>) {
@@ -598,6 +604,15 @@ export function InboxAiAssistant({
     }
   }
 
+  async function insertPackage(id: string) {
+    const added = await onInsertPackage(id);
+    if (added) {
+      setAnnouncement("Пакет добавлен в поле — отправьте сами");
+      collapse(false);
+    }
+    return added;
+  }
+
   function selectSource(n: number) {
     setHighlight(n);
     setOpenSources((previous) => (previous.includes(n) ? previous : [...previous, n]));
@@ -830,6 +845,8 @@ export function InboxAiAssistant({
               {note ? <p className="v3-ai-flag" data-tone="danger" role="alert" data-testid="v3-ai-note">{note}</p> : null}
             </div>
 
+            {ready && result ? <InboxAiNextStep key={ready.answerId} titleId={titleId} result={result} stale={isStale} onInsertPackage={insertPackage} /> : null}
+
             {ready && result && result.question.trim() ? (
               <section className="v3-ai-section" aria-labelledby={`${titleId}-question`}>
                 <h3 id={`${titleId}-question`} className="t-caption text-fg-3">Стоит уточнить</h3>
@@ -844,6 +861,8 @@ export function InboxAiAssistant({
                 </button>
               </section>
             ) : null}
+
+            {ready && result ? <InboxAiProfile titleId={titleId} result={result} /> : null}
 
             {ready && result ? (
               <section className="v3-ai-section" aria-labelledby={`${titleId}-sources`}>

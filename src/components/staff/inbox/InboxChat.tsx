@@ -26,7 +26,9 @@ import type { InboxNote } from "@/lib/v3/inbox-notes";
 import { mergeLeadTimelineEvents, type LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import type { V3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import { v3InboxCaptionWithoutPlaceholder } from "@/lib/v3/inbox-media-view";
-import { quickReplyFileCaption } from "@/lib/v3/quick-replies";
+import { loadQuickRepliesAction } from "@/lib/v3/inbox-quick-replies-actions";
+import { quickReplyFileCaption, quickReplyText } from "@/lib/v3/quick-replies";
+import { cachedQuickReplies, rememberQuickReplies } from "@/lib/v3/quick-replies-cache";
 import type { SalesStageChip } from "@/lib/v3/stages";
 import {
   AUTOREPLY_LABEL,
@@ -694,6 +696,19 @@ export function InboxChat({
     });
   }, [storeKey]);
 
+  // Пакет, который предложил помощник: тот же список, что у «/», файлы только прикладываются.
+  const insertPackageFromAssistant = useCallback(async (id: string) => {
+    const cached = cachedQuickReplies(loadQuickRepliesAction)?.replies.find((reply) => reply.id === id);
+    const reply = cached ?? (await loadQuickRepliesAction().then((list) => { rememberQuickReplies(loadQuickRepliesAction, list); return list; }, () => []))
+      .find((item) => item.id === id);
+    const text = reply ? (instagram ? reply.body : quickReplyText(reply)).trim() : "";
+    const files = instagram ? [] : (reply?.files ?? []).map((file) => ({ nodeId: file.id, title: file.name, pack: reply!.title }));
+    if (!text && files.length === 0) return false;
+    if (files.length > 0) writeChatStore(storeKey, (previous) => ({ ...previous, attachments: withAttachments(previous.attachments ?? [], files) }));
+    if (text) insertFromAssistant(text);
+    return true;
+  }, [insertFromAssistant, instagram, storeKey]);
+
   function retry(requestId: string) {
     pressed.current.add(requestId);
     writeChatStore(storeKey, (previous) => ({
@@ -894,6 +909,7 @@ export function InboxChat({
               triggerSlot={aiSlot}
               fieldHasText={store.draft.trim() !== ""}
               onInsert={insertFromAssistant}
+              onInsertPackage={insertPackageFromAssistant}
             />
           </LeadUnsortedContext.Provider>
         ) : null}

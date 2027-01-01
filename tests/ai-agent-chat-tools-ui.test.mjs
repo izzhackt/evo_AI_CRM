@@ -1,0 +1,233 @@
+// Помощник в чате (миграции 521, 522): что окно берёт из ответа агента — факты и вузы как источники, шаг сотруднику, пакет, анкета клиента —
+// и отметка страницы «Базы знаний». Окно — настоящие InboxChat и InboxAiAssistant в Chromium; сервер подменён. Все данные выдуманы.
+//
+//   node --conditions=react-server --experimental-strip-types --test tests/ai-agent-chat-tools-ui.test.mjs
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+import { aiProfileRows, answerWarnings, normalizeAiAnswerView, replySegments } from "../src/lib/v3/ai-agent.ts";
+import { parseAssistantPage } from "../src/lib/v3/assistant-knowledge.ts";
+
+const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const ID = (n) => `52100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const PACK = ID(40), FILE = ID(41), NOW = "2027-01-01T09:00:00Z";
+
+const RESULT = {
+  reply: "Здравствуйте! Сопровождение стоит от 1 000 $.", reason: "Клиент спросил цену.", question: "Какой бюджет на год?", language: "ru",
+  citations: [], reply_citations: [{ n: 1, start: 14, end: 45 }], sources: [],
+  lookups: [
+    { n: 1, kind: "fact", id: ID(20), title: "Стоимость сопровождения", audience: "client", quote: "Клиенту: от 1 000 $", checked_on: "2026-12-30" },
+    { n: 2, kind: "university", id: ID(21), title: "Пример университет", audience: "internal", quote: "Скидка 10 %", checked_on: null },
+  ],
+  warnings: [], next_step: "Предложите онлайн-звонок с родителями.", package: { id: PACK, title: "Ханчжоу Пример" },
+  profile: [{ key: "age", value: "17", from: "chat" }, { key: "language_level", value: "A1", from: "chat" }, { key: "future_key", value: "x", from: "chat" }],
+};
+const VIEW = (result = RESULT) => ({
+  answer: { answerId: ID(10), status: "ready", intent: "reply", current: true, result, errorCode: null, createdAt: NOW, insertedAt: null },
+  latestInboundMessageId: ID(2), lastMessageDirection: "inbound", consentRecorded: true, studentAiAllowed: true,
+});
+const read = (result) => normalizeAiAnswerView(VIEW(result)).answer.result;
+
+test("факт и вуз из поиска помощника — такие же источники: номер в тексте ведёт на них, «источники не найдены» не пишется", () => {
+  const result = read(RESULT);
+  assert.deepEqual(result.sources.map((source) => [source.n, source.kind, source.title, source.audience]),
+    [[1, "fact", "Стоимость сопровождения", "client"], [2, "university", "Пример университет", "internal"]]);
+  assert.deepEqual(replySegments(result).flatMap((segment) => segment.marks), [1]);
+  assert.deepEqual(answerWarnings(result), []);
+  // Внутренний источник номером в тексте клиенту не ставится и клиентским не считается.
+  const internal = read({ ...RESULT, lookups: [RESULT.lookups[1]], reply_citations: [{ n: 2, start: 0, end: 5 }] });
+  assert.deepEqual(replySegments(internal).flatMap((segment) => segment.marks), []);
+  assert.deepEqual(answerWarnings(internal), ["Проверьте факты — источники не найдены"]);
+});
+
+test("шаг, пакет и анкета читаются терпимо: старый ответ без них открывается, незнакомое поле анкеты не показывается", () => {
+  const result = read(RESULT);
+  assert.equal(result.nextStep, "Предложите онлайн-звонок с родителями.");
+  assert.deepEqual(result.package, { id: PACK, title: "Ханчжоу Пример" });
+  assert.deepEqual(aiProfileRows(result.profile).map((row) => [row.key, row.value]), [["age", "17"], ["language_level", "A1"]]);
+  const old = { ...RESULT };
+  for (const key of ["lookups", "next_step", "package", "profile"]) delete old[key];
+  const before = read(old);
+  assert.deepEqual([before.nextStep, before.package, before.profile.length, before.sources.length], ["", null, 0, 0]);
+  const broken = read({ ...RESULT, package: { id: "x", title: "y" }, profile: "no", lookups: [null, { n: 1, kind: "secret" }], next_step: 5 });
+  assert.deepEqual([broken.nextStep, broken.package, broken.profile.length, broken.sources.length], ["", null, 0, 0]);
+});
+
+/* ------------------------------------------------------------------------------- отметка страницы «Базы знаний» */
+
+const dir = mkdtempSync(join(tmpdir(), "ai-chat-tools-"));
+const cleanups = [() => rmSync(dir, { recursive: true, force: true })];
+after(async () => { for (const cleanup of cleanups.reverse()) await cleanup(); });
+const stubs = (names) => ({ name: "stubs", setup(b) {
+  for (const [filter, contents] of names) {
+    const namespace = `stub-${filter.source}`;
+    b.onResolve({ filter }, () => ({ path: namespace, namespace }));
+    b.onLoad({ filter: /.*/, namespace }, () => ({ contents, resolveDir: root(""), loader: "js" }));
+  }
+  b.onLoad({ filter: /\.css$/ }, () => ({ contents: "export default {};", loader: "js" }));
+} });
+
+test("отметку читает и меняет только администратор; «можно клиенту» без подтверждения база не принимает", async () => {
+  const outfile = join(dir, "source.mjs");
+  await build({
+    stdin: { contents: 'export { readAssistantPage, markAssistantPage } from "@/lib/v3/assistant-knowledge-source";', resolveDir: root(""), loader: "ts" },
+    outfile, bundle: true, format: "esm", platform: "node", tsconfig: root("tsconfig.json"), logLevel: "silent",
+    plugins: [stubs([[/^server-only$|\/supabase\/server$/, "export const createSupabaseServerClient = null;"]])],
+  });
+  const { readAssistantPage, markAssistantPage } = await import(pathToFileURL(outfile).href);
+  const admin = { organizationId: ID(1), systemRole: "admin", presentationRole: null };
+  const asked = [];
+  const client = (answer) => ({ schema: () => ({ rpc: async (name, args) => { asked.push([name, args]); return answer; } }) });
+  const row = { nodeId: ID(5), marked: true, audience: "internal", sync: "ready", syncedAt: NOW };
+  assert.deepEqual(await readAssistantPage(admin, ID(5), client({ data: { pages: [row] }, error: null })), { nodeId: ID(5), audience: "internal", sync: "ready" });
+  assert.equal(await readAssistantPage(admin, ID(5), client({ data: { pages: [] }, error: null })), null, "у помощника такой страницы не бывает");
+  await assert.rejects(readAssistantPage(admin, ID(6), client({ data: { pages: [row] }, error: null })), { code: "knowledge_response_invalid" });
+
+  asked.length = 0;
+  const body = { requestId: ID(7), audience: "client", confirmed: true };
+  assert.equal((await markAssistantPage(admin, ID(5), body, client({ data: { page: { ...row, audience: "client" } }, error: null }))).audience, "client");
+  assert.deepEqual(asked, [["ai_agent_kb_mark_v1", { p_organization_id: ID(1), p_node_id: ID(5), p_audience: "client", p_confirm_client: true, p_request_id: ID(7) }]]);
+  await assert.rejects(markAssistantPage(admin, ID(5), { ...body, confirmed: false }, client({ data: null, error: { code: "22023", message: "ai_kb_client_confirmation_required" } })), { code: "knowledge_client_confirmation" });
+  asked.length = 0;
+  for (const bad of [null, { ...body, audience: "everyone" }, { ...body, requestId: "x" }, { ...body, confirmed: "yes" }, { ...body, extra: 1 }]) {
+    await assert.rejects(markAssistantPage(admin, ID(5), bad, client({ data: null, error: null })), { code: "knowledge_invalid" });
+  }
+  for (const actor of [{ ...admin, systemRole: "sales" }, { ...admin, presentationRole: "sales" }]) {
+    await assert.rejects(markAssistantPage(actor, ID(5), body, client({ data: null, error: null })), { code: "knowledge_forbidden" });
+  }
+  assert.equal(asked.length, 0, "отказ — до обращения к базе");
+  assert.equal(parseAssistantPage({ ...row, sync: "later" }), null);
+});
+
+/* ------------------------------------------------------------------------------------------- окно в браузере */
+
+const ENTRY = `
+import { createRoot } from "react-dom/client";
+import { InboxChat } from "./src/components/staff/inbox/InboxChat.tsx";
+import { KnowledgeAssistantMark } from "./src/components/staff/knowledge/KnowledgeAssistantMark.tsx";
+window.__log = [];
+window.fetch = async (path, init = {}) => {
+  const method = init.method ?? "GET", body = init.body ? JSON.parse(init.body) : null;
+  window.__log.push([method, String(path), body]);
+  const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  if (path.includes("/answer")) return json({ view: window.__VIEW, featureOn: true });
+  if (path.startsWith("/api/v3/knowledge/assistant/")) {
+    if (method === "POST") { if (window.__MARK_FAILS) return json({ error: "knowledge_unavailable" }, 503); window.__PAGE = { ...window.__PAGE, audience: body.audience, sync: "pending" }; }
+    return json(window.__PAGE);
+  }
+  return json({ error: { code: "forbidden" } }, 403);
+};
+createRoot(document.getElementById("root")).render(window.__PAGE
+  ? <KnowledgeAssistantMark nodeId="${ID(5)}" version={0} />
+  : <InboxChat conversationId="${ID(1)}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
+      storageScope="test" mediaAttachmentContext={null} assistant={{ featureOn: true }}
+      chat={{ messages: [], hasOlder: false, attempts: [], latestInboundMessageId: "${ID(2)}", replyAccess: "allowed", readAt: "${NOW}", pulse: "1" }} />);
+document.documentElement.dataset.ready = "true";`;
+const BROWSER_STUBS = [
+  [/platform-provider-actions$/, `const call = async (input) => { (window.__sent ??= []).push(input); return { status: "sent", workItemId: null, attemptId: null, messageId: null }; };
+    export const sendPlatformWhatsAppMessageAction = call, sendPlatformWhatsAppFileAction = call; export const reconcilePlatformWhatsAppSendAction = async () => ({ status: "unavailable" });`],
+  [/inbox-quick-replies-actions$/, `export async function loadQuickRepliesAction() { return window.__REPLIES ?? [
+      { id: "${PACK}", title: "Ханчжоу Пример", body: "Вот вуз в Ханчжоу.", files: [{ id: "${FILE}", name: "photo_01.jpeg" }], links: ["https://files.example.invalid/tour"] }]; }
+    export async function loadCaseChatQuickRepliesAction() { return []; }`],
+  [/platform-case-note-actions$/, "export async function createCaseNoteAction(previous) { return previous; }"],
+  [/^next\/navigation$/, `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} }); export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`],
+  [/useInboxPulse$/, "export function useInboxPulse() { return { stalled: false, resume() {} }; }"],
+  [/InboxMessageMedia$/, "export function InboxMessageMedia() { return null; }"],
+  [/^server-only$/, ""],
+];
+
+const browserRequired = process.env.EVO_REQUIRE_BROWSER === "1";
+let kit;
+function browserKit() {
+  return kit ??= (async () => {
+    let browser;
+    try {
+      const { chromium } = createRequire(root("package.json"))("playwright");
+      const outfile = join(dir, "client.js");
+      await build({
+        stdin: { contents: ENTRY, resolveDir: root(""), sourcefile: "entry.jsx", loader: "jsx" }, outfile, bundle: true, format: "iife", platform: "browser",
+        jsx: "automatic", tsconfig: root("tsconfig.json"), logLevel: "silent", define: { "process.env.NODE_ENV": '"production"' }, loader: { ".png": "dataurl" },
+        banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" } };' }, plugins: [stubs(BROWSER_STUBS)],
+      });
+      browser = await chromium.launch({ headless: true });
+      cleanups.push(() => browser.close());
+      return { browser, script: readFileSync(outfile, "utf8") };
+    } catch (error) {
+      await browser?.close();
+      if (browserRequired) throw error;
+      return { skip: `браузер не запустился: ${error.message.split("\n")[0]}` };
+    }
+  })();
+}
+async function open(t, state) {
+  const { browser, script, skip } = await browserKit();
+  if (skip) { t.skip(skip); return null; }
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5000);
+  const crashed = [];
+  page.on("pageerror", (error) => crashed.push(error.message));
+  t.after(async () => { await page.close(); assert.deepEqual(crashed, [], "страница не падает"); });
+  await page.route("**/*", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="ru"><div id="root"></div>' }));
+  await page.goto("http://localhost:4521/");
+  await page.evaluate((value) => Object.assign(window, value), state);
+  await page.addScriptTag({ content: script });
+  await page.waitForSelector("html[data-ready=true]");
+  return page;
+}
+const log = (page) => page.evaluate(() => window.__log);
+
+test("окно показывает шаг и анкету; пакет встаёт в поле текстом, ссылкой и файлом, ничего не отправляется", async (t) => {
+  const page = await open(t, { __VIEW: VIEW() });
+  if (!page) return;
+  await page.getByTestId("v3-ai-capsule").click();
+  await page.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
+  assert.deepEqual(await page.getByTestId("v3-ai-profile").locator("dd").allTextContents(), ["17", "A1"]);
+  assert.match(await page.getByTestId("v3-ai-sources").innerText(), /Факт компании, проверено 30\.12\.2026/u);
+  await page.getByTestId("v3-ai-package").getByRole("button").click();
+  await page.getByTestId("v3-inbox-attachment").waitFor();
+  assert.equal(await page.getByLabel("Сообщение клиенту").inputValue(), "Вот вуз в Ханчжоу.\nhttps://files.example.invalid/tour");
+  // Окно сворачивается и не закрывает поле ответа.
+  await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => window.__sent), undefined);
+});
+
+test("пакет удалили, пока окно было открыто: сказано, что не вышло, поле не тронуто", async (t) => {
+  const page = await open(t, { __VIEW: VIEW(), __REPLIES: [] });
+  if (!page) return;
+  await page.getByTestId("v3-ai-capsule").click();
+  await page.getByTestId("v3-ai-package").getByRole("button").click();
+  await page.getByTestId("v3-ai-package").getByRole("alert").waitFor();
+  assert.equal(await page.getByLabel("Сообщение клиенту").inputValue(), "");
+});
+
+test("отметка страницы: «можно клиенту» — только после подтверждения; «Отмена» и отказ сервера ничего не меняют", async (t) => {
+  const page = await open(t, { __PAGE: { nodeId: ID(5), audience: "internal", sync: "ready" } });
+  if (!page) return;
+  const choice = page.getByLabel("Помощник в чате");
+  const posts = async () => (await log(page)).filter(([method]) => method === "POST").map(([, , body]) => [body.audience, body.confirmed]);
+  await choice.selectOption("client");
+  await page.getByRole("button", { name: "Отмена" }).click();
+  assert.equal(await choice.inputValue(), "internal");
+  assert.deepEqual(await posts(), []);
+
+  await page.evaluate(() => { window.__MARK_FAILS = true; });
+  await choice.selectOption("client");
+  await page.getByRole("button", { name: "Да, можно клиенту" }).click();
+  await page.getByRole("alert").waitFor();
+  await page.evaluate(() => { window.__MARK_FAILS = false; });
+  await page.getByRole("button", { name: "Да, можно клиенту" }).click();
+  await page.locator('[data-audience="client"]').waitFor();
+  assert.deepEqual(await posts(), [["client", true], ["client", true]]);
+  const ids = (await log(page)).filter(([method]) => method === "POST").map(([, , body]) => body.requestId);
+  assert.equal(ids[0], ids[1], "повтор — с тем же id запроса");
+
+  await choice.selectOption("none");
+  await page.locator('[data-audience="none"]').waitFor();
+  assert.deepEqual((await posts()).at(-1), ["none", false], "спрятать от помощника — без вопроса");
+});

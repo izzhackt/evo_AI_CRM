@@ -9,6 +9,8 @@ import { useLeadDrag } from "@/components/staff/pipeline-next/drag/lead-drag-con
 import type { TakenLead } from "@/components/staff/pipeline-next/drag/useLeadMoves";
 import { LeadCardNext } from "@/components/staff/pipeline-next/LeadCardNext";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
+import { leadsWord } from "@/components/staff/marketing-next/marketing-next-format";
+import { PipelinePartners, partnersWord, type ColumnPartners } from "@/components/staff/pipeline-next/PipelinePartners";
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
 import { COLUMN_STEP, HANDED_VISIBLE_LIMIT, leadDueWord, leadLabel, type StageColumn } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
@@ -24,8 +26,9 @@ const MORE_LINK = "flex min-h-11 items-center px-1.5 t-item text-fg-2 underline 
  * этапе карточки лежат сеткой (240 px и больше), иначе в колонку шириной с одну карточку. У «Переданных» — последние
  * 20 и «Показать все N» (тот же адрес `?handed=all`, что у прежней доски). Рабочие колонки «Всех этапов» — первые 20 (`columnLimit`),
  * «Показать ещё 20» и «Весь этап · N» — этап одним списком. В рабочую колонку бросают карточки других этапов (28.12.2026).
+ * «Сотрудничество» (01.01.2027): над лидами стоят партнёры из «Партнёров» (`partners`), в шапке оба числа.
  */
-export function PipelineColumn({ column, taking, spread, selectedId, showOwner, today, hrefFor, openLead, handedExpanded, handedHref, onMore, stageHref }: Readonly<{
+export function PipelineColumn({ column, taking, spread, selectedId, showOwner, today, hrefFor, openLead, handedExpanded, handedHref, onMore, stageHref, partners }: Readonly<{
   column: StageColumn;
   /** Лиды из «Неразобранного», брошенные сюда: сервер ещё не ответил. */
   taking: readonly TakenLead[];
@@ -41,10 +44,13 @@ export function PipelineColumn({ column, taking, spread, selectedId, showOwner, 
   onMore: () => void;
   /** Адрес одного этапа — весь этап списком. */
   stageHref: string;
+  /** Только у «Сотрудничества» и только тому, кому «Партнёры» открыты. */
+  partners?: ColumnPartners;
 }>) {
   const { stage, inStage, visible } = column;
   // Числа колонки — без тестовых лидов; их карточки стоят здесь же, с меткой «Тест» (№46).
   const total = countedLeads(inStage);
+  const partnerCount = partners && partners.cards !== "failed" ? partners.cards.length : null;
   const drag = useLeadDrag();
   const more = stage.terminal && visible.length < inStage.length;
   const less = stage.terminal && handedExpanded && inStage.length > HANDED_VISIBLE_LIMIT;
@@ -71,7 +77,7 @@ export function PipelineColumn({ column, taking, spread, selectedId, showOwner, 
               </DragCard>
             </li>
           ))}
-          {inStage.length === 0 && taking.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.leads}</li> : null}
+          {inStage.length === 0 && taking.length === 0 && !partnerCount ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.leads}</li> : null}
           {more ? <li className="col-span-full"><Link href={handedHref(true)} prefetch={false} scroll={false} className={MORE_LINK}>Показать все {total}</Link></li> : null}
           {less ? <li className="col-span-full"><Link href={handedHref(false)} prefetch={false} scroll={false} className={MORE_LINK}>Показать последние {HANDED_VISIBLE_LIMIT}</Link></li> : null}
           {hidden > 0 ? (
@@ -84,10 +90,17 @@ export function PipelineColumn({ column, taking, spread, selectedId, showOwner, 
           ) : null}
         </ul>
   );
+  // Партнёры и лиды — один блок под шапкой: у колонки всего две строки общей сетки доски (шапка и список).
+  const body = partners ? (
+    <div className="grid min-w-0 content-start gap-1.5"><PipelinePartners {...partners} rows={spread && !stage.terminal} />{list}</div>
+  ) : list;
   return (
     <DropColumn stage={stage} className={cn("min-w-0", rows)}>
-      {spread ? <BoardColumnCard title={stage.title} count={total}><BroadcastStageRow title={stage.title} leads={inStage} />{list}</BoardColumnCard>
-        : <><PipelineColumnHead title={stage.title} count={total} leads={inStage} />{list}</>}
+      {spread ? (
+        <BoardColumnCard title={stage.title} count={partnerCount === null ? total : `${leadsWord(total)}, ${partnersWord(partnerCount)}`}>
+          <BroadcastStageRow title={stage.title} leads={inStage} />{body}
+        </BoardColumnCard>
+      ) : <><PipelineColumnHead title={stage.title} count={total} leads={inStage} partners={partnerCount} />{body}</>}
     </DropColumn>
   );
 }

@@ -10,15 +10,15 @@ const LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline unde
  * ложью, когда лид найден на другом этапе (27.11.2026): тогда сказано «на этом этапе» и дана ссылка «Показать все этапы». Вынесено из
  * доски, чтобы она осталась в 150 строках после «Показать ещё» (26.11.2026); слова, ссылки и разметка не менялись.
  */
-export function PipelineNoResults({ query, filtered, stage, leads, hiddenUnsorted, handedFound, href, resetHref }: Readonly<{
+export function PipelineNoResults({ query, filtered, stage, leads, hiddenElsewhere, handedFound, href, resetHref }: Readonly<{
   query: string;
   /** Выбраны срок, назначение или ответственный: слова это называют, а сброс снимает всё сразу. */
   filtered: boolean;
   stage: PipelineStageKey | "all";
   /** Всё, что нашло чтение: доска читает все этапы, поэтому лид из запроса приходит и с другого этапа. */
   leads: readonly PipelineLead[];
-  /** Нашлись в «Неразобранном», а этот этап не отмечен: в `leads` их нет, но сказать «лидов нет» было бы ложью. */
-  hiddenUnsorted: number;
+  /** Нашлись в «Неразобранном» или среди партнёров, а этот этап не отмечен: сказать «лидов нет» было бы ложью. */
+  hiddenElsewhere: number;
   /** Совпали переданные лиды, а выбраны не «Переданы». */
   handedFound: boolean;
   href: (patch: Readonly<Record<string, string | null>>) => string;
@@ -27,7 +27,7 @@ export function PipelineNoResults({ query, filtered, stage, leads, hiddenUnsorte
   // Этап — вид, а не фильтр чтения (доска читает все этапы): если на выбранном этапе пусто, а лиды по запросу есть, они на других этапах.
   // «Все этапы» ведёт к рабочим этапам, а переданных там нет — для них своя ссылка.
   // Отмечено несколько этапов (28.12.2026) — `stage` = «all»: пустая доска при найденном рабочем лиде значит то же, его этап не отмечен.
-  const workingElsewhere = hiddenUnsorted > 0 || leads.some((lead) => lead.stageKey !== "handed_off");
+  const workingElsewhere = hiddenElsewhere > 0 || leads.some((lead) => lead.stageKey !== "handed_off");
   const stageEmpty = workingElsewhere || (stage !== "all" && leads.length > 0);
   return (
     <div className="grid justify-items-start gap-2 py-6" data-testid="v3-pipeline-no-results">

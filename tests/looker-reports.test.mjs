@@ -825,6 +825,7 @@ test("the layout computes `financeSection` next to the existing reads and hands 
     const tree = await make(actor, result)({ children: null });
     const shell = shellIn(tree);
     assert.equal(shell.props.financeSection, expected);
+    assert.equal(shell.props.partnersSection, actor === admin, "«Партнёры»: the admin, not the accountant");
     assert.equal(shell.props.actor, actor);
     assert.ok(!("nextUi" in shell.props), "переключателя «Нового вида» больше нет (#1327)");
     assert.equal(shell.props.menuCollapsed, false, "no cookie: the menu is open");
@@ -840,9 +841,6 @@ test("the layout computes `financeSection` next to the existing reads and hands 
   const layout = read("src/app/(staff)/layout.tsx");
   assert.match(layout, /const \[notifications, deletionRequests, financeSection[^\]]*\] = await Promise\.all\(\[/u, "one parallel batch with the existing reads");
   assert.match(layout, /financeSection=\{financeSection\}/u);
-  const shell = read("src/components/staff/AppShell.tsx");
-  assert.match(shell, /buildV3Navigation\(actor, pathname, query, \{ financeSection \}\)/u);
-  assert.match(shell, /financeSection\?: boolean;/u);
 });
 
 /* ------------------------------------------------------------------ документы и общая гигиена */

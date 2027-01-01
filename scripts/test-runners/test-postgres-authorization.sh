@@ -9333,6 +9333,32 @@ SQL
       exit 1
     fi
   fi
+  # Партнёры в «Воронке продаж» (01.01.2027). Matched by name, not number. Right after the migration: a second apply
+  # refuses (b2b_funnel_already_applied), then the suite, insisting on its marker: admin and Sales Manager only, view-as
+  # reads and cannot write, no letter text on the board, the agent stays the admin's, sales reports do not change.
+  if [[ "$(basename "$migration")" == *_platform_b2b_funnel.sql ]]; then
+    b2b_funnel_again_log="$(mktemp -t evo-b2b-funnel-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_funnel_again_log" 2>&1; then
+      echo "the B2B funnel migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_funnel_already_applied" "$b2b_funnel_again_log"; then
+      echo "a second apply of the B2B funnel migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_funnel_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_funnel_again_log"
+    b2b_funnel_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_funnel.sql </dev/null)"
+    printf '%s\n' "$b2b_funnel_log"
+    if ! grep -q 'B2B_FUNNEL_SUITE_PASSED' <<<"$b2b_funnel_log"; then
+      echo "platform_b2b_funnel.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.

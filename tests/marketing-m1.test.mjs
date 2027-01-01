@@ -19,7 +19,7 @@ import {
   marketingLeadFilterParams, NO_MARKETING_FILTERS as NO_FILTERS, parseMarketingLeadFilters, parseMarketingLeads, parseMarketingOverview, parseSpendCancelled, parseSpendSaved,
 } from "../src/lib/marketing-contract.ts";
 import {
-  contactGroups, costPerLead, formatMinor, formatPerLead, hasSpendRecords, isEmptyOverview, marketingHref, marketingSignals, nextSpendStart, parseMarketingView, parseSpendAmount, previousMonthRange, priceHeadline, shareText, shiftIsoDate, spendCoverage, stageWord, unknownSource,
+  contactGroups, costPerLead, formatMinor, formatPerLead, hasSpendRecords, isEmptyOverview, marketingHref, marketingSignals, nextSpendStart, parseMarketingView, parseSpendAmount, previousMonthRange, priceHeadline, priceIsFloor, shareText, shiftIsoDate, spendCoverage, spendTodo, stageWord, unknownSource,
 } from "../src/lib/marketing-view.ts";
 import { isStaffPreview, staffCanAccessRoute, staffCanFinanceTabHint } from "../src/lib/platform-access.ts";
 import { isConnectedPlatformPage } from "../src/lib/platform-route-contract.ts";
@@ -751,8 +751,50 @@ test("расход записан за часть периода — на пли
   const tiles = renderOverview(json).match(/data-testid="marketing-tiles"[\s\S]*?(?=data-testid="marketing-todo"|$)/u)?.[0] ?? assert.fail("плитки");
   assert.match(tiles, /только за 01\.09–10\.09/u);
   assert.match(tiles, /расход неполный/u);
-  assert.match(tiles, /Цена лида, не меньше/u, "расход за часть дней — цена не ниже показанной");
+  assert.match(tiles, /Цена лида, не меньше/u, "лидов рекламы 6, неизвестные уже в знаменателе — цена не ниже показанной");
   assert.doesNotMatch(renderOverview(overviewJson()), /расход неполный|только за /u, "весь период покрыт — о расходе оговорок нет");
+});
+
+test("«не меньше» — только когда настоящая цена не может быть ниже: неизвестные в знаменателе или их нет", () => {
+  // Расход записан за 01.09–10.09, то есть настоящий не меньше. Лидов рекламы `ads`, без известного источника — `unknown`.
+  const withLeads = (ads, unknown) => {
+    const json = overviewJson();
+    json.cohort.channels[0] = channelRow("instagram_ads", { leads: ads, basis: { utm: 0, referrer: 0, staff: ads, corrected: 0, unknown: 0 } });
+    json.cohort.channels[5] = channelRow("unknown", { leads: unknown, basis: { utm: 0, referrer: 0, staff: 0, corrected: 0, unknown } });
+    const total = ads + 5 + unknown;
+    Object.assign(json.cohort, { total, open_count: total, source_keys: { website: total } });
+    json.cohort.totals.leads = total;
+    json.spend = { inside_period: [spendRow({ period_end: "2026-09-10" })], inside_totals: [{ currency: "USD", amount_minor: "120000" }], partially_overlapping: [] };
+    return json;
+  };
+  const rule = (ads, unknown, spendIncomplete) => {
+    const overview = parseOverview(withLeads(ads, unknown));
+    const { level } = priceHeadline(costPerLead(overview));
+    return [level.key, level.leads, priceIsFloor(overview, level, spendIncomplete)];
+  };
+  assert.deepEqual(rule(12, 20, true), ["by_word", 12, false], "часть из 20 неизвестных могла прийти из рекламы: цена может быть и ниже");
+  assert.deepEqual(rule(12, 0, true), ["by_word", 12, true], "неизвестных нет, а расход не меньше записанного");
+  assert.deepEqual(rule(12, 0, false), ["by_word", 12, false], "расход полный — это сама цена, а не граница");
+  assert.deepEqual(rule(6, 12, true), ["with_unknown", 18, true]);
+  assert.deepEqual(rule(6, 12, false), ["with_unknown", 18, true], "все неизвестные уже в знаменателе");
+  const tiles = renderOverview(withLeads(12, 20)).match(/data-testid="marketing-tiles"[\s\S]*?(?=data-testid="marketing-todo"|$)/u)?.[0] ?? assert.fail("плитки");
+  assert.doesNotMatch(tiles, /не меньше/u);
+  assert.match(tiles, /расход неполный/u);
+});
+
+test("«Расход записан» — только пока запись задевает период: после «Отменить» и дат вне периода снова короткая форма", () => {
+  const view = (spend, saved) => {
+    const json = overviewJson();
+    if (spend) json.spend = spend;
+    return spendTodo(parseOverview(json), saved);
+  };
+  const none = { inside_period: [], inside_totals: [], partially_overlapping: [] };
+  const partial = { inside_period: [], inside_totals: [], partially_overlapping: [spendRow({ period_start: "2026-08-20" })] };
+  assert.equal(view(null, true), "recorded");
+  assert.equal(view(null, false), null, "расход уже записан — пункта нет");
+  assert.equal(view(partial, true), "recorded", "запись заходит за край, но период задевает");
+  assert.equal(view(none, true), "form", "запись отменена или сделана на другие даты");
+  assert.equal(view(none, false), "form");
 });
 
 test("«Лиды»: все прочитанные строки стоят в таблице сразу — «Показать ещё» не добавляет невидимые", () => {

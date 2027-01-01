@@ -207,7 +207,9 @@ test("«Маркетинг»: вкладки и адреса; на обзоре 
   assert.ok(tabs(next).includes("/marketing?view=reports"), "вкладка «Отчёты» — при подключённой ссылке");
   for (const mode of ["admin-cookie", "admin-no-cookie"]) {
     const value = text(html(`marketing-overview:${mode}`));
-    for (const word of ["Лиды 48", "Из них с договором 9", "Договоры за период 9", "1 200 USD", "только за 01.10–15.10", "Цена лида, не меньше 66,67 USD", "Что сделать", "Указать источник", "Каналы связи", "Откуда узнали"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    // 1 200 USD за часть дней на 18 лидов рекламы при 4 неизвестных: часть из них могла прийти из рекламы, поэтому не «не меньше».
+    for (const word of ["Лиды 48", "Из них с договором 9", "Договоры за период 9", "1 200 USD", "только за 01.10–15.10", "Цена лида из рекламы 66,67 USD", "расход неполный", "Что сделать", "Указать источник", "Каналы связи", "Откуда узнали"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    assert.doesNotMatch(value, /не меньше/u, mode);
     for (const word of ["Квалифицированы", "Без привязки к лиду"]) assert.doesNotMatch(value, new RegExp(word, "u"), `${mode}: таблиц на обзоре нет (${word})`);
   }
   const sheet = read("src/components/staff/marketing-next/SpendAddSheet.tsx");

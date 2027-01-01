@@ -1,15 +1,15 @@
 import { StatTile } from "@/components/kit";
 import type { MarketingOverview } from "@/lib/marketing-contract";
-import { costPerLead, formatMinor, formatPerLead, priceHeadline, spendCoverage } from "@/lib/marketing-view";
+import { costPerLead, formatMinor, formatPerLead, priceHeadline, priceIsFloor, spendCoverage } from "@/lib/marketing-view";
 
 import { leadsWord, n, shortSpan } from "./marketing-next-format";
 
 type Coverage = ReturnType<typeof spendCoverage>;
 
 /**
- * Крупное число цены, его подпись и основание под ним. «Не меньше» — нижняя граница: либо в знаменателе вместе с
- * неизвестными, либо расход записан не за все дни периода (настоящий расход не меньше записанного, значит и цена не ниже).
- * Слово стоит в подписи, а не перед числом: рядом с суммой оно не помещается в плитку на узком ноутбуке.
+ * Крупное число цены, его подпись и основание под ним. «Не меньше» — только когда настоящая цена не может быть ниже
+ * (`priceIsFloor`): неизвестные в знаменателе или их нет. Слово стоит в подписи, а не перед числом: рядом с суммой оно не
+ * помещается в плитку на узком ноутбуке.
  */
 function price(overview: MarketingOverview, coverage: Coverage): Readonly<{ label: string; value: string | null; hint: string }> {
   const label = "Цена лида из рекламы";
@@ -22,7 +22,7 @@ function price(overview: MarketingOverview, coverage: Coverage): Readonly<{ labe
   const gap = coverage !== null && !coverage.full;
   const unknown = level.key === "with_unknown";
   const basis = unknown ? (gap ? "с неизвестными" : "если все без источника — из рекламы") : `${leadsWord(level.leads)}${gap ? "" : " из рекламы"}`;
-  return { label: unknown || gap ? "Цена лида, не меньше" : label, value: formatPerLead(level.perLeadMinor!, currency), hint: gap ? `${basis} · расход неполный` : basis };
+  return { label: priceIsFloor(overview, level, gap) ? "Цена лида, не меньше" : label, value: formatPerLead(level.perLeadMinor!, currency), hint: gap ? `${basis} · расход неполный` : basis };
 }
 
 /** Подпись под расходом: записан за весь период, только за часть (какую) или не записан. */

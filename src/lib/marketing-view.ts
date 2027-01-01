@@ -221,8 +221,7 @@ export function previousMonthRange(today: string): Readonly<{ from: string; to: 
 
 /**
  * Цена лида крупным числом: все лиды канала «Instagram — реклама» («со слов клиента» включает и лидов с меткой), а если их меньше
- * 10 — вместе с неизвестными. Второе — нижняя граница (часть неизвестных пришла не из рекламы), на экране с «от». Уровень
- * «по метке» в крупное число не идёт: это часть лидов рекламы, и цена по нему выше настоящей.
+ * 10 — вместе с неизвестными. Уровень «по метке» в крупное число не идёт: это часть лидов рекламы, и цена по нему выше настоящей.
  */
 export function priceHeadline(cost: CostPerLead): Readonly<{ level: CostLevel; currency: string }> | null {
   if (cost.status !== "single") return null;
@@ -230,6 +229,15 @@ export function priceHeadline(cost: CostPerLead): Readonly<{ level: CostLevel; c
     .map((key) => cost.levels.find((one) => one.key === key))
     .find((one) => one?.perLeadMinor != null);
   return level ? { level, currency: cost.currency } : null;
+}
+
+/**
+ * Можно ли писать «не меньше»: настоящая цена не ниже показанной. Настоящий расход не меньше записанного, а в знаменателе должны
+ * быть все, кто мог прийти из рекламы: неизвестные уже в нём («с неизвестными») или их нет. Если неизвестные есть, а считаются
+ * только известные лиды рекламы, часть неизвестных могла прийти из неё и настоящая цена ниже — при неполном расходе границы нет.
+ */
+export function priceIsFloor(overview: MarketingOverview, level: CostLevel, spendIncomplete: boolean): boolean {
+  return level.key === "with_unknown" || (spendIncomplete && unknownSource(overview).unknown === 0);
 }
 
 type DateRange = Readonly<{ from: string; to: string }>;
@@ -274,6 +282,15 @@ export function contactGroups(
 /** Есть ли хоть одна действующая запись расхода, задевающая период (целиком в нём или частично). */
 export function hasSpendRecords(overview: MarketingOverview): boolean {
   return overview.spend.insidePeriod.length > 0 || overview.spend.partiallyOverlapping.length > 0;
+}
+
+/**
+ * Пункт расхода в «Что сделать»: короткая форма, пока периода не касается ни одна запись; «записан» — только пока запись задевает
+ * период. После «Отменить» и после записи на другие даты возвращается форма.
+ */
+export function spendTodo(overview: MarketingOverview, saved: boolean): "form" | "recorded" | null {
+  if (hasSpendRecords(overview)) return saved ? "recorded" : null;
+  return isEmptyOverview(overview) ? null : "form";
 }
 
 /** За период нет ни лидов, ни договоров, ни расхода — таблицы нулей не рисуются. */

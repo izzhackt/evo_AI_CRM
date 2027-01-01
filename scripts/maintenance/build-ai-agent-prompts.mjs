@@ -26,6 +26,7 @@ const ALWAYS_ALLOWED_TOOL = "get_my_settings";
 export const LIMITS = Object.freeze({
   instructionsMaxChars: 40_000,
   preambleMaxChars: 8_000,
+  prohibitionsMaxChars: 8_000,
   schedulePromptMaxChars: 4_000,
 });
 
@@ -146,6 +147,17 @@ export function loadSources({ contentDir = CONTENT_DIR, keys = readCatalogKeys()
     fail(preambleFile, `преамбула ${preamble.length} символов, предел ${LIMITS.preambleMaxChars}.`);
   }
 
+  // Общие запреты код добавляет в конец промпта каждого агента, поэтому без них выпуска нет.
+  const prohibitionsFile = path.join(contentDir, "_shared", "prohibitions.md");
+  if (!existsSync(prohibitionsFile)) fail(prohibitionsFile, "файл не найден.");
+  const prohibitionsRaw = readFileSync(prohibitionsFile, "utf8");
+  assertNoNul(prohibitionsFile, prohibitionsRaw);
+  const prohibitions = normalizeText(stripHtmlComments(prohibitionsRaw));
+  if (prohibitions === "") fail(prohibitionsFile, "общие запреты пусты.");
+  if (prohibitions.length > LIMITS.prohibitionsMaxChars) {
+    fail(prohibitionsFile, `общие запреты ${prohibitions.length} символов, предел ${LIMITS.prohibitionsMaxChars}.`);
+  }
+
   const registry = readToolNames();
   const agents = {};
   const grants = {};
@@ -171,7 +183,7 @@ export function loadSources({ contentDir = CONTENT_DIR, keys = readCatalogKeys()
     agents[key] = { instructions, schedulePrompt: parsed.schedulePrompt };
     grants[key] = parseToolsFile(toolsFile, readFileSync(toolsFile, "utf8"), registry);
   }
-  return { preamble, agents, grants, keys };
+  return { preamble, prohibitions, agents, grants, keys };
 }
 
 function tsString(text) {
@@ -189,7 +201,7 @@ function tsLines(text, indent) {
   return `[\n${lines.join("\n")}\n${pad}].join("\\n")`;
 }
 
-export function renderModule({ preamble, agents, keys }) {
+export function renderModule({ preamble, prohibitions, agents, keys }) {
   const entries = keys.map((key) => {
     const item = agents[key];
     const schedule = item.schedulePrompt === null ? "null" : tsLines(item.schedulePrompt, 4);
@@ -197,12 +209,14 @@ export function renderModule({ preamble, agents, keys }) {
   });
   return [
     "/*",
-    " * СГЕНЕРИРОВАНО scripts/maintenance/build-ai-agent-prompts.mjs из src/content/ai-agents/<key>/{role,rules}.md и _shared/preamble.md — НЕ РЕДАКТИРОВАТЬ.",
+    " * СГЕНЕРИРОВАНО scripts/maintenance/build-ai-agent-prompts.mjs из src/content/ai-agents/<key>/{role,rules}.md, _shared/preamble.md и _shared/prohibitions.md — НЕ РЕДАКТИРОВАТЬ.",
     " * Правьте исходники и запускайте: node scripts/maintenance/build-ai-agent-prompts.mjs (проверка: --check).",
     " */",
     'import type { AiAgentKey } from "../../lib/ai-agents/contract.ts";',
     "",
     `export const AI_AGENT_PREAMBLE_TEXT: string = ${tsLines(preamble, 0)};`,
+    "",
+    `export const AI_AGENT_PROHIBITIONS_TEXT: string = ${tsLines(prohibitions, 0)};`,
     "",
     "export const AI_AGENT_PROMPT_SOURCES: Readonly<",
     "  Record<AiAgentKey, { instructions: string; schedulePrompt: string | null }>",

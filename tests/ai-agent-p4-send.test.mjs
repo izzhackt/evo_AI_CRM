@@ -626,11 +626,12 @@ test("wazzup: a refused send is recorded with its own code, a timeout stays unkn
 });
 
 test("wazzup: the agent repeating a decision after an unknown outcome never reaches Wazzup a second time", async () => {
-  // Что ответит база на повтор: итог записан — решение unknown; запись не прошла — решение ещё authorized, работа в ручной проверке.
+  // Что ответит база на повтор: итог записан — решение unknown; запись не прошла — решение ещё authorized, а работа уже взята
+  // (276: отказ already_claimed, итог закрывает уборка).
   for (const [label, recordFails, row, expected] of [
     ["recorded", false, replayRow("unknown", "unknown_manual_review"), { error: { code: "already_finished", status: "unknown" } }],
-    ["record failed", true, replayRow("authorized", "unknown_manual_review"),
-      { error: { code: "in_progress", workState: "unknown_manual_review" } }],
+    ["record failed", true, { authorized: false, reason: "already_claimed", decisionId: DECISION, status: "authorized" },
+      { error: { code: "in_progress", reason: "already_claimed" } }],
   ]) {
     const wazzup = fakeWazzup({ sendError: new PlatformWazzupProviderError("provider_timeout", "unknown") });
     let authorizations = 0;

@@ -428,6 +428,15 @@ INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, 
   VALUES (pg_temp.w_id(1), pg_temp.w_id(7778), 'phone', '+996 000 007 033', ARRAY['+996000007033'], FALSE),
   (pg_temp.w_id(1), pg_temp.w_id(7778), 'whatsapp', '+996 000 007 034', ARRAY['+996000007034'], TRUE);
 SET LOCAL session_replication_role = origin;
+-- A Kazakh number stored through «8» is the same partner as the +7 chat.
+SELECT pg_temp.w_inbound('aw-p5', '77000000735') AS p5 \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys, added_by_agent)
+  VALUES (pg_temp.w_id(1), pg_temp.w_id(7778), 'phone', '8 700 000 07 35',
+    platform_private.b2b_contact_keys('phone', '8 700 000 07 35'), FALSE);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_due(:'p5'::JSONB) AS p5_due \gset
+SELECT pg_temp.w_assert(:'p5_due'::JSONB ->> 'reasonCode' = 'b2b_chat', 'partner stored through 8: ' || :'p5_due');
 SELECT pg_temp.w_due(:'p3'::JSONB) AS p3_due \gset
 SELECT pg_temp.w_due(:'p4'::JSONB) AS p4_due \gset
 SELECT pg_temp.w_assert((SELECT c.canonical_lead_id IS NOT NULL FROM platform.communication_conversations c
@@ -456,6 +465,15 @@ SELECT pg_temp.w_assert(:'i2_claim'::JSONB ->> 'raw_chat_id' = 'ig:aidana.night_
   'Instagram night answer: ' || :'i2_claim');
 SELECT pg_temp.w_finish(:'i2_claim'::JSONB, 'aw-sent-ig') AS i2_finish \gset
 SELECT pg_temp.w_assert(pg_temp.w_record(:'i2_d') ->> 'status' = 'sent', 'Instagram recorded: ' || :'i2_finish');
+-- An Instagram partner contact written as a profile link excludes the chat too.
+SELECT pg_temp.w_inbound('aw-i3', 'partner.agency_03', TRUE) AS i3 \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys, added_by_agent)
+  VALUES (pg_temp.w_id(1), pg_temp.w_id(7778), 'instagram', 'https://www.instagram.com/Partner.Agency_03/',
+    platform_private.b2b_contact_keys('instagram', 'https://www.instagram.com/Partner.Agency_03/'), FALSE);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_due(:'i3'::JSONB) AS i3_due \gset
+SELECT pg_temp.w_assert(:'i3_due'::JSONB ->> 'reasonCode' = 'b2b_chat', 'Instagram partner: ' || :'i3_due');
 
 -- A comment under a post is not a direct message, even with the keyword that makes a card.
 SELECT pg_temp.w_inbound('aw-c1', 'commenter_aw', TRUE, 'Китай', '{"instPost": {"id": "aw-post"}}'::JSONB) AS c1 \gset
@@ -488,14 +506,30 @@ SET LOCAL session_replication_role = replica;
 UPDATE platform.manual_send_authorizations SET authorized_at = clock_timestamp() - INTERVAL '20 minutes'
   WHERE id = (:'u1_claim'::JSONB ->> 'manual_send_authorization_id')::UUID;
 SET LOCAL session_replication_role = origin;
+-- Authorized long ago but tried just now (a retried send): the chat is still held.
 SELECT pg_temp.w_inbound('aw-u3', '996000007052', FALSE, 'Вы здесь?') AS u3 \gset
 SELECT pg_temp.w_due(:'u3'::JSONB) AS u3_due \gset
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.durable_work_attempts SET claimed_at = clock_timestamp() - INTERVAL '20 minutes'
+  WHERE work_item_id = (:'u1_claim'::JSONB ->> 'work_item_id')::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_inbound('aw-u4', '996000007052', FALSE, 'Алло?') AS u4 \gset
+SELECT pg_temp.w_due(:'u4'::JSONB) AS u4_due \gset
 SELECT pg_temp.w_assert(:'u1_record'::JSONB ->> 'status' = 'unknown' AND :'u2_due'::JSONB ->> 'reasonCode' = 'staff_active'
-  AND :'u3_due'::JSONB ->> 'status' = 'considering', 'unknown: ' || :'u1_finish' || :'u2_due' || :'u3_due');
+  AND :'u3_due'::JSONB ->> 'reasonCode' = 'staff_active' AND :'u4_due'::JSONB ->> 'status' = 'considering',
+  'unknown: ' || :'u1_finish' || :'u2_due' || :'u3_due' || :'u4_due');
+-- The same text, still without a result, is not sent a second time.
+SELECT pg_temp.w_commit((:'u4_due'::JSONB ->> 'decisionId')::UUID) AS u4_commit \gset
+SELECT pg_temp.w_assert(:'u4_commit'::JSONB ->> 'status' = 'skipped'
+  AND :'u4_commit'::JSONB ->> 'reasonCode' = 'duplicate_of_unresolved', 'same text after unknown: ' || :'u4_commit');
 
 -- 13. A switched-off channel shows no chat memory and no saved draft, and a draft cannot be inserted.
 UPDATE platform_private.ai_settings SET memory_enabled = TRUE WHERE organization_id = pg_temp.w_id(1);
 SELECT pg_temp.w_inbound('aw-m1', '996000007053') AS m1 \gset
+INSERT INTO platform_private.ai_client_memory (organization_id, conversation_id, interest, summary, covered_message_id,
+    covered_count, interest_message_id, interest_updated_at)
+  VALUES (pg_temp.w_id(1), (:'m1'::JSONB ->> 'c')::UUID, 'Малайзия, бакалавриат', 'Спрашивала о стоимости.',
+    (:'m1'::JSONB ->> 'm')::UUID, 1, (:'m1'::JSONB ->> 'm')::UUID, statement_timestamp());
 INSERT INTO platform_private.ai_answers (organization_id, conversation_id, source_message_id, intent,
   knowledge_fingerprint, status, result, model)
 SELECT s.organization_id, (:'m1'::JSONB ->> 'c')::UUID, (:'m1'::JSONB ->> 'm')::UUID, 'reply',
@@ -518,6 +552,8 @@ SELECT pg_temp.w_assert(:'m1_insert_on'::JSONB ->> 'text' = 'Здравству�
 SELECT pg_temp.w_assert(:'m1_on'::JSONB -> 'memory' ->> 'active' = 'true'
   AND :'m1_on'::JSONB -> 'answer' -> 'answer' ->> 'answerId' = :'m1_answer'
   AND :'m1_off'::JSONB -> 'memory' ->> 'active' = 'false' AND :'m1_off'::JSONB -> 'memory' ->> 'interestDue' = 'false'
+  AND :'m1_on'::JSONB -> 'memory' -> 'memory' ->> 'interest' = 'Малайзия, бакалавриат'
+  AND :'m1_off'::JSONB -> 'memory' -> 'memory' = 'null'::JSONB
   AND :'m1_off'::JSONB -> 'answer' -> 'answer' = 'null'::JSONB AND :'m1_insert'::JSONB ->> 'message' = 'ai_channel_off',
   'channel off hides memory and drafts: ' || :'m1_on' || :'m1_off' || :'m1_insert');
 

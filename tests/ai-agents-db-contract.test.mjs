@@ -955,7 +955,7 @@ test("the night mode's new skip reasons and the channel-off code are the same in
   const words = source.slice(start, source.indexOf("ELSE 'Пропущено агентом'$new$"));
   const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
   assert.deepEqual(pairs.map(([code]) => code).sort(),
-    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "instagram_comment"]);
+    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "duplicate_of_unresolved", "instagram_comment"]);
   for (const [code, text] of pairs) assert.equal(AI_AUTOSEND_REASON_RU[code], text, code);
   assert.match(source, new RegExp(`RAISE EXCEPTION '${AI_CHANNEL_OFF_CODE}' USING ERRCODE = '42501'`, "u"));
   assert.equal(AI_WINDOW_UNAVAILABLE[AI_CHANNEL_OFF_CODE], AI_AUTOSEND_REASON_RU.channel_off + ".");

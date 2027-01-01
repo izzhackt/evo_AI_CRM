@@ -231,14 +231,41 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       JOIN platform_private.b2b_partner_contacts k ON k.organization_id = b.organization_id AND NOT k.added_by_agent
       WHERE b.organization_id = p_organization_id AND b.conversation_id = p_conversation_id
         AND CASE WHEN b.chat_digits LIKE 'ig:%' THEN k.channel = 'instagram' AND b.chat_digits = ANY (k.match_keys)
+          -- Казахстанский и российский номер часто записан через «8»: «8 7XX …» — тот же, что +7.
           ELSE k.channel IN ('phone', 'whatsapp')
-            AND k.match_keys && platform_private.person_phone_match_keys('+' || b.chat_digits) END)
+            AND k.match_keys && (platform_private.person_phone_match_keys('+' || b.chat_digits)
+              || platform_private.person_phone_match_keys(
+                CASE WHEN b.chat_digits ~ '^7[0-9]{10}$' THEN '8' || substr(b.chat_digits, 2) END)) END)
     OR EXISTS (SELECT 1 FROM platform_private.waha_direct_chat_bindings w
       JOIN platform_private.b2b_partner_contacts k ON k.organization_id = w.organization_id AND NOT k.added_by_agent
         AND k.channel IN ('phone', 'whatsapp')
       WHERE w.organization_id = p_organization_id AND w.conversation_id = p_conversation_id
         AND w.normalized_chat_id LIKE '%@c.us'
         AND k.match_keys && platform_private.person_phone_match_keys('+' || split_part(w.normalized_chat_id, '@', 1)))
+$$;
+
+-- Тот же текст в этот чат ещё в пути или с неизвестным итогом: правило `duplicate_of_unresolved` ручного ответа (266).
+-- Свои части того же решения не в счёт; подтверждение Wazzup или WAHA снимает запрет.
+CREATE FUNCTION platform_private.ai_autosend_unresolved_text(p_organization_id UUID, p_conversation_id UUID,
+  p_decision_id UUID, p_text TEXT)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT p_text IS NOT NULL AND EXISTS (SELECT 1 FROM platform.manual_send_authorizations a
+    JOIN platform_private.durable_work_items i ON i.organization_id = a.organization_id
+      AND i.manual_send_authorization_id = a.id AND i.kind = 'manual_whatsapp_send'
+    LEFT JOIN platform_private.durable_work_attempts t ON t.organization_id = i.organization_id
+      AND t.work_item_id = i.id AND t.outcome = 'unknown_result'
+    WHERE a.organization_id = p_organization_id AND a.conversation_id = p_conversation_id
+      AND a.final_text_sha256 = encode(sha256(convert_to(p_text, 'UTF8')), 'hex')
+      AND a.ai_autosend_decision_id IS DISTINCT FROM p_decision_id
+      -- Отменённая или пропущенная ночная отправка не уйдёт: взять её работу нельзя.
+      AND NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_log d
+        WHERE d.id = a.ai_autosend_decision_id AND d.status IN ('cancelled', 'skipped'))
+      AND (i.state IN ('queued', 'leased', 'retry_wait') OR (t.id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM platform_private.manual_send_provider_bindings b
+          WHERE b.organization_id = i.organization_id AND b.durable_work_item_id = i.id)
+        AND NOT EXISTS (SELECT 1 FROM platform_private.wazzup_send_bindings w
+          WHERE w.organization_id = i.organization_id AND w.durable_work_item_id = i.id)
+        AND NOT platform_private.manual_whatsapp_send_not_found_settled(t.organization_id, t.id))))
 $$;
 
 -- Сообщение в чате — это наш же ночной ответ, записанный эхом Wazzup раньше, чем завершилась отправка.
@@ -327,6 +354,18 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private
   END IF;$new$);
 SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   'platform_private.ai_agent_conversation_ai_allowed(', 'platform_private.ai_assistant_consent_allowed(');
+SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  $old$  v_reason := platform_private.ai_autosend_text_reason(p_text);
+  IF v_reason IS NOT NULL THEN
+    RETURN v_reason;
+  END IF;$old$,
+  $new$  v_reason := platform_private.ai_autosend_text_reason(p_text);
+  IF v_reason IS NOT NULL THEN
+    RETURN v_reason;
+  END IF;
+  IF platform_private.ai_autosend_unresolved_text(p_log.organization_id, p_log.conversation_id, p_log.id, p_text) THEN
+    RETURN 'duplicate_of_unresolved';
+  END IF;$new$);
 -- Тот же разрешающий путь без запрета Instagram: его закрывает переключатель канала выше.
 SELECT pg_temp.a525_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
   'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
@@ -380,7 +419,7 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_staff_signal(uuid,uuid
 SELECT pg_temp.a525_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
   $old$(s.status = 'unknown' AND NOT s.readback_settled))$old$,
   $new$(s.status = 'unknown' AND NOT s.readback_settled
-          AND (s.authorized_at > p_since OR NOT EXISTS (SELECT 1 FROM platform.communication_conversations wc
+          AND (COALESCE(s.claimed_at, s.authorized_at) > p_since OR NOT EXISTS (SELECT 1 FROM platform.communication_conversations wc
             WHERE wc.organization_id = p_organization_id AND wc.id = p_conversation_id
               AND wc.wazzup_channel_id IS NOT NULL))))$new$);
 SELECT pg_temp.a525_replace('platform_private.ai_autosend_message_view(platform.communication_messages)',
@@ -397,6 +436,7 @@ SELECT pg_temp.a525_replace('platform_private.ai_autosend_reason_ru(text)',
     WHEN 'auto_send_off' THEN 'Автоответы через Wazzup не разрешены'
     WHEN 'channel_down' THEN 'Канал Wazzup не в работе'
     WHEN 'instagram_comment' THEN 'Комментарий в Instagram, а не личное сообщение'
+    WHEN 'duplicate_of_unresolved' THEN 'Тот же текст уже отправлялся, а итог неизвестен'
     ELSE 'Пропущено агентом'$new$);
 
 -- 4.7 Очередь ночных решений: вместо запрета Instagram — переключатель канала.
@@ -442,6 +482,10 @@ SELECT pg_temp.a525_replace('platform_ai_agent.memory_context_v1(uuid,text,integ
 SELECT pg_temp.a525_replace('platform.ai_agent_memory_v1(uuid,uuid)',
   $old$v_gate AND v_allowed$old$,
   $new$v_gate AND v_allowed AND platform_private.ai_channel_enabled(p_organization_id, p_conversation_id)$new$, 3);
+SELECT pg_temp.a525_replace('platform.ai_agent_memory_v1(uuid,uuid)',
+  $old$CASE WHEN v_memory.interest IS NOT NULL OR v_memory.summary IS NOT NULL THEN$old$,
+  $new$CASE WHEN platform_private.ai_channel_enabled(p_organization_id, p_conversation_id)
+      AND (v_memory.interest IS NOT NULL OR v_memory.summary IS NOT NULL) THEN$new$);
 SELECT pg_temp.a525_replace('platform.ai_agent_answer_current_v1(uuid,uuid,text)',
   '  SELECT * INTO v_answer FROM platform_private.ai_answers a',
   $new$  -- Ночной режим: помощник выключен для этого канала — старый черновик не показывается.
@@ -474,6 +518,7 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_direct_chat(UUID, UUID),
   platform_private.ai_autosend_instagram_comment(UUID, UUID),
   platform_private.ai_autosend_partner_chat(UUID, UUID),
+  platform_private.ai_autosend_unresolved_text(UUID, UUID, UUID, TEXT),
   platform_private.ai_autosend_echo(UUID, UUID),
   platform_private.ai_autosend_claim_blocked(UUID, UUID),
   platform_private.ai_autosend_log_channel(),

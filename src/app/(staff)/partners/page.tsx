@@ -7,6 +7,7 @@ import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { nextAgentDefaults } from "@/lib/server/ai-agents/next-defaults";
+import { readB2bGmailSend } from "@/lib/server/b2b-gmail-send";
 import { aiAgentsRuntimeAvailability } from "@/lib/server/ai-agents/runtime";
 import { readAiAgent } from "@/lib/v3/ai-agents-source";
 import { b2bFirstPartnerId, b2bHref, b2bOfKind, parseB2bId, parseB2bKind, parseB2bLetters } from "@/lib/v3/b2b";
@@ -48,8 +49,11 @@ export default async function PartnersPage({ searchParams }: {
   // Без адреса открывается первый из списка, и адрес сразу его называет: после «Одобрить» очередь меняется, а открытый партнёр — нет.
   const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(b2bOfKind(board.value.partners, kind));
   if (first) redirect(b2bHref({ partner: first, kind }));
+  // Ящик спрашиваем, только когда на карточке письмо ждёт отправки.
+  const gmail = !readOnly && card?.status === "ready" && card.value.pending?.channel === "email"
+    ? await readB2bGmailSend(actor.organizationId, card.value.partner.id) : null;
   return (
-    <PartnersScreen board={board} card={card} selectedId={selectedId} kind={kind} about={view === "about"} readOnly={readOnly}
-      nowIso={new Date().toISOString()} agent={agent} />
+    <PartnersScreen board={board} card={card} selectedId={selectedId} kind={kind} about={view === "about"} gmail={gmail}
+      readOnly={readOnly} nowIso={new Date().toISOString()} agent={agent} />
   );
 }

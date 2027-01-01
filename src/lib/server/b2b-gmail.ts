@@ -17,7 +17,7 @@ import { createPlatformSupabaseServiceClient } from "./platform-supabase-service
 
 const CALLBACK_PATH = "/api/v3/b2b-gmail/callback";
 
-const config = (): GmailConfig | null => {
+export const gmailServerConfig = (): GmailConfig | null => {
   try {
     return readGmailConfig(process.env);
   } catch {
@@ -30,12 +30,12 @@ export function b2bGmailOrigin(host: string | null): string {
   return host && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u.test(host) ? `http://${host}` : PRODUCTION_STAFF_ORIGIN;
 }
 
-const userRpc = async (name: string, args: Record<string, unknown>) => {
+export const userRpc = async (name: string, args: Record<string, unknown>) => {
   const client = await createSupabaseServerClient();
   return client.schema("platform").rpc(name, args);
 };
 
-const serviceRpc = async (name: string, args: Record<string, unknown>) => {
+export const serviceRpc = async (name: string, args: Record<string, unknown>) => {
   const client = createPlatformSupabaseServiceClient(getPlatformSupabaseBackendConfig(process.env));
   return client.schema("platform").rpc(name, args);
 };
@@ -46,12 +46,12 @@ export async function readB2bGmailView(organizationId: string, readOnly: boolean
     const { data, error } = await userRpc("b2b_gmail_status_v1", { p_organization_id: organizationId });
     status = error ? null : parseB2bGmailStatus(data);
   } catch { /* «не удалось прочитать» на экране */ }
-  return { configured: config() !== null, status, readOnly };
+  return { configured: gmailServerConfig() !== null, status, readOnly };
 }
 
 /** Адрес Google для входа или код ответа, почему вход не начат. */
 export async function startB2bGmailSignIn(organizationId: string, host: string | null): Promise<{ url: string } | { notice: string }> {
-  const settings = config();
+  const settings = gmailServerConfig();
   if (!settings) return { notice: "not_configured" };
   const signIn = createGmailSignIn();
   const { error } = await userRpc("b2b_gmail_oauth_start_v1", {
@@ -71,7 +71,7 @@ export async function finishB2bGmailSignIn(
   host: string | null,
   params: Readonly<{ code: string | null; state: string | null; error: string | null }>,
 ): Promise<string> {
-  const settings = config();
+  const settings = gmailServerConfig();
   if (!settings) return "not_configured";
   if (!params.state) return "expired";
   try {
@@ -102,7 +102,7 @@ export async function finishB2bGmailSignIn(
 
 /** Отзывает доступ в Google и удаляет токен из базы. Удаляет, даже если Google не ответил. */
 export async function disconnectB2bGmail(organizationId: string): Promise<string> {
-  const settings = config();
+  const settings = gmailServerConfig();
   let revoked = false;
   try {
     const stored = await serviceRpc("b2b_gmail_token_v1", { p_organization_id: organizationId });

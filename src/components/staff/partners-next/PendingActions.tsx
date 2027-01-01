@@ -4,11 +4,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { b2bMailto, type B2bOperation, type B2bPending } from "@/lib/v3/b2b";
+import type { B2bGmailSend } from "@/lib/v3/b2b-gmail";
 
 import { ContactForm } from "./ContactForm";
 import { DockMenu, type DockMore } from "./DockMenu";
 import type { ChatSend } from "./useChatSend";
 import { useB2bCommand } from "./useB2bCommand";
+import { useGmailSend } from "./useGmailSend";
 
 /** Открывает письмо в почте человека. Ссылку нажимает код: сначала письмо должен принять сервер. */
 function openMail(href: string) {
@@ -20,8 +22,10 @@ function openMail(href: string) {
 }
 
 /** Одно красное действие — следующий шаг письма; рядом один сосед, редкое — под «Ещё». */
-export function PendingActions({ partnerId, pending, email, chat, fix, onEdit, onDone, onFail, more }: Readonly<{
+export function PendingActions({ partnerId, pending, email, chat, gmail = null, fix, onEdit, onDone, onFail, more }: Readonly<{
   partnerId: string; pending: B2bPending; email: string | null; chat: ChatSend;
+  /** Ящик подключён: письмо уходит отсюда, а не через почту на компьютере. */
+  gmail?: Readonly<{ send: B2bGmailSend; to: string | null }> | null;
   /** Слать некуда: добавить почту, сменить канал в «Изменить» или исправить в другом месте. */
   fix: "address" | "channel" | "other" | null;
   onEdit: () => void; onDone: (said: string) => void;
@@ -32,7 +36,8 @@ export function PendingActions({ partnerId, pending, email, chat, fix, onEdit, o
   const [doing, setDoing] = useState<B2bOperation | null>(null);
   const draft = pending.status === "draft";
   const blocked = pending.refusal !== null;
-  const locked = busy || chat.sending;
+  const mailbox = useGmailSend(pending, onDone, onFail);
+  const locked = busy || chat.sending || mailbox.sending;
   const mail = pending.channel === "email";
   const letter = email && !blocked ? b2bMailto(email, pending.subject, pending.body) : null;
   const step = (operation: B2bOperation, payload: Record<string, unknown>, done: () => void) => {
@@ -54,9 +59,26 @@ export function PendingActions({ partnerId, pending, email, chat, fix, onEdit, o
   const addMail = fix === "address" ? (
     <ContactForm partnerId={partnerId} only="email" trigger={<Button disabled={locked}>Добавить почту</Button>} onClosed={() => onDone("Почта добавлена")} />
   ) : null;
+  const markSent = (variant: "default" | "outline") => (
+    <Button variant={variant} onClick={sent} disabled={locked}>{marking ? "Отмечаем…" : "Отметить отправленным"}</Button>
+  );
+  /** Отправка из ящика: исход неизвестен — только отметить вручную, повторно не отправляем. */
+  const fromMailbox = ({ send, to }: NonNullable<typeof gmail>) => {
+    if (addMail) return addMail;
+    if (send.attempt === "unknown") return markSent("default");
+    const waiting = send.attempt === "sending";
+    return (
+      <>
+        <Button onClick={() => { if (to && send.subject) mailbox.send(to, send.subject); }} disabled={locked || waiting || blocked || !to || !send.subject}>
+          {mailbox.sending || waiting ? "Отправляем…" : draft ? "Одобрить и отправить" : "Отправить"}
+        </Button>
+        {draft ? null : markSent("outline")}
+      </>
+    );
+  };
   return (
     <div className="flex shrink-0 flex-wrap gap-2">
-      {mail ? (
+      {mail && gmail ? fromMailbox(gmail) : mail ? (
         draft ? addMail ?? <Button onClick={approveAndOpen} disabled={busy || !letter}>{busy && doing === "draft.approve" ? "Открываем…" : "Открыть в почте"}</Button> : (
           <>
             {addMail}

@@ -32,7 +32,7 @@ export async function startFakeGmail({ address = "evoadmissions@gmail.com", page
   const state = {
     clientId: "fake-client", clientSecret: "fake-secret", address, pageSize,
     messages: [], historyId: 100, oldestHistory: 0, codes: new Map(), refresh: new Set(), access: new Set(),
-    sent: [], calls: [], failSend: null,
+    sent: [], calls: [], failSend: null, goneThreads: new Set(),
     grantedScope: "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
   };
   const add = (message) => {
@@ -111,6 +111,7 @@ export async function startFakeGmail({ address = "evoadmissions@gmail.com", page
     if (path === "/messages/send") {
       if (state.failSend) return json(response, state.failSend, { error: { code: state.failSend } });
       const body = JSON.parse(raw);
+      if (state.goneThreads.has(body.threadId)) return json(response, 404, { error: { code: 404, status: "NOT_FOUND" } });
       const id = `5e${state.sent.length.toString(16).padStart(6, "0")}`;
       state.sent.push({ id, threadId: body.threadId ?? id, mail: Buffer.from(body.raw, "base64url").toString() });
       return json(response, 200, { id, threadId: body.threadId ?? id });

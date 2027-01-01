@@ -64,3 +64,64 @@ export const B2B_GMAIL_NOTICES: Readonly<Record<string, Readonly<{ ok: boolean; 
   not_configured: { ok: false, text: "Ящик не настроен на сервере." },
   unavailable: { ok: false, text: "Не получилось. Попробуйте ещё раз." },
 };
+
+/** Что знает карточка партнёра об отправке из ящика (`b2b_gmail_send_options_v1`). */
+export type B2bGmailSend = Readonly<{
+  connected: boolean;
+  /** Адреса этого партнёра, на которые можно слать. */
+  addresses: readonly string[];
+  defaultTo: string | null;
+  /** Тема, с которой письмо уйдёт; `null` — темы нет. */
+  subject: string | null;
+  /** Последняя попытка отправить это письмо. */
+  attempt: "sending" | "sent" | "failed" | "unknown" | null;
+}>;
+
+export function parseB2bGmailSend(value: unknown): B2bGmailSend | null {
+  if (typeof value !== "object" || value === null) return null;
+  const row = value as Record<string, unknown>;
+  const text = (item: unknown) => (typeof item === "string" && item ? item : null);
+  const attempt = row.attempt;
+  return {
+    connected: row.connected === true,
+    addresses: Array.isArray(row.addresses) ? row.addresses.filter((item): item is string => typeof item === "string") : [],
+    defaultTo: text(row.defaultTo),
+    subject: text(row.subject),
+    attempt: attempt === "sending" || attempt === "sent" || attempt === "failed" || attempt === "unknown" ? attempt : null,
+  };
+}
+
+export type B2bGmailSendResult = Readonly<{
+  status: "sent" | "failed" | "unknown" | "refused" | "forbidden" | "unavailable";
+  reason?: string;
+  /** `false` — исход известен, но отметка в базе не сохранилась. */
+  recorded?: boolean;
+}>;
+
+const SEND_REFUSALS: Readonly<Record<string, string>> = {
+  gmail_not_connected: "Ящик не подключён: Настройки → Интеграции.",
+  not_approved: "Это письмо уже отправлено или отменено.",
+  no_address: "Этот адрес не подходит: выберите адрес партнёра.",
+  no_subject: "У письма нет темы: добавьте её в «Изменить».",
+  changed: "Письмо изменилось. Проверьте текст и отправьте ещё раз.",
+  sending: "Письмо уже отправляется.",
+  unknown_outcome: "Прошлая отправка не подтверждена: проверьте «Отправленные» в Gmail.",
+};
+
+/** Что сказать после нажатия; `null` — письмо ушло и отмечено. `refusals` — общие причины отказа «Партнёров». */
+export function b2bGmailSendMessage(result: B2bGmailSendResult, refusals: Readonly<Record<string, string>>): string | null {
+  if (result.status === "sent") {
+    return result.recorded === false ? "Письмо ушло, отметка появится после синхронизации. Не отправляйте повторно." : null;
+  }
+  if (result.status === "unknown") {
+    return "Не знаем, ушло ли письмо. Проверьте «Отправленные» в Gmail и не отправляйте повторно.";
+  }
+  if (result.status === "failed") {
+    if (result.reason === "reconnect") return "Google отозвал доступ: подключите ящик заново в Настройках → Интеграции.";
+    return result.reason === "rate_limited" ? "Gmail просит подождать. Попробуйте позже." : "Gmail не принял письмо: проверьте адрес и повторите.";
+  }
+  if (result.status === "refused") {
+    return b2bGmailText(SEND_REFUSALS, result.reason) ?? b2bGmailText(refusals, result.reason) ?? "Письмо отправить нельзя.";
+  }
+  return result.status === "forbidden" ? "Нет прав на это действие." : "Не получилось. Повторите позже.";
+}

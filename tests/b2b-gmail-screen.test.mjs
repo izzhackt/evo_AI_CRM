@@ -2,38 +2,14 @@
 // node --experimental-strip-types --test tests/b2b-gmail-screen.test.mjs
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ts from "typescript";
 
 import { startFakeGmail } from "./helpers/fake-gmail.mjs";
+import { loader } from "./helpers/load-ts.mjs";
 
-const require = createRequire(import.meta.url);
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORG = "11111111-1111-4111-8111-111111111111";
-
-const loader = (overrides) => { const cache = new Map(); return function load(path) {
-  if (cache.has(path)) return cache.get(path).exports;
-  const code = ts.transpileModule(read(path), { fileName: path, compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-  } }).outputText;
-  const compiled = { exports: {} };
-  cache.set(path, compiled);
-  const file = (base) => [`${base}.ts`, `${base}.tsx`, base, `${base}/index.ts`, `${base}/index.tsx`]
-    .find((candidate) => existsSync(new URL(`../${candidate}`, import.meta.url)) && /\.tsx?$/.test(candidate));
-  new Function("require", "module", "exports", code)((id) => {
-    if (id in overrides) return overrides[id];
-    if (id.endsWith(".json") && /^(@\/|\.)/u.test(id)) return JSON.parse(read(id.startsWith("@/") ? join("src", id.slice(2)) : join(dirname(path), id)));
-    if (id.startsWith("@/")) return load(file(join("src", id.slice(2))) ?? assert.fail(id));
-    if (id.startsWith(".")) return load(file(join(dirname(path), id)) ?? assert.fail(`${path}: ${id}`));
-    return require(id);
-  }, compiled, compiled.exports);
-  return compiled.exports;
-}; };
 
 // --- Блок в настройках ------------------------------------------------------
 const screen = loader({ "server-only": {}, "@/lib/b2b-gmail-actions": { startB2bGmailSignInAction: async () => {}, disconnectB2bGmailAction: async () => {} } });

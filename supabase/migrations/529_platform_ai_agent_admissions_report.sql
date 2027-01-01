@@ -21,8 +21,8 @@
 -- поэтому статусы из них не показываются. Срок паспорта — из анкеты («Паспорт действует до»).
 -- Определения для агента и людей — три внутренних факта компании metric.admissions.* (страница «Факты»).
 --
--- Запуск по событию клиента (заявка сайта, сообщение WhatsApp) отчёт не получает: инструмент добавлен к отчётам по всей
--- организации в общей проверке охвата ai_agent_mcp_scope_check_v1 (после отчётов ОП), и функция проверяет это сама.
+-- Запуск по событию клиента (заявка сайта, сообщение WhatsApp) отчёт не получает: общая проверка охвата
+-- ai_agent_mcp_scope_check_v1 отказывает ему своим условием, и функция инструмента проверяет это сама.
 --
 -- Повтор отказывает admissions_report_already_applied (55000).
 BEGIN;
@@ -716,21 +716,28 @@ CROSS JOIN (VALUES
 ON CONFLICT (organization_id, topic, audience) WHERE status = 'active' DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- f) Запуск по событию читает только свой диалог, лид или дело: отчёт по всей компании закрыт там же, где отчёты ОП.
---    Якорь обязан встретиться ровно один раз: список поменяли — миграция падает, а не теряет чужие правки.
+-- f) Запуск по событию читает только свой диалог, лид или дело: отчёт по всей компании в нём закрыт.
+--    Своё условие вставляется сразу после раннего выхода для запуска без событий, как у соседних отчётов, поэтому их
+--    добавления ему не мешают. Якорь обязан встретиться ровно один раз: иначе миграция падает и не теряет чужие правки.
 -- ---------------------------------------------------------------------------
 DO $admissions_report_scope$
 DECLARE
   body TEXT;
-  anchor CONSTANT TEXT := $a$p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts')$a$;
+  anchor CONSTANT TEXT := $a$  IF v_events = 0 THEN
+    RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
+  END IF;
+$a$;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE;
   IF length(body) - length(replace(body, anchor, '')) <> length(anchor) THEN
     RAISE EXCEPTION 'admissions_report_scope_drift' USING ERRCODE = '55000';
   END IF;
-  body := replace(body, anchor,
-    $b$p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts', 'admissions_report')$b$);
+  body := replace(body, anchor, anchor || $b$
+  IF p_tool = 'admissions_report' THEN
+    RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'report');
+  END IF;
+$b$);
   EXECUTE 'CREATE OR REPLACE FUNCTION platform.ai_agent_mcp_scope_check_v1(p_organization_id UUID, p_agent_key TEXT, '
     || 'p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '''' AS '
     || quote_literal(body);

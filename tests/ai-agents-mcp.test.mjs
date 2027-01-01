@@ -1536,20 +1536,30 @@ test("отчёты ОП: в запуске по событию приложен�
 });
 
 test("отчёты по всей организации: всё, что база закрывает в запуске по событию, приложение у неё спрашивает", async () => {
-  // Список растёт миграциями (513, 514), поэтому читается из всех: новый отчёт в SQL без строки в приложении уронит тест.
+  // Список растёт миграциями, поэтому читается из всех: новый отчёт в SQL без строки в приложении уронит тест.
+  // Отчёты закрыты общим списком (отчёты ОП) или своим условием с тем же отказом 'report'.
   const directory = new URL("../supabase/migrations/", import.meta.url);
-  const closed = new Set(readdirSync(directory).filter((name) => name.endsWith(".sql")).flatMap((name) =>
-    [...readFileSync(new URL(name, directory), "utf8").matchAll(/p_tool IN \(('sales_report'[^)]*)\)/gu)]
-      .flatMap((found) => found[1].match(/[a-z_]+/gu))));
+  const closed = new Set(readdirSync(directory).filter((name) => name.endsWith(".sql")).flatMap((name) => {
+    const sql = readFileSync(new URL(name, directory), "utf8");
+    return [
+      ...[...sql.matchAll(/p_tool IN \(('sales_report'[^)]*)\)/gu)].flatMap((found) => found[1].match(/[a-z0-9_]+/gu)),
+      ...[...sql.matchAll(/IF p_tool = '([a-z0-9_]+)' THEN\s+RETURN jsonb_build_object\('scoped', TRUE, 'allowed', FALSE, 'reason', 'report'\)/gu)]
+        .map((found) => found[1]),
+    ];
+  }));
   assert.ok(closed.has("admissions_report") && closed.has("sales_report"));
   const args = {
     sales_report: { from_month: "2026-09" }, funnel_stats: { from: "2026-09-01", to: "2026-09-30" },
     sales_activity: { from: "2026-09-01", to: "2026-09-30" },
   };
   const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  // Обязательные аргументы нового отчёта — период: без них отказ был бы «неверные аргументы», а не охват.
+  const period = { from: "2026-09-01", to: "2026-09-30" };
+  const sample = (name) => args[name] ?? Object.fromEntries(
+    (AI_AGENT_TOOLS.find((tool) => tool.name === name).inputSchema.required ?? []).map((key) => [key, period[key]]));
   for (const name of closed) {
     const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
-    const { body } = await toolCall(handler, name, args[name] ?? {});
+    const { body } = await toolCall(handler, name, sample(name));
     assert.equal(body.error_code, "forbidden", name);
     assert.equal(toolCalls().length, 0, `${name}: функция инструмента не вызывается`);
     assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);

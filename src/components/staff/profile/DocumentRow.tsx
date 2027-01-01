@@ -46,6 +46,7 @@ import type {
   DocumentItem,
   DocumentUploadAccess,
 } from "./document-types";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 /**
  * Строка чек-листа (Э8.1): название · файл · одно слово состояния · дата
@@ -152,6 +153,7 @@ function CaseLinkTargetForm({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
       aria-busy={pending}
@@ -237,6 +239,7 @@ function ChecklistItemEdit({
 
   return (
     <form
+      ref={keepFormValues}
       action={action}
       className="flex flex-wrap items-end gap-3"
       aria-busy={pending}

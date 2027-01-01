@@ -5,11 +5,11 @@ import type { AdmissionsPipelineRow } from "../platform-admissions-pipeline-cont
 /**
  * Фильтры «Воронки поступления» сверх страны, куратора и поиска (решение владельца 04.12.2026: «теги и фильтр по тегам, для
  * остальных — базовые»): теги (один или несколько: дело с любым из них), набор, задачи (без открытых задач / просрочено) и
- * кабинет (входил / не входил / кабинета нет). Всё в адресе — ссылку можно отправить коллеге.
+ * Портал (входил / не входил / не открыт; в коде и адресе — `cabinet`). Всё в адресе — ссылку можно отправить коллеге.
  *
  * Сведения — из уже прочитанной доски (набор, «просрочено») и одного чтения сведений доски по её делам (397: теги, открытые
- * задачи, кабинет). Отбор — после чтения доски (до 400 дел, тот же предел, что у доски). Кабинет виден не всем (администратору
- * и куратору дела): дела, чьё состояние не показано, под фильтр «Кабинет» не попадают.
+ * задачи, Портал). Отбор — после чтения доски (до 400 дел, тот же предел, что у доски). Портал виден не всем (администратору
+ * и куратору дела): дела, чьё состояние не показано, под фильтр «Портал» не попадают.
  *
  * Чего нет и почему: «Этап» — колонки доски и есть этапы (на телефоне — выбор «Этап»); «Оплата (долг / оплачено)» — нужно
  * отдельное чтение денег по каждому делу, его у доски нет (отдельный шаг).
@@ -66,12 +66,12 @@ export function boardFilterParams(filters: AdmissionsBoardFilterState): readonly
 
 export type AdmissionsBoardCard = AdmissionsPipelineRow & Readonly<{ tags?: readonly CaseTag[]; openTasks?: number }>;
 
-/** Фильтры, которым нужны сведения доски (теги, «без задач», кабинет). */
+/** Фильтры, которым нужны сведения доски (теги, «без задач», Портал). */
 export const boardFactsFiltersActive = (filters: AdmissionsBoardFilterState): boolean =>
   filters.tags.length > 0 || filters.tasks === "none" || filters.cabinet !== null;
 
 /**
- * Отбор дел доски и теги на карточках. Нет сведений по делу — фильтры по тегам, задачам и кабинету его не пропускают.
+ * Отбор дел доски и теги на карточках. Нет сведений по делу — фильтры по тегам, задачам и Порталу его не пропускают.
  * Сведения не прочитались совсем (`null`) — эти фильтры не применяются (страница говорит об этом), чтобы сбой чтения
  * не выглядел как «ничего не найдено».
  */
@@ -92,8 +92,8 @@ export function filterAdmissionsBoard(rows: readonly AdmissionsPipelineRow[], fa
 export type BoardFilterChoice = Readonly<{ key: string; label: string; filters: AdmissionsBoardFilterState; selected: boolean }>;
 
 /**
- * Пункты меню панели «Фильтры». Тег — переключатель (нажатие ставит или снимает его в наборе), набор, задачи и кабинет — один
- * выбор. Набор — только встречающиеся на доске; «Кабинет» — только если читатель видит состояние хоть одного кабинета.
+ * Пункты меню панели «Фильтры». Тег — переключатель (нажатие ставит или снимает его в наборе), набор, задачи и Портал — один
+ * выбор. Набор — только встречающиеся на доске; «Портал» — только если читатель видит состояние хоть у одного дела.
  */
 export function admissionsBoardFilterChoices(input: Readonly<{
   filters: AdmissionsBoardFilterState;
@@ -122,7 +122,7 @@ export function admissionsBoardFilterChoices(input: Readonly<{
     { key: "overdue", label: "Просрочено", filters: { ...filters, tasks: "overdue" as const }, selected: filters.tasks === "overdue" },
   ];
   const seesCabinets = [...(input.facts?.values() ?? [])].some((fact) => fact.cabinet !== null) || filters.cabinet !== null;
-  const cabinetWords: Readonly<Record<AdmissionsBoardCabinet, string>> = { signed_in: "Входил", never: "Не входил", none: "Кабинета нет" };
+  const cabinetWords: Readonly<Record<AdmissionsBoardCabinet, string>> = { signed_in: "Входил", never: "Не входил", none: "Портал не открыт" };
   const cabinet = seesCabinets ? [
     { key: "all", label: "Все", filters: { ...filters, cabinet: null }, selected: filters.cabinet === null },
     ...BOARD_CABINET_FILTERS.map((value) => ({ key: value, label: cabinetWords[value], filters: { ...filters, cabinet: value }, selected: filters.cabinet === value })),

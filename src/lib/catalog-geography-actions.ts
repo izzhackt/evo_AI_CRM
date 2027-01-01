@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { requirePlatformStaffActor } from "./platform-guards";
 import { STUDENT_UNIVERSITY_INDEX_TAG } from "./portal/university-index-tag.ts";
 import { catalogText } from "./catalog-text.ts";
+import { bishkekDay } from "./platform-organization-time.ts";
 import {
   COST_STATUSES, exactCityInput, exactCostInput, fxInput, geographyRefusal,
   type GeographyActionStatus, type GeographyOperation, type GeographyRefusal,
@@ -131,8 +132,8 @@ export async function mutateCatalogGeographyAction(previous: GeographyActionStat
   let payload: Row | null = null;
   try { payload = raw.length <= 20_000 ? object(JSON.parse(raw)) : null; } catch { payload = null; }
   if (!payload) return result("invalid");
-  // Как SQL current_date: день по UTC.
-  const call = plan(operation, payload, requestId, new Date().toISOString().slice(0, 10), actor.systemRole === "admin");
+  // Тот же день, что в базе: по Бишкеку (миграция 520).
+  const call = plan(operation, payload, requestId, bishkekDay(), actor.systemRole === "admin");
   if (call === "forbidden") return result("forbidden");
   if (!call) return result("invalid");
   let receipt: Row | null;

@@ -49,6 +49,7 @@ import {
   parsePlatformCaseNoteCursor,
   type PlatformCaseNoteCursor,
 } from "@/lib/platform-case-notes";
+import { parsePlatformRouteUuid } from "@/lib/platform-communications";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
@@ -60,6 +61,7 @@ import { readLeadCalls } from "@/lib/v3/telephony-lead-calls-source";
 import { readLeadTaskLinks } from "@/lib/server/platform-staff-task-repository";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
 import { leadCallsWindow } from "@/lib/v3/telephony-lead-calls";
+import { readLeadTimelineEvents } from "@/lib/v3/lead-timeline-source";
 import {
   listStudentPortalActiveCurators,
   type StudentPortalCuratorOption,
@@ -83,6 +85,7 @@ import { closureWords, leadDisplayName } from "@/lib/v3/wording";
 import { studentPortalOrigin } from "@/lib/server/student-registration-link";
 import { caseAccountNamePrefill } from "@/lib/student-account-contract";
 import { readStudentCaseCabinet } from "@/lib/v3/lead-cabinet-source";
+import { readCaseHistoryResults } from "@/lib/v3/case-task-result-source";
 import { readCaseTagsForCase } from "@/lib/v3/case-tags-source";
 import { loadStudentsCoverage } from "@/lib/v3/students-coverage-source";
 import { readStudentsHandoff, readStudentsOpenTasks, readStudentsQueue } from "@/lib/v3/students-queue-source";
@@ -225,6 +228,7 @@ async function studentsQueueInput(
     curatorsRead,
   ]);
   const editor = nextStepEditor(actor);
+  const now = new Date();
   return {
     params,
     invalid: parse.kind === "invalid",
@@ -234,7 +238,8 @@ async function studentsQueueInput(
     coverage: reads?.[2] ?? null,
     handoff: reads?.[3] ?? null,
     closure: previewClosure(actor, reads?.[4] ?? null),
-    today: dayInOrganizationTimezone(new Date()),
+    today: dayInOrganizationTimezone(now),
+    nowIso: now.toISOString(),
     curatorNames: curators.map(({ membershipId, displayName }) => ({ membershipId, displayName })),
     editor: editor.input,
     recordScopes: editor.recordScopes,
@@ -302,16 +307,18 @@ export default async function ProfilePart({
     (hasCaseParam && !caseParam) ||
     ((hasLeadParam || hasCaseParam) && directoryParams.active) ||
     invalidNoteCursor || invalidActivityCursor;
-  const explicitTarget: ProfileRouteTarget | null = !invalidIdentityShape && leadParam
+  // Обрезанный или чужой номер (`?case=abc`) читать нечем: это тот же «Профиль не найден», а не сбой чтения.
+  const brokenId = [leadParam, caseParam].some((value) => value && parsePlatformRouteUuid(value) === null);
+  const explicitTarget: ProfileRouteTarget | null = !invalidIdentityShape && !brokenId && leadParam
     ? { leadId: leadParam, studentCaseId: null }
-    : !invalidIdentityShape && caseParam
+    : !invalidIdentityShape && !brokenId && caseParam
       ? { leadId: null, studentCaseId: caseParam }
       : null;
   const hasExplicitTarget = hasLeadParam || hasCaseParam;
   const routeMode: V3ProfileRouteLoadMode<
     typeof directoryParams,
     ProfileRouteTarget
-  > = invalidIdentityShape
+  > = invalidIdentityShape || brokenId
     ? { kind: "invalid" }
     : explicitTarget
       ? { kind: "target", target: explicitTarget }
@@ -404,6 +411,10 @@ export default async function ProfilePart({
   // телефония в интерфейсе (`ui_enabled`, по умолчанию нет) и видит ли сотрудник этот лид.
   const leadCallsRead = leadSales && tab === "overview" && view && view.details.routeTarget.leadId
     ? readLeadCalls(actor, view.details.routeTarget.leadId, leadCallsWindow(view.notes.page, noteCursor)) : null;
+  // Этап, ответственный и задачи в ленте — те же события, что в ленте чата (432), тем же окном; сбой — лента без них.
+  const timelineWindow = view ? leadCallsWindow(view.notes.page, noteCursor) : null;
+  const leadTimelineRead = leadSales && tab === "overview" && view?.details.routeTarget.leadId && timelineWindow
+    ? readLeadTimelineEvents(actor, view.details.routeTarget.leadId, timelineWindow.since, timelineWindow.until) : null;
   // «Позвонить» («Телефония Beeline KG», T7): база сама решает, открыт ли набор этому сотруднику
   // (флаги, право, пауза) и сопоставлен ли он в ВАТС; нет права или сбой — кнопки нет, лид читается.
   const leadDialRead = leadSales && view && view.details.routeTarget.leadId ? readDialOptions(actor) : null;
@@ -413,7 +424,7 @@ export default async function ProfilePart({
   const leadTasksRead = leadSales && view && view.details.routeTarget.leadId && !leadSales.lead.nextActionText
     && !isStaffPreview(actor) && staffHasPermission(actor, "staff.task.read")
     ? readLeadTaskLinks(actor, view.details.routeTarget.leadId).then((links) => links.rows, () => null) : null;
-  const [curatorOptions, queueInput, caseWork, caseClosureRead, leadOwners, leadAgreement, leadCalls, leadDial, leadTasks, caseCabinet, caseTags] = await Promise.all([
+  const [curatorOptions, queueInput, caseWork, caseClosureRead, leadOwners, leadAgreement, leadCalls, leadDial, leadTasks, caseCabinet, caseTags, historyResults, leadTimeline] = await Promise.all([
     curatorsRead,
     queueParse ? studentsQueueInput(actor, queueParse, params, curatorsRead.then((read) => read.curators)) : null,
     // «История» дела (03.12.2026): журнал читает `readProfileTarget` той же вкладки, здесь — последнее сообщение переписки.
@@ -440,15 +451,21 @@ export default async function ProfilePart({
     // «Теги» дела (397): теги и список организации для «Сведений»; читатель — с `case.read.full`. Сбой — строки «Теги» нет.
     caseTarget && staffHasPermission(actor, "case.read.full")
       ? readCaseTagsForCase(actor, caseTarget.studentCaseId).catch(() => null) : null,
+    // «История»: у строки о завершении задачи по студенту — её результат (только тому, кому открыта сама задача).
+    caseTarget && tab === "history" && view?.activity
+      ? readCaseHistoryResults(actor, caseTarget.studentCaseId, view.activity.page.events) : null,
+    leadTimelineRead,
   ]);
   const caseClosure = previewClosure(actor, caseClosureRead);
+  // Открыт ли Портал студента: «Документы» и «Вуз из каталога» говорят причину заранее. null — не прочитано.
+  const portalOpen = caseCabinet ? caseCabinet.state === "open" : null;
   const caseCurators = curatorOptions.curators;
   const caseCuratorsAvailable = curatorOptions.available;
   // «Новый вид» (единственный вид, #1327): очередь «Студентов» из набора виджетов; экран сам
   // отдаёт `StudentsNextLazy` и ничего больше (дел и карточек в очереди нет).
   if (queueInput) return <StudentsNextLazy input={queueInput} />;
 
-  // «Сменить куратора» в карточке (`panel=curator`): то же чтение замещения, что у «Нагрузки кураторов», по этому делу.
+  // «Назначить замещение» в карточке (`panel=curator`): то же чтение замещения, что у «Нагрузки кураторов», по этому делу.
   // Куратор — из прочитанного дела, а не из адреса; замещать можно только в активном деле (иначе база откажет).
   const curatorPanelFor = singleSearchParam(params.panel) === "curator" && view?.details.admissions?.caseState === "active"
     ? caseWork?.row?.currentCuratorMembershipId ?? undefined : undefined;
@@ -479,7 +496,7 @@ export default async function ProfilePart({
         notes: view.notes.page.rows.map(({ caseNoteId, body, authorDisplayName, createdAt }) => ({ id: caseNoteId, body, authorDisplayName, createdAt })),
         notesMore: view.notes.page.nextCursor !== null,
         journal: view.activity
-          ? { kind: "ready" as const, events: view.activity.page.events, next: view.activity.page.nextCursor }
+          ? { kind: "ready" as const, events: view.activity.page.events, next: view.activity.page.nextCursor, results: historyResults ?? undefined }
           : { kind: "forbidden" as const },
         cursors: { notes: noteCursor, activity: activityCursor },
         pageHref: (cursors) => {
@@ -529,6 +546,7 @@ export default async function ProfilePart({
     calls: leadCalls,
     dial: leadDial,
     openTasks: leadTasks,
+    timeline: leadTimeline,
     // Есть чат и право на переписку — колонка справа показывает его вместе со звонками, заметками и задачами.
     chat: staffPresentationCan(actor, "messaging.read") && leadSales.linkedConversations[0] ? (fallback, task) => (
       <Suspense fallback={<Skeleton className="h-96 w-full rounded-card @4xl:min-h-0 @4xl:flex-1" />}>
@@ -633,12 +651,13 @@ export default async function ProfilePart({
             profile={view.profile}
             universityProgramsTab={tab === "route" ? <UniversityProgramsTab actor={actor} draft={view.details} routeHref={hrefFor("route")}
               packetsInitiallyOpen={singleSearchParam(params.panel) === "packets"}
-              packetApplicationId={singleSearchParam(params.packet_application) ?? null} nextUi={nextParts !== null} /> : undefined}
+              packetApplicationId={singleSearchParam(params.packet_application) ?? null} portalOpen={portalOpen} nextUi={nextParts !== null} /> : undefined}
             caseHeader={nextParts?.header ?? caseParts?.header ?? leadParts?.header ?? undefined}
             caseOverview={nextParts?.overview ?? caseParts?.overview ?? leadParts?.overview ?? undefined}
             caseOverviewWith={nextParts?.overviewWith}
             caseHistory={caseNext?.history ?? undefined}
             nextUi={nextParts !== null}
+            portalOpen={portalOpen}
             draft={view.details}
             sales={view.sales}
             actor={actor}

@@ -3,6 +3,7 @@
  * Чистая логика без React и сервера: где в тексте «/», какие ответы подходят и что получится после вставки.
  * Выбранный текст только вставляется в поле — сотрудник правит его и отправляет сам.
  */
+import { findTextTrigger, type TextTrigger } from "../text-trigger.ts";
 
 /** Постоянный код папки в `kb_nodes.source_key`; название папки можно менять (CLAUDE.md, «Постоянные коды»). */
 export const QUICK_REPLIES_FOLDER_CODE = "inbox.quick_replies";
@@ -34,7 +35,7 @@ export type QuickReply = Readonly<{
 export function quickReplyText(reply: QuickReply): string {
   return [reply.body, ...(reply.links ?? [])].filter((part) => part.trim() !== "").join("\n");
 }
-export type SlashTrigger = Readonly<{ start: number; end: number; query: string }>;
+export type SlashTrigger = TextTrigger;
 
 /** Терпимое чтение: чужие поля и битые строки пропускаются, не ломая список. */
 export function parseQuickReplies(raw: unknown): QuickReply[] {
@@ -50,18 +51,7 @@ export function parseQuickReplies(raw: unknown): QuickReply[] {
 
 /** «/» в начале поля или после пробела/перевода строки; запрос — слово без пробелов от «/» до курсора. */
 export function findSlashTrigger(text: string, caret: number): SlashTrigger | null {
-  const end = Math.max(0, Math.min(caret, text.length));
-  for (let index = end - 1; index >= 0; index -= 1) {
-    const char = text[index];
-    if (char === "/") {
-      const before = index === 0 ? "" : text[index - 1];
-      return before === "" || /\s/u.test(before)
-        ? { start: index, end, query: text.slice(index + 1, end) }
-        : null;
-    }
-    if (/\s/u.test(char)) return null;
-  }
-  return null;
+  return findTextTrigger(text, caret, "/");
 }
 
 const norm = (value: string) => value.toLocaleLowerCase("ru").replaceAll("ё", "е");

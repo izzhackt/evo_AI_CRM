@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BOARD_CARD_CLASS, BOARD_EMPTY } from "@/components/staff/board/Board";
+import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
 import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineColumnHead";
 import { UnbrokenPhone } from "@/components/staff/pipeline-next/UnbrokenPhone";
@@ -12,6 +13,7 @@ import { leadCreatedWord } from "@/components/staff/pipeline-next/pipeline-next-
 import { CLOSED_STAGE_TITLE } from "@/components/staff/pipeline-next/pipeline-stage-view";
 import { QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
 import { shortPersonName } from "@/components/staff/queue/person-name";
+import { countedLeads } from "@/lib/sales-pipeline-steps";
 import { appendClosedLeads, fetchClosedLeads, type ClosedColumnLead } from "@/lib/v3/closed-leads-column";
 import { pipelineReturnHref, withPipelineReturn } from "@/lib/v3/pipeline-return";
 import { closureWords, leadCloseReason } from "@/lib/v3/wording";
@@ -51,7 +53,7 @@ export function ClosedLeadsColumn({ today }: Readonly<{ today: string }>) {
   return (
     <section aria-label={CLOSED_STAGE_TITLE} data-testid="v3-pipeline-column" data-stage="closed" aria-busy={status === "loading"}
       className="grid min-w-0 content-start gap-2 @[43.75rem]:row-span-2 @[43.75rem]:grid-rows-subgrid">
-      <PipelineColumnHead title={CLOSED_STAGE_TITLE} count={loaded && !loaded.nextCursor ? rows.length : null} note={loaded ? `последние ${rows.length}` : status === "failed" ? "не загрузились" : "загружаем…"} leads={[]} />
+      <PipelineColumnHead title={CLOSED_STAGE_TITLE} count={loaded && !loaded.nextCursor ? countedLeads(rows) : null} note={loaded ? `последние ${countedLeads(rows)}` : status === "failed" ? "не загрузились" : "загружаем…"} leads={[]} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <ul ref={listRef} className="flex flex-col gap-1.5">
           {rows.map((lead) => (
@@ -63,6 +65,7 @@ export function ClosedLeadsColumn({ today }: Readonly<{ today: string }>) {
                     <Link href={withPipelineReturn(`/profile?id=${lead.leadId}`, pipelineReturnHref(search))} prefetch={false}
                       className="t-item line-clamp-2 min-w-min max-w-max flex-auto [overflow-wrap:anywhere] text-fg after:absolute after:inset-0 after:rounded-ctl">
                       <UnbrokenPhone text={lead.name ?? "Лид без имени"} />
+                      {lead.isTest ? <LeadTestBadge className="ml-1.5 align-middle" /> : null}
                     </Link>
                     {lead.closedAt ? <time dateTime={lead.closedAt} className="ms-auto shrink-0 whitespace-nowrap t-meta text-fg-3">{leadCreatedWord(lead.closedAt, today)}</time> : null}
                   </p>

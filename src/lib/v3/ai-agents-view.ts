@@ -31,6 +31,7 @@ import {
   type AiAgentsListResult,
 } from "../ai-agents/contract.ts";
 import { AI_BRAIN_FOLDER, isAiBrainFolder } from "../ai-agents/brain.ts";
+import { stripAiAgentPartner } from "../ai-agents/partner-context.ts";
 
 /*
  * «ИИ-агенты» (решение владельца 22.10.2026, docs/design/ai-agents/contract.md
@@ -79,12 +80,14 @@ export type AiAgentPageRoute = Readonly<{
   fresh: boolean;
   /** `&folder=`: открытая папка «Мозга агента» на «Настройках»; без адреса — «Файлы». */
   folder: string;
+  /** `&autopilot=`: полный список «Авторежима» на «Обзоре» куратора вместо остального обзора; без адреса — обзор. */
+  autopilotList?: "next" | "log";
 }>;
 
 export const AI_AGENT_RUNS_STEP = 30;
 export const AI_AGENT_RUNS_MAX = 120;
 
-/** Разбор `?tab=`, `&run=`, `&limit=`, `&show=`, `&new=`, `&folder=`; неизвестное значение — `null` (404), а не молчаливая замена. */
+/** Разбор `?tab=`, `&run=`, `&limit=`, `&show=`, `&new=`, `&folder=`, `&autopilot=`; неизвестное значение — `null` (404), а не молчаливая замена. */
 export function parseAiAgentRoute(query: Query): AiAgentPageRoute | null {
   const tab = single(query, "tab");
   const run = single(query, "run");
@@ -92,7 +95,8 @@ export function parseAiAgentRoute(query: Query): AiAgentPageRoute | null {
   const show = single(query, "show");
   const fresh = single(query, "new");
   const folder = single(query, "folder");
-  if (tab === null || run === null || limit === null || show === null || fresh === null || folder === null) return null;
+  const autopilot = single(query, "autopilot");
+  if (tab === null || run === null || limit === null || show === null || fresh === null || folder === null || autopilot === null) return null;
   const known = tab === undefined ? AI_AGENT_DEFAULT_TAB : AI_AGENT_TABS.find((one) => one.key === tab)?.key;
   if (!known) return null;
   if (run !== undefined && !isAiAgentUuid(run)) return null;
@@ -104,14 +108,18 @@ export function parseAiAgentRoute(query: Query): AiAgentPageRoute | null {
   if (show !== undefined && show !== "all") return null;
   if (fresh !== undefined && fresh !== "1") return null;
   if (folder !== undefined && !isAiBrainFolder(folder)) return null;
-  return { tab: known, runId: run ?? null, runsLimit, draftsFilter: show === "all" ? "all" : "pending", fresh: fresh === "1", folder: folder ?? AI_BRAIN_FOLDER };
+  if (autopilot !== undefined && autopilot !== "next" && autopilot !== "log") return null;
+  return {
+    tab: known, runId: run ?? null, runsLimit, draftsFilter: show === "all" ? "all" : "pending", fresh: fresh === "1",
+    folder: folder ?? AI_BRAIN_FOLDER, ...(autopilot ? { autopilotList: autopilot } : {}),
+  };
 }
 
 export const AI_AGENTS_HUB_HREF = "/ai-agents";
 
 export function aiAgentHref(
   key: AiAgentKey,
-  options: Readonly<{ tab?: AiAgentTab; run?: string | null; limit?: number | null; show?: "all" | null; fresh?: boolean; folder?: string | null }> = {},
+  options: Readonly<{ tab?: AiAgentTab; run?: string | null; limit?: number | null; show?: "all" | null; fresh?: boolean; folder?: string | null; autopilot?: "next" | "log" | null }> = {},
 ): string {
   const params = new URLSearchParams();
   if (options.tab && options.tab !== AI_AGENT_DEFAULT_TAB) params.set("tab", options.tab);
@@ -120,6 +128,7 @@ export function aiAgentHref(
   if (options.show === "all") params.set("show", "all");
   if (options.fresh) params.set("new", "1");
   if (options.folder && options.folder !== AI_BRAIN_FOLDER) params.set("folder", options.folder);
+  if (options.autopilot) params.set("autopilot", options.autopilot);
   const query = params.toString();
   return `${AI_AGENTS_HUB_HREF}/${key}${query ? `?${query}` : ""}`;
 }
@@ -813,7 +822,7 @@ export function aiAgentConsoleRestore(
 ): AiAgentConsoleRestore {
   const working = aiAgentRunIsActive(run.status);
   const seed: AiAgentUiEvent[] = [];
-  const prompt = run.promptPreview?.trim();
+  const prompt = stripAiAgentPartner(run.promptPreview?.trim() ?? "");
   if (prompt) seed.push({ id: `restore:${run.id}:user`, at: run.startedAt, kind: "user", text: prompt });
   if (!working) {
     const at = run.endedAt ?? run.startedAt;
@@ -928,7 +937,7 @@ export function conversationStatusWord(status: AiAgentRunStatus): ConversationSt
   }
 }
 
-export const conversationPrompt = (row: Pick<AiAgentConversationRow, "promptPreview">): string => row.promptPreview?.trim() || "Разговор без текста";
+export const conversationPrompt = (row: Pick<AiAgentConversationRow, "promptPreview">): string => stripAiAgentPartner(row.promptPreview?.trim() ?? "") || "Разговор без текста";
 
 export const lowerFirst = (value: string): string => (value ? value.charAt(0).toLowerCase() + value.slice(1) : value);
 
@@ -1099,7 +1108,7 @@ const RECORD_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
  * имя инструмента — его названием («funnel_stats» → «Воронка»). Их пишет и сам агент.
  */
 export function runTextForPeople(markdown: string): string {
-  return markdown
+  return stripAiAgentPartner(markdown)
     .replace(/\s*\([^()]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[^()]*\)/giu, "")
     .replace(RECORD_ID, "…")
     .replace(/`?\b([a-z]+(?:_[a-z]+)+)\b`?/gu, (match, name: string) => {
@@ -1165,6 +1174,10 @@ export const AI_AGENT_STARTERS: Readonly<Record<AiAgentKey, readonly string[]>> 
   "curator-eu": ["У каких студентов просрочены документы или задачи?"],
   "curator-ae": ["У каких студентов просрочены документы или задачи?"],
   "curator-tr": ["У каких студентов просрочены документы или задачи?"],
+  b2b: [
+    "Найди 20 частных школ Бишкека и подготовь им предложения",
+    "Кто из партнёров ждёт ответа? Подготовь черновики",
+  ],
 };
 
 /* ----------------------------------------------------------------- слова ошибок */
@@ -1216,6 +1229,7 @@ export const AI_AGENTS_ERROR_COPY: Readonly<Record<string, string>> = {
   agent_disabled: "Агент выключен — включите его в настройках.",
   agent_not_synced: "Агент ещё не синхронизирован с Claude. CRM делает это сама; если не вышло, администратор повторит в «Настройках».",
   run_in_progress: "Агент уже работает над поручением — дождитесь конца.",
+  daily_limit: "Суточный лимит агента на сегодня исчерпан — поручите завтра.",
   invalid_input: "Проверьте данные и повторите.",
   invalid_patch: "Проверьте значения настроек и повторите.",
   duplicate: "Это поручение уже отправлено.",
@@ -1255,6 +1269,7 @@ export function mapAiAgentsDbError(error: Readonly<{ code?: string | null; messa
     [/agent_not_synced/u, "agent_not_synced"],
     [/agent_disabled/u, "agent_disabled"],
     [/run_in_progress/u, "run_in_progress"],
+    [/daily_limit/u, "daily_limit"],
   ];
   for (const [pattern, mapped] of table) if (pattern.test(message)) return mapped;
   if (code === "42501") return "forbidden";

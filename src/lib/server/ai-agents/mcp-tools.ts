@@ -702,7 +702,7 @@ export async function executeAiAgentTool(
   let value: unknown = data;
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
-  // 513: база отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
+  // База отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
   if (def.name === "get_case_anketa") value = attachAnketaLabels(data);
   if (def.name === "get_document_file" || def.name === "send_message") {
     if (!isPlainObject(data)) return fail("internal_error", args);

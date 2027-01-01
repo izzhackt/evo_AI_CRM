@@ -29,6 +29,7 @@ import {
   isRetiredPlatformRoute,
   platformHomeRoute,
 } from "../src/lib/platform-route-contract.ts";
+import { chromeWords } from "../src/lib/v3/wording.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -947,4 +948,75 @@ test("real proxy sends chat, chat-media and contract-file APIs through the staff
     if (saved.key === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = saved.key;
   }
+});
+
+// QA №59: адрес с чертой в конце раньше уходил в бесконечные переходы или в «не найдено».
+test("a page address with a trailing slash redirects once to the address without it; APIs and writes stay as they were", async () => {
+  const proxy = await loadBundledProxy();
+  const ask = (url, method = "GET") => proxy(new NextRequest(url, { method, headers: { host: new URL(url).host } }));
+  for (const [from, to] of [
+    ["https://crm.evoadmissions.com/pipeline/", "/pipeline"],
+    ["https://crm.evoadmissions.com/tasks/?view=all&q=a", "/tasks?view=all&q=a"],
+    ["https://app.evoadmissions.com/portal/", "/portal"],
+    ["https://crm.evoadmissions.com/auth/callback/?code=synthetic", "/auth/callback?code=synthetic"],
+    ["https://crm.evoadmissions.com/platform-pending///", "/platform-pending"],
+    // Начальные черты не уводят на чужой сайт: остаётся путь на этом же.
+    ["https://crm.evoadmissions.com//evil.example/", "/evil.example"],
+    ["https://crm.evoadmissions.com/\\evil.example/", "/evil.example"],
+  ]) {
+    const response = await ask(from);
+    assert.equal(response.status, 308, from);
+    const location = new URL(response.headers.get("location"), from);
+    assert.equal(location.host, new URL(from).host, from);
+    assert.equal(location.pathname + location.search, to, from);
+  }
+  const head = await ask("https://crm.evoadmissions.com/pipeline/", "HEAD");
+  assert.equal(head.status, 308);
+  const api = await ask("https://crm.evoadmissions.com/api/v3/inbox/pulse/");
+  assert.equal(api.status, 403);
+  assert.equal(api.headers.get("location"), null);
+  const write = await ask("https://crm.evoadmissions.com/pipeline/", "POST");
+  assert.equal(write.status, 403);
+  // Скрытый адрес и с чертой скрыт: перехода нет.
+  for (const path of ["/register/", "/dashboard/", "/metrics/", "/auth/platform-session/"]) {
+    const hidden = await ask(`https://crm.evoadmissions.com${path}`);
+    assert.equal(hidden.status, 404, path);
+    assert.equal(hidden.headers.get("location"), null, path);
+  }
+});
+
+// QA №57: прокси ведёт сотрудника с неизвестного адреса на /platform-pending — там обычная «Страница не найдена».
+test("the unknown-address page is the ordinary not-found of the staff shell", async () => {
+  const bundled = await build({
+    entryPoints: [fileURLToPath(new URL("../src/app/(staff)/platform-pending/page.tsx", import.meta.url))],
+    bundle: true, packages: "external", platform: "node", format: "cjs", write: false,
+  });
+  const loaded = { exports: {} };
+  const require = createRequire(import.meta.url);
+  const navigation = { notFound: () => { throw new Error("NEXT_NOT_FOUND"); } };
+  new Function("require", "module", "exports", bundled.outputFiles[0].text)((id) => (id === "next/navigation" ? navigation : require(id)), loaded, loaded.exports);
+  assert.throws(() => loaded.exports.default(), /NEXT_NOT_FOUND/u);
+});
+
+test("a retired address in a browser shows «Страница не найдена» with a way out, still a 404 before sign-in", async () => {
+  const proxy = await loadBundledProxy();
+  const open = (path, method = "GET") => proxy(new NextRequest(`https://crm.evoadmissions.com${path}`, {
+    method, headers: { host: "crm.evoadmissions.com" },
+  }));
+  for (const path of ["/sales", "/reports", "/register"]) {
+    const response = await open(path);
+    assert.equal(response.status, 404, path);
+    assert.match(response.headers.get("content-type"), /^text\/html/u);
+    const page = await response.text();
+    for (const word of [chromeWords.notFound.staffTitle, chromeWords.notFound.staffText, chromeWords.notFound.staffAction]) {
+      assert.ok(page.includes(word), `${path}: ${word}`);
+    }
+    assert.match(page, /<a href="\/">/u);
+    assert.equal(response.headers.get("x-middleware-next"), null);
+    assert.equal(response.cookies.getAll().length, 0);
+  }
+  assert.equal(await (await open("/sales", "HEAD")).text(), "");
+  const posted = await open("/sales", "POST");
+  assert.equal(posted.status, 404);
+  assert.equal(await posted.text(), "");
 });

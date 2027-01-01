@@ -29,7 +29,7 @@ export type NextAgentDefaults = Readonly<{
  * «Чата» — агенты роли для переключателя и черновики своих разговоров, у «На одобрение» — у каких ещё агентов роли ждут решения.
  * `power` — общий выключатель агентов: при выключенных экран не обещает отправку без одобрения.
  */
-export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[]; brain?: NextBrain; power?: AiAgentsPower | null; autopilot?: TabRead<AutopilotView> | null }>;
+export type NextAgentPageProps = AgentBodyProps & Readonly<{ defaults: NextAgentDefaults; chat?: NextChatData; elsewhere?: readonly HubElsewhere[]; brain?: NextBrain; power?: AiAgentsPower | null; autopilot?: TabRead<AutopilotView> | null; autopilotList?: "next" | "log" | null }>;
 
 /** «Мозг агента» на «Настройках» — только администратору вне просмотра роли; у остальных его нет вовсе. */
 export type NextBrain = Readonly<{

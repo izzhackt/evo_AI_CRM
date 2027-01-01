@@ -54,7 +54,8 @@ export function LeadNextOverview({ source, footer = null }: Readonly<{ source: L
     >
       <div role="region" aria-label="Контакт и поля лида" tabIndex={0} className={SIDE}>
         <Card role="region" aria-label="Контакт и следующий шаг" className="order-1" data-testid="v3-lead-side">
-          <CardContent className="grid gap-3">
+          {/* Один столбец с нулевым минимумом: длинное слово или ссылка в шаге не растягивает колонку (№63). */}
+          <CardContent className="grid grid-cols-1 gap-3">
             {source.contact}
             <div className="border-t border-border pt-3">{source.step}</div>
             <div className="border-t border-border pt-3">{source.handoff}</div>

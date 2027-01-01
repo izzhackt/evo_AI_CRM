@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { DetailSheet, KeyFacts, WidgetCard } from "@/components/kit";
+import { KeyFacts, WidgetCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import type { AiAgentAutopilotKey, AutopilotView } from "@/lib/ai-agents/autopilot";
 import { aiAgentHref } from "@/lib/v3/ai-agents-view";
@@ -14,7 +14,7 @@ const NOTE = {
   dry_run: "Вхолостую: раз в день записывает, что сделал бы, и ничего не меняет.",
   on: "Включён: раз в день с 10:00 до 19:00, кроме воскресенья.",
 } as const;
-const NEXT_TITLE = { off: "Что сделал бы сейчас", dry_run: "Что сделал бы сейчас", on: "На очереди" } as const;
+export const NEXT_TITLE = { off: "Что сделал бы сейчас", dry_run: "Что сделал бы сейчас", on: "На очереди" } as const;
 // Цифры дня: во «вхолостую» это то, что сделал бы.
 const DONE_LABELS = ["Напоминаний за сутки", "Задач за сутки", "Предложений за сутки"] as const;
 const DRY_LABELS = ["Напоминаний вхолостую", "Задач вхолостую", "Предложений вхолостую"] as const;
@@ -28,15 +28,15 @@ export function AutopilotCard({ agentKey, view, canEdit, agentEnabled }: Readonl
     waiting.proposals > 0 ? <span key="p">предложения в делах: {waiting.proposals}</span> : null,
     waiting.tasks > 0 ? <Link key="t" href="/tasks" className="underline underline-offset-4">задачи: {waiting.tasks}</Link> : null,
   ].filter(Boolean);
-  const sheets = next.length > SHOWN || log.length > 0;
+  const more = next.length > SHOWN || log.length > 0;
   const [reminders, tasks, proposals] = view.mode === "dry_run" ? DRY_LABELS : DONE_LABELS;
   return (
     <div data-testid="v3-aia-autopilot">
       <WidgetCard title="Авторежим" help={HELP} actions={<AutopilotMode agentKey={agentKey} mode={view.mode} canEdit={canEdit} />}
-        footer={sheets ? (
+        footer={more ? (
           <div className="flex flex-wrap gap-2">
-            {next.length > SHOWN ? <DetailSheet title={NEXT_TITLE[view.mode]} trigger={<Button variant="outline">Все дела <span className="tabular-nums text-fg-3">{next.length}</span></Button>}><AutopilotRows rows={next} /></DetailSheet> : null}
-            {log.length > 0 ? <DetailSheet title="Журнал за сутки" trigger={<Button variant="outline">Журнал <span className="tabular-nums text-fg-3">{log.length}</span></Button>}><AutopilotRows rows={log} journal /></DetailSheet> : null}
+            {next.length > SHOWN ? <Button variant="outline" asChild><Link href={aiAgentHref(agentKey, { tab: "overview", autopilot: "next" })}>Все дела <span className="tabular-nums text-fg-3">{next.length}</span></Link></Button> : null}
+            {log.length > 0 ? <Button variant="outline" asChild><Link href={aiAgentHref(agentKey, { tab: "overview", autopilot: "log" })}>Журнал <span className="tabular-nums text-fg-3">{log.length}</span></Link></Button> : null}
           </div>
         ) : undefined}>
         <div className="grid gap-3">

@@ -205,6 +205,7 @@ export default async function AiAgentPage({
     brain,
     power,
     autopilot,
+    autopilotList: route.autopilotList ?? null,
     // «На одобрение»: у каких ещё агентов роли ждут решения (чужих агентов в списке нет — они не называются).
     elsewhere: tab === "drafts" && agentsRead?.status === "available" ? waitingElsewhere(agentsRead.data, key) : undefined,
   };

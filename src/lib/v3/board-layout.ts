@@ -12,7 +12,7 @@ export function isBoardRoute(pathname: string | null | undefined): boolean {
 }
 
 /**
- * Экраны высотой в окно: доски, переписка WhatsApp и «Чат» ИИ-агента
+ * Экраны высотой в окно: доски, переписка WhatsApp, «Партнёры» (31.12.2026) и «Чат» ИИ-агента
  * (вкладка `command` страницы агента — чат, решение владельца 23.10.2026;
  * с 26.10.2026 она по умолчанию, адрес без `?tab=`). От 768 px правая часть оболочки — колонка высотой в окно,
  * страница забирает её целиком (`PartShell` с `fill` или `width="board"`,
@@ -20,7 +20,7 @@ export function isBoardRoute(pathname: string | null | undefined): boolean {
  * страница. Ниже 768 px страница идёт обычным потоком (чат «Поручить» —
  * между строкой логотипа и вкладками, см. staff.css).
  */
-export const FILL_ROUTES = [...BOARD_ROUTES, "/inbox"] as const;
+export const FILL_ROUTES = [...BOARD_ROUTES, "/inbox", "/partners"] as const;
 
 const AI_AGENT_PAGE = /^\/ai-agents\/[a-z0-9-]+$/u;
 

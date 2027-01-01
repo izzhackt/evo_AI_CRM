@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { fieldLabelCls, inputCls } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/native-select";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { isMoneyCurrency, MONEY_CURRENCIES } from "@/lib/money-currencies";
 import { recordCasePaymentAction, saveCaseTrancheAction } from "@/lib/platform-case-agreement-actions";
 import {
@@ -18,6 +19,9 @@ import { amountInputMinor } from "@/lib/money-kgs";
 import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import { caseMoneyWords } from "@/lib/v3/wording";
 
+import { AmountInput } from "../blocks/AmountInput";
+import { casePaymentOverpayment } from "../blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "../blocks/SaveConfirm";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
 import { moneyAmount } from "./case-money-view";
 import { KgsHint } from "./KgsHint";
@@ -31,6 +35,7 @@ const MESSAGES: Record<CaseAgreementState["status"], string> = {
   forbidden: "Нет доступа для этого действия.",
   request_conflict: "Этот запрос уже использован. Проверьте историю перед новой попыткой.",
   unavailable: "Результат неизвестен. Ввод сохранён; повторите тот же запрос.",
+  over_balance: "Сумма больше остатка по платежу.",
   tranche_paid: "Платёж уже оплачен — сумма и валюта фиксированы. Обновите карточку.",
 };
 
@@ -240,6 +245,8 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
   }, requestId);
   const obligation = agreement.tranches.find((item) => item.id === obligationId) ?? null;
   const lockedForm = pending || ["saved", "unavailable"].includes(state.status) || (state.status === "request_conflict" && requestId === state.requestId);
+  // Оплата больше договора — сначала вопрос (проверка 30.12.2026, №14).
+  const confirm = useSaveConfirm((form) => casePaymentOverpayment(agreement, form));
   const savedId = state.status === "saved" ? state.resourceId : null;
 
   async function retry(paymentEventId: string) {
@@ -262,7 +269,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
     return <p className="t-body-compact text-fg-2">{words.needPlan}</p>;
   }
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid gap-3">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="student_case_id" value={agreement.studentCaseId} />
       <input type="hidden" name="at" value={`${day}${now.slice(10)}`} />
@@ -286,7 +293,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}{obligation ? ` (${obligation.currency})` : ""}</span>
-            <input name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
+            <AmountInput name="amount" required positive value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
             <AmountKgs amount={amount} currency={obligation?.currency ?? ""} rates={rates} />
           </label>
           <div>
@@ -299,6 +306,7 @@ function PaidForm({ agreement, locked, day, amount, setDay, setAmount, onClose }
         <button type="button" className={QUEUE_SECONDARY} onClick={onClose}>{words.cancel}</button>
         <button className={QUEUE_CONFIRM} disabled={lockedForm}>{pending ? words.saving : words.save}</button>
       </div>
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={lockedForm} />
       {fileError ? <p role="alert" className="t-body-compact text-danger">{fileError}</p> : null}
       {receiptStatus === "error" && savedId ? (
         <div className="grid gap-2 border-t border-border pt-2">
@@ -329,7 +337,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
   const [state, action, pending] = useAgreementAction((previous, form) => saveCaseTrancheAction(previous, form), requestId);
   const lockedForm = pending || ["saved", "unavailable"].includes(state.status) || (state.status === "request_conflict" && requestId === state.requestId);
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={keepFormValues} action={action} className="grid gap-3">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="student_case_id" value={agreement.studentCaseId} />
       <input type="hidden" name="payment_obligation_id" value="" />
@@ -342,7 +350,7 @@ function PlannedForm({ agreement, due, amount, setDue, setAmount, onClose }: Rea
           </label>
           <label className="block">
             <span className={fieldLabelCls}>{words.amount}</span>
-            <input name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
+            <AmountInput name="amount" required positive value={amount} onChange={(event) => setAmount(event.target.value)} className={inputCls} />
             <AmountKgs amount={amount} currency={currency} rates={rates} />
           </label>
           <label className="block">

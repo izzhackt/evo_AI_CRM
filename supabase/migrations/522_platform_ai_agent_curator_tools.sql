@@ -1,5 +1,5 @@
 -- Инструменты кураторов на весь путь студента (владелец 31.12.2026: «check that every admissions agent has enough tools to support
--- and materials … if not build and do that»). Номер 513 временный: окончательный даёт ведущая сессия перед слиянием.
+-- and materials … if not build and do that»). Номер временный: окончательный даёт ведущая сессия перед слиянием.
 --
 -- 1) Направление куратора проверяет база, а не только промпт: кураторский агент видит и меняет только дела своего направления
 --    (platform_private.ai_agents.direction). «Директор» и «Продажи» (direction NULL) — как раньше.
@@ -8,12 +8,12 @@
 -- 3) Сотрудник принимает или отклоняет: agent_case_proposals_v1 и agent_proposal_decide_v1. «Принять» выполняет обычную
 --    команду сотрудника с ЕГО правами (проверка документа, срок пункта, заявка «Подготовка», шаг доски).
 -- 4) Срок пункта документов меняет только новая set_document_slot_deadline_v1; до этого он задавался лишь при создании пункта.
--- Forward-only: повтор отказывает a513_already_applied.
+-- Forward-only: повтор отказывает curator_tools_already_applied.
 BEGIN;
 
 SET LOCAL lock_timeout = '10s';
 
-DO $a513_anchor$
+DO $curator_tools_anchor$
 BEGIN
   IF to_regprocedure('platform_private.ai_agent_tool_begin(uuid,text,text,jsonb)') IS NULL
     OR to_regclass('platform_private.agent_suggestions') IS NULL
@@ -26,23 +26,23 @@ BEGIN
     OR to_regprocedure('platform_private.ai_agent_student_ai_allowed(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.student_profile_field_registry()') IS NULL
     OR to_regprocedure('platform_private.guard_dynamic_document_slot_transition()') IS NULL THEN
-    RAISE EXCEPTION 'a513_anchor_drift: the objects this migration builds on are missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'curator_tools_anchor_drift: the objects this migration builds on are missing' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.ai_agent_tool_propose_stage_v1(uuid,text,jsonb)') IS NOT NULL
     OR EXISTS (SELECT 1 FROM platform_private.ai_agent_tool_schemas WHERE tool = 'propose_stage') THEN
-    RAISE EXCEPTION 'a513_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'curator_tools_already_applied' USING ERRCODE = '55000';
   END IF;
 END
-$a513_anchor$;
+$curator_tools_anchor$;
 
 -- Замена куска тела функции: кусок должен встречаться ровно p_count раз, иначе вся миграция откатывается.
-CREATE FUNCTION pg_temp.a513_patch(p_function REGPROCEDURE, p_old TEXT, p_new TEXT, p_count INTEGER)
+CREATE FUNCTION pg_temp.ct_patch(p_function REGPROCEDURE, p_old TEXT, p_new TEXT, p_count INTEGER)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE d TEXT := pg_catalog.pg_get_functiondef(p_function); n INTEGER;
 BEGIN
   n := (char_length(d) - char_length(replace(d, p_old, ''))) / char_length(p_old);
   IF n <> p_count THEN
-    RAISE EXCEPTION 'a513_patch_drift: % expected % match(es), found %', p_function, p_count, n USING ERRCODE = '55000';
+    RAISE EXCEPTION 'curator_tools_patch_drift: % expected % match(es), found %', p_function, p_count, n USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(d, p_old, p_new);
 END
@@ -133,7 +133,7 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND NOT platform_private.ai_agent_client_visible(p_organization_id, p_direction, c.id)))
 $$;
 
-SELECT pg_temp.a513_patch('platform_private.ai_agent_tool_begin(uuid,text,text,jsonb)',
+SELECT pg_temp.ct_patch('platform_private.ai_agent_tool_begin(uuid,text,text,jsonb)',
   $o$    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
   END IF;
   RETURN a;$o$,
@@ -145,67 +145,67 @@ SELECT pg_temp.a513_patch('platform_private.ai_agent_tool_begin(uuid,text,text,j
   END IF;
   RETURN a;$n$, 1);
 
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_list_student_cases_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_list_student_cases_v1(uuid,text,jsonb)',
   $o$AND (NOT p_args ? 'direction' OR x.admissions_direction = p_args ->> 'direction')$o$,
   $n$AND (NOT p_args ? 'direction' OR x.admissions_direction = p_args ->> 'direction')
       AND (a.direction IS NULL OR x.admissions_direction = a.direction)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_list_tasks_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_list_tasks_v1(uuid,text,jsonb)',
   $o$FROM platform.staff_tasks t WHERE t.organization_id = p_organization_id AND NOT p_args ? 'case_id'$o$,
   $n$FROM platform.staff_tasks t WHERE t.organization_id = p_organization_id AND NOT p_args ? 'case_id'
         AND (a.direction IS NULL OR EXISTS (SELECT 1 FROM platform_private.staff_lead_task_links k
           WHERE k.organization_id = t.organization_id AND k.staff_task_id = t.id
             AND platform_private.ai_agent_lead_visible(t.organization_id, a.direction, k.lead_id)))$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_list_tasks_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_list_tasks_v1(uuid,text,jsonb)',
   $o$FROM platform.case_tasks c WHERE c.organization_id = p_organization_id AND NOT p_args ? 'lead_id'$o$,
   $n$FROM platform.case_tasks c WHERE c.organization_id = p_organization_id AND NOT p_args ? 'lead_id'
         AND platform_private.ai_agent_case_visible(c.organization_id, a.direction, c.student_case_id)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_payments_summary_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_payments_summary_v1(uuid,text,jsonb)',
   $o$(v_case IS NULL OR x.student_case_id = v_case)$o$,
   $n$(v_case IS NULL OR x.student_case_id = v_case)
       AND platform_private.ai_agent_case_visible(p_organization_id, a.direction, x.student_case_id)$n$, 2);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_payments_summary_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_payments_summary_v1(uuid,text,jsonb)',
   $o$(v_case IS NULL OR e.student_case_id = v_case)$o$,
   $n$(v_case IS NULL OR e.student_case_id = v_case)
       AND platform_private.ai_agent_case_visible(p_organization_id, a.direction, e.student_case_id)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_list_conversations_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_list_conversations_v1(uuid,text,jsonb)',
   $o$WHERE cv.organization_id = p_organization_id
       AND (v_queue_enum IS NULL OR cv.queue::TEXT = v_queue_enum)$o$,
   $n$WHERE cv.organization_id = p_organization_id
       AND platform_private.ai_agent_conversation_visible(p_organization_id, a.direction, cv.id)
       AND (v_queue_enum IS NULL OR cv.queue::TEXT = v_queue_enum)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
   $o$WHERE x.organization_id = p_organization_id AND x.lifecycle_state <> 'merged'$o$,
   $n$WHERE x.organization_id = p_organization_id AND x.lifecycle_state <> 'merged'
       AND platform_private.ai_agent_client_visible(p_organization_id, a.direction, x.id)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
   $o$AND x.client_id = c.id ORDER BY$o$,
   $n$AND x.client_id = c.id AND platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.id) ORDER BY$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_search_clients_v1(uuid,text,jsonb)',
   $o$AND x.canonical_client_id = c.id ORDER BY$o$,
   $n$AND x.canonical_client_id = c.id AND (a.direction IS NULL OR x.admissions_direction = a.direction) ORDER BY$n$, 1);
 -- Карточка клиента и лида: внутри только дела, лиды, чаты и заметки своего направления.
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
   $o$AND x.client_id = v_c.id$o$,
   $n$AND x.client_id = v_c.id AND platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.id)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
   $o$ORDER BY x.created_at DESC LIMIT 20) s)$o$,
   $n$AND (a.direction IS NULL OR x.admissions_direction = a.direction)
         ORDER BY x.created_at DESC LIMIT 20) s)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
   $o$WHERE cv.organization_id = p_organization_id AND cv.canonical_client_id = v_c.id$o$,
   $n$WHERE cv.organization_id = p_organization_id AND cv.canonical_client_id = v_c.id
           AND platform_private.ai_agent_conversation_visible(p_organization_id, a.direction, cv.id)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_client_card_v1(uuid,text,jsonb)',
   $o$ORDER BY x.created_at DESC LIMIT 10) n)$o$,
   $n$AND (a.direction IS NULL OR CASE WHEN x.student_case_id IS NOT NULL
           THEN platform_private.ai_agent_case_visible(p_organization_id, a.direction, x.student_case_id)
           ELSE platform_private.ai_agent_lead_visible(p_organization_id, a.direction, x.lead_id) END)
         ORDER BY x.created_at DESC LIMIT 10) n)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_lead_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_lead_v1(uuid,text,jsonb)',
   $o$AND cv.canonical_lead_id = l.id), '[]'::JSONB)$o$,
   $n$AND cv.canonical_lead_id = l.id
         AND platform_private.ai_agent_conversation_visible(p_organization_id, a.direction, cv.id)), '[]'::JSONB)$n$, 1);
-SELECT pg_temp.a513_patch('platform.ai_agent_tool_get_lead_dossier_v1(uuid,text,jsonb)',
+SELECT pg_temp.ct_patch('platform.ai_agent_tool_get_lead_dossier_v1(uuid,text,jsonb)',
   $o$  RETURN v_out;$o$,
   $n$  -- Досье берёт самый свежий чат лида: чат с делом другого направления куратору не отдаётся.
   IF a.direction IS NOT NULL AND v_out #>> '{conversation,conversation_id}' IS NOT NULL
@@ -233,7 +233,7 @@ CREATE UNIQUE INDEX agent_suggestions_one_pending_idx ON platform_private.agent_
   (organization_id, case_id, kind, target_key) WHERE status = 'pending';
 
 -- Старое «Принять / Не то» пишет только следующий шаг; остальные виды принимает agent_proposal_decide_v1.
-SELECT pg_temp.a513_patch('platform.agent_suggestion_decide_v1(uuid,uuid,text,bigint,text,uuid)',
+SELECT pg_temp.ct_patch('platform.agent_suggestion_decide_v1(uuid,uuid,text,bigint,text,uuid)',
   $o$  SELECT * INTO actor FROM platform_private.u7_require_case_workspace_actor(s.case_id);$o$,
   $n$  IF s.kind <> 'next_step' THEN
     RAISE EXCEPTION 'agent_suggestion_invalid' USING ERRCODE = '22023';
@@ -524,11 +524,11 @@ DROP TRIGGER document_slots_identity_immutable ON platform.document_slots;
 CREATE TRIGGER document_slots_identity_immutable BEFORE UPDATE ON platform.document_slots
   FOR EACH ROW EXECUTE FUNCTION platform_private.protect_domain_identity(
     'id', 'organization_id', 'student_case_id', 'requirement_id', 'next_action', 'created_by_membership_id', 'created_at');
-SELECT pg_temp.a513_patch('platform_private.guard_dynamic_document_slot_transition()',
+SELECT pg_temp.ct_patch('platform_private.guard_dynamic_document_slot_transition()',
   $o$  case_link_transition BOOLEAN;$o$,
   $n$  case_link_transition BOOLEAN;
   deadline_transition BOOLEAN;$n$, 1);
-SELECT pg_temp.a513_patch('platform_private.guard_dynamic_document_slot_transition()',
+SELECT pg_temp.ct_patch('platform_private.guard_dynamic_document_slot_transition()',
   $o$  IF metadata_changed THEN$o$,
   $n$  -- Срок пункта меняет только set_document_slot_deadline_v1: в том же приёме, что связь пункта с делом.
   deadline_transition :=
@@ -542,7 +542,7 @@ SELECT pg_temp.a513_patch('platform_private.guard_dynamic_document_slot_transiti
   END IF;
 
   IF metadata_changed THEN$n$, 1);
-SELECT pg_temp.a513_patch('platform_private.guard_dynamic_document_slot_transition()',
+SELECT pg_temp.ct_patch('platform_private.guard_dynamic_document_slot_transition()',
   $o$  ELSIF case_link_transition THEN$o$,
   $n$  ELSIF deadline_transition THEN
     NULL;
@@ -781,12 +781,12 @@ GRANT EXECUTE ON FUNCTION
 COMMENT ON TABLE platform_private.agent_suggestions IS
   'Предложение агента сотруднику: следующий шаг, решение по документу, срок, вуз, этап. Принимает человек.';
 
-DO $a513_verify$
+DO $ct_verify$
 DECLARE f REGPROCEDURE;
 BEGIN
   IF (SELECT count(*) FROM platform_private.ai_agent_tool_schemas WHERE tool IN ('get_case_anketa', 'propose_document_review',
       'propose_document_deadlines', 'propose_university', 'propose_stage')) <> 5 THEN
-    RAISE EXCEPTION 'a513_verify_schema' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'ct_verify_schema' USING ERRCODE = '55000';
   END IF;
   FOREACH f IN ARRAY ARRAY[
     'platform.ai_agent_tool_propose_document_review_v1(uuid,text,jsonb)'::REGPROCEDURE,
@@ -797,7 +797,7 @@ BEGIN
     IF NOT has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE')
       OR (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
-      RAISE EXCEPTION 'a513_verify_tool: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'ct_verify_tool: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
@@ -806,15 +806,15 @@ BEGIN
     'platform.agent_proposal_decide_v1(uuid,uuid,text,text,uuid)'::REGPROCEDURE] LOOP
     IF NOT has_function_privilege('authenticated', f::OID, 'EXECUTE') OR has_function_privilege('anon', f::OID, 'EXECUTE')
       OR has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
-      RAISE EXCEPTION 'a513_verify_staff: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'ct_verify_staff: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   IF has_table_privilege('authenticated', 'platform_private.agent_suggestions', 'SELECT')
     OR has_table_privilege('service_role', 'platform_private.agent_suggestions', 'SELECT') THEN
-    RAISE EXCEPTION 'a513_verify_table' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'ct_verify_table' USING ERRCODE = '55000';
   END IF;
 END
-$a513_verify$;
+$ct_verify$;
 
 NOTIFY pgrst, 'reload schema';
 

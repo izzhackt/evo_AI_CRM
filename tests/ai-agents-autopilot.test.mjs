@@ -8,6 +8,7 @@ import {
   parseAutopilotRun,
 } from "../src/lib/ai-agents/autopilot.ts";
 import { runAiAgentAutopilots } from "../src/lib/server/ai-agents/autopilot.ts";
+import { aiAgentHref, parseAiAgentRoute } from "../src/lib/v3/ai-agents-view.ts";
 import { ORG, RUN_ID, claudeError, fakeClaude, fakeRpc, runtimeDeps } from "./ai-agents-fakes.mjs";
 
 const CASE_A = "a1111111-1111-4111-8111-111111111111";
@@ -115,4 +116,12 @@ test("the answer of the database is read tolerantly, and only whole judgement it
   assert.equal(parseAutopilotRun(null), null);
   const prompt = autopilotRunPrompt(ran().judgement);
   for (const needle of [CASE_A, CASE_B, "propose_document_review", "propose_university"]) assert.ok(prompt.includes(needle), needle);
+});
+
+test("the full autopilot lists have their own addresses on the overview; anything else is not a page", () => {
+  assert.equal(aiAgentHref("curator-cn", { tab: "overview", autopilot: "log" }), "/ai-agents/curator-cn?tab=overview&autopilot=log");
+  assert.equal(parseAiAgentRoute({ tab: "overview", autopilot: "next" })?.autopilotList, "next");
+  assert.equal(parseAiAgentRoute({ tab: "overview" })?.autopilotList, undefined);
+  assert.equal(parseAiAgentRoute({ tab: "overview", autopilot: "all" }), null);
+  assert.equal(parseAiAgentRoute({ tab: "overview", autopilot: ["log", "next"] }), null);
 });

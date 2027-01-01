@@ -8,6 +8,7 @@ import {
   type PlatformCaseNoteActionState,
 } from "@/lib/platform-case-note-actions";
 import { isPlatformCaseNoteBodyWithinCodePointLimit } from "@/lib/platform-case-note-contract";
+import { VIEW_ONLY_MESSAGE } from "@/lib/view-as";
 import { QUEUE_SECONDARY } from "../queue/queue-buttons";
 import type { ProfileNotesSnapshot } from "./types";
 
@@ -23,6 +24,7 @@ const STATUS_COPY: Readonly<
   saved: "Заметка сохранена.",
   invalid: "Проверьте текст заметки и попробуйте снова.",
   forbidden: "Нет доступа к заметкам этого профиля.",
+  view_only: VIEW_ONLY_MESSAGE,
   request_conflict: "Этот запрос уже использован. Повторите сохранение.",
   unavailable: "Заметки временно недоступны.",
 });

@@ -37,6 +37,8 @@ export const FIXED_ROLE_ROUTES = [
   "/universities",
   "/knowledge",
   "/marketing",
+  // «Партнёры» (B2B, владелец 31.12.2026): школы, курсы, агентства и работодатели отдельно от продаж; только настоящий Admin.
+  "/partners",
   // «Финансы» (решение владельца 26.10.2026): раздел верхнего уровня рядом с «Маркетингом»; пока заготовка под доходы, расходы и расчёты.
   "/finance",
   // Набор виджетов «Нового вида» (27.10.2026): страница для владельца, только настоящий Admin.
@@ -91,6 +93,7 @@ const ROUTE_CAPABILITY_ANY_OF = {
   "/universities": ["sales.read", "admissions.read"],
   "/knowledge": ["admin.preview"],
   "/marketing": ["admin.preview"],
+  "/partners": ["admin.preview"],
   "/finance": ["admin.preview"],
   "/ui-kit": ["admin.preview"],
   // «Помощник в чате ОП» — отдел продаж (решение владельца 28.12.2026; до него — все сотрудники, Q9).

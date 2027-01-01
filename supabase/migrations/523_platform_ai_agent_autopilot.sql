@@ -1,4 +1,4 @@
--- 514 (номер временный): авторежим кураторов ИИ-агентов (владелец 31.12: «auto mode of agent for curating a-to-z students»).
+-- Номер временный. Авторежим кураторов ИИ-агентов (владелец 31.12: «auto mode of agent for curating a-to-z students»).
 --
 -- Что делает раз в день (10:00–19:00 по Бишкеку, не в воскресенье) и только по делам своего направления:
 --   * документы не загружены или возвращены -> напоминание студенту в Портал (не чаще раза в 3 дня и не больше трёх раз
@@ -13,10 +13,10 @@
 
 BEGIN;
 
-DO $a514_anchor$
+DO $autopilot_anchor$
 BEGIN
   IF to_regclass('platform_private.ai_agent_autopilot') IS NOT NULL THEN
-    RAISE EXCEPTION 'a514_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'autopilot_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regclass('platform_private.agent_suggestions') IS NULL
     OR to_regprocedure('platform.ai_agent_tool_propose_stage_v1(uuid,text,jsonb)') IS NULL
@@ -24,19 +24,19 @@ BEGIN
     OR to_regprocedure('platform_private.ai_agent_portal_post(uuid,uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.ai_agent_student_ai_allowed(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.ai_agents_off(uuid)') IS NULL THEN
-    RAISE EXCEPTION 'a514_anchor_drift' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'autopilot_anchor_drift' USING ERRCODE = '55000';
   END IF;
 END
-$a514_anchor$;
+$autopilot_anchor$;
 
 -- Замена куска тела функции: кусок должен встречаться ровно p_count раз, иначе вся миграция откатывается.
-CREATE FUNCTION pg_temp.a514_patch(p_function REGPROCEDURE, p_old TEXT, p_new TEXT, p_count INTEGER)
+CREATE FUNCTION pg_temp.ap_patch(p_function REGPROCEDURE, p_old TEXT, p_new TEXT, p_count INTEGER)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE d TEXT := pg_catalog.pg_get_functiondef(p_function); n INTEGER;
 BEGIN
   n := (char_length(d) - char_length(replace(d, p_old, ''))) / char_length(p_old);
   IF n <> p_count THEN
-    RAISE EXCEPTION 'a514_patch_drift: % expected % match(es), found %', p_function, p_count, n USING ERRCODE = '55000';
+    RAISE EXCEPTION 'autopilot_patch_drift: % expected % match(es), found %', p_function, p_count, n USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(d, p_old, p_new);
 END
@@ -119,12 +119,12 @@ ALTER TABLE platform_private.ai_agent_runs DROP CONSTRAINT ai_agent_runs_trigger
   ADD CONSTRAINT ai_agent_runs_trigger_check
     CHECK (trigger_kind IN ('command', 'schedule', 'website_lead', 'whatsapp_inbound', 'auto'));
 
-SELECT pg_temp.a514_patch(
+SELECT pg_temp.ap_patch(
   'platform.ai_agent_runtime_run_reserve_v1(uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid)',
   $o$('command', 'schedule', 'website_lead', 'whatsapp_inbound')$o$,
   $n$('command', 'schedule', 'website_lead', 'whatsapp_inbound', 'auto')$n$, 1);
 
-SELECT pg_temp.a514_patch(
+SELECT pg_temp.ap_patch(
   'platform.ai_agent_runtime_run_reserve_v1(uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid)',
   $o$  IF p_dedupe_key IS NOT NULL THEN$o$,
   $n$  -- Авторежим выключили между проходом и запуском: платную сессию не начинаем.
@@ -133,13 +133,13 @@ SELECT pg_temp.a514_patch(
   END IF;
   IF p_dedupe_key IS NOT NULL THEN$n$, 1);
 
-SELECT pg_temp.a514_patch('platform.ai_agent_tool_send_message_v1(uuid,text,jsonb)',
+SELECT pg_temp.ap_patch('platform.ai_agent_tool_send_message_v1(uuid,text,jsonb)',
   $o$  IF v_direct AND platform_private.ai_agents_off(p_organization_id) THEN$o$,
   $n$  -- В запуске авторежима агент сам не отправляет (кроме прямого поручения сотрудника с кодом полномочия).
   IF v_direct AND (platform_private.ai_agents_off(p_organization_id)
       OR (v_auth_run.id IS NULL AND platform_private.ai_agent_autopilot_run_open(p_organization_id, p_agent_key))) THEN$n$, 1);
 
-SELECT pg_temp.a514_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)',
+SELECT pg_temp.ap_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)',
   $o$    RAISE EXCEPTION 'invalid_arguments' USING ERRCODE = '22023';
   END IF;
 $o$,
@@ -155,7 +155,7 @@ $o$,
   END IF;
 $n$, 1);
 
-SELECT pg_temp.a514_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)',
+SELECT pg_temp.ap_patch('platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)',
   $o$  IF v_events = 0 THEN$o$,
   $n$  -- Идущий запуск авторежима работает только с делами из своего поручения (и их лидами и чатами), как запуск по событию.
   IF platform_private.ai_agent_autopilot_run_open(p_organization_id, p_agent_key) THEN

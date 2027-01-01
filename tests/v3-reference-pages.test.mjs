@@ -129,7 +129,7 @@ test("«Университеты»: 24 cards with a photo, the name, the place a
   // The count below comes from the same reviewed catalogue the harness renders; it proves «the full total, not the page
   // size» only while the catalogue is larger than one page.
   assert.ok(catalogueCards.length > 24, `the catalogue is larger than one page (${catalogueCards.length})`);
-  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*>${catalogueCards.length}</span></h1>`, "u"), "count from the complete read");
+  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*> ${catalogueCards.length}</span></h1>`, "u"), "count from the complete read");
   assert.match(html, /data-testid="v3-universities-next"/u);
   const cards = cardsOf(html);
   assert.equal(cards.length, 24);
@@ -163,7 +163,7 @@ test("«Университеты»: search is a plain GET form that keeps the fi
   // The whole catalogue in the header, what was found — beside the filters; no pagination for one page.
   const expected = catalogueCards.filter((card) => card.content.country === "MY" && card.content.programs.some((program) => program.level === "bachelor")).length;
   assert.ok(expected > 0 && expected <= 24);
-  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*>${catalogueCards.length}</span></h1>`, "u"));
+  assert.match(html, new RegExp(`<h1 class="t-page-title[^"]*">Университеты<span[^>]*> ${catalogueCards.length}</span></h1>`, "u"));
   assert.match(html, new RegExp(`<p role="status"[^>]*>${expected} вуз(?:а|ов)?<`, "u"));
   const cards = cardsOf(html);
   assert.equal(cards.length, expected);

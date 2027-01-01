@@ -7,7 +7,10 @@
  * только то, что не старше общей границы: самого раннего момента среди потоков, у которых есть продолжение. Остальное
  * переносится на следующую страницу, курсор каждого потока ставится на его последнюю показанную строку.
  */
+import { admissionsPipelineDirectionOfCountry } from "../../../lib/admissions-pipeline-steps.ts";
 import type { CaseEventAuthor, CaseDocumentDetail } from "../../../lib/platform-case-history-detail.ts";
+import { caseEventDetailLine } from "../../../lib/v3/case-event-words.ts";
+import type { CaseTaskResult } from "../../../lib/v3/case-task-result-source.ts";
 import { caseEventAuthorWord, journalEventText, taskChangeField } from "../../../lib/v3/wording.ts";
 import { CASE_FACTS_ID, CASE_HEADER_ID, type CaseWorkChat } from "./case-work-view.ts";
 import type { RemovedDocumentItem, RemovedDocumentVersion } from "./document-types.ts";
@@ -22,7 +25,11 @@ export type CaseHistoryCursors = Readonly<{ notes: CaseHistoryNoteCursor | null;
 export type CaseHistoryNote = Readonly<{ id: string; body: string; authorDisplayName: string; createdAt: string }>;
 
 export type CaseHistoryJournal =
-  | Readonly<{ kind: "ready"; events: readonly ProfileEvent[]; next: CaseHistoryActivityCursor | null }>
+  | Readonly<{
+    kind: "ready"; events: readonly ProfileEvent[]; next: CaseHistoryActivityCursor | null;
+    /** Результаты выполненных задач по id события (`readCaseHistoryResults`). */
+    results?: ReadonlyMap<string, CaseTaskResult>;
+  }>
   | Readonly<{ kind: "forbidden" }>;
 
 /** Адреса объектов: вкладки дела (null — вкладки у сотрудника нет), «Обзор» для «Сведений», переписка. */
@@ -44,6 +51,8 @@ export type CaseHistoryItem =
     kind: "event"; key: string; at: string; text: string; by: string | null; changed: string | null; href: string | null;
     /** Убранный пункт документов: причина и файлы из прочитанных документов дела (то же право); null — у других событий. */
     removed: CaseHistoryRemoved | null;
+    /** Результат выполненной задачи по студенту — у события её завершения; null — у других. */
+    result: string | null;
   }>
   | Readonly<{ kind: "chat"; key: string; at: string; text: string; by: string; href: string }>;
 
@@ -58,8 +67,8 @@ export type CaseHistoryView = Readonly<{
   journalForbidden: boolean;
 }>;
 
-/** События дела, которые меняют шапку («Что дальше», «Состояние»): она есть на каждой вкладке. */
-const HEADER_EVENTS: ReadonlySet<string> = new Set(["case.next.action.change", "case.lifecycle.change"]);
+/** События дела, которые меняют шапку («Что дальше», «Состояние», этап): она есть на каждой вкладке. */
+const HEADER_EVENTS: ReadonlySet<string> = new Set(["case.next.action.change", "case.lifecycle.change", "case.pipeline.move"]);
 /** События дела, которые видно в «Сведениях» «Обзора»: куратор, замещение, передача, ответ, маршрут, направление. */
 const FACTS_EVENTS: ReadonlySet<string> = new Set([
   "case.curator.set", "case.coverage.start", "case.coverage.return", "case.handoff.acknowledge",
@@ -97,8 +106,9 @@ export function caseHistoryEventMoment(event: Pick<ProfileEvent, "occurredAt"> &
 }
 
 function eventItem(event: ProfileEvent, at: string, links: CaseHistoryLinks, applicationTitle: ReadonlyMap<string, string>,
-  removedSlots: ReadonlyMap<string, RemovedDocumentItem>): CaseHistoryItem | null {
-  const words = journalEventText(event.transition, event.directionChange, event.paymentDetail, event.documentDetail);
+  removedSlots: ReadonlyMap<string, RemovedDocumentItem>, boardDirection: string | null, result: string | null): CaseHistoryItem | null {
+  const words = caseEventDetailLine(event, boardDirection)
+    ?? journalEventText(event.transition, event.directionChange, event.paymentDetail, event.documentDetail);
   if (!words) return null;
   const title = event.transition.startsWith("application.") && event.targetId ? applicationTitle.get(event.targetId) : undefined;
   const changed = [...new Set((event.changedFields ?? []).map(taskChangeField).filter(Boolean))].join(", ");
@@ -109,6 +119,7 @@ function eventItem(event: ProfileEvent, at: string, links: CaseHistoryLinks, app
     changed: changed || null,
     href: caseHistoryEventLink(event, links),
     removed: removedOf(event, removedSlots),
+    result,
   });
 }
 
@@ -133,6 +144,8 @@ export function caseHistory(input: Readonly<{
   applications: readonly Readonly<{ id: string; title: string }>[];
   /** Убранные пункты документов дела (вкладка «Документы» того же чтения); пусто — права на документы нет или их нет. */
   removedDocuments?: readonly RemovedDocumentItem[];
+  /** Строка очереди дела: по стране её доски этапы переноса называются как колонки (как чип этапа в шапке). */
+  boardRow?: Readonly<{ targetCountry: string | null }> | null;
 }>): CaseHistoryView {
   const notes = input.notes.rows.filter((note) => valid(note.createdAt));
   const journal = input.journal.kind === "ready" ? input.journal : null;
@@ -153,12 +166,14 @@ export function caseHistory(input: Readonly<{
   const shownEvents = events.filter(({ at }) => shown(at));
   const applicationTitle = new Map(input.applications.map((application) => [application.id, application.title]));
   const removedSlots = new Map((input.removedDocuments ?? []).map((slot) => [slot.id, slot]));
+  const boardDirection = admissionsPipelineDirectionOfCountry(input.boardRow?.targetCountry);
   const items: CaseHistoryItem[] = [
     ...shownNotes.map((note): CaseHistoryItem => Object.freeze({
       kind: "note", key: `note:${note.id}`, at: note.createdAt, body: note.body, by: note.authorDisplayName,
     })),
     ...shownEvents.flatMap(({ event, at }) => {
-      const item = eventItem(event, at, input.links, applicationTitle, removedSlots);
+      const item = eventItem(event, at, input.links, applicationTitle, removedSlots, boardDirection,
+        journal?.results?.get(event.id)?.note ?? null);
       return item ? [item] : [];
     }),
   ];

@@ -78,7 +78,7 @@ export function MoneySummary({ agreement, canWrite, costEditable = false, today,
           <KgsHint sums={sums.paid} rates={rates} />
           {summary.refunds ? <span className="t-meta text-fg-3">с учётом возвратов</span> : null}
           <Sep />
-          <span className="t-body-compact text-fg">{costKnown ? words.left : caseMoneyWords.rows.remainingBySchedule}{" "}
+          <span className="t-body-compact text-fg">{summary.remaining.overpaid ? caseMoneyWords.rows.overpaid : costKnown ? words.left : caseMoneyWords.rows.remainingBySchedule}{" "}
             <b className="font-semibold tabular-nums">{remaining.length > 0 ? remaining.join(" · ") : "—"}</b>
           </span>
           <KgsHint sums={sums.remaining} rates={rates} />
@@ -87,7 +87,7 @@ export function MoneySummary({ agreement, canWrite, costEditable = false, today,
         </p>
         {against ? <p className="pt-1 t-meta text-fg-3">{against}</p> : null}
         {percent !== null ? (
-          <span className="v3-progress-track mt-2.5" style={{ width: "100%" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-label={`${words.paid} ${Math.round(percent)}%`}>
+          <span className="v3-progress-track mt-2.5" style={{ width: "100%" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={`${words.paid} ${percent}%`}>
             <span className="v3-progress-fill" style={{ width: `${percent}%` }} />
           </span>
         ) : null}

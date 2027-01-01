@@ -16,11 +16,6 @@ export async function readRequestTheme(): Promise<Theme> {
   return parseTheme(cookieStore.get(THEME_COOKIE)?.value);
 }
 
-/** Кнопку темы показывают везде, кроме хоста сотрудников. */
-export async function themeToggleAllowed(): Promise<boolean> {
-  return !isStaffHost((await headers()).get("host"));
-}
-
 function isStaffHost(host: string | null): boolean {
   return platformAudienceForHost(host) === "staff";
 }

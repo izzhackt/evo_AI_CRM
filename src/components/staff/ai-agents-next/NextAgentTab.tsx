@@ -11,6 +11,7 @@ import type { TabRead } from "@/components/staff/ai-agents/AgentBody";
 import { AgentSetup } from "@/components/staff/ai-agents/AgentSetup";
 import type { NextAgentPageProps } from "./agent-defaults";
 import { AutopilotCard } from "./autopilot/AutopilotCard";
+import { AutopilotList } from "./autopilot/AutopilotList";
 import type { AgentGate } from "./agent-gate";
 import { BrainPanel } from "./brain/BrainPanel";
 import { AgentAlert, NextNotReady, NextUnavailable } from "./NextNotices";
@@ -41,6 +42,9 @@ export function NextAgentTab({ props, gate }: Readonly<{ props: NextAgentPagePro
     case "overview": {
       // Авторежим куратора: миграции ещё нет в базе — карточки нет, сбой чтения говорится словами.
       const auto = props.autopilot;
+      if (auto?.status === "available" && isAutopilotKey(key) && props.autopilotList) {
+        return <AutopilotList agentKey={key} view={auto.data} list={props.autopilotList} />;
+      }
       const autopilot = auto && isAutopilotKey(key)
         ? auto.status === "available" ? <AutopilotCard agentKey={key} view={auto.data} canEdit={canEdit} agentEnabled={detail.enabled} />
           : auto.status === "not_ready" ? null : failure(auto, "авторежим", aiAgentHref(key, { tab: "overview" }))

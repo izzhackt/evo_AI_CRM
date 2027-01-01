@@ -244,6 +244,11 @@ test("validation mirrors the database: required, shapes, money", () => {
   assert.ok(errors({ stage: "bogus" }).errors.stage);
   assert.equal(errors({ costAmount: "abc" }).errors.costAmount, "Сумма: число от 0, до двух знаков после запятой.");
   assert.equal(errors({ costAmount: "-1" }).errors.costAmount, "Сумма: число от 0, до двух знаков после запятой.");
+  // Непомерно большая сумма — своими словами, как в остальных денежных формах (№53), и у стоимости, и у оплаты.
+  for (const huge of ["1000000000001", "10 000 000 000,01", "999999999999999999"]) {
+    assert.equal(errors({ costAmount: huge }).errors.costAmount, "Слишком большая сумма.", huge);
+  }
+  assert.deepEqual(errors({ payments: [{ amount: "100000000000", currency: "USD", paidOn: "2026-09-01" }] }).paymentErrors, ["Слишком большая сумма."]);
   const zero = buildAdmissionsDirectPayload(draft({
     costAmount: "0", costCurrency: "USD", payments: [{ amount: "0", currency: "USD", paidOn: "2026-09-01" }],
   }), "2026-10-16");

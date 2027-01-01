@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CARD_FRAME } from "@/components/kit/card-classes";
 import { KeyFacts } from "@/components/kit/KeyFacts";
 import { formatStudentApplicationAnswers, submittedDate } from "@/lib/student-application-presentation";
-import { PROFILE_FIELDS, PROFILE_GROUP_LABELS, type ProfileGroup } from "@/lib/student-profile-fields";
+import { PROFILE_FIELDS, PROFILE_GROUP_LABELS, profileCheckedCounter, type ProfileGroup } from "@/lib/student-profile-fields";
 import { anketaFieldLabel, buildAnketaView, type AnketaView } from "@/lib/v3/case-anketa-view";
 
 import { StatusChip } from "../../../blocks/StatusChip";
@@ -32,7 +32,7 @@ function Summary({ view }: Readonly<{ view: AnketaView }>) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 t-body-compact text-fg-2" data-testid="v3-anketa-summary">
       <StatusChip label={view.ready ? "Проверена" : "Черновик"} tone={view.ready ? "ok" : "neutral"} />
-      <span>Проверено {view.confirmed} из {view.total}</span>
+      <span>{profileCheckedCounter(view.confirmed, view.total)}</span>
       {view.missingRequired > 0 ? <span className="text-danger">Нет обязательных: {view.missingRequired}</span> : null}
       {view.conflicts > 0 ? <span className="text-danger">Расхождений: {view.conflicts}</span> : null}
       {view.proposals > 0 ? <span className="text-fg">Предложений: {view.proposals}</span> : null}

@@ -148,7 +148,7 @@ test("проход: запуски расписания читаются пос�
     const log = report.log;
     assert.deepEqual(
       [log.status, log.agents, log.deployments, log.deployment_runs_seen, log.deployment_runs_linked, log.deployment_runs_failed_recorded],
-      ["ok", 7, 3, 4, 2, 1],
+      ["ok", 8, 3, 4, 2, 1],
     );
     assert.deepEqual([log.deployments_paused, log.deployments_paused_recorded], [1, 1]);
     assert.deepEqual([log.open_runs, log.open_checked, log.open_closed], ["ok", 1, 1]);
@@ -277,7 +277,7 @@ test("база не прочитана (настройки агента или �
   const unreadable = setup({ rows: agentRows({ "curator-eu": null }) });
   try {
     const report = await unreadable.run();
-    assert.deepEqual([report.exitCode, report.log.agents, report.log.agents_unreadable, report.log.status], [1, 6, 1, "error"]);
+    assert.deepEqual([report.exitCode, report.log.agents, report.log.agents_unreadable, report.log.status], [1, 7, 1, "error"]);
   } finally { unreadable.cleanup(); }
   resetAiAgentReconcileMemory();
   const noOpen = setup({ servicePatch: { ai_agent_runtime_runs_open_v1: () => ({ error: { code: "XX000", message: "db down" } }) } });

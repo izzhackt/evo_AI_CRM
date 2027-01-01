@@ -9,6 +9,7 @@
     "list_student_cases",
     "get_case",
     "get_document_file",
+    "get_case_anketa",
     "get_case_chat",
     "list_conversations",
     "get_conversation",
@@ -21,6 +22,10 @@
     "create_task",
     "add_note",
     "propose_next_step",
+    "propose_document_review",
+    "propose_document_deadlines",
+    "propose_university",
+    "propose_stage",
     "send_message",
     "notify_staff"
   ]

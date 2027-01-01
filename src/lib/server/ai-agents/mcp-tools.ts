@@ -16,6 +16,8 @@ import {
   type AiAgentToolErrorCode,
 } from "../../ai-agents/contract.ts";
 import { attachDossierTimelineStep } from "../../ai-agents/dossier-timeline.ts";
+import { attachAnketaLabels } from "../../ai-agents/case-anketa.ts";
+import { buildAgentMarketingReport } from "../../ai-agents/marketing-report.ts";
 import { AI_AGENT_TOOL_GRANTS } from "../../../content/ai-agents/tool-grants.generated.ts";
 import { MCP_TOKEN_PATTERN, withDeadline } from "./mcp-auth.ts";
 import type { AiAgentWhatsAppSendResult } from "./whatsapp-send.ts";
@@ -581,29 +583,45 @@ async function embedSearchQuery(
 /** Аргументы, которыми инструмент называет чужой чат, лид, дело, клиента или документ (миграция 420). */
 const SCOPE_ID_KEYS = ["conversation_id", "case_id", "lead_id", "client_id", "document_version_id", "slot_id"] as const;
 
+// У MCP-вызова нет номера запуска: пока открыт запуск по событию или авторежима, ограничен весь агент. Поэтому тексты не
+// называют, из какого запуска пришёл вызов.
 const TRIGGER_SCOPE_MESSAGE =
-  "Запуск начат по событию (заявка сайта или сообщение клиента): можно работать только с чатом, лидом и делом этого события. "
-  + "Чужие данные не запрашивайте и никуда не отправляйте; если нужно другое, оставьте задачу сотруднику.";
+  "У этого агента идёт запуск по событию (заявка сайта, сообщение клиента) или авторежим: пока он открыт, можно работать "
+  + "только с чатами, лидами и делами из его поручения. Чужие данные не запрашивайте и никуда не отправляйте; если нужно "
+  + "другое, оставьте задачу сотруднику или повторите позже.";
+
+const AUTOPILOT_STOPPED_MESSAGE =
+  "Авторежим выключен, а его запуск ещё не закрыт: пока писать этим агентом нельзя. Запуск авторежима пусть закончит "
+  + "работу; остальное повторите позже.";
 
 /**
- * Инструмент называет чужие данные организации или перечисляет все чаты — тогда база сверяет его с событием, которое
- * запустило агента (`ai_agent_mcp_scope_check_v1`). Остальные вызовы (поиск, отчёты, справочники) лишней проверки не ждут.
+ * Без названного дела отдают данные всей организации или направления: списки и отчёт «Маркетинга». Их проверяет база:
+ * в запуске по событию и авторежима часть из них закрыта.
+ */
+const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
+  "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary", "marketing_report",
+]);
+
+/**
+ * Инструмент называет чужие данные организации, перечисляет чаты, дела, задачи, клиентов или платежи, считает отчёт по всем
+ * или что-то пишет: тогда база сверяет вызов с тем, чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию,
+ * запуск авторежима и его выключение. Остальные вызовы (поиск, справочники, каталог) лишней проверки не ждут.
  */
 function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
-  return def.name === "list_conversations" || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
+  return def.kind === "write" || ORGANIZATION_WIDE_TOOLS.has(def.name) || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
 }
 
 /**
- * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом. Запуск сотрудника, по
- * расписанию и вызов без открытого события не ограничиваются. Ответ не разобрать или база недоступна — отказ: граница
- * не должна открываться из-за сбоя.
+ * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом; запуск авторежима после
+ * выключения ничего не пишет. Запуск сотрудника, по расписанию и вызов без открытого события не ограничиваются. Ответ не
+ * разобрать или база недоступна — отказ: граница не должна открываться из-за сбоя.
  */
 async function checkTriggerScope(
   runtime: McpToolRuntime,
   ctx: McpToolContext,
   def: AiAgentToolDefinition,
   args: Readonly<Record<string, unknown>>,
-): Promise<"allowed" | "denied" | "unavailable"> {
+): Promise<"allowed" | "denied" | "stopped" | "unavailable"> {
   let response: RpcResponse;
   try {
     response = (await withDeadline(
@@ -619,7 +637,8 @@ async function checkTriggerScope(
     return "unavailable";
   }
   if (response.error || !isPlainObject(response.data) || typeof response.data.allowed !== "boolean") return "unavailable";
-  return response.data.allowed ? "allowed" : "denied";
+  if (response.data.allowed) return "allowed";
+  return response.data.reason === "autopilot_off" ? "stopped" : "denied";
 }
 
 /** Один вызов инструмента: проверка аргументов → функция базы → разбор ответа. Не бросает. */
@@ -651,6 +670,7 @@ export async function executeAiAgentTool(
     const scope = await checkTriggerScope(runtime, ctx, def, args);
     if (scope === "unavailable") return fail("unavailable", args);
     if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
+    if (scope === "stopped") return fail("forbidden", args, { message: AUTOPILOT_STOPPED_MESSAGE });
   }
 
   const queryEmbedding = def.name === "search_knowledge" ? await embedSearchQuery(runtime, ctx, args.query) : null;
@@ -686,6 +706,13 @@ export async function executeAiAgentTool(
   let value: unknown = data;
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
+  // База отдаёт ключи полей анкеты; подписи — из того же каталога, что и карточка дела.
+  if (def.name === "get_case_anketa") value = attachAnketaLabels(data);
+  // «Маркетинг»: цены и слова считает приложение теми же функциями, что экран; не разобрать — отчёт не отдаётся.
+  if (def.name === "marketing_report") {
+    value = buildAgentMarketingReport(data, { organizationId: ctx.organizationId, from: String(args.from), to: String(args.to) });
+    if (value === null) return fail("internal_error", args);
+  }
   if (def.name === "get_document_file" || def.name === "send_message") {
     if (!isPlainObject(data)) return fail("internal_error", args);
     if (def.name === "get_document_file") {

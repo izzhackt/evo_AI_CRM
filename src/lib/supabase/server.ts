@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -5,7 +7,7 @@ import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "./config.ts";
 import { createStatelessSupabaseClient } from "./stateless-client.ts";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "../session-cookie.ts";
-import { VIEW_AS_COOKIE, setViewAsReader, viewAsFetch, viewAsTarget } from "../view-as.ts";
+import { VIEW_AS_COOKIE, VIEW_AS_REFUSED_COOKIE, setViewAsNotice, setViewAsReader, viewAsFetch, viewAsTarget } from "../view-as.ts";
 
 // Привилегированный клиент сам cookie не читает: «кого смотрят» в этом запросе он узнаёт отсюда.
 setViewAsReader(async () => {
@@ -14,6 +16,20 @@ setViewAsReader(async () => {
   } catch {
     return null; // вне запроса смотреть некому
   }
+});
+
+const unasked = new AsyncLocalStorage<true>();
+setViewAsNotice({
+  quiet: (work) => unasked.run(true, work),
+  async report() {
+    if (unasked.getStore()) return;
+    try {
+      // Читает страница (view-as/ViewOnlyNotice), поэтому не httpOnly; в ней только «был отказ».
+      (await cookies()).set(VIEW_AS_REFUSED_COOKIE, "1", {
+        sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 10,
+      });
+    } catch { /* рендер страницы cookie не пишет: там и сообщать не о чем */ }
+  },
 });
 
 export type SupabaseServerContext = Readonly<{

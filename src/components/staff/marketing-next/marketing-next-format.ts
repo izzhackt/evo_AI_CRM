@@ -10,6 +10,8 @@ export function plural(count: number, one: string, few: string, many: string): s
   return `${n(count)} ${tens >= 11 && tens <= 14 ? many : ones === 1 ? one : ones >= 2 && ones <= 4 ? few : many}`;
 }
 export const leadsWord = (count: number) => plural(count, "лид", "лида", "лидов");
+/** После «у»: «у 1 лида», «у 4 лидов», «у 21 лида». */
+export const ofLeadsWord = (count: number) => plural(count, "лида", "лидов", "лидов");
 export const contractsWord = (count: number) => plural(count, "договор", "договора", "договоров");
 
 const BASIS_ORDER: readonly LeadChannelBasis[] = ["utm", "referrer", "staff", "corrected", "unknown"];
@@ -24,3 +26,10 @@ export function channelBasisLine(row: CohortChannelRow, cabinetForms: number): s
 }
 
 export const dayText = (iso: string) => iso.split("-").reverse().join(".");
+/** «01.10–15.10», а один день — «05.10». */
+export function shortSpan(from: string, to: string): string {
+  const short = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+  return from === to ? short(from) : `${short(from)}–${short(to)}`;
+}
+
+export { connectionWord } from "@/lib/marketing-words";

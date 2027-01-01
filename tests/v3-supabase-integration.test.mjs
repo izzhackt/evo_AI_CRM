@@ -19,6 +19,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
     "admissions-pipeline-country.ts", // страна «Воронки поступления» по умолчанию (04.12.2026), чистые правила без Supabase
     "admissions-source.ts",
+    "agent-proposal-view.ts", // «Предложения агента» в деле (31.12.2026): слова строк из разобранного ответа, без Supabase
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
     "ai-agent-autosend-source.ts",
@@ -98,6 +99,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "lead-timeline.ts", // чат «WhatsApp» и командный чат (11.12.2026)
     "manual-lead-source.ts",
     "marketing-next-props.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "marketing-period.ts", // «Маркетинг» (31.12.2026): календарный месяц и «Прошлый месяц», чистое правило без Supabase
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
     "navigation.ts",

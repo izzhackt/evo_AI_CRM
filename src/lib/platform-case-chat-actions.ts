@@ -9,6 +9,7 @@ import type { CaseChatQueueRead } from "../components/staff/case-chat/case-chat-
 import { caseChatErrorStatus, CaseChatReadError, readCaseChatPage, readStaffCaseChatQueue } from "./v3/case-chat-source";
 import { exactActionStringFields } from "./server/action-form-fields";
 import { createSupabaseServerClient } from "./supabase/server";
+import { quietViewAs } from "./view-as.ts";
 
 export async function readCaseChatPageAction(
   studentCaseId: string, mode: "latest" | "before", beforeSequenceId?: string,
@@ -121,7 +122,9 @@ export async function markCaseChatReadAction(_previous: CaseChatActionState, for
     const sequenceId = fields.get("sequence_id")!;
     if (!caseChatUuid(rawRequest) || !caseChatUuid(caseId) || !caseChatCursor(sequenceId)) return fail("invalid");
     requestId = rawRequest;
-    const result = await runCaseChatCommand(caseId, requestId, { mode: "read", sequenceId });
+    // Отметка ставится сама, пока чат открыт: под чужими глазами отказ в ней человеку не показывают.
+    const id = requestId;
+    const result = await quietViewAs(() => runCaseChatCommand(caseId, id, { mode: "read", sequenceId }));
     return { status: result.status, requestId };
   } catch {
     return fail("unavailable", requestId);

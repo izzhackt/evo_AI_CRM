@@ -558,6 +558,57 @@ SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_c
   AND platform_private.b2b_phone_partner(pg_temp.f_org(), '+996000053052') IS NULL,
   'nor does the number pull chats or calls to the partner again');
 
+-- Родные и покупатели, записанные без своей карточки: анкета дела и отчёт продаж. Их лиду карточка не заводится.
+CREATE FUNCTION pg_temp.f_new_lead(p_name TEXT, p_phone TEXT, p_email TEXT DEFAULT NULL) RETURNS UUID
+LANGUAGE plpgsql AS $$
+DECLARE r JSONB;
+BEGIN
+  r := pg_temp.f_as(1, format('SELECT platform.create_manual_sales_lead(%L, %L, %L, %L, %L, ''office'', %L)',
+    pg_temp.f_org(), pg_temp.f_rq(), p_name, p_phone, p_email, pg_temp.f_id(303)));
+  PERFORM pg_temp.f_assert(r ->> 'status' = 'saved', 'a new lead for ' || p_name || ': ' || r);
+  RETURN (r ->> 'lead_id')::UUID;
+END
+$$;
+-- Перевод в «Сотрудничество» и что после него: есть ли связь с партнёром и видит ли агент имя.
+CREATE FUNCTION pg_temp.f_carded(p_lead UUID, p_name TEXT) RETURNS BOOLEAN LANGUAGE plpgsql AS $$
+DECLARE r JSONB; l platform.leads%ROWTYPE;
+BEGIN
+  SELECT * INTO l FROM platform.leads WHERE id = p_lead;
+  r := pg_temp.f_as(3, format('SELECT platform.mutate_sales_lead_workflow(%L, %s, %L, ''partnership'', %L, NULL, NULL, TRUE, NULL)',
+    l.id, l.workflow_version, pg_temp.f_rq(), l.current_owner_membership_id));
+  PERFORM pg_temp.f_assert(NOT (r ? 'error'), 'moved ' || p_name || ': ' || r);
+  RETURN EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x WHERE x.lead_id = p_lead) OR pg_temp.f_names(p_name);
+END
+$$;
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_profile_fields(organization_id, student_case_id, student_profile_id, field_key, value,
+  review_state, profile_revision) VALUES
+  (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'mother_mobile_phone', '+996000053061', 'extracted', 1),
+  (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'father_personal_email', 'papa@b2bl.example.invalid',
+    'extracted', 1),
+  (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'emergency_contact_phone_email', 'Тётя, 0000 053-063',
+    'extracted', 1);
+INSERT INTO platform_private.sales_register(organization_id, report_month, fields, parent_phone)
+  VALUES (pg_temp.f_org(), DATE '2027-01-01', jsonb_build_object('phone', '+996 000 05-30-65'),
+    '0000053064, +996000053066');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_new_lead('Мама Вымышленная', '+996000053061') AS f_kin1 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin1', 'Мама Вымышленная'), 'a mother''s phone from the anketa');
+SELECT pg_temp.f_new_lead('Папа Вымышленный', NULL, 'papa@b2bl.example.invalid') AS f_kin2 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin2', 'Папа Вымышленный'), 'a father''s e-mail from the anketa');
+SELECT pg_temp.f_new_lead('Тётя Вымышленная', '+996000053063') AS f_kin3 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin3', 'Тётя Вымышленная'), 'an emergency contact from the anketa');
+SELECT pg_temp.f_new_lead('Родитель Из Отчёта', '+996000053064') AS f_kin4 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin4', 'Родитель Из Отчёта'), 'a parent''s phone from the sales report');
+SELECT pg_temp.f_new_lead('Покупатель Из Отчёта', '+996000053065') AS f_kin5 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin5', 'Покупатель Из Отчёта'), 'a buyer''s phone from the sales report');
+SELECT pg_temp.f_new_lead('Связанный Вымышленный', '+996000053067') AS f_kin6 \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.sales_register(organization_id, report_month, fields, linked_lead_id)
+  VALUES (pg_temp.f_org(), DATE '2027-01-01', '{}'::JSONB, :'f_kin6');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin6', 'Связанный Вымышленный'), 'a lead linked to a sales report row');
+
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset
 SELECT pg_temp.f_assert(:'f_manual'::JSONB ->> 'status' = 'saved', 'a lead without a chat: ' || :'f_manual');

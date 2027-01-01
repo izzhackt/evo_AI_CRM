@@ -9300,6 +9300,32 @@ SQL
       exit 1
     fi
   fi
+  # История деловой почты в «Партнёрах» (01.01.2027). Matched by name, not number. Right after the migration: a second
+  # apply refuses (b2b_history_already_applied), then the suite, insisting on its marker: the import is the owner's only,
+  # strict and repeatable; the agent never receives an imported letter, subject, file name or the staff summary.
+  if [[ "$(basename "$migration")" == *_platform_b2b_history.sql ]]; then
+    b2b_history_again_log="$(mktemp -t evo-b2b-history-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_history_again_log" 2>&1; then
+      echo "the B2B history migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_history_already_applied" "$b2b_history_again_log"; then
+      echo "a second apply of the B2B history migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_history_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_history_again_log"
+    b2b_history_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_history.sql </dev/null)"
+    printf '%s\n' "$b2b_history_log"
+    if ! grep -q 'B2B_HISTORY_SUITE_PASSED' <<<"$b2b_history_log"; then
+      echo "platform_b2b_history.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.

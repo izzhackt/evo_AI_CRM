@@ -9,7 +9,7 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import { nextAgentDefaults } from "@/lib/server/ai-agents/next-defaults";
 import { aiAgentsRuntimeAvailability } from "@/lib/server/ai-agents/runtime";
 import { readAiAgent } from "@/lib/v3/ai-agents-source";
-import { b2bFirstPartnerId, parseB2bId } from "@/lib/v3/b2b";
+import { b2bFirstPartnerId, b2bHref, b2bOfKind, parseB2bId, parseB2bKind, parseB2bLetters } from "@/lib/v3/b2b";
 import { readB2bBoard, readB2bCard } from "@/lib/v3/b2b-source";
 
 export const dynamic = "force-dynamic";
@@ -35,19 +35,21 @@ export default async function PartnersPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireV3PageActor("/partners");
-  const { partner, view } = await searchParams;
+  const { partner, view, kind: asked, letters: shown } = await searchParams;
   const selectedId = parseB2bId(partner);
+  const kind = parseB2bKind(asked);
+  const letters = parseB2bLetters(shown);
   const readOnly = actor.viewOnly || isStaffPreview(actor);
   const [board, card, agent] = await Promise.all([
     readB2bBoard(actor),
-    selectedId ? readB2bCard(actor, selectedId) : Promise.resolve(null),
+    selectedId ? readB2bCard(actor, selectedId, letters) : Promise.resolve(null),
     readOnly ? Promise.resolve(null) : partnerAgent(actor),
   ]);
   // Без адреса открывается первый из списка, и адрес сразу его называет: после «Одобрить» очередь меняется, а открытый партнёр — нет.
-  const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(board.value.partners);
-  if (first) redirect(`/partners?partner=${first}`);
+  const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(b2bOfKind(board.value.partners, kind));
+  if (first) redirect(b2bHref({ partner: first, kind }));
   return (
-    <PartnersScreen board={board} card={card} selectedId={selectedId} about={view === "about"} readOnly={readOnly}
+    <PartnersScreen board={board} card={card} selectedId={selectedId} kind={kind} about={view === "about"} readOnly={readOnly}
       nowIso={new Date().toISOString()} agent={agent} />
   );
 }

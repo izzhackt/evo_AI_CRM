@@ -13,7 +13,7 @@ import {
 
 import { Field, filled, FormDialog } from "./FormDialog";
 
-const TEXT_FIELDS = ["name", "kind", "city", "website", "sourceUrl", "summary", "priority", "stage"] as const;
+const TEXT_FIELDS = ["name", "kind", "city", "country", "website", "sourceUrl", "summary", "priority", "stage"] as const;
 
 /** Новый партнёр или правка карточки. Пустое поле при правке — стереть значение. */
 function payload(form: FormData, partner: B2bPartner | null) {
@@ -39,20 +39,21 @@ export function PartnerForm({ trigger, partner }: Readonly<{ trigger: React.Reac
         router.push(`/partners?partner=${result.partnerId}`);
       }}>
       <Field id="b2b-name" label="Название"><Input id="b2b-name" name="name" required maxLength={200} defaultValue={partner?.name} /></Field>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field id="b2b-kind" label="Вид">
           <NativeSelect id="b2b-kind" name="kind" defaultValue={partner?.kind ?? "school"}>
             {B2B_KINDS.map((kind) => <option key={kind} value={kind}>{B2B_KIND_LABELS[kind]}</option>)}
           </NativeSelect>
         </Field>
         <Field id="b2b-city" label="Город"><Input id="b2b-city" name="city" maxLength={80} defaultValue={partner?.city ?? ""} /></Field>
+        <Field id="b2b-country" label="Страна"><Input id="b2b-country" name="country" maxLength={80} defaultValue={partner?.country ?? ""} /></Field>
       </div>
       <Field id="b2b-website" label="Сайт"><Input id="b2b-website" name="website" inputMode="url" maxLength={500} defaultValue={partner?.website ?? ""} /></Field>
       <Field id="b2b-source" label="Где нашли (ссылка)">
         <Input id="b2b-source" name="sourceUrl" type="url" maxLength={1000} defaultValue={partner?.sourceUrl ?? ""} />
       </Field>
       <Field id="b2b-summary" label="Заметки об организации">
-        <Textarea id="b2b-summary" name="summary" rows={3} maxLength={2000} defaultValue={partner?.summary ?? ""} />
+        <Textarea id="b2b-summary" name="summary" rows={3} maxLength={20000} className="max-h-60" defaultValue={partner?.summary ?? ""} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="b2b-priority" label="Важность">

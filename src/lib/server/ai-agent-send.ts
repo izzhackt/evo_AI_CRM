@@ -283,7 +283,8 @@ export function parseAiAutosendAuthorization(
   if (
     organizationId !== expected.organizationId || !authorizationId || !conversationId || !sourceMessageId || !authorId || !workItemId
     || data.ai_draft_id !== null
-    || typeof finalText !== "string" || finalText !== finalText.trim() || finalText.length < 1 || finalText.length > 1000
+    // База считает символы (char_length), а не единицы UTF-16: эмодзи — один символ.
+    || typeof finalText !== "string" || finalText !== finalText.trim() || finalText.length < 1 || Array.from(finalText).length > 1000
     || typeof finalTextSha256 !== "string" || !SHA256.test(finalTextSha256)
     || createHash("sha256").update(finalText, "utf8").digest("hex") !== finalTextSha256
     || data.state !== "manual_send_authorized"
@@ -533,7 +534,13 @@ async function deliverParts(
   // Части идут по порядку: после неотправленной (ошибка, unknown, остановлена) не шлётся ничего.
   if (open.length === 0 || (open[0]!.status !== "pending" && open[0]!.status !== "authorized")) return { retry: false, parts: [] };
 
-  const retry = { retry: true, parts: listed } as const;
+  // Что уже ушло, помним и сами: если последнее чтение не удастся, ответ не назовёт отправленное ожидающим.
+  const state = listed.map((part) => ({ ...part }));
+  const done = (index: number, status: AiAutosendPart["status"]) => {
+    const part = state.find((candidate) => candidate.index === index);
+    if (part) part.status = status;
+  };
+  const retry = { retry: true, parts: state } as const;
   const origin = await Promise.resolve(dependencies.linkOrigin
     ? dependencies.linkOrigin()
     : import("./student-registration-link.ts").then((module) => module.studentPortalOrigin())).catch(() => null);
@@ -563,7 +570,15 @@ async function deliverParts(
     if (authorized.kind !== "authorized") return retry;
     if (authorized.replay) {
       const replay = aiAutosendReplayStep(authorized.replay, { now: dependencies.now(), providerStatus });
-      if (replay.step === "in_progress") return retry;
+      if (replay.step === "in_progress") {
+        // Вызов уже прошёл, а итог части не записался: очередь это знает — записываем и досылаем остаток.
+        if (replay.workState !== "succeeded") return retry;
+        if (!await record(client, { organizationId, decisionId, part: part.index, outcome: "sent", code: null }, dependencies.sleep)) {
+          return retry;
+        }
+        done(part.index, "sent");
+        continue;
+      }
       if (replay.step === "close") {
         if (!await record(client, { organizationId, decisionId, part: part.index, ...replay.outcome }, dependencies.sleep)) return retry;
         break;
@@ -596,9 +611,10 @@ async function deliverParts(
     if (execution.status === "not_claimed") return retry;
     const outcome = aiAutosendOutcome(execution, failure);
     if (!await record(client, { organizationId, decisionId, part: part.index, ...outcome }, dependencies.sleep)) return retry;
+    done(part.index, outcome.outcome);
     if (outcome.outcome !== "sent") break;
   }
-  return { retry: false, parts: await read() ?? listed };
+  return { retry: false, parts: await read() ?? state };
 }
 
 // ------------------------------------------------------------ handler

@@ -749,9 +749,9 @@ const FILE_URL = "https://storage.example/object/sign/kurs.pdf?token=synthetic";
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** База после отправленного ответа: части пакета со своими авторизациями, захватом, итогом и записью по каждой. */
-function partsDatabase({ statuses = ["pending", "pending", "pending"], overrides = {} } = {}) {
+function partsDatabase({ statuses = ["pending", "pending", "pending"], overrides = {}, texts = PART_TEXTS } = {}) {
   const parts = statuses.map((status, i) => ({
-    index: i + 1, kind: PART_KINDS[i], status, text: PART_TEXTS[i],
+    index: i + 1, kind: PART_KINDS[i], status, text: texts[i],
     authorization: ID(70 + i), work: ID(80 + i), attempt: ID(85 + i),
   }));
   const byWork = (id) => parts.find((part) => part.work === id);
@@ -836,6 +836,71 @@ test("parts: after the sent answer the package goes in order — text, file by a
     [1, 2, 3].map((index) => aiAutosendStepId(DECISION, `part-${index}-claim`)), "each part has its own stable key");
   assert.deepEqual(rpc(database, "ai_autosend_part_record_v1").map((args) => [args.p_part_index, args.p_outcome, args.p_code]),
     [[1, "sent", null], [2, "sent", null], [3, "sent", null]]);
+});
+
+test("parts: the database counts characters — 600 emoji are within its 1000 and go out", async () => {
+  const text = "🎓".repeat(600);
+  const { database } = partsDatabase({ statuses: ["pending"], texts: [text] });
+  const run = partsHarness({ database });
+  const response = await run.handler(signed());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).parts, [{ index: 1, kind: "text", status: "sent" }]);
+  assert.equal(run.wazzup.sent.at(-1).text, text);
+});
+
+test("parts: a part that went but could not be recorded is recorded on the retry, and the rest of the package follows", async () => {
+  let recordAttempts = 0;
+  let answers = 0;
+  const parts = [];
+  const { database, parts: created } = partsDatabase({ overrides: {
+    // The repeat finds the answer already sent; only the package is left to finish.
+    ai_autosend_authorize_v1: () => {
+      answers += 1;
+      return { data: authorizedRow(answers > 1 ? { replayed: true, decision_status: "sent", work_state: "succeeded" } : {}),
+        error: null };
+    },
+    ai_autosend_part_authorize_v1: (args) => {
+      const part = parts[args.p_part_index - 1];
+      const replayed = part.status === "authorized";
+      part.status = "authorized";
+      return { data: authorizedRow({
+        manual_send_authorization_id: part.authorization, work_item_id: part.work, final_text: part.text,
+        final_text_sha256: sha(part.text),
+        ...(replayed ? { replayed: true, decision_status: "authorized", work_state: "succeeded",
+          waha_readiness_observed_at: new Date(NOW - 10_000).toISOString() } : {}),
+      }), error: null };
+    },
+    // The first request cannot record part 1 (three tries), the repeat can.
+    ai_autosend_part_record_v1: (args) => {
+      recordAttempts += 1;
+      if (recordAttempts <= 3) return { data: null, error: { code: "08006" } };
+      parts[args.p_part_index - 1].status = args.p_outcome;
+      return { data: { decisionId: DECISION, partIndex: args.p_part_index, status: args.p_outcome, replayed: false }, error: null };
+    },
+  } });
+  parts.push(...created);
+  const run = partsHarness({ database });
+  const first = await run.handler(signed());
+  assert.equal(first.status, 503);
+  assert.equal(run.wazzup.sent.length, 2, "the answer and the first part went");
+  const second = await run.handler(signed());
+  assert.equal(second.status, 200);
+  assert.deepEqual((await second.json()).parts.map((part) => part.status), ["sent", "sent", "sent"]);
+  assert.equal(run.wazzup.sent.length, 4, "nothing was sent twice");
+});
+
+test("parts: when the final read fails, the answer names what went, not «pending»", async () => {
+  let reads = 0;
+  const { database, parts } = partsDatabase({ overrides: {
+    ai_autosend_parts_v1: () => {
+      reads += 1;
+      return reads > 1 ? { data: null, error: { code: "08006" } }
+        : { data: { parts: parts.map(({ index, kind, status }) => ({ index, kind, status })) }, error: null };
+    },
+  } });
+  const response = await partsHarness({ database }).handler(signed());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).parts.map((part) => part.status), ["sent", "sent", "sent"]);
 });
 
 test("parts: a failed or unknown part is recorded and stops the rest; the answer itself stays sent", async () => {

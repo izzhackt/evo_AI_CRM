@@ -120,6 +120,8 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.chat.link": "Чат привязан по номеру",
   "b2b.lead.add": "Добавлен из воронки «Сотрудничество»",
   "b2b.lead.link": "Связан с лидом воронки",
+  "b2b.lead.stop": "Просил не писать в чате лида",
+  "b2b.lead.remove": "Удалён вместе с уходом лида из «Сотрудничества»",
   "b2b.agent.partner.add": "Нашёл организацию",
   "b2b.agent.partner.save": "Карточка обновлена",
   "b2b.agent.contact.add": "Добавил контакт",

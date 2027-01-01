@@ -53,7 +53,7 @@ test("every refusal the database can give and every journaled operation has word
   for (const operation of B2B_OPERATIONS) assert.ok(B2B_LOG_LABELS[`b2b.${operation.replaceAll("_", ".")}`], operation);
   assert.ok(B2B_LOG_LABELS["b2b.import"]);
   const moved = [...partnerLeads.matchAll(/'(b2b\.lead\.[a-z]+)'/gu)].map((match) => match[1]);
-  assert.deepEqual([...new Set(moved)].sort(), ["b2b.lead.add", "b2b.lead.link"]);
+  assert.deepEqual([...new Set(moved)].sort(), ["b2b.lead.add", "b2b.lead.link", "b2b.lead.remove", "b2b.lead.stop"]);
   for (const action of moved) assert.ok(B2B_LOG_LABELS[action], action);
 });
 

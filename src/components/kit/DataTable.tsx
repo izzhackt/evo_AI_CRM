@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  * заголовку, общий поиск, видимость колонок, страницы, нажатие на строку, пустое состояние и загрузка, прилипшая шапка.
  * Меньше 768 px таблица заменяется карточками (`meta.mobile` в колонке). `label` — имя прокручиваемой области для читалки;
  * `toolbar` — свои фильтры страницы рядом с поиском; `searchPlaceholder={null}` — общего поиска нет (ищет сама страница, например сервер). `paginate={false}` — все присланные строки сразу, без полосы страниц и
- * без «из N»: для списка, который сервер уже ограничил («последние 30») или разбил на страницы своими ссылками; `partial` —
+ * без «из N»: для списка, который сервер уже ограничил («последние 30») или разбил на страницы своими ссылками; `keepPage` — новые данные не уводят на первую страницу (действие из строки; другой отбор — новый `key`); `partial` —
  * данные неполные («1–25» без «из N»). `onVisibleIdsChange` — строки на экране после поиска и страницы («все на странице»).
  * `onRowClick` — строка нажимается мышью (фокус встаёт на кнопку записи); с клавиатуры и для читалки запись открывает кнопка
  * «Открыть: …» в ячейке-заголовке (`meta.mobile = "title"`; у колонки с `meta.opensRow` — её ссылка), сама строка фокус не берёт.
@@ -45,8 +45,7 @@ export function DataTable<T extends RowData>({
   toolbar,
   columnMenu = true,
   onVisibleIdsChange,
-  partial = false,
-  keepPage = false,
+  partial = false, keepPage = false,
   className,
 }: Readonly<{
   label: string;
@@ -71,14 +70,11 @@ export function DataTable<T extends RowData>({
   /** Ключи (`getRowId`) строк на экране, в порядке показа; зовётся, когда набор изменился. Функция должна быть устойчивой. */
   onVisibleIdsChange?: (ids: readonly string[]) => void;
   /** Данные — неполная выборка: «1–25» без «из N», чтобы не выдать неполное число за итог. */
-  partial?: boolean;
-  /** Страница не сбрасывается, когда пришли новые данные (действие из строки). Другой отбор — новый `key` у таблицы. */
-  keepPage?: boolean;
+  partial?: boolean; keepPage?: boolean;
   className?: string;
 }>) {
   const table = useTable(
-    { features: dataTableFeatures, columns, data: data as T[], getRowId, initialState: { pagination: { pageIndex: 0, pageSize } }, manualPagination: !paginate, globalFilterFn: "includesString",
-      ...(keepPage ? { autoResetPageIndex: false } : {}) },
+    { features: dataTableFeatures, columns, data: data as T[], getRowId, initialState: { pagination: { pageIndex: 0, pageSize } }, manualPagination: !paginate, globalFilterFn: "includesString", autoResetPageIndex: keepPage ? false : undefined },
     (state) => state,
   );
   const { watchBlock, columns: menuColumns } = useColumnMenu(table.getAllLeafColumns());

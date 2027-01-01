@@ -3,7 +3,9 @@
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 
 import { HelpTip, StatusBadge } from "@/components/kit";
+import { shortPersonName } from "@/components/staff/queue/person-name";
 import type { AiActionState } from "@/lib/platform-ai-agent-actions";
+import { aiDateTime } from "@/lib/v3/ai-agent";
 import { AI_CHANNELS, AI_CHANNEL_COPY as copy, type AiChannel, type AiChannels } from "@/lib/v3/ai-agent-channels";
 
 type State = AiActionState & Readonly<{ saved: string | null }>;
@@ -52,6 +54,7 @@ export function AiChannelSettings({ channels, preview, requestId: initialRequest
         <ul className="grid gap-2">
           {AI_CHANNELS.map(({ key, label }) => {
             const on = channels[key];
+            const changed = channels.changes[key];
             return (
               <li key={key} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1" data-testid={`v3-ai-channel-${key}`} data-enabled={on}>
                 <span className="w-24 t-body-compact text-fg">{label}</span>
@@ -66,6 +69,9 @@ export function AiChannelSettings({ channels, preview, requestId: initialRequest
                     </button>
                   </form>
                 ) : null}
+                <span className="t-meta text-fg-3" title={changed?.byName ?? undefined} data-testid={`v3-ai-channel-${key}-changed`}>
+                  {changed ? copy.changed(aiDateTime(changed.at), changed.byName && shortPersonName(changed.byName)) : copy.untouched}
+                </span>
               </li>
             );
           })}

@@ -725,7 +725,12 @@ export const html = (channels, preview = false) => renderToStaticMarkup(
 
 test("channel switches: tolerant read, strict shape", () => {
   assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: false, canManage: false, wazzupAutosend: false }),
-    { whatsapp: true, instagram: false, canManage: false });
+    { whatsapp: true, instagram: false, canManage: false, changes: {} });
+  const marked = { at: "2027-01-02T04:30:00+00:00", byName: "Пример Примеров" };
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: true, canManage: false, whatsappChange: null,
+    instagramChange: { ...marked, extra: 1 } }).changes, { instagram: marked });
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: true, canManage: false,
+    instagramChange: { at: "вчера", byName: "Пример" } }).changes, {}, "a broken mark is not shown");
   for (const bad of [null, [], {}, { whatsapp: "true", instagram: false, canManage: false }, { whatsapp: true, instagram: false }]) {
     assert.throws(() => normalizeAiChannels(bad), /ai_channels_invalid/u, JSON.stringify(bad));
   }
@@ -733,12 +738,17 @@ test("channel switches: tolerant read, strict shape", () => {
 
 test("channel switches: only the admin outside a role preview gets buttons; a failed read is said, not guessed", async () => {
   const html = await renderChannels();
-  const admin = html({ whatsapp: true, instagram: false, canManage: true });
+  const admin = html({ whatsapp: true, instagram: false, canManage: true,
+    changes: { instagram: { at: "2027-01-02T04:30:00+00:00", byName: "Пример Примеров" } } });
+  assert.ok(admin.includes(AI_CHANNEL_COPY.changed("02.01.2027, 10:30", "Пример П.")), "who and when, Bishkek time");
+  assert.ok(admin.includes('title="Пример Примеров"'), "the full name in the hint");
+  assert.ok(admin.includes(AI_CHANNEL_COPY.untouched), "a channel nobody switched says so");
   for (const [channel, enabled] of [["whatsapp", false], ["instagram", true]]) {
     assert.ok(admin.includes(`aria-label="${AI_CHANNEL_COPY.action(channel, enabled)}"`), channel);
     assert.match(admin, new RegExp(`name="channel" value="${channel}"[^>]*/><input type="hidden" name="enabled" value="${enabled}"`, "u"));
   }
-  for (const markup of [html({ whatsapp: true, instagram: false, canManage: false }), html({ whatsapp: true, instagram: false, canManage: true }, true)]) {
+  for (const markup of [html({ whatsapp: true, instagram: false, canManage: false, changes: {} }),
+    html({ whatsapp: true, instagram: false, canManage: true, changes: {} }, true)]) {
     assert.doesNotMatch(markup, /<form|<button type="submit"/u);
     assert.ok(markup.includes(AI_CHANNEL_COPY.on) && markup.includes(AI_CHANNEL_COPY.off), "the state is still shown");
   }

@@ -6,6 +6,7 @@ import { getPlatformSalesLead } from "../platform-sales.ts";
 import { leadDirectionFromWord, type InboxLeadPaneData } from "./inbox-lead-pane.ts";
 import { readLeadChannel } from "./lead-channel-source.ts";
 import { readLeadSaleConditions } from "./lead-sale-conditions-source.ts";
+import { readSalesEvoRates } from "./sales-evo-rate-source.ts";
 import { readLeadInterest } from "./manual-lead-source.ts";
 
 /**
@@ -15,11 +16,14 @@ import { readLeadInterest } from "./manual-lead-source.ts";
  */
 export async function readInboxLeadPane(actor: ActivePlatformActor, leadId: string): Promise<InboxLeadPaneData | null> {
   if (!staffPresentationCan(actor, "sales.read") || !staffWorksSales(actor)) return null;
-  const [lead, conditions, channel, interest] = await Promise.all([
+  const canEdit = !isStaffPreview(actor) && staffHasPermission(actor, "lead.sales.workflow.manage");
+  const [lead, conditions, channel, interest, evoRates] = await Promise.all([
     getPlatformSalesLead(actor, leadId).catch(() => null),
     readLeadSaleConditions(actor, leadId).catch(() => null),
     readLeadChannel(actor, leadId).catch(() => null),
     readLeadInterest(actor, leadId).catch(() => null),
+    // Курс нужен только тому, кто правит сумму: вопрос «Оплата больше договора» (№14).
+    canEdit ? readSalesEvoRates(actor) : null,
   ]);
   if (lead === null) return null;
   return {
@@ -30,8 +34,8 @@ export async function readInboxLeadPane(actor: ActivePlatformActor, leadId: stri
     owner: lead.currentOwnerDisplayName,
     direction: leadDirectionFromWord(interest),
     channel: channel?.status === "available" ? channel.read : null,
-    conditions,
-    canEdit: !isStaffPreview(actor) && staffHasPermission(actor, "lead.sales.workflow.manage"),
+    conditions: conditions && { ...conditions, evoRates },
+    canEdit,
     canRemind: !isStaffPreview(actor) && staffHasPermission(actor, "staff.task.create"),
   };
 }

@@ -67,8 +67,59 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       WHERE p.organization_id = p_organization_id AND p.id = p_partner_id AND p.stage = 'partner')
 $$;
 
+-- Чем партнёр-лид достижим: номера и ники его чатов, затем телефон и почта клиента. Неоднозначный номер (несколько
+-- клиентов) не берётся.
+CREATE FUNCTION platform_private.b2b_lead_contacts(p_organization_id UUID, p_lead_id UUID)
+RETURNS TABLE(place INTEGER, channel TEXT, family TEXT, value TEXT, keys TEXT[])
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT x.place, x.channel, CASE WHEN x.channel IN ('phone', 'whatsapp') THEN 'phone' ELSE x.channel END, x.value,
+    platform_private.b2b_contact_keys(x.channel, x.value)
+  FROM (
+    SELECT 1 AS place, CASE WHEN b.chat_digits LIKE 'ig:%' THEN 'instagram' ELSE 'whatsapp' END AS channel,
+      CASE WHEN b.chat_digits LIKE 'ig:%' THEN '@' || substr(b.chat_digits, 4) ELSE '+' || b.chat_digits END AS value
+    FROM platform.communication_conversations AS c
+    JOIN platform_private.wazzup_chat_bindings AS b ON b.organization_id = c.organization_id AND b.conversation_id = c.id
+    WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id AND b.identity_state <> 'ambiguous'
+    UNION ALL
+    SELECT 2, 'phone', k.normalized_phone FROM platform.leads AS l
+    JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
+    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id AND k.normalized_phone IS NOT NULL
+    UNION ALL
+    SELECT 3, 'email', k.normalized_email FROM platform.leads AS l
+    JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
+    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id AND k.normalized_email IS NOT NULL
+  ) AS x
+  WHERE cardinality(platform_private.b2b_contact_keys(x.channel, x.value)) > 0
+$$;
+
+-- Лид человека, который уже ученик или клиент с продажей, или его семьи: клиентский чат этого лида; сам клиент лида;
+-- клиент с любым номером или почтой, которые лид отдал бы карточке (номер чата, телефон, почта), — номера во всех
+-- написаниях. Такому партнёр из воронки не открывает ни чатов, ни номера, ни почты.
+CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform.communication_conversations AS c
+      WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id
+        AND platform_private.b2b_client_chat(c.organization_id, c.id))
+    OR EXISTS (WITH x AS MATERIALIZED (SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id))
+      SELECT 1 FROM (
+        SELECT l.client_id AS id FROM platform.leads AS l
+        WHERE l.organization_id = p_organization_id AND l.id = p_lead_id
+        UNION ALL
+        SELECT k.id FROM x JOIN platform.clients AS k
+          ON k.organization_id = p_organization_id AND k.normalized_phone = ANY (x.keys)
+        WHERE x.family = 'phone'
+        UNION ALL
+        SELECT k.id FROM x JOIN platform.clients AS k
+          ON k.organization_id = p_organization_id AND k.normalized_email = ANY (x.keys)
+        WHERE x.family = 'email') AS person
+      WHERE EXISTS (SELECT 1 FROM platform.student_cases AS s WHERE s.organization_id = p_organization_id
+          AND s.canonical_client_id = person.id AND s.state <> 'closed')
+        OR EXISTS (SELECT 1 FROM platform.leads AS w WHERE w.organization_id = p_organization_id
+          AND w.client_id = person.id AND w.lifecycle_state = 'converted'))
+$$;
+
 -- Лид этого чата, побывавший в «Сотрудничестве», открывает чат, только пока он там. Чат, привязанный по этапу или
--- автоматически при открытом лиде, виден лишь с таким лидом того же партнёра.
+-- автоматически при открытом лиде, виден лишь с таким лидом того же партнёра; по этапу — ещё и не клиента или его семьи.
 CREATE OR REPLACE FUNCTION platform_private.b2b_partner_chat(p_organization_id UUID, p_conversation_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
@@ -83,6 +134,7 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND CASE pc.linked_by
         WHEN 'staff' THEN TRUE
         WHEN 'stage' THEN stage_lead.partner_id = pc.partner_id
+          AND NOT platform_private.b2b_client_lead(c.organization_id, c.canonical_lead_id)
         ELSE stage_lead.partner_id = pc.partner_id OR NOT EXISTS (SELECT 1 FROM platform.leads AS l
           WHERE l.organization_id = c.organization_id AND l.client_id = c.canonical_client_id
             AND l.lifecycle_state = 'open')
@@ -125,49 +177,6 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 3. Переход на этап.
 -- ---------------------------------------------------------------------------
--- Чем партнёр-лид достижим: номера и ники его чатов, затем телефон и почта клиента. Неоднозначный номер (несколько
--- клиентов) не берётся.
-CREATE FUNCTION platform_private.b2b_lead_contacts(p_organization_id UUID, p_lead_id UUID)
-RETURNS TABLE(place INTEGER, channel TEXT, family TEXT, value TEXT, keys TEXT[])
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT x.place, x.channel, CASE WHEN x.channel IN ('phone', 'whatsapp') THEN 'phone' ELSE x.channel END, x.value,
-    platform_private.b2b_contact_keys(x.channel, x.value)
-  FROM (
-    SELECT 1 AS place, CASE WHEN b.chat_digits LIKE 'ig:%' THEN 'instagram' ELSE 'whatsapp' END AS channel,
-      CASE WHEN b.chat_digits LIKE 'ig:%' THEN '@' || substr(b.chat_digits, 4) ELSE '+' || b.chat_digits END AS value
-    FROM platform.communication_conversations AS c
-    JOIN platform_private.wazzup_chat_bindings AS b ON b.organization_id = c.organization_id AND b.conversation_id = c.id
-    WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id AND b.identity_state <> 'ambiguous'
-    UNION ALL
-    SELECT 2, 'phone', k.normalized_phone FROM platform.leads AS l
-    JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
-    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id AND k.normalized_phone IS NOT NULL
-    UNION ALL
-    SELECT 3, 'email', k.normalized_email FROM platform.leads AS l
-    JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
-    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id AND k.normalized_email IS NOT NULL
-  ) AS x
-  WHERE cardinality(platform_private.b2b_contact_keys(x.channel, x.value)) > 0
-$$;
-
--- Лид человека, который уже ученик или клиент с продажей: сам, или клиент с тем же телефоном или почтой (семья), или
--- чат этого лида клиентский. Его номер и почту партнёр из воронки не получает — как и чат (b2b_client_chat).
-CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID)
-RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT EXISTS (SELECT 1 FROM platform.communication_conversations AS c
-      WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id
-        AND platform_private.b2b_client_chat(c.organization_id, c.id))
-    OR EXISTS (SELECT 1 FROM platform.leads AS l
-      JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
-      JOIN platform.clients AS same ON same.organization_id = k.organization_id
-        AND (same.id = k.id OR same.normalized_email = k.normalized_email OR same.normalized_phone = k.normalized_phone)
-      WHERE l.organization_id = p_organization_id AND l.id = p_lead_id
-        AND (EXISTS (SELECT 1 FROM platform.student_cases AS s WHERE s.organization_id = same.organization_id
-            AND s.canonical_client_id = same.id AND s.state <> 'closed')
-          OR EXISTS (SELECT 1 FROM platform.leads AS w WHERE w.organization_id = same.organization_id
-            AND w.client_id = same.id AND w.lifecycle_state = 'converted')))
-$$;
-
 -- Контакт, взятый у лида, открыт, пока на этапе есть не клиентский лид этой карточки с тем же номером или почтой:
 -- исправленный в лиде адрес прежний закрывает.
 CREATE FUNCTION platform_private.b2b_contact_open(p_organization_id UUID, p_partner_id UUID, p_from_lead BOOLEAN,
@@ -247,7 +256,7 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
   FROM (SELECT translate(lower(COALESCE(p_text, '')), 'ё', 'е') AS text) AS t
 $$;
 
--- Чаты лида открываются его партнёру, если они не клиентские и не заняты другим партнёром. История такого чата — разговор
+-- Чаты лида открываются его партнёру, если лид не клиент и не семья клиента, а чат не занят другим партнёром. История такого чата — разговор
 -- продаж: из неё действует только прямой отказ, а «не звоните, я на уроке» партнёра «Не писать» не делает.
 CREATE FUNCTION platform_private.b2b_link_lead_chats(p_organization_id UUID, p_lead_id UUID, p_partner_id UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -259,7 +268,7 @@ BEGIN
     FROM platform.communication_conversations AS c
     JOIN platform_private.wazzup_chat_bindings AS b ON b.organization_id = c.organization_id AND b.conversation_id = c.id
     WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id AND b.identity_state <> 'ambiguous'
-      AND NOT platform_private.b2b_client_chat(c.organization_id, c.id)
+      AND NOT platform_private.b2b_client_lead(p_organization_id, p_lead_id)
     ON CONFLICT (organization_id, conversation_id) DO NOTHING
     RETURNING conversation_id
   LOOP
@@ -343,7 +352,7 @@ BEGIN
       CASE WHEN v_created THEN 'b2b.lead.add' ELSE 'b2b.lead.link' END, v_partner,
       jsonb_build_object('leadId', p_lead_id), gen_random_uuid());
   END IF;
-  -- Контакт лида дописывается, только если он ничей (чужой партнёр его не получает) и лид не клиентский.
+  -- Контакт лида дописывается, только если он ничей (чужой партнёр его не получает) и лид не клиент и не семья.
   FOR v_contact IN SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id) AS x
     WHERE NOT platform_private.b2b_client_lead(p_organization_id, p_lead_id) ORDER BY x.place LOOP
     IF platform_private.b2b_partner_by_keys(p_organization_id, v_contact.family, v_contact.keys) IS NULL THEN

@@ -5,7 +5,8 @@
 -- chat to it; moving away or closing shuts the chat and the lead-made partner to the agent at once; moving back makes no
 -- second partner; a phone taken from a lead never diverts later messages or calls from sales until a partnership is
 -- confirmed by a person; only a direct refusal counts from a sales chat; a card nobody touched is deleted with the move;
--- a client family's contacts never open through a lead; a failure inside the partners code never fails the move.
+-- neither the chats nor the contacts of a client or a client's family open through a lead; a failure inside the partners
+-- code never fails the move.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 \echo B2B_LEADS_SUITE_START
@@ -410,6 +411,34 @@ SELECT pg_temp.f_assert(pg_temp.f_linked('996000053006') IS NOT NULL AND pg_temp
     WHERE c.partner_id IN (pg_temp.f_linked('996000053006'), pg_temp.f_linked('996000053030')))
   AND pg_temp.f_allowed('family@b2bl.example.invalid') IS NULL,
   'a client family gets a card, but no number and no e-mail on it');
+SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053030'))
+  AND position('Вопрос тёти' IN COALESCE(pg_temp.f_agent(pg_temp.f_linked('996000053030'))::TEXT, '')) = 0,
+  'nor is the relative''s chat opened');
+-- Семья узнаётся по номеру в любом написании и по номеру чата; чат, открытый раньше, тоже закрывается.
+SELECT k.id AS f_parent, k.phone AS f_parent_phone FROM platform.clients AS k
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053006') AS l) \gset
+SELECT pg_temp.f_person('b2bl-fr', '996000053035', 'Вопрос дяди', 'Дядя Вымышленный');
+UPDATE platform.clients SET phone = '0000053035', normalized_phone = '0000053035' WHERE id = :'f_parent';
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053035', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053035') IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id = pg_temp.f_linked('996000053035'))
+  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000053035')), 'the same number written another way is family');
+SELECT pg_temp.f_person('b2bl-fq', '996000053036', 'Вопрос колледжа', 'Колледж Вымышленный');
+UPDATE platform.clients AS k SET phone = '+996000053037', normalized_phone = '+996000053037'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053036') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053036', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053036') AS f_q36 \gset
+SELECT pg_temp.f_assert(position('Вопрос колледжа' IN pg_temp.f_agent(:'f_q36')::TEXT) > 0
+  AND pg_temp.f_agent(:'f_q36') -> 'contacts' <> '[]'::JSONB, 'not family yet: chat and numbers open');
+UPDATE platform.clients SET phone = '+996000053036', normalized_phone = '+996000053036' WHERE id = :'f_parent';
+SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053036'))
+  AND position('Вопрос колледжа' IN pg_temp.f_agent(:'f_q36')::TEXT) = 0
+  AND pg_temp.f_agent(:'f_q36') -> 'contacts' = '[]'::JSONB, 'the chat number is a family''s now: chat and numbers close');
+UPDATE platform.clients SET phone = :'f_parent_phone',
+  normalized_phone = platform_private.normalize_person_phone(:'f_parent_phone') WHERE id = :'f_parent';
 
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset

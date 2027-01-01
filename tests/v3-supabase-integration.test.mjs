@@ -30,6 +30,10 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agent.ts",
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    // Пакеты ночного автоответа (01.01.2027): разрешение администратора, чтение и действие сессией сотрудника.
+    "ai-auto-packages-actions.ts",
+    "ai-auto-packages-source.ts",
+    "ai-auto-packages.ts",
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "b2b.ts", // «Партнёры»: разбор ответов, коды и слова, без Supabase

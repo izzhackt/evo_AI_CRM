@@ -294,7 +294,10 @@ BEGIN
     'state', COALESCE(account.state, 'none'), 'address', account.address, 'errorCode', account.error_code,
     'connectedAt', account.connected_at, 'syncedAt', account.synced_at, 'checkedAt', account.checked_at,
     'loading', account.organization_id IS NOT NULL AND (account.pending_load IS NOT NULL OR account.history_id IS NULL),
-    'addresses', (SELECT count(DISTINCT t.address) FROM platform_private.b2b_gmail_targets(p_organization_id) AS t));
+    'addresses', (SELECT count(DISTINCT t.address) FROM platform_private.b2b_gmail_targets(p_organization_id) AS t),
+    -- Сколько писем удалит «Отключить»: загруженные из ящика.
+    'letters', (SELECT count(*) FROM platform_private.b2b_messages AS m
+      WHERE m.organization_id = p_organization_id AND m.mailbox));
 END
 $$;
 
@@ -350,7 +353,8 @@ BEGIN
     RAISE EXCEPTION 'b2b_gmail_invalid' USING ERRCODE = '22023';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('evo:b2b:' || p_organization_id::TEXT, 0));
-  -- При повторном подключении позиция, загруженные адреса и дата первого подключения остаются: догружаем только новое.
+  -- Дата первого подключения остаётся всегда. Позиция и загруженные адреса остаются, если доступ просто пропал
+  -- (догружаем только новое); после «Отключить» они пусты, и письма загружаются заново.
   INSERT INTO platform_private.b2b_gmail_accounts AS a (organization_id, address, token_ciphertext, connected_by_membership_id)
   VALUES (p_organization_id, p_address, p_token_ciphertext, p_membership_id)
   ON CONFLICT (organization_id) DO UPDATE SET token_ciphertext = excluded.token_ciphertext, state = 'connected',
@@ -374,22 +378,30 @@ CREATE FUNCTION platform.b2b_gmail_disconnect_v1(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor RECORD;
+  v_letters INTEGER;
 BEGIN
   SELECT * INTO actor FROM platform_private.b2b_actor(p_organization_id);
   PERFORM pg_advisory_xact_lock(hashtextextended('evo:b2b:' || p_organization_id::TEXT, 0));
   DELETE FROM platform_private.b2b_gmail_oauth_states AS s WHERE s.organization_id = p_organization_id;
-  -- Токен удаляется. Позиция и дата первого подключения остаются для следующего раза.
+  -- Токен удаляется, позиция сбрасывается (письма ниже удаляются, следующее подключение загрузит их заново). Дата
+  -- первого подключения остаётся: «не пишите» из писем после неё не теряется.
   UPDATE platform_private.b2b_gmail_accounts AS a SET state = 'disconnected', token_ciphertext = NULL, error_code = NULL,
-    lease_token = NULL, lease_until = NULL
+    history_id = NULL, synced_addresses = '{}', pending_load = NULL, synced_at = NULL, lease_token = NULL, lease_until = NULL
   WHERE a.organization_id = p_organization_id AND a.state <> 'disconnected';
   IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_connected'); END IF;
   UPDATE platform_private.b2b_gmail_outbox AS o SET state = 'unknown', finished_at = clock_timestamp()
   WHERE o.organization_id = p_organization_id AND o.state = 'sending';
+  -- Загруженное из ящика после отключения не хранится (дополнение Google Workspace об ИИ). Остаются архив, письма,
+  -- написанные в CRM, и «не пишите»; у писем архива убирается только то, что дописал Gmail.
+  DELETE FROM platform_private.b2b_messages AS m WHERE m.organization_id = p_organization_id AND m.mailbox;
+  GET DIAGNOSTICS v_letters = ROW_COUNT;
+  UPDATE platform_private.b2b_messages AS m SET gmail_message_id = NULL, gmail_thread_id = NULL, mail_message_id = NULL
+  WHERE m.organization_id = p_organization_id AND m.imported AND m.gmail_message_id IS NOT NULL;
   INSERT INTO platform.audit_events (organization_id, actor_kind, actor_profile_id, actor_principal, actor_membership_id,
     action, resource_type, resource_id, after_state, reason, request_id)
   VALUES (p_organization_id, 'user', actor.profile_id, 'staff', actor.membership_id, 'b2b.gmail.disconnect', 'b2b_gmail',
-    p_organization_id, '{}'::JSONB, 'B2B Gmail connection', gen_random_uuid());
-  RETURN jsonb_build_object('status', 'disconnected');
+    p_organization_id, jsonb_build_object('lettersDeleted', v_letters), 'B2B Gmail connection', gen_random_uuid());
+  RETURN jsonb_build_object('status', 'disconnected', 'letters', v_letters);
 END
 $$;
 
@@ -572,7 +584,8 @@ BEGIN
           -- Если черновик успели поправить, записываем то, что ушло на самом деле.
           UPDATE platform_private.b2b_messages AS m SET body = o.body FROM platform_private.b2b_gmail_outbox AS o
           WHERE v_from_outbox AND o.message_id = m.id AND m.id = v_existing AND m.status = 'sent';
-          UPDATE platform_private.b2b_messages AS m SET subject = left(v_subject, 200), sender = left(v_sender, 500),
+          -- Тему из Gmail в запись из CRM не переносим: запись читает и агент, а темы писем из ящика ему нельзя.
+          UPDATE platform_private.b2b_messages AS m SET sender = left(v_sender, 500),
             recipients = left(v_recipients, 5000), gmail_message_id = v_gmail, gmail_thread_id = v_thread,
             mail_message_id = v_rfc WHERE m.id = v_existing AND m.status = 'sent' AND m.gmail_message_id IS NULL;
           UPDATE platform_private.b2b_gmail_outbox AS o SET state = 'sent', finished_at = clock_timestamp()
@@ -813,7 +826,9 @@ BEGIN
   IF attempt.state = 'sent' THEN RETURN jsonb_build_object('status', 'sent'); END IF;
   IF p_outcome = 'sent' THEN
     PERFORM platform_private.b2b_mark_sent(p_organization_id, p_message_id, 'gmail', clock_timestamp());
-    UPDATE platform_private.b2b_messages AS m SET subject = attempt.subject, body = attempt.body,
+    -- Тему записи не трогаем: у ответа без темы ушедшая «Re: …» собрана из темы письма партнёра, а запись из CRM читает
+    -- и агент. Что ушло на самом деле, хранит b2b_gmail_outbox.
+    UPDATE platform_private.b2b_messages AS m SET body = attempt.body,
       recipients = attempt.to_address, sender = 'evoadmissions@gmail.com',
       gmail_message_id = COALESCE(m.gmail_message_id, p_gmail_id),
       gmail_thread_id = COALESCE(m.gmail_thread_id, p_thread_id)

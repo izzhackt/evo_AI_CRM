@@ -141,7 +141,7 @@ SELECT pg_temp.m_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_gmail_acc
 SELECT pg_temp.m_assert(pg_temp.m_connect(1, 'evoadmissions@gmail.com') ->> 'status' = 'connected', 'the admin connects');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_status_v1(%L)', pg_temp.m_org()))
   - ARRAY['connectedAt'] = jsonb_build_object('state', 'connected', 'address', 'evoadmissions@gmail.com', 'errorCode', NULL,
-    'syncedAt', NULL, 'checkedAt', NULL, 'loading', TRUE, 'addresses', 3), 'status shows no token');
+    'syncedAt', NULL, 'checkedAt', NULL, 'loading', TRUE, 'addresses', 3, 'letters', 0), 'status shows no token');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_token_v1(%L)', pg_temp.m_org())) ->> 'error'
   = '42501', 'no browser call returns the token');
 -- Письма до подключения — история; всё, что позже, новое.
@@ -348,8 +348,11 @@ SELECT pg_temp.m_assert(pg_temp.m_end((SELECT id FROM m_send), pg_temp.m_rq()::T
 SELECT pg_temp.m_assert(pg_temp.m_end((SELECT id FROM m_send), (SELECT first ->> 'attempt' FROM m_send), 'sent', 'e1')
   ->> 'status' = 'sent', 'sent');
 SELECT pg_temp.m_assert((pg_temp.m_row('e1')).status = 'sent' AND (pg_temp.m_row('e1')).sent_via = 'gmail'
-  AND (pg_temp.m_row('e1')).subject = 'Re: Offer' AND (pg_temp.m_row('e1')).recipients = 'second@a.invalid'
-  AND NOT (pg_temp.m_row('e1')).imported, 'the CRM row itself is the sent letter');
+  AND (pg_temp.m_row('e1')).recipients = 'second@a.invalid' AND NOT (pg_temp.m_row('e1')).imported,
+  'the CRM row itself is the sent letter');
+SELECT pg_temp.m_assert(COALESCE((pg_temp.m_row('e1')).subject, '') = '' AND (SELECT subject = 'Re: Offer'
+  FROM platform_private.b2b_gmail_outbox WHERE message_id = (SELECT id FROM m_send)),
+  'a partner''s subject is sent but not copied into the row the agent reads');
 SELECT pg_temp.m_assert((pg_temp.m_partner(501)).next_reminder_on = (now() AT TIME ZONE 'Asia/Bishkek')::DATE + 4,
   'the reminder starts');
 SELECT pg_temp.m_claim();
@@ -470,28 +473,48 @@ SELECT pg_temp.m_assert((SELECT error_code = 'failed' FROM platform_private.b2b_
   WHERE organization_id = pg_temp.m_org()), 'and stored as a known one');
 
 -- ---------------------------------------------------------------------------
--- 13. Disconnect deletes the token and stops everything.
+-- 13. «Отключить»: токен и загруженные из ящика письма удаляются, архив и письма из CRM остаются.
 -- ---------------------------------------------------------------------------
+CREATE TEMP TABLE m_before AS SELECT
+  (SELECT count(*) FROM platform_private.b2b_messages WHERE organization_id = pg_temp.m_org() AND mailbox) AS mailbox,
+  (SELECT count(*) FROM platform_private.b2b_messages WHERE organization_id = pg_temp.m_org() AND NOT mailbox) AS own;
+GRANT SELECT ON m_before TO authenticated;
+SELECT pg_temp.m_assert((SELECT mailbox > 5 AND own > 5 FROM m_before), 'there is something of both kinds');
+SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_status_v1(%L)', pg_temp.m_org())) -> 'letters'
+  = (SELECT to_jsonb(mailbox) FROM m_before), 'the admin is told how many letters will be deleted');
 SELECT pg_temp.m_assert(pg_temp.m_as(3, format('SELECT platform.b2b_gmail_disconnect_v1(%L)', pg_temp.m_org())) ->> 'error'
   = '42501', 'sales cannot disconnect');
-SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_disconnect_v1(%L)', pg_temp.m_org())) ->> 'status'
-  = 'disconnected', 'the admin disconnects');
-SELECT pg_temp.m_assert((SELECT token_ciphertext IS NULL AND state = 'disconnected'
-  FROM platform_private.b2b_gmail_accounts WHERE organization_id = pg_temp.m_org()), 'the token is gone');
+SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_disconnect_v1(%L)', pg_temp.m_org()))
+  = (SELECT jsonb_build_object('status', 'disconnected', 'letters', mailbox) FROM m_before), 'the admin disconnects');
+SELECT pg_temp.m_assert((SELECT token_ciphertext IS NULL AND state = 'disconnected' AND history_id IS NULL
+  AND synced_addresses = '{}' AND pending_load IS NULL
+  FROM platform_private.b2b_gmail_accounts WHERE organization_id = pg_temp.m_org()), 'the token and the position are gone');
+SELECT pg_temp.m_assert((SELECT count(*) FROM platform_private.b2b_messages WHERE organization_id = pg_temp.m_org()
+  AND mailbox) = 0 AND (SELECT count(*) FROM platform_private.b2b_messages WHERE organization_id = pg_temp.m_org())
+  = (SELECT own FROM m_before), 'only the mailbox letters are deleted');
+SELECT pg_temp.m_assert((SELECT body = 'Archive text' AND imported AND gmail_message_id IS NULL
+  AND gmail_thread_id IS NULL AND mail_message_id IS NULL FROM platform_private.b2b_messages
+  WHERE partner_id = pg_temp.m_id(502) AND subject = 'Partnership'), 'the archive letter stays as it was imported');
+SELECT pg_temp.m_assert((SELECT status = 'sent' AND sent_via = 'gmail' AND body = 'Здравствуйте! Вот условия.'
+  FROM platform_private.b2b_messages WHERE id = (SELECT id FROM m_send)), 'a letter sent from the CRM stays');
+SELECT pg_temp.m_assert((pg_temp.m_partner(504)).do_not_contact, '«do not write» stays');
+SELECT pg_temp.m_assert((SELECT after_state FROM platform.audit_events WHERE organization_id = pg_temp.m_org()
+  AND action = 'b2b.gmail.disconnect' ORDER BY created_at DESC LIMIT 1)
+  = (SELECT jsonb_build_object('lettersDeleted', mailbox) FROM m_before), 'the journal keeps the count, no text');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_status_v1(%L)', pg_temp.m_org())) ->> 'state' = 'none'
   AND pg_temp.m_svc(format('SELECT platform.b2b_gmail_token_v1(%L)', pg_temp.m_org())) ->> 'status' = 'not_connected',
   'shown as not connected, no token to give');
 SELECT pg_temp.m_assert(pg_temp.m_claim() ->> 'status' = 'not_connected', 'no more sync');
 SELECT pg_temp.m_assert(pg_temp.m_begin((SELECT id FROM m_send3), 'hello@b.invalid', 'Programs', 'Отвечаю на вопрос.')
   ->> 'reason' = 'gmail_not_connected', 'no more sending');
-SELECT pg_temp.m_assert(EXISTS (SELECT 1 FROM platform_private.b2b_messages WHERE gmail_message_id = 'b2'),
-  'stored letters stay until the owner decides otherwise');
--- «Не пишите», пришедшее пока ящик был отключён, после подключения действует: дата первого подключения осталась.
+-- Новое подключение грузит ящик целиком: письма возвращаются, «не пишите» из них действует, дата первого
+-- подключения осталась.
 SELECT pg_temp.m_assert(pg_temp.m_connect(1, 'evoadmissions@gmail.com') ->> 'status' = 'connected', 'connected again');
 UPDATE platform_private.b2b_partners SET do_not_contact = FALSE, do_not_contact_reason = NULL WHERE id = pg_temp.m_id(504);
-SELECT pg_temp.m_claim();
-SELECT pg_temp.m_store(pg_temp.m_letter('a18', '2026-08-20T10:00:00Z', 'desk@d.invalid', 'evoadmissions@gmail.com', 'Stop',
-  'Не пишите нам.', '{"ownText":"Не пишите нам."}'));
+SELECT pg_temp.m_assert(pg_temp.m_claim() ->> 'historyId' IS NULL, 'a full load again');
+SELECT pg_temp.m_assert(pg_temp.m_store(pg_temp.m_letter('a18', '2026-08-20T10:00:00Z', 'desk@d.invalid',
+  'evoadmissions@gmail.com', 'Stop', 'Не пишите нам.', '{"ownText":"Не пишите нам."}')) ->> 'stored' = '1',
+  'the letter comes back');
 SELECT pg_temp.m_assert((pg_temp.m_partner(504)).do_not_contact, 'the stop from the gap is not lost');
 
 \echo B2B_GMAIL_SUITE_PASSED

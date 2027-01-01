@@ -16,6 +16,7 @@ import {
   type AiAgentTriggerKind,
 } from "../ai-agents/contract.ts";
 import { AI_AGENT_BRAIN_RPC, parseAiAgentBrain, type AiAgentBrain } from "../ai-agents/brain.ts";
+import { AI_AGENT_AUTOPILOT_RPC, parseAutopilotView, type AutopilotView } from "../ai-agents/autopilot.ts";
 import { AI_AGENTS_POWER_RPC, parseAiAgentsPower, type AiAgentsPower } from "../ai-agents/power.ts";
 import {
   aiAgentRunIsActive,
@@ -59,6 +60,17 @@ async function read<T>(name: string, args: Record<string, unknown>, parse: (valu
   } catch {
     return { status: "unavailable" };
   }
+}
+
+/** Авторежим куратора: режим, сделанное за сутки, что ждёт человека и что он сделал бы сейчас. */
+export function readAiAgentAutopilot(actor: ActivePlatformActor, key: AiAgentKey): Promise<AiAgentsRead<AutopilotView>> {
+  const preview = aiAgentPreviewKeys(actor);
+  if (preview && !preview.includes(key)) return Promise.resolve({ status: "denied" });
+  return read(AI_AGENT_AUTOPILOT_RPC.view, { p_organization_id: actor.organizationId, p_agent_key: key }, (value) => {
+    const view = parseAutopilotView(value);
+    if (!view) throw new Error("ai_agent_autopilot_shape");
+    return view;
+  });
 }
 
 /** Выключены ли все агенты (496). Не прочиталось (нет миграции или права) — `null`: экран про это ничего не говорит. */

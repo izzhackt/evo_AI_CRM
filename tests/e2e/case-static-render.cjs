@@ -330,7 +330,7 @@ function work(fields = {}) {
 }
 
 // «Предложить шаг» и «Передача» (миграция 383): синтетические предложение агента и страница передачи.
-const AGENT_IDS = { nextStepRequestId: uuid("77777777", 1) };
+const AGENT_IDS = { nextStepRequestId: uuid("77777777", 1), proposals: [], proposalsRead: "ready", proposalsEditable: true };
 const AGENT_SUGGESTION = {
   id: uuid("77777777", 3), studentCaseId: CASE_ID, text: "Запросить у студента скан загранпаспорта и аттестата", dueOn: "2026-09-25",
   assigneeMembershipId: ME, assigneeName: "Айгүл Осмонова", reason: "В деле нет скана паспорта, а срок подачи через три недели",

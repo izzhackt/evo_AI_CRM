@@ -1,5 +1,6 @@
 import type { PaymentDetailsRead } from "@/lib/v3/student-receipts-source";
 import type { PlatformWhatsAppTransport } from "@/lib/platform-whatsapp-transport";
+import type { B2bGmailView } from "@/lib/v3/b2b-gmail";
 import type { AccountDeletionOpenCount } from "@/lib/account-deletion-contract";
 import type { TimelineVideosRead } from "@/lib/timeline-videos-contract";
 import type { CountryCuratorDirection, CountryCuratorsRead } from "@/lib/country-curator-contract";
@@ -61,6 +62,8 @@ export type SettingsNextProps = Readonly<{
   integrationsHref: string;
   deletionOpen: AccountDeletionOpenCount | null;
   whatsapp?: SettingsWhatsApp;
+  /** «Gmail для B2B» (раздел «Интеграции», только администратору). */
+  b2bGmail?: Readonly<{ view: B2bGmailView; notice?: string }>;
   staff?: Readonly<{
     data: StaffWorkspaceData;
     roles: StaffRoleWorkspace;

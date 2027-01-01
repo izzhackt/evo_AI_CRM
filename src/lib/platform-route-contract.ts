@@ -451,6 +451,9 @@ export function isChatAvatarApi(path: string): boolean {
   return INBOX_AVATAR_PATH.test(path);
 }
 
+/** Возврат из Google после входа в ящик «Партнёров»: маршрут сам проверяет администратора. */
+const B2B_GMAIL_CALLBACK_PATH = "/api/v3/b2b-gmail/callback";
+
 export function isConnectedPlatformApi(path: string): boolean {
   return (
     path === "/api/v3/knowledge/search-canonical" ||
@@ -502,6 +505,7 @@ export function isConnectedPlatformApi(path: string): boolean {
     path === WHATSAPP_CONNECT_API_PATH ||
     path === PAYMENT_DETAILS_API_PATH ||
     path === PAYMENT_DETAILS_QR_API_PATH ||
+    path === B2B_GMAIL_CALLBACK_PATH ||
     path === TIMELINE_VIDEOS_API_PATH ||
     STUDENT_RECEIPT_DOWNLOAD_PATH.test(path) ||
     isConnectedPlatformPrivateApi(path)

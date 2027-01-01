@@ -634,7 +634,36 @@ SELECT pg_temp.w_assert((SELECT count(*) = 2 AND bool_and(c.queue = 'sales') FRO
   AND :'sc2_auth'::JSONB ->> 'reason' = 'student_chat',
   'sold client: ' || :'sc1_due' || :'sc2_auth');
 
--- 13d. The morning summary hands the model only chats the night mode may serve: partner, student and client chats stay
+-- 13d. A parent writing from their own number: the anketa of a student in work records it (the common route does not read
+--      the anketa). The night mode leaves the chat to people; the parent of a finished student stays sales, like the student.
+SELECT pg_temp.w_inbound('aw-pa1', '996000007063') AS pa1 \gset
+SELECT pg_temp.w_inbound('aw-pa2', '77000007064') AS pa2 \gset
+SELECT pg_temp.w_inbound('aw-pa3', '996000007065') AS pa3 \gset
+SELECT pg_temp.w_scheduled(:'pa2'::JSONB) AS pa2_d \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases (id, organization_id, source_key, student_display_name, current_scope_id,
+  current_scope_version, responsible_sales_membership_id, canonical_client_id, state, current_curator_membership_id,
+  handoff_at, closed_at)
+SELECT pg_temp.w_id(c.n), pg_temp.w_id(1), 'aw-parent-case-' || c.n, 'Студент Выдуманный', pg_temp.w_id(9301), 1,
+  pg_temp.w_id(9302), gen_random_uuid(), CASE WHEN c.done THEN 'closed' ELSE 'pending' END::platform.student_case_state,
+  CASE WHEN c.done THEN pg_temp.w_id(9302) END, CASE WHEN c.done THEN now() END, CASE WHEN c.done THEN now() END
+FROM (VALUES (9201, FALSE), (9202, TRUE)) AS c(n, done);
+INSERT INTO platform.student_profile_fields (organization_id, student_case_id, student_profile_id, field_key, value,
+  review_state, profile_revision)
+SELECT pg_temp.w_id(1), pg_temp.w_id(f.n), pg_temp.w_id(f.n + 200), f.field, f.phone, 'needs_review', 1
+FROM (VALUES (9201, 'father_mobile_phone', '000 007 063'), (9201, 'mother_mobile_phone', '8 700 000 70 64'),
+  (9202, 'father_mobile_phone', '+996 000 007 065')) AS f(n, field, phone);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_due(:'pa1'::JSONB) AS pa1_due \gset
+SELECT pg_temp.w_authorize(:'pa2_d') AS pa2_auth \gset
+SELECT pg_temp.w_due(:'pa3'::JSONB) AS pa3_due \gset
+SELECT pg_temp.w_assert(
+  platform_private.inbound_route_v1(pg_temp.w_id(1), (:'pa1'::JSONB ->> 'c')::UUID) ->> 'route' = 'sales'
+  AND :'pa1_due'::JSONB ->> 'reasonCode' = 'student_chat' AND :'pa2_auth'::JSONB ->> 'authorized' = 'false'
+  AND :'pa2_auth'::JSONB ->> 'reason' = 'student_chat' AND :'pa3_due'::JSONB ->> 'status' = 'considering',
+  'parents: ' || :'pa1_due' || :'pa2_auth' || :'pa3_due');
+
+-- 13e. The morning summary hands the model only chats the night mode may serve: partner, student and client chats stay
 --      counted in the summary, their text is not sent for qualification.
 UPDATE platform_private.ai_autosend_log SET interval_end = clock_timestamp() - INTERVAL '1 second'
 WHERE organization_id = pg_temp.w_id(1);
@@ -646,10 +675,12 @@ SELECT pg_temp.w_assert(
   EXISTS (SELECT 1 FROM jsonb_array_elements(:'m_ctx'::JSONB -> 'chats') c
     WHERE c ->> 'conversationId' = :'ab2'::JSONB ->> 'c')
   AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'m_ctx'::JSONB -> 'chats') c WHERE c ->> 'conversationId'
-    IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c'))
-  AND (SELECT count(*) = 4 FROM platform_private.ai_autosend_summaries s, jsonb_array_elements(s.items) i
+    IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c', :'pa1'::JSONB ->> 'c',
+      :'pa2'::JSONB ->> 'c'))
+  AND (SELECT count(*) = 6 FROM platform_private.ai_autosend_summaries s, jsonb_array_elements(s.items) i
     WHERE s.organization_id = pg_temp.w_id(1) AND i ->> 'conversationId'
-      IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c')),
+      IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c', :'pa1'::JSONB ->> 'c',
+        :'pa2'::JSONB ->> 'c')),
   'summary chats: ' || :'m_due' || (:'m_ctx'::JSONB - 'models')::TEXT);
 
 -- 14. Autosend disabled (the shipped default) refuses «due» altogether.

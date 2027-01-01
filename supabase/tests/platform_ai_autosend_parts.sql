@@ -579,6 +579,18 @@ SELECT pg_temp.k_part_stops('996000009108',
     WHERE id = (SELECT c.canonical_lead_id FROM platform.communication_conversations c WHERE c.id = ''{c}'');
     SET LOCAL session_replication_role = origin',
   'SELECT 1', 'student_chat');
+-- The chat's number turns out to be a parent phone in the anketa of a student in work, while the files wait.
+SELECT pg_temp.k_part_stops('996000009109',
+  'SET LOCAL session_replication_role = replica; INSERT INTO platform.student_cases (id, organization_id, source_key,
+      student_display_name, current_scope_id, current_scope_version, responsible_sales_membership_id, canonical_client_id,
+      state) VALUES (pg_temp.k_id(9201), pg_temp.k_id(1), ''pk-parent-case'', ''Студент Выдуманный'', pg_temp.k_id(401), 1,
+      pg_temp.k_id(302), gen_random_uuid(), ''pending''); INSERT INTO platform.student_profile_fields (organization_id,
+      student_case_id, student_profile_id, field_key, value, review_state, profile_revision) VALUES (pg_temp.k_id(1),
+      pg_temp.k_id(9201), pg_temp.k_id(9401), ''father_mobile_phone'', ''000 009 109'', ''needs_review'', 1);
+    SET LOCAL session_replication_role = origin',
+  'SET LOCAL session_replication_role = replica; DELETE FROM platform.student_profile_fields
+      WHERE student_case_id = pg_temp.k_id(9201); DELETE FROM platform.student_cases WHERE id = pg_temp.k_id(9201);
+    SET LOCAL session_replication_role = origin', 'student_chat');
 -- The package is edited and allowed again before the files go: the old copy does not leave.
 SELECT pg_temp.k_inbound('pk-edit', '996000009105') AS ce \gset
 SELECT pg_temp.k_answered(:'ce'::JSONB, :'pk_p1') AS de \gset

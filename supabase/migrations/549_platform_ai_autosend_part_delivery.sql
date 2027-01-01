@@ -124,7 +124,11 @@ BEGIN
   END IF;
   -- Общий разбор входящих (539): пока часть ждала, человек мог стать клиентом.
   CASE platform_private.inbound_route_v1(p_log.organization_id, p_log.conversation_id) ->> 'route'
-    WHEN 'sales' THEN NULL;
+    WHEN 'sales' THEN
+      -- Родитель со своего номера: телефон в анкете действующего студента.
+      IF platform_private.ai_autosend_parent_chat(p_log.organization_id, p_log.conversation_id) THEN
+        RETURN 'student_chat';
+      END IF;
     WHEN 'student' THEN RETURN 'student_chat';
     WHEN 'partner' THEN RETURN 'b2b_chat';
     ELSE RETURN 'not_sales';

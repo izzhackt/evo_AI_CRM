@@ -263,6 +263,37 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
             THEN '8' || substr(split_part(w.normalized_chat_id, '@', 1), 2) END)))
 $$;
 
+-- Родитель действующего студента пишет со своего номера. Разбор 539 анкету не смотрит, поэтому ночной режим сверяет
+-- номер этого чата с телефонами отца и матери из анкет незакрытых дел (разбор написаний как в 306 и запись через «8»,
+-- как у партнёров). Закрытое дело, как и у самого студента по 539, уже продажи. Индекс — чтобы не обходить все анкеты.
+CREATE INDEX student_profile_fields_parent_phone_idx ON platform.student_profile_fields
+  (organization_id, (right(regexp_replace(value, '[^0-9]', '', 'g'), 7)))
+  WHERE field_key IN ('father_mobile_phone', 'mother_mobile_phone') AND value IS NOT NULL;
+
+CREATE FUNCTION platform_private.ai_autosend_parent_chat(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM (
+      SELECT b.chat_digits AS digits FROM platform_private.wazzup_chat_bindings b
+        WHERE b.organization_id = p_organization_id AND b.conversation_id = p_conversation_id
+          AND b.chat_digits NOT LIKE 'ig:%'
+      UNION ALL
+      SELECT split_part(w.normalized_chat_id, '@', 1) FROM platform_private.waha_direct_chat_bindings w
+        WHERE w.organization_id = p_organization_id AND w.conversation_id = p_conversation_id
+          AND w.normalized_chat_id LIKE '%@c.us'
+    ) AS number
+    JOIN platform.student_profile_fields f ON f.organization_id = p_organization_id
+      AND f.field_key IN ('father_mobile_phone', 'mother_mobile_phone') AND f.value IS NOT NULL
+      AND right(regexp_replace(f.value, '[^0-9]', '', 'g'), 7) = right(number.digits, 7)
+    JOIN platform.student_cases s ON s.organization_id = f.organization_id AND s.id = f.student_case_id
+      AND s.state <> 'closed'
+    WHERE platform_private.person_phone_match_keys(f.value)
+      && (platform_private.person_phone_match_keys('+' || number.digits)
+        || platform_private.person_phone_match_keys(
+          CASE WHEN number.digits ~ '^7[0-9]{10}$' THEN '8' || substr(number.digits, 2) END)))
+$$;
+
 -- Тот же текст в этот чат ещё в пути или с неизвестным итогом: правило `duplicate_of_unresolved` ручного ответа (266).
 -- Свои части того же решения не в счёт; подтверждение Wazzup или WAHA снимает запрет.
 CREATE FUNCTION platform_private.ai_autosend_unresolved_text(p_organization_id UUID, p_conversation_id UUID,
@@ -443,7 +474,11 @@ SELECT pg_temp.a547_replace('platform_private.ai_autosend_check(platform_private
     RETURN 'not_sales';
   END IF;
   CASE platform_private.inbound_route_v1(p_log.organization_id, p_log.conversation_id) ->> 'route'
-    WHEN 'sales' THEN NULL;
+    WHEN 'sales' THEN
+      -- Родитель со своего номера: телефон в анкете действующего студента.
+      IF platform_private.ai_autosend_parent_chat(p_log.organization_id, p_log.conversation_id) THEN
+        RETURN 'student_chat';
+      END IF;
     WHEN 'student' THEN RETURN 'student_chat';
     WHEN 'partner' THEN RETURN 'b2b_chat';
     ELSE RETURN 'not_sales';
@@ -586,7 +621,8 @@ SELECT pg_temp.a547_replace('platform_ai_agent.autosend_summary_context_v1(uuid,
   $new$    AND platform_private.ai_assistant_consent_allowed(c.organization_id, c.id)
     AND platform_private.ai_channel_enabled(c.organization_id, c.id)
     AND NOT platform_private.ai_autosend_partner_chat(c.organization_id, c.id)
-    AND platform_private.inbound_route_v1(c.organization_id, c.id) ->> 'route' = 'sales'$new$);
+    AND platform_private.inbound_route_v1(c.organization_id, c.id) ->> 'route' = 'sales'
+    AND NOT platform_private.ai_autosend_parent_chat(c.organization_id, c.id)$new$);
 SELECT pg_temp.a547_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
   'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
 
@@ -600,6 +636,7 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_direct_chat(UUID, UUID),
   platform_private.ai_autosend_instagram_comment(UUID, UUID),
   platform_private.ai_autosend_partner_chat(UUID, UUID),
+  platform_private.ai_autosend_parent_chat(UUID, UUID),
   platform_private.ai_autosend_unresolved_text(UUID, UUID, UUID, TEXT),
   platform_private.ai_autosend_echo(UUID, UUID),
   platform_private.ai_autosend_claim_blocked(UUID, UUID),

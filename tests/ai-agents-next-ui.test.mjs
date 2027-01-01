@@ -18,7 +18,7 @@ import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG } from "../src/lib/ai-agents/contract.ts";
 import { AI_AGENT_STARTERS, aiAgentsListOnly, dayTimeRu, nextScheduledRunRu } from "../src/lib/v3/ai-agents-view.ts";
-import { diffBlocks, diffLines } from "../src/lib/v3/line-diff.ts";
+import { diffBlocks, diffLines } from "../src/lib/line-diff.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");

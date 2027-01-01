@@ -5,7 +5,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { diffBlocks, diffLines, type DiffLine } from "@/lib/v3/line-diff";
+import { diffBlocks, diffLines, type DiffLine } from "@/lib/line-diff";
 
 import { Markdown } from "@/components/staff/ai-agents/Markdown";
 

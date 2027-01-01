@@ -16,6 +16,7 @@
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
 --      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа (как в #1941);
 --      движение по этапам по журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги.
+--      Период с днями до переноса из amoCRM помечен неполным (`incomplete_history`), день переноса — как в #1941.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
 --      `student_debts` (итоги «Долгов студентов»).
 --   5. Отчёты по всей организации: только агенту `director` (проверка здесь и в tools.json) и не в запуске по событию (420).
@@ -256,6 +257,22 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
+-- День переноса из amoCRM по Бишкеку: первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL —
+-- переноса не было. До него в CRM только открытые на тот день сделки и старая закрытая база, поэтому данные неполные.
+-- Одно определение с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1941): кто из двух PR сольётся вторым, оставляет одно.
+CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
+RETURNS DATE
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE
+  FROM platform.external_identifiers AS e
+  JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
+  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead';
+$$;
+REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.sales_transfer_day_v1(UUID) IS
+  '513: день переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
 --    по курсу EVO, менеджеров и отказы считает приложение теми же функциями, что страница. Персональные поля пустые.
@@ -348,6 +365,8 @@ DECLARE
   a platform_private.ai_agents; v_from DATE; v_to DATE; v_from_ts TIMESTAMPTZ; v_to_ts TIMESTAMPTZ;
   v_today DATE := (clock_timestamp() AT TIME ZONE 'Asia/Bishkek')::DATE;
   v_direction TEXT; v_out JSONB;
+  -- Данные за дни до переноса неполные: период, который их захватывает, помечается (правило дашборда «Сегодня»).
+  v_transfer DATE := platform_private.sales_transfer_day_v1(p_organization_id);
 BEGIN
   a := platform_private.ai_agent_tool_begin(p_organization_id, p_agent_key, 'funnel_stats', p_args);
   IF a.key <> 'director' THEN
@@ -364,12 +383,21 @@ BEGIN
   v_direction := CASE p_args ->> 'direction' WHEN 'EUROPE' THEN 'EU' ELSE p_args ->> 'direction' END;
 
   WITH
+  -- Перенесённые из amoCRM: карточку завёл сам перенос (дата карточки — дата сделки); сделка, дописанная в уже бывшую
+  -- карточку, не считается. Их источник не переносился, поэтому в отчёте он — previous_crm, и в отборе по источнику тоже.
+  transferred AS MATERIALIZED (
+    SELECT DISTINCT e.lead_id
+    FROM platform.external_identifiers e
+    JOIN platform.leads l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
+    WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'),
   scope AS MATERIALIZED (
     SELECT l.id, l.lifecycle_state::TEXT AS lifecycle, l.stage_key, l.source_key, l.created_at,
       l.current_owner_membership_id AS owner_id, l.next_action_due_date AS due_on
     FROM platform.leads l
+    LEFT JOIN transferred t ON t.lead_id = l.id
     WHERE l.organization_id = p_organization_id AND NOT l.is_test
-      AND (NOT p_args ? 'source' OR l.source_key = p_args ->> 'source')
+      AND (NOT p_args ? 'source'
+        OR CASE WHEN t.lead_id IS NULL THEN l.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
   handed AS MATERIALIZED (
     SELECT DISTINCT h.lead_id FROM platform_private.sales_lead_handoffs(p_organization_id,
@@ -397,36 +425,41 @@ BEGIN
     WHERE s.lifecycle = 'open' AND s.id NOT IN (SELECT h.lead_id FROM handed h)),
   moved AS MATERIALIZED (
     SELECT DISTINCT e.lead_id, e.stage_key FROM entries e WHERE e.entered_at >= v_from_ts AND e.entered_at < v_to_ts),
-  closed AS MATERIALIZED (
-    SELECT e.after_state ->> 'reason' AS reason, (e.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day
+  -- Пачка — 10 и больше закрытий одним человеком за минуту: действие по списку, а не разбор лидов по одному (считается
+  -- до отбора по источнику и направлению, чтобы отбор не прятал пачку).
+  closed_all AS MATERIALIZED (
+    SELECT e.resource_id, e.after_state ->> 'reason' AS reason, (e.created_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day,
+      count(*) OVER (PARTITION BY e.actor_principal, date_trunc('minute', e.created_at)) >= 10 AS bulk
     FROM platform.audit_events e
     WHERE e.organization_id = p_organization_id AND e.action = 'lead.lifecycle.change' AND e.resource_type = 'lead'
-      AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts
-      AND e.resource_id IN (SELECT s.id FROM scope s)),
+      AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts),
+  closed AS MATERIALIZED (
+    SELECT ca.reason, ca.day, ca.bulk FROM closed_all ca WHERE ca.resource_id IN (SELECT s.id FROM scope s)),
   -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
   cohort AS MATERIALIZED (
     SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
-      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key
+      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key, t.lead_id IS NOT NULL AS imported
     FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
     JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
-    WHERE (NOT p_args ? 'source' OR c.source_key = p_args ->> 'source')
+    LEFT JOIN transferred t ON t.lead_id = c.lead_id
+    WHERE (NOT p_args ? 'source'
+        OR CASE WHEN t.lead_id IS NULL THEN c.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
   -- Перенесённые из amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге. Вне итога
   -- только карточки, что телефония завела по звонку с незнакомого номера. То же правило у дашборда «Сегодня»
   -- (izzhackt/evo_AI_CRM#1941; после слияния обоих свести в одну функцию).
-  marks AS MATERIALIZED (
-    SELECT e.lead_id,
-      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
-      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
-    FROM cohort c
-    JOIN platform.external_identifiers e ON e.organization_id = p_organization_id AND e.lead_id = c.id
-    GROUP BY e.lead_id),
-  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или переход в него записан;
-  -- передача без отметки — не встреча.
+  auto_calls AS MATERIALIZED (
+    SELECT DISTINCT e.lead_id
+    FROM platform.external_identifiers e
+    WHERE e.organization_id = p_organization_id AND e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead'
+      AND e.lead_id IN (SELECT c.id FROM cohort c)),
+  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или записан переход в него
+  -- либо из него (перенесённый уже стоял на встрече, когда его двинули дальше); передача без отметки — не встреча.
   history AS MATERIALIZED (
     SELECT r.lead_id,
-      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
-      bool_or(r.desired_stage_key = 'meeting_completed') AS completed
+      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+        OR ae.before_state ->> 'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
+      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state ->> 'stage_key' = 'meeting_completed') AS completed
     FROM platform_private.sales_lead_workflow_receipts r
     JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
       AND ae.resource_id = r.lead_id
@@ -435,16 +468,19 @@ BEGIN
     GROUP BY r.lead_id),
   facts AS MATERIALIZED (
     SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
+      -- Источник перенесённых не переносился (в базе у всех «other»): в источниках они отдельной строкой, как на «Сегодня».
+      CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END AS source_shown,
       CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
-      COALESCE(m.imported, FALSE) AS imported,
-      NOT COALESCE(m.imported, FALSE) AND c.source_key = 'phone_call' AND COALESCE(m.auto_call, FALSE) AS from_calls,
+      c.imported,
+      NOT c.imported AND c.source_key = 'phone_call' AND ac.lead_id IS NOT NULL AS from_calls,
       COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
         OR COALESCE(h.meeting, FALSE) AS meeting,
       COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
-      -- Перенесённый и закрытый без единой записанной смены этапа: что было с ним до переноса, CRM не знает.
-      COALESCE(m.imported, FALSE) AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AS closed_without_history
+      -- Перенесённый, закрытый без единой записанной смены этапа и не считающийся квалифицированным: был ли он им до
+      -- переноса, CRM не знает.
+      c.imported AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified AS closed_without_history
     FROM cohort c
-    LEFT JOIN marks m ON m.lead_id = c.id
+    LEFT JOIN auto_calls ac ON ac.lead_id = c.id
     LEFT JOIN history h ON h.lead_id = c.id),
   parts AS (
     SELECT v.part, jsonb_build_object('leads', count(f.id), 'qualified', count(*) FILTER (WHERE f.qualified),
@@ -483,6 +519,10 @@ BEGIN
     FROM owner_keys k)
   SELECT jsonb_build_object(
     'period', jsonb_build_object('from', v_from, 'to', v_to),
+    'incomplete_history', CASE WHEN v_from < v_transfer THEN jsonb_build_object('complete_from', v_transfer, 'note',
+        'Обращения до ' || to_char(v_transfer, 'DD.MM.YYYY') || ' неполные: из прежней системы перенесены только '
+        || 'открытые на день переноса сделки и старая закрытая база, истории этапов нет. Встречи и квалификация за эти '
+        || 'дни занижены, конверсия неточна: по ним не оценить работу менеджеров и не судить о росте или падении.') END,
     'cohort', (SELECT jsonb_build_object('rule',
           'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
           || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Перенесённые из прежней системы входят '
@@ -491,19 +531,20 @@ BEGIN
           || 'квалифицирован» или дальше, переходил в него или передан; meeting и met — встреча назначена и проведена по '
           || 'отметке этапа; handed — передан куратору (передача завершена, куратор взял дело или лид стал студентом). '
           || 'История этапов до переноса не переносилась: у перенесённых виден этап, на котором их перенесли, и смены '
-          || 'после, поэтому meeting и met по ним неполные, а у закрытых без записей (closed_without_history) неизвестно '
-          || 'и то, были ли они квалифицированы. Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
+          || 'после, поэтому meeting и met по ним неполные; про closed_without_history (закрыты без записей и не '
+          || 'квалифицированы) неизвестно, были ли они квалифицированы раньше. Источник перенесённых не переносился: в '
+          || 'by_source они отдельной строкой. Это не «Отчёт продаж» → «Динамика по дням»: там только открытые лиды')
         || p.counts FROM parts p WHERE p.part = 'main')
       || jsonb_build_object(
         'of_them_from_previous_crm', (SELECT p.counts FROM parts p WHERE p.part = 'previous_crm'),
         'from_calls', (SELECT p.counts FROM parts p WHERE p.part = 'calls'),
         'with_calls', (SELECT p.counts FROM parts p WHERE p.part = 'with_calls')),
-    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_key, 'leads', g.leads,
-        'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_key)
-      FROM (SELECT source_key, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
+    'by_source', COALESCE((SELECT jsonb_agg(jsonb_build_object('source', g.source_shown, 'leads', g.leads,
+        'qualified', g.qualified, 'meeting', g.meeting, 'met', g.met, 'handed', g.handed) ORDER BY g.leads DESC, g.source_shown)
+      FROM (SELECT source_shown, count(*) AS leads, count(*) FILTER (WHERE qualified) AS qualified,
           count(*) FILTER (WHERE meeting) AS meeting, count(*) FILTER (WHERE met) AS met,
           count(*) FILTER (WHERE handed) AS handed
-        FROM facts WHERE NOT from_calls GROUP BY source_key) g), '[]'::JSONB),
+        FROM facts WHERE NOT from_calls GROUP BY source_shown) g), '[]'::JSONB),
     'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage, 'count', g.n) ORDER BY g.n DESC, g.stage)
       FROM (SELECT stage, count(*) AS n FROM facts WHERE NOT from_calls GROUP BY stage) g), '[]'::JSONB),
     'stage_entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_key, 'leads', g.n) ORDER BY g.n DESC, g.stage_key)
@@ -513,7 +554,11 @@ BEGIN
       'by_reason', COALESCE((SELECT jsonb_object_agg(g.reason, g.n)
         FROM (SELECT COALESCE(reason, 'unknown') AS reason, count(*) AS n FROM closed GROUP BY 1) g), '{}'::JSONB),
       'largest_day', (SELECT jsonb_build_object('date', g.day, 'count', g.n)
-        FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g)),
+        FROM (SELECT day, count(*) AS n FROM closed GROUP BY day ORDER BY count(*) DESC, day DESC LIMIT 1) g),
+      'bulk', (SELECT jsonb_build_object('count', count(*), 'days', jsonb_agg(DISTINCT c.day ORDER BY c.day), 'note',
+          'Закрыты пачками (10 и больше за минуту одним действием): это не разбор лидов по одному. Не считай это '
+          || 'изменением спроса и не оценивай по этим закрытиям менеджеров.')
+        FROM closed c WHERE c.bulk HAVING count(*) > 0)),
     'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи», но без тестовых', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
         'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
         'no_step', count(*) FILTER (WHERE due_on IS NULL),
@@ -811,7 +856,8 @@ BEGIN
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
-    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
       RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
@@ -833,7 +879,8 @@ BEGIN
     'platform_private.telephony_report_core_v1(uuid,date,date,boolean,uuid)'::REGPROCEDURE,
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
-    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
       RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';

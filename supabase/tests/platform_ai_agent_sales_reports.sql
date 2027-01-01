@@ -131,12 +131,14 @@ INSERT INTO platform_private.sales_register_targets(organization_id, report_mont
 VALUES (pg_temp.sr_id(1), '2026-10-01', NULL, 40), (pg_temp.sr_id(1), '2026-10-01', 'SR513 Alpha', 5);
 
 -- Лиды. 3001 qualified (overdue step), 3002 new (nobody), 3003 amoCRM (step today), 3004 old, 3005 closed, 3006 test,
--- 3007 handed off, 3008 fresh, 3009 amoCRM closed without any recorded stage change.
+-- 3007 handed off, 3008 fresh, 3009 amoCRM closed without any recorded stage change. September (before the transfer day):
+-- 3010 imported open test card without stage records, 3011 imported closed card moved on from a held meeting, 3012
+-- imported closed card that stands on «qualified» without records.
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
 SELECT pg_temp.sr_id(3100 + n), pg_temp.sr_id(1), 'SR513 Fictional client ' || n,
   platform_private.normalize_person_name('SR513 Fictional client ' || n), '+9965505131' || lpad(n::TEXT, 2, '0'),
   platform_private.normalize_person_phone('+9965505131' || lpad(n::TEXT, 2, '0')), 'active'
-FROM generate_series(1, 9) n;
+FROM generate_series(1, 12) n;
 INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key,
   lifecycle_state, created_at, updated_at, next_action_text, next_action_due_date, is_test)
 SELECT pg_temp.sr_id(3000 + l.n), pg_temp.sr_id(1), pg_temp.sr_id(3100 + l.n),
@@ -153,20 +155,35 @@ FROM (VALUES
   (6, 302, 'new', 'whatsapp', 'open', TIMESTAMPTZ '2026-10-09 10:00+06', NULL, TRUE),
   (7, 303, 'qualified', 'instagram', 'open', TIMESTAMPTZ '2026-10-10 10:00+06', NULL, FALSE),
   (8, 303, 'new', 'website', 'open', (SELECT now_at FROM sr_clock) - INTERVAL '1 day', NULL, FALSE),
-  (9, 303, 'new', 'whatsapp', 'disqualified', TIMESTAMPTZ '2026-10-12 10:00+06', NULL, FALSE))
+  (9, 303, 'new', 'whatsapp', 'disqualified', TIMESTAMPTZ '2026-10-12 10:00+06', NULL, FALSE),
+  (10, 303, 'new', 'other', 'open', TIMESTAMPTZ '2026-09-05 10:00+06', NULL, TRUE),
+  (11, 303, 'no_answer', 'other', 'disqualified', TIMESTAMPTZ '2026-09-06 10:00+06', NULL, FALSE),
+  (12, 303, 'qualified', 'other', 'disqualified', TIMESTAMPTZ '2026-09-07 10:00+06', NULL, FALSE))
   AS l(n, owner, stage, source, lifecycle, created, step, test);
 -- 3003 и 3009 перенесены из amoCRM (дата карточки — дата сделки); у 3001 сделка дописана в уже существующую карточку:
--- он не перенесённый. Карточку 3002 завёл звонок с незнакомого номера.
-INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier, observed_at, lead_id)
-VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', TIMESTAMPTZ '2026-10-07 10:00+06', pg_temp.sr_id(3003)),
-  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-2', clock_timestamp(), pg_temp.sr_id(3001)),
-  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-3', TIMESTAMPTZ '2026-10-12 10:00+06', pg_temp.sr_id(3009)),
-  (pg_temp.sr_id(1), 'beeline_pbx', 'call_lead', 'sr513-call-2', TIMESTAMPTZ '2026-10-06 10:00+06', pg_temp.sr_id(3002));
+-- он не перенесённый. Карточку 3002 завёл звонок с незнакомого номера. День переноса — 16.10: дописанная сделка (её
+-- загрузили раньше) его не сдвигает.
+INSERT INTO platform.external_identifiers(organization_id, source_system, external_object_type, external_identifier, observed_at,
+  imported_at, lead_id)
+VALUES (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-1', TIMESTAMPTZ '2026-10-07 10:00+06', TIMESTAMPTZ '2026-10-16 09:00+06',
+    pg_temp.sr_id(3003)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-2', TIMESTAMPTZ '2026-10-01 10:00+06', TIMESTAMPTZ '2026-10-02 09:00+06',
+    pg_temp.sr_id(3001)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-3', TIMESTAMPTZ '2026-10-12 10:00+06', TIMESTAMPTZ '2026-10-18 10:00+06',
+    pg_temp.sr_id(3009)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-4', TIMESTAMPTZ '2026-09-05 10:00+06', TIMESTAMPTZ '2026-10-17 10:00+06',
+    pg_temp.sr_id(3010)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-5', TIMESTAMPTZ '2026-09-06 10:00+06', TIMESTAMPTZ '2026-10-17 10:00+06',
+    pg_temp.sr_id(3011)),
+  (pg_temp.sr_id(1), 'amocrm', 'lead', 'sr513-amo-6', TIMESTAMPTZ '2026-09-07 10:00+06', TIMESTAMPTZ '2026-10-17 10:00+06',
+    pg_temp.sr_id(3012)),
+  (pg_temp.sr_id(1), 'beeline_pbx', 'call_lead', 'sr513-call-2', TIMESTAMPTZ '2026-10-06 10:00+06', NULL, pg_temp.sr_id(3002));
 -- Подтверждённые смены этапа: квитанция и запись журнала с тем же request_id.
 CREATE TEMP TABLE sr_moves(n INTEGER, lead INTEGER, from_stage TEXT, to_stage TEXT, at TIMESTAMPTZ);
 INSERT INTO sr_moves VALUES (1, 3001, 'new', 'qualified', '2026-10-05 12:00+06'),
   (2, 3003, 'new', 'meeting_scheduled', '2026-10-08 12:00+06'), (3, 3007, 'new', 'qualified', '2026-10-11 12:00+06'),
-  (4, 3005, 'new', 'meeting_completed', '2026-10-09 12:00+06');
+  (4, 3005, 'new', 'meeting_completed', '2026-10-09 12:00+06'),
+  (5, 3011, 'meeting_completed', 'no_answer', '2026-09-10 12:00+06');
 INSERT INTO platform_private.sales_lead_workflow_receipts(request_id, organization_id, actor_membership_id, actor_profile_id,
   lead_id, expected_workflow_version, desired_stage_key, clear_next_action, resulting_workflow_version, result, created_at)
 SELECT pg_temp.sr_id(3200 + m.n), pg_temp.sr_id(1), pg_temp.sr_id(302), pg_temp.sr_id(202), pg_temp.sr_id(m.lead), 1,
@@ -180,6 +197,14 @@ INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, 
   after_state, reason, request_id, created_at)
 VALUES (pg_temp.sr_id(1), 'system', 'sr513', 'lead.lifecycle.change', 'lead', pg_temp.sr_id(3005),
   '{"lifecycle":"closed","reason":"other"}', 'synthetic', pg_temp.sr_id(3300), '2026-10-20 12:00+06');
+-- Сентябрьские закрытия: десять за одну минуту — пачка; девять за другую минуту и одно отдельное — нет.
+INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, action, resource_type, resource_id,
+  after_state, reason, request_id, created_at)
+SELECT pg_temp.sr_id(1), 'system', 'sr513', 'lead.lifecycle.change', 'lead', pg_temp.sr_id(3012),
+  '{"lifecycle":"closed","reason":"other"}', 'synthetic', pg_temp.sr_id(3310 + k.n), k.at
+FROM (SELECT g AS n, TIMESTAMPTZ '2026-09-15 12:00:00+06' + g * INTERVAL '1 second' AS at FROM generate_series(1, 10) g
+  UNION ALL SELECT g, TIMESTAMPTZ '2026-09-17 09:00:00+06' + g * INTERVAL '1 second' FROM generate_series(11, 19) g
+  UNION ALL SELECT 20, TIMESTAMPTZ '2026-09-16 10:00:00+06') k;
 -- 3007 передан в сопровождение.
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
   operational_stage, state, handoff_at, current_scope_id, current_scope_version, pipeline_stage, canonical_client_id, canonical_lead_id)
@@ -338,6 +363,15 @@ SELECT pg_temp.sr_assert((SELECT count(*) = count(DISTINCT x ->> 'currency') AND
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_funnel \gset
 SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","direction":"EUROPE"}') AS sr_europe \gset
+-- Отбор по источнику совпадает с by_source: у перенесённых он previous_crm, и в свой прежний «other» они не попадают.
+SELECT pg_temp.sr_assert(
+  pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"previous_crm"}')
+    #>> '{ok,cohort,leads}' = '2'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"other"}')
+    #>> '{ok,cohort,with_calls,leads}' = '0'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-01","to":"2026-10-31","source":"whatsapp"}')
+    #>> '{ok,cohort,leads}' = '3',
+  'source filter');
 SELECT pg_temp.sr_assert(:'sr_europe'::JSONB #>> '{ok,cohort,with_calls,leads}' = '1'
   AND :'sr_europe'::JSONB #>> '{ok,cohort,from_calls,leads}' = '1'
   AND :'sr_europe'::JSONB #>> '{ok,cohort,leads}' = '0', 'europe leads: ' || :'sr_europe');
@@ -349,16 +383,17 @@ SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,cohort}') - 'rule'
       "from_calls":{"leads":1,"qualified":0,"meeting":0,"met":0,"handed":0},
       "with_calls":{"leads":7,"qualified":3,"meeting":2,"met":1,"handed":1}}'::JSONB, 'funnel cohort: ' || :'sr_funnel');
 SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,by_source}'
-    = '[{"source":"whatsapp","leads":4,"qualified":1,"meeting":1,"met":1,"handed":0},
-        {"source":"instagram","leads":1,"qualified":1,"meeting":0,"met":0,"handed":1},
-        {"source":"other","leads":1,"qualified":1,"meeting":1,"met":0,"handed":0}]'::JSONB
+    = '[{"source":"whatsapp","leads":3,"qualified":1,"meeting":1,"met":1,"handed":0},
+        {"source":"previous_crm","leads":2,"qualified":1,"meeting":1,"met":0,"handed":0},
+        {"source":"instagram","leads":1,"qualified":1,"meeting":0,"met":0,"handed":1}]'::JSONB
   AND :'sr_funnel'::JSONB #> '{ok,by_stage}'
     = '[{"stage":"closed","count":2},{"stage":"handed_off","count":1},{"stage":"meeting_scheduled","count":1},
         {"stage":"new","count":1},{"stage":"qualified","count":1}]'::JSONB,
   'funnel cohort by source and stage: ' || :'sr_funnel');
 SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #> '{ok,stage_entries}'
     = '[{"stage":"qualified","leads":2},{"stage":"meeting_completed","leads":1},{"stage":"meeting_scheduled","leads":1}]'::JSONB
-  AND :'sr_funnel'::JSONB #> '{ok,closed}' = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1}}'::JSONB,
+  AND :'sr_funnel'::JSONB #> '{ok,closed}'
+    = '{"count":1,"by_reason":{"other":1},"largest_day":{"date":"2026-10-20","count":1},"bulk":null}'::JSONB,
   'funnel period: ' || :'sr_funnel');
 -- Сверка: with_calls — это «Маркетинг» на тех же данных (за октябрь и за весь набор), главные числа и карточки телефонии
 -- в сумме дают with_calls, а перенесённые входят в главные числа.
@@ -374,6 +409,27 @@ SELECT pg_temp.sr_assert((SELECT bool_and((f.answer #> '{ok,cohort,with_calls}')
   FROM (VALUES (:'sr_funnel'::JSONB, DATE '2026-10-01', DATE '2026-10-31'),
       (:'sr_wide'::JSONB, DATE '2026-08-01', DATE '2026-12-31')) AS f(answer, from_day, to_day)),
   'funnel differs from «Маркетинг»: ' || :'sr_funnel' || :'sr_wide');
+-- Период с днями до переноса помечен неполным; со дня переноса пометки нет.
+SELECT pg_temp.sr_assert(:'sr_funnel'::JSONB #>> '{ok,incomplete_history,complete_from}' = '2026-10-16'
+  AND :'sr_funnel'::JSONB #>> '{ok,incomplete_history,note}' LIKE 'Обращения до 16.10.2026 неполные:%'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-15","to":"2026-10-31"}')
+    #>> '{ok,incomplete_history,complete_from}' = '2026-10-16'
+  AND pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-10-16","to":"2026-10-31"}') #>> '{ok,incomplete_history}' IS NULL,
+  'incomplete history: ' || :'sr_funnel');
+-- Сентябрь — только перенесённые: встреча видна и по переходу из неё; «закрыт без записей» — не открытый, не с записью и
+-- не считающийся квалифицированным.
+SELECT pg_temp.sr_tool('funnel_stats', 'director', '{"from":"2026-09-01","to":"2026-09-30"}') AS sr_september \gset
+SELECT pg_temp.sr_assert((:'sr_september'::JSONB #> '{ok,cohort}') - 'rule'
+    = '{"leads":3,"qualified":1,"meeting":1,"met":1,"handed":0,
+        "of_them_from_previous_crm":{"leads":3,"qualified":1,"meeting":1,"met":1,"handed":0,"closed_without_history":0},
+        "from_calls":{"leads":0,"qualified":0,"meeting":0,"met":0,"handed":0},
+        "with_calls":{"leads":3,"qualified":1,"meeting":1,"met":1,"handed":0}}'::JSONB
+  AND :'sr_september'::JSONB #> '{ok,by_source}'
+    = '[{"source":"previous_crm","leads":3,"qualified":1,"meeting":1,"met":1,"handed":0}]'::JSONB,
+  'imported only: ' || :'sr_september');
+SELECT pg_temp.sr_assert((:'sr_september'::JSONB #> '{ok,closed,bulk}') - 'note' = '{"count":10,"days":["2026-09-15"]}'::JSONB
+  AND :'sr_september'::JSONB #>> '{ok,closed,count}' = '20' AND :'sr_september'::JSONB #>> '{ok,closed,bulk,note}' LIKE 'Закрыты пачками%',
+  'bulk closings: ' || :'sr_september');
 SELECT pg_temp.sr_assert((:'sr_funnel'::JSONB #> '{ok,open_now}') - 'by_stage' - 'rule' - 'follow_up' - 'follow_up_rule'
   = '{"total":5,"unassigned":1,"overdue_step":1,"due_today":1,"no_step":3}'::JSONB
   AND :'sr_funnel'::JSONB #>> '{ok,stuck,count}' = '4' AND :'sr_funnel'::JSONB #>> '{ok,stuck,open_total}' = '5'

@@ -17,7 +17,9 @@ const stageWord = (key: unknown): string => {
   const code = text(key);
   return (code && Object.hasOwn(STAGE_EXTRA, code) ? STAGE_EXTRA[code] : salesStage(code)) ?? "этап не распознан";
 };
-const sourceWord = (key: unknown): string => source(text(key)) ?? "источник не распознан";
+// «previous_crm» — не источник: лиды, перенесённые из прежней системы, их источник не переносился.
+const sourceWord = (key: unknown): string =>
+  text(key) === "previous_crm" ? "перенесены из прежней системы" : source(text(key)) ?? "источник не распознан";
 const reasonWord = (key: string): string => leadCloseReason(key) ?? "причина не указана";
 
 const labelled = (list: unknown, key: "stage" | "source", word: (value: unknown) => string): unknown =>

@@ -210,6 +210,7 @@ test("autosend route: a receive_only refusal from the database is a 409 with tha
   const database = {
     schema: () => ({
       rpc: async (name, args) => {
+        if (name === "whatsapp_transport_read_v1") return { data: { transport: "waha", aiTriggerEnabled: false, geminiEnabled: false, channel: null }, error: null };
         dbCalls.push({ name, args });
         if (name !== "ai_autosend_authorize_v1") throw new Error(`unexpected RPC ${name}`);
         return { data: { authorized: false, reason: "receive_only", reasonRu: "WhatsApp подключён только на чтение", decisionId: DECISION }, error: null };

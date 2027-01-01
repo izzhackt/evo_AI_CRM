@@ -24,6 +24,7 @@ import {
   AI_AGENT_DAILY_SPEND_RPC,
 } from "../src/lib/ai-agents/daily-cap.ts";
 import { AI_AUTOSEND_REASON_RU } from "../src/lib/v3/ai-agent-autosend.ts";
+import { AI_CHANNEL_OFF_CODE } from "../src/lib/ai-agents/channels.ts";
 import { AI_WINDOW_UNAVAILABLE } from "../src/lib/v3/ai-agent.ts";
 import { B2B_LOG_LABELS } from "../src/lib/v3/b2b.ts";
 import {
@@ -941,4 +942,20 @@ test("381 suite: marker, rollback, no secret, no address, no real person; hooked
   assert.match(TEST_SCRIPT, /platform_company_facts\.sql[\s\S]*A381_COMPANY_FACTS_SUITE_PASSED/u);
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") > TEST_SCRIPT.indexOf("A322_AI_AGENTS_DAILY_SPEND_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+// Ночной режим «Помощника» через Wazzup: новые причины пропуска и код выключенного канала живут и в базе, и в интерфейсе.
+// Миграция ищется по названию (её номер временный).
+test("the night mode's new skip reasons and the channel-off code are the same in the database and in the interface", () => {
+  const directory = new URL("../supabase/migrations/", import.meta.url);
+  const file = readdirSync(directory).find((name) => name.endsWith("_platform_ai_autosend_wazzup.sql"));
+  const source = readFileSync(new URL(file, directory), "utf8");
+  const words = source.slice(source.indexOf("SELECT pg_temp.a522_replace('platform_private.ai_autosend_reason_ru(text)'"),
+    source.indexOf("ELSE 'Пропущено агентом'$new$"));
+  const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
+  assert.deepEqual(pairs.map(([code]) => code).sort(),
+    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "instagram_comment"]);
+  for (const [code, text] of pairs) assert.equal(AI_AUTOSEND_REASON_RU[code], text, code);
+  assert.match(source, new RegExp(`RAISE EXCEPTION '${AI_CHANNEL_OFF_CODE}' USING ERRCODE = '42501'`, "u"));
+  assert.equal(AI_WINDOW_UNAVAILABLE[AI_CHANNEL_OFF_CODE], AI_AUTOSEND_REASON_RU.channel_off + ".");
 });

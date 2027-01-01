@@ -10087,6 +10087,32 @@ SQL
       exit 1
     fi
   fi
+  # Ночной режим «Помощника» через Wazzup: оба новых выключателя выключены, выключенное не отправляет, защита перед
+  # самой отправкой, эхо своего ответа, Instagram и партнёрские чаты. Matched by name. A second apply is refused
+  # (a524_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_wazzup.sql ]]; then
+    autosend_wazzup_again_log="$(mktemp -t evo-autosend-wazzup-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_wazzup_again_log" 2>&1; then
+      echo "the night Wazzup migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_wazzup_again_log"; then
+      echo "a second apply of the night Wazzup migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_wazzup_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_wazzup_again_log"
+    autosend_wazzup_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_wazzup.sql </dev/null)"
+    printf '%s\n' "$autosend_wazzup_log"
+    if ! grep -q 'AUTOSEND_WAZZUP_SUITE_PASSED' <<<"$autosend_wazzup_log"; then
+      echo "platform_ai_autosend_wazzup.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

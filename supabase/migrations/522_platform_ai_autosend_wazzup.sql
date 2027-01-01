@@ -1,0 +1,455 @@
+-- Ночной режим «Помощника» ОП через Wazzup (план правок агентов 01.01.2027, §4.2 пп. 3, 4, 6, 10). Номер миграции временный:
+-- окончательный даёт ведущая сессия при слиянии.
+--
+-- Что добавляет:
+--   * переключатели каналов помощника: WhatsApp (включён) и Instagram (выключен). Меняет только администратор, каждая смена в
+--     журнале. Выключенный канал не работает ни днём (нет «Помочь с ответом» и памяти чата), ни ночью;
+--   * отдельное разрешение «автоответы через Wazzup» (`whatsapp_transport_state.ai_autosend_enabled`, выключено). Включает его
+--     только команда оператора по слову владельца; без него ночной ответ через Wazzup не уходит. Остальные агенты не открываются;
+--   * партнёрские чаты (B2B) ночной режим не берёт;
+--   * отправка через Wazzup тем же путём, что ответ сотрудника; готовность канала проверяет база;
+--   * проверка «прямо перед отправкой»: между разрешением и захватом работы выключили что-нибудь — сообщение не уйдёт;
+--   * эхо своего же ночного ответа больше не считается ответом продавца; «отправлено» и уборка знают подтверждения Wazzup.
+--
+-- Тихий режим («проверка без отправки») не требует разрешения на отправку: он ничего не отправляет. Правки прежних функций —
+-- самопроверяемой заменой над текущим определением. Forward-only.
+
+BEGIN;
+
+DO $a522_guard$
+BEGIN
+  IF to_regprocedure('platform_private.ai_channel_enabled(uuid,uuid)') IS NOT NULL THEN
+    RAISE EXCEPTION 'a522_already_applied' USING ERRCODE = '55000';
+  END IF;
+  IF to_regprocedure('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])') IS NULL
+    OR to_regprocedure('platform_private.whatsapp_wazzup_send_allowed(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.wazzup_is_instagram_conversation(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.ai_assistant_consent_allowed(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.lead_is_partner(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.ai_admin_actor(uuid)') IS NULL
+    OR to_regprocedure('platform.whatsapp_transport_send_v1(uuid,boolean,uuid)') IS NULL
+    OR to_regclass('platform_private.b2b_partner_conversations') IS NULL
+    OR to_regclass('platform_private.wazzup_send_bindings') IS NULL THEN
+    RAISE EXCEPTION 'a522_prerequisite_missing' USING ERRCODE = '55000';
+  END IF;
+  IF pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname = 'wazzup_operator_events_action_check'))
+    IS DISTINCT FROM 'CHECK ((action = ANY (ARRAY[''transport.configure''::text, ''channel.bind''::text, ''key.provision''::text, ''send.configure''::text, ''instagram.bind''::text])))' THEN
+    RAISE EXCEPTION 'a522_operator_actions_drift' USING ERRCODE = '55000';
+  END IF;
+END
+$a522_guard$;
+
+-- Подстановка в живое определение: ровно p_count совпадений, иначе откат всей миграции.
+CREATE FUNCTION pg_temp.a522_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE body TEXT; matches INTEGER;
+BEGIN
+  body := pg_get_functiondef(to_regprocedure(p_signature));
+  matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
+  IF body IS NULL OR matches IS DISTINCT FROM p_count THEN
+    RAISE EXCEPTION 'a522_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
+  END IF;
+  EXECUTE replace(body, p_old, p_new);
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 1. Переключатели каналов помощника.
+-- ---------------------------------------------------------------------------
+ALTER TABLE platform_private.ai_settings
+  ADD COLUMN whatsapp_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN instagram_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE FUNCTION platform_private.ai_channel_enabled(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT CASE WHEN platform_private.wazzup_is_instagram_conversation(p_organization_id, p_conversation_id)
+    THEN COALESCE((SELECT s.instagram_enabled FROM platform_private.ai_settings s
+      WHERE s.organization_id = p_organization_id), FALSE)
+    ELSE COALESCE((SELECT s.whatsapp_enabled FROM platform_private.ai_settings s
+      WHERE s.organization_id = p_organization_id), TRUE) END
+$$;
+
+-- Только чтение (без создания строки настроек): работает и в режиме «Смотреть как».
+CREATE FUNCTION platform.ai_agent_channels_v1(p_organization_id UUID)
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_actor RECORD; v_ai platform_private.ai_settings; v_state platform_private.whatsapp_transport_state;
+BEGIN
+  SELECT * INTO v_actor FROM platform_private.ai_assistant_actor(p_organization_id, 'ai.agent.use');
+  SELECT * INTO v_ai FROM platform_private.ai_settings s WHERE s.organization_id = p_organization_id;
+  SELECT * INTO v_state FROM platform_private.whatsapp_transport_state s WHERE s.organization_id = p_organization_id;
+  RETURN jsonb_build_object('whatsapp', COALESCE(v_ai.whatsapp_enabled, TRUE),
+    'instagram', COALESCE(v_ai.instagram_enabled, FALSE),
+    'wazzupAutosend', COALESCE(v_state.ai_autosend_enabled, FALSE),
+    'canManage', v_actor.is_admin);
+END
+$$;
+
+CREATE FUNCTION platform.ai_agent_channel_set_v1(p_organization_id UUID, p_channel TEXT, p_enabled BOOLEAN)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_actor RECORD; v_was BOOLEAN; v_ai platform_private.ai_settings; v_label TEXT;
+BEGIN
+  SELECT * INTO v_actor FROM platform_private.ai_admin_actor(p_organization_id);
+  IF p_channel IS NULL OR p_channel NOT IN ('whatsapp', 'instagram') OR p_enabled IS NULL THEN
+    RAISE EXCEPTION 'ai_channel_invalid' USING ERRCODE = '22023';
+  END IF;
+  -- Тот же замок, что у захвата отправки: выключение и отправка не идут одновременно.
+  PERFORM platform_private.ai_autosend_claim_lock(p_organization_id);
+  PERFORM platform_private.ai_settings_row(p_organization_id);
+  SELECT * INTO v_ai FROM platform_private.ai_settings s WHERE s.organization_id = p_organization_id FOR UPDATE;
+  v_was := CASE WHEN p_channel = 'instagram' THEN v_ai.instagram_enabled ELSE v_ai.whatsapp_enabled END;
+  IF v_was IS DISTINCT FROM p_enabled THEN
+    UPDATE platform_private.ai_settings s SET
+      whatsapp_enabled = CASE WHEN p_channel = 'whatsapp' THEN p_enabled ELSE s.whatsapp_enabled END,
+      instagram_enabled = CASE WHEN p_channel = 'instagram' THEN p_enabled ELSE s.instagram_enabled END,
+      updated_at = statement_timestamp(), updated_by = v_actor.membership_id
+    WHERE s.organization_id = p_organization_id;
+    v_label := CASE WHEN p_channel = 'instagram' THEN 'Instagram' ELSE 'WhatsApp' END;
+    PERFORM platform_private.ai_agent_audit(p_organization_id, v_actor.membership_id, NULL, 'ai.agent.config.change',
+      'ai_agent', p_organization_id, jsonb_build_object('channel', p_channel, 'enabled', v_was),
+      jsonb_build_object('channel', p_channel, 'enabled', p_enabled),
+      'Помощник в чате: канал ' || v_label || CASE WHEN p_enabled THEN ' включён' ELSE ' выключен' END);
+  END IF;
+  RETURN platform.ai_agent_channels_v1(p_organization_id);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Разрешение автоответов через Wazzup (выключено) и команда оператора.
+-- ---------------------------------------------------------------------------
+ALTER TABLE platform_private.whatsapp_transport_state
+  ADD COLUMN ai_autosend_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD CONSTRAINT whatsapp_transport_state_autosend_check
+    CHECK (NOT ai_autosend_enabled OR active_transport = 'wazzup');
+ALTER TABLE platform_private.wazzup_operator_events DROP CONSTRAINT wazzup_operator_events_action_check;
+ALTER TABLE platform_private.wazzup_operator_events ADD CONSTRAINT wazzup_operator_events_action_check
+  CHECK (action IN ('transport.configure', 'channel.bind', 'key.provision', 'send.configure', 'instagram.bind',
+    'autosend.configure'));
+
+-- Смена пути WhatsApp сбрасывает оба разрешения: отправки и автоответов.
+SELECT pg_temp.a522_replace('platform.whatsapp_transport_configure_v1(uuid,text,boolean,boolean,uuid)',
+  'send_enabled = FALSE, version = s.version + 1',
+  'send_enabled = FALSE, ai_autosend_enabled = FALSE, version = s.version + 1');
+
+CREATE FUNCTION platform.whatsapp_transport_ai_autosend_v1(p_organization_id UUID, p_enabled BOOLEAN, p_request_id UUID)
+RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_input TEXT; v_replay JSONB; v_before platform_private.whatsapp_transport_state;
+  v_after platform_private.whatsapp_transport_state; v_result JSONB;
+BEGIN
+  PERFORM platform_private.require_p2g_service();
+  IF p_organization_id IS NULL OR p_request_id IS NULL OR p_enabled IS NULL THEN
+    RAISE EXCEPTION 'whatsapp_transport_invalid_request' USING ERRCODE = '22023';
+  END IF;
+  v_input := encode(sha256(convert_to(jsonb_build_object('org', p_organization_id, 'autosend', p_enabled)::TEXT, 'UTF8')), 'hex');
+  PERFORM pg_advisory_xact_lock(hashtextextended('evo:wazzup:operator:' || p_organization_id::TEXT, 0));
+  PERFORM platform_private.ai_autosend_claim_lock(p_organization_id);
+  v_replay := platform_private.wazzup_operator_replay(p_organization_id, p_request_id, 'autosend.configure', v_input);
+  IF v_replay IS NOT NULL THEN
+    RETURN v_replay;
+  END IF;
+  SELECT * INTO v_before FROM platform_private.whatsapp_transport_state s WHERE s.organization_id = p_organization_id FOR UPDATE;
+  IF NOT FOUND OR v_before.active_transport <> 'wazzup' THEN
+    RAISE EXCEPTION 'whatsapp_transport_not_wazzup' USING ERRCODE = '55000';
+  END IF;
+  IF p_enabled AND NOT v_before.send_enabled THEN
+    RAISE EXCEPTION 'whatsapp_send_not_enabled' USING ERRCODE = '55000';
+  END IF;
+  UPDATE platform_private.whatsapp_transport_state s
+  SET ai_autosend_enabled = p_enabled, version = s.version + 1, updated_at = clock_timestamp()
+  WHERE s.organization_id = p_organization_id
+  RETURNING * INTO v_after;
+  v_result := jsonb_build_object('transport', v_after.active_transport, 'sendEnabled', v_after.send_enabled,
+    'aiAutosendEnabled', v_after.ai_autosend_enabled, 'version', v_after.version);
+  INSERT INTO platform_private.wazzup_operator_events (organization_id, request_id, action, input_sha256, before_state, after_state)
+  VALUES (p_organization_id, p_request_id, 'autosend.configure', v_input,
+    jsonb_build_object('aiAutosendEnabled', v_before.ai_autosend_enabled, 'version', v_before.version), v_result);
+  RETURN v_result || jsonb_build_object('replayed', FALSE);
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Ворота ночного режима.
+-- ---------------------------------------------------------------------------
+-- Почему сейчас нельзя отправить (NULL — можно): прежний путь WAHA как был; через Wazzup нужны ещё отправка из CRM,
+-- разрешение автоответов и живой канал этого чата.
+CREATE FUNCTION platform_private.ai_autosend_transport_reason(p_organization_id UUID, p_conversation_id UUID)
+RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT CASE
+    WHEN platform_private.whatsapp_send_allowed(p_organization_id, p_conversation_id) THEN NULL
+    WHEN NOT platform_private.whatsapp_wazzup_send_allowed(p_organization_id, p_conversation_id) THEN 'receive_only'
+    WHEN NOT COALESCE((SELECT s.ai_autosend_enabled FROM platform_private.whatsapp_transport_state s
+      WHERE s.organization_id = p_organization_id), FALSE) THEN 'auto_send_off'
+    WHEN NOT EXISTS (SELECT 1 FROM platform.communication_conversations c
+      JOIN platform_private.wazzup_channels ch ON ch.organization_id = c.organization_id AND ch.channel_id = c.wazzup_channel_id
+      WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id AND ch.state = 'active'
+        AND ch.observed_at >= statement_timestamp() - INTERVAL '10 minutes') THEN 'channel_down'
+  END
+$$;
+
+-- Что за ответ о сессии приходит от CRM: при пути Wazzup готовность канала проверяет сама база (выше), WAHA — как раньше.
+CREATE FUNCTION platform_private.ai_autosend_provider_ready(p_organization_id UUID, p_provider_status TEXT)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((SELECT s.active_transport = 'wazzup' FROM platform_private.whatsapp_transport_state s
+    WHERE s.organization_id = p_organization_id), FALSE) OR p_provider_status = 'WORKING'
+$$;
+
+CREATE FUNCTION platform_private.ai_autosend_direct_chat(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform.communication_conversations c
+    WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id AND (
+      -- Wazzup: группы отсекаются ещё в приёме, привязка чата есть только у личной переписки.
+      (c.wazzup_channel_id IS NOT NULL AND EXISTS (SELECT 1 FROM platform_private.wazzup_chat_bindings b
+        WHERE b.organization_id = c.organization_id AND b.conversation_id = c.id AND b.channel_id = c.wazzup_channel_id))
+      OR (c.waha_session_name = 'crm_primary' AND EXISTS (SELECT 1 FROM platform_private.waha_direct_chat_bindings b
+        WHERE b.organization_id = c.organization_id AND b.conversation_id = c.id AND b.waha_session_name = 'crm_primary'))))
+$$;
+
+CREATE FUNCTION platform_private.ai_autosend_instagram_comment(p_organization_id UUID, p_message_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform_private.wazzup_message_bindings b
+    JOIN platform_private.provider_webhook_events e ON e.organization_id = b.organization_id AND e.id = b.source_webhook_event_id
+    WHERE b.organization_id = p_organization_id AND b.communication_message_id = p_message_id
+      AND COALESCE(jsonb_typeof(e.raw_payload -> 'instPost'), 'null') <> 'null')
+$$;
+
+-- Партнёрский чат: единый помощник ночью его не берёт (им занимается B2B-агент). Намеренно осторожно.
+CREATE FUNCTION platform_private.ai_autosend_partner_chat(p_organization_id UUID, p_conversation_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
+      WHERE pc.organization_id = p_organization_id AND pc.conversation_id = p_conversation_id)
+    OR EXISTS (SELECT 1 FROM platform.communication_conversations c
+      JOIN platform.leads l ON l.organization_id = c.organization_id
+        AND (l.id = c.canonical_lead_id OR (l.client_id = c.canonical_client_id AND l.lifecycle_state = 'open'))
+      WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id
+        AND (l.stage_key = 'partnership' OR platform_private.lead_is_partner(c.organization_id, l.id)))
+$$;
+
+-- Сообщение в чате — это наш же ночной ответ, записанный эхом Wazzup раньше, чем завершилась отправка.
+CREATE FUNCTION platform_private.ai_autosend_echo(p_organization_id UUID, p_message_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform_private.wazzup_send_bindings w
+    JOIN platform.manual_send_authorizations a
+      ON a.organization_id = w.organization_id AND a.id = w.manual_send_authorization_id
+    WHERE w.organization_id = p_organization_id AND w.communication_message_id = p_message_id AND a.kind = 'ai_autosend')
+$$;
+
+-- Прямо перед отправкой: захват работы автоответа ещё раз проходит все правила. Что-то выключили — решение отменяется,
+-- работа остаётся несхваченной, ничего не уходит. Ручные отправки эта проверка не касается.
+CREATE FUNCTION platform_private.ai_autosend_claim_blocked(p_organization_id UUID, p_work_item_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_row platform_private.ai_autosend_log; v_reason TEXT;
+BEGIN
+  SELECT l.* INTO v_row FROM platform_private.durable_work_items i
+  JOIN platform.manual_send_authorizations a
+    ON a.organization_id = i.organization_id AND a.id = i.manual_send_authorization_id AND a.kind = 'ai_autosend'
+  JOIN platform_private.ai_autosend_log l ON l.organization_id = a.organization_id AND l.id = a.ai_autosend_decision_id
+  WHERE i.organization_id = p_organization_id AND i.id = p_work_item_id AND i.kind = 'manual_whatsapp_send';
+  IF NOT FOUND THEN
+    RETURN FALSE;
+  END IF;
+  -- Замок захвата (тот же, что берёт сам захват): пока идут проверка и захват, выключатели ждут.
+  PERFORM platform_private.ai_autosend_claim_lock(p_organization_id);
+  SELECT l.* INTO v_row FROM platform_private.ai_autosend_log l WHERE l.id = v_row.id;
+  IF v_row.status <> 'authorized' THEN
+    RETURN TRUE;
+  END IF;
+  v_reason := platform_private.ai_autosend_check(v_row, 'authorize', v_row.text, v_row.cited_chunk_ids);
+  IF v_reason IS NULL THEN
+    RETURN FALSE;
+  END IF;
+  PERFORM platform_private.ai_autosend_cancel_pending(v_row.organization_id, NULL, v_row.id, v_reason);
+  RETURN TRUE;
+END
+$$;
+
+-- Канал решения в журнале автоответчика.
+ALTER TABLE platform_private.ai_autosend_log ADD COLUMN channel TEXT
+  CONSTRAINT ai_autosend_log_channel_check CHECK (channel IS NULL OR channel IN ('whatsapp', 'instagram'));
+
+CREATE FUNCTION platform_private.ai_autosend_log_channel()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  NEW.channel := CASE WHEN platform_private.wazzup_is_instagram_conversation(NEW.organization_id, NEW.conversation_id)
+    THEN 'instagram' ELSE 'whatsapp' END;
+  RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER ai_autosend_log_channel BEFORE INSERT ON platform_private.ai_autosend_log
+  FOR EACH ROW EXECUTE FUNCTION platform_private.ai_autosend_log_channel();
+
+-- ---------------------------------------------------------------------------
+-- 4. Правки прежних функций.
+-- ---------------------------------------------------------------------------
+-- 4.1 Правила решения (275–277): общий выключатель, канал, партнёры; для отправки (не тихий режим) — путь и разрешение;
+--     согласие без запрета Instagram (его закрывает переключатель канала); личный чат Wazzup; комментарий под постом.
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  $old$    RETURN 'disabled';
+  END IF;$old$,
+  $new$    RETURN 'disabled';
+  END IF;
+  IF platform_private.ai_agents_off(p_log.organization_id) THEN
+    RETURN 'agents_off';
+  END IF;
+  IF NOT platform_private.ai_channel_enabled(p_log.organization_id, p_log.conversation_id) THEN
+    RETURN 'channel_off';
+  END IF;
+  IF platform_private.ai_autosend_partner_chat(p_log.organization_id, p_log.conversation_id) THEN
+    RETURN 'b2b_chat';
+  END IF;$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  $old$  IF NOT platform_private.whatsapp_send_allowed(p_log.organization_id, p_log.conversation_id) THEN
+    RETURN 'receive_only';
+  END IF;$old$,
+  $new$  -- Тихий режим ничего не отправляет и разрешения на отправку не требует.
+  IF p_log.mode IS DISTINCT FROM 'shadow' THEN
+    v_reason := platform_private.ai_autosend_transport_reason(p_log.organization_id, p_log.conversation_id);
+    IF v_reason IS NOT NULL THEN
+      RETURN v_reason;
+    END IF;
+  END IF;$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  'platform_private.ai_agent_conversation_ai_allowed(', 'platform_private.ai_assistant_consent_allowed(');
+-- Тот же разрешающий путь без запрета Instagram: его закрывает переключатель канала выше.
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  $old$  IF v_conv.waha_session_name <> 'crm_primary' OR NOT EXISTS (SELECT 1 FROM platform_private.waha_direct_chat_bindings b
+    WHERE b.organization_id = v_conv.organization_id AND b.conversation_id = v_conv.id
+      AND b.waha_session_name = 'crm_primary') THEN$old$,
+  $new$  IF NOT platform_private.ai_autosend_direct_chat(v_conv.organization_id, v_conv.id) THEN$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_check(platform_private.ai_autosend_log,text,text,bigint[])',
+  $old$    RETURN 'history_message';
+  END IF;$old$,
+  $new$    RETURN 'history_message';
+  END IF;
+  IF platform_private.ai_autosend_instagram_comment(v_msg.organization_id, v_msg.id) THEN
+    RETURN 'instagram_comment';
+  END IF;$new$);
+
+-- 4.2 Авторизация (276): ответ CRM о сессии нужен только пути WAHA.
+SELECT pg_temp.a522_replace('platform.ai_autosend_authorize_v1(uuid,uuid,text,uuid)',
+  'p_provider_status <> ''WORKING''',
+  'NOT platform_private.ai_autosend_provider_ready(p_organization_id, p_provider_status)', 2);
+
+-- 4.3 Захват работы: проверка прямо перед отправкой.
+SELECT pg_temp.a522_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,integer,text,uuid)',
+  '  -- 325: WhatsApp подключён только на чтение: работа остаётся в очереди нетронутой (ворота отправки).',
+  $new$  -- Ночной режим: автоответ проходит все правила ещё раз прямо перед отправкой.
+  IF platform_private.ai_autosend_claim_blocked(p_organization_id, p_work_item_id) THEN
+    RETURN pg_catalog.jsonb_build_object('claimed', FALSE, 'queue', 'platform_work_v1',
+      'requested_work_item_id', p_work_item_id);
+  END IF;
+  -- 325: WhatsApp подключён только на чтение: работа остаётся в очереди нетронутой (ворота отправки).$new$);
+
+-- 4.4 «Отправлено» и уборка знают подтверждения Wazzup.
+SELECT pg_temp.a522_replace('platform.ai_autosend_record_v1(uuid,uuid,text,text,uuid)',
+  $old$    WHERE b.organization_id = v_row.organization_id AND b.durable_work_item_id = v_row.work_item_id) THEN$old$,
+  $new$    WHERE b.organization_id = v_row.organization_id AND b.durable_work_item_id = v_row.work_item_id)
+    AND NOT EXISTS (SELECT 1 FROM platform_private.wazzup_send_bindings w
+    WHERE w.organization_id = v_row.organization_id AND w.durable_work_item_id = v_row.work_item_id) THEN$new$);
+SELECT pg_temp.a522_replace('platform_ai_agent.maintenance_v1()',
+  $old$        WHERE pb.organization_id = l.organization_id AND pb.durable_work_item_id = l.work_item_id LIMIT 1) b ON TRUE$old$,
+  $new$        WHERE pb.organization_id = l.organization_id AND pb.durable_work_item_id = l.work_item_id
+        UNION ALL SELECT wb.durable_work_item_id FROM platform_private.wazzup_send_bindings wb
+        WHERE wb.organization_id = l.organization_id AND wb.durable_work_item_id = l.work_item_id LIMIT 1) b ON TRUE$new$);
+
+-- 4.5 Эхо своего ночного ответа — не ответ продавца.
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
+  $old$            AND a.kind = 'ai_autosend'))$old$,
+  $new$            AND a.kind = 'ai_autosend')
+        AND NOT platform_private.ai_autosend_echo(m.organization_id, m.id))$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_message_view(platform.communication_messages)',
+  $old$    WHEN p_message.direction = 'inbound' THEN 'client'$old$,
+  $new$    WHEN p_message.direction = 'inbound' THEN 'client'
+    WHEN platform_private.ai_autosend_echo(p_message.organization_id, p_message.id) THEN 'autoreply'$new$);
+
+-- 4.6 Причины пропуска словами.
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_reason_ru(text)',
+  $old$    ELSE 'Пропущено агентом'$old$,
+  $new$    WHEN 'agents_off' THEN 'Все ИИ-агенты выключены'
+    WHEN 'channel_off' THEN 'Помощник выключен для этого канала'
+    WHEN 'b2b_chat' THEN 'Чат партнёра: ночной режим его не берёт'
+    WHEN 'auto_send_off' THEN 'Автоответы через Wazzup не разрешены'
+    WHEN 'channel_down' THEN 'Канал Wazzup не в работе'
+    WHEN 'instagram_comment' THEN 'Комментарий в Instagram, а не личное сообщение'
+    ELSE 'Пропущено агентом'$new$);
+
+-- 4.7 Очередь ночных решений: вместо запрета Instagram — переключатель канала.
+SELECT pg_temp.a522_replace('platform_ai_agent.autosend_due_v1(jsonb)',
+  'OR platform_private.wazzup_is_instagram_conversation(v_msg.organization_id, v_conv.id) THEN',
+  'OR NOT platform_private.ai_channel_enabled(v_msg.organization_id, v_conv.id) THEN');
+SELECT pg_temp.a522_replace('platform_ai_agent.autosend_due_v1(jsonb)',
+  'ELSE ''instagram'' END', 'ELSE ''channel_off'' END');
+
+-- 4.8 Выключенный канал: опрос новых сообщений, память чата, «Помочь с ответом» и сводка.
+SELECT pg_temp.a522_replace('platform_ai_agent.inbound_since_v1(timestamp with time zone,uuid,integer)',
+  $old$      AND (c.wazzup_channel_id IS NULL OR platform_private.ai_assistant_transport_allowed(c.organization_id, c.id))$old$,
+  -- Канал проверяется по найденной строке: так функция не вызывается для каждого чата без новых сообщений.
+  $new$      AND (c.wazzup_channel_id IS NULL OR platform_private.ai_assistant_transport_allowed(c.organization_id, c.id))
+      AND platform_private.ai_channel_enabled(hit.organization_id, hit.conversation_id)$new$);
+SELECT pg_temp.a522_replace('platform.ai_agent_ticket_v1(uuid,text,uuid,uuid)',
+  '  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: билет окна не выдаётся.',
+  $new$  -- Ночной режим: помощник выключен для этого канала.
+  IF p_purpose = 'answer' AND NOT platform_private.ai_channel_enabled(p_organization_id, p_conversation_id) THEN
+    RAISE EXCEPTION 'ai_channel_off' USING ERRCODE = '42501';
+  END IF;
+  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: билет окна не выдаётся.$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_ticket_allowed(platform_private.ai_tickets)',
+  '      -- 325: чат Wazzup без разрешения владельца окну ИИ недоступен.',
+  $new$      -- Ночной режим: помощник выключен для этого канала.
+      AND platform_private.ai_channel_enabled(p_ticket.organization_id, p_ticket.conversation_id)
+      -- 325: чат Wazzup без разрешения владельца окну ИИ недоступен.$new$);
+SELECT pg_temp.a522_replace('platform_private.ai_memory_poke(uuid,boolean,integer)',
+  '  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: сводка и интерес не собираются.',
+  $new$  -- Ночной режим: помощник выключен для этого канала.
+  IF NOT platform_private.ai_channel_enabled(
+      (SELECT c.organization_id FROM platform.communication_conversations c WHERE c.id = p_conversation_id), p_conversation_id) THEN
+    RETURN jsonb_build_object('conversationId', p_conversation_id, 'status', 'skipped', 'reason', 'ai_channel_off');
+  END IF;
+  -- 325: чат Wazzup, а владелец не разрешил передавать такие тексты в Gemini: сводка и интерес не собираются.$new$);
+SELECT pg_temp.a522_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
+  'IF NOT platform_private.ai_assistant_transport_allowed(v_org, p_conversation_id) THEN',
+  'IF NOT platform_private.ai_assistant_transport_allowed(v_org, p_conversation_id)
+    OR NOT platform_private.ai_channel_enabled(v_org, p_conversation_id) THEN');
+SELECT pg_temp.a522_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
+  '''reason'', ''wazzup_ai_off'');',
+  '''reason'', CASE WHEN platform_private.ai_channel_enabled(v_org, p_conversation_id) THEN ''wazzup_ai_off'' ELSE ''ai_channel_off'' END);');
+SELECT pg_temp.a522_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
+  $old$    AND platform_private.ai_agent_conversation_ai_allowed(c.organization_id, c.id)$old$,
+  $new$    AND platform_private.ai_assistant_consent_allowed(c.organization_id, c.id)
+    AND platform_private.ai_channel_enabled(c.organization_id, c.id)$new$);
+SELECT pg_temp.a522_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
+  'platform_private.whatsapp_gemini_allowed(', 'platform_private.ai_assistant_transport_allowed(');
+
+-- ---------------------------------------------------------------------------
+-- 5. Права.
+-- ---------------------------------------------------------------------------
+REVOKE ALL ON FUNCTION
+  platform_private.ai_channel_enabled(UUID, UUID),
+  platform_private.ai_autosend_transport_reason(UUID, UUID),
+  platform_private.ai_autosend_provider_ready(UUID, TEXT),
+  platform_private.ai_autosend_direct_chat(UUID, UUID),
+  platform_private.ai_autosend_instagram_comment(UUID, UUID),
+  platform_private.ai_autosend_partner_chat(UUID, UUID),
+  platform_private.ai_autosend_echo(UUID, UUID),
+  platform_private.ai_autosend_claim_blocked(UUID, UUID),
+  platform_private.ai_autosend_log_channel(),
+  platform.ai_agent_channels_v1(UUID),
+  platform.ai_agent_channel_set_v1(UUID, TEXT, BOOLEAN),
+  platform.whatsapp_transport_ai_autosend_v1(UUID, BOOLEAN, UUID)
+FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+GRANT EXECUTE ON FUNCTION platform.ai_agent_channels_v1(UUID), platform.ai_agent_channel_set_v1(UUID, TEXT, BOOLEAN)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION platform.whatsapp_transport_ai_autosend_v1(UUID, BOOLEAN, UUID) TO service_role;
+
+DO $a522_verify$
+BEGIN
+  IF EXISTS (SELECT 1 FROM platform_private.ai_settings s WHERE s.instagram_enabled) THEN
+    RAISE EXCEPTION 'a522_instagram_on';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform_private.whatsapp_transport_state s WHERE s.ai_autosend_enabled) THEN
+    RAISE EXCEPTION 'a522_autosend_on';
+  END IF;
+END
+$a522_verify$;
+
+COMMIT;

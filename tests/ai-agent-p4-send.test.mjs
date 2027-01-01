@@ -2,7 +2,7 @@
 // P4; ADR 0031): маршрут отправки ночного автоответа
 // `POST /api/internal/ai-agent/send`. База — подделка с записью вызовов
 // (authorize → claim → runtime → finish → record), WhatsApp — поддельный
-// провайдер; ни WAHA, ни Supabase, ни Gemini. Данные синтетические.
+// провайдер (WAHA и Wazzup); ни WAHA, ни Wazzup, ни Supabase, ни модели. Данные синтетические.
 //
 // Что доказывается: выключатель стоит раньше всего (нет `1` — ни одного вызова),
 // подпись — схема брокера со своим секретом, тело — ровно {decisionId}, текст
@@ -31,6 +31,7 @@ import {
   uuidV5,
 } from "../src/lib/server/ai-agent-send.ts";
 import { PlatformWahaProviderError } from "../src/lib/server/platform-waha-provider.ts";
+import { PlatformWazzupProviderError } from "../src/lib/server/platform-wazzup-provider.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ID = (n) => `27500000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -80,6 +81,11 @@ function authorizedRow(overrides = {}) {
   };
 }
 const replayRow = (status, workState = "leased") => authorizedRow({ replayed: true, decision_status: status, work_state: workState });
+const transportRead = (transport) => ({
+  transport, aiTriggerEnabled: false, geminiEnabled: transport === "wazzup",
+  channel: transport === "wazzup" ? { channelId: ID(60) } : null,
+});
+const WAZZUP_MESSAGE = "27500000-0000-4000-8000-00000000a0a1";
 
 const claimedRow = () => ({
   claimed: true, organization_id: ORG, work_item_id: WORK_ITEM, requested_work_item_id: WORK_ITEM, attempt_id: ATTEMPT,
@@ -91,8 +97,10 @@ const claimedRow = () => ({
 /** Поддельная база: шаги по имени RPC; `replay` — повторный claim тем же id (077: claimed=true не переигрывается). */
 function fakeDatabase(overrides = {}) {
   const calls = [];
+  const reads = []; // чтение действующего пути — не шаг отправки, отдельным списком
   const claimIds = new Set();
   const respond = {
+    whatsapp_transport_read_v1: () => ({ data: transportRead("waha"), error: null }),
     ai_autosend_authorize_v1: () => ({ data: authorizedRow(), error: null }),
     claim_manual_whatsapp_send_item: (args) => {
       if (claimIds.has(args.p_request_id)) return { data: { claimed: false, queue: "platform_work_v1", requested_work_item_id: WORK_ITEM }, error: null };
@@ -117,12 +125,13 @@ function fakeDatabase(overrides = {}) {
   };
   return {
     calls,
+    reads,
     client: {
       schema(schema) {
         assert.equal(schema, "platform");
         return {
           rpc(name, args) {
-            calls.push({ name, args });
+            (name === "whatsapp_transport_read_v1" ? reads : calls).push({ name, args });
             const handler = respond[name];
             if (!handler) throw new Error(`unexpected RPC ${name}`);
             return Promise.resolve(handler(args, calls));
@@ -151,7 +160,48 @@ function fakeProvider({ sendError = null, presenceError = null } = {}) {
   return { events, provider };
 }
 
-function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(), status = "WORKING" } = {}) {
+/** Поддельный Wazzup: только отправка текста (присутствия в Wazzup нет). */
+function fakeWazzup({ sendError = null, resolveError = null } = {}) {
+  const sent = [];
+  const resolve = async () => {
+    if (resolveError) throw resolveError;
+    return {
+      async sendText(input) {
+        sent.push(input);
+        if (sendError) throw sendError;
+        return { providerMessageId: WAZZUP_MESSAGE, providerObservedAt: "2026-10-07T21:14:30Z" };
+      },
+      async sendFile() { throw new Error("no files in the text path"); },
+    };
+  };
+  return { sent, resolve };
+}
+
+/** База с путём Wazzup: claim отдаёт задание Wazzup, итог пишет finish_manual_wazzup_send_v1. */
+function wazzupDatabase(overrides = {}) {
+  const claimed = () => {
+    // Задание Wazzup — без полей WAHA (имя сессии и цитата).
+    const row = { ...claimedRow(), transport: "wazzup", wazzup_channel_id: ID(60), raw_chat_id: "996700000001" };
+    delete row.waha_session_name;
+    delete row.raw_reply_to;
+    return row;
+  };
+  return fakeDatabase({
+    whatsapp_transport_read_v1: () => ({ data: transportRead("wazzup"), error: null }),
+    claim_manual_whatsapp_send_item: () => ({ data: claimed(), error: null }),
+    finish_manual_wazzup_send_v1: (args) => ({
+      data: {
+        organization_id: ORG, work_item_id: WORK_ITEM, attempt_id: ATTEMPT, outcome: args.p_outcome,
+        communication_message_id: args.p_outcome === "succeeded" ? MESSAGE : null, provider_identity_private: true,
+        automatic_retry_allowed: false,
+      },
+      error: null,
+    }),
+    ...overrides,
+  });
+}
+
+function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(), status = "WORKING", wazzup = null } = {}) {
   const sleeps = [];
   const probes = [];
   const deps = {
@@ -160,6 +210,7 @@ function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(
     serviceClient: async () => database.client,
     probe: async (organizationId) => { probes.push(organizationId); return status; },
     createWahaProvider: () => provider.provider,
+    ...(wazzup ? { resolveWazzupProvider: wazzup.resolve } : {}),
     sleep: async (ms) => { sleeps.push(ms); },
     now: () => NOW,
   };
@@ -196,7 +247,7 @@ test("switch: anything but EVO_AI_AGENT_AUTOSEND exactly 1 with a valid secret a
     const response = await run.handler(signed());
     assert.equal(response.status, 503, JSON.stringify(env));
     assert.deepEqual(await response.json(), { error: { code: "autosend_disabled" } });
-    assert.equal(run.database.calls.length, 0, "no RPC while off");
+    assert.equal(run.database.calls.length + run.database.reads.length, 0, "no RPC while off");
     assert.equal(run.provider.events.length, 0, "no WhatsApp while off");
     assert.equal(run.probes.length, 0, "no session probe while off");
   }
@@ -229,7 +280,7 @@ test("HMAC: storage-broker scheme over ts.POST.path.worker.sha256(body) with its
     const response = await run.handler(request);
     assert.equal(response.status, 401, label);
     assert.deepEqual(await response.json(), { error: { code: "unauthorized" } }, label);
-    assert.equal(run.database.calls.length, 0, label);
+    assert.equal(run.database.calls.length + run.database.reads.length, 0, label);
   }
   // На границе окна (±60 с) подпись принимается.
   const edge = harness();
@@ -265,7 +316,7 @@ test("body: exactly {decisionId} — text, any other key, arrays, uppercase ids 
     const run = harness();
     const response = await run.handler(signed(body));
     assert.equal(response.status, status, label);
-    assert.equal(run.database.calls.length, 0, label);
+    assert.equal(run.database.calls.length + run.database.reads.length, 0, label);
     assert.equal(run.provider.events.length, 0, label);
   }
   const wrongType = harness();
@@ -534,6 +585,73 @@ test("record: retried twice, an already-recorded outcome counts as recorded, a l
   assert.deepEqual(await response.json(), { error: { code: "record_unavailable", outcome: "sent" } });
 });
 
+// ------------------------------------------------------------ Wazzup
+
+test("wazzup: no WAHA probe; one Wazzup call for the queued work, then the Wazzup finish and the record", async () => {
+  const wazzup = fakeWazzup();
+  const run = harness({ database: wazzupDatabase(), wazzup });
+  const response = await run.handler(signed());
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { outcome: "sent", code: null });
+  assert.equal(run.probes.length, 0, "the WAHA session is not asked on the Wazzup path");
+  assert.equal(run.database.calls[0].args.p_provider_status, "WAZZUP");
+  assert.deepEqual(run.database.calls.map((call) => call.name), [
+    "ai_autosend_authorize_v1", "claim_manual_whatsapp_send_item", "finish_manual_wazzup_send_v1", "ai_autosend_record_v1",
+  ]);
+  assert.deepEqual(wazzup.sent, [{ channelId: ID(60), chatId: "996700000001", crmMessageId: WORK_ITEM, text: TEXT }]);
+  assert.equal(run.provider.events.length, 0, "nothing goes through WAHA");
+  assert.deepEqual(run.sleeps, [], "Wazzup has no typing indicator, so there is no pause before it");
+});
+
+test("wazzup: a refused send is recorded with its own code, a timeout stays unknown and is never resent", async () => {
+  for (const [label, error, outcome, code] of [
+    ["rejected", new PlatformWazzupProviderError("message_rejected", "failed"), "failed", "message_rejected"],
+    ["timeout", new PlatformWazzupProviderError("provider_timeout", "unknown"), "unknown", "provider_timeout"],
+    ["same crmMessageId again", new PlatformWazzupProviderError("provider_message_ambiguous", "unknown"), "unknown", "provider_message_ambiguous"],
+  ]) {
+    const wazzup = fakeWazzup({ sendError: error });
+    const run = harness({ database: wazzupDatabase(), wazzup });
+    const response = await run.handler(signed());
+    assert.equal(response.status, 200, label);
+    assert.deepEqual(await response.json(), { outcome, code }, label);
+    assert.equal(wazzup.sent.length, 1, label);
+    const record = run.database.calls.find((call) => call.name === "ai_autosend_record_v1");
+    assert.deepEqual([record.args.p_outcome, record.args.p_code], [outcome, code], label);
+  }
+  // Ключ Wazzup не настроен: сообщение не уходило, причина та же, что у ручной отправки.
+  const unconfigured = fakeWazzup({ resolveError: new PlatformWazzupProviderError("configuration_invalid", "failed") });
+  const run = harness({ database: wazzupDatabase(), wazzup: unconfigured });
+  assert.deepEqual(await (await run.handler(signed())).json(), { outcome: "failed", code: "configuration_invalid" });
+  assert.equal(unconfigured.sent.length, 0);
+});
+
+test("wazzup: the database refusing authorize or claim means nothing is sent", async () => {
+  const refused = fakeWazzup();
+  const authorize = harness({ wazzup: refused, database: wazzupDatabase({
+    ai_autosend_authorize_v1: () => ({ data: { authorized: false, reason: "channel_off", reasonRu: "Помощник выключен для этого канала", decisionId: DECISION, status: "skipped" }, error: null }),
+  }) });
+  assert.deepEqual(await (await authorize.handler(signed())).json(), { error: { code: "refused", reason: "channel_off" } });
+  const claim = harness({ wazzup: refused, database: wazzupDatabase({
+    claim_manual_whatsapp_send_item: () => ({ data: { claimed: false, queue: "platform_work_v1", requested_work_item_id: WORK_ITEM }, error: null }),
+  }) });
+  assert.equal((await claim.handler(signed())).status, 503);
+  assert.equal(refused.sent.length, 0);
+  assert.equal(claim.database.calls.some((call) => call.name === "ai_autosend_record_v1"), false);
+});
+
+test("an unreadable transport stops everything before authorize: 503, no probe, nothing sent", async () => {
+  for (const reply of [{ data: null, error: { code: "XX000" } }, { data: { transport: "smoke" }, error: null }]) {
+    const wazzup = fakeWazzup();
+    const run = harness({ wazzup, database: fakeDatabase({ whatsapp_transport_read_v1: () => reply }) });
+    const response = await run.handler(signed());
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: { code: "unavailable" } });
+    assert.equal(run.database.calls.length, 0);
+    assert.equal(run.probes.length, 0);
+    assert.equal(run.provider.events.length + wazzup.sent.length, 0);
+  }
+});
+
 // ------------------------------------------------------------ pure parts
 
 test("ids, typing and outcome mapping", () => {
@@ -548,6 +666,8 @@ test("ids, typing and outcome mapping", () => {
   assert.equal(aiAutosendTypingMs("а".repeat(1000)), 6000);
   const replay = (workState, authorizedAt = new Date(NOW).toISOString()) => ({ workState, authorizedAt });
   assert.deepEqual(aiAutosendReplayStep(replay("queued"), { now: NOW, providerStatus: "WORKING" }), { step: "send" });
+  assert.deepEqual(aiAutosendReplayStep(replay("queued"), { now: NOW, providerStatus: "WAZZUP" }), { step: "send" },
+    "the Wazzup path has no session status: the database checks the channel");
   assert.deepEqual(aiAutosendReplayStep(replay("queued", new Date(NOW - 60_000).toISOString()), { now: NOW, providerStatus: "WORKING" }), { step: "send" },
     "exactly the window still sends");
   assert.equal(aiAutosendReplayStep(replay("queued", new Date(NOW - 60_001).toISOString()), { now: NOW, providerStatus: "WORKING" }).step, "close");

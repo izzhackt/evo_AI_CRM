@@ -12,14 +12,20 @@ import { aiAutosendSwitchOn, readAiSendSecret } from "./ai-agent-send-config.ts"
 import { AI_AGENT_SIGNATURE_HEADER, AI_AGENT_TIMESTAMP_HEADER } from "./ai-agent-internal-auth.ts";
 import {
   executePlatformManualWhatsAppSend,
+  type PlatformManualSendDependencies,
   type PlatformManualWhatsAppSendExecutionResult,
 } from "./platform-provider-orchestrator.ts";
+import { parseWazzupTransportRead } from "../platform-wazzup-health.ts";
 import {
   PlatformWahaProviderError,
   createPlatformWahaProvider,
   type PlatformWahaChatPresence,
   type PlatformWahaProvider,
 } from "./platform-waha-provider.ts";
+import {
+  PlatformWazzupProviderError,
+  resolvePlatformWazzupProvider,
+} from "./platform-wazzup-provider.ts";
 
 /**
  * Отправка ночного автоответа (план ИИ-агента §11, правило 9; ADR 0031; P4):
@@ -38,8 +44,10 @@ import {
  *       X-EVO-AI-Timestamp: <unix seconds>   (±60 с)
  *       X-EVO-AI-Worker:    <worker ref>
  *       X-EVO-AI-Signature: hex(HMAC_SHA256(secret, "<ts>.POST.<path>.<worker ref>.<sha256 hex of body>"))
- *  3. Живая проверка сессии WhatsApp без кэша: записанное здоровье пишут только
- *     вебхуки `session.status`, ночью оно устаревает.
+ *  3. Какой путь WhatsApp действует (`whatsapp_transport_read_v1`). WAHA — живая
+ *     проверка сессии без кэша: записанное здоровье пишут только вебхуки
+ *     `session.status`, ночью оно устаревает. Wazzup — WAHA не спрашивается,
+ *     живость канала этого чата и разрешение автоответов проверяет база.
  *  4. `platform.ai_autosend_authorize_v1` (только service_role): база ещё раз
  *     проверяет правила, берёт СОХРАНЁННЫЙ текст, создаёт авторизацию вида
  *     `ai_autosend` от ответственного сотрудника и ставит работу
@@ -50,7 +58,7 @@ import {
  *     `already_claimed`, маршрут — 409 `in_progress` (ни claim, ни записи: итог
  *     пишет взявший запрос, зависшие закрывает база, 277).
  *  5. Отправка — тот же код, что у ручной (`executePlatformManualWhatsAppSend`:
- *     claim → WAHA → finish), с детерминированными id claim и finish от
+ *     claim → WAHA или Wazzup по пути этой работы → finish), с детерминированными id claim и finish от
  *     решения: повтор запроса никогда не возьмёт работу второй раз (база не
  *     переигрывает `claimed=true`, 077). Перед самим `sendText` — «прочитано» и
  *     «печатает» (только здесь; их ошибки не мешают отправке).
@@ -95,6 +103,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const REASON = /^[a-z][a-z0-9_]{0,63}$/u;
 const STATUS_WORD = /^[A-Z][A-Z_]{0,39}$/u; // как проверка p_provider_status в 276
+/** Путь Wazzup: вместо статуса сессии WAHA; живость канала проверяет база (`ai_autosend_provider_ready`). */
+export const AI_AUTOSEND_WAZZUP_STATUS = "WAZZUP";
+const providerReady = (status: string): boolean => status === "WORKING" || status === AI_AUTOSEND_WAZZUP_STATUS;
 const HEADERS = Object.freeze({
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -151,6 +162,8 @@ export type AiAutosendSendDependencies = Readonly<{
   /** Статус сессии WAHA сейчас, без кэша; null — проверка не может сказать. */
   probe(organizationId: string): Promise<string | null>;
   createWahaProvider(runtime: PlatformManualSendWahaRuntime): PlatformWahaProvider & PlatformWahaChatPresence;
+  /** Только тесты: по умолчанию общий резолвер Wazzup ручной отправки. */
+  resolveWazzupProvider?: PlatformManualSendDependencies["resolveWazzupProvider"];
   sleep(milliseconds: number): Promise<void>;
   now(): number;
 }>;
@@ -331,6 +344,17 @@ async function authorize(
   }
 }
 
+/** Действующий путь WhatsApp; null — база не смогла сказать (ничего не отправлять, агент повторит). */
+async function activeTransport(client: PlatformProviderRpcClient, organizationId: string): Promise<string | null> {
+  try {
+    const response = await client.schema("platform").rpc("whatsapp_transport_read_v1", { p_organization_id: organizationId });
+    if (!isRecord(response) || response.error) return null;
+    return parseWazzupTransportRead(response.data)?.transport ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ------------------------------------------------------------ outcome
 
 /** Что вернул WhatsApp на `sendText` этого запроса (ошибка провайдера), если он вообще звался. */
@@ -398,7 +422,8 @@ export type AiAutosendReplayStep =
  * Что делать с повтором авторизации, у которой нет итога (276 отдаёт его,
  * только пока работу не брали, и перед этим заново проверяет правила):
  *  - работа в очереди (claim не было) — отправить, только если авторизации не
- *    больше `AI_AUTOSEND_REPLAY_WINDOW_SECONDS` и сессия сейчас WORKING; иначе
+ *    больше `AI_AUTOSEND_REPLAY_WINDOW_SECONDS` и сессия сейчас WORKING (при
+ *    пути Wazzup — WAZZUP); иначе
  *    закрыть итогом `failed` (`authorization_expired` / `provider_down`) — в
  *    WhatsApp ничего не уходит;
  *  - любое другое состояние работы — `in_progress`: ни claim, ни записи.
@@ -415,7 +440,7 @@ export function aiAutosendReplayStep(
     if (!(ageSeconds <= AI_AUTOSEND_REPLAY_WINDOW_SECONDS && ageSeconds >= -AI_AUTOSEND_CLOCK_SKEW_SECONDS)) {
       return { step: "close", outcome: { outcome: "failed", code: "authorization_expired" }, refusal: "authorization_expired" };
     }
-    if (input.providerStatus !== "WORKING") {
+    if (!providerReady(input.providerStatus)) {
       return { step: "close", outcome: { outcome: "failed", code: "provider_down" }, refusal: "provider_down" };
     }
     return { step: "send" };
@@ -481,9 +506,13 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
 
       const organizationId = dependencies.organizationId();
       const client = await dependencies.serviceClient();
-      // 4. Живая сессия и авторизация базы.
+      // 4. Путь WhatsApp, живая сессия и авторизация базы.
       const observedAt = new Date(dependencies.now()).toISOString();
-      const status = await dependencies.probe(organizationId).catch(() => null);
+      const transport = await activeTransport(client, organizationId);
+      if (transport === null) return refuse(503, "unavailable");
+      const status = transport === "wazzup"
+        ? AI_AUTOSEND_WAZZUP_STATUS
+        : await dependencies.probe(organizationId).catch(() => null);
       const providerStatus = status !== null && STATUS_WORD.test(status) ? status : "UNKNOWN";
       const authorized = await authorize(client, { organizationId, decisionId, providerStatus, observedAt });
       // Работу этого решения уже взял другой запрос (276): итог за ним, повтор ничего не берёт и не пишет.
@@ -529,6 +558,20 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
           },
         });
       };
+      // Тот же сбор кода ошибки для Wazzup: код идёт в журнал и в сводку вместо общего «не отправлено».
+      const noteWazzupFailure = (error: unknown): never => {
+        if (error instanceof PlatformWazzupProviderError) failure = { code: error.code, httpStatus: null };
+        throw error;
+      };
+      const resolveWazzup: NonNullable<PlatformManualSendDependencies["resolveWazzupProvider"]> =
+        dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider;
+      const resolveWazzupProvider: typeof resolveWazzup = async (serviceClient, organization) => {
+        const wazzup = await resolveWazzup(serviceClient, organization).catch(noteWazzupFailure);
+        return Object.freeze({
+          sendFile: wazzup.sendFile,
+          sendText: (input) => wazzup.sendText(input).catch(noteWazzupFailure),
+        });
+      };
       let execution: PlatformManualWhatsAppSendExecutionResult;
       try {
         execution = await executePlatformManualWhatsAppSend(client, {
@@ -537,7 +580,7 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
           workerRef: AI_AUTOSEND_WORKER_REF,
           claimRequestId: aiAutosendStepId(decisionId, "claim"),
           completionRequestId: aiAutosendStepId(decisionId, "complete"),
-        }, { createWahaProvider }, { quoteSource: false });
+        }, { createWahaProvider, resolveWazzupProvider }, { quoteSource: false });
       } catch {
         // Claim или finish недоступны: итог неизвестен, повтор того же решения
         // работу второй раз не возьмёт.

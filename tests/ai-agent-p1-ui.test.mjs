@@ -480,7 +480,7 @@ test("honest copy for every state of the window (plan §6.8)", () => {
 
 test("the chat window's unavailable states: one reason line, no consent, limit or spend pointers (owner, 08.10)", () => {
   // «давай без этого»: окно не отправляет к согласию, лимиту и расходам — только причина.
-  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_agents_off", "ai_consent_missing", "budget_exhausted", "claude_auth",
+  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_agents_off", "ai_channel_off", "ai_consent_missing", "budget_exhausted", "claude_auth",
     "claude_billing", "consent_required", "forbidden", "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
   for (const code of AI_BLOCKED_CODES) assert.ok(aiWindowUnavailable(code), code);
   for (const [code, text] of Object.entries(AI_WINDOW_UNAVAILABLE)) {
@@ -509,6 +509,10 @@ test("the student's refusal (migration 320) reaches the window as its own code a
   // The database refuses the ticket with 42501 whose text is the code; any other 42501 stays «forbidden».
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_consent_missing" }), { status: "refused", code: "ai_consent_missing" });
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_agents_off" }), { status: "refused", code: "ai_agents_off" });
+  // Выключенный канал (WhatsApp или Instagram) — своя причина в окне, а не «нет доступа».
+  assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_channel_off" }), { status: "refused", code: "ai_channel_off" });
+  assert.equal(aiWindowUnavailable("ai_channel_off"), "Помощник выключен для этого канала.");
+  assert.equal(aiErrorRetryable("ai_channel_off"), false);
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_conversation_unavailable" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "42501" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "PT412", message: "ai_consent_required" }), { status: "refused", code: "consent_required" });

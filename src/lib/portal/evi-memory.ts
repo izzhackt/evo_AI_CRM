@@ -17,7 +17,7 @@ export type EviMemory = Readonly<{ load(): EviSnapshot | null; save(snapshot: Ev
 /** Что держать: разговор, где ученик уже ответил; иначе — ничего. */
 export function eviSnapshot(messages: readonly EviMessage[], options: EviOptions, failure: EviFailure | null): EviSnapshot | null {
   if (!messages.some((message) => message.role === "user")) return null;
-  return { messages: messages.map(({ role, text, mood, results, progress }) => ({ role, text, mood, results, progress })), options, failure };
+  return { messages: messages.map(({ role, text, mood, results, links }) => ({ role, text, mood, results, links })), options, failure };
 }
 
 /**

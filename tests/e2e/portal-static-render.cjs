@@ -1325,12 +1325,17 @@ const surfaces = [
         strings: professionsStrings,
         initialMessages: [
           { role: "assistant", text: professionsStrings["evi.greeting"], mood: "happy" },
-          { role: "user", text: professionsStrings["evi.start"] },
-          { role: "assistant", text: "Отлично! В каком ты классе?", mood: "talk" },
-          { role: "user", text: "11 класс" },
-          { role: "assistant", text: "Самое время выбирать! Какие предметы тебе нравятся больше всего?", mood: "happy", progress: { step: 3, total: 10 } },
+          { role: "user", text: professionsStrings["evi.starterUnsure"] },
+          { role: "assistant", text: "Это нормально, мало кто знает заранее. Когда в последний раз время пролетело незаметно?", mood: "talk" },
+          { role: "user", text: "вчера монтировал ролик про нашу футбольную команду" },
+          {
+            role: "assistant",
+            text: "Монтаж про свою команду: значит, и история, и картинка. Что приятнее, снимать самому или собирать из чужого?",
+            mood: "happy",
+            links: [{ kind: "university", id: "11111111-1111-4111-8111-111111111111", label: "Demo Design Institute" }, { kind: "country", code: "CN", label: "Китай" }, { kind: "curator" }],
+          },
         ],
-        initialOptions: { options: ["Математика", "Информатика", "Физика", "Биология", "Языки"], multi: true },
+        initialOptions: { options: ["Снимать самому", "Собирать и монтировать", "Придумывать идею"], multi: true },
       })),
     ),
   },
@@ -1344,7 +1349,7 @@ const surfaces = [
           { role: "user", text: "Собираю сайты и делаю игры с друзьями" },
           {
             role: "assistant",
-            text: "Придумал! Вот три профессии, которые тебе подходят:",
+            text: "Вот что вижу: тебе нравится придумывать и сразу пробовать. Три идеи:",
             mood: "eureka",
             results: eviCards.map((card, index) => ({
               cardId: card.cardId,
@@ -1353,6 +1358,7 @@ const surfaces = [
               summary: card.summaryRu,
               why: ["Ты любишь информатику и уже делаешь сайты и игры.", "Тебе нравится помогать людям и разбираться, как всё устроено.", "Любишь считать и искать закономерности."][index],
             })),
+            links: [{ kind: "consultation" }],
           },
         ],
         initialOptions: { options: ["Расскажи подробнее про первую", "Как выбрать вуз?"], multi: false },
@@ -1367,7 +1373,7 @@ const surfaces = [
         strings: professionsStrings,
         initialMessages: [
           { role: "assistant", text: professionsStrings["evi.greeting"], mood: "happy" },
-          { role: "user", text: professionsStrings["evi.start"] },
+          { role: "user", text: professionsStrings["evi.starterIdea"] },
         ],
         initialFailure: "error",
       })),

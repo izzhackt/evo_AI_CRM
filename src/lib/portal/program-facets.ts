@@ -38,6 +38,22 @@ export function programField(title: string): ProgramField {
   return FIELD_RULES.find(([, rule]) => rule.test(title))?.[0] ?? "other";
 }
 
+// Второе направление — только по явным словам: «(English)», «Bachelor of Arts», «Computer Science» направления не дают.
+const SECOND_FIELD_RULES: readonly (readonly [ProgramField, RegExp])[] = [
+  ["design", /multimedia|\bgames?\b|visual effects|\b(graphic|fashion|industrial|product|advertising|textile|garment) design/i],
+  ["engineering", /\bengineer/i],
+  ["business", /\bbusiness\b/i],
+];
+
+/**
+ * Все направления программы: «Multimedia Design» — и информатика, и дизайн. Для поиска Эви, где важна полнота;
+ * в подборе на странице вуза у программы по-прежнему одно главное направление (`programField`).
+ */
+export function programFields(title: string): readonly ProgramField[] {
+  const main = programField(title);
+  return [main, ...SECOND_FIELD_RULES.filter(([field, rule]) => field !== main && rule.test(title)).map(([field]) => field)];
+}
+
 /** Длительность в годах из «3 года», «1,5 года», «18 месяцев», «4 недели»; не разобрали - null. */
 export function programYears(duration: string | null | undefined): number | null {
   const match = duration?.match(/(\d+(?:[.,]\d+)?)\s*(год|лет|year|мес|month|недел|week|семестр)/iu);

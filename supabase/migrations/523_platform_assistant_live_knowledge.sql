@@ -14,7 +14,10 @@
 --  3) Синхронизация - триггером на каждое изменение страницы или папки, кнопки «синхронизировать» нет. Редактор сохраняет сам по
 --     ходу печати, поэтому ждущая копия обновляется на месте, а в работу уходит через 30 секунд.
 --  4) Сбой синхронизации не мешает сохранить страницу: состояние «не обновлено» видно в редакторе, следующая правка повторит.
---  5) Копия, удалённая сотрудником из материалов помощника, не возвращается сама: страница получает отметку `none`.
+--  5) Копия, удалённая сотрудником из материалов помощника, не возвращается сама: страница получает отметку `none`, остальные её
+--     копии тоже перестают отвечать. То же - для копий, удалённых до этой миграции: их находит журнал.
+--  6) «Для клиентов» действует на живую копию сразу, только если её текст равен тексту страницы. Иначе клиентам уходит новая
+--     копия, а прежняя до её готовности остаётся внутренней: из неё могли что-то убрать. Сужение действует сразу.
 --
 -- Аудиторию, которую сотрудник раньше поменял у копии в материалах, синхронизация сохраняет.
 BEGIN;
@@ -23,6 +26,10 @@ DO $assistant_kb_guard$
 BEGIN
   IF to_regclass('platform_private.ai_kb_marks') IS NOT NULL THEN
     RAISE EXCEPTION 'assistant_kb_already_applied' USING ERRCODE = '55000';
+  END IF;
+  IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure('platform_ai_agent.document_index_v1(uuid,text,jsonb)'))
+    IS DISTINCT FROM '610c3bdaba767552a914e72a747cdef5' THEN
+    RAISE EXCEPTION 'assistant_kb_anchor_drift: document_index_v1 is not the definition this migration was written against' USING ERRCODE = '55000';
   END IF;
 END
 $assistant_kb_guard$;
@@ -62,7 +69,7 @@ $$;
 CREATE FUNCTION platform_private.ai_kb_sync_page(p_node_id UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE n platform_private.kb_nodes; v_live platform_private.ai_documents; v_pending platform_private.ai_documents;
-  v_audience TEXT; v_title TEXT; v_ref JSONB; v_id UUID;
+  v_audience TEXT; v_title TEXT; v_ref JSONB; v_id UUID; v_same BOOLEAN; v_widen BOOLEAN; v_count BIGINT;
 BEGIN
   SELECT * INTO n FROM platform_private.kb_nodes k WHERE k.id = p_node_id;
   -- Организация, где помощника не настраивали, копий не заводит.
@@ -81,8 +88,10 @@ BEGIN
       reindex_lease_owner = NULL, reindex_lease_expires_at = NULL, row_version = d.row_version + 1, updated_at = statement_timestamp()
     WHERE d.organization_id = n.organization_id AND d.source = 'seed_kb' AND d.source_ref ->> 'nodeId' = n.id::TEXT
       AND d.status <> 'superseded';
-    IF v_live.id IS NOT NULL THEN
-      DELETE FROM platform_private.ai_chunks c WHERE c.document_id = v_live.id;
+    DELETE FROM platform_private.ai_chunks c USING platform_private.ai_documents d
+    WHERE d.id = c.document_id AND d.organization_id = n.organization_id AND d.source = 'seed_kb' AND d.source_ref ->> 'nodeId' = n.id::TEXT;
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    IF v_count > 0 OR v_live.id IS NOT NULL THEN
       PERFORM platform_private.ai_bump_knowledge(n.organization_id);
     END IF;
     RETURN;
@@ -92,20 +101,32 @@ BEGIN
   IF v_live.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM platform_private.ai_kb_marks m WHERE m.node_id = n.id) THEN
     v_audience := v_live.audience;
   END IF;
-  IF v_live.id IS NOT NULL AND v_live.audience <> v_audience THEN
+  v_title := left(btrim(regexp_replace(n.title, '[\x01-\x1F\x7F]', ' ', 'g')), 240);
+  -- Та же версия страницы - та же копия, даже если копию переименовали. Переезд в другую папку или решённый вопрос меняют версию
+  -- страницы, а не текст: заново читать нечего.
+  v_same := v_live.id IS NOT NULL AND (v_live.source_ref ->> 'nodeVersion' = n.version::TEXT OR (v_live.title = v_title AND EXISTS (
+    SELECT 1 FROM platform_private.kb_versions v WHERE v.node_id = n.id AND v.version::TEXT = v_live.source_ref ->> 'nodeVersion'
+      AND v.snapshot ->> 'body' = n.body)));
+  v_widen := v_live.id IS NOT NULL AND v_live.audience = 'internal' AND v_audience = 'client';
+  IF v_widen AND v_same AND v_live.content_md IS DISTINCT FROM n.body THEN
+    -- Копию правили в «Лаборатории»: администратор открыл клиентам текст страницы, а не её. Читаем страницу заново.
+    UPDATE platform_private.ai_documents d SET status = 'superseded', autosend_allowed = FALSE, reindex_lease_owner = NULL,
+      reindex_lease_expires_at = NULL, row_version = d.row_version + 1, updated_at = statement_timestamp()
+    WHERE d.id = v_live.id;
+    DELETE FROM platform_private.ai_chunks c WHERE c.document_id = v_live.id;
+    PERFORM platform_private.ai_bump_knowledge(n.organization_id);
+    v_live := NULL; v_same := FALSE;
+  END IF;
+  IF v_live.id IS NOT NULL AND v_live.audience <> v_audience AND (v_same OR NOT v_widen) THEN
     UPDATE platform_private.ai_documents d SET audience = v_audience, autosend_allowed = d.autosend_allowed AND v_audience = 'client',
       row_version = d.row_version + 1, updated_at = statement_timestamp()
     WHERE d.id = v_live.id;
     PERFORM platform_private.ai_bump_knowledge(n.organization_id);
   END IF;
-  v_title := left(btrim(regexp_replace(n.title, '[\x01-\x1F\x7F]', ' ', 'g')), 240);
   v_ref := jsonb_build_object('kind', 'knowledge_base', 'nodeId', n.id, 'nodeVersion', n.version::TEXT,
     'classification', n.source ->> 'classification');
 
-  -- Переезд в другую папку или решённый вопрос меняют версию страницы, а не текст: заново читать нечего.
-  IF v_live.id IS NOT NULL AND v_live.title = v_title AND (v_live.source_ref ->> 'nodeVersion' = n.version::TEXT OR EXISTS (
-      SELECT 1 FROM platform_private.kb_versions v WHERE v.node_id = n.id AND v.version::TEXT = v_live.source_ref ->> 'nodeVersion'
-        AND v.snapshot ->> 'body' = n.body)) THEN
+  IF v_same THEN
     UPDATE platform_private.ai_documents d SET status = 'superseded', superseded_by_id = v_live.id, lease_owner = NULL, lease_expires_at = NULL,
       row_version = d.row_version + 1, updated_at = statement_timestamp()
     WHERE d.organization_id = n.organization_id AND d.source = 'seed_kb' AND d.source_ref ->> 'nodeId' = n.id::TEXT
@@ -174,6 +195,9 @@ BEGIN
   SELECT n.id, n.organization_id, 'none', OLD.updated_by FROM platform_private.kb_nodes n
   WHERE n.id::TEXT = OLD.source_ref ->> 'nodeId' AND n.organization_id = OLD.organization_id
   ON CONFLICT (node_id) DO UPDATE SET audience = 'none', updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp();
+  -- Удалить могли и ждущую копию, и прежнюю: отвечать не должна ни одна.
+  PERFORM platform_private.ai_kb_sync_page(n.id) FROM platform_private.kb_nodes n
+  WHERE n.id::TEXT = OLD.source_ref ->> 'nodeId' AND n.organization_id = OLD.organization_id;
   RETURN NULL;
 END
 $$;
@@ -243,11 +267,54 @@ BEGIN
 END
 $$;
 
+-- Замена копии (271) берёт более строгую аудиторию из прежней и новой. Отметка «для клиентов» на странице сильнее прежней копии,
+-- иначе страница, которую только что открыли клиентам, снова стала бы внутренней. Новая копия, переведённая в «внутренние», остаётся такой.
+DO $assistant_kb_index$
+DECLARE v_old CONSTANT TEXT := $a$CASE WHEN v_audience = 'internal' OR v_doc.audience = 'internal' THEN 'internal'$a$;
+  v_new CONSTANT TEXT := $a$CASE WHEN v_doc.audience = 'internal' OR (v_audience = 'internal' AND NOT (v_doc.source = 'seed_kb' AND EXISTS (
+        SELECT 1 FROM platform_private.ai_kb_marks m WHERE m.organization_id = v_doc.organization_id
+          AND m.node_id::TEXT = v_doc.source_ref ->> 'nodeId' AND m.audience = 'client'))) THEN 'internal'$a$;
+  v_def TEXT := pg_get_functiondef('platform_ai_agent.document_index_v1(uuid,text,jsonb)'::REGPROCEDURE);
+BEGIN
+  IF (length(v_def) - length(replace(v_def, v_old, ''))) <> length(v_old) THEN
+    RAISE EXCEPTION 'assistant_kb_anchor_drift: the audience rule of document_index_v1' USING ERRCODE = '55000';
+  END IF;
+  EXECUTE replace(v_def, v_old, v_new);
+END
+$assistant_kb_index$;
+
+-- Догнать то, что разошлось с 08.10.2026: та же функция, что и у триггера. Копию, которую сотрудник удалил раньше, не возвращаем:
+-- удаление записано в журнале, живой копии нет - значит, отметка `none`. Страница, с которой копия не сошлась, остальным не мешает:
+-- в редакторе у неё «не обновлено».
+CREATE FUNCTION platform_private.ai_kb_catch_up() RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_id UUID;
+BEGIN
+  INSERT INTO platform_private.ai_kb_marks (node_id, organization_id, audience, updated_by)
+  SELECT DISTINCT ON (n.id) n.id, n.organization_id, 'none', e.actor_membership_id
+  FROM platform.audit_events e
+  JOIN platform_private.kb_nodes n ON n.organization_id = e.organization_id AND n.id::TEXT = e.before_state #>> '{sourceRef,nodeId}'
+  WHERE e.action = 'ai.agent.document.delete' AND e.before_state ->> 'source' = 'seed_kb' AND e.before_state ->> 'status' <> 'superseded'
+    AND n.area = 'internal' AND n.kind = 'page'
+    AND NOT EXISTS (SELECT 1 FROM platform_private.ai_documents d WHERE d.organization_id = n.organization_id AND d.source = 'seed_kb'
+      AND d.source_ref ->> 'nodeId' = n.id::TEXT AND d.status <> 'superseded')
+  ORDER BY n.id, e.created_at DESC
+  ON CONFLICT (node_id) DO NOTHING;
+  FOR v_id IN SELECT n.id FROM platform_private.kb_nodes n WHERE n.area = 'internal' AND n.kind = 'page' ORDER BY n.id LOOP
+    BEGIN
+      PERFORM platform_private.ai_kb_sync_page(v_id);
+    EXCEPTION WHEN unique_violation OR check_violation THEN
+      RAISE WARNING 'ai_kb_sync failed for %: % %', v_id, SQLSTATE, SQLERRM;
+    END;
+  END LOOP;
+END
+$$;
+
 DO $assistant_kb_acl$
 DECLARE f TEXT;
 BEGIN
   FOREACH f IN ARRAY ARRAY['platform_private.ai_kb_page_audience(platform_private.kb_nodes)', 'platform_private.ai_kb_sync_page(uuid)',
-    'platform_private.ai_kb_sync_node()', 'platform_private.ai_kb_document_deleted()',
+    'platform_private.ai_kb_sync_node()', 'platform_private.ai_kb_document_deleted()', 'platform_private.ai_kb_catch_up()',
     'platform_private.ai_kb_page_json(platform_private.kb_nodes)', 'platform.ai_agent_kb_pages_v1(uuid,uuid[])',
     'platform.ai_agent_kb_mark_v1(uuid,uuid,text,boolean,uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent', f);
@@ -258,14 +325,6 @@ BEGIN
 END
 $assistant_kb_acl$;
 
--- Догнать то, что успело разойтись с 08.10.2026: та же функция, что и у триггера.
-DO $assistant_kb_backfill$
-DECLARE v_id UUID;
-BEGIN
-  FOR v_id IN SELECT n.id FROM platform_private.kb_nodes n WHERE n.area = 'internal' AND n.kind = 'page' ORDER BY n.id LOOP
-    PERFORM platform_private.ai_kb_sync_page(v_id);
-  END LOOP;
-END
-$assistant_kb_backfill$;
+SELECT platform_private.ai_kb_catch_up();
 
 COMMIT;

@@ -46,8 +46,8 @@ export function onecAdapter(rpc: OnecRpc, organizationId: string, transport: One
       deliver(await call("onec_export_run_v1", { p_from: from, p_to: to, p_request_id: requestId }, batch)),
     /** Тот же файл ещё раз. */
     download: async (batchId: string) => deliver(await call("onec_export_batch_v1", { p_batch_id: batchId }, batch)),
-    /** «Разные люди»: пара из списка проверки — не одно и то же, в следующем файле идут обе. */
-    release: (saleId: string, caseId: string) => call("onec_export_unrelated_v1", { p_sale_id: saleId, p_case_id: caseId },
+    /** «Это разное»: запись из списка проверки и то, на что она похожа, — не одно и то же; в следующем файле идут обе. */
+    release: (held: string, other: string) => call("onec_export_release_v1", { p_held: held, p_other: other },
       (raw) => parseOnecRelease(raw, organizationId)),
   });
 }

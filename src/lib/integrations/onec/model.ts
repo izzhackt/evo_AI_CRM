@@ -18,13 +18,20 @@ export type OnecItem = Readonly<{
 }>;
 export type OnecBatch = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; items: readonly OnecItem[] }>;
 export type OnecPending = Readonly<{ type: OnecRecordType; action: OnecAction; count: number }>;
-/** Почему пара «продажа — дело» похожа на одни и те же деньги; `repeat` — строка отчёта записана дважды. */
-export type OnecHeldReason = "lead" | "phone" | "amount" | "contract" | "repeat";
+/**
+ * Почему запись может быть теми же деньгами или тем же человеком, что и другая: телефон родителя, лид, телефон, имя, та же
+ * сумма, та же цена договора, повтор, несколько похожих платежей, не сошедшаяся сумма, цена не как в деле.
+ */
+export type OnecHeldReason = "parent" | "lead" | "phone" | "name" | "amount" | "contract" | "repeat" | "several" | "money" | "price";
 export type OnecHeld = Readonly<{
-  saleId: string; caseId: string;
-  /** Что не вошло в файл: дело или продажа (продажа — когда дело уже в 1С). */
-  side: "case" | "sale";
-  reason: OnecHeldReason; saleName: string | null; caseName: string | null;
+  /** Что ждёт и на что это похоже: ссылки базы, ими же отвечают «Это разное». */
+  a: string; b: string;
+  reason: OnecHeldReason;
+  /** Откуда то, что не вошло в файл: из «Отчёта продаж» или из дела. */
+  side: "report" | "case";
+  name: string | null; otherName: string | null; caseId: string | null;
+  /** Платёж, на который похоже (когда похоже на платёж). */
+  otherCurrency: string | null; otherAmountMinor: number | null; otherDate: string | null;
   records: readonly Readonly<{ type: OnecRecordType; currency: string | null; amountMinor: number | null; count: number }>[];
 }>;
 export type OnecPastFile = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; by: string | null; rows: number }>;
@@ -35,7 +42,7 @@ export type OnecStatus = Readonly<{
   last: Readonly<{ batchId: string; periodTo: string; createdAt: string; by: string | null }> | null;
   /** Что изменилось с прошлой выгрузки; null — ещё не выгружали. */
   pending: readonly OnecPending[] | null;
-  /** Не вошло в файл до проверки связи; в списке не больше 30 пар, всего — `heldCount`. */
+  /** Не вошло в файл, пока это может быть тем же; в списке не больше 30 строк, всего — `heldCount`. */
   held: readonly OnecHeld[];
   heldCount: number;
   /** Прошлые файлы, новые сверху, не больше 12. */
@@ -56,11 +63,13 @@ const uuid = (value: unknown): string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value) ? value : fail();
 const amount = (value: unknown): number | null =>
   value === null || value === undefined ? null : typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fail();
+const ref = (value: unknown): string =>
+  typeof value === "string" && /^(row|case|sale|extra|event):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value) ? value : fail();
 
 const TYPES = ["counterparty", "contract", "payment", "refund"] as const;
 const ACTIONS = ["new", "changed", "cancelled"] as const;
-const SIDES = ["case", "sale"] as const;
-const REASONS = ["lead", "phone", "amount", "contract", "repeat"] as const;
+const SIDES = ["report", "case"] as const;
+const REASONS = ["parent", "lead", "phone", "name", "amount", "contract", "repeat", "several", "money", "price"] as const;
 /** Больше строк в одном файле не бывает; больше — ответ не тот. */
 const MAX_ITEMS = 50_000;
 
@@ -103,8 +112,11 @@ export function parseOnecStatus(raw: unknown, organizationId: string): OnecStatu
     pending: r.pending === null ? null : Object.freeze(list(r.pending, 100).map((p) => Object.freeze({
       type: oneOf(p.type, TYPES), action: oneOf(p.action, ACTIONS), count: amount(p.count) ?? fail() }))),
     held: Object.freeze(list(r.held, 30).map((h) => Object.freeze({
-      saleId: uuid(h.sale_id), caseId: uuid(h.case_id), side: oneOf(h.side, SIDES), reason: oneOf(h.reason, REASONS),
-      saleName: optional(h.sale_name), caseName: optional(h.case_name),
+      a: ref(h.a), b: ref(h.b), side: oneOf(h.side, SIDES), reason: oneOf(h.reason, REASONS),
+      name: optional(h.name), otherName: optional(h.other_name),
+      caseId: h.case_id === null || h.case_id === undefined ? null : uuid(h.case_id),
+      otherCurrency: optional(h.other_currency), otherAmountMinor: amount(h.other_amount_minor),
+      otherDate: h.other_date === null || h.other_date === undefined ? null : day(h.other_date),
       records: Object.freeze(list(h.records, 20).map((x) => Object.freeze({
         type: oneOf(x.type, TYPES), currency: optional(x.currency), amountMinor: amount(x.amount_minor), count: amount(x.count) ?? fail() }))),
     }))),
@@ -115,7 +127,7 @@ export function parseOnecStatus(raw: unknown, organizationId: string): OnecStatu
   });
 }
 
-/** Ответ «Разные люди»: принято только явное `ok`. */
+/** Ответ «Это разное»: принято только явное `ok`. */
 export function parseOnecRelease(raw: unknown, organizationId: string): true {
   return envelope(raw, organizationId).ok === true ? true : fail();
 }

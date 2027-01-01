@@ -1,15 +1,21 @@
 -- Выгрузка в 1С (задача 31.12.2026): файл за период, который бухгалтер загружает в 1С, и сверка «что уже выгружено, что
 -- изменилось». Прямой связи с 1С нет.
 --
--- * Деньги: оплата из «Отчёта продаж» и платёж дела с той же суммой (или суммой в валюте договора) и близкой датой — одна
---   запись, строго один к одному. Несошедшийся остаток месяца (один платёж записан частями или другой суммой) — большая
---   сторона, как в «Получено за месяц» (445, 499). В отличие от него, две разные продажи одного дела идут обе; две одинаковые
---   строки отчёта, которые дело не подтверждает, — один раз. Возвраты — из дел.
--- * Одни и те же деньги не идут дважды: продажа без найденного дела и дело, похожее на неё (тот же лид, телефон ученика, та
---   же сумма или цена договора в близкие дни), в файл вдвоём не попадают. Идёт одна сторона (продажа, а если дело уже в 1С
---   — дело), вторая ждёт в списке «Проверьте связь вручную»; «Разные люди» запоминает решение, и идут обе.
--- * Журнал: каждая выгрузка записывает, что ушло (ключ записи и хеш содержимого). Повторная не повторяет то же самое: только
---   новое, изменённое и отменённое. Ушедшие деньги держат свой ключ, даже когда их начинает «показывать» другая сторона.
+-- Два правила (02.01.2027):
+-- А. Отправленное неприкосновенно. «Изменить» и «Отменить» — только когда изменили, вернули или удалили саму эту запись
+--    (строку отчёта, доплату, платёж дела, взносы договора). Новая связь, пара или дело отправленное не отменяют; сторона,
+--    которая совпала с отправленным, не идёт. Связь отправленной продажи с делом закреплена.
+-- Б. Сомнение — в список, а не в файл. Сама программа сводит только точные пары: та же валюта и сумма (или сумма по
+--    договору), близкая дата, ровно один кандидат. Всё остальное, что может быть теми же деньгами, ждёт в «Проверьте связь»,
+--    пока человек не скажет «это разное».
+--
+-- * Деньги: оплата из «Отчёта продаж» (и доплата) и платёж дела. Точная пара идёт одной записью с ключом отчёта и датой дела.
+--   Две разные продажи одного дела идут обе (в «Получено за месяц», 445 и 499, берётся большая из них). Возвраты — из дел.
+-- * Что может быть тем же и ждёт решения: несошедшееся по одному делу (другая сумма, валюта, частями, несколько кандидатов),
+--   повтор строки отчёта, дело и строка без дела с тем же лидом, телефоном, именем, суммой или ценой, телефон родителя,
+--   цена договора не как в деле. Идёт одна сторона: та, что уже в 1С, иначе отчёт (для дела без строк — продажа).
+-- * Журнал: каждая выгрузка записывает, что ушло, и поля самой записи на этот момент. Повторная выгрузка — только новое,
+--   изменённое и отменённое.
 -- * Начало учёта задаёт первая выгрузка («с»); раньше него новое не выгружается.
 -- * Права: Admin и «Полный просмотр финансов» на всю организацию; в «Смотреть как» запись запрещает база (490).
 -- Forward-only. Повторный запуск: onec_export_already_applied (55000).
@@ -30,7 +36,7 @@ END
 $onec_export_guard$;
 
 -- ---------------------------------------------------------------------------
--- 1. Журнал обмена
+-- 1. Журнал обмена, запомненные пары и решения людей
 -- ---------------------------------------------------------------------------
 CREATE TABLE platform_private.onec_export_batches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -51,66 +57,69 @@ CREATE TABLE platform_private.onec_export_items (
   record_type TEXT NOT NULL CHECK (record_type IN ('counterparty', 'contract', 'payment', 'refund')),
   record_key TEXT NOT NULL CHECK (length(record_key) BETWEEN 1 AND 100),
   action TEXT NOT NULL CHECK (action IN ('new', 'changed', 'cancelled')),
-  content_hash TEXT NOT NULL CHECK (content_hash ~ '^[a-f0-9]{32}$'),
-  -- То, что видит 1С (по нему хеш); display — подписи для файла на момент выгрузки.
+  -- То, что видит 1С; display — подписи для файла на момент выгрузки.
   payload JSONB NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
   display JSONB NOT NULL CHECK (jsonb_typeof(display) = 'object'),
+  -- Поля самой записи на момент отправки: «Изменить» — только когда изменились они.
+  own JSONB NOT NULL CHECK (jsonb_typeof(own) = 'object'),
   sale_id UUID,
   case_id UUID,
   PRIMARY KEY (batch_id, record_type, record_key),
   FOREIGN KEY (organization_id, batch_id) REFERENCES platform_private.onec_export_batches (organization_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX onec_export_items_key ON platform_private.onec_export_items (organization_id, record_type, record_key);
--- Решение человека: эта продажа и это дело — разные люди (выгружаются обе).
-CREATE TABLE platform_private.onec_export_unrelated (
+-- Та же оплата, записанная с другой стороны: отправленная запись её покрывает, больше не выгружается и не спрашивается.
+CREATE TABLE platform_private.onec_export_covers (
   organization_id UUID NOT NULL REFERENCES platform.organizations(id),
-  sale_id UUID NOT NULL,
-  case_id UUID NOT NULL,
+  covered_key TEXT NOT NULL CHECK (length(covered_key) BETWEEN 1 AND 100),
+  sent_key TEXT NOT NULL CHECK (length(sent_key) BETWEEN 1 AND 100),
+  PRIMARY KEY (organization_id, covered_key)
+);
+-- Решение человека «это разное»: строка отчёта или запись и то, на что она похожа. Задержанная уходит в следующем файле.
+CREATE TABLE platform_private.onec_export_apart (
+  organization_id UUID NOT NULL REFERENCES platform.organizations(id),
+  held_ref TEXT NOT NULL CHECK (held_ref ~ '^(row|case|sale|extra|event):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  other_ref TEXT NOT NULL CHECK (other_ref ~ '^(row|case|sale|extra|event):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
   decided_by_membership_id UUID NOT NULL,
   decided_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (organization_id, sale_id, case_id),
+  PRIMARY KEY (organization_id, held_ref, other_ref),
   FOREIGN KEY (organization_id, decided_by_membership_id) REFERENCES platform.organization_memberships (organization_id, id)
 );
-ALTER TABLE platform_private.onec_export_unrelated ENABLE ROW LEVEL SECURITY;
-ALTER TABLE platform_private.onec_export_unrelated FORCE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.onec_export_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.onec_export_batches FORCE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.onec_export_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform_private.onec_export_items FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON platform_private.onec_export_batches, platform_private.onec_export_items, platform_private.onec_export_unrelated
+ALTER TABLE platform_private.onec_export_covers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform_private.onec_export_covers FORCE ROW LEVEL SECURITY;
+ALTER TABLE platform_private.onec_export_apart ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform_private.onec_export_apart FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON platform_private.onec_export_batches, platform_private.onec_export_items, platform_private.onec_export_covers,
+  platform_private.onec_export_apart
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- ---------------------------------------------------------------------------
--- 2. Что сейчас есть: контрагенты, договоры, оплаты и возвраты
+-- 2. Что сейчас есть и что из этого сомнительно
 -- ---------------------------------------------------------------------------
--- Пары-кандидаты уже отсортированы по предпочтению; берётся каждая, где свободны обе стороны.
-CREATE FUNCTION platform_private.onec_one_to_one(p_left TEXT[], p_right UUID[])
-RETURNS TABLE(left_key TEXT, right_id UUID) LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
-DECLARE
-  used_left TEXT[] := '{}';
-  used_right UUID[] := '{}';
-  i INTEGER;
-BEGIN
-  FOR i IN 1 .. coalesce(array_length(p_left, 1), 0) LOOP
-    CONTINUE WHEN p_left[i] = ANY(used_left) OR p_right[i] = ANY(used_right);
-    used_left := used_left || p_left[i];
-    used_right := used_right || p_right[i];
-    left_key := p_left[i];
-    right_id := p_right[i];
-    RETURN NEXT;
-  END LOOP;
-END
+-- Отправленное переписывается только в тех полях, которые изменились в самой записи ('basis' и 'ref' — откуда они взяты).
+CREATE FUNCTION platform_private.onec_export_patch(p_payload JSONB, p_was JSONB, p_now JSONB)
+RETURNS JSONB LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT (p_payload - coalesce((SELECT array_agg(k) FROM jsonb_object_keys(p_was || p_now) k
+      WHERE k NOT IN ('basis', 'ref') AND (p_was -> k) IS DISTINCT FROM (p_now -> k)), '{}'::TEXT[]))
+    || coalesce((SELECT jsonb_object_agg(k, p_now -> k) FROM jsonb_object_keys(p_now) k
+      WHERE k NOT IN ('basis', 'ref') AND (p_was -> k) IS DISTINCT FROM (p_now -> k)), '{}'::JSONB)
 $$;
-REVOKE ALL ON FUNCTION platform_private.onec_one_to_one(TEXT[], UUID[]) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+REVOKE ALL ON FUNCTION platform_private.onec_export_patch(JSONB, JSONB, JSONB) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
+-- Все записи на сейчас (контрагенты, договоры, оплаты, возвраты). У каждой: own — её собственные поля; hold — почему ждёт
+-- решения (только у того, чего в 1С нет); covered_by — ключ записи, которой она уже учтена.
 -- enable_nestloop: размер промежуточных наборов планировщик оценивает в одну строку и соединяет их перебором (секунды на
 -- тысячах записей); соединения по равенству должны идти через хеш.
 CREATE FUNCTION platform_private.onec_export_source(p_organization_id UUID)
-RETURNS TABLE(record_type TEXT, record_key TEXT, record_date DATE, sale_id UUID, case_id UUID, payload JSONB, display JSONB, hold JSONB)
+RETURNS TABLE(record_type TEXT, record_key TEXT, record_date DATE, own_date DATE, sale_id UUID, case_id UUID, payload JSONB,
+  display JSONB, own JSONB, hold JSONB, covered_by TEXT)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = off AS $$
   WITH journal AS MATERIALIZED (
-    -- Что уже уходило в 1С: по нему ключи остаются прежними.
-    SELECT i.record_type, i.record_key, i.action, i.sale_id, i.case_id, i.payload, b.seq
+    SELECT i.record_type, i.record_key, i.action, i.sale_id, i.case_id, i.payload, i.own, b.seq
     FROM platform_private.onec_export_items i
     JOIN platform_private.onec_export_batches b ON b.id = i.batch_id
     WHERE i.organization_id = p_organization_id
@@ -119,10 +128,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     SELECT x.* FROM (SELECT DISTINCT ON (j.record_type, j.record_key) j.* FROM journal j
       ORDER BY j.record_type, j.record_key, j.seq DESC) x
     WHERE x.action <> 'cancelled'
-  ), links AS MATERIALIZED (
-    SELECT l.sale_id, l.case_id FROM platform_private.sales_register_case_links(p_organization_id) l
+  ), apart AS MATERIALIZED (
+    -- «Это разное» действует в обе стороны.
+    SELECT a.held_ref AS ref, a.other_ref AS other FROM platform_private.onec_export_apart a WHERE a.organization_id = p_organization_id
+    UNION
+    SELECT a.other_ref, a.held_ref FROM platform_private.onec_export_apart a WHERE a.organization_id = p_organization_id
+  ), covers AS MATERIALIZED (
+    SELECT c.sent_key, c.covered_key FROM platform_private.onec_export_covers c WHERE c.organization_id = p_organization_id
   ), cases AS MATERIALIZED (
     SELECT sc.id AS case_id, sc.canonical_lead_id AS lead_id, left(btrim(sc.student_display_name), 200) AS name,
+      lower(regexp_replace(btrim(sc.student_display_name), '\s+', ' ', 'g')) AS name_key,
       NULLIF(left(btrim(coalesce(cl.phone, '')), 100), '') AS phone, NULLIF(btrim(coalesce(sc.target_country, '')), '') AS country,
       (coalesce(sc.handoff_at, sc.created_at) AT TIME ZONE 'Asia/Bishkek')::DATE AS opened_on,
       platform_private.kgs_code(lsc.fields->>'service_cost_currency') AS contract_currency
@@ -141,18 +156,37 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     -- Номер только ученика: записанный ещё и у родителя не отличает братьев и сестёр.
     SELECT p.case_id, p.phone9 FROM case_phones p WHERE p.own
     EXCEPT SELECT p.case_id, p.phone9 FROM case_phones p WHERE NOT p.own
+  ), events AS MATERIALIZED (
+    SELECT 'event:' || e.id::TEXT AS key, e.student_case_id AS case_id, e.event_type::TEXT AS kind,
+      platform_private.kgs_code(e.currency) AS currency, e.amount_minor AS amount,
+      (e.occurred_at AT TIME ZONE 'Asia/Bishkek')::DATE AS day, o.label AS purpose, platform_private.kgs_code(o.currency) AS obligation_currency
+    FROM platform.payment_events e
+    JOIN platform.payment_obligations o ON o.organization_id = e.organization_id AND o.id = e.payment_obligation_id
+    WHERE e.organization_id = p_organization_id AND e.event_type IN ('payment', 'refund')
+  ), report_owner AS MATERIALIZED (
+    SELECT 'sale:' || r.id::TEXT AS key, r.id AS sale_id FROM platform_private.sales_register r WHERE r.organization_id = p_organization_id
+    UNION ALL
+    SELECT 'extra:' || x.id::TEXT, x.record_id FROM platform_private.sales_register_extra_payments x WHERE x.organization_id = p_organization_id
+  ), tied AS MATERIALIZED (
+    -- Связь отправленной продажи с делом закреплена: дело из первой её отправки, иначе дело платежа, который она покрыла.
+    SELECT DISTINCT ON (t.sale_id) t.sale_id, t.case_id FROM (
+      SELECT j.sale_id, j.case_id, j.seq FROM journal j WHERE j.sale_id IS NOT NULL AND j.case_id IS NOT NULL
+      UNION ALL
+      SELECT r.sale_id, e.case_id, 9223372036854775807 FROM covers c JOIN report_owner r ON r.key = c.sent_key JOIN events e ON e.key = c.covered_key
+      UNION ALL
+      SELECT r.sale_id, e.case_id, 9223372036854775807 FROM covers c JOIN report_owner r ON r.key = c.covered_key JOIN events e ON e.key = c.sent_key
+    ) t ORDER BY t.sale_id, t.seq, t.case_id
+  ), links AS MATERIALIZED (
+    SELECT l.sale_id, l.case_id FROM platform_private.sales_register_case_links(p_organization_id) l
   ), sales AS MATERIALIZED (
-    -- Связь по телефону родителя приводит и брата: свой лид и другое имя — другой человек, к этому делу его не относим. Свой номер
-    -- ученика из анкеты — тот же человек, как бы ни было записано имя.
+    -- Связь только по телефону родителя (брат или сестра, другой лид и другое имя) — не связь, а вопрос человеку.
     SELECT r.id AS sale_id,
-      CASE WHEN coalesce(r.linked_lead_id, r.lead_id) IS NOT NULL AND coalesce(r.linked_lead_id, r.lead_id) IS DISTINCT FROM c.lead_id
-        AND lower(regexp_replace(btrim(coalesce(r.fields->>'applicant_name', '')), '\s+', ' ', 'g'))
-          IS DISTINCT FROM lower(regexp_replace(c.name, '\s+', ' ', 'g'))
-        AND op.case_id IS NULL
-        THEN NULL ELSE l.case_id END AS case_id,
+      coalesce(t.case_id, CASE WHEN v.parent_only THEN NULL ELSE l.case_id END) AS case_id,
+      CASE WHEN t.case_id IS NULL AND v.parent_only THEN l.case_id END AS parent_case_id,
       right(regexp_replace(coalesce(r.fields->>'phone', ''), '[^0-9]', '', 'g'), 9) AS phone9,
       coalesce(r.linked_lead_id, r.lead_id) AS lead_id,
       left(btrim(coalesce(r.fields->>'applicant_name', '')), 200) AS name,
+      lower(regexp_replace(btrim(coalesce(r.fields->>'applicant_name', '')), '\s+', ' ', 'g')) AS name_key,
       NULLIF(left(btrim(coalesce(r.fields->>'phone', '')), 100), '') AS phone,
       NULLIF(btrim(r.parent_name), '') AS parent_name, NULLIF(btrim(r.parent_phone), '') AS parent_phone,
       NULLIF(left(btrim(coalesce(r.fields->>'contract_number', '')), 100), '') AS number,
@@ -174,6 +208,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     JOIN links l ON l.sale_id = r.id
     LEFT JOIN cases c ON c.case_id = l.case_id
     LEFT JOIN own_phones op ON op.case_id = l.case_id AND op.phone9 = right(regexp_replace(coalesce(r.fields->>'phone', ''), '[^0-9]', '', 'g'), 9)
+    LEFT JOIN tied t ON t.sale_id = r.id
+    CROSS JOIN LATERAL (SELECT l.case_id IS NOT NULL AND NOT coalesce(coalesce(r.linked_lead_id, r.lead_id) = c.lead_id, FALSE)
+      AND lower(regexp_replace(btrim(coalesce(r.fields->>'applicant_name', '')), '\s+', ' ', 'g')) IS DISTINCT FROM c.name_key
+      AND op.case_id IS NULL AS parent_only) v
     WHERE r.organization_id = p_organization_id AND NOT r.archived
   ), fee AS MATERIALIZED (
     SELECT o.student_case_id AS case_id, platform_private.kgs_code(o.currency) AS currency, sum(o.amount_minor)::BIGINT AS amount
@@ -188,157 +226,418 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     CROSS JOIN LATERAL (SELECT CASE WHEN EXISTS (SELECT 1 FROM fee x WHERE x.case_id = f.case_id AND x.currency = c.contract_currency)
       THEN c.contract_currency ELSE f.currency END AS currency) v
     GROUP BY 1, 2
-  ), events AS MATERIALIZED (
-    SELECT e.id, e.student_case_id AS case_id, e.event_type::TEXT AS kind, platform_private.kgs_code(e.currency) AS currency, e.amount_minor AS amount,
-      (e.occurred_at AT TIME ZONE 'Asia/Bishkek')::DATE AS paid_on, o.label AS purpose, platform_private.kgs_code(o.currency) AS obligation_currency
-    FROM platform.payment_events e
-    JOIN platform.payment_obligations o ON o.organization_id = e.organization_id AND o.id = e.payment_obligation_id
-    WHERE e.organization_id = p_organization_id AND e.event_type IN ('payment', 'refund')
-  ), sale_money_raw AS MATERIALIZED (
-    -- reach: на сколько дней дата платежа в деле может отличаться, чтобы это была та же оплата (без «Даты оплаты» — больше).
-    SELECT s.sale_id, s.case_id, s.paid_currency AS currency, s.paid_minor AS amount, s.paid_on, 'sale:' || s.sale_id::TEXT AS key,
-      CASE WHEN s.dated THEN 7 ELSE 14 END AS reach, s.other_currency, s.other_minor
-    FROM sales s WHERE s.paid_currency IS NOT NULL AND s.paid_minor > 0 AND s.paid_on IS NOT NULL
-    UNION ALL
-    SELECT s.sale_id, s.case_id, x.currency, x.amount_minor, x.paid_on, 'extra:' || x.id::TEXT, 7, NULL, NULL
-    FROM sales s
-    JOIN platform_private.sales_register_extra_payments x ON x.organization_id = p_organization_id AND x.record_id = s.sale_id
-      AND x.removed_at IS NULL AND x.amount_minor IS NOT NULL AND x.paid_on IS NOT NULL
+  ), report AS MATERIALIZED (
+    -- Деньги отчёта: первая оплата строки и доплаты. reach — на сколько дней может отличаться дата платежа в деле.
+    SELECT m.key, m.sale_id, s.case_id, m.currency, m.amount, coalesce(m.own_date, (l.own->>'date')::DATE) AS day, m.reach,
+      m.other_currency, m.other_minor, l.record_key IS NOT NULL AS live
+    FROM (
+      SELECT 'sale:' || x.sale_id::TEXT AS key, x.sale_id, x.paid_currency AS currency, x.paid_minor AS amount, x.paid_on AS own_date,
+        CASE WHEN x.dated THEN 7 ELSE 14 END AS reach, x.other_currency, x.other_minor
+      FROM sales x WHERE x.paid_currency IS NOT NULL AND x.paid_minor > 0
+      UNION ALL
+      SELECT 'extra:' || e.id::TEXT, e.record_id, platform_private.kgs_code(e.currency), e.amount_minor, e.paid_on, 7, NULL, NULL
+      FROM platform_private.sales_register_extra_payments e
+      WHERE e.organization_id = p_organization_id AND e.removed_at IS NULL AND e.amount_minor > 0
+    ) m
+    JOIN sales s ON s.sale_id = m.sale_id
+    LEFT JOIN live l ON l.record_type = 'payment' AND l.record_key = m.key
+    WHERE coalesce(m.own_date, (l.own->>'date')::DATE) IS NOT NULL
+  ), forms AS MATERIALIZED (
+    -- Все написания одной оплаты: как платили и в валюте договора.
+    SELECT r.key, r.currency, r.amount FROM report r
+    UNION
+    SELECT r.key, r.other_currency, r.other_minor FROM report r WHERE r.other_currency IS NOT NULL AND r.other_minor IS NOT NULL
+  ), paid AS MATERIALIZED (
+    SELECT e.key, e.case_id, e.currency, e.amount, e.day, l.record_key IS NOT NULL AS live
+    FROM events e LEFT JOIN live l ON l.record_type = 'payment' AND l.record_key = e.key
+    WHERE e.kind = 'payment'
   ), near AS MATERIALIZED (
-    SELECT sm.key, ev.id AS event_id, ev.paid_on AS event_on, ev.currency = sm.currency AS same, abs(ev.paid_on - sm.paid_on) AS gap
-    FROM sale_money_raw sm
-    JOIN events ev ON ev.kind = 'payment' AND ev.case_id = sm.case_id AND abs(ev.paid_on - sm.paid_on) <= sm.reach
-      AND ((ev.currency = sm.currency AND ev.amount = sm.amount) OR (ev.currency = sm.other_currency AND ev.amount = sm.other_minor))
+    -- Что в деле может быть той же оплатой: то же дело, та же сумма (или сумма по договору), не дальше 31 дня.
+    SELECT DISTINCT r.key AS report_key, e.key AS event_key, abs(e.day - r.day) <= r.reach AS exact, r.live AS report_live, e.live AS event_live
+    FROM report r
+    JOIN forms f ON f.key = r.key
+    JOIN paid e ON e.case_id = r.case_id AND e.currency = f.currency AND e.amount = f.amount
+    WHERE abs(e.day - r.day) <= 31
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = r.key AND a.other = e.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || r.sale_id::TEXT AND a.other = 'case:' || e.case_id::TEXT)
+  ), rival AS MATERIALIZED (
+    -- Тем же деньгам дела есть другое объяснение, значит кандидат не один: та же сумма есть в деле двумя частями, или в отчёте
+    -- в те же дни есть оплата без своей пары (другая валюта без пересчёта, ещё не записанная в деле, исправленная сумма).
+    SELECT n.report_key, n.event_key FROM near n
+    JOIN report r ON r.key = n.report_key
+    JOIN paid e ON e.key = n.event_key
+    JOIN paid a ON a.case_id = e.case_id AND a.currency = e.currency AND a.key <> e.key AND abs(a.day - r.day) <= 31
+    JOIN paid b ON b.case_id = e.case_id AND b.currency = e.currency AND b.amount = e.amount - a.amount
+      AND b.key > a.key AND b.key <> e.key AND abs(b.day - r.day) <= 31
+    WHERE n.exact
+    UNION
+    SELECT n.report_key, n.event_key FROM near n
+    JOIN paid e ON e.key = n.event_key
+    JOIN report x ON x.case_id = e.case_id AND x.key <> n.report_key AND abs(e.day - x.day) <= x.reach
+    WHERE n.exact
+      AND NOT EXISTS (SELECT 1 FROM near m WHERE m.report_key = x.key AND m.exact)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = x.key AND a.other = e.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || x.sale_id::TEXT AND a.other = 'case:' || e.case_id::TEXT)
+  ), kept_any AS (
+    -- Сведённая раньше пара с отправленной записью держится, пока это те же деньги и вторая сторона в 1С не ушла.
+    SELECT r.key AS report_key, e.key AS event_key, c.covered_key
+    FROM covers c JOIN report r ON r.key = c.sent_key AND r.live JOIN paid e ON e.key = c.covered_key AND NOT e.live
+    JOIN forms f ON f.key = r.key AND f.currency = e.currency AND f.amount = e.amount
+    UNION ALL
+    SELECT r.key, e.key, c.covered_key
+    FROM covers c JOIN paid e ON e.key = c.sent_key AND e.live JOIN report r ON r.key = c.covered_key AND NOT r.live
+    JOIN forms f ON f.key = r.key AND f.currency = e.currency AND f.amount = e.amount
+  ), kept AS MATERIALIZED (
+    SELECT DISTINCT ON (k.event_key) k.* FROM (SELECT DISTINCT ON (x.report_key) x.* FROM kept_any x ORDER BY x.report_key, x.event_key) k
+    ORDER BY k.event_key, k.report_key
+  ), a_cand AS (
+    -- Отправленное ищет себе пару среди того, что ещё не ушло. Кандидаты считаются все, и неотправленные: отправка одной из
+    -- сторон не делает неоднозначное однозначным.
+    SELECT x.* FROM (SELECT n.report_key, n.event_key, n.report_live, n.event_live,
+        count(*) OVER (PARTITION BY n.report_key) AS report_n, count(*) OVER (PARTITION BY n.event_key) AS event_n
+      FROM near n
+      WHERE n.exact
+        AND NOT EXISTS (SELECT 1 FROM kept k WHERE k.report_key = n.report_key)
+        AND NOT EXISTS (SELECT 1 FROM kept k WHERE k.event_key = n.event_key)) x
+    WHERE x.report_live <> x.event_live
+  ), taken AS MATERIALIZED (
+    SELECT k.report_key, k.event_key, k.covered_key FROM kept k
+    UNION ALL
+    SELECT a.report_key, a.event_key, CASE WHEN a.report_live THEN a.event_key ELSE a.report_key END
+    FROM a_cand a WHERE a.report_n = 1 AND a.event_n = 1
+      AND NOT EXISTS (SELECT 1 FROM rival p WHERE p.report_key = a.report_key AND p.event_key = a.event_key)
+  ), blocked AS MATERIALIZED (
+    -- Похоже на то, что уже в 1С и ничем ещё не подтверждено: сама программа это не сводит.
+    SELECT n.event_key AS key FROM near n WHERE n.report_live AND NOT n.event_live
+      AND NOT EXISTS (SELECT 1 FROM taken t WHERE t.report_key = n.report_key)
+    UNION
+    SELECT n.report_key FROM near n WHERE n.event_live AND NOT n.report_live
+      AND NOT EXISTS (SELECT 1 FROM taken t WHERE t.event_key = n.event_key)
+  ), b_cand AS (
+    SELECT n.report_key, n.event_key,
+      count(*) OVER (PARTITION BY n.report_key) AS report_n, count(*) OVER (PARTITION BY n.event_key) AS event_n
+    FROM near n
+    WHERE n.exact AND NOT n.report_live AND NOT n.event_live
+      AND NOT EXISTS (SELECT 1 FROM taken t WHERE t.report_key = n.report_key)
+      AND NOT EXISTS (SELECT 1 FROM taken t WHERE t.event_key = n.event_key)
   ), pairs AS MATERIALIZED (
-    -- Одна и та же оплата в отчёте и в деле, строго один к одному: ближайшие по дате берутся первыми, остальные берут следующий
-    -- свободный платёж.
-    SELECT n.key, n.event_id, n.event_on, n.same
-    FROM (SELECT array_agg(x.key ORDER BY x.same DESC, x.gap, x.event_on, x.key, x.event_id) AS keys,
-        array_agg(x.event_id ORDER BY x.same DESC, x.gap, x.event_on, x.key, x.event_id) AS ids FROM near x) a
-    CROSS JOIN LATERAL platform_private.onec_one_to_one(a.keys, a.ids) m
-    JOIN near n ON n.key = m.left_key AND n.event_id = m.right_id
-  ), sale_money AS MATERIALIZED (
-    -- Дата — из дела: там записывают день оплаты.
-    SELECT sm.sale_id, sm.case_id, sm.currency, sm.amount, CASE WHEN p.same THEN p.event_on ELSE sm.paid_on END AS paid_on, sm.key,
-      p.key IS NOT NULL AS matched, l.record_key IS NOT NULL AS sent
-    FROM sale_money_raw sm LEFT JOIN pairs p ON p.key = sm.key
-    LEFT JOIN live l ON l.record_type = 'payment' AND l.record_key = sm.key
-  ), repeats AS MATERIALIZED (
-    -- Та же сумма в те же дни двумя строками отчёта по одному делу, а второй платёж дело не подтверждает: это повтор строки.
-    SELECT a.key FROM sale_money a
-    WHERE a.case_id IS NOT NULL AND NOT a.matched AND EXISTS (SELECT 1 FROM sale_money b WHERE b.case_id = a.case_id
-      AND b.sale_id <> a.sale_id AND b.currency = a.currency AND b.amount = a.amount AND abs(b.paid_on - a.paid_on) <= 7
-      AND (b.matched OR (b.sent, a.paid_on, a.key) > (a.sent, b.paid_on, b.key)))
-  ), case_money AS MATERIALIZED (
-    -- Платежи дела, которых нет в отчёте: записанные и там идут под ключом продажи.
-    SELECT ev.* FROM events ev WHERE ev.kind = 'payment' AND NOT EXISTS (SELECT 1 FROM pairs p WHERE p.event_id = ev.id)
-  ), case_wins AS MATERIALIZED (
-    -- Несошедшийся остаток месяца: идут платежи дела, только если в сумме они больше несошедшихся оплат отчёта.
-    SELECT c.case_id, c.currency, c.month
-    FROM (SELECT ev.case_id, ev.currency, date_trunc('month', ev.paid_on) AS month, sum(ev.amount) AS amount
-      FROM case_money ev GROUP BY 1, 2, 3) c
-    LEFT JOIN (SELECT sm.case_id, sm.currency, date_trunc('month', sm.paid_on) AS month, sum(sm.amount) AS amount
-      FROM sale_money sm WHERE sm.case_id IS NOT NULL AND NOT sm.matched AND NOT EXISTS (SELECT 1 FROM repeats r WHERE r.key = sm.key)
-      GROUP BY 1, 2, 3) s ON s.case_id = c.case_id AND s.currency = c.currency AND s.month = c.month
-    WHERE c.amount > coalesce(s.amount, 0)
-  ), money AS MATERIALIZED (
-    SELECT 'payment'::TEXT AS kind, 'event:' || ev.id::TEXT AS key, NULL::UUID AS sale_id, ev.case_id, ev.currency, ev.amount, ev.paid_on,
-      ev.purpose, ev.obligation_currency, FALSE AS repeat
-    FROM case_money ev
-    JOIN case_wins w ON w.case_id = ev.case_id AND w.currency = ev.currency AND w.month = date_trunc('month', ev.paid_on)
+    SELECT t.report_key, t.event_key, t.covered_key FROM taken t
     UNION ALL
-    -- Запись с ключом продажи одинакова, есть у неё платёж в деле или нет, иначе файл писал бы «Изменить» зря.
-    SELECT 'payment', sm.key, sm.sale_id, sm.case_id, sm.currency, sm.amount, sm.paid_on, NULL, NULL, r.key IS NOT NULL
-    FROM sale_money sm
-    LEFT JOIN repeats r ON r.key = sm.key
-    LEFT JOIN case_wins w ON w.case_id = sm.case_id AND w.currency = sm.currency AND w.month = date_trunc('month', sm.paid_on)
-    WHERE sm.case_id IS NULL OR sm.matched OR r.key IS NOT NULL OR w.case_id IS NULL
-    UNION ALL
-    SELECT 'refund', 'event:' || ev.id::TEXT, NULL, ev.case_id, ev.currency, ev.amount, ev.paid_on, ev.purpose, ev.obligation_currency, FALSE
-    FROM events ev WHERE ev.kind = 'refund'
-  ), sent_money AS (
-    SELECT DISTINCT ON (j.record_key) j.record_key, j.action, j.case_id, j.payload FROM journal j
-    WHERE j.record_type = 'payment' ORDER BY j.record_key, j.seq DESC
-  ), free_keys AS (
-    -- Ушедшие деньги, которых под этим ключом больше нет: тот же платёж теперь записан другой стороной.
-    SELECT s.record_key, s.case_id, s.payload->>'currency' AS currency, (s.payload->>'amount_minor')::BIGINT AS amount,
-      date_trunc('month', (s.payload->>'date')::DATE) AS month, s.payload->>'purpose' AS purpose,
-      row_number() OVER (PARTITION BY s.case_id, s.payload->>'currency', s.payload->>'amount_minor',
-        date_trunc('month', (s.payload->>'date')::DATE) ORDER BY s.payload->>'date', s.record_key) AS n
-    FROM sent_money s
-    WHERE s.action <> 'cancelled' AND s.case_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM money m WHERE m.kind = 'payment' AND m.key = s.record_key)
-  ), unsent_money AS (
-    SELECT m.key, m.case_id, m.currency, m.amount, date_trunc('month', m.paid_on) AS month,
-      row_number() OVER (PARTITION BY m.case_id, m.currency, m.amount, date_trunc('month', m.paid_on) ORDER BY m.paid_on, m.key) AS n
-    FROM money m
-    WHERE m.kind = 'payment' AND m.case_id IS NOT NULL AND NOT m.repeat
-      AND NOT EXISTS (SELECT 1 FROM sent_money s WHERE s.record_key = m.key AND s.action <> 'cancelled')
-  ), adopted AS (
-    SELECT u.key AS own_key, f.record_key, f.purpose FROM unsent_money u JOIN free_keys f USING (case_id, currency, amount, month, n)
-  ), keyed_money AS (
-    SELECT m.kind, coalesce(a.record_key, m.key) AS key, m.sale_id, m.case_id, m.currency, m.amount, m.paid_on,
-      CASE WHEN a.record_key IS NULL THEN m.purpose ELSE a.purpose END AS purpose, m.obligation_currency, m.repeat
-    FROM money m LEFT JOIN adopted a ON m.kind = 'payment' AND a.own_key = m.key
+    -- Новая пара — только ровно один кандидат с обеих сторон: запись идёт под ключом отчёта, дело покрыто ею.
+    SELECT b.report_key, b.event_key, b.event_key FROM b_cand b
+    WHERE b.report_n = 1 AND b.event_n = 1
+      AND NOT EXISTS (SELECT 1 FROM blocked x WHERE x.key = b.report_key) AND NOT EXISTS (SELECT 1 FROM blocked x WHERE x.key = b.event_key)
+      AND NOT EXISTS (SELECT 1 FROM rival p WHERE p.report_key = b.report_key AND p.event_key = b.event_key)
+  ), covered AS MATERIALIZED (
+    SELECT p.covered_key AS key, CASE WHEN p.covered_key = p.event_key THEN p.report_key ELSE p.event_key END AS by FROM pairs p
+  ), report_x AS MATERIALIZED (
+    SELECT r.*, p.report_key IS NOT NULL AS confirmed FROM report r LEFT JOIN pairs p ON p.report_key = r.key
+  ), paid_x AS MATERIALIZED (
+    SELECT e.*, p.event_key IS NOT NULL AS confirmed FROM paid e LEFT JOIN pairs p ON p.event_key = e.key
+  ), unlinked AS MATERIALIZED (
+    SELECT s.* FROM sales s WHERE s.case_id IS NULL
+  ), row_money AS MATERIALIZED (
+    SELECT r.sale_id, f.currency, f.amount, r.day, r.reach FROM report r JOIN forms f ON f.key = r.key
+  ), case_numbers AS MATERIALIZED (
+    SELECT p.case_id, p.phone9 FROM own_phones p
+    UNION SELECT c.case_id, right(regexp_replace(c.phone, '[^0-9]', '', 'g'), 9) FROM cases c
+    WHERE length(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')) >= 9
+  ), row_near AS MATERIALIZED (
+    -- Строки отчёта с общей приметой человека: лид, телефон, имя или номер договора.
+    SELECT a.sale_id AS x, b.sale_id AS y FROM sales a JOIN sales b ON b.lead_id = a.lead_id WHERE a.sale_id <> b.sale_id
+    UNION SELECT a.sale_id, b.sale_id FROM sales a JOIN sales b ON b.phone9 = a.phone9 WHERE a.sale_id <> b.sale_id AND length(a.phone9) = 9
+    UNION SELECT a.sale_id, b.sale_id FROM sales a JOIN sales b ON b.name_key = a.name_key WHERE a.sale_id <> b.sale_id AND a.name_key <> ''
+    UNION SELECT a.sale_id, b.sale_id FROM sales a JOIN sales b ON b.number = a.number WHERE a.sale_id <> b.sale_id
+  ), row_money_alike AS MATERIALIZED (
+    SELECT DISTINCT m.sale_id AS x, n.sale_id AS y FROM row_near p
+    JOIN row_money m ON m.sale_id = p.x JOIN row_money n ON n.sale_id = p.y AND n.currency = m.currency AND n.amount = m.amount
+    WHERE abs(n.day - m.day) <= 31
+  ), row_alike AS (
+    -- Две строки об одной продаже. whole — про дело хотя бы одной ничего не известно: ждёт вся строка. По одному делу ждёт
+    -- только повторный договор (оплаты решает сверка по делу).
+    SELECT n.x, n.y, coalesce(a.case_id <> b.case_id, TRUE) AS whole
+    FROM row_near n
+    JOIN sales a ON a.sale_id = n.x
+    JOIN sales b ON b.sale_id = n.y
+    LEFT JOIN row_money_alike m ON m.x = n.x AND m.y = n.y
+    -- По разным делам — те же деньги или номер договора; по одному делу и без дела — те же деньги или та же цена в те же недели:
+    -- связь обеих строк с одним делом сомнение не снимает.
+    WHERE CASE
+        WHEN a.case_id <> b.case_id THEN m.x IS NOT NULL OR coalesce(a.number = b.number, FALSE)
+        ELSE m.x IS NOT NULL OR ((a.cost_minor IS NULL OR b.cost_minor IS NULL OR (a.currency = b.currency AND a.cost_minor = b.cost_minor))
+          AND abs(coalesce(a.signed_on, a.created_on) - coalesce(b.signed_on, b.created_on)) <= 31) END
+    UNION
+    -- Копия строки и без общих примет: та же первая оплата (как платили или по договору), цена и дни.
+    SELECT a.sale_id, b.sale_id, TRUE FROM sales a
+    JOIN forms fa ON fa.key = 'sale:' || a.sale_id::TEXT
+    JOIN forms fb ON fb.currency = fa.currency AND fb.amount = fa.amount AND fb.key LIKE 'sale:%' AND fb.key <> fa.key
+    JOIN sales b ON fb.key = 'sale:' || b.sale_id::TEXT AND b.currency = a.currency AND b.cost_minor = a.cost_minor
+    WHERE abs(b.paid_on - a.paid_on) <= 1 AND (a.case_id IS NULL OR b.case_id IS NULL)
+  ), live_contracts AS MATERIALIZED (
+    SELECT DISTINCT l.sale_id FROM live l WHERE l.record_type = 'contract' AND l.sale_id IS NOT NULL
+  ), live_rows AS MATERIALIZED (
+    SELECT DISTINCT l.sale_id FROM live l WHERE l.record_type <> 'counterparty' AND l.sale_id IS NOT NULL
+  ), live_cases AS MATERIALIZED (
+    SELECT DISTINCT l.case_id FROM live l WHERE l.record_type <> 'counterparty' AND l.case_id IS NOT NULL
+  ), row_dups AS MATERIALIZED (
+    -- Ждёт отстающая строка пары: та, чей договор не в 1С, без дела, подписана позже. Ушедший один платёж договор не отпускает.
+    SELECT r.x, r.y, bool_or(r.whole) AS whole
+    FROM row_alike r
+    JOIN sales a ON a.sale_id = r.x
+    JOIN sales b ON b.sale_id = r.y
+    LEFT JOIN live_contracts la ON la.sale_id = r.x
+    LEFT JOIN live_contracts lb ON lb.sale_id = r.y
+    WHERE la.sale_id IS NULL
+      AND ROW(lb.sale_id IS NOT NULL, b.case_id IS NOT NULL, coalesce(a.signed_on, a.created_on), a.sale_id)
+        > ROW(FALSE, a.case_id IS NOT NULL, coalesce(b.signed_on, b.created_on), b.sale_id)
+      AND NOT EXISTS (SELECT 1 FROM apart p WHERE p.ref = 'row:' || r.x::TEXT AND p.other = 'row:' || r.y::TEXT)
+    GROUP BY r.x, r.y
   ), sole_sale AS (
     SELECT s.case_id FROM sales s WHERE s.case_id IS NOT NULL GROUP BY s.case_id HAVING count(*) = 1
-  ), priced AS (
-    -- Цена — как в «Долгах»: у дела со взносом и одной продажей берётся взнос, иначе цена из отчёта. Двум продажам одного
-    -- дела взнос не достаётся: он посчитался бы дважды.
-    SELECT s.*, o.case_id IS NOT NULL AS only_sale, coalesce(cc.currency, s.currency) AS contract_currency,
-      coalesce(cc.cost_minor, s.cost_minor) AS contract_minor
-    FROM sales s
-    LEFT JOIN sole_sale o ON o.case_id = s.case_id
-    LEFT JOIN case_cost cc ON cc.case_id = o.case_id
-      AND (cc.currency = s.currency OR NOT EXISTS (SELECT 1 FROM case_cost y WHERE y.case_id = cc.case_id AND y.currency <> cc.currency))
-  ), owner AS (
-    -- Чей ключ договора сейчас: продажи из последней отправки (ушёл без продажи — свободен).
-    SELECT DISTINCT ON (j.record_key) j.record_key, j.sale_id, j.seq FROM journal j
-    WHERE j.record_type = 'contract' ORDER BY j.record_key, j.seq DESC
-  ), own_contract AS (
-    SELECT DISTINCT ON (o.sale_id) o.sale_id, o.record_key FROM owner o
-    WHERE o.sale_id IS NOT NULL ORDER BY o.sale_id, o.seq DESC
-  ), case_contract AS (
-    -- Договор дела, уходивший без продажи.
-    SELECT DISTINCT ON (j.case_id, j.payload->>'currency') j.case_id, j.payload->>'currency' AS currency, j.record_key FROM journal j
-    WHERE j.record_type = 'contract' AND j.sale_id IS NULL ORDER BY j.case_id, j.payload->>'currency', j.seq DESC
-  ), claims AS MATERIALIZED (
-    -- Договор дела без продажи переходит к продаже, только если она у дела одна и ключ никому не достался.
-    SELECT p.*, o.record_key AS own_key, k.record_key AS case_key
-    FROM priced p
-    -- Ключ дела остаётся за продажей, пока она относится к этому делу: иначе дело получило бы тот же ключ второй раз.
-    LEFT JOIN own_contract o ON o.sale_id = p.sale_id
-      AND (o.record_key = 'sale:' || p.sale_id::TEXT OR o.record_key LIKE 'case:' || p.case_id::TEXT || ':%')
-    LEFT JOIN case_contract k ON p.only_sale AND k.case_id = p.case_id AND k.currency IS NOT DISTINCT FROM p.contract_currency
-      AND EXISTS (SELECT 1 FROM owner x WHERE x.record_key = k.record_key AND x.sale_id IS NULL)
-  ), case_only AS (
-    SELECT cc.case_id, cc.currency, cc.cost_minor, coalesce(k.record_key, 'case:' || cc.case_id::TEXT || ':' || cc.currency) AS key
-    FROM case_cost cc
-    LEFT JOIN case_contract k ON k.case_id = cc.case_id AND k.currency IS NOT DISTINCT FROM cc.currency
-    WHERE NOT EXISTS (SELECT 1 FROM sales s WHERE s.case_id = cc.case_id)
-  ), contracts AS (
-    SELECT coalesce(cl.own_key, cl.case_key, 'sale:' || cl.sale_id::TEXT) AS key, cl.sale_id, cl.case_id, cl.lead_id, cl.number,
-      cl.signed_on AS date, coalesce(cl.signed_on, cl.created_on) AS since, cl.contract_currency AS currency,
-      cl.contract_minor AS cost_minor, coalesce(cl.country, c.country) AS country, cl.withdrawn,
-      cl.name, cl.phone, cl.parent_name, cl.parent_phone
-    FROM claims cl LEFT JOIN cases c ON c.case_id = cl.case_id
+  ), row_contract AS MATERIALIZED (
+    -- Цена — как в «Долгах»: у дела со взносом и одной строкой берётся взнос, иначе цена из отчёта. Двум строкам одного
+    -- дела взнос не достаётся: он посчитался бы дважды. Отправленный договор берёт цену оттуда же, откуда взял.
+    SELECT 'sale:' || p.sale_id::TEXT AS key, p.sale_id, p.case_id, p.lead_id, p.number, p.signed_on,
+      coalesce(p.signed_on, p.created_on) AS since, coalesce(p.country, c.country) AS country, p.country AS own_country, p.withdrawn,
+      p.name, p.phone,
+      p.parent_name, p.parent_phone, l.record_key IS NOT NULL AS live, v.basis,
+      CASE WHEN v.basis = 'case' AND cc.cost_minor IS NOT NULL THEN cc.currency ELSE p.currency END AS currency,
+      CASE WHEN v.basis = 'case' AND cc.cost_minor IS NOT NULL THEN cc.cost_minor ELSE p.cost_minor END AS cost_minor
+    FROM sales p
+    LEFT JOIN cases c ON c.case_id = p.case_id
+    LEFT JOIN case_cost cc ON cc.case_id = p.case_id
+      AND (cc.currency = p.currency OR NOT EXISTS (SELECT 1 FROM case_cost y WHERE y.case_id = cc.case_id AND y.currency <> cc.currency))
+    LEFT JOIN sole_sale o ON o.case_id = p.case_id
+    LEFT JOIN live l ON l.record_type = 'contract' AND l.record_key = 'sale:' || p.sale_id::TEXT
+    CROSS JOIN LATERAL (SELECT coalesce((SELECT x.own->>'basis' FROM live x WHERE x.record_type = 'contract' AND x.record_key = 'sale:' || p.sale_id::TEXT),
+      CASE WHEN o.case_id IS NOT NULL AND cc.cost_minor IS NOT NULL THEN 'case' ELSE 'report' END) AS basis) v
+  ), case_sent AS MATERIALIZED (
+    -- Договоры дел, уже ушедшие в 1С, у дел с взносами в этой валюте.
+    SELECT l.case_id, l.record_key, f.currency, f.amount AS cost_minor, l.payload->>'currency' AS sent_currency,
+      (l.payload->>'amount_minor')::BIGINT AS sent_minor, l.payload->>'counterparty_key' AS person_key
+    FROM live l JOIN fee f ON f.case_id = l.case_id AND l.record_key = 'case:' || l.case_id::TEXT || ':' || f.currency
+    WHERE l.record_type = 'contract'
+  ), live_row_cases AS (
+    SELECT DISTINCT x.case_id FROM row_contract x WHERE x.live AND x.case_id IS NOT NULL
+  ), covering AS MATERIALIZED (
+    -- Договор дела уже в 1С, появилась строка отчёта с той же ценой: это он и есть.
+    SELECT DISTINCT ON (k.record_key) p.key, p.sale_id, k.case_id, k.record_key AS by, k.person_key
+    FROM case_sent k JOIN row_contract p ON p.case_id = k.case_id
+    LEFT JOIN live_row_cases x ON x.case_id = k.case_id
+    WHERE NOT p.live AND x.case_id IS NULL
+      AND ((p.currency = k.sent_currency AND p.cost_minor IS NOT DISTINCT FROM k.sent_minor)
+        OR (p.currency = k.currency AND p.cost_minor IS NOT DISTINCT FROM k.cost_minor))
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || p.sale_id::TEXT AND a.other = 'case:' || k.case_id::TEXT)
+    ORDER BY k.record_key, p.since, p.sale_id
+  ), price_doubts AS (
+    -- Цена не такая, как у ушедшего договора дела: это тот же договор или второй?
+    SELECT p.sale_id, k.case_id
+    FROM case_sent k JOIN row_contract p ON p.case_id = k.case_id
+    LEFT JOIN live_row_cases x ON x.case_id = k.case_id
+    LEFT JOIN covering v ON v.case_id = k.case_id
+    WHERE NOT p.live AND x.case_id IS NULL AND v.case_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || p.sale_id::TEXT AND a.other = 'case:' || k.case_id::TEXT)
+  ), case_contract AS MATERIALIZED (
+    SELECT DISTINCT ON (x.key) x.* FROM (
+      SELECT 'case:' || cc.case_id::TEXT || ':' || cc.currency AS key, cc.case_id, cc.currency, cc.cost_minor FROM case_cost cc
+      WHERE NOT EXISTS (SELECT 1 FROM sales s WHERE s.case_id = cc.case_id)
+      UNION ALL
+      -- Ушедший договор дела не отменяется появившейся строкой отчёта.
+      SELECT k.record_key, k.case_id, k.currency, k.cost_minor FROM case_sent k
+    ) x ORDER BY x.key
+  ), dup_rows AS (
+    SELECT DISTINCT d.x AS sale_id FROM row_dups d WHERE d.whole
+  ), person AS (
+    -- Строка без дела и дело, похожие на одного человека. Повтор другой строки не сверяется с чужими делами по сумме и цене.
+    SELECT u.sale_id, u.parent_case_id AS case_id, 1 AS rank, 'parent'::TEXT AS reason FROM unlinked u WHERE u.parent_case_id IS NOT NULL
     UNION ALL
-    SELECT x.key, NULL, x.case_id, c.lead_id, NULL, c.opened_on, c.opened_on, x.currency, x.cost_minor, c.country, FALSE,
-      c.name, c.phone, NULL, NULL
-    FROM case_only x JOIN cases c ON c.case_id = x.case_id
+    SELECT u.sale_id, c.case_id, 2, 'lead' FROM unlinked u JOIN cases c ON c.lead_id = u.lead_id
+    UNION ALL
+    SELECT u.sale_id, p.case_id, 3, 'phone' FROM unlinked u JOIN case_numbers p ON p.phone9 = u.phone9 AND length(u.phone9) = 9
+    UNION ALL
+    SELECT u.sale_id, c.case_id, 4, 'name' FROM unlinked u JOIN cases c ON c.name_key = u.name_key AND u.name_key <> ''
+    UNION ALL
+    SELECT u.sale_id, e.case_id, 5, 'amount' FROM unlinked u
+    JOIN row_money m ON m.sale_id = u.sale_id
+    JOIN paid_x e ON e.currency = m.currency AND e.amount = m.amount AND NOT e.confirmed
+    WHERE abs(e.day - m.day) <= m.reach AND NOT EXISTS (SELECT 1 FROM dup_rows d WHERE d.sale_id = u.sale_id)
+    UNION ALL
+    SELECT u.sale_id, x.case_id, 6, 'contract' FROM unlinked u
+    JOIN case_contract x ON x.currency = u.currency AND x.cost_minor = u.cost_minor
+    JOIN cases c ON c.case_id = x.case_id AND abs(c.opened_on - coalesce(u.signed_on, u.created_on)) <= 14
+    WHERE NOT EXISTS (SELECT 1 FROM sales s WHERE s.case_id = x.case_id)
+      AND NOT EXISTS (SELECT 1 FROM dup_rows d WHERE d.sale_id = u.sale_id)
+      -- Отказ без денег в 1С не идёт: повторять ему нечего.
+      AND NOT (u.withdrawn AND NOT EXISTS (SELECT 1 FROM row_money m WHERE m.sale_id = u.sale_id))
+  ), person_pair AS MATERIALIZED (
+    SELECT DISTINCT ON (p.sale_id, p.case_id) p.sale_id, p.case_id, p.rank, p.reason FROM person p
+    WHERE NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || p.sale_id::TEXT AND a.other = 'case:' || p.case_id::TEXT)
+    ORDER BY p.sale_id, p.case_id, p.rank
+  ), dup_cases AS (
+    SELECT DISTINCT d.x AS sale_id, s.case_id FROM row_dups d JOIN sales s ON s.sale_id = d.y WHERE d.whole AND s.case_id IS NOT NULL
+  ), row_cases AS (
+    SELECT DISTINCT s.case_id FROM sales s WHERE s.case_id IS NOT NULL
+  ), person_side AS MATERIALIZED (
+    -- Идёт та сторона, что уже в 1С; обе не в 1С — строка отчёта (ждёт дело). Повтор строки или телефон родителя ждёт сам.
+    SELECT p.sale_id, p.case_id, p.rank, p.reason, CASE
+        WHEN lr.sale_id IS NOT NULL AND lc.case_id IS NULL THEN 'case'
+        WHEN lc.case_id IS NOT NULL AND lr.sale_id IS NULL THEN 'row'
+        WHEN lr.sale_id IS NOT NULL THEN 'both'
+        WHEN p.reason = 'parent' OR d.sale_id IS NOT NULL OR o.case_id IS NOT NULL THEN 'row' ELSE 'case' END AS side
+    FROM person_pair p
+    LEFT JOIN row_cases o ON o.case_id = p.case_id
+    LEFT JOIN live_rows lr ON lr.sale_id = p.sale_id
+    LEFT JOIN live_cases lc ON lc.case_id = p.case_id
+    LEFT JOIN dup_cases d ON d.sale_id = p.sale_id AND d.case_id = p.case_id
+  ), elsewhere AS MATERIALIZED (
+    -- Другое дело того же человека (лид, свой телефон ученика или имя): то же самое оттуда не повторяется.
+    SELECT DISTINCT ON (x.sale_id, x.case_id) x.* FROM (
+      SELECT s.sale_id, c.case_id, 2 AS rank, 'lead'::TEXT AS reason FROM sales s JOIN cases c ON c.lead_id = s.lead_id WHERE c.case_id <> s.case_id
+      UNION ALL
+      SELECT s.sale_id, p.case_id, 3, 'phone' FROM sales s JOIN case_numbers p ON p.phone9 = s.phone9 AND length(s.phone9) = 9 WHERE p.case_id <> s.case_id
+      UNION ALL
+      SELECT s.sale_id, c.case_id, 4, 'name' FROM sales s JOIN cases c ON c.name_key = s.name_key AND s.name_key <> '' WHERE c.case_id <> s.case_id
+    ) x
+    WHERE NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || x.sale_id::TEXT AND a.other = 'case:' || x.case_id::TEXT)
+    ORDER BY x.sale_id, x.case_id, x.rank
+  ), elsewhere_money AS (
+    SELECT p.rank, p.reason, e.kind, e.key AS event_key, e.live AS event_live, r.key AS report_key, r.live AS report_live
+    FROM elsewhere p
+    JOIN report r ON r.sale_id = p.sale_id
+    JOIN forms f ON f.key = r.key
+    JOIN (SELECT x.*, 'payment'::TEXT AS kind FROM paid x) e ON e.case_id = p.case_id AND e.currency = f.currency AND e.amount = f.amount
+    WHERE abs(e.day - r.day) <= 31 AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = e.key AND a.other = r.key)
+  ), elsewhere_contract AS (
+    SELECT p.rank, p.reason, x.key AS case_key, w.key AS row_key, p.sale_id, p.case_id, x.sent AS case_live, w.live AS row_live
+    FROM elsewhere p
+    JOIN (SELECT k.*, l.record_key IS NOT NULL AS sent FROM case_contract k
+      LEFT JOIN live l ON l.record_type = 'contract' AND l.record_key = k.key) x ON x.case_id = p.case_id
+    JOIN row_contract w ON w.sale_id = p.sale_id AND w.currency = x.currency AND w.cost_minor = x.cost_minor
+    JOIN cases c ON c.case_id = p.case_id AND abs(c.opened_on - w.since) <= 31
+  ), repeats AS (
+    -- Та же сумма по тому же делу двумя записями отчёта, и дело не подтверждает обе: одна ждёт.
+    SELECT x.key AS record_key, y.key AS other
+    FROM report_x x
+    JOIN forms fx ON fx.key = x.key
+    JOIN forms fy ON fy.currency = fx.currency AND fy.amount = fx.amount AND fy.key <> fx.key
+    JOIN report_x y ON y.key = fy.key AND y.case_id = x.case_id AND y.sale_id <> x.sale_id
+    WHERE NOT x.live AND abs(x.day - y.day) <= 31
+      AND NOT (x.confirmed AND y.confirmed)
+      AND ROW(y.live, y.confirmed, x.day, x.key) > ROW(x.live, x.confirmed, y.day, y.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = x.key AND a.other = y.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || x.sale_id::TEXT AND a.other = 'row:' || y.sale_id::TEXT)
+  ), money_pairs AS MATERIALIZED (
+    -- Где отчёт и дело могут быть об одних и тех же деньгах: своё дело, другое дело того же человека без своей строки,
+    -- строка и дело одного человека, уже ушедшие обе.
+    SELECT r.key AS report_key, e.key AS event_key FROM report_x r JOIN paid_x e ON e.case_id = r.case_id
+    UNION
+    SELECT r.key, e.key FROM elsewhere p JOIN report_x r ON r.sale_id = p.sale_id JOIN paid_x e ON e.case_id = p.case_id
+    WHERE NOT EXISTS (SELECT 1 FROM row_cases o WHERE o.case_id = p.case_id)
+    UNION
+    SELECT r.key, e.key FROM person_side p JOIN report_x r ON r.sale_id = p.sale_id JOIN paid_x e ON e.case_id = p.case_id
+    WHERE p.side = 'both'
+  ), cross_doubts AS (
+    -- Несошедшееся с обеих сторон: другая сумма, валюта, части или несколько кандидатов. Идёт отчёт, а если платёж дела уже
+    -- в 1С — ждёт отчёт.
+    SELECT e.key AS record_key, r.key AS other, EXISTS (SELECT 1 FROM near n WHERE n.report_key = r.key AND n.event_key = e.key) AS same
+    FROM money_pairs m JOIN report_x r ON r.key = m.report_key JOIN paid_x e ON e.key = m.event_key
+    WHERE abs(e.day - r.day) <= 31 AND NOT e.confirmed AND NOT r.confirmed AND NOT e.live
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = e.key AND a.other = r.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'case:' || e.case_id::TEXT AND a.other = 'row:' || r.sale_id::TEXT)
+    UNION ALL
+    SELECT r.key, e.key, EXISTS (SELECT 1 FROM near n WHERE n.report_key = r.key AND n.event_key = e.key)
+    FROM money_pairs m JOIN report_x r ON r.key = m.report_key JOIN paid_x e ON e.key = m.event_key
+    WHERE abs(e.day - r.day) <= 31 AND NOT r.confirmed AND NOT e.confirmed AND e.live AND NOT r.live
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = r.key AND a.other = e.key)
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || r.sale_id::TEXT AND a.other = 'case:' || e.case_id::TEXT)
+  ), doubts AS (
+    SELECT 'contract'::TEXT AS record_type, x.key AS record_key, p.rank, p.reason, 'case:' || p.case_id::TEXT AS ref, 'row:' || p.sale_id::TEXT AS other
+    FROM person_side p JOIN case_contract x ON x.case_id = p.case_id WHERE p.side = 'case'
+    UNION ALL
+    SELECT e.kind, e.key, p.rank, p.reason, 'case:' || p.case_id::TEXT, 'row:' || p.sale_id::TEXT
+    FROM person_side p JOIN events e ON e.case_id = p.case_id WHERE p.side = 'case'
+    UNION ALL
+    SELECT 'contract', 'sale:' || p.sale_id::TEXT, p.rank, p.reason, 'row:' || p.sale_id::TEXT, 'case:' || p.case_id::TEXT
+    FROM person_side p WHERE p.side = 'row'
+    UNION ALL
+    SELECT 'payment', r.key, p.rank, p.reason, 'row:' || p.sale_id::TEXT, 'case:' || p.case_id::TEXT
+    FROM person_side p JOIN report r ON r.sale_id = p.sale_id WHERE p.side = 'row'
+    UNION ALL
+    -- Обе стороны уже в 1С: дальше ждёт только сумма, записанная с обеих. Идёт отчёт, а если платёж дела уже в 1С — ждёт отчёт.
+    SELECT 'payment', e.key, p.rank, p.reason, 'case:' || p.case_id::TEXT, 'row:' || p.sale_id::TEXT
+    FROM person_side p JOIN report r ON r.sale_id = p.sale_id JOIN forms f ON f.key = r.key
+    JOIN paid e ON e.case_id = p.case_id AND e.currency = f.currency AND e.amount = f.amount
+    WHERE p.side = 'both' AND abs(e.day - r.day) <= 31
+    UNION ALL
+    SELECT 'payment', r.key, p.rank, p.reason, 'row:' || p.sale_id::TEXT, 'case:' || p.case_id::TEXT
+    FROM person_side p JOIN paid e ON e.case_id = p.case_id AND e.live JOIN report r ON r.sale_id = p.sale_id
+    JOIN forms f ON f.key = r.key AND f.currency = e.currency AND f.amount = e.amount
+    WHERE p.side = 'both' AND abs(e.day - r.day) <= 31
+    UNION ALL
+    SELECT 'contract', 'sale:' || d.x::TEXT, 7, 'repeat', 'row:' || d.x::TEXT, 'row:' || d.y::TEXT FROM row_dups d
+    UNION ALL
+    SELECT 'payment', r.key, 7, 'repeat', 'row:' || d.x::TEXT, 'row:' || d.y::TEXT FROM row_dups d JOIN report r ON r.sale_id = d.x WHERE d.whole
+    UNION ALL
+    SELECT 'payment', x.record_key, 8, 'repeat', x.record_key, x.other FROM repeats x
+    UNION ALL
+    SELECT 'payment', x.record_key, CASE WHEN x.same THEN 9 ELSE 10 END, CASE WHEN x.same THEN 'several' ELSE 'money' END, x.record_key, x.other
+    FROM cross_doubts x
+    UNION ALL
+    SELECT 'contract', 'sale:' || p.sale_id::TEXT, 11, 'price', 'row:' || p.sale_id::TEXT, 'case:' || p.case_id::TEXT FROM price_doubts p
+    UNION ALL
+    -- Строка без цены при деле, договор которого уже в 1С и остаётся там: пустой второй договор не идёт.
+    SELECT 'contract', p.key, 11, 'price', 'row:' || p.sale_id::TEXT, 'case:' || p.case_id::TEXT FROM row_contract p
+    WHERE p.cost_minor IS NULL
+      AND EXISTS (SELECT 1 FROM live l WHERE l.record_type = 'contract' AND l.case_id = p.case_id AND l.record_key <> p.key
+        AND (EXISTS (SELECT 1 FROM row_contract x WHERE x.key = l.record_key)
+          OR EXISTS (SELECT 1 FROM case_contract x WHERE x.key = l.record_key)))
+      AND NOT EXISTS (SELECT 1 FROM apart a WHERE a.ref = 'row:' || p.sale_id::TEXT AND a.other = 'case:' || p.case_id::TEXT)
+    UNION ALL
+    -- Ещё один платёж дела на те же деньги, что уже в 1С строкой отчёта.
+    SELECT 'payment', n.event_key, 9, 'several', n.event_key, n.report_key FROM near n WHERE n.exact AND n.report_live AND NOT n.event_live
+    UNION ALL
+    SELECT x.kind, x.event_key, x.rank, x.reason, x.event_key, x.report_key FROM elsewhere_money x WHERE NOT x.event_live
+    UNION ALL
+    SELECT 'payment', x.report_key, x.rank, x.reason, x.report_key, x.event_key FROM elsewhere_money x WHERE x.event_live AND NOT x.report_live
+    UNION ALL
+    SELECT 'contract', x.case_key, x.rank, x.reason, 'case:' || x.case_id::TEXT, 'row:' || x.sale_id::TEXT FROM elsewhere_contract x WHERE NOT x.case_live
+    UNION ALL
+    SELECT 'contract', x.row_key, x.rank, x.reason, 'row:' || x.sale_id::TEXT, 'case:' || x.case_id::TEXT FROM elsewhere_contract x
+    WHERE x.case_live AND NOT x.row_live
+  ), first_doubt AS MATERIALIZED (
+    SELECT DISTINCT ON (d.record_type, d.record_key) d.* FROM doubts d ORDER BY d.record_type, d.record_key, d.rank, d.other
+  ), own_held AS MATERIALIZED (
+    -- Ждёт только то, чего в 1С нет и что ничем не учтено.
+    SELECT d.* FROM first_doubt d
+    WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.record_type = d.record_type AND l.record_key = d.record_key)
+      AND NOT EXISTS (SELECT 1 FROM covered c WHERE d.record_type = 'payment' AND c.key = d.record_key)
+      AND NOT EXISTS (SELECT 1 FROM covering v WHERE d.record_type = 'contract' AND v.key = d.record_key)
+  ), held AS MATERIALIZED (
+    SELECT * FROM own_held
+    UNION ALL
+    -- Учтённое задержанной записью ждёт вместе с ней.
+    SELECT 'payment', c.key, h.rank, h.reason, h.ref, h.other FROM covered c JOIN own_held h ON h.record_type = 'payment' AND h.record_key = c.by
   ), sale_person AS (
     SELECT DISTINCT ON (j.sale_id) j.sale_id, j.record_key FROM journal j
     WHERE j.record_type = 'counterparty' AND j.sale_id IS NOT NULL ORDER BY j.sale_id, j.seq DESC
   ), case_person AS (
     SELECT DISTINCT ON (j.case_id) j.case_id, j.record_key FROM journal j
     WHERE j.record_type = 'counterparty' AND j.sale_id IS NULL AND j.case_id IS NOT NULL ORDER BY j.case_id, j.seq DESC
+  ), contracts AS (
+    SELECT x.key, x.sale_id, x.case_id, x.lead_id, x.number, x.signed_on AS date, x.since, x.currency, x.cost_minor, x.country,
+      x.own_country, x.withdrawn, x.name, x.phone, x.parent_name, x.parent_phone, x.basis
+    FROM row_contract x
+    UNION ALL
+    SELECT x.key, NULL, x.case_id, c.lead_id, NULL, c.opened_on, c.opened_on, x.currency, x.cost_minor, c.country, c.country, FALSE,
+      c.name, c.phone, NULL, NULL, NULL
+    FROM case_contract x JOIN cases c ON c.case_id = x.case_id
   ), people AS MATERIALIZED (
-    SELECT ct.*, coalesce(sp.record_key,
+    SELECT ct.*, coalesce(v.person_key, sp.record_key,
         -- От дела контрагент переходит только к своему: записанный без продажи и тому же лиду.
         CASE WHEN ct.sale_id IS NULL OR ct.lead_id = c.lead_id THEN cp.record_key END,
         'lead:' || ct.lead_id::TEXT,
         -- Лида у продажи нет: лид дела берётся только при том же имени (по телефону родителя связывается и брат).
-        CASE WHEN ct.sale_id IS NULL OR lower(regexp_replace(ct.name, '\s+', ' ', 'g')) = lower(regexp_replace(c.name, '\s+', ' ', 'g'))
+        CASE WHEN ct.sale_id IS NULL OR lower(regexp_replace(ct.name, '\s+', ' ', 'g')) = c.name_key
           THEN coalesce('lead:' || c.lead_id::TEXT, CASE WHEN ct.sale_id IS NULL THEN 'case:' || ct.case_id::TEXT END) END,
         'sale:' || ct.sale_id::TEXT) AS person_key,
       coalesce(NULLIF(ct.name, ''), ct.parent_name, 'Без имени') AS shown_name
@@ -346,171 +645,200 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' SET enable_nestloop = 
     LEFT JOIN cases c ON c.case_id = ct.case_id
     LEFT JOIN sale_person sp ON sp.sale_id = ct.sale_id
     LEFT JOIN case_person cp ON cp.case_id = ct.case_id
-  ), candidates AS (
-    SELECT m.kind, m.key, p.key AS contract_key, p.currency IS NOT DISTINCT FROM coalesce(m.obligation_currency, m.currency) AS fits
-    FROM keyed_money m JOIN people p ON p.sale_id = m.sale_id
+    LEFT JOIN covering v ON v.key = ct.key
+  ), money_rows AS (
+    SELECT 'payment'::TEXT AS kind, r.key, coalesce(e.day, r.day) AS day, r.day AS own_date, r.sale_id, r.case_id, r.currency, r.amount,
+      NULL::TEXT AS purpose, NULL::TEXT AS obligation_currency
+    FROM report r LEFT JOIN pairs p ON p.report_key = r.key LEFT JOIN paid e ON e.key = p.event_key
     UNION ALL
-    SELECT m.kind, m.key, p.key, p.currency IS NOT DISTINCT FROM coalesce(m.obligation_currency, m.currency)
-    FROM keyed_money m JOIN people p ON p.case_id = m.case_id WHERE m.sale_id IS NULL
+    SELECT e.kind, e.key, e.day, e.day, NULL, e.case_id, e.currency, e.amount, e.purpose, e.obligation_currency FROM events e
+  ), open_contracts AS (
+    -- Задержанный и уже учтённый договор платёж не называет.
+    SELECT p.key, p.sale_id, p.case_id, p.currency, p.person_key, p.shown_name, p.number FROM people p
+    WHERE NOT EXISTS (SELECT 1 FROM held h WHERE h.record_type = 'contract' AND h.record_key = p.key)
+      AND NOT EXISTS (SELECT 1 FROM covering v WHERE v.key = p.key)
+  ), candidates AS (
+    SELECT m.kind, m.key, x.key AS contract_key, 0 AS way, x.currency IS NOT DISTINCT FROM coalesce(m.obligation_currency, m.currency) AS fits
+    FROM money_rows m JOIN open_contracts x ON x.sale_id = m.sale_id
+    UNION ALL
+    SELECT m.kind, m.key, x.key, 1, x.currency IS NOT DISTINCT FROM coalesce(m.obligation_currency, m.currency)
+    FROM money_rows m JOIN open_contracts x ON x.case_id = m.case_id
   ), chosen AS (
     SELECT DISTINCT ON (x.kind, x.key) x.kind, x.key, x.contract_key FROM candidates x
-    ORDER BY x.kind, x.key, x.fits DESC, x.contract_key
+    ORDER BY x.kind, x.key, x.way, x.fits DESC, x.contract_key
   ), payments AS (
-    -- Платёж без договора (например сбор по делу без продажи): контрагент всё равно назван — по делу.
-    SELECT m.kind, m.key, m.paid_on, m.sale_id, m.case_id, m.currency, m.amount, m.purpose, m.repeat, x.contract_key,
-      coalesce(p.person_key, cp.record_key, 'lead:' || c.lead_id::TEXT, 'case:' || m.case_id::TEXT) AS person_key,
-      coalesce(p.shown_name, c.name) AS counterparty_name, p.number AS contract_number
-    FROM keyed_money m
+    -- Платёж без договора (например сбор по делу без продажи): контрагент всё равно назван.
+    SELECT m.kind, m.key, m.day, m.own_date, m.sale_id, m.case_id, m.currency, m.amount, m.purpose, x.contract_key,
+      coalesce(p.person_key, cp.record_key, 'lead:' || c.lead_id::TEXT, 'case:' || m.case_id::TEXT, 'lead:' || s.lead_id::TEXT,
+        'sale:' || m.sale_id::TEXT) AS person_key,
+      coalesce(p.shown_name, c.name, NULLIF(s.name, ''), s.parent_name, 'Без имени') AS counterparty_name, p.number AS contract_number
+    FROM money_rows m
     LEFT JOIN chosen x ON x.kind = m.kind AND x.key = m.key
     LEFT JOIN people p ON p.key = x.contract_key
     LEFT JOIN cases c ON c.case_id = m.case_id
     LEFT JOIN case_person cp ON cp.case_id = m.case_id
+    LEFT JOIN sales s ON s.sale_id = m.sale_id
   ), counterparties AS (
     SELECT DISTINCT ON (x.key) x.* FROM (
-      SELECT p.person_key AS key, p.sale_id, p.case_id, p.shown_name AS name, p.phone, p.parent_name, p.parent_phone, p.since AS date,
-        p.key AS contract_key
+      SELECT p.person_key AS key, p.sale_id, p.case_id,
+        CASE WHEN p.sale_id IS NULL THEN 'case:' || p.case_id::TEXT ELSE 'row:' || p.sale_id::TEXT END AS ref, p.since AS date, p.key AS contract_key
       FROM people p
       UNION ALL
-      SELECT pm.person_key, NULL, pm.case_id, c.name, c.phone, NULL, NULL, c.opened_on, NULL
-      FROM payments pm JOIN cases c ON c.case_id = pm.case_id WHERE pm.contract_key IS NULL
+      SELECT pm.person_key, pm.sale_id, pm.case_id,
+        CASE WHEN pm.case_id IS NULL THEN 'row:' || pm.sale_id::TEXT ELSE 'case:' || pm.case_id::TEXT END, c.opened_on, NULL
+      FROM payments pm LEFT JOIN cases c ON c.case_id = pm.case_id WHERE pm.contract_key IS NULL
     ) x ORDER BY x.key, (x.contract_key IS NOT NULL) DESC, (x.sale_id IS NOT NULL) DESC, x.date DESC NULLS LAST, x.contract_key
-  ), unlinked AS MATERIALIZED (
-    -- Продажи, для которых дело не нашлось: тот же человек может быть записан и в деле (другой лид, латиница вместо кириллицы).
-    SELECT s.sale_id, s.lead_id, s.name, s.phone9, coalesce(s.signed_on, s.created_on) AS signed_on, s.currency, s.cost_minor
-    FROM sales s WHERE s.case_id IS NULL
-  ), case_numbers AS MATERIALIZED (
-    SELECT p.case_id, p.phone9 FROM own_phones p
-    UNION SELECT c.case_id, right(regexp_replace(c.phone, '[^0-9]', '', 'g'), 9) FROM cases c
-    WHERE length(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')) >= 9
-  ), likely AS (
-    -- Что может быть одним и тем же: лид, телефон ученика или клиента, та же оплата, та же цена договора в близкие дни.
-    SELECT u.sale_id, c.case_id, 1 AS rank, 'lead'::TEXT AS reason FROM unlinked u JOIN cases c ON c.lead_id = u.lead_id
+  ), person_refs AS (
+    SELECT 'row:' || s.sale_id::TEXT AS ref, coalesce(NULLIF(s.name, ''), s.parent_name, 'Без имени') AS name, s.phone, s.parent_name, s.parent_phone
+    FROM sales s
     UNION ALL
-    SELECT u.sale_id, p.case_id, 2, 'phone' FROM unlinked u JOIN case_numbers p ON p.phone9 = u.phone9
+    SELECT 'case:' || c.case_id::TEXT, c.name, c.phone, NULL, NULL FROM cases c
+  ), counterparty_rows AS (
+    -- Отправленный контрагент берётся оттуда же, откуда ушёл.
+    SELECT coalesce(x.key, l.record_key) AS key, coalesce(x.sale_id, l.sale_id) AS sale_id, coalesce(x.case_id, l.case_id) AS case_id,
+      x.date, coalesce(l.own->>'ref', x.ref) AS ref, l.payload AS sent, l.own AS was
+    FROM counterparties x
+    FULL JOIN (SELECT * FROM live WHERE record_type = 'counterparty') l ON l.record_key = x.key
+  ), ref_info AS (
+    SELECT 'row:' || s.sale_id::TEXT AS ref, 'report'::TEXT AS side, coalesce(NULLIF(s.name, ''), s.parent_name, 'Без имени') AS name,
+      s.case_id, NULL::TEXT AS currency, NULL::BIGINT AS amount, NULL::DATE AS day FROM sales s
     UNION ALL
-    SELECT u.sale_id, ev.case_id, 3, 'amount' FROM unlinked u
-    JOIN sale_money_raw sm ON sm.sale_id = u.sale_id
-    JOIN case_money ev ON ev.currency = sm.currency AND ev.amount = sm.amount AND abs(ev.paid_on - sm.paid_on) <= sm.reach
+    SELECT 'case:' || c.case_id::TEXT, 'case', c.name, c.case_id, NULL, NULL, NULL FROM cases c
     UNION ALL
-    SELECT u.sale_id, ev.case_id, 3, 'amount' FROM unlinked u
-    JOIN sale_money_raw sm ON sm.sale_id = u.sale_id
-    JOIN case_money ev ON ev.currency = sm.other_currency AND ev.amount = sm.other_minor AND abs(ev.paid_on - sm.paid_on) <= sm.reach
+    SELECT r.key, 'report', coalesce(NULLIF(s.name, ''), s.parent_name, 'Без имени'), r.case_id, r.currency, r.amount, r.day
+    FROM report r JOIN sales s ON s.sale_id = r.sale_id
     UNION ALL
-    SELECT u.sale_id, x.case_id, 4, 'contract' FROM unlinked u
-    JOIN case_only x ON x.currency = u.currency AND x.cost_minor = u.cost_minor
-    JOIN cases c ON c.case_id = x.case_id AND abs(c.opened_on - u.signed_on) <= 14
-  ), sent_cases AS (
-    SELECT DISTINCT l.case_id FROM live l WHERE l.sale_id IS NULL AND l.record_type <> 'counterparty' AND l.case_id IS NOT NULL
-  ), sent_sales AS (
-    SELECT DISTINCT l.sale_id FROM live l WHERE l.record_type <> 'counterparty' AND l.sale_id IS NOT NULL
-  ), flagged AS MATERIALIZED (
-    -- Идёт одна сторона пары: продажа, а если дело уже в 1С — дело. Обе уже там — держать нечего.
-    SELECT x.sale_id, x.case_id, x.reason,
-      CASE WHEN sc.case_id IS NULL THEN 'case' WHEN ss.sale_id IS NULL THEN 'sale' END AS side
-    FROM (SELECT DISTINCT ON (k.sale_id, k.case_id) k.sale_id, k.case_id, k.reason FROM likely k ORDER BY k.sale_id, k.case_id, k.rank) x
-    LEFT JOIN sent_cases sc ON sc.case_id = x.case_id
-    LEFT JOIN sent_sales ss ON ss.sale_id = x.sale_id
-    WHERE NOT EXISTS (SELECT 1 FROM platform_private.onec_export_unrelated n
-      WHERE n.organization_id = p_organization_id AND n.sale_id = x.sale_id AND n.case_id = x.case_id)
-  ), held AS MATERIALIZED (
-    SELECT f.side, f.sale_id, f.case_id, jsonb_build_object('sale_id', f.sale_id, 'case_id', f.case_id, 'side', f.side, 'reason', f.reason,
-      'sale_name', u.name, 'case_name', c.name) AS pair
-    FROM flagged f JOIN unlinked u ON u.sale_id = f.sale_id JOIN cases c ON c.case_id = f.case_id
-    WHERE f.side IS NOT NULL
-  ), held_cases AS (
-    SELECT h.case_id, jsonb_agg(h.pair ORDER BY h.sale_id) AS hold FROM held h WHERE h.side = 'case' GROUP BY h.case_id
-  ), held_sales AS (
-    SELECT h.sale_id, jsonb_agg(h.pair ORDER BY h.case_id) AS hold FROM held h WHERE h.side = 'sale' GROUP BY h.sale_id
+    SELECT e.key, 'case', c.name, e.case_id, e.currency, e.amount, e.day FROM events e LEFT JOIN cases c ON c.case_id = e.case_id
+  ), holds AS MATERIALIZED (
+    SELECT DISTINCT ON (d.record_type, d.record_key) d.record_type, d.record_key,
+      jsonb_strip_nulls(jsonb_build_object('a', d.ref, 'b', d.other, 'reason', d.reason, 'side', a.side, 'name', a.name,
+        'other_name', b.name, 'case_id', coalesce(CASE WHEN a.side = 'case' THEN a.case_id END, CASE WHEN b.side = 'case' THEN b.case_id END,
+          a.case_id, b.case_id), 'other_currency', b.currency, 'other_minor', b.amount, 'other_date', b.day)) AS hold
+    FROM held d LEFT JOIN ref_info a ON a.ref = d.ref LEFT JOIN ref_info b ON b.ref = d.other
+    ORDER BY d.record_type, d.record_key, d.rank, d.other
   )
-  SELECT 'counterparty'::TEXT, cp.key, cp.date, cp.sale_id, cp.case_id,
-    jsonb_strip_nulls(jsonb_build_object('name', cp.name, 'phone', cp.phone, 'parent_name', cp.parent_name, 'parent_phone', cp.parent_phone)),
-    '{}'::JSONB, NULL::JSONB
-  FROM counterparties cp
+  SELECT 'counterparty'::TEXT, k.key, k.date, k.date, k.sale_id, k.case_id,
+    CASE WHEN k.was IS NULL THEN jsonb_strip_nulls(jsonb_build_object('name', r.name, 'phone', r.phone, 'parent_name', r.parent_name,
+      'parent_phone', r.parent_phone)) ELSE k.sent END,
+    '{}'::JSONB,
+    CASE WHEN r.ref IS NULL THEN k.was ELSE jsonb_strip_nulls(jsonb_build_object('ref', r.ref, 'name', r.name, 'phone', r.phone,
+      'parent_name', r.parent_name, 'parent_phone', r.parent_phone)) END,
+    NULL::JSONB, NULL::TEXT
+  FROM counterparty_rows k LEFT JOIN person_refs r ON r.ref = k.ref
   UNION ALL
-  SELECT 'contract', p.key, p.since, p.sale_id, p.case_id,
+  SELECT 'contract', p.key, p.since, p.since, p.sale_id, p.case_id,
     jsonb_strip_nulls(jsonb_build_object('counterparty_key', p.person_key, 'number', p.number, 'date', p.date, 'currency', p.currency,
       'amount_minor', p.cost_minor, 'country', p.country, 'withdrawn', CASE WHEN p.withdrawn THEN TRUE END)),
     jsonb_strip_nulls(jsonb_build_object('counterparty_name', p.shown_name)),
-    coalesce(hs.hold, hc.hold)
+    jsonb_strip_nulls(jsonb_build_object('basis', p.basis, 'number', p.number, 'date', p.date, 'currency', p.currency,
+      'amount_minor', p.cost_minor, 'country', p.own_country, 'withdrawn', CASE WHEN p.withdrawn THEN TRUE END)),
+    h.hold, v.by
   FROM people p
-  LEFT JOIN held_sales hs ON hs.sale_id = p.sale_id
-  LEFT JOIN held_cases hc ON p.sale_id IS NULL AND hc.case_id = p.case_id
+  LEFT JOIN holds h ON h.record_type = 'contract' AND h.record_key = p.key
+  LEFT JOIN covering v ON v.key = p.key
   UNION ALL
-  SELECT pm.kind, pm.key, pm.paid_on, pm.sale_id, pm.case_id,
-    jsonb_strip_nulls(jsonb_build_object('counterparty_key', pm.person_key, 'contract_key', pm.contract_key, 'date', pm.paid_on,
+  SELECT pm.kind, pm.key, pm.day, pm.own_date, pm.sale_id, pm.case_id,
+    jsonb_strip_nulls(jsonb_build_object('counterparty_key', pm.person_key, 'contract_key', pm.contract_key, 'date', pm.day,
       'currency', pm.currency, 'amount_minor', pm.amount, 'purpose', pm.purpose)),
     jsonb_strip_nulls(jsonb_build_object('counterparty_name', pm.counterparty_name, 'contract_number', pm.contract_number)),
-    coalesce(hs.hold, hc.hold, CASE WHEN pm.repeat THEN jsonb_build_array(jsonb_build_object('sale_id', pm.sale_id, 'case_id', pm.case_id,
-      'side', 'sale', 'reason', 'repeat', 'sale_name', s.name, 'case_name', c.name)) END)
+    jsonb_strip_nulls(jsonb_build_object('currency', pm.currency, 'amount_minor', pm.amount, 'date', pm.own_date, 'purpose', pm.purpose)),
+    h.hold, CASE WHEN h.hold IS NULL THEN v.by END
   FROM payments pm
-  LEFT JOIN held_sales hs ON hs.sale_id = pm.sale_id
-  LEFT JOIN held_cases hc ON pm.sale_id IS NULL AND hc.case_id = pm.case_id
-  LEFT JOIN sales s ON pm.repeat AND s.sale_id = pm.sale_id
-  LEFT JOIN cases c ON pm.repeat AND c.case_id = pm.case_id
+  LEFT JOIN holds h ON h.record_type = pm.kind AND h.record_key = pm.key
+  LEFT JOIN covered v ON v.key = pm.key AND pm.kind = 'payment'
 $$;
 
 -- ---------------------------------------------------------------------------
 -- 3. Разница с тем, что уже ушло
 -- ---------------------------------------------------------------------------
+-- 'cover' — не строка файла: запись record_key уже учтена записью display.by, это запоминается вместе с выгрузкой.
 CREATE FUNCTION platform_private.onec_export_diff(p_organization_id UUID, p_from DATE, p_to DATE)
-RETURNS TABLE(record_type TEXT, record_key TEXT, action TEXT, content_hash TEXT, sale_id UUID, case_id UUID, payload JSONB, display JSONB)
+RETURNS TABLE(record_type TEXT, record_key TEXT, action TEXT, sale_id UUID, case_id UUID, payload JSONB, display JSONB, own JSONB)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WITH source AS MATERIALIZED (
     SELECT * FROM platform_private.onec_export_source(p_organization_id)
   ), current_records AS MATERIALIZED (
-    -- Ключ в пакете не повторяется: одна лишняя строка остановила бы выгрузку для всех. Задержанное до проверки связи не идёт.
-    SELECT DISTINCT ON (s.record_type, s.record_key) s.*, md5(s.payload::TEXT) AS hash
-    FROM source s WHERE s.hold IS NULL
-    ORDER BY s.record_type, s.record_key, s.record_date DESC NULLS LAST, s.sale_id
+    -- Ключ в пакете не повторяется: одна лишняя строка остановила бы выгрузку для всех.
+    SELECT DISTINCT ON (s.record_type, s.record_key) s.* FROM source s
+    ORDER BY s.record_type, s.record_key, (s.hold IS NULL) DESC, s.record_date DESC NULLS LAST, s.sale_id
   ), sent AS MATERIALIZED (
-    SELECT DISTINCT ON (i.record_type, i.record_key) i.record_type, i.record_key, i.action, i.content_hash, i.sale_id, i.case_id,
-      i.payload, i.display
+    SELECT DISTINCT ON (i.record_type, i.record_key) i.record_type, i.record_key, i.action, i.sale_id, i.case_id,
+      i.payload, i.display, i.own
     FROM platform_private.onec_export_items i
     JOIN platform_private.onec_export_batches b ON b.id = i.batch_id
     WHERE i.organization_id = p_organization_id
     ORDER BY i.record_type, i.record_key, b.seq DESC
+  ), live AS MATERIALIZED (
+    SELECT * FROM sent s WHERE s.action <> 'cancelled'
   ), floor AS (
     SELECT coalesce((SELECT b.period_from FROM platform_private.onec_export_batches b
       WHERE b.organization_id = p_organization_id ORDER BY b.seq LIMIT 1), p_from) AS day
+  ), dropped AS MATERIALIZED (
+    -- Договоры, чьей записи больше нет: они отменяются этим же файлом.
+    SELECT l.record_key FROM live l WHERE l.record_type = 'contract'
+      AND NOT EXISTS (SELECT 1 FROM source c WHERE c.record_type = 'contract' AND c.record_key = l.record_key)
   ), changed AS MATERIALIZED (
-    SELECT c.* FROM current_records c JOIN sent s ON s.record_type = c.record_type AND s.record_key = c.record_key
-    WHERE s.action <> 'cancelled' AND s.content_hash <> c.hash
-  ), fresh_money AS (
-    -- Новые деньги — с начала учёта по «по»; отменённые раньше и вернувшиеся тоже новые.
-    SELECT c.* FROM current_records c, floor f
-    WHERE c.record_type IN ('payment', 'refund') AND c.record_date >= f.day AND c.record_date <= p_to
-      AND NOT EXISTS (SELECT 1 FROM sent s WHERE s.record_type = c.record_type AND s.record_key = c.record_key AND s.action <> 'cancelled')
+    -- Только то, что изменили в самой записи: связь, пара или дело отправленное не переписывают. У платежа, чей договор
+    -- отменяется, меняется только договор: ссылаться на отменённый нельзя.
+    SELECT c.record_type, c.record_key, l.sale_id, l.case_id,
+      CASE WHEN d.record_key IS NULL THEN platform_private.onec_export_patch(l.payload, l.own, c.own)
+        ELSE (platform_private.onec_export_patch(l.payload, l.own, c.own) - 'contract_key')
+          || jsonb_strip_nulls(jsonb_build_object('contract_key', c.payload->>'contract_key')) END AS payload,
+      CASE WHEN d.record_key IS NULL THEN l.display
+        ELSE (l.display - 'contract_number') || jsonb_strip_nulls(jsonb_build_object('contract_number', c.display->>'contract_number')) END AS display,
+      c.own
+    FROM current_records c JOIN live l ON l.record_type = c.record_type AND l.record_key = c.record_key
+    LEFT JOIN dropped d ON c.record_type IN ('payment', 'refund') AND d.record_key = l.payload->>'contract_key'
+    WHERE (l.own - ARRAY['basis', 'ref']) IS DISTINCT FROM (c.own - ARRAY['basis', 'ref']) OR d.record_key IS NOT NULL
+  ), fresh_money AS MATERIALIZED (
+    -- Новые деньги — с начала учёта по «по»; отменённые раньше и вернувшиеся тоже новые. Дата пары — из дела; если она раньше
+    -- начала учёта, остаётся дата из отчёта.
+    SELECT c.record_type, c.record_key, c.sale_id, c.case_id,
+      CASE WHEN c.record_date < f.day THEN c.payload || jsonb_build_object('date', c.own_date) ELSE c.payload END AS payload,
+      c.display, c.own
+    FROM current_records c, floor f
+    WHERE c.record_type IN ('payment', 'refund') AND c.hold IS NULL AND c.covered_by IS NULL
+      AND CASE WHEN c.record_date < f.day THEN c.own_date ELSE c.record_date END BETWEEN f.day AND p_to
+      AND NOT EXISTS (SELECT 1 FROM live l WHERE l.record_type = c.record_type AND l.record_key = c.record_key)
   ), moved AS (
     -- Деньги этого пакета, новые и изменённые: их договоры и контрагенты уходят тем же файлом.
     SELECT m.payload FROM fresh_money m
     UNION ALL
     SELECT x.payload FROM changed x WHERE x.record_type IN ('payment', 'refund')
-  ), fresh_contracts AS (
+  ), fresh_contracts AS MATERIALIZED (
     SELECT c.* FROM current_records c, floor f
-    WHERE c.record_type = 'contract'
-      AND NOT EXISTS (SELECT 1 FROM sent s WHERE s.record_type = 'contract' AND s.record_key = c.record_key AND s.action <> 'cancelled')
+    WHERE c.record_type = 'contract' AND c.hold IS NULL AND c.covered_by IS NULL
+      AND NOT EXISTS (SELECT 1 FROM live l WHERE l.record_type = 'contract' AND l.record_key = c.record_key)
       AND (c.record_key IN (SELECT m.payload->>'contract_key' FROM moved m)
         -- Отказ без денег в 1С не нужен.
         OR (c.record_date >= f.day AND c.record_date <= p_to AND NOT coalesce((c.payload->>'withdrawn')::BOOLEAN, FALSE)))
   ), fresh_people AS (
     SELECT c.* FROM current_records c
     WHERE c.record_type = 'counterparty'
-      AND NOT EXISTS (SELECT 1 FROM sent s WHERE s.record_type = 'counterparty' AND s.record_key = c.record_key AND s.action <> 'cancelled')
+      AND NOT EXISTS (SELECT 1 FROM live l WHERE l.record_type = 'counterparty' AND l.record_key = c.record_key)
       AND c.record_key IN (SELECT ct.payload->>'counterparty_key' FROM fresh_contracts ct
         UNION SELECT x.payload->>'counterparty_key' FROM changed x
         UNION SELECT m.payload->>'counterparty_key' FROM moved m)
   )
-  SELECT n.record_type, n.record_key, 'new', n.hash, n.sale_id, n.case_id, n.payload, n.display
-  FROM (SELECT * FROM fresh_people UNION ALL SELECT * FROM fresh_contracts UNION ALL SELECT * FROM fresh_money) n
+  SELECT p.record_type, p.record_key, 'new', p.sale_id, p.case_id, p.payload, p.display, p.own FROM fresh_people p
   UNION ALL
-  SELECT c.record_type, c.record_key, 'changed', c.hash, c.sale_id, c.case_id, c.payload, c.display
-  FROM changed c
+  SELECT t.record_type, t.record_key, 'new', t.sale_id, t.case_id, t.payload, t.display, t.own FROM fresh_contracts t
   UNION ALL
-  SELECT s.record_type, s.record_key, 'cancelled', s.content_hash, s.sale_id, s.case_id, s.payload, s.display
-  FROM sent s
-  -- Контрагента в 1С не отменяем: у него там могут быть другие документы. Задержанное не отменяется: оно есть в source.
-  WHERE s.action <> 'cancelled' AND s.record_type <> 'counterparty'
-    AND NOT EXISTS (SELECT 1 FROM source c WHERE c.record_type = s.record_type AND c.record_key = s.record_key)
+  SELECT m.record_type, m.record_key, 'new', m.sale_id, m.case_id, m.payload, m.display, m.own FROM fresh_money m
+  UNION ALL
+  SELECT x.record_type, x.record_key, 'changed', x.sale_id, x.case_id, x.payload, x.display, x.own FROM changed x
+  UNION ALL
+  -- «Отменить» — только если самой записи больше нет. Контрагента не отменяем: у него там могут быть другие документы.
+  SELECT l.record_type, l.record_key, 'cancelled', l.sale_id, l.case_id, l.payload, l.display, l.own
+  FROM live l
+  WHERE l.record_type <> 'counterparty'
+    AND NOT EXISTS (SELECT 1 FROM source c WHERE c.record_type = l.record_type AND c.record_key = l.record_key)
+  UNION ALL
+  SELECT 'cover', c.record_key, 'new', c.sale_id, c.case_id, '{}'::JSONB, jsonb_build_object('by', c.covered_by), '{}'::JSONB
+  FROM current_records c
+  WHERE c.record_type = 'payment' AND c.covered_by IS NOT NULL
+    AND (EXISTS (SELECT 1 FROM live l WHERE l.record_type = 'payment' AND l.record_key = c.covered_by)
+      OR EXISTS (SELECT 1 FROM fresh_money m WHERE m.record_type = 'payment' AND m.record_key = c.covered_by))
 $$;
 
 REVOKE ALL ON FUNCTION platform_private.onec_export_source(UUID), platform_private.onec_export_diff(UUID, DATE, DATE)
@@ -577,14 +905,18 @@ BEGIN
     SELECT * FROM platform_private.onec_export_diff(p_organization_id, p_from, p_to)
   ), batch AS (
     INSERT INTO platform_private.onec_export_batches (organization_id, period_from, period_to, request_id, created_by_membership_id)
-    SELECT p_organization_id, p_from, p_to, p_request_id, v_membership WHERE EXISTS (SELECT 1 FROM diff)
+    SELECT p_organization_id, p_from, p_to, p_request_id, v_membership WHERE EXISTS (SELECT 1 FROM diff WHERE diff.record_type <> 'cover')
     RETURNING id
   ), items AS (
-    INSERT INTO platform_private.onec_export_items (organization_id, batch_id, record_type, record_key, action, content_hash, payload,
-      display, sale_id, case_id)
-    SELECT p_organization_id, batch.id, diff.record_type, diff.record_key, diff.action, diff.content_hash, diff.payload, diff.display,
+    INSERT INTO platform_private.onec_export_items (organization_id, batch_id, record_type, record_key, action, payload, display, own,
+      sale_id, case_id)
+    SELECT p_organization_id, batch.id, diff.record_type, diff.record_key, diff.action, diff.payload, diff.display, diff.own,
       diff.sale_id, diff.case_id
-    FROM diff CROSS JOIN batch
+    FROM diff CROSS JOIN batch WHERE diff.record_type <> 'cover'
+  ), remembered AS (
+    INSERT INTO platform_private.onec_export_covers (organization_id, covered_key, sent_key)
+    SELECT p_organization_id, diff.record_key, diff.display->>'by' FROM diff WHERE diff.record_type = 'cover'
+    ON CONFLICT (organization_id, covered_key) DO UPDATE SET sent_key = excluded.sent_key
   )
   SELECT batch.id INTO v_batch FROM batch;
   IF v_batch IS NULL THEN
@@ -609,7 +941,7 @@ BEGIN
 END
 $$;
 
--- «Выгружено до…», что накопилось, что не вошло (проверьте связь) и прошлые файлы.
+-- «Выгружено до…», что накопилось, что ждёт решения (проверьте связь) и прошлые файлы.
 CREATE FUNCTION platform.onec_export_status_v1(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -635,31 +967,29 @@ BEGIN
     SELECT coalesce(jsonb_agg(jsonb_build_object('type', d.record_type, 'action', d.action, 'count', d.n)
         ORDER BY d.record_type, d.action), '[]'::JSONB) INTO v_pending
     FROM (SELECT x.record_type, x.action, count(*) AS n FROM platform_private.onec_export_diff(p_organization_id, v_first, v_today) x
-      GROUP BY x.record_type, x.action) d;
+      WHERE x.record_type <> 'cover' GROUP BY x.record_type, x.action) d;
   END IF;
-  -- Задержанное за период учёта (до первой выгрузки — за текущий месяц, как поле «С»), по паре «продажа — дело».
+  -- Ждёт решения: всё с начала учёта (до первой выгрузки — всё), по паре «что ждёт — на что похоже».
   WITH rows AS (
-    SELECT h.pair->>'sale_id' AS sale_id, h.pair->>'case_id' AS case_id, h.pair->>'side' AS side, h.pair->>'reason' AS reason,
-      h.pair->>'sale_name' AS sale_name, h.pair->>'case_name' AS case_name, s.record_type, s.record_date,
-      s.payload->>'currency' AS currency, (s.payload->>'amount_minor')::BIGINT AS amount
+    SELECT s.hold AS h, s.record_type, greatest(s.record_date, s.own_date) AS day, s.payload->>'currency' AS currency,
+      (s.payload->>'amount_minor')::BIGINT AS amount
     FROM platform_private.onec_export_source(p_organization_id) s
-    CROSS JOIN LATERAL jsonb_array_elements(s.hold) h(pair)
-    WHERE s.record_date >= coalesce(v_first, date_trunc('month', v_today)::DATE) AND s.record_date <= v_today
+    WHERE s.hold IS NOT NULL AND (v_first IS NULL OR greatest(s.record_date, s.own_date) >= v_first)
   ), sums AS (
-    SELECT sale_id, case_id, side, reason, sale_name, case_name, record_type, currency, sum(amount)::BIGINT AS amount,
-      count(*) AS n, max(record_date) AS day
-    FROM rows GROUP BY sale_id, case_id, side, reason, sale_name, case_name, record_type, currency
-  ), pairs AS (
-    SELECT g.*, row_number() OVER (ORDER BY g.day DESC, g.sale_id, g.case_id) AS place
-    FROM (SELECT sale_id, case_id, side, reason, sale_name, case_name, max(day) AS day,
-        jsonb_agg(jsonb_build_object('type', record_type, 'currency', currency, 'amount_minor', amount, 'count', n)
-          ORDER BY record_type, currency) AS records
-      FROM sums GROUP BY sale_id, case_id, side, reason, sale_name, case_name) g
+    SELECT r.h, r.record_type, r.currency, sum(r.amount)::BIGINT AS amount, count(*) AS n, max(r.day) AS day
+    FROM rows r GROUP BY r.h, r.record_type, r.currency
+  ), groups AS (
+    SELECT x.h, max(x.day) AS day, jsonb_agg(jsonb_build_object('type', x.record_type, 'currency', x.currency, 'amount_minor', x.amount,
+      'count', x.n) ORDER BY x.record_type, x.currency) AS records
+    FROM sums x GROUP BY x.h
+  ), placed AS (
+    SELECT g.*, row_number() OVER (ORDER BY g.day DESC, g.h->>'a', g.h->>'b') AS place FROM groups g
   )
-  SELECT count(*), coalesce(jsonb_agg(jsonb_build_object('sale_id', p.sale_id, 'case_id', p.case_id, 'side', p.side, 'reason', p.reason,
-      'sale_name', p.sale_name, 'case_name', p.case_name, 'date', p.day, 'records', p.records) ORDER BY p.place)
+  SELECT count(*), coalesce(jsonb_agg(jsonb_build_object('a', p.h->'a', 'b', p.h->'b', 'reason', p.h->'reason', 'side', p.h->'side',
+      'name', p.h->'name', 'other_name', p.h->'other_name', 'case_id', p.h->'case_id', 'other_currency', p.h->'other_currency',
+      'other_amount_minor', p.h->'other_minor', 'other_date', p.h->'other_date', 'date', p.day, 'records', p.records) ORDER BY p.place)
       FILTER (WHERE p.place <= 30), '[]'::JSONB)
-  INTO v_held_count, v_held FROM pairs p;
+  INTO v_held_count, v_held FROM placed p;
   SELECT coalesce(jsonb_agg(jsonb_build_object('batch_id', x.id, 'period_from', x.period_from, 'period_to', x.period_to,
       'created_at', x.created_at, 'by', x.display_name, 'rows', x.n) ORDER BY x.seq DESC), '[]'::JSONB) INTO v_batches
   FROM (SELECT b.id, b.seq, b.period_from, b.period_to, b.created_at, i.display_name,
@@ -674,29 +1004,35 @@ BEGIN
 END
 $$;
 
--- «Разные люди»: продажа и дело из списка проверки — не одно и то же, в следующем файле идут обе.
-CREATE FUNCTION platform.onec_export_unrelated_v1(p_organization_id UUID, p_sale_id UUID, p_case_id UUID)
+-- «Это разное»: задержанное и то, на что оно похоже, — не одно и то же; в следующем файле идут обе стороны.
+CREATE FUNCTION platform.onec_export_release_v1(p_organization_id UUID, p_held TEXT, p_other TEXT)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_membership UUID;
+  v_found BIGINT;
 BEGIN
   v_membership := platform_private.onec_export_actor(p_organization_id);
-  IF NOT EXISTS (SELECT 1 FROM platform_private.sales_register r WHERE r.organization_id = p_organization_id AND r.id = p_sale_id)
-    OR NOT EXISTS (SELECT 1 FROM platform.student_cases c WHERE c.organization_id = p_organization_id AND c.id = p_case_id)
-  THEN
+  SELECT count(*) INTO v_found FROM (VALUES (p_held), (p_other)) v(ref)
+  WHERE EXISTS (SELECT 1 FROM platform_private.sales_register r
+      WHERE r.organization_id = p_organization_id AND v.ref IN ('row:' || r.id::TEXT, 'sale:' || r.id::TEXT))
+    OR EXISTS (SELECT 1 FROM platform_private.sales_register_extra_payments x
+      WHERE x.organization_id = p_organization_id AND v.ref = 'extra:' || x.id::TEXT)
+    OR EXISTS (SELECT 1 FROM platform.student_cases c WHERE c.organization_id = p_organization_id AND v.ref = 'case:' || c.id::TEXT)
+    OR EXISTS (SELECT 1 FROM platform.payment_events e WHERE e.organization_id = p_organization_id AND v.ref = 'event:' || e.id::TEXT);
+  IF v_found <> 2 OR p_held = p_other THEN
     RAISE EXCEPTION 'onec_export_invalid' USING ERRCODE = '22023';
   END IF;
-  INSERT INTO platform_private.onec_export_unrelated (organization_id, sale_id, case_id, decided_by_membership_id)
-  VALUES (p_organization_id, p_sale_id, p_case_id, v_membership)
+  INSERT INTO platform_private.onec_export_apart (organization_id, held_ref, other_ref, decided_by_membership_id)
+  VALUES (p_organization_id, p_held, p_other, v_membership)
   ON CONFLICT DO NOTHING;
   RETURN jsonb_build_object('schema_version', 1, 'organization_id', p_organization_id, 'ok', TRUE);
 END
 $$;
 
 REVOKE ALL ON FUNCTION platform.onec_export_run_v1(UUID, DATE, DATE, UUID), platform.onec_export_batch_v1(UUID, UUID),
-  platform.onec_export_status_v1(UUID), platform.onec_export_unrelated_v1(UUID, UUID, UUID)
+  platform.onec_export_status_v1(UUID), platform.onec_export_release_v1(UUID, TEXT, TEXT)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION platform.onec_export_run_v1(UUID, DATE, DATE, UUID), platform.onec_export_batch_v1(UUID, UUID),
-  platform.onec_export_status_v1(UUID), platform.onec_export_unrelated_v1(UUID, UUID, UUID) TO authenticated;
+  platform.onec_export_status_v1(UUID), platform.onec_export_release_v1(UUID, TEXT, TEXT) TO authenticated;
 
 COMMIT;

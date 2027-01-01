@@ -13,6 +13,8 @@ export type OnecExportAnswer =
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** Ссылка записи из списка проверки: вид и номер (`row:…`, `case:…`, `sale:…`, `extra:…`, `event:…`). */
+const REF = /^(row|case|sale|extra|event):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 function answer(result: OnecResult<OnecDelivery>): OnecExportAnswer {
   if (result.status !== "ok") return { status: result.status };
@@ -40,13 +42,13 @@ export async function downloadOnecAction(batchId: string): Promise<OnecExportAns
   return adapter ? answer(await adapter.download(batchId)) : { status: "denied" };
 }
 
-/** «Разные люди» в списке «Проверьте связь»: решение запоминается, в следующем файле идут и продажа, и дело. */
-export async function releaseOnecPairAction(saleId: string, caseId: string): Promise<Readonly<{ status: "ok" | "denied" | "invalid" | "unavailable" }>> {
+/** «Это разное» в списке «Проверьте связь»: решение запоминается, в следующем файле идёт и то, что ждало. */
+export async function releaseOnecPairAction(held: string, other: string): Promise<Readonly<{ status: "ok" | "denied" | "invalid" | "unavailable" }>> {
   const actor = await requirePlatformStaffActor();
-  if (!ID.test(saleId) || !ID.test(caseId)) return { status: "invalid" };
+  if (!REF.test(held) || !REF.test(other) || held === other) return { status: "invalid" };
   const adapter = await onecForActor(actor);
   if (!adapter) return { status: "denied" };
-  const result = await adapter.release(saleId, caseId);
+  const result = await adapter.release(held, other);
   if (result.status !== "ok") return { status: result.status === "empty" ? "unavailable" : result.status };
   revalidatePath("/finance");
   return { status: "ok" };

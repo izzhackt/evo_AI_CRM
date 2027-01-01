@@ -1,6 +1,6 @@
 // Выгрузка в 1С (31.12.2026): строгий разбор ответа базы, файл XLSX (листы «Оплаты», «Возвраты», «Договоры», «Контрагенты» с
 // тем, что сделать), адаптер (отказы, пусто, прямой обмен выключен), серверные действия (кто может) и экран (статус, кнопка,
-// «Проверьте связь» с «Разные люди», прошлые файлы).
+// «Проверьте связь» с «Это разное», прошлые файлы).
 // Все данные выдуманы. Журнал, повтор без дублей и права в базе — supabase/tests/platform_onec_export.sql.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -65,17 +65,22 @@ const rawBatch = () => ({
   ],
 });
 
-/** Выдуманный ответ статуса: одна пара на проверку, один повтор строки и два прошлых файла. */
+/** Выдуманный ответ статуса: дело по той же сумме, платёж дела не в ту сумму, повтор строки и два прошлых файла. */
 const CASE = "51400000-0000-4000-8000-0000000000d1";
 const SALE = "51400000-0000-4000-8000-0000000000e1";
 const rawStatus = (over = {}) => ({
   schema_version: 1, organization_id: ORG, today: "2026-12-31", first_from: "2026-12-01", added_later: true,
   last: { batch_id: BATCH, period_to: "2026-12-30", created_at: "2026-12-30T12:00:00+06:00", by: "Тест Бухгалтер" },
   pending: [{ type: "payment", action: "new", count: 2 }, { type: "contract", action: "changed", count: 1 }, { type: "refund", action: "new", count: 1 }],
-  held_count: 2, held: [
-    { sale_id: SALE, case_id: CASE, side: "case", reason: "amount", sale_name: "Пример Продажа", case_name: "Example Case", date: "2026-12-10",
+  held_count: 3, held: [
+    { a: `case:${CASE}`, b: `row:${SALE}`, side: "case", reason: "amount", name: "Example Case", other_name: "Пример Продажа", case_id: CASE,
+      date: "2026-12-10", other_currency: null, other_amount_minor: null, other_date: null,
       records: [{ type: "contract", currency: "USD", amount_minor: 144100, count: 1 }, { type: "payment", currency: "USD", amount_minor: 44100, count: 2 }] },
-    { sale_id: BATCH, case_id: CASE, side: "sale", reason: "repeat", sale_name: null, case_name: null, records: [{ type: "payment", currency: "USD", amount_minor: 11100, count: 1 }] },
+    { a: `event:${BATCH}`, b: `sale:${SALE}`, side: "case", reason: "money", name: "Example Case", other_name: "Пример Продажа", case_id: CASE,
+      other_currency: "KGS", other_amount_minor: 3500000, other_date: "2026-12-12",
+      records: [{ type: "payment", currency: "USD", amount_minor: 20000, count: 1 }] },
+    { a: `row:${BATCH}`, b: `row:${SALE}`, side: "report", reason: "repeat", name: "Пример Повтор", other_name: null, case_id: CASE,
+      records: [{ type: "contract", currency: null, amount_minor: null, count: 1 }, { type: "payment", currency: "USD", amount_minor: 11100, count: 1 }] },
   ],
   batches: [{ batch_id: BATCH, period_from: "2026-12-01", period_to: "2026-12-30", created_at: "2026-12-30T19:00:00+00:00", by: "Тест Бухгалтер", rows: 12 },
     { batch_id: SALE, period_from: "2026-12-01", period_to: "2026-12-15", created_at: "2026-12-15T09:00:00+06:00", by: null, rows: 3 }],
@@ -94,11 +99,12 @@ test("the database answer is read strictly, extra keys are tolerated, nothing to
     assert.throws(() => parseOnecBatch({ ...rawBatch(), ...bad }, ORG), JSON.stringify(bad));
   }
   const status = parseOnecStatus(rawStatus(), ORG);
-  assert.deepEqual([status.heldCount, status.held[0].side, status.held[0].records[1].count, status.batches.length, status.batches[1].by],
-    [2, "case", 2, 2, null]);
+  assert.deepEqual([status.heldCount, status.held[0].side, status.held[0].records[1].count, status.held[1].otherAmountMinor,
+    status.held[2].records[0].amountMinor, status.batches.length, status.batches[1].by], [3, "case", 2, 3500000, null, 2, null]);
   const [held] = rawStatus().held;
-  for (const bad of [{ held: null }, { held_count: -1 }, { held: [{ ...held, reason: "name" }] }, { held: [{ ...held, side: "both" }] },
-    { held: [{ ...held, sale_id: "x" }] }, { held: [{ ...held, records: [{ type: "payment", count: 1.5 }] }] }, { batches: [{ batch_id: BATCH }] }]) {
+  for (const bad of [{ held: null }, { held_count: -1 }, { held: [{ ...held, reason: "sibling" }] }, { held: [{ ...held, side: "both" }] },
+    { held: [{ ...held, a: "x" }] }, { held: [{ ...held, b: "lead:1" }] }, { held: [{ ...held, case_id: "x" }] }, { held: [{ ...held, other_date: "12.12" }] },
+    { held: [{ ...held, records: [{ type: "payment", count: 1.5 }] }] }, { batches: [{ batch_id: BATCH }] }]) {
     assert.throws(() => parseOnecStatus(rawStatus(bad), ORG), JSON.stringify(bad));
   }
   assert.equal(onecStatusText(status), "Выгружено до 30.12.2026 · Тест Бухгалтер. С тех пор: добавить 3, изменить 1.");
@@ -160,10 +166,11 @@ test("the adapter: the three database commands, refusals in words, the direct ex
     ["onec_export_batch_v1", { p_organization_id: ORG, p_batch_id: BATCH }],
   ]);
   calls.length = 0;
-  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG, ok: true }, error: null }), ORG).release(SALE, CASE),
+  const [rowRef, caseRef] = [`row:${SALE}`, `case:${CASE}`];
+  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG, ok: true }, error: null }), ORG).release(caseRef, rowRef),
     { status: "ok", value: true });
-  assert.deepEqual(calls, [["onec_export_unrelated_v1", { p_organization_id: ORG, p_sale_id: SALE, p_case_id: CASE }]]);
-  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG }, error: null }), ORG).release(SALE, CASE), { status: "unavailable" });
+  assert.deepEqual(calls, [["onec_export_release_v1", { p_organization_id: ORG, p_held: caseRef, p_other: rowRef }]]);
+  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG }, error: null }), ORG).release(caseRef, rowRef), { status: "unavailable" });
   const empty = onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG, batch_id: null, items: [] }, error: null }), ORG);
   assert.deepEqual(await empty.export("2026-12-01", "2026-12-30", request), { status: "empty" });
   for (const [code, status] of [["42501", "denied"], ["25006", "denied"], ["22023", "invalid"], ["P0002", "unavailable"], [undefined, "unavailable"]]) {
@@ -187,7 +194,7 @@ test("the actions: only Admin or finance.read.full reach the database; a bad per
     const refused = actions(actor);
     assert.deepEqual(await refused.exportOnecAction("2026-12-01", "2026-12-30", request), { status: "denied" });
     assert.deepEqual(await refused.downloadOnecAction(BATCH), { status: "denied" });
-    assert.deepEqual(await refused.releaseOnecPairAction(SALE, CASE), { status: "denied" });
+    assert.deepEqual(await refused.releaseOnecPairAction(`row:${SALE}`, `case:${CASE}`), { status: "denied" });
     assert.equal(refused.calls.length, 0);
   }
   const allowed = actions(accountant);
@@ -195,7 +202,9 @@ test("the actions: only Admin or finance.read.full reach the database; a bad per
     assert.deepEqual(await allowed.exportOnecAction(from, to, id), { status: "invalid" });
   }
   assert.deepEqual(await allowed.downloadOnecAction("x"), { status: "invalid" });
-  assert.deepEqual(await allowed.releaseOnecPairAction("x", CASE), { status: "invalid" });
+  for (const [held, other] of [["x", `case:${CASE}`], [`row:${SALE}`, CASE], [`case:${CASE}`, `case:${CASE}`]]) {
+    assert.deepEqual(await allowed.releaseOnecPairAction(held, other), { status: "invalid" });
+  }
   assert.equal(allowed.calls.length, 0);
   const file = await allowed.exportOnecAction("2026-12-01", "2026-12-30", request);
   assert.deepEqual([file.status, file.count], ["file", 5]);
@@ -223,13 +232,13 @@ test("the screen: «выгружено до», one button; dates «с» only the
   assert.doesNotMatch(later, /id="onec-from"/u);
   assert.match(later, /id="onec-to"[^>]*value="2026-12-31"/u);
   assert.match(seen, /Выгружено до 30\.12\.2026 · Тест Бухгалтер\. Новых записей нет\./u);
-  // Пара: имена обеих сторон, причина, что не вошло, и дело открывается; повтор строки отпустить нельзя.
-  assert.match(seen, /Не вошли в файл — проверьте связь: 2/u);
-  assert.match(seen, /Пример Продажа \(продажа\) · Example Case \(дело\)/u);
-  assert.match(seen, /та же сумма в близкие дни · в файл не идёт дело: договор 1\s441 USD, оплаты \(2\) 441 USD/u);
-  assert.match(seen, /повтор строки в отчёте · в файл не идёт повтор: оплата 111 USD/u);
-  assert.match(later, new RegExp(`href="/profile\\?case=${CASE}&amp;tab=money"`, "u"));
-  assert.equal((later.match(/Разные люди<\/button>/gu) ?? []).length, 1);
+  // Строка: чьё имя, откуда, что не вошло и на что похоже; дело открывается; «Это разное» есть у каждой.
+  assert.match(seen, /Не вошли в файл — проверьте связь: 3/u);
+  assert.match(seen, /Example Case \(дело\) · договор 1\s441 USD, оплаты \(2\) 441 USD та же сумма в близкие дни, что у «Пример Продажа»/u);
+  assert.match(seen, /Example Case \(дело\) · оплата 200 USD не сходится с платежом в отчёте: 35\s000 KGS 12\.12\.2026/u);
+  assert.match(seen, /Пример Повтор \(отчёт\) · договор, оплата 111 USD похоже на повтор строки отчёта/u);
+  assert.equal((later.match(new RegExp(`href="/profile\\?case=${CASE}&amp;tab=money"`, "gu")) ?? []).length, 3);
+  assert.equal((later.match(/Это разное<\/button>/gu) ?? []).length, 3);
   // Прошлые файлы: день по Бишкеку, кто, за какие даты, сколько записей, «Скачать» у каждого.
   assert.match(seen, /Прошлые файлы: 2/u);
   assert.match(seen, /31\.12\.2026 · Тест Б\. · 01\.12\.2026 – 30\.12\.2026 · записей: 12/u);

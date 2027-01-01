@@ -5,53 +5,62 @@ import { useState, useTransition } from "react";
 
 import { HelpTip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { OnecHeld } from "@/lib/integrations/onec/model";
 import { releaseOnecPairAction } from "@/lib/v3/onec-export-actions";
 
-import { onecHeldText } from "./onec-status-text";
+import { onecHeldReason, onecHeldRecords } from "./onec-status-text";
 import { amount } from "./StudentDebtsNext";
 
-/** Сколько пар на экране без «Показать все». */
+/** Сколько строк на экране без «Показать все». */
 const ON_SCREEN = 5;
 
-const Pair = ({ item }: Readonly<{ item: OnecHeld }>) => (
-  <div className="min-w-0">
-    <p className="t-body-compact">
-      {item.saleName ?? "Без имени"} <span className="text-fg-2">(продажа)</span> ·{" "}
-      <Link href={`/profile?case=${encodeURIComponent(item.caseId)}&tab=money`} className="underline underline-offset-4">{item.caseName ?? "Без имени"}</Link>{" "}
-      <span className="text-fg-2">(дело)</span>
-    </p>
-    <p className="t-meta tabular-nums text-fg-2">{onecHeldText(item, amount)}</p>
-  </div>
-);
+const caseHref = (caseId: string) => `/profile?case=${encodeURIComponent(caseId)}&tab=money`;
 
-/** Что не вошло в файл, пока не ясно, одни ли это деньги. Решает человек: «Разные люди» — и в следующем файле идут обе стороны. */
+const Held = ({ item }: Readonly<{ item: OnecHeld }>) => {
+  const name = item.name ?? "Без имени";
+  return (
+    <div className="min-w-0">
+      <p className="t-body-compact">
+        {item.side === "case" && item.caseId ? <Link href={caseHref(item.caseId)} className="underline underline-offset-4">{name}</Link> : name}{" "}
+        <span className="text-fg-2">({item.side === "case" ? "дело" : "отчёт"}) · {onecHeldRecords(item, amount)}</span>
+      </p>
+      <p className="t-meta tabular-nums text-fg-2">
+        {onecHeldReason(item, amount)}
+        {item.side === "report" && item.caseId ? <> · <Link href={caseHref(item.caseId)} className="underline underline-offset-4">дело</Link></> : null}
+      </p>
+    </div>
+  );
+};
+
+/** Что не вошло в файл, пока это может быть теми же деньгами или тем же человеком. Человек говорит «это разное» — и идёт. */
 export function OnecHeldList({ held, count }: Readonly<{ held: readonly OnecHeld[]; count: number }>) {
   const [all, setAll] = useState(false);
+  const [ask, setAsk] = useState<OnecHeld | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (count === 0) return null;
 
+  const close = () => { setAsk(null); setFailed(null); };
   const release = (item: OnecHeld) => {
     setFailed(null);
     start(async () => {
-      const answer = await releaseOnecPairAction(item.saleId, item.caseId).catch(() => ({ status: "unavailable" as const }));
-      if (answer.status !== "ok") setFailed(answer.status === "denied" ? "Нет права: отмечает админ или бухгалтер, не в режиме «Смотреть как»." : "Не получилось. Повторите.");
+      const answer = await releaseOnecPairAction(item.a, item.b).catch(() => ({ status: "unavailable" as const }));
+      if (answer.status === "ok") close();
+      else setFailed(answer.status === "denied" ? "Нет права: отмечает админ или бухгалтер, не в режиме «Смотреть как»." : "Не получилось. Повторите.");
     });
   };
 
   return (
     <section aria-labelledby="onec-held-title" className="grid gap-3 border-t border-border pt-3" data-testid="onec-held">
       <h3 id="onec-held-title" className="flex items-center gap-1.5 t-label">Не вошли в файл — проверьте связь: {count}
-        <HelpTip label="Пояснение: проверьте связь">Похоже, это одни и те же деньги в «Отчёте продаж» и в деле, поэтому в файл идёт одна сторона. Один человек — впишите в «Отчёт продаж» имя, как в деле. Разные — нажмите «Разные люди», и в следующем файле будут обе. «Повтор строки»: если вторая оплата настоящая, запишите платёж в деле.</HelpTip>
+        <HelpTip label="Пояснение: проверьте связь">Сомнение в файл не идёт: ждёт то, что может быть теми же деньгами или тем же человеком, а другая сторона идёт. Это одно и то же — ничего делать не нужно. Разное — нажмите «Это разное». Оплата из отчёта и из дела сходится сама, только когда сумма и даты совпадают и кандидат один.</HelpTip>
       </h3>
       <ul className="grid gap-3">
         {(all ? held : held.slice(0, ON_SCREEN)).map((item) => (
-          <li key={`${item.saleId}:${item.caseId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Pair item={item} />
-            {item.reason === "repeat" ? null : (
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => release(item)}>Разные люди</Button>
-            )}
+          <li key={`${item.a}:${item.b}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Held item={item} />
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAsk(item)}>Это разное</Button>
           </li>
         ))}
       </ul>
@@ -61,7 +70,21 @@ export function OnecHeldList({ held, count }: Readonly<{ held: readonly OnecHeld
         </Button>
       ) : null}
       {all && count > held.length ? <p className="t-meta text-fg-2">Показаны {held.length} из {count}.</p> : null}
-      {failed ? <p role="alert" className="t-body-compact text-danger">{failed}</p> : null}
+      <Dialog open={ask !== null} onOpenChange={(next) => { if (!next && !pending) close(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Это разное?</DialogTitle>
+            <DialogDescription>
+              {ask ? `«${ask.name ?? "Без имени"}»: ${onecHeldRecords(ask, amount)}. Запись пойдёт в следующий файл, если других сомнений нет. Отменить это решение нельзя.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {failed ? <p role="alert" className="t-body-compact text-danger">{failed}</p> : null}
+          <DialogFooter>
+            <Button variant="outline" disabled={pending} onClick={close}>Не сейчас</Button>
+            <Button disabled={pending} onClick={() => ask && release(ask)}>{pending ? "Отмечаем…" : "Да, разное"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

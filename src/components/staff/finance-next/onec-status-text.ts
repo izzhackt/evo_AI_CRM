@@ -4,23 +4,42 @@ const WORDS: Readonly<Record<OnecAction, string>> = { new: "добавить", c
 /** «2026-12-30» → «30.12.2026»: дата из базы уже по Бишкеку, часовой пояс не переводим. */
 export const onecDay = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 
-const REASON: Readonly<Record<OnecHeldReason, string>> = {
-  lead: "один и тот же лид", phone: "тот же телефон", amount: "та же сумма в близкие дни",
-  contract: "та же цена договора в близкие дни", repeat: "повтор строки в отчёте",
-};
 const RECORD: Readonly<Record<OnecRecordType, readonly [string, string]>> = {
   counterparty: ["контрагент", "контрагенты"], contract: ["договор", "договоры"], payment: ["оплата", "оплаты"], refund: ["возврат", "возвраты"],
 };
 
-/** Одна строка под парой: почему задержано и что именно не вошло. Суммы пишет `money`, та же, что в долгах. */
-export function onecHeldText(held: OnecHeld, money: (minor: number, currency: string) => string): string {
-  const records = held.records.map((record) => {
+type Money = (minor: number, currency: string) => string;
+
+/** Что не вошло в файл: «договор 1 441 USD, оплаты (2) 441 USD». Суммы пишет `money`, та же, что в долгах. */
+export function onecHeldRecords(held: OnecHeld, money: Money): string {
+  return held.records.map((record) => {
     const word = RECORD[record.type][record.count > 1 ? 1 : 0];
     const sum = record.amountMinor === null || record.currency === null ? null : money(record.amountMinor, record.currency);
     return [record.count > 1 ? `${word} (${record.count})` : word, sum].filter(Boolean).join(" ");
-  });
-  const what = held.reason === "repeat" ? "в файл не идёт повтор" : held.side === "case" ? "в файл не идёт дело" : "дело уже в 1С, не идёт продажа";
-  return `${REASON[held.reason]} · ${what}: ${records.join(", ")}`;
+  }).join(", ");
+}
+
+/** Почему не вошло: одной фразой, на что это похоже. */
+export function onecHeldReason(held: OnecHeld, money: Money): string {
+  const named = held.otherName ? `«${held.otherName}»` : null;
+  const other = named ?? (held.side === "case" ? "строки отчёта" : "дела");
+  const sum = held.otherAmountMinor === null || held.otherCurrency === null ? null : money(held.otherAmountMinor, held.otherCurrency);
+  const payment = [sum, held.otherDate ? onecDay(held.otherDate) : null].filter(Boolean).join(" ");
+  const source = held.side === "case" ? "отчёте" : "деле";
+  const REASON: Readonly<Record<OnecHeldReason, string>> = {
+    parent: `телефон родителя, как у ${other}`,
+    lead: `тот же лид, что у ${other}`,
+    phone: `тот же телефон, что у ${other}`,
+    name: `то же имя, что у ${other}`,
+    amount: `та же сумма в близкие дни, что у ${other}`,
+    contract: `та же цена договора в близкие дни, что у ${other}`,
+    repeat: payment ? `похоже на повтор: ${[named, payment].filter(Boolean).join(", ")}`
+      : named ? `похоже на повтор строки ${named}` : "похоже на повтор строки отчёта",
+    several: payment ? `может быть тем же платежом: ${payment} в ${source}` : "может быть тем же платежом, что уже есть",
+    money: payment ? `не сходится с платежом в ${source}: ${payment}` : `не сходится с ${source === "отчёте" ? "отчётом" : "делом"}`,
+    price: "цена договора не та, что уже ушла в 1С из дела",
+  };
+  return REASON[held.reason];
 }
 
 /** «Выгружено до 30.12.2026 (Имя). С тех пор: добавить 3, изменить 1.» — одна строка под заголовком. */

@@ -37,7 +37,7 @@ export type CompanyFact = Readonly<{
   statementKy: string | null;
   statementEn: string | null;
   audience: CompanyFactAudience;
-  /** Цена, которую можно назвать клиенту; внутренняя — только сотрудникам; фраза — так помощник и скажет (миграция 521). */
+  /** Цена, которую можно назвать клиенту; внутренняя — только сотрудникам; фраза — так помощник и скажет (миграция 522). */
   clientPrice: string | null;
   internalPrice: string | null;
   clientWordingRu: string | null;

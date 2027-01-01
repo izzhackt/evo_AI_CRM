@@ -20,7 +20,7 @@ export type AiAudience = "client" | "internal";
 export type AiIntent = "reply" | "followup";
 export type AiLanguage = "ru" | "ky" | "en";
 
-/** Откуда источник: фрагмент материалов, факт компании или вуз каталога (два последних — поиск помощника, миграция 521). */
+/** Откуда источник: фрагмент материалов, факт компании или вуз каталога (два последних — поиск помощника, миграция 522). */
 export type AiSourceKind = "document" | "fact" | "university";
 
 /** Строка источника: фрагмент материалов — из базы (270), факт и вуз — из сохранённого ответа. */
@@ -64,7 +64,7 @@ export type AiAnswerResult = Readonly<{
   replyCitations: readonly AiReplyCitation[];
   sources: readonly AiSource[];
   warnings: readonly string[];
-  /** Подсказка сотруднику, клиенту не показывается; у ответов до миграции 521 пусто. */
+  /** Подсказка сотруднику, клиенту не показывается; у ответов до миграции 522 пусто. */
   nextStep: string;
   package: AiSuggestedPackage | null;
   profile: readonly AiProfileItem[];
@@ -397,7 +397,7 @@ export function sourcePlace(source: Pick<AiSource, "pageFrom" | "pageTo" | "shee
     ? `стр. ${source.pageFrom}–${source.pageTo}` : `стр. ${source.pageFrom}`;
 }
 
-/** Подписи полей анкеты помощника; коды задаёт агент (`planner.PROFILE_KEYS`) и миграция 521. Порядок — порядок на экране. */
+/** Подписи полей анкеты помощника; коды задаёт агент (`planner.PROFILE_KEYS`) и миграция 522. Порядок — порядок на экране. */
 const AI_PROFILE_LABELS: ReadonlyMap<string, string> = new Map([
   ["who", "Кто пишет"], ["age", "Возраст"], ["education", "Образование"], ["grade", "Класс или курс"], ["school", "Школа"], ["marks", "Оценки"],
   ["language_level", "Уровень языка"], ["hsk", "HSK"], ["certificates", "Сертификаты"], ["city", "Город"], ["countries", "Страны"],

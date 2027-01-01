@@ -10215,7 +10215,7 @@ SQL
     fi
   fi
   # Пакеты в ночном режиме, часть 1: разрешение администратора, список для агента и снимок частей. Matched by name. A
-  # second apply is refused (a528_already_applied), then the suite.
+  # second apply is refused (a530_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_packages.sql ]]; then
     autosend_packages_again_log="$(mktemp -t evo-autosend-packages-again.XXXXXX)"
     if docker exec "$container_name" \

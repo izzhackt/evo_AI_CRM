@@ -249,7 +249,7 @@ test("what is said after pressing is honest", () => {
   assert.equal(say({ status: "refused", reason: "do_not_contact" }), "Партнёр просил не писать.");
   assert.match(say({ status: "refused", reason: "changed" }), /изменилось/u);
   assert.equal(say({ status: "refused", reason: "constructor" }), "Письмо отправить нельзя.");
-  assert.match(say({ status: "failed", reason: "reconnect" }), /подключите ящик заново/u);
+  assert.match(say({ status: "failed", reason: "reconnect" }), /Администратор подключает ящик заново/u);
   // Карточка с неизвестным исходом предупреждает сама, поэтому те же слова под кнопками второй раз не пишутся.
   const doubted = mailbox({ attempt: "unknown" });
   assert.ok(b2bGmailRepeatsDoubt(say({ status: "unknown" }), doubted));

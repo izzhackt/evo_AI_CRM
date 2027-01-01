@@ -115,7 +115,7 @@ export type B2bGmailSendResult = Readonly<{
 const SEND_UNKNOWN = "Не знаем, ушло ли письмо. Проверьте «Отправленные» в Gmail и не отправляйте повторно.";
 
 const SEND_REFUSALS: Readonly<Record<string, string>> = {
-  gmail_not_connected: "Ящик не подключён: Настройки → Интеграции.",
+  gmail_not_connected: "Ящик не подключён. Подключает администратор: Настройки → Интеграции.",
   not_approved: "Это письмо уже отправлено или отменено.",
   no_address: "Этот адрес не подходит: выберите адрес партнёра.",
   no_subject: "У письма нет темы: добавьте её в «Изменить».",
@@ -136,7 +136,7 @@ export function b2bGmailSendMessage(result: B2bGmailSendResult, refusals: Readon
   }
   if (result.status === "unknown") return SEND_UNKNOWN;
   if (result.status === "failed") {
-    if (result.reason === "reconnect") return "Google отозвал доступ: подключите ящик заново в Настройках → Интеграции.";
+    if (result.reason === "reconnect") return "Google отозвал доступ. Администратор подключает ящик заново: Настройки → Интеграции.";
     return result.reason === "rate_limited" ? "Gmail просит подождать. Попробуйте позже." : "Gmail не принял письмо: проверьте адрес и повторите.";
   }
   if (result.status === "refused") {

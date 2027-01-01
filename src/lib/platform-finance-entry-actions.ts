@@ -1,5 +1,6 @@
 "use server";
 import { isStaffPreview, staffCan } from "./platform-access.ts";
+import { isMoneyCurrency } from "./money-currencies";
 import { revalidatePath } from "next/cache";
 import { requirePlatformStaffActor } from "./platform-guards";
 import { decimalToMinor, financeDateTime, type FinanceEntryState } from "./platform-finance-entry-contract";
@@ -25,7 +26,7 @@ export async function saveFinanceEntryAction(previous: FinanceEntryState, form: 
     if (operation === "obligation") {
       const label = text("label"), category = text("category"), nextAction = text("next_action");
       if (!workspace.canCreate) return fail("forbidden");
-      if (!label || label.length > 500 || !["evo_service_fee", "third_party_cost"].includes(category) || !nextAction || nextAction.length > 1000
+      if (!isMoneyCurrency(currency) || !label || label.length > 500 || !["evo_service_fee", "third_party_cost"].includes(category) || !nextAction || nextAction.length > 1000
         || text("obligation_id") || text("payment_id") || text("source") || text("evidence")) return fail("invalid");
       Object.assign(args, { p_student_case_id: caseId, p_label: label, p_category: category, p_due_at: at, p_next_action: nextAction });
     } else {

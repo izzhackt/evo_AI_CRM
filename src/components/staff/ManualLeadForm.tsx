@@ -1,12 +1,14 @@
 "use client";
-import Link from "next/link";
-import { createContext, useActionState, useContext, useId, useRef, useState } from "react";
+import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "@/components/icons";
-import { btnCls, inputCls, fieldLabelCls } from "@/components/ui";
+import { btnCls } from "@/components/ui";
+import { ManualLeadFields, type ManualLeadPrefill } from "@/components/staff/ManualLeadFields";
+import { ManualLeadOutcome } from "@/components/staff/ManualLeadOutcome";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "@/components/staff/queue/queue-buttons";
-import { LEAD_CHANNEL_REQUIRED, LEAD_CHANNEL_UNKNOWN_HINT, LEAD_CHANNELS } from "@/lib/lead-channel-contract";
 import { createManualLeadAction } from "@/lib/platform-manual-lead-actions";
-import { LEAD_DIRECTIONS, MANUAL_LEAD_SOURCE_REQUIRED, MANUAL_LEAD_SOURCES, type ManualLeadState } from "@/lib/platform-manual-lead-contract";
+import type { ManualLeadState } from "@/lib/platform-manual-lead-contract";
+import { MANUAL_LEAD_FIELDS, manualLeadProblems, type ManualLeadProblems } from "@/lib/platform-manual-lead-fields";
 
 type DisclosureState = Readonly<{ open: boolean; toggle: () => void }>;
 const ManualLeadDisclosureContext = createContext<DisclosureState | null>(null);
@@ -90,43 +92,26 @@ export function ManualLeadForm(props: Readonly<{ requestId: string; ownerId: str
     </div>
   );
 }
-/**
- * Что сказать про «Откуда узнал» после ответа: выбор пишется отдельным вызовом, и он может не записаться;
- * у повторного контакта канал уже мог быть записан раньше — его правят в карточке, а не новым выбором.
- */
-function touchNote(state: ManualLeadState): string {
-  if (state.touch === "forbidden") return " «Откуда узнал» не записано: нет права менять этого лида.";
-  if (state.touch === "failed") return " «Откуда узнал» не записалось — укажите его в карточке лида.";
-  if (state.status === "duplicate") return state.leadId ? " «Откуда узнал» уточняйте в карточке лида." : " «Откуда узнал» для него не записано.";
-  return "";
-}
 
-/**
- * Браузер шлёт `invalid` каждому пустому полю по порядку; `preventDefault` убирает его собственный фокус,
- * поэтому фокус ставим сами и только на первое неверное поле — иначе его забрало бы последнее.
- */
-function focusFirstInvalid(field: HTMLSelectElement) {
-  // Только поля: `fieldset` с пустым полем внутри тоже `:invalid` и стоит раньше в порядке документа.
-  if (field.form?.querySelector("input:invalid, select:invalid, textarea:invalid") === field) field.focus();
+/** Ошибки введённого. Недописанную дату браузер отдаёт пустой строкой: её видно только по `badInput`. */
+function formProblems(form: HTMLFormElement): ManualLeadProblems {
+  const found = manualLeadProblems(new FormData(form));
+  if ((form.elements.namedItem("due_date") as HTMLInputElement | null)?.validity.badInput) found.due_date = "Проверьте дату";
+  return found;
 }
 
 /** `prefill` — лид по звонку (телефон сотрудника): номер и источник известны, «Добавить ещё одного» там не нужно (`onAnother` нет). */
 export function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClose, onSaved, prefill }: Readonly<{
   requestId: string; ownerId: string; owners: readonly Readonly<{ id: string; displayName: string }>[];
   onAnother?: () => void; onClose: () => void; onSaved?: (leadId: string | null) => void;
-  prefill?: Readonly<{ phone: string; source: keyof typeof MANUAL_LEAD_SOURCES }>;
+  prefill?: ManualLeadPrefill;
 }>) {
   const frozen = useRef<FormData | null>(null);
   const [currentRequestId, setCurrentRequestId] = useState(requestId);
-  // Источник не выбран — браузер не отправляет форму и говорит «Выберите
-  // источник» под полем (Э8.11); сервер отвечает тем же словом.
-  const [sourceMissing, setSourceMissing] = useState(false);
-  const sourceErrorId = useId();
-  // «Откуда узнал» — то же правило: без значения по умолчанию, «Не известно» выбирают явно.
-  const [channelMissing, setChannelMissing] = useState(false);
+  // Ошибки по полям появляются после «Сохранить» и уходят, когда поле исправлено.
+  const [problems, setProblems] = useState<ManualLeadProblems>({});
   const [channelUnknown, setChannelUnknown] = useState(false);
-  const channelErrorId = useId();
-  const channelHintId = useId();
+  const idPrefix = useId();
   const [state, action, pending] = useActionState(async (previous: ManualLeadState, form: FormData): Promise<ManualLeadState> => {
     const submitted = frozen.current ?? form;
     frozen.current = submitted;
@@ -139,64 +124,45 @@ export function ManualLeadEditor({ requestId, ownerId, owners, onAnother, onClos
   }, { status: "idle", requestId, leadId: null } as ManualLeadState);
   const locked = pending || ["saved", "unavailable"].includes(state.status)
     || (state.status === "request_conflict" && currentRequestId === state.requestId);
-  const messages: Record<ManualLeadState["status"], string> = {
-    idle: "", saved: "Лид сохранён.",
-    // Ссылка «Открыть лида» — путь к существующему; без неё остаётся только просьба к Admin.
-    duplicate: state.leadId ? "Такой контакт уже есть." : "Такой контакт уже есть, но открыть его вам нельзя. Попросите Admin проверить контакт.",
-    invalid: "Проверьте имя, контакт и дату следующего действия.", source_required: `${MANUAL_LEAD_SOURCE_REQUIRED}.`, channel_required: `${LEAD_CHANNEL_REQUIRED}.`, forbidden: "Нет права на это действие. Обновите страницу после проверки доступа.",
-    request_conflict: "Это уже отправлялось с другими данными. Сначала проверьте воронку.", unavailable: "Не удалось узнать результат. Ваши данные остались в форме — нажмите «Повторить тот же запрос», дубль не создастся.",
-  };
-  return <form action={action} className="max-w-3xl space-y-4" aria-busy={pending}>
+
+  // Не `<form action>`: тогда React после ответа сам очистил бы поля.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    // «Повторить тот же запрос» отправляет замороженный ввод: поля заперты, проверять нечего.
+    if (!frozen.current) {
+      const found = formProblems(form);
+      flushSync(() => setProblems(found));
+      const first = MANUAL_LEAD_FIELDS.find((field) => found[field]);
+      if (first) {
+        const control = form.elements.namedItem(first) as HTMLElement;
+        control.closest("details")?.setAttribute("open", "");
+        control.focus();
+        return;
+      }
+    }
+    const data = new FormData(form);
+    startTransition(() => action(data));
+  }
+
+  function changed(event: FormEvent<HTMLFormElement>) {
+    const target = event.target as HTMLSelectElement;
+    if (target.name === "channel") setChannelUnknown(target.value === "unknown");
+    const current = formProblems(event.currentTarget);
+    setProblems((shown) => Object.fromEntries(MANUAL_LEAD_FIELDS.flatMap((field) => (shown[field] && current[field] ? [[field, current[field]]] : []))));
+  }
+
+  return <form onSubmit={submit} onChange={changed} noValidate className="max-w-3xl space-y-4" aria-busy={pending}>
     <input type="hidden" name="request_id" value={currentRequestId} />
     <fieldset disabled={locked} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label><span className={fieldLabelCls}>Имя</span><input name="name" required maxLength={300} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Телефон</span><input name="phone" type="tel" defaultValue={prefill?.phone} maxLength={50} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Email, если телефона нет</span><input name="email" type="email" maxLength={320} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Источник</span><select name="source" required defaultValue={prefill?.source ?? ""}
-          aria-invalid={sourceMissing || undefined} aria-describedby={sourceMissing ? sourceErrorId : undefined}
-          onInvalid={(event) => {
-            // Одно сообщение — строка под полем, без всплывающей подсказки браузера поверх неё.
-            event.preventDefault();
-            event.currentTarget.setCustomValidity(MANUAL_LEAD_SOURCE_REQUIRED);
-            focusFirstInvalid(event.currentTarget);
-            setSourceMissing(true);
-          }}
-          onChange={(event) => { event.currentTarget.setCustomValidity(""); setSourceMissing(false); }}
-          className={`${inputCls} aria-[invalid=true]:border-danger`}>
-          <option value="">Не выбрано</option>{Object.entries(MANUAL_LEAD_SOURCES).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-        </select>{sourceMissing ? <span id={sourceErrorId} role="alert" className="mt-1 block t-body-compact text-danger">{MANUAL_LEAD_SOURCE_REQUIRED}</span> : null}</label>
-        <label><span className={fieldLabelCls}>Откуда узнал</span><select name="channel" required defaultValue=""
-          aria-invalid={channelMissing || undefined} aria-describedby={channelMissing ? channelErrorId : channelUnknown ? channelHintId : undefined}
-          onInvalid={(event) => {
-            event.preventDefault();
-            event.currentTarget.setCustomValidity(LEAD_CHANNEL_REQUIRED);
-            focusFirstInvalid(event.currentTarget);
-            setChannelMissing(true);
-          }}
-          onChange={(event) => { event.currentTarget.setCustomValidity(""); setChannelMissing(false); setChannelUnknown(event.currentTarget.value === "unknown"); }}
-          className={`${inputCls} aria-[invalid=true]:border-danger`}>
-          <option value="">Не выбрано</option>{Object.entries(LEAD_CHANNELS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-        </select>{channelMissing ? <span id={channelErrorId} role="alert" className="mt-1 block t-body-compact text-danger">{LEAD_CHANNEL_REQUIRED}</span>
-          : channelUnknown ? <span id={channelHintId} className="mt-1 block t-body-compact text-fg-2">{LEAD_CHANNEL_UNKNOWN_HINT}</span> : null}</label>
-        <label><span className={fieldLabelCls}>Ответственный</span><select name="owner_id" defaultValue={ownerId} required className={inputCls}>{owners.map(owner => <option key={owner.id} value={owner.id}>{owner.displayName}</option>)}</select></label>
-        <label><span className={fieldLabelCls}>Направление</span><select name="direction" className={inputCls}><option value="">Пока не выбрано</option>{Object.entries(LEAD_DIRECTIONS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
-      </div>
-      <details><summary className="t-label min-h-11 cursor-pointer py-3">Следующее действие</summary><div className="grid gap-4 sm:grid-cols-2">
-        <label><span className={fieldLabelCls}>Что сделать</span><textarea name="next_action" maxLength={500} rows={2} className={inputCls} /></label>
-        <label><span className={fieldLabelCls}>Срок</span><input name="due_date" type="date" className={inputCls} /></label>
-      </div></details>
+      <ManualLeadFields idPrefix={idPrefix} problems={problems} ownerId={ownerId} owners={owners} channelUnknown={channelUnknown} prefill={prefill} />
     </fieldset>
     {/* Вне `fieldset`: «Закрыть» нужен и после сохранения, когда поля уже заблокированы. */}
     <div className="flex flex-wrap items-center gap-3">
       <button className={QUEUE_CONFIRM} disabled={locked}>{pending ? "Сохраняем…" : "Сохранить лида"}</button>
       <button type="button" className={QUEUE_SECONDARY} disabled={pending} onClick={onClose}>{state.status === "saved" ? "Закрыть" : "Отмена"}</button>
     </div>
-    {state.status !== "idle" ? <p role={state.status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{messages[state.status]}{state.step === "failed" ? " Следующее действие не записано — задайте его в карточке лида." : ""}{touchNote(state)}</p> : null}
-    {state.leadId ? <Link className="inline-flex min-h-11 items-center t-label text-fg underline underline-offset-4" href={`/profile?id=${state.leadId}`}>Открыть лида</Link> : null}
-    {state.status === "unavailable" ? <button type="submit" className={QUEUE_CONFIRM} disabled={pending}>Повторить тот же запрос</button> : null}
-    {state.status === "saved" && onAnother ? <button type="button" className="t-label inline-flex min-h-11 items-center underline underline-offset-4" onClick={onAnother}>Добавить ещё одного</button> : null}
-    {state.status === "request_conflict" ? <div className="flex flex-wrap gap-3"><Link href="/pipeline" target="_blank" rel="noopener noreferrer" className="t-label inline-flex min-h-11 items-center underline underline-offset-4">Проверить воронку в новой вкладке</Link>
-      {currentRequestId === state.requestId ? <button type="button" className="t-label inline-flex min-h-11 items-center underline underline-offset-4" onClick={() => setCurrentRequestId(crypto.randomUUID())}>Проверил, продолжить с моим вводом</button> : null}</div> : null}
+    <ManualLeadOutcome state={state} pending={pending} conflictUnchecked={currentRequestId === state.requestId}
+      onAnother={onAnother} onContinue={() => setCurrentRequestId(crypto.randomUUID())} />
   </form>;
 }

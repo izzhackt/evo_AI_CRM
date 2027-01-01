@@ -47,6 +47,7 @@ export default async function UniversityPage({ params }: { params: Promise<{ id:
           content={content}
           geography={geography}
           canConfirm={canConfirmAgencyCosts(actor)}
+          // День по UTC: с ним сравнивают действие сохранения и current_date базы.
           today={now.toISOString().slice(0, 10)}
         />
       )}

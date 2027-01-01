@@ -29,6 +29,7 @@ export default async function UniversityCitiesPage({ searchParams }: { searchPar
   const country = one(params.country), cityKey = one(params.city), fresh = one(params.new);
   if (country === undefined || cityKey === undefined || fresh === undefined) notFound();
   if ((country !== null && !isStudyCountryCode(country)) || (fresh !== null && !isStudyCountryCode(fresh)) || (cityKey !== null && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cityKey))) notFound();
+  // День по UTC: с ним сравнивают действие сохранения и current_date базы.
   const today = new Date().toISOString().slice(0, 10);
   let geography;
   try { geography = await readStaffCatalogGeography(actor); } catch {

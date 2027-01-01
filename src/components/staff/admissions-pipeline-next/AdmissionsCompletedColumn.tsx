@@ -30,8 +30,8 @@ export function AdmissionsCompletedColumn({ data, showCurator, visibleNarrow, re
           {rows.slice(0, limit).map((row) => (
             <li key={row.studentCaseId}>
               <article className={BOARD_CARD_CLASS} data-testid="v3-admissions-completed-card" data-student-case-id={row.studentCaseId}>
-                {/* Точка — цвет «Прибыл»: дело прошло путь, на каком бы шаге его ни закрыли, — и на доске без «Прибыл» (Чехия): направление не передаётся. */}
-                <AdmissionsCardBody row={{ ...row, pipelineStage: "arrived" }} showCurator={showCurator} returnTo={returnTo} />
+                {/* Точка — цвет «Прибыл»: дело прошло путь, на каком бы шаге его ни закрыли, — и на доске без «Прибыл» (Чехия). */}
+                <AdmissionsCardBody row={{ ...row, pipelineStage: "arrived" }} showCurator={showCurator} returnTo={returnTo} tone="arrived" />
               </article>
             </li>
           ))}

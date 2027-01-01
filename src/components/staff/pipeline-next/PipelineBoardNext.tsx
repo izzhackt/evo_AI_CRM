@@ -78,7 +78,7 @@ export function PipelineBoardNext({ stages, leads: readLeads, ownerOptions, hand
   // вместе со сроком, назначением и ответственным — если выбраны и они, так и сказано, а сброс снимает всё сразу.
   const query = search?.get("q")?.trim() ?? "";
   const filtered = ["due", "assignment", "owner"].some((key) => { const value = search?.get(key)?.trim(); return Boolean(value) && value !== "all"; });
-  const noResults = query !== "" && !unsorted?.total && columns.every((column) => column.inStage.length === 0);
+  const noResults = query !== "" && !unsorted?.rows.length && !unsorted?.total && columns.every((column) => column.inStage.length === 0);
   // Переданных нет в «Всех этапах» — у них свой пункт в «Фильтрах» и своя ссылка (слова и остальные ссылки — в `PipelineNoResults`).
   const handedFound = noResults && filteredStage !== "handed_off" && leads.some((lead) => lead.stageKey === "handed_off");
   const resetHref = href({ q: null, stage: null, due: null, assignment: null, owner: null, lead: null });

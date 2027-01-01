@@ -6,6 +6,7 @@ import type { UniversityFormAction, UniversityFormActionState } from "@/lib/univ
 import type { UniversityFormMappingMetadata } from "@/lib/university-form-registry";
 import { universityFormActionMessage, universityFormManagement as words, universityFormWorkspace as shared } from "@/lib/v3/wording";
 import { FORM_PRIMARY, FORM_SECONDARY } from "./form-buttons";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 type Decision = { operation: "review_mapping" | "publish"; mapping: UniversityFormMappingMetadata }
   | { operation: "archive"; mapping?: never };
@@ -52,7 +53,7 @@ export function UniversityFormDecision({ catalogId, templateId, versionId, revis
   return <section aria-labelledby={`${id}-title`} className="max-w-2xl space-y-4">
     <div className="space-y-2"><h3 id={`${id}-title`} className="t-section text-fg">{metadata.title}</h3>
       <p className="text-sm leading-6 text-fg-2">{metadata.explanation}</p></div>
-    <form action={submit} aria-busy={pending} className="space-y-4">
+    <form ref={keepFormValues} action={submit} aria-busy={pending} className="space-y-4">
       {Object.entries({ operation: decision.operation, template_id: templateId, request_id: requestId,
         expected_revision: String(revision), reason: (askComment ? comment.trim() : "") || metadata.reason,
         ...(decision.operation !== "archive" ? { mapping_id: decision.mapping.id, mapping_sha256: decision.mapping.sha256 } : {}),

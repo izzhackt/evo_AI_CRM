@@ -19,6 +19,7 @@ import {
   isRetiredPlatformRoute,
 } from "@/lib/platform-route-contract";
 import { requestId } from "@/lib/request-id";
+import { RETIRED_ROUTE_CSP, RETIRED_ROUTE_PAGE } from "@/lib/retired-route-page";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "@/lib/session-cookie";
 import { VIEW_AS_COOKIE, viewAsOpensAsSelf } from "@/lib/view-as";
 import { markProxied } from "@/lib/request-timing";
@@ -72,6 +73,41 @@ function staffResponse(request: NextRequest, response: NextResponse, id: string)
 function copyResponseCookies(source: NextResponse, target: NextResponse) {
   for (const cookie of source.cookies.getAll()) target.cookies.set(cookie);
   return target;
+}
+
+/** Маршруты, которых нет ни для кого: скрытый 404 раньше входа. */
+function isHiddenRoute(path: string): boolean {
+  return path === "/register" || path.startsWith("/register/")
+    || path === "/auth/platform-session" || path.startsWith("/auth/platform-session/")
+    || isRetiredPlatformRoute(path);
+}
+
+/**
+ * `/tasks/` открывается как `/tasks`: один переход на адрес без черты в конце (`next.config.ts` выключает редирект
+ * Next — он увёл бы и API, чьи «почти такие же» адреса с чертой отклоняются). Скрытый и без черты адрес остаётся
+ * скрытым. Начальные черты схлопнуты в одну, иначе `//чужой.сайт/` стал бы переходом на другой сайт; адрес строится
+ * заново, потому что копия `nextUrl` черту сохраняет.
+ */
+function trailingSlashRedirect(request: NextRequest, id: string): NextResponse | null {
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/" || !pathname.endsWith("/") || pathname.startsWith("/api/")
+    || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  const bare = `/${pathname.replace(/^\/+|\/+$/gu, "")}`;
+  if (isHiddenRoute(bare)) return null;
+  const response = setResponseHeaders(NextResponse.redirect(new URL(`${bare}${search}`, request.url), 308), id);
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
+
+/** Тот же скрытый 404, но страницей с выходом для человека, открывшего убранный адрес в браузере (№57). */
+function hiddenRouteNotFound(request: NextRequest, id: string) {
+  if (request.nextUrl.pathname.startsWith("/api/") || !["GET", "HEAD"].includes(request.method)) return hiddenNotFound(id);
+  const response = new NextResponse(request.method === "HEAD" ? null : RETIRED_ROUTE_PAGE, { status: 404 });
+  response.headers.set("x-request-id", id);
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Content-Type", "text/html; charset=utf-8");
+  response.headers.set("Content-Security-Policy", RETIRED_ROUTE_CSP);
+  return response;
 }
 
 function hiddenNotFound(id: string) {
@@ -319,15 +355,10 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  if (
-    path === "/register" ||
-    path.startsWith("/register/") ||
-    path === "/auth/platform-session" ||
-    path.startsWith("/auth/platform-session/") ||
-    isRetiredPlatformRoute(path)
-  ) {
-    return hiddenNotFound(id);
-  }
+  const slashRedirect = observabilityPathCandidate ? null : trailingSlashRedirect(request, id);
+  if (slashRedirect) return slashRedirect;
+
+  if (isHiddenRoute(path)) return hiddenRouteNotFound(request, id);
 
   if (path === "/api/readiness" || path === "/metrics") {
     const response = nextResponse(requestHeaders);

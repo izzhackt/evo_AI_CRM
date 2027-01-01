@@ -157,7 +157,7 @@ function CostRow({ row, programTitle, rate, canConfirm, confirming, onEdit, onCo
             <button type="button" className={QUIET} onClick={onEdit} disabled={publish.pending}>Изменить</button>
             {blocked && canConfirm ? <button type="button" className={QUIET} onClick={() => onConfirm(!confirming)} aria-expanded={confirming}>Подтвердить</button> : null}
             {blocked && next.status === "published" ? (
-              canConfirm ? null : <span className="t-meta text-fg-3">Публикация после подтверждения Admin</span>
+              canConfirm ? null : <span className="t-meta text-fg-3">Публикация после подтверждения администратора</span>
             ) : (
               <button type="button" className={QUIET} disabled={publish.pending} onClick={() => publish.run({ costId: row.id, status: next.status, baseVersion: row.version })}>
                 <BusyLabel busy={publish.pending} label={next.label} />
@@ -247,7 +247,7 @@ function CostEditor({ row, institutionId, country, programs, canConfirm, today, 
       aria-busy={pending}
     >
       <h3 className="t-item text-fg">{row ? "Изменить строку стоимости" : "Новая строка стоимости"}</h3>
-      {resets ? <p className="t-body-compact text-warn">После сохранения строка станет черновиком: студенты не увидят её, пока её снова не опубликуют{row?.confirmedOn ? ". Подтверждение агентства снимется, и опубликовать строку можно будет только после нового подтверждения системного Admin" : ""}.</p> : null}
+      {resets ? <p className="t-body-compact text-warn">После сохранения строка станет черновиком: студенты не увидят её, пока её снова не опубликуют{row?.confirmedOn ? ". Подтверждение агентства снимется, и опубликовать строку можно будет только после нового подтверждения администратора" : ""}.</p> : null}
       <fieldset disabled={pending} className="space-y-4">
         <legend className="sr-only">Строка стоимости</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -283,13 +283,13 @@ function CostEditor({ row, institutionId, country, programs, canConfirm, today, 
           <label className={LABEL}>Источник
             <select className={FIELD} value={draft.sourceKind} disabled={kindLocked} {...field("sourceKind")} aria-describedby={[error("sourceKind") ? `${id}-sourceKind-error` : null, kindLocked ? `${id}-sourceKind-locked` : null].filter(Boolean).join(" ") || undefined} onChange={(event) => set("sourceKind", event.target.value as CostDraft["sourceKind"])}>{COST_SOURCE_KINDS.map((kind) => <option key={kind} value={kind}>{COST_SOURCE_LABELS[kind]}</option>)}</select>
             <FieldError id={`${id}-sourceKind-error`} text={error("sourceKind")} />
-            {kindLocked ? <span id={`${id}-sourceKind-locked`} className="mt-1 block t-meta text-fg-3">Вид источника строки агентства меняет только системный Admin.</span> : null}
+            {kindLocked ? <span id={`${id}-sourceKind-locked`} className="mt-1 block t-meta text-fg-3">Вид источника строки агентства меняет только администратор.</span> : null}
           </label>
           <label className={LABEL}>Название источника<input className={FIELD} value={draft.sourceName} maxLength={200} {...field("sourceName")} onChange={(event) => set("sourceName", event.target.value)} required /><FieldError id={`${id}-sourceName-error`} text={error("sourceName")} /></label>
           <label className={LABEL}>Адрес источника (https)<input className={FIELD} type="url" value={draft.sourceUrl} maxLength={1000} {...field("sourceUrl")} onChange={(event) => set("sourceUrl", event.target.value)} /><FieldError id={`${id}-sourceUrl-error`} text={error("sourceUrl")} /></label>
           <label className={LABEL}>Проверено<input className={`${FIELD} font-mono`} type="date" max={today} value={draft.verifiedOn} {...field("verifiedOn")} onChange={(event) => set("verifiedOn", event.target.value)} required /><FieldError id={`${id}-verifiedOn-error`} text={error("verifiedOn")} /></label>
         </div>
-        {draft.sourceKind === "agency" ? <p className="t-meta text-fg-2">Название и адрес агентства видят только сотрудники. Опубликовать строку агентства можно после подтверждения системного Admin.</p> : null}
+        {draft.sourceKind === "agency" ? <p className="t-meta text-fg-2">Название и адрес агентства видят только сотрудники. Опубликовать строку агентства можно после подтверждения администратора.</p> : null}
       </fieldset>
       {/* Кнопки над итогами и одного размера во время запроса: появление и уход сообщений их не сдвигают (review CRM V2). */}
       <div className="flex flex-wrap gap-3">

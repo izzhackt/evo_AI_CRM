@@ -9,6 +9,7 @@ import {
   TEAM_CHAT_ATTACHMENTS_PER_MESSAGE, TEAM_CHAT_VOICE_MAX_MS, checkTeamChatAttachment, cleanTeamChatFileName,
   formatTeamChatFileSize, teamChatAttachmentKind, teamChatBaseMime, teamChatBytesMatchMime,
 } from "../src/lib/team-chat-attachment-limits.ts";
+import { uploadTeamChatAttachment } from "../src/lib/team-chat-attachment-client.ts";
 
 // The limits are one module; SQL (migration 437) and supabase/config.toml repeat them by hand. This file checks the module's
 // behaviour and then names the layer that drifted.
@@ -132,4 +133,21 @@ test("migration 437: bucket, table check and reserve function follow the module"
     assert.match(text, new RegExp(`\\b${TEAM_CHAT_VOICE_MAX_MS}\\b`, "u"), "SQL layer: the voice limit is not the module's");
   }
   assert.match(sql, new RegExp(`jsonb_array_length\\(p_input -> 'attachmentIds'\\) > ${TEAM_CHAT_ATTACHMENTS_PER_MESSAGE}\\b`, "u"), "SQL layer: files per message drifted");
+});
+
+test("a retry is offered only when the same file could get another answer", async () => {
+  const pdf = new File(["%PDF-1.4 synthetic"], "synthetic.pdf", { type: "application/pdf" });
+  const send = (file, status) => uploadTeamChatAttachment({
+    channel: "general", requestId: "00000000-0000-4000-8000-000000000001", file,
+    fetcher: async () => { if (status === 0) throw new Error("offline"); return new Response("{}", { status }); },
+  });
+  for (const status of [400, 403, 413, 422]) assert.equal((await send(pdf, status)).retryable, false, String(status));
+  for (const status of [401, 409, 429, 500, 503, 0]) assert.equal((await send(pdf, status)).retryable, true, String(status));
+  // Too large and wrong type are refused on the spot: the request is not even sent, and repeating cannot help.
+  const big = { size: TEAM_CHAT_ATTACHMENT_MAX_BYTES + 1, type: "application/pdf", name: "big.pdf" };
+  for (const file of [big, new File(["x"], "synthetic.zip", { type: "application/zip" })]) {
+    const result = await send(file, 200);
+    assert.equal(result.ok, false);
+    assert.equal(result.retryable, false);
+  }
 });

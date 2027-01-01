@@ -439,8 +439,9 @@ test("every staff page uses the one «<Раздел> — EVO CRM» tab pattern",
     }
     assert.doesNotMatch(title, /V3|EVO|·|\|/u, file);
     const route = file.match(/^src\/app\/\(staff\)(\/[^/]+)\//u)?.[1];
-    // `access-denied` is not a menu section: its tab says «Нет доступа».
-    if (route && route !== "/access-denied") assert.equal(title, v3SectionTitle(route), file);
+    // `access-denied` and `platform-pending` (an unknown address) are not menu sections: their tabs say what happened.
+    if (route === "/platform-pending") assert.equal(title, "Страница не найдена", file);
+    else if (route && route !== "/access-denied") assert.equal(title, v3SectionTitle(route), file);
   }
   assert.equal(v3SectionTitle("/ai-agents/director"), "ИИ-агенты", "the agent tab's section word is the sidebar item");
   const denied = source("src/app/(staff)/access-denied/page.tsx");

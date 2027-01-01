@@ -43,9 +43,11 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): RPC сотрудника от его имени
     "case-chat-search.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026): чистая модель без Supabase
     "case-chat-source.ts",
+    "case-event-words.ts", // строки «Истории» с кодами переноса и итогом закрытия (30.12.2026): чистые слова без Supabase
     "case-operations-source.ts",
     "case-removals-source.ts", // «Удалить» и «Вернуть» строк «Оплаты» (505, 29.12.2026): RPC сотрудника от его имени
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
+    "case-task-result-source.ts", // результат выполненной задачи по студенту (QA 30.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
     "chat-focus.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
@@ -67,6 +69,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "inbox-calls-source.ts",
     "inbox-calls.ts",
     "inbox-href.ts",
+    "inbox-lead-card-source.ts", // откроется ли карточка лида чата (№17, №22): RPC сотрудника от его имени
+    "inbox-lead-card.ts", // то же: разбор ответа и что меняется в чате, без Supabase
     "inbox-lead-pane-edit.ts", // панель лида у чата «WhatsApp» (11.12.2026): правка полей через действия продажи
     "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026): чтение сотрудником от его имени
     "inbox-lead-pane.ts", // панель лида у чата «WhatsApp» (11.12.2026): чистая модель без Supabase
@@ -227,6 +231,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-operations-source.ts",
     "case-removals-source.ts", // «Удалить» и «Вернуть» строк «Оплаты» (505, 29.12.2026): RPC сотрудника от его имени
     "case-tags-source.ts", // теги дела и сведения доски (397, 04.12.2026): RPC сотрудника от его имени
+    "case-task-result-source.ts", // результат выполненной задачи по студенту (QA 30.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
     "chinese-lesson-source.ts", // «Китайский»: урок и записи в CRM (417, 09.12.2026)
@@ -238,6 +243,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "finance-entry-source.ts",
     "funnel-source.ts",
     "inbox-calls-source.ts", // звонки в чате «WhatsApp» (26.12.2026): ворота перед telephony-lead-calls-source.ts
+    "inbox-lead-card-source.ts", // откроется ли карточка лида чата (№17, №22)
     "inbox-lead-pane-source.ts", // панель лида у чата «WhatsApp» (11.12.2026)
     "inbox-notes-source.ts", // заметки по лиду в ленте чата (26.12.2026)
     "inbox-quick-replies-source.ts", // чат «WhatsApp» и командный чат (11.12.2026)

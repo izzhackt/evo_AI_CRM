@@ -317,6 +317,7 @@ function staffNotifications(runtime, shared, action, mark = async () => ({ ok: t
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "@/lib/platform-case-chat-contract": compile("src/lib/platform-case-chat-contract.ts", () => undefined),
     "@/components/icons": { Icon: () => null },
+    "@/components/staff/ai-agents/useDirtyGuard": { mayLeave: () => true },
     "@/components/staff/board/menu-position": { placeMenu: () => ({ top: 0, left: 0, maxHeight: 400 }) },
     "@/lib/v3/staff-notification-actions": {
       loadStaffNotificationsAction: action,

@@ -4,6 +4,7 @@ import {
   PLATFORM_SALES_STAGES,
   type PlatformSalesStage,
 } from "./platform-sales-contract.ts";
+import { SALES_CURRENCIES } from "./platform-sales-register-contract.ts";
 
 const SAFE_REPOSITORY_ERROR_MESSAGE =
   "Platform Student handoff data is unavailable.";
@@ -1097,7 +1098,7 @@ function normalizeGateMutationInput(
   const amount = inputMoneyAmount(row.amount);
   const currency = row.currency === null
     ? null
-    : typeof row.currency === "string" && /^[A-Z]{3}$/.test(row.currency)
+    : typeof row.currency === "string" && (SALES_CURRENCIES as readonly string[]).includes(row.currency)
       ? row.currency
       : failure("invalid");
   const dueDate = inputDate(row.dueDate);

@@ -20,6 +20,8 @@ const ACTORS = {
   admin: ACTOR,
   staff: { ...ACTOR, systemRole: "staff", permissionKeys: ["lead.sales.workflow.manage", "staff.task.read", "lead.read"] },
   preview: { ...ACTOR, presentationRole: "sales" },
+  // Продавец, который сам стоит в списке ответственных («Менеджер Первый»).
+  seller: { ...ACTOR, systemRole: "staff", membershipId: "aaaaaaaa-1111-4111-8111-000000000001", permissionKeys: ["lead.sales.workflow.manage", "staff.task.read", "lead.read"] },
 };
 let currentActor = ACTOR;
 function setActor(kind) {
@@ -290,7 +292,11 @@ const STUBS = {
   },
   "@/lib/v3/sales-handoff-source": { readCompletedSalesHandoffs: async () => { refusePreview("передачи"); return HANDED; } },
   // «Неразобранное»: по умолчанию пусто, чтобы прежние замеры доски не менялись; строки задаёт `setUnsorted`.
-  "@/lib/v3/sales-unsorted-source": { readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; } },
+  "@/lib/v3/sales-unsorted-source": {
+    readSalesUnsorted: async () => { refusePreview("«Неразобранное»"); return state.unsorted; },
+    // Поиск по номеру — в базе (`staff_sales_unsorted_phone_v1`); здесь номеров у колонки нет.
+    readSalesUnsortedPhoneMatches: async () => { refusePreview("«Неразобранное»"); return new Set(); },
+  },
   // Фото лидов и чатов «Неразобранного» (29.12.2026): по умолчанию `null`, как у смотрящего без переписки, чтобы прежние замеры
   // доски не менялись; `setPhotos(true)` даёт фото лиду 1 и первому из спрошенных чатов.
   "@/lib/v3/lead-photos-source": { readFunnelPhotos: async (_actor, leadIds, conversationIds) => (state.photos ? {

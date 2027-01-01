@@ -160,7 +160,7 @@ test("PageHeader: h1 — прямой потомок первого потомк
   const { PageHeader } = kit();
   const html = renderToStaticMarkup(createElement(PageHeader, { title: "Заявки", count: 12, meta: "Сегодня", help: "Пояснение страницы", actions: createElement("button", null, "Создать") }));
   // корень > div > h1 (прежний `PageHeader` из ui.tsx: корень > div.min-w-0 > h1); на глубину `main:has(> div:first-child > div:first-child > h1.t-page-title)` в staff.css опираются отступ сверху и телефонные правила
-  assert.match(html, /^<div data-slot="page-header"[^>]*><div class="[^"]*"><h1 class="t-page-title text-fg">Заявки<span[^>]*>12<\/span><\/h1>/);
+  assert.match(html, /^<div data-slot="page-header"[^>]*><div class="[^"]*"><h1 class="t-page-title text-fg">Заявки<span[^>]*> 12<\/span><\/h1>/);
   assert.doesNotMatch(html, /^<div data-slot="page-header"[^>]*><div class="[^"]*"><div/, "ряда между блоком и h1 нет");
   assert.match(html, /<\/h1><button[^>]*aria-label="Пояснение: Заявки"/, "«?» рядом с h1, имя кнопки — по заголовку");
   assert.match(html, /<p class="t-meta basis-full text-fg-3">Сегодня<\/p>/, "вторичная строка — в том же блоке, на своей строке");
@@ -360,6 +360,7 @@ test("нажатие по строке: открывает запись, кро�
   assert.equal(click(el("div", form), tr), 0, "пустое место раскрытой формы");
   assert.equal(click(el("button", form), tr), 0);
   assert.equal(click(el("span", cell), tr), 1, "обычное место строки открывает");
+  assert.equal(click(el("div", el("body")), tr), 0, "щелчок в окне, открытом из строки (портал), строку не открывает");
   // Таблица, свёрнутая целиком в раскрытие: строки нажимаются как обычно.
   const wrapped = el("tr", el("details"));
   assert.equal(click(el("span", el("td", wrapped)), wrapped), 1);

@@ -22,6 +22,7 @@ export default async function UniversityRatesPage({ searchParams }: { searchPara
   }
   return (
     <UniversityShell title="Курсы валют" back={back}>
+      {/* День по UTC: с ним сравнивают действие сохранения и current_date базы. */}
       <FxRates geography={geography} today={new Date().toISOString().slice(0, 10)} />
     </UniversityShell>
   );

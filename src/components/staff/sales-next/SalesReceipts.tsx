@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { btnGhostCls } from "@/components/ui";
+import { amountNumber } from "@/lib/money-text";
 import { removeSalesReceiptAction } from "@/lib/platform-sales-register-actions";
 import type { SalesReceipt, SalesRegisterRow } from "@/lib/platform-sales-register-contract";
 
 import { ReceiptUpload } from "../profile/CasePaymentReceiptUpload";
 import { paymentText, salesReceiptFileHref, salesReceiptPath } from "./sales-payment-draft";
 
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-const amountText = (value: number | null): string => (value === null ? "" : number.format(value / 100));
+const amountText = (value: number | null): string => (value === null ? "" : amountNumber(value / 100));
 
 /** Чек первой оплаты только что добавленной продажи; false — не загрузился, его прикрепляют в записи. */
 export async function uploadSalesReceipt(recordId: string, file: File): Promise<boolean> {

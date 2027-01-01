@@ -9,9 +9,11 @@ import { loadStudentApplicationForCase, loadStudentApplicationForLead } from "./
 import { readLeadSaleConditions } from "./lead-sale-conditions-source";
 import { readLeadCabinetCase } from "./lead-cabinet-source";
 import { readLeadHandoffStrip } from "./sales-numbers-source";
+import { readCaseAgreement } from "./case-agreement-source";
 import { withWhatsAppTitles } from "./whatsapp-contact-source";
 import { orderDocumentGroupsByStage } from "@/lib/document-slot-choice";
-import { documentChecklistKey } from "@/lib/portal/document-catalog";
+import { caseDocumentChecklistKey } from "@/lib/portal/document-catalog";
+import { isStudyCountryCode, studyCountryFromText } from "@/lib/study-countries";
 import type { StudentApplication } from "@/lib/student-application-contract";
 import { COMMUNICATION_LANGUAGES, countryWord, studentInfoSections } from "@/lib/v3/student-info-fields";
 import { allDayDate, applicationStatus, caseCountry, caseDegree, caseIntake, caseProgram, visaStatus } from "@/lib/v3/wording";
@@ -20,7 +22,9 @@ import { readProfileActivity, type ProfileActivityCursor } from "@/lib/v3/profil
 import type { ProfileActivityPage } from "@/lib/v3/profile-activity-parse";
 import { getHandoffAcknowledgement, getSalesHandoffAcknowledgement, type HandoffAcknowledgement } from "@/lib/platform-handoff-acknowledgement";
 
+import type { CaseAgreement } from "@/lib/platform-case-agreement-contract";
 import { moneyAmount } from "@/components/staff/profile/case-money-view";
+import { contractPaymentHeadline } from "@/components/staff/profile/case-payment-headline";
 import type {
   DocumentCaseLinkTarget,
   DocumentGroup,
@@ -170,6 +174,8 @@ type FullCaseData = Readonly<{
   applicationIntakes: Readonly<Record<string, string | null>> | null;
   visa: PlatformCaseVisa | null;
   finance: PlatformCaseFinanceControl | null;
+  /** Договор дела (189) — только для доли оплаты в шапке; null — не читался или не прочитан. */
+  agreement: CaseAgreement | null;
   studentProfile: PlatformStudentProfileSnapshot | null;
   profileFields: PlatformStudentProfileFieldsSnapshot | null;
   studentApplication: StudentApplication | null;
@@ -183,7 +189,7 @@ type FullCaseData = Readonly<{
 
 type FinanceSummary = Pick<
   ProfileDraft,
-  "budget" | "currency" | "payments" | "paid" | "remaining" | "paidPercent"
+  "budget" | "currency" | "payments" | "paid" | "remaining" | "paidPercent" | "paidBasis" | "paidRemaining" | "overpaid"
 >;
 
 function formatDate(value: string | null, full = false): string | null {
@@ -217,6 +223,14 @@ function financeSummary(finance: PlatformCaseFinanceControl | null): FinanceSumm
     (sum, item) => sum + item.outstandingMinor,
     0,
   ) ?? 0;
+  const remaining = aggregateCurrency && outstandingMinor > 0
+    ? formatMoney(outstandingMinor, aggregateCurrency)
+    : null;
+  // Доля по графику — запасная: с ценой договора шапка считает от неё (`contractPaymentHeadline`). Вниз, как там:
+  // 100 — только когда всё.
+  const paidPercent = totalMinor > 0 && aggregateCurrency
+    ? Math.max(0, Math.min(100, Math.floor((paidMinor * 100) / totalMinor)))
+    : null;
 
   return {
     budget: aggregateCurrency && totalMinor > 0
@@ -241,12 +255,11 @@ function financeSummary(finance: PlatformCaseFinanceControl | null): FinanceSumm
     paid: aggregateCurrency && paidMinor > 0
       ? formatMoney(paidMinor, aggregateCurrency)
       : null,
-    remaining: aggregateCurrency && outstandingMinor > 0
-      ? formatMoney(outstandingMinor, aggregateCurrency)
-      : null,
-    paidPercent: totalMinor > 0 && aggregateCurrency
-      ? Math.max(0, Math.min(100, Math.round((paidMinor / totalMinor) * 100)))
-      : null,
+    remaining,
+    paidPercent,
+    paidBasis: paidPercent === null ? null : "schedule",
+    paidRemaining: remaining,
+    overpaid: null,
   };
 }
 
@@ -509,7 +522,9 @@ function admissionsWorkspace(
     // Unified workflow S4: CaseHeader used to fetch this separately via the
     // now-deleted route workspace read; the case DTO already carries it.
     direction: data.studentCase.admissionsDirection ?? null,
-    documentListKey: documentChecklistKey(data.studentCase.admissionsDirection, data.studentCase.targetCountry),
+    documentListKey: caseDocumentChecklistKey(data.studentCase.admissionsDirection, data.studentCase.targetCountry),
+    countryCode: studyCountryFromText(data.studentCase.targetCountry)
+      ?? (isStudyCountryCode(data.studentCase.admissionsDirection) ? data.studentCase.admissionsDirection : null),
     applications: data.applications,
     applicationIntakes: data.applicationIntakes,
     visa: data.visa,
@@ -599,6 +614,7 @@ async function loadFullCase(
     handoffAcknowledgement,
     profileFields,
     studentApplication,
+    agreementRead,
   ] = await Promise.all([
     listPlatformApplicationsForStudentCase(actor, studentCaseId, { pageSize: 100 }),
     readApplicationIntakes(studentCaseId),
@@ -621,6 +637,8 @@ async function loadFullCase(
     access.studentProfile && staffHasPermission(actor, "profile.read.full")
       ? loadStudentApplicationForCase(studentCaseId)
       : null,
+    // Отказ или сбой чтения договора приходит статусом, карточка открывается: доля оплаты тогда по графику.
+    access.finance ? readCaseAgreement(actor, studentCaseId) : null,
   ]);
   const { documents, contract } = sections;
   if (applicationsPage.hasNext) {
@@ -644,6 +662,7 @@ async function loadFullCase(
   }
   return {
     ...sections,
+    agreement: agreementRead?.status === "ok" ? agreementRead.agreement : null,
     profileFields,
     studentApplication,
     studentCase,
@@ -668,7 +687,7 @@ function fullCaseDetails(
   contractSignedAt: string | null,
 ): ProfileDraft {
   const facts = profileFacts(data.studentCase, data.studentProfile);
-  const money = financeSummary(data.finance);
+  const money = { ...financeSummary(data.finance), ...contractPaymentHeadline(data.agreement) };
   const canUpload = data.studentCase.state === "active"
     && !isStaffPreview(actor) && staffHasPermission(actor, "document.upload");
   const contractWorkspace = isStaffPreview(actor) && data.contract

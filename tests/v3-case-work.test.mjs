@@ -269,10 +269,10 @@ test("Admin: no «Данные продажи» group and no sale forms on the c
   // «Доступ к порталу» (03.12.2026) больше не группа и не строка «Сведений»: кабинет студента — карточка (tests/cabinet-card.test.mjs).
   assert.doesNotMatch(html, /id="portal-access"|data-testid="v3-case-portal"/u);
   assert.doesNotMatch(text, /Доступ к порталу|Портал анкета/u);
-  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Сменить куратора Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
+  assert.match(text, /Сведения Направление Китай Сменить направление Куратор Айгүл Осмонова Назначить замещение Передал Эрмек Токтосунов · 30\.08 12:00 Передано в поступление Контакты \+996 000 000 001 student@example\.invalid Изменить Приём дела Дело принято куратором Согласованный контакт: 24\.09\.2026/u);
   assert.match(html, /href="tel:\+996000000001"/u);
-  // «Сменить куратора» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
-  assert.match(html, /aria-haspopup="dialog" href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview&amp;returnTo=%2Fprofile%3Fview%3Dmine&amp;panel=curator">Сменить куратора</u);
+  // «Назначить замещение» открывает замещение панелью в этой же карточке (`panel=curator`), а не уводит в «Нагрузку кураторов»; возврат в список сохраняется.
+  assert.match(html, /aria-haspopup="dialog" href="\/profile\?case=cccccccc-2222-4222-8222-000000000001&amp;tab=overview&amp;returnTo=%2Fprofile%3Fview%3Dmine&amp;panel=curator">Назначить замещение</u);
   assert.doesNotMatch(html, /href="\/profile\?view=curators[^"]*coverage_case=cccccccc-2222-4222-8222-000000000001/u);
 });
 
@@ -755,6 +755,14 @@ test("the contract download reads the file through the staff session, the servic
   assert.match(script, /a327_already_applied/u);
 });
 
+test("«Оплата»: при 0% и при разных валютах путь в «Деньги» остаётся; при разных валютах процента нет", () => {
+  assert.match(texts(surfaces.get("admin-no-schedule")), /Оплата 0% оплачено · остаток 1 500 USD Открыть договор и оплату/u);
+  const mixed = texts(surfaces.get("admin-mixed-currencies"));
+  assert.match(mixed, /Оплата разные валюты Открыть договор и оплату/u);
+  assert.doesNotMatch(mixed, /\d\s?%/u, "ни одного процента на всём «Обзоре»");
+  assert.doesNotMatch(texts(surfaces.get("admin")), /Открыть договор и оплату/u, "40% оплачено - ссылки нет");
+});
+
 test("статус заявки одним словом во всей карточке: «вариант», как первый шаг пути, без второго словаря", async () => {
   const wording = await import("../src/lib/v3/wording.ts");
   assert.equal(wording.applicationStatus("preparation"), "вариант");
@@ -768,15 +776,16 @@ test("статус заявки одним словом во всей карто
   }
 });
 
-test("«Сменить куратора» в карточке: замещение в боковой панели, адрес открывает её, закрытие и сохранение возвращают в карточку", () => {
+test("«Назначить замещение» в карточке: замещение в боковой панели, адрес открывает её, закрытие и сохранение возвращают в карточку", () => {
+  // Заголовок панели проверяется поведением: tests/v3-e4-student360.test.mjs.
   const sheet = read("src/components/staff/profile/CuratorChangeSheet.tsx");
-  assert.match(sheet, /<DetailSheet title="Сменить куратора" open=\{open\} onOpenChange=\{close\}/u);
+  assert.match(sheet, /open=\{open\} onOpenChange=\{close\}/u);
   // Пока идёт сохранение, панель не закрывается; Esc в поле не закрывает её (sheetEscape).
   assert.match(sheet, /if \(!next && pending\) return;/u);
   assert.match(sheet, /onEscapeKeyDown=\{\(event\) => \{ if \(pending\) \{ event\.preventDefault\(\); return; \} sheetEscape\(event\); \}\}/u);
   // Неудачное перечитывание не убирает форму с черновиком: остаются последние прочитанные кураторы.
   assert.match(sheet, /if \(ready && ready\.workspace\.curators !== lastCurators\) setLastCurators\(ready\.workspace\.curators\);/u);
-  assert.match(sheet, /<CuratorCoverageForm preview=\{preview\} curators=\{lastCurators\} requestId=\{requestId\} today=\{today\}\n\s+returnHref=\{closeHref\} onPendingChange=\{setPending\} \/>/u);
+  // Что форма получает от панели, проверяется поведением: tests/v3-e4-student360.test.mjs.
   const form = read("src/components/staff/profile/CuratorCoverageForm.tsx");
   assert.match(form, /if \(returnHref\) \{ router\.replace\(returnHref, \{ scroll: false \}\); return; \}/u);
   assert.match(form, /href=\{returnHref\} replace scroll=\{false\}>Отмена<\/Link>/u);

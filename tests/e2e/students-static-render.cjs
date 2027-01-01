@@ -305,6 +305,7 @@ function scenario(search, { actor = "admin", read, openTasks = null, handoff = n
     closure,
     coverage: coverageRead,
     today: TODAY,
+    nowIso: NOW.toISOString(),
     curatorNames: actor === "admin" ? Object.entries(NAMES).map(([membershipId, displayName]) => ({ membershipId, displayName })) : [],
     editor: EDITOR[actor],
     recordScopes: [],

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState, type ReactNode } from "react";
 import { fieldLabelCls, inputCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import { saveSalesManagerLabelAction, type SalesManagerLabelActionState } from "@/lib/platform-sales-register-actions";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "./queue/queue-buttons";
 
@@ -41,7 +42,7 @@ export function SalesManagerLabelForm({ requestId, labelKey, version, name, memb
   const staffLabel = (id: string) => staffOptions.find((option) => option.id === id)?.label || "Сотрудник без имени";
   const clearing = !displayName.trim() && !staff;
   const fieldId = `manager-${labelKey.replace(/[^\p{L}\p{N}]+/gu, "-")}`;
-  return <form action={action} aria-busy={pending} aria-label={`Имя в отчёте для «${fallback}»`}
+  return <form ref={keepFormValues} action={action} aria-busy={pending} aria-label={`Имя в отчёте для «${fallback}»`}
     className={MANAGER_ROW_GRID}>
     <input type="hidden" name="request_id" value={state.requestId} />
     <input type="hidden" name="label_key" value={labelKey} />

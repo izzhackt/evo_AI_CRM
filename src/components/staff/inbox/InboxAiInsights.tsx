@@ -32,14 +32,17 @@ function PackageRow({ suggested, disabled, onInsert }: Readonly<{
   );
 }
 
-/** «Что сделать вам»: шаг для сотрудника и пакет. Клиент этого не видит. */
+/** «Что сделать вам»: похоже ли на сотрудничество, шаг для сотрудника и пакет. Клиент этого не видит. */
 export function InboxAiNextStep({ titleId, result, stale, onInsertPackage }: Readonly<{
   titleId: string; result: AiAnswerResult; stale: boolean; onInsertPackage: (id: string) => Promise<boolean>;
 }>) {
-  if (!result.nextStep && !result.package) return null;
+  if (!result.nextStep && !result.package && !result.partnership) return null;
   return (
     <section className="v3-ai-section" aria-labelledby={`${titleId}-next`} data-testid="v3-ai-next-step">
       <h3 id={`${titleId}-next`} className="t-caption text-fg-3">Что сделать вам</h3>
+      {result.partnership ? (
+        <p className="v3-ai-flag" data-testid="v3-ai-partnership">Похоже на сотрудничество. {result.partnership}</p>
+      ) : null}
       {result.nextStep ? <p className="mt-1 whitespace-pre-wrap break-words t-body-compact text-fg">{result.nextStep}</p> : null}
       {result.package ? <PackageRow key={result.package.id} suggested={result.package} disabled={stale} onInsert={onInsertPackage} /> : null}
     </section>

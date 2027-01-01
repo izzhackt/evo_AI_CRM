@@ -59,6 +59,11 @@ test("шаг, пакет и анкета читаются терпимо: ста
   assert.deepEqual([broken.nextStep, broken.package, broken.profile.length, broken.sources.length], ["", null, 0, 0]);
 });
 
+test("отметка сотрудничества: причина читается, у старого и кривого ответа её нет", () => {
+  assert.equal(read({ ...RESULT, partnership: { reason: " Пишет агентство " } }).partnership, "Пишет агентство");
+  for (const partnership of [undefined, null, "да", { reason: 5 }, {}]) assert.equal(read({ ...RESULT, partnership }).partnership, "");
+});
+
 /* ------------------------------------------------------------------------------- отметка страницы «Базы знаний» */
 
 const dir = mkdtempSync(join(tmpdir(), "ai-chat-tools-"));
@@ -195,6 +200,17 @@ test("окно показывает шаг и анкету; пакет вста�
   // Окно сворачивается и не закрывает поле ответа.
   await page.getByTestId("v3-ai-window").waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => window.__sent), undefined);
+});
+
+test("похоже на сотрудничество: причина видна в «Что сделать вам» даже без шага и пакета; у обычного чата её нет", async (t) => {
+  const page = await open(t, { __VIEW: VIEW({ ...RESULT, next_step: "", package: null, partnership: { reason: "Пишет агентство, предлагает приводить студентов" } }) });
+  if (!page) return;
+  await page.getByTestId("v3-ai-capsule").click();
+  await page.getByTestId("v3-ai-partnership").getByText("Пишет агентство, предлагает приводить студентов").waitFor();
+  const usual = await open(t, { __VIEW: VIEW() });
+  await usual.getByTestId("v3-ai-capsule").click();
+  await usual.getByTestId("v3-ai-next-step").waitFor();
+  assert.equal(await usual.getByTestId("v3-ai-partnership").count(), 0);
 });
 
 test("пакет удалили, пока окно было открыто: сказано, что не вышло, поле не тронуто", async (t) => {

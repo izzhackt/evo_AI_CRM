@@ -68,6 +68,8 @@ export type AiAnswerResult = Readonly<{
   nextStep: string;
   package: AiSuggestedPackage | null;
   profile: readonly AiProfileItem[];
+  /** Почему чат похож на предложение сотрудничества, а не на запрос поступающего; пусто — не похож. Только подсказка. */
+  partnership: string;
 }>;
 
 export type AiSavedAnswer = Readonly<{
@@ -189,6 +191,7 @@ export function normalizeResult(value: unknown): AiAnswerResult | null {
       const key = isObject(item) ? text(item.key, 40) : "", shown = isObject(item) ? text(item.value, 300).trim() : "";
       return key && shown ? [Object.freeze({ key, value: shown })] : [];
     }).slice(0, 24)),
+    partnership: isObject(value.partnership) ? text(value.partnership.reason, 200).trim() : "",
   });
 }
 

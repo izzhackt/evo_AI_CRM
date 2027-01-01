@@ -14,7 +14,8 @@
 --   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
 --      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
---      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа (как в #1941);
+--      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа; эти отметки —
+--      в общей с дашбордом «Сегодня» когорте `sales_cohort_facts_v1` (#1942);
 --      движение по этапам по журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги.
 --      Период с днями до переноса из amoCRM помечен неполным (`incomplete_history`), день переноса — как в #1941.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
@@ -27,6 +28,10 @@ DO $asr_guard$
 BEGIN
   IF to_regprocedure('platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)') IS NOT NULL THEN
     RAISE EXCEPTION 'agent_sales_reports_already_applied' USING ERRCODE = '55000';
+  END IF;
+  -- Когорту создаёт только эта миграция: уже есть — значит её поставил кто-то другой, молча не заменяем.
+  IF to_regprocedure('platform_private.sales_cohort_facts_v1(uuid,date,date)') IS NOT NULL THEN
+    RAISE EXCEPTION 'agent_sales_reports_cohort_exists' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.telephony_report_v1(uuid,date,date)') IS NULL
     OR to_regprocedure('platform.student_debts_v2(uuid)') IS NULL
@@ -369,7 +374,7 @@ REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
 
 -- День переноса из amoCRM по Бишкеку: первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL —
 -- переноса не было. До него в CRM только открытые на тот день сделки и старая закрытая база, поэтому данные неполные.
--- Одно определение с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1941): кто из двух PR сольётся вторым, оставляет одно.
+-- Этот день и когорта ниже — общие с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1942): дашборд берёт их отсюда.
 CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
 RETURNS DATE
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -382,6 +387,58 @@ REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON FUNCTION platform_private.sales_transfer_day_v1(UUID) IS
   'День переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+
+-- Когорта продаж с отметками, одна на funnel_stats и дашборд «Сегодня» (план исправлений ИИ-агентов, 5.2: одно определение
+-- на число). Кто «новый лид», «квалифицирован» и «передан», решает только когорта «Маркетинга» (485 и 514); здесь к ней
+-- добавлены отметки: imported — карточку завёл перенос из amoCRM; from_calls — телефония по звонку с незнакомого номера;
+-- meeting и met — стоит на шаге встречи или записан переход в него или из него; stage_changed — есть записанная смена этапа.
+-- Прав не проверяет: закрыта для всех ролей, вызывают её только функции со своей проверкой.
+-- Один лид когорты — одна строка. Дни считаются по Бишкеку, как в «Маркетинге».
+CREATE FUNCTION platform_private.sales_cohort_facts_v1(p_organization_id UUID, p_from DATE, p_to DATE)
+RETURNS TABLE (lead_id UUID, created_at TIMESTAMPTZ, day DATE, owner_membership_id UUID, client_name TEXT, client_phone TEXT,
+  source_key TEXT, stage TEXT, lead_stage_key TEXT, lifecycle_state TEXT, interest_direction TEXT, qualified BOOLEAN,
+  handed_off BOOLEAN, meeting BOOLEAN, met BOOLEAN, stage_changed BOOLEAN, imported BOOLEAN, from_calls BOOLEAN)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH cohort AS MATERIALIZED (
+    SELECT c.lead_id, c.created_at, c.owner_membership_id, c.client_name, c.client_phone, c.source_key, c.stage,
+      c.lifecycle_state::TEXT AS lifecycle_state, c.qualified, c.handed_off
+    FROM platform_private.marketing_cohort(p_organization_id, p_from, p_to) AS c
+  ), marks AS MATERIALIZED (
+    SELECT e.lead_id,
+      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
+      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
+    FROM cohort AS c
+    JOIN platform.external_identifiers AS e ON e.organization_id = p_organization_id AND e.lead_id = c.lead_id
+    GROUP BY e.lead_id
+  ), history AS MATERIALIZED (
+    -- Записанные смены этапа: та же проверка «этап действительно сменился», что у квалификации в 485.
+    SELECT r.lead_id,
+      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+        OR ae.before_state->>'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
+      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state->>'stage_key' = 'meeting_completed') AS completed
+    FROM platform_private.sales_lead_workflow_receipts AS r
+    JOIN platform.audit_events AS ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
+      AND ae.resource_id = r.lead_id
+    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT cc.lead_id FROM cohort AS cc)
+      AND ae.before_state->>'stage_key' IS DISTINCT FROM ae.after_state->>'stage_key'
+    GROUP BY r.lead_id
+  )
+  SELECT c.lead_id, c.created_at, (c.created_at AT TIME ZONE 'Asia/Bishkek')::DATE, c.owner_membership_id, c.client_name,
+    c.client_phone, c.source_key, c.stage, l.stage_key, c.lifecycle_state, l.interest_direction, c.qualified, c.handed_off,
+    coalesce(l.stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE) OR coalesce(h.meeting, FALSE),
+    coalesce(l.stage_key = 'meeting_completed', FALSE) OR coalesce(h.completed, FALSE),
+    h.lead_id IS NOT NULL,
+    coalesce(m.imported, FALSE),
+    coalesce(NOT coalesce(m.imported, FALSE) AND c.source_key = 'phone_call' AND m.auto_call, FALSE)
+  FROM cohort AS c
+  JOIN platform.leads AS l ON l.organization_id = p_organization_id AND l.id = c.lead_id
+  LEFT JOIN marks AS m ON m.lead_id = c.lead_id
+  LEFT JOIN history AS h ON h.lead_id = c.lead_id
+$$;
+REVOKE ALL ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE) IS
+  'Когорта новых лидов «Маркетинга» с отметками встреч, переноса и телефонии, без проверки прав; funnel_stats и «Сегодня».';
 
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
@@ -547,53 +604,22 @@ BEGIN
       AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts),
   closed AS MATERIALIZED (
     SELECT ca.reason, ca.day, ca.bulk FROM closed_all ca WHERE ca.resource_id IN (SELECT s.id FROM scope s)),
-  -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
-  cohort AS MATERIALIZED (
-    SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
-      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key, t.lead_id IS NOT NULL AS imported
-    FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
-    JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
-    LEFT JOIN transferred t ON t.lead_id = c.lead_id
-    WHERE (NOT p_args ? 'source'
-        OR CASE WHEN t.lead_id IS NULL THEN c.source_key ELSE 'previous_crm' END = p_args ->> 'source')
-      AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
-  -- Перенесённые из amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге. Вне итога
-  -- только карточки, что телефония завела по звонку с незнакомого номера. То же правило у дашборда «Сегодня»
-  -- (izzhackt/evo_AI_CRM#1941; после слияния обоих свести в одну функцию).
-  auto_calls AS MATERIALIZED (
-    SELECT DISTINCT e.lead_id
-    FROM platform.external_identifiers e
-    WHERE e.organization_id = p_organization_id AND e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead'
-      AND e.lead_id IN (SELECT c.id FROM cohort c)),
-  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или записан переход в него
-  -- либо из него (перенесённый уже стоял на встрече, когда его двинули дальше); передача без отметки — не встреча.
-  history AS MATERIALIZED (
-    SELECT r.lead_id,
-      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
-        OR ae.before_state ->> 'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
-      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state ->> 'stage_key' = 'meeting_completed') AS completed
-    FROM platform_private.sales_lead_workflow_receipts r
-    JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
-      AND ae.resource_id = r.lead_id
-    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT c.id FROM cohort c)
-      AND ae.before_state ->> 'stage_key' IS DISTINCT FROM ae.after_state ->> 'stage_key'
-    GROUP BY r.lead_id),
+  -- Новые лиды периода с отметками: общая с дашбордом «Сегодня» когорта (в ней «Маркетинг», 485 и 514). Перенесённые из
+  -- amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге; вне итога только карточки, что
+  -- телефония завела по звонку с незнакомого номера (from_calls).
   facts AS MATERIALIZED (
-    SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
+    SELECT c.lead_id AS id, c.owner_membership_id AS owner_id, c.qualified, c.handed_off AS handed, c.imported, c.from_calls,
+      c.meeting, c.met,
       -- Источник перенесённых не переносился (в базе у всех «other»): в источниках они отдельной строкой, как на «Сегодня».
       CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END AS source_shown,
-      CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
-      c.imported,
-      NOT c.imported AND c.source_key = 'phone_call' AND ac.lead_id IS NOT NULL AS from_calls,
-      COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
-        OR COALESCE(h.meeting, FALSE) AS meeting,
-      COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
+      CASE WHEN c.stage = 'new' AND c.owner_membership_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
       -- Перенесённый, закрытый без единой записанной смены этапа и не считающийся квалифицированным: был ли он им до
       -- переноса, CRM не знает.
-      c.imported AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified AS closed_without_history
-    FROM cohort c
-    LEFT JOIN auto_calls ac ON ac.lead_id = c.id
-    LEFT JOIN history h ON h.lead_id = c.id),
+      c.imported AND c.lifecycle_state = 'disqualified' AND NOT c.stage_changed AND NOT c.qualified AS closed_without_history
+    FROM platform_private.sales_cohort_facts_v1(p_organization_id, v_from, v_to) AS c
+    WHERE (NOT p_args ? 'source'
+        OR CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END = p_args ->> 'source')
+      AND (NOT p_args ? 'direction' OR c.interest_direction = v_direction)),
   parts AS (
     SELECT v.part, jsonb_build_object('leads', count(f.id), 'qualified', count(*) FILTER (WHERE f.qualified),
         'meeting', count(*) FILTER (WHERE f.meeting), 'met', count(*) FILTER (WHERE f.met),
@@ -963,6 +989,7 @@ BEGIN
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
     'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE,
     'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
@@ -988,6 +1015,7 @@ BEGIN
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
     'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN

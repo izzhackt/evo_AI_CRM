@@ -1,6 +1,9 @@
 "use server";
 
-/** «Gmail для B2B»: только настоящий администратор и не в просмотре. */
+/**
+ * «Gmail для B2B». Подключать и отключать ящик может только настоящий администратор; отправить письмо — тот, кто по базе
+ * отвечает партнёрам. В просмотре роли и в режиме чтения не пишет никто.
+ */
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -37,7 +40,7 @@ export async function sendB2bGmailLetterAction(input: Readonly<{
   messageId: string; to: string; subject: string; body: string;
 }>): Promise<B2bGmailSendResult> {
   const actor = await requirePlatformStaffActor();
-  if (actor.systemRole !== "admin" || isStaffPreview(actor) || actor.viewOnly) return { status: "forbidden" };
+  if (isStaffPreview(actor) || actor.viewOnly) return { status: "forbidden" };
   const messageId = parseB2bId(input?.messageId);
   if (!messageId || !short(input.to, 320) || !short(input.subject, 998) || !short(input.body, 8000)) {
     return { status: "unavailable" };

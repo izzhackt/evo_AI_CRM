@@ -24,6 +24,7 @@ function fakeDatabase(tokenKey, answers = {}) {
     calls.push(name);
     args[name] = given;
     if (name in answers) return typeof answers[name] === "function" ? answers[name](given) : answers[name];
+    if (name === "b2b_gmail_may_send_v1") return { data: true, error: null };
     if (name === "b2b_gmail_token_v1") {
       return { data: { status: "ok", tokenCiphertext: sealGmailToken(tokenKey, "refresh-live", gmailTokenContext(ORG)) }, error: null };
     }
@@ -71,7 +72,8 @@ test("the letter the database approved goes out once, with its attempt mark, and
     assert.ok(mail.includes(Buffer.from("Здравствуйте!\r\nПредлагаем встретиться.").toString("base64").slice(0, 60)));
     assert.deepEqual([finished(database).p_outcome, finished(database).p_gmail_id, finished(database).p_attempt],
       ["sent", fake.state.sent[0].id, ATTEMPT]);
-    assert.deepEqual(database.calls, ["b2b_gmail_token_v1", "b2b_gmail_send_begin_v1", "b2b_gmail_send_finish_v1"]);
+    assert.deepEqual(database.calls,
+      ["b2b_gmail_may_send_v1", "b2b_gmail_token_v1", "b2b_gmail_send_begin_v1", "b2b_gmail_send_finish_v1"]);
     assert.equal(database.args.b2b_gmail_send_begin_v1.p_seen_body, LETTER.body, "the database compares what the person saw");
   });
 });
@@ -120,7 +122,7 @@ test("an unsaved result is reported as such and the outcome stays known", async 
 });
 
 // --- Кто может нажать --------------------------------------------------------
-test("only a real administrator outside «view as» reaches the mailbox", async () => {
+test("in «view as» or read-only nothing is sent; who else may send is the database's answer", async () => {
   const sent = [];
   let actor;
   const { sendB2bGmailLetterAction } = loader({
@@ -131,7 +133,7 @@ test("only a real administrator outside «view as» reaches the mailbox", async 
     "./server/b2b-gmail-send": { sendB2bGmailLetter: async (organizationId, letter) => { sent.push([organizationId, letter]); return { status: "sent" }; } },
   })("src/lib/b2b-gmail-actions.ts");
   const admin = { organizationId: ORG, systemRole: "admin", presentationRole: null, viewOnly: false };
-  for (const refused of [{ ...admin, systemRole: "staff" }, { ...admin, viewOnly: true }, { ...admin, presentationRole: "sales" }]) {
+  for (const refused of [{ ...admin, viewOnly: true }, { ...admin, presentationRole: "sales" }]) {
     actor = refused;
     assert.deepEqual(await sendB2bGmailLetterAction(LETTER), { status: "forbidden" });
   }
@@ -140,6 +142,14 @@ test("only a real administrator outside «view as» reaches the mailbox", async 
   assert.equal(sent.length, 0);
   assert.deepEqual(await sendB2bGmailLetterAction(LETTER), { status: "sent" });
   assert.deepEqual(sent, [[ORG, LETTER]]);
+});
+
+test("without the database's permission nothing goes to Google", async () => {
+  await withMailbox(async ({ fake, database, send }) => {
+    assert.deepEqual(await send(), { status: "forbidden" });
+    assert.deepEqual(database.calls, ["b2b_gmail_may_send_v1"]);
+    assert.deepEqual(fake.state.calls, [], "no token refresh and no send");
+  }, { b2b_gmail_may_send_v1: { data: null, error: { code: "42501" } } });
 });
 
 // --- Карточка письма -----------------------------------------------------------

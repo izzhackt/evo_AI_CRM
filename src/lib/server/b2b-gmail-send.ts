@@ -35,6 +35,10 @@ type Begun = Readonly<{
 export async function sendB2bGmailLetter(organizationId: string, letter: Letter): Promise<B2bGmailSendResult> {
   const settings = gmailServerConfig();
   if (!settings) return { status: "unavailable" };
+  // Кому можно отправлять, решает база (те, кто отвечает партнёрам): без права к Google не идём.
+  const allowed = await userRpc("b2b_gmail_may_send_v1", { p_organization_id: organizationId })
+    .catch(() => ({ data: null, error: { code: "network" } }));
+  if (allowed.error) return { status: allowed.error.code === "42501" ? "forbidden" : "unavailable" };
   // Доступ к ящику берём до записи в базе: если его нет, черновик остаётся черновиком.
   let accessToken: string;
   try {

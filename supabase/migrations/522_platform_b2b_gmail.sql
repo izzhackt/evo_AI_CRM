@@ -282,12 +282,35 @@ SELECT pg_temp.b2b_gmail_replace('platform_private.b2b_import_partner(uuid,jsonb
 -- ---------------------------------------------------------------------------
 -- Подключение. Вход администратора в Google: state и PKCE живут 10 минут и тратятся один раз.
 -- ---------------------------------------------------------------------------
+-- Подключать, отключать и смотреть настройки ящика может только администратор. `b2b_actor` — «кто работает с
+-- партнёрами», и круг таких людей может расшириться (руководитель продаж), поэтому настройки им одним не закрыты.
+CREATE FUNCTION platform_private.b2b_gmail_admin(p_organization_id UUID)
+RETURNS TABLE(profile_id UUID, membership_id UUID, auth_user_id UUID)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  RETURN QUERY SELECT a.profile_id, a.membership_id, a.auth_user_id FROM platform.current_actor_authority() AS a
+    WHERE a.organization_id = p_organization_id AND a.platform_role = 'admin';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'b2b_forbidden' USING ERRCODE = '42501';
+  END IF;
+END
+$$;
+
+-- Отправлять письмо могут те же, кто отвечает партнёрам. Сервер спрашивает это до того, как идти в Google.
+CREATE FUNCTION platform.b2b_gmail_may_send_v1(p_organization_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  PERFORM 1 FROM platform_private.b2b_actor(p_organization_id);
+  RETURN TRUE;
+END
+$$;
+
 CREATE FUNCTION platform.b2b_gmail_status_v1(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   account platform_private.b2b_gmail_accounts%ROWTYPE;
 BEGIN
-  PERFORM 1 FROM platform_private.b2b_actor(p_organization_id);
+  PERFORM 1 FROM platform_private.b2b_gmail_admin(p_organization_id);
   SELECT a.* INTO account FROM platform_private.b2b_gmail_accounts AS a
   WHERE a.organization_id = p_organization_id AND a.state <> 'disconnected';
   RETURN jsonb_build_object(
@@ -306,7 +329,7 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor RECORD;
 BEGIN
-  SELECT * INTO actor FROM platform_private.b2b_actor(p_organization_id);
+  SELECT * INTO actor FROM platform_private.b2b_gmail_admin(p_organization_id);
   IF p_state_sha256 IS NULL OR p_state_sha256 !~ '^[0-9a-f]{64}$'
     OR p_code_verifier IS NULL OR p_code_verifier !~ '^[A-Za-z0-9._~-]{43,128}$' THEN
     RAISE EXCEPTION 'b2b_gmail_invalid' USING ERRCODE = '22023';
@@ -326,7 +349,7 @@ DECLARE
   actor RECORD;
   v_verifier TEXT;
 BEGIN
-  SELECT * INTO actor FROM platform_private.b2b_actor(p_organization_id);
+  SELECT * INTO actor FROM platform_private.b2b_gmail_admin(p_organization_id);
   DELETE FROM platform_private.b2b_gmail_oauth_states AS s
   WHERE s.state_sha256 = p_state_sha256 AND s.organization_id = p_organization_id AND s.membership_id = actor.membership_id
     AND s.created_at >= clock_timestamp() - INTERVAL '10 minutes'
@@ -380,7 +403,7 @@ DECLARE
   actor RECORD;
   v_letters INTEGER;
 BEGIN
-  SELECT * INTO actor FROM platform_private.b2b_actor(p_organization_id);
+  SELECT * INTO actor FROM platform_private.b2b_gmail_admin(p_organization_id);
   PERFORM pg_advisory_xact_lock(hashtextextended('evo:b2b:' || p_organization_id::TEXT, 0));
   DELETE FROM platform_private.b2b_gmail_oauth_states AS s WHERE s.organization_id = p_organization_id;
   -- Токен удаляется, позиция сбрасывается (письма ниже удаляются, следующее подключение загрузит их заново). Дата
@@ -863,7 +886,8 @@ BEGIN
   END LOOP;
 END
 $b2b_gmail_grants$;
-GRANT EXECUTE ON FUNCTION platform.b2b_gmail_status_v1(UUID), platform.b2b_gmail_oauth_start_v1(UUID, TEXT, TEXT),
+GRANT EXECUTE ON FUNCTION platform.b2b_gmail_may_send_v1(UUID), platform.b2b_gmail_status_v1(UUID),
+  platform.b2b_gmail_oauth_start_v1(UUID, TEXT, TEXT),
   platform.b2b_gmail_oauth_take_v1(UUID, TEXT), platform.b2b_gmail_disconnect_v1(UUID),
   platform.b2b_gmail_send_options_v1(UUID, UUID), platform.b2b_gmail_send_begin_v1(UUID, UUID, TEXT, TEXT, TEXT),
   platform.b2b_gmail_send_finish_v1(UUID, UUID, UUID, TEXT, TEXT, TEXT) TO authenticated;

@@ -101,7 +101,9 @@ FROM unnest(ARRAY['anon', 'evo_ai_agent', 'service_role']) AS r
 CROSS JOIN unnest(ARRAY['platform.b2b_gmail_status_v1(uuid)', 'platform.b2b_gmail_oauth_start_v1(uuid,text,text)',
   'platform.b2b_gmail_oauth_take_v1(uuid,text)', 'platform.b2b_gmail_disconnect_v1(uuid)',
   'platform.b2b_gmail_send_options_v1(uuid,uuid)', 'platform.b2b_gmail_send_begin_v1(uuid,uuid,text,text,text)',
-  'platform.b2b_gmail_send_finish_v1(uuid,uuid,uuid,text,text,text)']) AS f;
+  'platform.b2b_gmail_send_finish_v1(uuid,uuid,uuid,text,text,text)', 'platform.b2b_gmail_may_send_v1(uuid)']) AS f;
+SELECT pg_temp.m_assert(pg_temp.m_as(3, format('SELECT to_jsonb(platform.b2b_gmail_may_send_v1(%L))', pg_temp.m_org()))
+  ->> 'error' = '42501', 'sales may not send');
 SELECT pg_temp.m_assert(pg_temp.m_as(3, format('SELECT platform.b2b_gmail_status_v1(%L)', pg_temp.m_org())) ->> 'error'
   = '42501', 'sales cannot see the connection');
 SELECT pg_temp.m_assert(pg_temp.m_as(1, format('SELECT platform.b2b_gmail_status_v1(%L)', pg_temp.m_org())) ->> 'state'
@@ -520,6 +522,21 @@ SELECT pg_temp.m_assert(pg_temp.m_store(pg_temp.m_letter('a18', '2026-08-20T10:0
   'evoadmissions@gmail.com', 'Stop', 'Не пишите нам.', '{"ownText":"Не пишите нам."}')) ->> 'stored' = '1',
   'the letter comes back');
 SELECT pg_temp.m_assert((pg_temp.m_partner(504)).do_not_contact, 'the stop from the gap is not lost');
+
+-- Круг тех, кто работает с партнёрами, расширен (руководитель продаж): отвечать ему можно, настройки ящика — нет.
+CREATE OR REPLACE FUNCTION platform_private.b2b_actor(p_organization_id UUID)
+RETURNS TABLE(profile_id UUID, membership_id UUID, auth_user_id UUID)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $f$
+  SELECT a.profile_id, a.membership_id, a.auth_user_id FROM platform.current_actor_authority() AS a
+  WHERE a.organization_id = p_organization_id
+$f$;
+SELECT pg_temp.m_assert(pg_temp.m_as(3, format('SELECT to_jsonb(platform.b2b_gmail_may_send_v1(%L))', pg_temp.m_org()))
+  = 'true'::JSONB, 'whoever answers partners may send');
+SELECT pg_temp.m_assert(pg_temp.m_as(3, format('SELECT platform.%s(%L%s)', c.f, pg_temp.m_org(), c.args)) ->> 'error'
+  = '42501', c.f || ' stays admin-only')
+FROM (VALUES ('b2b_gmail_status_v1', ''), ('b2b_gmail_disconnect_v1', ''),
+  ('b2b_gmail_oauth_start_v1', format(', %L, %L', repeat('b', 64), repeat('v', 64))),
+  ('b2b_gmail_oauth_take_v1', format(', %L', repeat('b', 64)))) AS c(f, args);
 
 \echo B2B_GMAIL_SUITE_PASSED
 ROLLBACK;

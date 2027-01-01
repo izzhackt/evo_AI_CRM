@@ -373,4 +373,3 @@ test("пришли назад с ?partner=: карточка видна, даж�
   await board.page.waitForFunction(() => document.activeElement?.textContent === "Партнёр Выдуманный 31");
   assert.equal(await cards(board).nth(30).getAttribute("aria-current"), "true");
 });
-

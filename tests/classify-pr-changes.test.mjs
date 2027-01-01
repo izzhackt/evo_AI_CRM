@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -150,6 +151,34 @@ test("the document catalog runs the migration boundary and every code check", ()
   assert.equal(result.lint, true);
   assert.equal(result.mobile, true);
   assert.equal(result.unknown, false);
+});
+
+test("the Director reconciliation and the number logic it compares run the migration boundary and every code check", () => {
+  // The reconciliation runs at the end of the migration chain and fails when a Director tool and a screen disagree, so a
+  // change to the number code alone must reach it too.
+  for (const path of ["scripts/checks/director-reconciliation.mjs", "scripts/checks/director-reconciliation/rows.mjs",
+    "scripts/checks/director-reconciliation/seed.sql", "src/lib/server/ai-agents/mcp-tools.ts",
+    "src/lib/ai-agents/sales-report.ts", "src/lib/sales-excel-summary.ts", "src/lib/ai-agents/contract.ts",
+    "src/lib/sales-pipeline-steps.ts", "src/lib/v3/sales-stage.ts", "src/lib/money-currencies.ts",
+    "src/content/pipelines/sales/default.json", "src/components/staff/pipeline-next/pipeline-stage-view.ts"]) {
+    const result = classifyNameStatus(nul("M", path));
+    assert.equal(result.migration_boundary, true, path);
+    assert.equal(result.code, true, path);
+    assert.equal(result.lint, true, path);
+    assert.equal(result.unknown, false, path);
+  }
+});
+
+test("every app module the Director reconciliation imports runs the migration boundary", () => {
+  // Otherwise a change to a screen's number passes green and the next unrelated migration PR fails instead.
+  const imported = ["scripts/checks/director-reconciliation.mjs", "scripts/checks/director-reconciliation/rows.mjs"]
+    .flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+      .matchAll(/(?:\bfrom |\bimport\()"((?:\.\.\/)+src\/[^"]+)"/gu)]
+      .map(([, specifier]) => new URL(specifier, new URL(`../${file}`, import.meta.url)).pathname.replace(/^.*?\/(?=src\/)/u, "")));
+  assert.ok(imported.length >= 10, "the imports were not read");
+  for (const path of new Set(imported)) {
+    assert.equal(classifyNameStatus(nul("M", path)).migration_boundary, true, path);
+  }
 });
 
 test("known code, mixed and rename histories route to stronger checks", () => {

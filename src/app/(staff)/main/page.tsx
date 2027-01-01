@@ -9,6 +9,7 @@ import { salesReportRedirectHref } from "@/lib/sales-register-navigation";
 import { v3SectionTitle } from "@/lib/v3/navigation";
 import { TODAY_WINDOW, todayQueueSummary } from "@/lib/v3/today-queue";
 import { readDialOptions } from "@/lib/v3/telephony-dial-source";
+import { canSeeTodaySales, readTodaySales } from "@/lib/v3/today-sales-source";
 import { prefetchTodayTaskLeads, readTodayTaskLeads, type TodayTaskLeadPrefetch } from "@/lib/v3/telephony-task-leads-source";
 import { readTodayQueue, todayLinks } from "@/lib/v3/today-source";
 import { buildTodayBoard } from "@/lib/v3/today-team";
@@ -60,6 +61,8 @@ export default async function MainPart({
   // Лиды задач-перезвонов читаются одним запросом и стартуют, как только прочитан источник задач, а не после всей очереди:
   // остальные источники (доска продаж) идут дольше и это чтение не задерживают.
   const early: { taskLeads: TodayTaskLeadPrefetch | null } = { taskLeads: null };
+  // «Лиды и конверсия» страницу не задерживают: чтение начинается здесь, а карточка приезжает следом, потоком.
+  const sales = canSeeTodaySales(actor) ? readTodaySales(actor) : null;
   const [read, dial] = await Promise.all([
     readTodayQueue(actor, {
       now,
@@ -88,6 +91,6 @@ export default async function MainPart({
     caseAssign: staffHasPermission(actor, "task.assign"),
   };
 
-  // «Новый вид» (единственный вид, #1327): числа и один список под ними.
-  return <TodayNextLazy queue={todayQueueSummary(queue)} board={board} nowIso={now.toISOString()} mainAction={mainAction} dial={dial} taskLeads={taskLeads} permissions={permissions} />;
+  // «Новый вид» (единственный вид, #1327): числа и один список под ними; у отдела продаж над ними — лиды и конверсия.
+  return <TodayNextLazy queue={todayQueueSummary(queue)} board={board} nowIso={now.toISOString()} mainAction={mainAction} dial={dial} taskLeads={taskLeads} permissions={permissions} sales={sales} />;
 }

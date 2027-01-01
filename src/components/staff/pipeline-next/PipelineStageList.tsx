@@ -16,8 +16,8 @@ import type { PipelineLead } from "@/components/staff/pipeline-next/types";
 /** Сколько строк этапа видно сразу и сколько добавляет «Показать ещё». */
 export const STAGE_LIST_STEP = 50;
 /** От 43.75rem рамки списка — столбцы; уже (телефон) — те же данные стопкой, ничего не скрыто. Столбца ответственного нет, когда `showOwner` выключен. */
-const GRID = "@[43.75rem]:grid @[43.75rem]:items-center @[43.75rem]:gap-4";
-const COLUMNS = {
+export const GRID = "@[43.75rem]:grid @[43.75rem]:items-center @[43.75rem]:gap-4";
+export const COLUMNS = {
   withOwner: "@[43.75rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_minmax(0,1fr)]",
   withoutOwner: "@[43.75rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)]",
 } as const;

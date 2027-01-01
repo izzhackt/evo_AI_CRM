@@ -460,6 +460,13 @@ async function views() {
         setup(b) {
           b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
           b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+          // Пробный мир: у «Куратора ОАЭ» и «Куратора Турция» правил нет — вид ненастроенного агента проверяется на них (в настоящем
+          // каталоге с 31.12.2026 правила есть у всех семи).
+          b.onResolve({ filter: /^@\/content\/ai-agents$/ }, () => ({ path: "content-stub", namespace: "content" }));
+          b.onLoad({ filter: /.*/, namespace: "content" }, () => ({ resolveDir: resolveRoot, loader: "ts", contents: `import { AI_AGENT_DEFAULTS as REAL, AI_AGENT_PREAMBLE } from "@/content/ai-agents/index.ts";
+export { AI_AGENT_PREAMBLE };
+const unset = (key) => ({ key, instructions: "", schedulePrompt: null, hasInstructions: false });
+export const AI_AGENT_DEFAULTS = { ...REAL, "curator-ae": unset("curator-ae"), "curator-tr": unset("curator-tr") };` }));
           b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "link" }));
           b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_SHIM, resolveDir: resolveRoot, loader: "js" }));
           b.onResolve({ filter: /^@\/lib\/platform-ai-agents-actions$/ }, () => ({ path: "actions-stub", namespace: "actions" }));

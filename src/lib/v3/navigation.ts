@@ -139,7 +139,7 @@ const COMMON: readonly V3NavigationLink[] = [
 // только у настоящего администратора (закрыто по умолчанию).
 const SECTIONS: readonly V3NavigationLink[] = [
   { id: "marketing", href: "/marketing", route: "/marketing", label: "Маркетинг" },
-  // «Партнёры» (владелец 31.12.2026): B2B отдельно от воронки продаж; только настоящий администратор.
+  // «Партнёры» (владелец 31.12.2026): B2B отдельно от лидов; администратор и руководитель отдела продаж (01.01.2027).
   { id: "partners", href: "/partners", route: "/partners", label: "Партнёры" },
   { id: "finance", href: "/finance", route: "/finance", label: "Отчёты" },
 ];
@@ -199,18 +199,20 @@ export function v3SectionTitle(
  * Presentation-only navigation. Server route guards remain the authority.
  * `options.financeSection` — точная проверка пункта «Финансы» (право на всю организацию; план отчётов Looker §6.2):
  * без неё пункт только у настоящего администратора, просмотр роли его не видит ни при каком значении.
+ * `options.partnersSection` — то же для «Партнёров»: роль Sales Manager знает только база (`readB2bAccess` в layout).
  */
 export function buildV3Navigation(
   actor: ActivePlatformActor,
   pathname: string,
   query: NavigationQuery,
-  options: Readonly<{ financeSection?: boolean }> = {},
+  options: Readonly<{ financeSection?: boolean; partnersSection?: boolean }> = {},
 ) {
   const financeSection = options.financeSection ?? (actor.systemRole === "admin" && !isStaffPreview(actor));
+  const partnersSection = !isStaffPreview(actor) && (options.partnersSection ?? actor.systemRole === "admin");
   // «Динамика продаж» (Э3, 26.09.2026) — тому, кто ведёт лиды без записей
   // отчёта: у читателя записей она внутри «Отчётов». Просмотр роли — по sales.read.
   const allowed = (link: V3NavigationLink) =>
-    staffCanAccessRoute(actor, link.route)
+    (link.id === "partners" ? partnersSection : staffCanAccessRoute(actor, link.route))
     && (link.id !== "finance" || financeSection || staffCanSalesTab(actor))
     && (link.id !== "sales-dynamics" || (!staffCanSalesTab(actor) && staffPresentationCan(actor, "sales.read")));
   const home = allowed(HOME) ? HOME : null;

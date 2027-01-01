@@ -312,6 +312,9 @@ const INBOX_SCENARIOS = {
   "wazzup-attention": { search: { conversation: WA_CONVERSATION }, inbox: waView({ channelState: "attention", chat: WAZZUP_CHAT }) },
 };
 
+// Пакет фото в чате: сцены в отдельном файле.
+Object.assign(INBOX_SCENARIOS, require("./chats-next-album-fixtures.cjs")({ waId, waMessage, waView, conversation: WA_CONVERSATION }));
+
 module.exports = {
   ORG, ME, ACTORS, READ_AT, ALL_ROWS, ANSWERED_ROWS, caseId, threadPage, quietThreadPage, SLOT_ID, TASK_ID, QUEUE_ROW, MESSAGES_SCENARIOS,
   FIXTURE_NOW, WA_READ_AT, WA_CONVERSATION, WA_LEAD_PANE, waId, WA_ROWS, waView, INBOX_SCENARIOS, WAZZUP_CHAT,

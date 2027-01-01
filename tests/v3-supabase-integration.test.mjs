@@ -19,6 +19,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "admissions-direct-student-source.ts", // «Добавить студента» без отдела продаж (281, 16.10.2026)
     "admissions-pipeline-country.ts", // страна «Воронки поступления» по умолчанию (04.12.2026), чистые правила без Supabase
     "admissions-source.ts",
+    "agent-proposal-view.ts", // «Предложения агента» в деле (31.12.2026): слова строк из разобранного ответа, без Supabase
     // «ИИ-агент» P1–P4 (06–07.10.2026): RPC «ИИ-агента» от имени сотрудника; P1–P3
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
     "ai-agent-autosend-source.ts",
@@ -196,6 +197,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026): RPC сотрудника от его имени
     "today-inbox.ts", // «Сегодня»: разбор ответа 485, без Supabase
     "today-queue.ts", // #1067 (26.09.2026)
+    "today-sales-actions.ts", // «Лиды и конверсия» на «Сегодня» (31.12.2026): список лидов за числом
+    "today-sales-source.ts", // «Лиды и конверсия» (31.12.2026): RPC сотрудника от его имени
+    "today-sales.ts", // «Лиды и конверсия» (31.12.2026): периоды, источники и счёт по строкам базы, без Supabase
     "today-source.ts", // #1067 (26.09.2026)
     "today-team.ts", // «Сегодня» по людям (27.12.2026): чистый разбор прочитанных строк по сотрудникам, без Supabase
     "today-view.ts", // «Сегодня» по людям (27.12.2026): чистая логика вкладок, чисел и слов строки, без Supabase
@@ -306,6 +310,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» (18.10.2026)
     "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026)
     "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026)
+    "today-sales-source.ts", // «Лиды и конверсия» (31.12.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

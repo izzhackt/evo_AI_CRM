@@ -296,7 +296,7 @@ BEGIN
     SELECT * FROM platform_private.company_expenses_matching(p_organization_id, p_from, p_to, p_category_id, v_currency,
       v_counterparty)
   ), listed AS (
-    SELECT e.*, m.share_minor FROM matched m JOIN platform_private.company_expenses e ON e.id = m.id
+    SELECT e.*, m.share_minor, m.share_kgs_minor FROM matched m JOIN platform_private.company_expenses e ON e.id = m.id
     ORDER BY e.paid_on DESC, e.created_at DESC, e.id LIMIT p_limit
   )
   SELECT jsonb_build_object(
@@ -310,7 +310,8 @@ BEGIN
       v_counterparty),
     'entries', coalesce((SELECT jsonb_agg(jsonb_build_object('id', l.id, 'category_id', l.category_id, 'paid_on', l.paid_on,
         'period_start', l.period_start, 'period_end', l.period_end, 'amount_minor', l.amount_minor::TEXT, 'currency', l.currency,
-        'amount_kgs_minor', l.amount_kgs_minor::TEXT, 'share_minor', l.share_minor::TEXT, 'counterparty', l.counterparty,
+        'amount_kgs_minor', l.amount_kgs_minor::TEXT, 'share_minor', l.share_minor::TEXT,
+        'share_kgs_minor', l.share_kgs_minor::TEXT, 'counterparty', l.counterparty,
         'description', l.description, 'direction', l.direction, 'campaign', l.campaign, 'source', l.source,
         'created_at', l.created_at,
         'created_by_name', (SELECT p.display_name FROM platform.organization_memberships om JOIN platform.profiles p

@@ -266,6 +266,12 @@ SELECT pg_temp.ce_assert((SELECT e ->> 'counterparty' = 'CE Fictional Cloud' AND
     FROM ce_dec, jsonb_array_elements(ce_dec.j -> 'entries') e WHERE e ->> 'id' = (SELECT r ->> 'expense_id' FROM ce_saved)),
   'the list carries the trimmed counterparty and who entered it');
 
+-- What the rows show adds up to the totals: the part of each live expense that falls in the period, in its currency and in KGS.
+SELECT pg_temp.ce_assert((SELECT sum((e ->> 'share_kgs_minor')::BIGINT)::TEXT = j -> 'summary' ->> 'total_kgs_minor'
+    AND bool_or((e ->> 'share_kgs_minor') IS DISTINCT FROM (e ->> 'amount_kgs_minor'))
+    FROM pg_temp.ce_journal(1) j, jsonb_array_elements(j -> 'entries') e WHERE e ->> 'cancelled_at' IS NULL GROUP BY j),
+  'the rows add up to the KGS total');
+
 -- ---------------------------------------------------------------------------
 -- 4. Cancel, never delete.
 -- ---------------------------------------------------------------------------

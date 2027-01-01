@@ -20,11 +20,18 @@ export const UNKNOWN_SHARE_SIGNAL_PERCENT = 40;
 export const RECENT_DAYS_FOR_SIGNAL = 3;
 const NBSP = " ";
 
+/** Процент доли так, чтобы неполная не читалась как полная или нулевая: «<1 %» вместо «0 %», «99 %» вместо «100 %». */
+export function sharePercent(part: number, whole: number): string {
+  const value = (part * 100) / whole;
+  if (value > 0 && value < 0.5) return `<1${NBSP}%`;
+  return `${part < whole ? Math.min(Math.round(value), 99) : Math.round(value)}${NBSP}%`;
+}
+
 /** «7 из 23»; знаменатель 0 — «—». Процент добавляется только при знаменателе от 10. */
 export function shareText(part: number, whole: number): string {
   if (whole <= 0) return "—";
   const base = `${part.toLocaleString("ru-RU")} из ${whole.toLocaleString("ru-RU")}`;
-  return whole >= MARKETING_MIN_FOR_SHARE ? `${base} · ${Math.round((part * 100) / whole)}${NBSP}%` : base;
+  return whole >= MARKETING_MIN_FOR_SHARE ? `${base} · ${sharePercent(part, whole)}` : base;
 }
 
 /** Сумма из минорных единиц (две цифры после запятой): «1 200 USD», «1 200,50 USD»; BigInt — без потери точности. */
@@ -111,7 +118,7 @@ export function marketingSignals(
 ): readonly MarketingSignal[] {
   const signals: MarketingSignal[] = [];
   if (recent && recent.spendRows > 0 && recent.leads === 0) {
-    signals.push({ key: "spend_without_leads", text: `Расход вводился, а заявок за последние ${RECENT_DAYS_FOR_SIGNAL} дня нет.` });
+    signals.push({ key: "spend_without_leads", text: `Расход вводился, а лидов за последние ${RECENT_DAYS_FOR_SIGNAL} дня нет.` });
   }
   const { unknown, whole } = unknownSource(overview);
   if (whole >= MARKETING_MIN_FOR_SHARE && unknown * 100 > UNKNOWN_SHARE_SIGNAL_PERCENT * whole) {
@@ -126,20 +133,23 @@ export function shiftIsoDate(iso: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-export type MarketingView = "overview" | "leads" | "reports" | "chinese";
+export type MarketingView = "overview" | "channels" | "leads" | "reports" | "chinese";
 /**
  * Вкладки раздела. «Отчёты» (миграция 323: отчёт Looker Studio) рисуется только при подключённой ссылке — «Вкладки без
  * данных не рисуются» (план «Маркетинга» §…, 06.10.2026); решает страница, а не этот список.
  */
 export const MARKETING_VIEWS: readonly Readonly<{ key: MarketingView; title: string }>[] = [
   { key: "overview", title: "Обзор" },
-  { key: "leads", title: "Заявки" },
+  // Полные таблицы по каналам и договоры периода: на «Обзоре» только главное.
+  { key: "channels", title: "Каналы" },
+  // «Заявка» по словарю продукта — только заявка в университет, поэтому здесь «Лиды» (адрес `?view=leads` прежний).
+  { key: "leads", title: "Лиды" },
   { key: "reports", title: "Отчёты" },
   // 09.12.2026: бесплатный урок китайского — следующий урок и записавшиеся (миграция 417); периода и фильтров у вкладки нет.
   { key: "chinese", title: "Китайский" },
 ];
 export function parseMarketingView(value: unknown): MarketingView {
-  return value === "leads" ? "leads" : value === "reports" ? "reports" : value === "chinese" ? "chinese" : "overview";
+  return value === "channels" || value === "leads" || value === "reports" || value === "chinese" ? value : "overview";
 }
 
 /**
@@ -156,7 +166,7 @@ export function marketingHref(input: Readonly<{
   // Вкладка «Китайский»: один урок, периода и фильтров нет.
   if (input.view === "chinese") return "/marketing?view=chinese";
   const query = new URLSearchParams();
-  if (input.view === "leads") query.set("view", "leads");
+  if (input.view !== "overview") query.set("view", input.view);
   if (input.period.key !== "month") query.set("period", input.period.key);
   if (input.period.key === "custom" && input.period.from && input.period.to) {
     query.set("from", input.period.from);
@@ -201,4 +211,89 @@ export function leadRowStageWord(
   titles: Readonly<Record<string, string | undefined>>,
 ): string {
   return isSalesUnsorted(row.stage, row.owner) ? SALES_UNSORTED_TITLE : stageWord(row.stage, row.lifecycleState, titles);
+}
+
+/** Прошлый календарный месяц от даты Бишкека: «2026-10-27» → 01.09–30.09. */
+export function previousMonthRange(today: string): Readonly<{ from: string; to: string }> {
+  const to = shiftIsoDate(`${today.slice(0, 7)}-01`, -1);
+  return { from: `${to.slice(0, 7)}-01`, to };
+}
+
+/**
+ * Цена лида крупным числом: все лиды канала «Instagram — реклама» («со слов клиента» включает и лидов с меткой), а если их меньше
+ * 10 — вместе с неизвестными. Уровень «по метке» в крупное число не идёт: это часть лидов рекламы, и цена по нему выше настоящей.
+ */
+export function priceHeadline(cost: CostPerLead): Readonly<{ level: CostLevel; currency: string }> | null {
+  if (cost.status !== "single") return null;
+  const level = (["by_word", "with_unknown"] as const)
+    .map((key) => cost.levels.find((one) => one.key === key))
+    .find((one) => one?.perLeadMinor != null);
+  return level ? { level, currency: cost.currency } : null;
+}
+
+/**
+ * Можно ли писать «не меньше»: настоящая цена не ниже показанной. Настоящий расход не меньше записанного, а в знаменателе должны
+ * быть все, кто мог прийти из рекламы: неизвестные уже в нём («с неизвестными») или их нет. Если неизвестные есть, а считаются
+ * только известные лиды рекламы, часть неизвестных могла прийти из неё и настоящая цена ниже — при неполном расходе границы нет.
+ */
+export function priceIsFloor(overview: MarketingOverview, level: CostLevel, spendIncomplete: boolean): boolean {
+  return level.key === "with_unknown" || (spendIncomplete && unknownSource(overview).unknown === 0);
+}
+
+type DateRange = Readonly<{ from: string; to: string }>;
+
+/**
+ * Какие дни периода покрыты расходом, который входит в цену (записи целиком в периоде): первый и последний день, без дыр ли,
+ * и весь ли период. Расход за часть периода, делённый на лидов всего периода, занижает цену — экран называет это словами.
+ */
+export function spendCoverage(overview: MarketingOverview, range: DateRange): Readonly<{ from: string; to: string; contiguous: boolean; full: boolean }> | null {
+  const rows = [...overview.spend.insidePeriod].sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+  if (rows.length === 0) return null;
+  let end = rows[0].periodEnd, contiguous = true;
+  for (const row of rows.slice(1)) {
+    if (row.periodStart > shiftIsoDate(end, 1)) contiguous = false;
+    if (row.periodEnd > end) end = row.periodEnd;
+  }
+  const from = rows[0].periodStart;
+  return { from, to: end, contiguous, full: contiguous && from <= range.from && end >= range.to };
+}
+
+/** С какого дня предлагать следующую запись расхода: после последнего записанного, чтобы не посчитать дни дважды. */
+export function nextSpendStart(overview: MarketingOverview, range: DateRange): string {
+  const last = overview.spend.insidePeriod.reduce((max, row) => (row.periodEnd > max ? row.periodEnd : max), "");
+  const next = last ? shiftIsoDate(last, 1) : range.from;
+  return next <= range.to ? next : range.from;
+}
+
+/** Лиды по каналу связи: ключи `source_key` сведены по слову (два WhatsApp — одна строка), по убыванию. */
+export function contactGroups(
+  sourceKeys: Readonly<Record<string, number>>,
+  labelOf: (sourceKey: string) => string,
+): readonly Readonly<{ label: string; leads: number }>[] {
+  const groups = new Map<string, number>();
+  for (const [key, leads] of Object.entries(sourceKeys)) {
+    if (leads <= 0) continue;
+    const label = labelOf(key);
+    groups.set(label, (groups.get(label) ?? 0) + leads);
+  }
+  return [...groups].map(([label, leads]) => ({ label, leads })).sort((a, b) => b.leads - a.leads || a.label.localeCompare(b.label, "ru"));
+}
+
+/** Есть ли хоть одна действующая запись расхода, задевающая период (целиком в нём или частично). */
+export function hasSpendRecords(overview: MarketingOverview): boolean {
+  return overview.spend.insidePeriod.length > 0 || overview.spend.partiallyOverlapping.length > 0;
+}
+
+/**
+ * Пункт расхода в «Что сделать»: короткая форма, пока периода не касается ни одна запись; «записан» — только пока запись задевает
+ * период. После «Отменить» и после записи на другие даты возвращается форма.
+ */
+export function spendTodo(overview: MarketingOverview, saved: boolean): "form" | "recorded" | null {
+  if (hasSpendRecords(overview)) return saved ? "recorded" : null;
+  return isEmptyOverview(overview) ? null : "form";
+}
+
+/** За период нет ни лидов, ни договоров, ни расхода — таблицы нулей не рисуются. */
+export function isEmptyOverview(overview: MarketingOverview): boolean {
+  return overview.cohort.total === 0 && overview.sales.total === 0 && !hasSpendRecords(overview);
 }

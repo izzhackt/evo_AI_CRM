@@ -10012,7 +10012,82 @@ SQL
       exit 1
     fi
   fi
-  # «Финансовый отчёт»: one sale — one case (debts and the month's money), totals by country and the payment schedule
+  # A contact edit made on a lead shows in the «История» of that person's student case (QA 30.12, п. 35). Matched by name.
+  # A second apply refuses (case_history_lead_contacts_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_case_history_lead_contacts.sql ]]; then
+    case_lead_contacts_again_log="$(mktemp -t evo-case-lead-contacts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_lead_contacts_again_log" 2>&1; then
+      echo "the case history lead contacts migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "case_history_lead_contacts_already_applied" "$case_lead_contacts_again_log"; then
+      echo "a second apply of the case history lead contacts migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_lead_contacts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_lead_contacts_again_log"
+    case_lead_contacts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_history_lead_contacts.sql </dev/null)"
+    printf '%s\n' "$case_lead_contacts_log"
+    if ! grep -q 'A522_CASE_HISTORY_LEAD_CONTACTS_SUITE_PASSED' <<<"$case_lead_contacts_log"; then
+      echo "platform_case_history_lead_contacts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Долги студентов»: a sale of a lead with two cases is counted once (QA 30.12, п. 74). Matched by name. A second apply
+  # refuses (student_debts_one_case_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_one_case_per_sale.sql ]]; then
+    debts_one_case_again_log="$(mktemp -t evo-debts-one-case-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$debts_one_case_again_log" 2>&1; then
+      echo "the student debts one case migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "student_debts_one_case_already_applied" "$debts_one_case_again_log"; then
+      echo "a second apply of the student debts one case migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$debts_one_case_again_log" >&2
+      exit 1
+    fi
+    rm -f "$debts_one_case_again_log"
+    debts_one_case_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_one_case.sql </dev/null)"
+    printf '%s\n' "$debts_one_case_log"
+    if ! grep -q 'STUDENT_DEBTS_ONE_CASE_SUITE_PASSED' <<<"$debts_one_case_log"; then
+      echo "platform_student_debts_one_case.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Отчёт «Маркетинга» «Директора». Matched by name, not number. A second apply is refused, then the suite proves that the
+  # agent's numbers equal the screen's and who may call.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_marketing_report.sql ]]; then
+    agent_marketing_again_log="$(mktemp -t evo-agent-marketing-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$agent_marketing_again_log" 2>&1; then
+      echo "the agent marketing report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "amr_already_applied" "$agent_marketing_again_log"; then
+      echo "a second apply of the agent marketing report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$agent_marketing_again_log" >&2
+      exit 1
+    fi
+    rm -f "$agent_marketing_again_log"
+    agent_marketing_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_marketing_report.sql </dev/null)"
+    printf '%s\n' "$agent_marketing_log"
+    if ! grep -q 'AMR_MARKETING_REPORT_SUITE_PASSED' <<<"$agent_marketing_log"; then
+      echo "platform_ai_agent_marketing_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Финансовый отчёт»: one sale — one case for the month's money, totals by country and the payment schedule
   # (31.12.2026). Matched by name, not number. A second apply refuses (finance_dashboard_already_applied), then the suite,
   # insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_finance_dashboard.sql ]]; then

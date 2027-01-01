@@ -398,7 +398,10 @@ test("факты в инструменте, не в промпте: нет су�
     }
   }
   // Каждая роль с данными знает, где их брать; в общих запретах одна общая строка.
-  assert.match(AI_AGENT_PROHIBITIONS, /Цифры, даты, цены и сроки — только из `get_company_facts` и досье, с датой проверки; в тексте инструкции их нет\./);
+  // Сказанное людям берётся из фактов, знаний, каталога или досье; числа отчётов CRM — из инструментов отчётов: запрет не перебивает
+  // отчёты «Директора» и каталог кураторов, хотя идёт последним и сильнее инструкций.
+  assert.match(AI_AGENT_PROHIBITIONS, /которые говоришь людям, бери только из `get_company_facts`, `search_knowledge`, `search_catalog` или досье/);
+  assert.match(AI_AGENT_PROHIBITIONS, /Числа отчётов CRM бери из инструментов отчётов\./);
   for (const key of WITH_INSTRUCTIONS) assert.ok(AI_AGENT_TOOL_GRANTS[key].includes("get_company_facts"), `${key}: get_company_facts в наборе`);
   const facts = (key) => roleText(key);
   assert.match(facts("sales"), /topic_prefix: course\./);

@@ -15,7 +15,7 @@ import { SALES_STAGE_TITLE, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-st
 const STAGE_TITLES: Readonly<Record<string, string>> = { unsorted: SALES_UNSORTED_TITLE, ...SALES_STAGE_TITLE, closed: "Закрыт" };
 
 /**
- * Фильтры «Заявок» в панели: обычная GET-форма, как раньше — в адресе только ключи и даты, имён и телефонов там нет. Период
+ * Фильтры «Лидов» в панели: обычная GET-форма, как раньше — в адресе только ключи и даты, имён и телефонов там нет. Период
  * форма несёт скрытыми полями. «Сбросить» видна, когда что-то выбрано.
  */
 export function LeadFiltersSheet({ period, filters, clearHref }: Readonly<{
@@ -27,10 +27,10 @@ export function LeadFiltersSheet({ period, filters, clearHref }: Readonly<{
   return (
     <DetailSheet
       onEscapeKeyDown={sheetEscape}
-      title="Фильтры заявок"
+      title="Фильтры лидов"
       trigger={<Button variant="outline"><SlidersHorizontalIcon aria-hidden="true" />Фильтры{active ? ` · ${active}` : ""}</Button>}
     >
-      <form method="get" action="/marketing" aria-label="Фильтры заявок" className="grid gap-4">
+      <form method="get" action="/marketing" aria-label="Фильтры лидов" className="grid gap-4">
         <input type="hidden" name="view" value="leads" />
         {period.key !== "month" ? <input type="hidden" name="period" value={period.key} /> : null}
         {period.key === "custom" ? <><input type="hidden" name="from" value={period.from} /><input type="hidden" name="to" value={period.to} /></> : null}

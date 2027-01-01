@@ -492,7 +492,9 @@ test("the chat window's unavailable states: one reason line, no consent, limit o
   for (const code of AI_BLOCKED_CODES) assert.ok(aiWindowUnavailable(code), code);
   for (const [code, text] of Object.entries(AI_WINDOW_UNAVAILABLE)) {
     // 25.10: the STUDENT's refusal is a fact the window states, not a pointer to a consent section (migration 320).
-    if (code !== "ai_consent_missing") assert.doesNotMatch(text, /«|настройк|согласи|Google Cloud|поднять|пополните|администратор|раздел/iu, `${code}: ${text}`);
+    if (code !== "ai_consent_missing") assert.doesNotMatch(text, /«|настройк|согласи|Google Cloud|поднять|пополните|раздел/iu, `${code}: ${text}`);
+    // Кто включает, сказано только у выключенного канала: продавцу без этого непонятно, куда идти.
+    if (code !== "ai_channel_off") assert.doesNotMatch(text, /администратор/iu, `${code}: ${text}`);
     assert.equal(aiErrorRetryable(code), false, `${code} has no «Попробовать снова»`);
   }
   // Миграция 320 (решение владельца 25.10): студент чата не разрешил ИИ-помощников - одна честная строка, без повтора.
@@ -518,7 +520,7 @@ test("the student's refusal (migration 320) reaches the window as its own code a
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_agents_off" }), { status: "refused", code: "ai_agents_off" });
   // Выключенный канал (WhatsApp или Instagram) — своя причина в окне, а не «нет доступа».
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_channel_off" }), { status: "refused", code: "ai_channel_off" });
-  assert.equal(aiWindowUnavailable("ai_channel_off"), "Помощник выключен для этого канала.");
+  assert.match(aiWindowUnavailable("ai_channel_off"), /администратор/u, "the window says who can switch the channel on");
   assert.equal(aiErrorRetryable("ai_channel_off"), false);
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_conversation_unavailable" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "42501" }), { status: "refused", code: "forbidden" });

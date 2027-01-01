@@ -121,6 +121,7 @@ function fakeDatabase(overrides = {}) {
       error: null,
     }),
     ai_autosend_record_v1: () => ({ data: { recorded: true }, error: null }),
+    ai_autosend_parts_v1: () => ({ data: { parts: [] }, error: null }),
     ...overrides,
   };
   return {
@@ -201,7 +202,7 @@ function wazzupDatabase(overrides = {}) {
   });
 }
 
-function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(), status = "WORKING", wazzup = null } = {}) {
+function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(), status = "WORKING", wazzup = null, extra = {} } = {}) {
   const sleeps = [];
   const probes = [];
   const deps = {
@@ -213,6 +214,7 @@ function harness({ env = ON, database = fakeDatabase(), provider = fakeProvider(
     ...(wazzup ? { resolveWazzupProvider: wazzup.resolve } : {}),
     sleep: async (ms) => { sleeps.push(ms); },
     now: () => NOW,
+    ...extra,
   };
   return { handler: createAiAutosendSendHandler(deps), database, provider, sleeps, probes };
 }
@@ -597,6 +599,7 @@ test("wazzup: no WAHA probe; one Wazzup call for the queued work, then the Wazzu
   assert.equal(run.database.calls[0].args.p_provider_status, "WAZZUP");
   assert.deepEqual(run.database.calls.map((call) => call.name), [
     "ai_autosend_authorize_v1", "claim_manual_whatsapp_send_item", "finish_manual_wazzup_send_v1", "ai_autosend_record_v1",
+    "ai_autosend_parts_v1",
   ]);
   assert.deepEqual(wazzup.sent, [{ channelId: ID(60), chatId: "996700000001", crmMessageId: WORK_ITEM, text: TEXT }]);
   assert.equal(run.provider.events.length, 0, "nothing goes through WAHA");
@@ -731,4 +734,207 @@ test("manual send is untouched: no switch, presence, record or autosend id in it
   const send = read("src/lib/server/ai-agent-send.ts");
   assert.ok(send.indexOf("if (!secret) return refuse(503, \"autosend_disabled\");") < send.indexOf("new URL(request.url)"),
     "the switch is the first check");
+});
+
+// ------------------------------------------------------------ package parts (§4.2 п. 5)
+
+const ORIGIN = "https://app.evoadmissions.com";
+const PART_TEXTS = Object.freeze([
+  "Занятия подготовительного курса идут по вторникам и четвергам.",
+  "📎 Программа курса.pdf",
+  `Запись занятия.mp4: ${ORIGIN}/f/0123456789abcdef0123456789abcdef`,
+]);
+const PART_KINDS = Object.freeze(["text", "file", "link"]);
+const FILE_URL = "https://storage.example/object/sign/kurs.pdf?token=synthetic";
+const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+
+/** База после отправленного ответа: части пакета со своими авторизациями, захватом, итогом и записью по каждой. */
+function partsDatabase({ statuses = ["pending", "pending", "pending"], overrides = {} } = {}) {
+  const parts = statuses.map((status, i) => ({
+    index: i + 1, kind: PART_KINDS[i], status, text: PART_TEXTS[i],
+    authorization: ID(70 + i), work: ID(80 + i), attempt: ID(85 + i),
+  }));
+  const byWork = (id) => parts.find((part) => part.work === id);
+  const database = wazzupDatabase({
+    ai_autosend_parts_v1: () => ({ data: { parts: parts.map(({ index, kind, status }) => ({ index, kind, status })) }, error: null }),
+    ai_autosend_part_authorize_v1: (args) => {
+      const part = parts[args.p_part_index - 1];
+      part.status = "authorized";
+      return { data: authorizedRow({
+        manual_send_authorization_id: part.authorization, work_item_id: part.work,
+        final_text: part.text, final_text_sha256: sha(part.text),
+      }), error: null };
+    },
+    claim_manual_whatsapp_send_item: (args) => {
+      const part = byWork(args.p_work_item_id);
+      const row = { ...claimedRow(), transport: "wazzup", wazzup_channel_id: ID(60), raw_chat_id: "996700000001" };
+      delete row.waha_session_name;
+      delete row.raw_reply_to;
+      return { data: part ? { ...row, work_item_id: part.work, requested_work_item_id: part.work, attempt_id: part.attempt,
+        manual_send_authorization_id: part.authorization, final_text: part.text, final_text_sha256: sha(part.text) } : row,
+      error: null };
+    },
+    finish_manual_wazzup_send_v1: (args) => ({
+      data: {
+        organization_id: ORG, work_item_id: args.p_work_item_id, attempt_id: args.p_attempt_id, outcome: args.p_outcome,
+        communication_message_id: args.p_outcome === "succeeded" ? MESSAGE : null, provider_identity_private: true,
+        automatic_retry_allowed: false,
+      },
+      error: null,
+    }),
+    ai_autosend_part_record_v1: (args) => {
+      parts[args.p_part_index - 1].status = args.p_outcome;
+      if (args.p_outcome !== "sent") for (const part of parts) if (part.index > args.p_part_index && part.status === "pending") part.status = "skipped";
+      return { data: { decisionId: DECISION, partIndex: args.p_part_index, status: args.p_outcome, replayed: false }, error: null };
+    },
+    ...overrides,
+  });
+  return { database, parts };
+}
+
+/** Wazzup с файлами: что ушло — по порядку; `failOn` — часть, на которой провайдер падает. */
+function fakeFileWazzup({ failOn = null, error = null } = {}) {
+  const sent = [];
+  const send = (kind) => async (input) => {
+    if (failOn !== null && (input.text === failOn || input.contentUri === failOn)) throw error;
+    sent.push({ kind, ...input });
+    return { providerMessageId: WAZZUP_MESSAGE, providerObservedAt: "2026-10-07T21:14:30Z" };
+  };
+  return { sent, resolve: async () => ({ sendText: send("text"), sendFile: send("file") }) };
+}
+
+function partsHarness({ database, wazzup = fakeFileWazzup(), resolvePartFile = async () => FILE_URL, extra = {} }) {
+  const lookups = [];
+  const run = harness({ database, wazzup, extra: {
+    linkOrigin: () => ORIGIN,
+    resolvePartFile: async (_client, organizationId, authorizationId) => {
+      lookups.push([organizationId, authorizationId]);
+      return resolvePartFile(authorizationId);
+    },
+    ...extra,
+  } });
+  return { ...run, wazzup, lookups };
+}
+
+const rpc = (database, name) => database.calls.filter((call) => call.name === name).map((call) => call.args);
+
+test("parts: after the sent answer the package goes in order — text, file by a signed link, link text — each recorded once", async () => {
+  const { database } = partsDatabase();
+  const run = partsHarness({ database });
+  const response = await run.handler(signed());
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { outcome: "sent", code: null, parts: [
+    { index: 1, kind: "text", status: "sent" }, { index: 2, kind: "file", status: "sent" }, { index: 3, kind: "link", status: "sent" },
+  ] });
+  assert.deepEqual(run.wazzup.sent.map(({ kind, text, contentUri }) => [kind, text ?? contentUri]), [
+    ["text", TEXT], ["text", PART_TEXTS[0]], ["file", FILE_URL], ["text", PART_TEXTS[2]],
+  ]);
+  assert.deepEqual(run.lookups, [[ORG, ID(71)]], "only the file part looks a file up");
+  assert.deepEqual(rpc(database, "ai_autosend_part_authorize_v1").map((args) => [args.p_part_index, args.p_provider_status, args.p_link_origin]),
+    [[1, "WAZZUP", ORIGIN], [2, "WAZZUP", ORIGIN], [3, "WAZZUP", ORIGIN]]);
+  assert.deepEqual(rpc(database, "claim_manual_whatsapp_send_item").slice(1).map((args) => args.p_request_id),
+    [1, 2, 3].map((index) => aiAutosendStepId(DECISION, `part-${index}-claim`)), "each part has its own stable key");
+  assert.deepEqual(rpc(database, "ai_autosend_part_record_v1").map((args) => [args.p_part_index, args.p_outcome, args.p_code]),
+    [[1, "sent", null], [2, "sent", null], [3, "sent", null]]);
+});
+
+test("parts: a failed or unknown part is recorded and stops the rest; the answer itself stays sent", async () => {
+  for (const [label, failOn, error, status, code] of [
+    ["refused text", PART_TEXTS[0], new PlatformWazzupProviderError("message_rejected", "failed"), "failed", "message_rejected"],
+    ["timeout on the file", FILE_URL, new PlatformWazzupProviderError("provider_timeout", "unknown"), "unknown", "provider_timeout"],
+  ]) {
+    const { database, parts } = partsDatabase();
+    const run = partsHarness({ database, wazzup: fakeFileWazzup({ failOn, error }) });
+    const response = await run.handler(signed());
+    assert.equal(response.status, 200, label);
+    const body = await response.json();
+    assert.equal(body.outcome, "sent", label);
+    const stopped = parts.findIndex((part) => part.status === status);
+    assert.equal(body.parts[stopped].status, status, label);
+    assert.ok(body.parts.slice(stopped + 1).every((part) => part.status === "skipped"), label);
+    assert.deepEqual(rpc(database, "ai_autosend_part_record_v1").at(-1).p_code, code, label);
+    assert.equal(run.wazzup.sent.length, 1 + stopped, `${label}: nothing after the failed part`);
+  }
+});
+
+test("parts: a file that cannot be linked is recorded as file_unavailable; its «📎 name» caption never goes as text", async () => {
+  for (const [label, resolvePartFile] of [
+    ["lookup fails", async () => { throw new Error("quick_reply_file_link_failed"); }],
+    ["no file behind the part", async () => null],
+  ]) {
+    const { database } = partsDatabase();
+    const run = partsHarness({ database, resolvePartFile });
+    const body = await (await run.handler(signed())).json();
+    assert.equal(body.parts[1].status, "failed", label);
+    assert.deepEqual([rpc(database, "ai_autosend_part_record_v1").at(-1).p_part_index,
+      rpc(database, "ai_autosend_part_record_v1").at(-1).p_code], [2, "file_unavailable"], label);
+    assert.deepEqual(run.wazzup.sent.map((item) => item.kind), ["text", "text"], `${label}: answer and part 1 only`);
+    assert.ok(run.wazzup.sent.every((item) => !String(item.text).startsWith("📎")), label);
+  }
+});
+
+test("parts: the database stops a part (a switch went off) — nothing more is sent", async () => {
+  const { database, parts } = partsDatabase({ overrides: {
+    ai_autosend_part_authorize_v1: () => {
+      parts.forEach((part) => { part.status = "skipped"; });
+      return { data: { authorized: false, reason: "channel_off", reasonRu: "Помощник выключен для этого канала",
+        decisionId: DECISION, status: "skipped" }, error: null };
+    },
+  } });
+  const run = partsHarness({ database });
+  const body = await (await run.handler(signed())).json();
+  assert.deepEqual(body.parts.map((part) => part.status), ["skipped", "skipped", "skipped"]);
+  assert.equal(run.wazzup.sent.length, 1, "only the answer");
+  assert.equal(rpc(database, "ai_autosend_part_record_v1").length, 0);
+});
+
+test("parts: a repeat of a sent decision sends only what is left; with nothing left it is already_finished", async () => {
+  const finished = () => ({ data: replayRow("sent", "succeeded"), error: null });
+  const left = partsDatabase({ statuses: ["sent", "pending", "pending"], overrides: { ai_autosend_authorize_v1: finished } });
+  const run = partsHarness({ database: left.database });
+  const response = await run.handler(signed());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).parts.map((part) => part.status), ["sent", "sent", "sent"]);
+  assert.deepEqual(run.wazzup.sent.map((item) => item.kind), ["file", "text"], "the answer and part 1 do not go again");
+
+  const done = partsDatabase({ statuses: ["sent", "unknown", "skipped"], overrides: { ai_autosend_authorize_v1: finished } });
+  const again = partsHarness({ database: done.database });
+  const refused = await again.handler(signed());
+  assert.equal(refused.status, 409);
+  assert.deepEqual(await refused.json(), { error: { code: "already_finished", status: "sent" } });
+  assert.equal(again.wazzup.sent.length, 0, "an unknown part is never resent");
+});
+
+test("parts: what could not be finished answers 503 parts_pending for the agent to retry", async () => {
+  const cases = [
+    ["the parts cannot be read", { ai_autosend_parts_v1: () => ({ data: null, error: { code: "XX000" } }) }, {}],
+    ["a strange parts answer", { ai_autosend_parts_v1: () => ({ data: { parts: [{ index: 2, kind: "text", status: "pending" }] }, error: null }) }, {}],
+    ["another request holds the part", { ai_autosend_part_authorize_v1: () => ({
+      data: { authorized: false, reason: "already_claimed", decisionId: DECISION, status: "authorized" }, error: null }) }, {}],
+    ["the part record fails", { ai_autosend_part_record_v1: () => ({ data: null, error: { code: "XX000" } }) }, {}],
+  ];
+  for (const [label, overrides, extra] of cases) {
+    const { database } = partsDatabase({ overrides });
+    const run = partsHarness({ database, extra });
+    const response = await run.handler(signed());
+    assert.equal(response.status, 503, label);
+    assert.deepEqual(await response.json(), { error: { code: "parts_pending" } }, label);
+  }
+  // Долгая отправка: после бюджета времени остальные части ждут повтора.
+  let clock = NOW;
+  const { database } = partsDatabase();
+  const run = partsHarness({ database, extra: { now: () => (clock += 9_000) } });
+  assert.equal((await run.handler(signed())).status, 503);
+  assert.ok(run.wazzup.sent.length >= 2 && run.wazzup.sent.length < 4, "some parts went, the rest wait for the retry");
+});
+
+test("parts: nothing of a package goes when the answer did not send, and never on the WAHA path", async () => {
+  const refused = partsDatabase({ overrides: {} });
+  const rejected = partsHarness({ database: refused.database,
+    wazzup: fakeFileWazzup({ failOn: TEXT, error: new PlatformWazzupProviderError("message_rejected", "failed") }) });
+  assert.deepEqual(await (await rejected.handler(signed())).json(), { outcome: "failed", code: "message_rejected" });
+  assert.equal(rpc(refused.database, "ai_autosend_parts_v1").length, 0);
+  const waha = harness();
+  assert.deepEqual(await (await waha.handler(signed())).json(), { outcome: "sent", code: null });
+  assert.equal(waha.database.calls.some((call) => call.name.startsWith("ai_autosend_part")), false);
 });

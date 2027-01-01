@@ -357,7 +357,10 @@ test("the menu check: preview and a missing right never read; the Admin never re
   assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: [] }), false);
   assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: sellerKeys }), false);
   assert.equal(await none.readFinanceSectionAccess(admin), true);
-  assert.equal(none.rpcs.length, 0, "zero RPC calls for preview, no right and the Admin");
+  // «Расходы: вносить и отменять» открывает раздел «Отчёты» (ради вкладки «Расходы»), читать ради этого нечего.
+  assert.equal(await none.readFinanceSectionAccess({ ...accountant, permissionKeys: ["finance.expenses.manage"] }), true);
+  assert.equal(await none.readFinanceSectionAccess({ ...admin, presentationRole: "sales", permissionKeys: ["finance.expenses.manage"] }), false);
+  assert.equal(none.rpcs.length, 0, "zero RPC calls for preview, no right, the Admin and the expenses keeper");
 
   const holder = sourceWith(answer(readJson()));
   assert.equal(await holder.readFinanceSectionAccess(accountant), true);

@@ -12,7 +12,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
-import { isStaffPreview, staffCanAccessRoute, staffCanFinanceTabHint, staffCanSalesTab } from "../src/lib/platform-access.ts";
+import { isStaffPreview, staffCanAccessRoute, staffCanExpensesTab, staffCanFinanceTabHint, staffCanSalesTab } from "../src/lib/platform-access.ts";
 import { salesDynamicsCarry, salesDynamicsHref, salesReportRedirectHref } from "../src/lib/sales-register-navigation.ts";
 import { parseStudentDebts } from "../src/lib/student-debts-contract.ts";
 
@@ -69,6 +69,7 @@ const connected = { status: "available", link: { reportKey: "finance", configure
 async function financePage(actor, tab, { financeRead = connected, debts = { status: "denied" } } = {}) {
   const reads = []; const debtReads = [];
   const SalesTabView = () => null;
+  const ExpensesTabView = () => null;
   const load = loader({
     "@/lib/platform-guards": { requireV3PageActor: async () => actor },
     "@/lib/v3/report-links-source": { readReportLink: async () => { reads.push(1); return financeRead; } },
@@ -78,12 +79,14 @@ async function financePage(actor, tab, { financeRead = connected, debts = { stat
     "@/lib/v3/onec-export-source": { readOnecStatus: async () => ({ status: "denied" }) },
     "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) },
     "@/components/staff/sales-next/SalesTabView": { SalesTabView },
+    "@/components/staff/finance-next/expenses/ExpensesTabView": { ExpensesTabView },
   });
   const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve(tab === null ? {} : { tab }) });
   const sales = element.type === SalesTabView;
+  const expenses = element.type === ExpensesTabView;
   const tabs = element.props.tabs ? renderToStaticMarkup(element.props.tabs) : "";
-  const html = sales ? "" : renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
-  return { sales, tabs, html, reads, debtReads, element };
+  const html = sales || expenses ? "" : renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
+  return { sales, tabs, html, reads, debtReads, element, ExpensesTabView };
 }
 const labels = (tabs) => [...tabs.matchAll(/<a [^>]*>([^<]+)<\/a>/gu)].map((match) => match[1].trim());
 
@@ -98,12 +101,12 @@ test("a salesperson sees only «Отчёт продаж»: no finance tab, no fi
   }
 });
 
-test("the Admin and an accountant who reads the register see the three reports (the Admin also «Главное» and «Отчёт поступления»), the debts live inside «Финансовый отчёт», old addresses still open", async () => {
+test("the Admin and an accountant who reads the register see the three reports and «Расходы» (the Admin also «Главное» and «Отчёт поступления»), the debts live inside «Финансовый отчёт», old addresses still open", async () => {
   for (const actor of [accountantWithRegister, admin]) {
     const first = await financePage(actor, actor === admin ? "sales" : null);
     assert.equal(first.sales, true);
     // «Главное» и «Отчёт поступления» видит только настоящий Admin (16.12.2026: три отчёта — продаж, поступления, финансовый).
-    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", ...(actor === admin ? ["Отчёт поступления"] : []), "Финансовый отчёт"]);
+    assert.deepEqual(labels(first.tabs), [...(actor === admin ? ["Главное"] : []), "Отчёт продаж", ...(actor === admin ? ["Отчёт поступления"] : []), "Финансовый отчёт", "Расходы"]);
     assert.match(first.tabs, /<a aria-current="page"[^>]*href="\/finance\?tab=sales"/u);
     assert.doesNotMatch(first.tabs, /Долги студентов|Отделы|tab=debts|tab=departments/u);
     for (const tab of ["finance", "debts"]) {
@@ -134,17 +137,37 @@ test("on «Финансовый отчёт» each block says its own source: the
   assert.doesNotMatch(failed.html, /Цифры — из CRM/u);
 });
 
-test("an accountant with only finance.read.full sees only «Финансовый отчёт» with the debts inside, never on a dead end", async () => {
+test("an accountant with only finance.read.full sees «Финансовый отчёт» with the debts inside and «Расходы», never on a dead end", async () => {
   for (const tab of [null, "sales", "debts", "unknown"]) {
     const page = await financePage(accountant, tab);
     assert.equal(page.sales, false, `tab=${tab}: no sales tab, no «Нет доступа к отчёту продаж»`);
-    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт"], `tab=${tab}`);
+    assert.deepEqual(labels(page.tabs), ["Финансовый отчёт", "Расходы"], `tab=${tab}`);
     assert.match(page.html, /aria-current="page"[^>]*>Финансовый отчёт</u, `tab=${tab}: the default is the first usable tab`);
     assert.match(page.html, /Отчёт ещё не подключён\./u, `tab=${tab}`);
     assert.doesNotMatch(page.tabs, /tab=sales|Отчёт продаж|Отчёт поступления/u);
   }
   const debts = await financePage(accountant, "finance", { debts: { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } } });
   assert.match(debts.html, /Долгов нет\./u);
+});
+
+test("«Расходы»: «Расходы компании: вносить и отменять» alone opens just that tab; without the finance right or with a refused scope there is none", async () => {
+  const keeper = { ...base, systemRole: "staff", permissionKeys: ["finance.expenses.manage"] };
+  assert.equal(staffCanAccessRoute(keeper, "/finance"), true);
+  assert.equal(staffCanExpensesTab({ ...admin, presentationRole: "sales" }), false, "role preview sees none");
+  for (const tab of [null, "expenses", "finance", "sales"]) {
+    const page = await financePage(keeper, tab, { financeRead: { status: "denied" } });
+    assert.deepEqual(labels(page.tabs), ["Расходы"], `tab=${tab}`);
+    assert.equal(page.element.type, page.ExpensesTabView, `tab=${tab}: the default is the journal`);
+    assert.deepEqual(page.reads, [], "no finance read for a role without finance.read.full");
+    assert.deepEqual(page.debtReads, []);
+  }
+  const both = await financePage(accountant, "expenses");
+  assert.equal(both.element.type, both.ExpensesTabView);
+  const refused = await financePage(accountantWithRegister, "expenses", { financeRead: { status: "denied" } });
+  assert.deepEqual(labels(refused.tabs), ["Отчёт продаж"], "a refused scope of finance.read.full has no journal");
+  const seller = await financePage(salesperson, "expenses");
+  assert.equal(seller.sales, true);
+  assert.deepEqual(labels(seller.tabs), ["Отчёт продаж"]);
 });
 
 test("a holder of finance.read.full whose scope the database refuses (own, direction, ...) keeps only «Отчёт продаж» if she reads the register, otherwise nothing: no menu item, «Нет доступа»", async () => {

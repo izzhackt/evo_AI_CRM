@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { eviSpeakMs, type EviFailure } from "@/lib/portal/evi";
 import type { PortalStrings } from "@/lib/portal/i18n";
 
+import { EviLinks } from "./EviLinks";
 import { EviMascot } from "./EviMascot";
 import { EviResults } from "./EviResults";
 import type { EviMessage } from "./useEviConversation";
@@ -86,6 +87,7 @@ export function EviThread({ strings, messages, round, intro, pending, failure, l
               <p className="pt-evi-bubble">{message.text}</p>
             </div>
             {message.results ? <EviResults results={message.results} strings={strings} /> : null}
+            {message.links && message.links.length > 0 ? <EviLinks links={message.links} strings={strings} /> : null}
           </Fragment>
         );
       })}

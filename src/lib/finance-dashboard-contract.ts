@@ -51,7 +51,8 @@ export function parseFinanceSchedule(raw: unknown, organizationId: string): Fina
   if (new Set(totals.map((t) => t.currency)).size !== totals.length) fail();
   const byCountry = list(r.by_country, 500).map((c) => Object.freeze({ country: text(c.country), currency: currency(c.currency),
     overdueMinor: count(c.overdue_minor), expectedMinor: count(c.expected_minor) }));
-  const talk = list(r.talk, 100).map((item) => {
+  // Не больше 100 просроченных и 100 ближайших.
+  const talk = list(r.talk, 200).map((item) => {
     const amountMinor = count(item.amount_minor);
     if (amountMinor === 0) fail();
     return Object.freeze({ caseId: parseSalesUuid(item.case_id) ?? fail(), studentName: optional(item.student_name),

@@ -4,7 +4,7 @@
  * Что уже ушло, помнит журнал в базе: повторная выгрузка не повторяет отправленное.
  */
 import { onecFile } from "./file.ts";
-import { parseOnecBatch, parseOnecStatus, type OnecBatch, type OnecStatus } from "./model.ts";
+import { parseOnecBatch, parseOnecRelease, parseOnecStatus, type OnecBatch, type OnecStatus } from "./model.ts";
 
 export type OnecRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 export type OnecDelivery =
@@ -46,5 +46,8 @@ export function onecAdapter(rpc: OnecRpc, organizationId: string, transport: One
       deliver(await call("onec_export_run_v1", { p_from: from, p_to: to, p_request_id: requestId }, batch)),
     /** Тот же файл ещё раз. */
     download: async (batchId: string) => deliver(await call("onec_export_batch_v1", { p_batch_id: batchId }, batch)),
+    /** «Разные люди»: пара из списка проверки — не одно и то же, в следующем файле идут обе. */
+    release: (saleId: string, caseId: string) => call("onec_export_unrelated_v1", { p_sale_id: saleId, p_case_id: caseId },
+      (raw) => parseOnecRelease(raw, organizationId)),
   });
 }

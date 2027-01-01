@@ -263,8 +263,8 @@ SELECT pg_temp.aiq_assert(
 SELECT pg_temp.aiq_assert(
   (SELECT bool_and(pg_temp.aiq_scope(tool, '{}') IN ('denied:listing', 'denied:report')) FROM unnest(ARRAY['list_leads',
     'list_conversations', 'list_student_cases', 'payments_summary', 'post_digest', 'search_clients', 'list_tasks',
-    'recent_calls', 'funnel_stats', 'sales_report', 'marketing_report', 'b2b_report', 'list_partners',
-    'some_future_tool']) AS tool),
+    'recent_calls', 'funnel_stats', 'sales_report', 'marketing_report', 'b2b_report', 'admissions_report',
+    'expenses_report', 'list_partners', 'some_future_tool']) AS tool),
   'lists, search, reports and unknown tools are closed to an event run');
 SELECT pg_temp.aiq_assert(
   (SELECT bool_and(pg_temp.aiq_scope(tool, '{}') = 'allowed') FROM unnest(ARRAY['get_my_settings', 'search_knowledge',

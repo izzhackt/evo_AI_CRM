@@ -1,4 +1,5 @@
 import type { SalesRegisterRow } from "@/lib/platform-sales-register-contract";
+import { amountNumber } from "@/lib/money-text";
 import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 import {
   SALES_NO_REMAINDER_TEXT, SALES_STATUS_MISSING_TEXT, salesReportMonth, salesRowContractPaidAt, salesRowNoRemainder, salesRowRemainder,
@@ -9,12 +10,11 @@ import { salesWithdrawalWord } from "@/lib/v3/wording";
 import { salesReceiptFileHref } from "./sales-payment-draft";
 import type { SalesRowData, SalesRowFile } from "./sales-next-types";
 
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 /** Как в таблице отдела: «1 900,00» — без валюты, она в своём столбце. */
 const amount = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const salesAmount = (minor: number | null): string | null => (minor === null ? null : amount.format(minor / 100));
 /** «120 000 KGS»; нет суммы или валюты — null (в ячейке «—»). */
-export const salesMoney = (minor: number | null, currency: string | null): string | null => (minor === null || !currency ? null : `${number.format(minor / 100)} ${currency}`);
+export const salesMoney = (minor: number | null, currency: string | null): string | null => (minor === null || !currency ? null : `${amountNumber(minor / 100)} ${currency}`);
 export const salesTidy = (value: string): string => value.trim().replace(/\s+/gu, " ");
 const ruDate = (date: string | null): string | null => (date ? date.split("-").reverse().join(".") : null);
 const filesOf = (row: SalesRegisterRow, paymentId: string | null): readonly SalesRowFile[] => row.receipts
@@ -43,12 +43,17 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
   // Неразрывные пробелы: на узкой ячейке слово переносится целиком под сумму, а не «по курсу / EVO».
   const contractWord = contractPaid?.byRate ? "по\u00a0курсу\u00a0EVO" : "в валюте договора";
   const remainderMinor = salesRowRemainder(row, ctx.rates);
-  const remainder = remainderMinor === null ? null : salesMoney(remainderMinor, row.serviceCostCurrency);
+  // Оплачено больше стоимости — «Переплата N», а не долг с минусом (проверка 30.12.2026, №14).
+  const over = remainderMinor !== null && remainderMinor < 0;
+  const left = remainderMinor === null ? null : salesMoney(Math.abs(remainderMinor), row.serviceCostCurrency);
+  const remainder = over && left ? `Переплата ${left}` : left;
   const noRemainder = salesRowNoRemainder(row, ctx.rates);
   // С доплатами остаток — это стоимость минус всё оплаченное, а не только первая оплата.
   const total = salesRowExtras(row).length ? salesRowPaidTotal(row, ctx.rates) : null;
   const allPaid = total && salesMoney(total.minor, row.serviceCostCurrency);
   const allPaidWord = total?.byRate ? "оплачено с доплатами по\u00a0курсу\u00a0EVO" : "оплачено с доплатами";
+  /** Из чего посчитан остаток, когда это не одна первая оплата. */
+  const paidWords = allPaid ? `${allPaidWord} ${allPaid}` : contract ? `оплачено ${contractWord} ${contract}` : null;
   const why = noRemainder === null ? null : SALES_NO_REMAINDER_TEXT[noRemainder];
   const word = row.withdrawal ? salesWithdrawalWord(row.withdrawal.kind) : null;
   return {
@@ -86,8 +91,9 @@ export function salesRowData(row: SalesRegisterRow, ctx: Readonly<{
     paidContract: contract ? `${contract} ${contractWord}` : null,
     paidMinor: row.paidMinor,
     remainder,
-    remainderTitle: why ?? (remainder && allPaid ? `${remainder}: стоимость ${cost} − ${allPaidWord} ${allPaid}`
-      : remainder && contract ? `${remainder}: стоимость ${cost} − оплачено ${contractWord} ${contract}` : remainder),
+    remainderTitle: why ?? (remainder && paidWords
+      ? over ? `${remainder}: ${paidWords} при стоимости ${cost}` : `${remainder}: стоимость ${cost} − ${paidWords}`
+      : remainder),
     noRemainder: why,
     reviewText: review.state === "review" ? review.reasons.join(", ") : review.state === "checked" ? "Сверено" : review.state === "status_missing" ? SALES_STATUS_MISSING_TEXT : "В архиве",
     reviewTone: review.state === "review" ? "review" : "quiet",

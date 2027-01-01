@@ -1,0 +1,17 @@
+{
+  "tools": [
+    "get_my_settings",
+    "list_partners",
+    "get_partner",
+    "add_partner",
+    "add_partner_contact",
+    "update_partner",
+    "draft_partner_message",
+    "add_partner_note",
+    "stop_partner",
+    "search_catalog",
+    "search_knowledge",
+    "get_company_facts",
+    "notify_staff"
+  ]
+}

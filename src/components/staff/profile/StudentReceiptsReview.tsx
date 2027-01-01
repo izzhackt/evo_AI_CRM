@@ -6,8 +6,12 @@ import { useActionState, useState } from "react";
 
 import { StatusBadge } from "@/components/kit/StatusBadge";
 import { fieldLabelCls, inputCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
+import { AmountInput } from "../blocks/AmountInput";
+import { casePaymentOverpayment } from "../blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "../blocks/SaveConfirm";
 import { acceptStudentReceiptAction, rejectStudentReceiptAction } from "@/lib/platform-student-receipts-actions";
-import { financeMoney } from "@/lib/platform-case-agreement-contract";
+import { financeMoney, type CaseAgreement } from "@/lib/platform-case-agreement-contract";
 import type { StudentReceipt, StudentReceiptActionState } from "@/lib/platform-student-receipts-contract";
 
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
@@ -38,7 +42,7 @@ const NEW_DUE = "__new__";
  * Подходящего платежа нет (или нет вовсе) - «Создать платёж на эту сумму»: подпись, сумма и валюта из чека (можно поправить), платёж и
  * принятие чека - один шаг.
  */
-function AcceptForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onDone: () => void }>) {
+function AcceptForm({ receipt, agreement, onDone }: Readonly<{ receipt: StudentReceipt; agreement: CaseAgreement | null; onDone: () => void }>) {
   const router = useRouter();
   const [requestId] = useState(() => crypto.randomUUID());
   const initialDue = receipt.dues.find((due) => due.id === receipt.paymentObligationId)
@@ -64,8 +68,10 @@ function AcceptForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
   );
   const locked = pending || state.status === "saved";
   const shownCurrency = creating ? currency : due?.currency ?? receipt.currency;
+  // Оплата больше договора — сначала вопрос (проверка 30.12.2026, №14).
+  const confirm = useSaveConfirm((form) => (agreement ? casePaymentOverpayment(agreement, form) : null));
   return (
-    <form action={action} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-accept">
+    <form ref={keepFormValues} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-accept">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="receipt_id" value={receipt.id} />
       <input type="hidden" name="payment_obligation_id" value={creating ? "" : dueId} />
@@ -89,7 +95,7 @@ function AcceptForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
         <div className={`grid gap-3 ${creating ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)]" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
           <label className="block">
             <span className={fieldLabelCls}>Сумма</span>
-            <input name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" defaultValue={minorToInput(receipt.amountMinor)} className={inputCls} />
+            <AmountInput name="amount" required positive defaultValue={minorToInput(receipt.amountMinor)} className={inputCls} />
           </label>
           {creating ? (
             <label className="block">
@@ -111,6 +117,7 @@ function AcceptForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
           <button type="button" className={QUEUE_SECONDARY} disabled={locked} onClick={onDone}>Отмена</button>
         </div>
       </fieldset>
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={locked} />
       {state.status !== "idle" && state.status !== "saved" ? (
         <p role="alert" className="t-body-compact text-danger">{state.message ?? MESSAGES[state.status]}</p>
       ) : null}
@@ -139,7 +146,7 @@ function RejectForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
   );
   const locked = pending || state.status === "saved";
   return (
-    <form action={action} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-reject">
+    <form ref={keepFormValues} action={action} className="grid max-w-xl gap-3 pt-2" data-testid="student-receipt-reject">
       <input type="hidden" name="request_id" value={requestId} />
       <input type="hidden" name="receipt_id" value={receipt.id} />
       <fieldset disabled={locked} className="grid gap-3">
@@ -159,7 +166,7 @@ function RejectForm({ receipt, onDone }: Readonly<{ receipt: StudentReceipt; onD
   );
 }
 
-function Row({ receipt, showStudent, today }: Readonly<{ receipt: StudentReceipt; showStudent: boolean; today: string }>) {
+function Row({ receipt, showStudent, today, agreement }: Readonly<{ receipt: StudentReceipt; showStudent: boolean; today: string; agreement: CaseAgreement | null }>) {
   const [mode, setMode] = useState<"none" | "accept" | "reject">("none");
   return (
     <li className="flex min-w-0 flex-col gap-1 py-3" data-testid="student-receipt-row" data-receipt-id={receipt.id}>
@@ -182,7 +189,7 @@ function Row({ receipt, showStudent, today }: Readonly<{ receipt: StudentReceipt
         {" · "}{receipt.originalFilename}
       </p>
       {receipt.canReview ? (
-        mode === "accept" ? <AcceptForm receipt={receipt} onDone={() => setMode("none")} />
+        mode === "accept" ? <AcceptForm receipt={receipt} agreement={agreement} onDone={() => setMode("none")} />
           : mode === "reject" ? <RejectForm receipt={receipt} onDone={() => setMode("none")} />
             : (
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -199,16 +206,18 @@ function Row({ receipt, showStudent, today }: Readonly<{ receipt: StudentReceipt
  * «Чеки на проверке»: чек от студента ещё не деньги. Сотрудник открывает файл, принимает (сумма, дата и платёж подтверждаются или
  * поправляются) либо отклоняет с причиной. Принятие создаёт оплату, итоги «Оплачено/Осталось» пересчитываются.
  */
-export function StudentReceiptsReview({ receipts, showStudent, today, emptyText }: Readonly<{
+export function StudentReceiptsReview({ receipts, showStudent, today, emptyText, agreement = null }: Readonly<{
   receipts: readonly StudentReceipt[];
   showStudent: boolean;
   today: string;
   emptyText?: string;
+  /** Договор дела: по нему «Принять» переспрашивает оплату больше договора; в списке без дела — null. */
+  agreement?: CaseAgreement | null;
 }>) {
   if (receipts.length === 0) return emptyText ? <p className="py-2.5 t-body-compact text-fg-3">{emptyText}</p> : null;
   return (
     <ul className="divide-y divide-border border-t border-border" data-testid="student-receipts">
-      {receipts.map((receipt) => <Row key={receipt.id} receipt={receipt} showStudent={showStudent} today={today} />)}
+      {receipts.map((receipt) => <Row key={receipt.id} receipt={receipt} showStudent={showStudent} today={today} agreement={agreement} />)}
     </ul>
   );
 }

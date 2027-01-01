@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
+import ts from 'typescript';
+import * as manageContract from '../src/lib/university-manage-contract.ts';
+import * as organizationTime from '../src/lib/platform-organization-time.ts';
+import * as studyCountries from '../src/lib/study-countries.ts';
+import { planImport } from '../scripts/catalog/import-catalog-costs.mjs';
 import { normalizeManageQuery, isManageTimestamp, parseManageCursor, parseManageRoute, parseManageListContext, manageListContext, manageListHref, manageEditorHref, parseManageDraftPage } from '../src/lib/university-manage-contract.ts';
 const id = n => `11111111-1111-4111-8111-${String(n).padStart(12,'0')}`;
 const time = '2026-09-21T10:00:00.123456Z';
@@ -76,4 +82,80 @@ test('navigation lifecycle preserves a filtered page across each editor and rese
  const searched=route(new URLSearchParams({q:'other'}).toString());
  assert.deepEqual(searched,{kind:'index',index:{q:'other',cursor:null}});
  assert.deepEqual(route(''),{kind:'index',index:{q:'',cursor:null}});
+});
+
+// QA №73: с полуночи до 6:00 по Бишкеку день по UTC ещё вчерашний. Города, курсы, стоимость и новая карточка вуза берут
+// день по Бишкеку; с ним же сравнивают действие сохранения и база (миграция 520).
+const rpcCalls = [];
+globalThis.__catalogueNightRpc = rpcCalls;
+const stubUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
+// Действие сохранения географии с подменёнными сессией, кешем и базой.
+registerHooks({ resolve(specifier, context, next) {
+  if (!context.parentURL?.endsWith('/catalog-geography-actions.ts')) return next(specifier, context);
+  if (specifier === './platform-guards') return { shortCircuit: true, url: stubUrl(`export async function requirePlatformStaffActor(){return {systemRole:'admin',permissionKeys:[],assignments:[],presentationRole:null,organizationId:'${id(1)}'};}`) };
+  if (specifier === 'next/cache') return { shortCircuit: true, url: stubUrl('export function revalidatePath(){} export function revalidateTag(){}') };
+  if (specifier === './supabase/server') return { shortCircuit: true, url: stubUrl('export async function createSupabaseServerClient(){return {schema(){return {async rpc(name,args){globalThis.__catalogueNightRpc.push({name,args});return {data:null,error:{code:"XX000"}};}};}};}') };
+  if (specifier === './server/action-form-fields') return { shortCircuit: true, url: new URL('../src/lib/server/action-form-fields.ts', import.meta.url).href };
+  return next(specifier, context);
+} });
+const pageElement = async (file, params) => {
+  const require = createRequire(import.meta.url);
+  const stubs = {
+    '@/lib/platform-guards': { requireV3PageActor: async () => ({ organizationId: id(1) }) },
+    '@/lib/platform-access': { isStaffPreview: () => false, staffHasPermission: () => true },
+    '@/lib/platform-organization-time': organizationTime,
+    '@/lib/study-countries': studyCountries,
+    '@/lib/university-manage-contract': manageContract,
+    '@/lib/platform-university-catalog': { universityUuid: (value) => value },
+    '@/lib/v3/university-source': { readStaffUniversities: async () => ({ items: [{ content, version: 1 }] }) },
+    '@/lib/v3/catalog-geography-source': { canManageCatalogGeography: () => true, canConfirmAgencyCosts: () => true, geographyPhotoBase: () => '', readStaffCatalogGeography: async () => ({ cities: [], countries: [] }), readStaffInstitutionGeography: async () => null, readStaffCatalogGeographyBrowse: async () => null },
+    'next/navigation': { notFound: () => { throw new Error('not found'); }, redirect: () => { throw new Error('redirect'); } },
+  };
+  // Остальное страница только передаёт дальше: вместо частей интерфейса — пустые заглушки.
+  const empty = new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : () => null) });
+  const code = ts.transpileModule(readFileSync(new URL(`../src/app/(staff)/universities/${file}/page.tsx`, import.meta.url), 'utf8'), { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText;
+  const compiled = { exports: {} };
+  new Function('require', 'module', 'exports', code)((name) => stubs[name] ?? (name === 'react/jsx-runtime' || name.startsWith('node:') ? require(name) : empty), compiled, compiled.exports);
+  return compiled.exports.default({ params: Promise.resolve(params), searchParams: Promise.resolve(params) });
+};
+const propValue = (node, read) => {
+  if (Array.isArray(node)) { for (const child of node) { const found = propValue(child, read); if (found !== undefined) return found; } return undefined; }
+  if (!node || typeof node !== 'object' || !node.props) return undefined;
+  return read(node.props) ?? propValue(Object.values(node.props), read);
+};
+test('at night the city, rate and cost forms offer the Bishkek day, the save action takes it and refuses tomorrow', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T19:30:00.000Z') }); // 2 января, 01:30 по Бишкеку
+  const { mutateCatalogGeographyAction } = await import('../src/lib/catalog-geography-actions.ts');
+  const offered = [];
+  for (const [file, params] of [['rates', {}], ['cities', { new: 'CN' }], ['[id]', { id: id(3) }]]) {
+    offered.push(propValue(await pageElement(file, params), (props) => props.today));
+  }
+  const save = (asOf) => {
+    const form = new FormData();
+    form.set('operation', 'fx_rate_set'); form.set('request_id', id(2));
+    form.set('payload', JSON.stringify({ currency: 'CNY', asOf, unitsPerUsd: 7.1, sourceName: null, sourceUrl: null }));
+    return mutateCatalogGeographyAction({ status: 'idle', requestId: '', operation: null, reason: null }, form);
+  };
+  for (const day of offered) await save(day);
+  const tomorrow = await save('2027-01-03');
+  // Предложенный день по Бишкеку (по UTC ещё 1 января) дошёл до базы, а завтрашний действие отклонило само.
+  assert.deepEqual(offered, ['2027-01-02', '2027-01-02', '2027-01-02']);
+  assert.deepEqual(rpcCalls.map((call) => call.args.p_as_of), offered);
+  assert.equal(tomorrow.status, 'invalid');
+  assert.equal(propValue(await pageElement('manage', { new: '1' }), (props) => props.content?.verifiedOn), '2027-01-02');
+});
+test('at night the cost import takes a file dated today in Bishkek and refuses tomorrow', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T19:30:00.000Z') }); // 2 января, 01:30 по Бишкеку
+  // Одна строка агентства с подтверждением и один курс: три даты файла.
+  const problems = (day) => planImport({
+    schemaVersion: 1,
+    rows: [{ importKey: 'night:1', institutionId: id(3), costKind: 'tuition', period: 'year', amountMin: '1000', currency: 'CNY',
+      sourceKind: 'agency', sourceName: 'Synthetic agency', sourceUrl: 'https://agency.example.org/fees', verifiedOn: day,
+      confirmation: { confirmedOn: day, reason: 'Synthetic confirmation' } }],
+    fxRates: [{ currency: 'CNY', asOf: day, unitsPerUsd: '7.1', sourceName: 'Synthetic bank' }],
+  }, { fileSha256: '0'.repeat(64), organizationId: id(1) }).problems;
+  assert.deepEqual(problems('2027-01-02'), []);
+  assert.equal(problems('2027-01-03').length, 3);
 });

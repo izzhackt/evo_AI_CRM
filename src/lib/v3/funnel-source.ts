@@ -12,6 +12,7 @@ import {
   type PlatformSalesStageEntry,
   type PlatformSalesStageEntryCursor,
 } from "@/lib/platform-sales-stage-entries";
+import { readTestLeadIds } from "@/lib/platform-lead-test";
 import { ORG_TIMEZONE } from "@/lib/v3/period";
 import { readAllCanonicalSalesLeads } from "@/lib/v3/pipeline-source";
 import { readCompletedSalesHandoffs } from "@/lib/v3/sales-handoff-source";
@@ -445,10 +446,16 @@ export async function readPeriodDashboard(
   // Role preview: the handoff projection refuses it (the Admin's broader
   // visibility must not leak), so «Переданы» is omitted, not zero.
   const handedRead = !isStaffPreview(actor);
-  const handedLeadIds = handedRead && cohort.length > 0
-    ? await readCompletedSalesHandoffs(actor, [...cohortLeadIds])
-    : new Set<string>();
-  const rows = cohort.map((row) => datedLead(row, qualifiedLeadIds, handedLeadIds));
+  const [handedLeadIds, testLeadIds] = await Promise.all([
+    handedRead && cohort.length > 0
+      ? readCompletedSalesHandoffs(actor, [...cohortLeadIds])
+      : new Set<string>(),
+    readTestLeadIds(actor, [...cohortLeadIds]),
+  ]);
+  // Тестовый лид в числа не входит (№46). Пометки не прочитались (`null`) — считаются все, как раньше.
+  const rows = cohort
+    .filter((row) => !testLeadIds?.has(row.leadId))
+    .map((row) => datedLead(row, qualifiedLeadIds, handedLeadIds));
   const days = span(period.from, period.to);
   return {
     figures: periodFigures(rows, period, handedRead),

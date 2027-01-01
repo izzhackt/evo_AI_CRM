@@ -99,8 +99,9 @@ export function DetailSheet({
           </div>
           {description ? <SheetDescription>{description}</SheetDescription> : null}
         </SheetHeader>
-        <ScrollArea className="flex-1" viewportProps={{ tabIndex: 0, role: "region", "aria-label": title, className: "focus-visible:-outline-offset-2! focus-visible:shadow-none!" }}>
-          <div className="px-5 py-4">{children}</div>
+        {/* Radix заворачивает содержимое в `display: table`, и длинное слово без пробелов растягивает панель за край. */}
+        <ScrollArea className="flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!" viewportProps={{ tabIndex: 0, role: "region", "aria-label": title, className: "focus-visible:-outline-offset-2! focus-visible:shadow-none!" }}>
+          <div className="px-5 py-4 break-words">{children}</div>
         </ScrollArea>
         {footer ? <SheetFooter>{footer}</SheetFooter> : null}
       </SheetContent>

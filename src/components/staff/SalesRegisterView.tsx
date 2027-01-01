@@ -8,6 +8,7 @@ import type { ActivePlatformActor } from "@/lib/platform-auth";
 import type { SalesRegisterWorkspace, SalesRegisterRow } from "@/lib/platform-sales-register-contract";
 import { SalesRecordLeadFact, SalesRecordLeadMenu } from "./SalesRecordLeadLink";
 import { readSalesRegisterPage } from "@/lib/v3/sales-register-page";
+import { amountNumber } from "@/lib/money-text";
 import { salesMoneyParts } from "@/lib/sales-register-money-view";
 import { SalesPeriodStepper } from "./sales-report/SalesPeriodStepper";
 import { SalesReportToolbar } from "./sales-report/SalesReportToolbar";
@@ -30,8 +31,7 @@ import { SidePanel } from "./panel/SidePanel";
 import { salesManagersHref, type SalesReportQuery, type SalesSaleSlice } from "@/lib/sales-register-navigation";
 export type { SalesReportQuery } from "@/lib/sales-register-navigation";
 
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-const money = (minor: number | null, currency: string | null) => minor === null || !currency ? null : `${number.format(minor / 100)} ${currency}`;
+const money = (minor: number | null, currency: string | null) => minor === null || !currency ? null : `${amountNumber(minor / 100)} ${currency}`;
 const dateLabel = (date: string | null) => date ? date.split("-").reverse().join(".") : "Дата не указана";
 const rowDate = salesDay;
 const tidy = (value: string) => value.trim().replace(/\s+/gu, " ");
@@ -236,9 +236,9 @@ function MoneySummary({ workspace, summary, basis, reason, filtered, yearOnly, f
             {lines.map((line) => (
               <tr key={line.currency} data-money-line={line.currency}>
                 <th scope="row" className={`${label} t-item text-fg`}>{line.currency}</th>
-                <td className={`${value} text-fg`}>{number.format(line.cost / 100)}</td>
-                <td className={`${value} text-fg`}>{number.format(line.paid / 100)}</td>
-                {summary ? <td className={`${value} font-medium text-fg`}>{line.rest === null ? "—" : number.format(line.rest / 100)}</td> : null}
+                <td className={`${value} text-fg`}>{amountNumber(line.cost / 100)}</td>
+                <td className={`${value} text-fg`}>{amountNumber(line.paid / 100)}</td>
+                {summary ? <td className={`${value} font-medium text-fg`}>{line.rest === null ? "—" : amountNumber(line.rest / 100)}</td> : null}
               </tr>
             ))}
             {summary?.cross.map((pair) => (
@@ -480,7 +480,7 @@ export async function SalesRegisterView({ actor, query, dynamics = null }: { act
           <p className="min-w-0 t-body-compact text-fg"><span className="break-words font-medium">{saved.applicantName}</span>
             <span className="text-fg-2"> · {dateLabel(saved.signingDate)} · {money(saved.serviceCostMinor, saved.serviceCostCurrency) ?? "Не уточнено"}</span></p>
           {canOpenSavedCase && savedCaseId ? <Link href={`/profile?case=${encodeURIComponent(savedCaseId)}`} className={`${btnGhostCls} min-h-11`}>Открыть дело</Link>
-            : saved.leadId ? <Link href={`/profile?id=${encodeURIComponent(saved.leadId)}`} className={`${btnGhostCls} min-h-11`}>Открыть дело</Link> : null}
+            : saved.leadId ? <Link href={`/profile?id=${encodeURIComponent(saved.leadId)}`} className={`${btnGhostCls} min-h-11`}>Открыть лида</Link> : null}
         </div>
       </section> : null}
       {!workspace ? <div role="alert" className="mt-8 space-y-3 border-s-2 border-border ps-4 t-body-compact text-fg-2">

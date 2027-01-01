@@ -1,9 +1,11 @@
 "use client";
 
+import { AmountInput } from "@/components/staff/blocks/AmountInput";
+import { inputCls } from "@/components/ui";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SALE_CONDITION_CURRENCIES, type LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
-import { decimal } from "@/lib/lead-sale-conditions-form-values";
+import { minorToAmount } from "@/lib/admissions-direct-student-contract";
 import type { ConditionsEdit } from "@/lib/v3/inbox-lead-pane-edit";
 
 /** Поля правки трёх групп условий на месте. Имена полей — те, что читает `editFromForm`. */
@@ -12,7 +14,9 @@ const PERIODS = [["year", "в год"], ["program", "за программу"]] 
 function MoneyFields({ minor, currency, label }: Readonly<{ minor: number | null; currency: string | null; label: string }>) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-      <Input name="amount" inputMode="decimal" autoComplete="off" defaultValue={minor === null ? "" : decimal(String(minor))} aria-label={label} />
+      <div className="min-w-0">
+        <AmountInput name="amount" autoComplete="off" defaultValue={minor === null ? "" : minorToAmount(minor).replace(/\s/gu, "")} aria-label={label} className={inputCls} />
+      </div>
       <NativeSelect name="currency" defaultValue={currency ?? ""} aria-label="Валюта">
         <option value="">—</option>
         {SALE_CONDITION_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}

@@ -485,6 +485,7 @@ function documentsClient(router) {
     if (id === "next/link") return { default: () => null };
     if (id === "next/navigation") return { useRouter: () => router };
     if (id === "@/components/icons") return { Icon: () => null };
+    if (id === "@/components/staff/blocks/keep-form-values") return compile("src/components/staff/blocks/keep-form-values.ts", () => undefined);
     if (id === "@/components/ui") {
       return { btnGhostCls: "btn-ghost", inputCls: "input", fieldLabelCls: "label" };
     }
@@ -592,9 +593,17 @@ test("V3 documents client shows an honest retry for a failed read and a quiet li
 });
 
 test("the document add region stays open for an emptied checklist: no toggle, so it must not stay hidden", () => {
-  const client = source("src/components/staff/profile/ProfileDocumentsClient.tsx");
-  assert.match(client, /hidden=\{!\(addOpen \|\| checklistEmpty\)\}/u);
-  assert.match(client, /canChangeChecklist && !checklistEmpty \? \(\s*<button/u);
+  const { ProfileDocumentsClient } = documentsClient({ refresh() {} });
+  const render = (checklistEmpty) => {
+    const tree = ProfileDocumentsClient({
+      groups: [], uploadAccess: "allowed", studentCaseId: CASE_ID,
+      createRequestId: "33333333-3333-4333-8333-333333333333", today: "2026-09-28", checklistEmpty,
+    });
+    const byTestId = (testId) => findElements(tree, (node) => node.props?.["data-testid"] === testId);
+    return { region: byTestId("v3-document-add")[0], toggles: byTestId("v3-document-add-toggle").length };
+  };
+  assert.deepEqual([render(true).region.props.hidden, render(true).toggles], [false, 0]);
+  assert.deepEqual([render(false).region.props.hidden, render(false).toggles], [true, 1]);
 });
 
 test("328 pins the 068 review wrapper by md5 and only adds the shortcut for a case without a portal", async () => {

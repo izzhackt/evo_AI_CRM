@@ -65,16 +65,16 @@ test("просмотр роли администратором — сама ро
 test("список в просмотре роли: только её агенты, сводка за 7 дней — суммы по ним же (как у базы)", () => {
   const stats = (runs7d, costCents7d, draftsPending) => ({ runs7d, runsRunning: 0, failed7d: 1, actions7d: 0, costCents7d, draftsPending, lastRunAt: null, lastRunStatus: null, lastDigestAt: null, runsPerDay14: [] });
   const agents = AI_AGENT_CATALOG.map((entry, index) => ({ ...entry, enabled: index < 4, autoSend: false, model: "claude-sonnet-5-5", hasInstructionsOverride: false, sync: {}, stats: stats(10 + index, 100 * (index + 1), index) }));
-  const list = { agents, org: { responsibleMembershipId: null, responsibleName: null }, summary: { enabled: 4, runs7d: 91, costCents7d: 2800, draftsPending: 21 }, canManage: false, isAdmin: false, now: "2026-11-29T10:00:00.000Z" };
+  const list = { agents, org: { responsibleMembershipId: null, responsibleName: null }, summary: { enabled: 4, runs7d: 108, costCents7d: 3600, draftsPending: 28 }, canManage: false, isAdmin: false, now: "2026-11-29T10:00:00.000Z" };
   const sales = aiAgentsListOnly(list, ["sales"]);
   assert.deepEqual(sales.agents.map((agent) => agent.key), ["sales"]);
   assert.deepEqual(sales.summary, { enabled: 1, runs7d: 11, costCents7d: 200, draftsPending: 1 }, "числа шапки — только «Продаж»");
   const curator = aiAgentsListOnly(list, ["curator-my", "curator-cn"]);
   assert.deepEqual(curator.agents.map((agent) => agent.key), ["curator-cn", "curator-my"]);
   assert.deepEqual(curator.summary, { enabled: 2, runs7d: 25, costCents7d: 700, draftsPending: 5 });
-  assert.deepEqual(aiAgentsListOnly(list, AI_AGENT_CATALOG.map((entry) => entry.key)).summary, { enabled: 4, runs7d: 91, costCents7d: 2800, draftsPending: 21 }, "все агенты — та же сводка, что у базы");
+  assert.deepEqual(aiAgentsListOnly(list, AI_AGENT_CATALOG.map((entry) => entry.key)).summary, { enabled: 4, runs7d: 108, costCents7d: 3600, draftsPending: 28 }, "все агенты — та же сводка, что у базы");
   assert.deepEqual(aiAgentsListOnly(list, []).agents, []);
-  assert.equal(list.agents.length, 7, "исходный список не меняется");
+  assert.equal(list.agents.length, 8, "исходный список не меняется");
 });
 
 test("чтения раздела: сотруднику — ровно то, что отобрала база, и её отказ в чужом агенте; в просмотре роли лишних убирает приложение", async () => {
@@ -94,7 +94,7 @@ test("чтения раздела: сотруднику — ровно то, ч�
     assert.equal((await readAiAgent(globalThis.__aia.actor, "curator-my")).status, "available");
     assert.deepEqual(await readAiAgent(globalThis.__aia.actor, "curator-cn"), { status: "denied" });
   });
-  // Просмотр роли: база отвечает как администратору — всеми семью.
+  // Просмотр роли: база отвечает как администратору — всеми восемью.
   const everything = reads(fixtures.LIST);
   for (const [presentationRole, keys, foreign] of [["sales", [], "sales"], ["admissions", CURATORS, "sales"]]) {
     await asStaff(person({ ...ADMIN, presentationRole }, 9), everything, async () => {
@@ -104,7 +104,7 @@ test("чтения раздела: сотруднику — ровно то, ч�
       assert.equal(everything.staffRpc.called("ai_agents_get_v1").length, before, "чужого агента роли у базы и не спрашивают");
     });
   }
-  await asStaff(person(ADMIN, 10), everything, async () => assert.equal(keysOf(await readAiAgents(globalThis.__aia.actor)).length, 7));
+  await asStaff(person(ADMIN, 10), everything, async () => assert.equal(keysOf(await readAiAgents(globalThis.__aia.actor)).length, 8));
 });
 
 test("?run= страницы агента: запуск другого агента — «такого нет»; свой запуск и отказы базы — как прочитаны", () => {
@@ -552,6 +552,27 @@ test("«Включён» в списке агентов: действие сам
   const odd = saving();
   assert.equal((await flip(ADMIN_PERSON, odd, { enabled: "maybe" })).code, "invalid_input");
   assert.equal(odd.staffRpc.calls.length, 0);
+});
+
+test("новый бюджет запуска «Партнёров» сразу уходит в Claude (расписание держит свой бюджет), у остальных агентов — нет", async () => {
+  const actions = await sectionActions();
+  const fixtures = createRequire(import.meta.url)("./e2e/ai-agents-next-fixtures.cjs").makeFixtures(AI_AGENT_CATALOG);
+  const save = async (key) => {
+    const detail = fixtures.detail(key);
+    const w = powered({
+      ai_agents_get_v1: () => ({ data: { ...detail, sync: { ...detail.sync, claudeAgentId: "agent_role00001" } } }),
+      ai_agents_update_v1: () => ({ data: { key, configVersion: 8, changed: ["runBudgetUsd"] } }),
+    });
+    const answer = await asStaff(ADMIN_PERSON, w, () => actions.updateAiAgentAction(AI_AGENTS_IDLE,
+      formOf({ request_id: REQUEST, key, expected_version: "7", patch: JSON.stringify({ runBudgetUsd: 1 }) })));
+    return { answer, synced: w.service.called("ai_agent_runtime_sync_claim_v1").length > 0 };
+  };
+
+  const other = await save("sales");
+  assert.deepEqual([other.answer.status, other.answer.message, other.synced], ["saved", "Сохранено.", false]);
+  const partners = await save("b2b");
+  assert.equal(partners.answer.status, "saved");
+  assert.equal(partners.synced, true, "после записи идёт отправка настроек в Claude");
 });
 
 test("окно помощника у чата: пока агенты выключены, его видит только администратор", async () => {

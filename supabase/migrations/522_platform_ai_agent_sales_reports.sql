@@ -1,4 +1,4 @@
--- 513: инструменты отчётов ОП у агента «Директор» (задача владельца 31.12.2026: «агент для отчетов ОП… инструменты и всё
+-- 522 (номер временный): инструменты отчётов ОП у агента «Директор» (задача владельца 31.12.2026: «агент для отчетов ОП… инструменты и всё
 -- такое, чтобы он давал хорошие отчёты… по продажам»). НОМЕР ВРЕМЕННЫЙ: окончательный назначает ведущая сессия перед слиянием.
 --
 -- Что расходилось с экранами CRM (сверка 31.12.2026):
@@ -23,10 +23,10 @@
 -- Ничего не включает и не отправляет.
 BEGIN;
 
-DO $a513_guard$
+DO $asr_guard$
 BEGIN
   IF to_regprocedure('platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a513_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.telephony_report_v1(uuid,date,date)') IS NULL
     OR to_regprocedure('platform.student_debts_v2(uuid)') IS NULL
@@ -39,8 +39,10 @@ BEGIN
     OR to_regprocedure('platform_private.sales_manager_label_key(text)') IS NULL
     OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
     OR to_regprocedure('platform_private.marketing_cohort(uuid,date,date)') IS NULL
+    OR to_regprocedure('platform_private.lead_is_partner(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.b2b_partner_chat(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.telephony_work_seconds_between(timestamptz,timestamptz,smallint[],time,time)') IS NULL THEN
-    RAISE EXCEPTION 'a513_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   -- sales_report и funnel_stats переписываются целиком: другое тело — значит их меняли после этой миграции, отказ.
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
@@ -48,18 +50,18 @@ BEGIN
       IS DISTINCT FROM '290ca55732b696fcea6d681855d6d5ee'
     OR (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
         WHERE p.oid = 'platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)'::REGPROCEDURE)
-      IS DISTINCT FROM '18ffe5d662986924c4c952cc2de6dfed' THEN
-    RAISE EXCEPTION 'a513_tool_body_drift' USING ERRCODE = '55000';
+      IS DISTINCT FROM '96b793669bee0326d5bce21b8564511e' THEN
+    RAISE EXCEPTION 'agent_sales_reports_tool_body_drift' USING ERRCODE = '55000';
   END IF;
 END
-$a513_guard$;
+$asr_guard$;
 
 -- Замена фрагмента тела функции: якорь обязан встретиться ровно один раз, иначе миграция падает.
-CREATE FUNCTION pg_temp.a513_once(p_body TEXT, p_old TEXT, p_new TEXT, p_label TEXT)
+CREATE FUNCTION pg_temp.asr_once(p_body TEXT, p_old TEXT, p_new TEXT, p_label TEXT)
 RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
   IF length(p_body) - length(replace(p_body, p_old, '')) <> length(p_old) THEN
-    RAISE EXCEPTION 'a513_anchor_drift:%', p_label USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_anchor_drift:%', p_label USING ERRCODE = '55000';
   END IF;
   RETURN replace(p_body, p_old, p_new);
 END
@@ -68,12 +70,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 1. «Звонки»: ядро отчёта без проверки прав, экранная функция — прежние проверки и вызов ядра.
 -- ---------------------------------------------------------------------------
-DO $a513_telephony$
+DO $asr_telephony$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
+  body := pg_temp.asr_once(body, $gate$  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
    WHERE a.organization_id = p_organization_id AND a.platform_role IS DISTINCT FROM 'student' LIMIT 1;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
@@ -84,7 +86,7 @@ BEGIN
        'telephony.report.read.own', 'organization', p_organization_id) THEN
     RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
   v_all := p_all;
   SELECT p_membership_id AS membership_id INTO v_actor;
 $core$, 'telephony.gate');
@@ -92,7 +94,7 @@ $core$, 'telephony.gate');
     || 'p_all BOOLEAN, p_membership_id UUID) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS '
     || quote_literal(body);
 END
-$a513_telephony$;
+$asr_telephony$;
 
 CREATE OR REPLACE FUNCTION platform.telephony_report_v1(
   p_organization_id UUID,
@@ -130,12 +132,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2. «Долги студентов»: так же.
 -- ---------------------------------------------------------------------------
-DO $a513_debts$
+DO $asr_debts$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.student_debts_v2(uuid)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  body := pg_temp.asr_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
   FROM platform.current_actor_authority() a
   WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
     AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
@@ -148,15 +150,15 @@ BEGIN
   THEN
     RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
 $core$, 'debts.gate');
   -- Экран берёт 500 крупнейших строк (в любых валютах), инструменту нужны все: сомы в мелких единицах иначе вытесняют доллары.
-  body := pg_temp.a513_once(body, $top$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT 500$top$,
+  body := pg_temp.asr_once(body, $top$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT 500$top$,
     $all$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT p_row_limit$all$, 'debts.limit');
   EXECUTE 'CREATE FUNCTION platform_private.student_debts_core_v1(p_organization_id UUID, p_row_limit INTEGER DEFAULT 500) '
     || 'RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
 END
-$a513_debts$;
+$asr_debts$;
 
 CREATE OR REPLACE FUNCTION platform.student_debts_v2(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -183,12 +185,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2б. «Получено за месяц» («Отчёты» → «Главное», 446/499): так же.
 -- ---------------------------------------------------------------------------
-DO $a513_received$
+DO $asr_received$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  body := pg_temp.asr_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
   FROM platform.current_actor_authority() a
   WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
     AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
@@ -201,12 +203,12 @@ BEGIN
   THEN
     RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
 $core$, 'received.gate');
   EXECUTE 'CREATE FUNCTION platform_private.reports_month_received_core_v1(p_organization_id UUID, p_year INTEGER, '
     || 'p_month INTEGER) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
 END
-$a513_received$;
+$asr_received$;
 
 CREATE OR REPLACE FUNCTION platform.reports_month_received_v1(p_organization_id UUID, p_year INTEGER, p_month INTEGER)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -234,11 +236,11 @@ REVOKE ALL ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DAT
   platform_private.student_debts_core_v1(UUID, INTEGER), platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON FUNCTION platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER) IS
-  '513: расчёт «Получено за месяц» (446/499) без проверки прав; зовут только reports_month_received_v1 и инструмент агента sales_report.';
+  'Расчёт «Получено за месяц» (446/499) без проверки прав; зовут только reports_month_received_v1 и инструмент агента sales_report.';
 COMMENT ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, BOOLEAN, UUID) IS
-  '513: расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
+  'Расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
 COMMENT ON FUNCTION platform_private.student_debts_core_v1(UUID, INTEGER) IS
-  '513: расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
+  'Расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
 
 -- Имена менеджеров как в меню «Отчёта продаж» (499): таблица владельца, иначе самое частое написание по всем записям.
 -- Один расчёт для sales_report и student_debts: «Асель» и «асель.» — один человек в обоих.
@@ -271,7 +273,7 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON FUNCTION platform_private.sales_transfer_day_v1(UUID) IS
-  '513: день переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+  'День переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
 
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
@@ -396,6 +398,8 @@ BEGIN
     FROM platform.leads l
     LEFT JOIN transferred t ON t.lead_id = l.id
     WHERE l.organization_id = p_organization_id AND NOT l.is_test
+      -- Лид, закрытый кнопкой «Это партнёр», не лид продаж (514, как в прежней функции).
+      AND NOT platform_private.lead_is_partner(l.organization_id, l.id)
       AND (NOT p_args ? 'source'
         OR CASE WHEN t.lead_id IS NULL THEN l.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
@@ -525,7 +529,8 @@ BEGIN
         || 'дни занижены, конверсия неточна: по ним не оценить работу менеджеров и не судить о росте или падении.') END,
     'cohort', (SELECT jsonb_build_object('rule',
           'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
-          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Перенесённые из прежней системы входят '
+          || '«Отчёта продаж», прямого добавления студента и закрытых как «Это партнёр» (тестовые входят). Лиды на этапе '
+          || '«Сотрудничество» входят и считаются квалифицированными. Перенесённые из прежней системы входят '
           || '(сколько их — of_them_from_previous_crm), не входят только карточки, что телефония завела по звонку '
           || '(from_calls); with_calls — вместе с ними, это числа «Маркетинга». qualified — стоит на этапе «Лид '
           || 'квалифицирован» или дальше, переходил в него или передан; meeting и met — встреча назначена и проведена по '
@@ -653,7 +658,8 @@ BEGIN
       WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
       ORDER BY m.created_at, m.id LIMIT 1) f
       ON f.direction = 'inbound' AND f.created_at >= v_from_ts AND f.created_at < v_to_ts
-    WHERE NOT c.is_test),
+    -- Чат партнёра (514) не новый клиент: в скорости первого ответа продаж его нет.
+    WHERE NOT c.is_test AND NOT platform_private.b2b_partner_chat(p_organization_id, c.id)),
   replies AS MATERIALIZED (
     SELECT n.id, n.owner_id, r.created_at AS reply_at,
       CASE WHEN r.created_at IS NULL THEN NULL
@@ -669,6 +675,7 @@ BEGIN
     'waiting_chats', (SELECT jsonb_build_object(
         'rule', 'как «Сегодня» → «Ждут»: последнее сообщение от клиента, мы не ответили; клиент ещё не студент; сейчас',
         'total', count(*),
+        'b2b_partner_chats', count(*) FILTER (WHERE platform_private.b2b_partner_chat(p_organization_id, w.id)),
         'by_age', jsonb_build_object(
           'under_1h', count(*) FILTER (WHERE v_now - w.since < INTERVAL '1 hour'),
           'from_1h_to_24h', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '1 hour' AND v_now - w.since < INTERVAL '24 hours'),
@@ -688,7 +695,8 @@ BEGIN
             FROM (SELECT * FROM waiting WHERE since >= v_now - INTERVAL '7 days' ORDER BY since, id LIMIT 10) t), '[]'::JSONB))
       FROM waiting w),
     'first_reply', (SELECT jsonb_build_object(
-        'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды не считаются): минуты до нашего первого сообщения',
+        'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды и чаты партнёров не считаются): минуты до '
+          || 'нашего первого сообщения',
         'minutes_are', CASE WHEN v_settings.organization_id IS NULL THEN 'календарные' ELSE 'рабочие по часам телефонии' END,
         'new_chats', count(*), 'answered', count(x.reply_at), 'not_answered', count(*) - count(x.reply_at),
         'median_minutes', round(percentile_cont(0.5) WITHIN GROUP (ORDER BY x.minutes)::NUMERIC),
@@ -808,26 +816,26 @@ GRANT EXECUTE ON FUNCTION
   platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) TO service_role;
 
 COMMENT ON FUNCTION platform.ai_agent_tool_sales_activity_v1(UUID, TEXT, JSONB) IS
-  '513: только агент «director»: ждущие чаты (правило «Сегодня»), скорость первого ответа, звонки периода без номеров.';
+  'Только агент «director»: ждущие чаты (правило «Сегодня»), скорость первого ответа, звонки периода без номеров.';
 COMMENT ON FUNCTION platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) IS
-  '513: только агент «director»: итоги «Долгов студентов» и крупнейшие долги.';
+  'Только агент «director»: итоги «Долгов студентов» и крупнейшие долги.';
 
 -- ---------------------------------------------------------------------------
 -- 8. Запуск по событию читает только свой диалог, лид или дело: отчётов по всей организации в нём нет.
 -- ---------------------------------------------------------------------------
-DO $a513_scope$
+DO $asr_scope$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $old$  IF v_events = 0 THEN
+  body := pg_temp.asr_once(body, $old$  IF v_events = 0 THEN
     RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
   END IF;
 $old$, $new$  IF v_events = 0 THEN
     RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
   END IF;
 
-  -- 513: отчёты по всей организации не относятся ни к одному чату, лиду или делу.
+  -- Отчёты по всей организации не относятся ни к одному чату, лиду или делу.
   IF p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts') THEN
     RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'report');
   END IF;
@@ -836,12 +844,12 @@ $new$, 'scope.report');
     || 'p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '''' AS '
     || quote_literal(body);
 END
-$a513_scope$;
+$asr_scope$;
 
 -- ---------------------------------------------------------------------------
 -- Проверка в конце: определитель, пустой search_path, права.
 -- ---------------------------------------------------------------------------
-DO $a513_verify$
+DO $asr_verify$
 DECLARE f REGPROCEDURE;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
@@ -860,7 +868,7 @@ BEGIN
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
-      RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_function: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
@@ -872,7 +880,7 @@ BEGIN
     IF NOT has_function_privilege('service_role', f::OID, 'EXECUTE')
       OR has_function_privilege('authenticated', f::OID, 'EXECUTE') OR has_function_privilege('anon', f::OID, 'EXECUTE')
       OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
-      RAISE EXCEPTION 'a513_verify_tool_grant: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_tool_grant: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
@@ -883,17 +891,17 @@ BEGIN
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
-      RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_core_grant: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   IF NOT has_function_privilege('authenticated', 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated', 'platform.student_debts_v2(uuid)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated',
       'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE') THEN
-    RAISE EXCEPTION 'a513_verify_screen_grant' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_verify_screen_grant' USING ERRCODE = '55000';
   END IF;
 END
-$a513_verify$;
+$asr_verify$;
 
 NOTIFY pgrst, 'reload schema';
 

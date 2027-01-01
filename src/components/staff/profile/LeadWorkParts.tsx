@@ -10,9 +10,11 @@ import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { buildV3InboxHref } from "@/lib/v3/inbox-href";
 import { callRecordingItems, callbackDayBounds, type LeadCallsState } from "@/lib/v3/telephony-lead-calls";
 import { DIAL_TOUCH_HINT, type DialOptions } from "@/lib/v3/telephony-dial";
+import { storedPhoneText } from "@/lib/admissions-direct-student-contract";
 import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "@/lib/sales-pipeline-steps";
 import { stageTrack } from "@/lib/v3/stages";
 import type { CaseAgreementReadResult } from "@/lib/v3/case-agreement-source";
+import type { LeadTimelineEvent } from "@/lib/v3/lead-timeline";
 import { cabinetWords } from "@/lib/v3/cabinet-wording";
 import { leadTestWords, source as sourceWord, sourceUnderLabel } from "@/lib/v3/wording";
 
@@ -24,6 +26,7 @@ import { dueWordOf } from "../queue/due-bucket";
 import { TaskComposerDialog } from "../tasks/TaskComposerDialog";
 import { TaskComposerContextMark, type TaskComposerPageContext } from "../tasks/task-composer-context";
 import { FeedCall, FeedEvent, FeedNote } from "./FeedRow";
+import { FeedJournal } from "./FeedJournal";
 import { handoffFootnote, handoffStripView, stripCaseMoney, type StripCaseMoney, type StripText } from "./handoff-strip-view";
 import { LeadConditionsCard, LeadEducationCard, LeadWishesCard, SaleConditionsRevisionProvider } from "./LeadCardFieldsForm";
 import { EditGroup } from "./EditGroup";
@@ -112,6 +115,8 @@ export type LeadWorkPartsInput = Readonly<{
    * решены базой, `mapped` — сопоставлен ли сотрудник в ВАТС); `off` и отсутствие — кнопки нет.
    */
   dial?: DialOptions | null;
+  /** События CRM (432): этап, ответственный, задачи — те же, что в ленте чата, в окне этой страницы заметок. */
+  timeline?: readonly LeadTimelineEvent[] | null;
   /**
    * Задачи, связанные с лидом (`lead_staff_task_links`), читаются, пока шага воронки нет: «Что дальше» называет открытую
    * задачу вместо «Шаг не задан». null и отсутствие — не читались или не прочитались.
@@ -197,7 +202,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   const agreement = financeVisible && input.agreement?.status === "ok" ? input.agreement.agreement : null;
   const caseMoney: StripCaseMoney | null = agreement ? stripCaseMoney(agreement)
     : draft.paidPercent !== null && draft.paidPercent > 0
-      ? { contractUploadedAt: null, firstPaymentOn: null, paidText: `оплачено ${draft.paidPercent}%` } : null;
+      ? { contractUploadedAt: null, firstPaymentOn: null, paidText: `оплачено ${draft.paidPercent}%${draft.paidBasis === "schedule" ? " по графику" : ""}` } : null;
   // Предупреждение полосы ведёт к действию, которое этот сотрудник может сделать; нет действия — нет предупреждения.
   const strip = stripRead ? handoffStripView(stripRead, {
     now: input.now,
@@ -309,9 +314,9 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   ) : (
     <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-body-compact text-fg" data-testid="v3-lead-next-step">
       {sales.lead.nextActionText
-        ? <span className="min-w-0 break-words">{sales.lead.nextActionText}</span>
+        ? <span className="min-w-0 [overflow-wrap:anywhere]">{sales.lead.nextActionText}</span>
         : openTask ? (
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             <Link href={`/tasks?task=${encodeURIComponent(openTask.id)}`} className="-my-3 inline-flex min-h-11 items-center text-fg underline underline-offset-4 hover:text-fg-2">{openTask.title}</Link>
             <span className="text-fg-2"> · открытая задача{openTasks.length > 1 ? ` и ещё ${openTasks.length - 1}` : ""}</span>
           </span>
@@ -396,7 +401,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
           {profile.phone || profile.email ? <>
             {profile.phone ? (
               <a href={`tel:${profile.phone.replace(/[^\d+]/gu, "")}`} className="flex min-h-11 w-fit items-center gap-1.5 tabular-nums text-fg underline-offset-4 hover:underline">
-                <Icon name="phone" size={16} className="shrink-0 text-fg-3" />{profile.phone}
+                <Icon name="phone" size={16} className="shrink-0 text-fg-3" />{storedPhoneText(profile.phone)}
               </a>
             ) : null}
             {profile.email ? (
@@ -478,7 +483,9 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
     events.push({ key: "acceptance", at: stripRead.acceptance.at,
       text: decision === "accepted" ? "Куратор принял дело" : decision === "declined" ? "Куратор отклонил передачу" : "Куратор просит уточнить передачу" });
   }
-  const feed = leadFeed(input.notes.rows, events, firstNotesPage, callRows);
+  // Передача уже названа строкой полосы выше — из журнала её повтор не берём.
+  const journal = (input.timeline ?? []).filter((event) => !(event.code === "handoff_completed" && stripRead?.handoff));
+  const feed = leadFeed(input.notes.rows, events, firstNotesPage, callRows, journal);
   const notesWritable = !preview;
   // Результат звонка нажимает тот, кому его дала база (`resultEditable`); просмотр роли ничего не пишет.
   const callResultBounds = callbackDayBounds(today);
@@ -503,7 +510,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   ) : null;
   const composer = notesWritable ? (
     <LeadNoteComposer key={`${input.notes.subject.leadId ?? ""}:${input.notes.subject.studentCaseId ?? ""}`}
-      subject={input.notes.subject} requestId={input.requestIds.note} />
+      subject={input.notes.subject} requestId={input.requestIds.note} guardLeave />
   ) : null;
   // Общая разметка строк с Student 360 (`FeedRow`): одна метка, один край текста.
   const feedRows = feed.map((item, index) => {
@@ -516,6 +523,7 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
     if (item.kind === "event") {
       return <FeedEvent key={`event:${item.event.key}`} text={item.event.text} at={item.at} label={leadMoment(item.at, input.now)} />;
     }
+    if (item.kind === "journal") return <FeedJournal key={`journal:${item.event.key}`} event={item.event} label={leadMoment(item.at, input.now)} />;
     // Записи (T6): прочитала база — блок записи под строкой («Слушать» или слова состояния); не прочитала —
     // слова состояния в мелкой строке, как в T5. Просмотр роли записей не воспроизводит (выдача пишет в журнал).
     const recordings = preview ? null : callRecordings?.[item.call.callId] ?? null;

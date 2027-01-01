@@ -10,10 +10,16 @@ import {
   ADMISSIONS_PIPELINE_FILE_KEYS,
   admissionsMoveTargets,
   admissionsPipelineDirectionOfCountry,
+  boardStageHint,
+  boardStageLabel,
+  boardStageNames,
+  caseColumn,
   columnFor,
   columnForSteps,
   entryStage,
   isStageOnBoard,
+  moveWritesNothing,
+  admissionsNarrowStage,
   parseAdmissionsPipelineFile,
   pipelineStepsFor,
   stageLabel,
@@ -38,6 +44,7 @@ import {
   parseStaffOwnDirections,
 } from "../src/lib/v3/admissions-pipeline-country.ts";
 import { admissionsBoardReturnHref, parseAdmissionsBoardReturnTo } from "../src/lib/v3/admissions-board-return.ts";
+import { admissionsStageFilterSteps, admissionsStageFilterWord } from "../src/lib/v3/stages.ts";
 import { CHECK_STAGE_KEYS_401, widenedBy401 } from "./helpers/migration-401-stage-keys.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -215,7 +222,12 @@ test("move rule: a step off the case's board is refused", () => {
   // предлагает шаг колонки делу, чей шаг на доске не стоит (Китай: `new` → «Сбор документов»).
   const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
   assert.match(engine, /if \(!target\.remove && !isStageOnBoard\(target\.stage, admissionsPipelineDirectionOfCountry\(previousRow\.targetCountry\)\)\) \{/u);
-  assert.match(engine, /if \(!target\.remove && \(target\.stage === previousStage \|\| \(via === "drag" && target\.stage === columnFor\(previousStage, direction\)\)\)\) return;/u);
+  const chinese = { pipelineStage: "new", targetCountry: "CN" };
+  assert.equal(moveWritesNothing(chinese, "documents", "drag", "CN"), true, "бросок в свою колонку не пишет");
+  assert.equal(moveWritesNothing(chinese, "documents", "menu", "CN"), false, "явный выбор этой колонки в меню переводит дело");
+  assert.equal(moveWritesNothing(chinese, "documents", "drag", null), true, "на «Все страны» карточка стоит там же");
+  assert.equal(moveWritesNothing(chinese, "new", "menu", null), true, "тот же шаг");
+  assert.equal(moveWritesNothing(chinese, "visa", "drag", null), false);
   // Меню «Переместить в…» (`admissionsMoveTargets`): все шаги доски одним списком — и поступление, и виза с выездом
   // (одна доска, 15.12.2026), — кроме шага самого дела и шагов, которых нет на доске его страны.
   const keys = (board, row) => admissionsMoveTargets(board, row).map((step) => step.key);
@@ -227,6 +239,39 @@ test("move rule: a step off the case's board is refused", () => {
     ["documents", "ready_to_submit", "confirmed", "visa", "predeparture", "arrived"], "«Все страны»: китайскому делу — только шаги Китая");
   assert.deepEqual(keys("PL", { pipelineStage: "visa", targetCountry: "PL" }), ["ready_to_submit", "confirmed", "insurance", "predeparture"]);
   assert.deepEqual(keys(null, { pipelineStage: "new", targetCountry: null }), ADMISSIONS_PIPELINE_STAGES.filter((stage) => stage !== "new"));
+});
+
+test("without one country («Все страны», «Европа», «Этап» without a country) a step shows the words of all its countries (№8)", () => {
+  assert.equal(boardStageLabel("ready_to_submit", null), "Подача / Готовы к подаче");
+  assert.equal(boardStageLabel("documents", null), "Сбор документов / Документы");
+  assert.equal(boardStageLabel("insurance", null), "Мед. страховка", "one word when the countries agree");
+  assert.equal(boardStageLabel("confirmed", "CZ"), "Жильё", "a country board keeps its own word");
+  assert.equal(boardStageLabel("intake", null), null);
+  assert.equal(boardStageHint("ready_to_submit", null), null, "two words fit the header, nothing to hint");
+  assert.equal(boardStageHint("confirmed", "CZ"), null);
+  // Three words or more would make a four-line header: the word of the shared file, and every name in the hint.
+  assert.equal(boardStageLabel("confirmed", "EUROPE"), "Поступление подтверждено");
+  assert.equal(boardStageHint("confirmed", "EUROPE"), "Приглашение / Жильё / Поступление подтверждено");
+  assert.equal(boardStageLabel("predeparture", null), "Подготовка к выезду");
+  assert.equal(boardStageHint("predeparture", null), "Билеты & выезд / Подготовка к выезду / Билет / Подготовка к вылету");
+  // Whatever word a case shows on its own board, the names of the general column of the same step include it.
+  for (const board of ADMISSIONS_PIPELINE_DIRECTIONS) {
+    for (const step of pipelineStepsFor(board)) {
+      assert.ok(boardStageNames(step.key, null).includes(step.label), `${board} ${step.key}`);
+    }
+  }
+  // The move menu of the general board names the steps like its columns.
+  const words = (board, row) => admissionsMoveTargets(board, row).map((step) => step.label);
+  assert.ok(words(null, { pipelineStage: "documents", targetCountry: "CN" }).includes("Подача / Готовы к подаче"));
+  assert.ok(words("CN", { pipelineStage: "documents", targetCountry: "CN" }).includes("Подача"));
+  // The «Этап» filter of «Студенты»: general words without a country, the country's own word with one.
+  const option = (direction) => admissionsStageFilterSteps(direction).find((step) => step.key === "ready_to_submit").label;
+  assert.equal(option(null), "Подача / Готовы к подаче");
+  assert.equal(option("EUROPE"), "Подача / Готовы к подаче");
+  assert.equal(option("CN"), "Подача");
+  assert.equal(option("MY"), "Готовы к подаче");
+  assert.equal(admissionsStageFilterWord("ready_to_submit", null), "Подача / Готовы к подаче");
+  assert.equal(admissionsStageFilterWord("ready_to_submit", "CN"), "Подача");
 });
 
 test("the board places every card by columnFor and takes its steps from the «Страна» filter", () => {
@@ -404,4 +449,24 @@ test("цвета этапов доски (04.12.2026): у каждого код�
   assert.ok(![...colours.values()].includes("#d70217"), "красный бренда — не цвет этапа");
   const extra = [...css.matchAll(/--stage-([a-z_]+): #/gu)].map(([, code]) => code).filter((code) => !ADMISSIONS_PIPELINE_STAGES.includes(code));
   assert.deepEqual(extra, [], "лишних цветов для несуществующих этапов нет");
+});
+
+test("a card stands on a shared board where its own case shows it (№8)", () => {
+  const card = (pipelineStage, targetCountry) => ({ pipelineStage, targetCountry });
+  // Италия и Китай не имеют шага `new`: в деле «Сбор документов», значит и на «Все страны» — он же.
+  assert.equal(caseColumn(card("new", "IT"), null), "documents");
+  assert.equal(caseColumn(card("new", "CN"), "EUROPE"), "documents");
+  // Чехия начинает с подачи: не «Новые».
+  assert.equal(caseColumn(card("new", "CZ"), null), "ready_to_submit");
+  // Где шаг есть, колонка его; без известной страны — как есть.
+  assert.equal(caseColumn(card("new", "MY"), null), "new");
+  assert.equal(caseColumn(card("new", null), null), "new");
+  assert.equal(caseColumn(card("ddv", "IT"), "IT"), "ddv");
+});
+
+test("the narrow board opens on the column that holds the card, not on its stored stage (№8)", () => {
+  // Итальянское дело в `new` на «Все страны» стоит в «Сбор документов» — узкий вид открывает эту колонку, а не пустые «Новые».
+  assert.equal(admissionsNarrowStage(null, [{ pipelineStage: "new", targetCountry: "IT" }], null), "documents");
+  assert.equal(admissionsNarrowStage("EUROPE", [{ pipelineStage: "new", targetCountry: "CZ" }], null), "ready_to_submit");
+  assert.equal(admissionsNarrowStage(null, [{ pipelineStage: "new", targetCountry: "MY" }], null), "new");
 });

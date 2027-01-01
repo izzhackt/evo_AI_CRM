@@ -110,7 +110,7 @@ export function AdmissionsBoardNext(props: AdmissionsBoardProps & Readonly<{ tru
             <div role="group" aria-label="Воронка поступления" className="grid min-w-0 gap-3 @[43.75rem]:overflow-x-auto @[43.75rem]:[grid-template-columns:repeat(var(--board-cols),minmax(208px,1fr))]"
               style={{ "--board-cols": board.stages.length + (completedData ? 1 : 0) } as React.CSSProperties}>
               {board.stages.map((stage) => (
-                <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} direction={board.direction} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
+                <AdmissionsColumnNext key={stage} stage={stage} title={board.stageWord(stage) ?? stage} hint={board.stageHint(stage)} direction={board.direction} showCurator={board.showCurator} visibleNarrow={stage === board.narrowStage} returnTo={returnTo}
                   rows={cards.filter((row) => board.columnOf(row) === stage)} onMove={(studentCaseId, target) => board.moveCard(studentCaseId, target, "menu")}
                   completeLabel={completedData?.canComplete ? completedData.label : null} onComplete={setCompleting} />
               ))}

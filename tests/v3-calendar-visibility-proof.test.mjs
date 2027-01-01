@@ -13,6 +13,7 @@ import * as dueBucket from "../src/components/staff/queue/due-bucket.ts";
 import * as queueButtons from "../src/components/staff/queue/queue-buttons.ts";
 import * as composerRequestId from "../src/components/staff/tasks/composer-request-id.ts";
 import * as composerDraft from "../src/components/staff/tasks/composer-draft.ts";
+import * as viewAs from "../src/lib/view-as.ts";
 
 /*
  * Э7 «Один способ создать задачу»: календарь создаёт задачу тем же диалогом
@@ -58,6 +59,7 @@ const composer = compile("src/components/staff/tasks/TaskComposerDialog.tsx", id
   if (id === "@/lib/platform-admissions-task-actions") return { createPlatformAdmissionsTaskAction: unavailableAction };
   if (id === "@/lib/v3/task-case-actions") return { readTaskCaseAssigneesAction: unavailableAction };
   if (id === "@/lib/v3/task-composer-actions") return { readTaskComposerAssigneesAction: unavailableAction };
+  if (id === "@/lib/view-as") return viewAs;
   if (id === "./ComposerDeadlineField") return deadline;
   if (id === "./TaskCasePicker") return casePicker;
   if (id === "./composer-request-id") return composerRequestId;

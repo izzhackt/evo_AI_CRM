@@ -115,7 +115,8 @@ export async function readKnowledgeCaseDocuments(
     return [{
       versionId: version.documentVersionId,
       caseId,
-      name: version.originalFilename,
+      // Пункт чек-листа рядом с именем файла: «ok.pdf» сам по себе не говорит, паспорт это или аттестат.
+      name: `${slot.requirementLabel} · ${version.originalFilename}`,
       size: humanSize(version.byteSize),
       addedAt: DAY_MONTH.format(new Date(version.finalizedAt)),
       downloadReady: version.downloadReady,

@@ -25,6 +25,7 @@
  */
 import type { LeadHandoffStrip } from "../../../lib/sales-numbers-contract.ts";
 import type { CaseAgreement } from "../../../lib/platform-case-agreement-contract.ts";
+import { amountNumber } from "../../../lib/money-text.ts";
 import { dayInOrganizationTimezone } from "../../../lib/platform-task-deadline.ts";
 import { salesStage } from "../../../lib/sales-pipeline-steps.ts";
 
@@ -116,11 +117,9 @@ export const AWAITING_ANSWER = "ждёт ответа";
 /** Итог предупреждения о записи отчёта: одно слово для всех трёх случаев. */
 const NOT_IN_PLAN = " — в план месяца не считается";
 
-const amount = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-
 /** Сумма и валюта не разрываются переносом: «600 USD». */
 function money(value: number, currency: string | null): string {
-  return currency ? `${amount.format(value)}\u00a0${currency}` : amount.format(value);
+  return currency ? `${amountNumber(value)}\u00a0${currency}` : amountNumber(value);
 }
 
 /** Дата `YYYY-MM-DD` → ДД.ММ; другой год — ДД.ММ.ГГ (DESIGN.md: «03.01.27»). */
@@ -161,7 +160,7 @@ export function stripCaseMoney(agreement: Pick<CaseAgreement,
   return Object.freeze({
     contractUploadedAt: agreement.contractCurrent?.uploadedAt ?? null,
     paidText: received && oneCurrency
-      ? `оплачено ${amount.format(Number(paid) / 100)} из ${money(Number(agreement.costMinor) / 100, agreement.costCurrency)}`
+      ? `оплачено ${amountNumber(Number(paid) / 100)} из ${money(Number(agreement.costMinor) / 100, agreement.costCurrency)}`
       : null,
     firstPaymentOn: received ? payments.map((payment) => payment.occurredOn).sort()[0] ?? null : null,
   });

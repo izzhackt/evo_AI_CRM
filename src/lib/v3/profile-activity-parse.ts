@@ -5,6 +5,7 @@
  */
 import type { ProfileEvent } from "../../components/staff/profile/types.ts";
 import { parseCaseDirectionChange } from "../platform-case-direction-change.ts";
+import { parseCaseClosureDetail, parseCaseStageChange } from "../platform-case-event-detail.ts";
 import { parseCaseDocumentDetail, parseCaseEventAuthor } from "../platform-case-history-detail.ts";
 import { isCasePaymentAction, parseCasePaymentDetail } from "../platform-case-payment-detail.ts";
 import { journalEvent } from "./wording.ts";
@@ -29,6 +30,9 @@ const PAYMENT_KEY = "payment_detail";
 // время, название и решение — только у событий документов и только у читателя с правом на документы.
 const AUTHOR_KEY = "author";
 const DOCUMENT_KEY = "document_detail";
+// Перенос по доске несёт коды этапов, закрытие дела — код итога; читаются только у своего действия, остальное не мешает.
+const STAGE_KEY = "stage_change";
+const CLOSURE_KEY = "closure_detail";
 export const PROFILE_ACTIVITY_PAGE_SIZE = 50;
 
 export function parseProfileActivityCursor(at: string, id: string): ProfileActivityCursor | null {
@@ -86,17 +90,21 @@ export function parseProfileActivityPage(data: unknown, organizationId: string, 
     if (carriesDocument && (kind !== "documents" || !carriesAuthor)) return fail();
     const documentDetail = carriesDocument ? parseCaseDocumentDetail(row[DOCUMENT_KEY]) : null;
     if (carriesDocument && !documentDetail) return fail();
+    const stageChange = row.action === "case.pipeline.move" ? parseCaseStageChange(row[STAGE_KEY]) : null;
+    const closure = row.action === "case.lifecycle.change" ? parseCaseClosureDetail(row[CLOSURE_KEY]) : null;
     const timestamp = row.occurred_at;
     if (timestamp !== null && (typeof timestamp !== "string"
       || !parseProfileActivityCursor(timestamp, id))) return fail();
+    // Задача открывается на «Задачах», как из списков дела: там у выполненной есть результат и «Вернуть», а в панели
+    // «Календаря» их нет.
     const query = kind === "task"
-      ? new URLSearchParams({ case: studentCaseId, task: targetId })
+      ? new URLSearchParams({ case: studentCaseId, task: targetId, kind: "case" })
       : kind === "conversation"
         ? new URLSearchParams({ conversation: targetId })
         : new URLSearchParams({ case: studentCaseId, tab: String(kind) });
     return Object.freeze({
       id, transition: row.action, role: "", at: timestamp === null ? null : DATE.format(new Date(timestamp as string)),
-      href: `${kind === "task" ? "/calendar" : kind === "conversation" ? "/inbox" : "/profile"}?${query}`,
+      href: `${kind === "task" ? "/tasks" : kind === "conversation" ? "/inbox" : "/profile"}?${query}`,
       changedFields: fields,
       targetKind: kind as NonNullable<ProfileEvent["targetKind"]>,
       occurredAt: timestamp as string | null,
@@ -105,6 +113,8 @@ export function parseProfileActivityPage(data: unknown, organizationId: string, 
       ...(paymentDetail ? { paymentDetail } : {}),
       ...(author !== undefined ? { author } : {}),
       ...(documentDetail ? { documentDetail } : {}),
+      ...(stageChange ? { stageChange } : {}),
+      ...(closure ? { closure } : {}),
     });
   });
   let nextCursor: ProfileActivityCursor | null = null;

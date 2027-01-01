@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Boundary suite for migration 513 (отчёты ОП «Директора»). Runs right after it, matched by name, in one transaction that is
+-- Boundary suite for the sales reports migration of «Директор» (отчёты ОП). Runs right after it, matched by name, in one transaction that is
 -- rolled back. Synthetic data only: no provider, no network, no real person, number or chat.
 --
 -- Proves: the director's report tools count the same things as the screens — sales_report returns the rows of «Отчёт продаж»
@@ -25,7 +25,7 @@ BEGIN
 END
 $sr513_auth_role$;
 
-\echo SR513_SUITE_START
+\echo AI_AGENT_SALES_REPORTS_SUITE_START
 
 CREATE FUNCTION pg_temp.sr_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
   SELECT ('51300000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
@@ -247,6 +247,40 @@ FROM (VALUES
   (11, 7, 'inbound', TIMESTAMPTZ '2026-10-08 10:00+06'), (12, 7, 'outbound', TIMESTAMPTZ '2026-10-08 11:00+06'),
   (10, 6, 'inbound', (SELECT now_at FROM sr_clock) - INTERVAL '10 days'))
   AS m(ord, chat, direction, at);
+
+-- B2B (514): лид 3013 закрыт кнопкой «Это партнёр» — его нет ни в когорте, ни в закрытых. Чат 4008 привязан к партнёру:
+-- в «Ждут» он есть (как на экране), а в скорости первого ответа продаж его нет.
+INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
+SELECT pg_temp.sr_id(3100 + n), pg_temp.sr_id(1), 'SR513 Fictional contact ' || n,
+  platform_private.normalize_person_name('SR513 Fictional contact ' || n), '+9965505131' || lpad(n::TEXT, 2, '0'),
+  platform_private.normalize_person_phone('+9965505131' || lpad(n::TEXT, 2, '0')), 'active'
+FROM generate_series(13, 14) n;
+INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key,
+  lifecycle_state, created_at, updated_at, is_test)
+VALUES (pg_temp.sr_id(3013), pg_temp.sr_id(1), pg_temp.sr_id(3113), pg_temp.sr_id(302), 'new', 'whatsapp', 'disqualified',
+  '2026-10-13 10:00+06', '2026-10-13 10:00+06', FALSE);
+INSERT INTO platform_private.b2b_partners(id, organization_id, name, name_key, kind, source)
+VALUES (pg_temp.sr_id(3500), pg_temp.sr_id(1), 'SR513 Fictional school', 'sr513 fictional school', 'school', 'manual');
+INSERT INTO platform_private.b2b_closed_leads(organization_id, lead_id, partner_id, closed_at)
+VALUES (pg_temp.sr_id(1), pg_temp.sr_id(3013), pg_temp.sr_id(3500), '2026-10-14 12:00+06');
+INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, action, resource_type, resource_id,
+  after_state, reason, request_id, created_at)
+VALUES (pg_temp.sr_id(1), 'system', 'sr513', 'lead.lifecycle.change', 'lead', pg_temp.sr_id(3013),
+  '{"lifecycle":"closed","reason":"other"}', 'synthetic', pg_temp.sr_id(3340), '2026-10-14 12:00+06');
+INSERT INTO platform.communication_conversations(id, organization_id, responsible_sales_membership_id, queue, subject,
+  current_scope_id, current_scope_version, created_from_webhook_event_id, canonical_client_id, sales_authority_source,
+  wazzup_channel_id)
+VALUES (pg_temp.sr_id(4008), pg_temp.sr_id(1), pg_temp.sr_id(301), 'sales', 'SR513 chat 8', pg_temp.sr_id(401), 1,
+  pg_temp.sr_id(4108), pg_temp.sr_id(3114), 'platform_intake', pg_temp.sr_id(9001));
+INSERT INTO platform_private.b2b_partner_conversations(organization_id, conversation_id, partner_id, linked_by)
+VALUES (pg_temp.sr_id(1), pg_temp.sr_id(4008), pg_temp.sr_id(3500), 'staff');
+INSERT INTO platform.communication_messages(id, organization_id, conversation_id, sender_participant_id, direction,
+  body_text, language, source_webhook_event_id, created_at, message_identity_source)
+SELECT pg_temp.sr_id(5000 + m.ord), pg_temp.sr_id(1), pg_temp.sr_id(4008), pg_temp.sr_id(9999),
+  m.direction::platform.communication_direction, 'SR513 secret message ' || m.ord, 'ru', pg_temp.sr_id(5100 + m.ord), m.at,
+  'private_waha_history_binding'
+FROM (VALUES (13, 'inbound', TIMESTAMPTZ '2026-10-09 15:00+06'), (14, 'outbound', TIMESTAMPTZ '2026-10-09 15:10+06'),
+  (15, 'inbound', (SELECT now_at FROM sr_clock) - INTERVAL '2 hours')) AS m(ord, direction, at);
 
 -- Звонки: пропущенный без перезвона и отвеченный исходящий.
 INSERT INTO platform_private.telephony_settings(organization_id, ui_enabled, working_days, work_from, work_to)
@@ -483,12 +517,13 @@ SELECT pg_temp.sr_tool('sales_activity', 'director', '{"from":"2026-10-01","to":
 SELECT pg_temp.sr_call('authenticated', :'sr_admin', format('platform.staff_waiting_chats_v1(%L::UUID)', pg_temp.sr_id(1))) AS sr_waiting \gset
 SELECT pg_temp.sr_assert((SELECT count(*) FROM jsonb_array_elements(:'sr_waiting'::JSONB #> '{ok,chats}') c WHERE c ->> 'section' = 'sales')
     = (:'sr_activity'::JSONB #>> '{ok,waiting_chats,total}')::BIGINT
-  AND (:'sr_activity'::JSONB #>> '{ok,waiting_chats,total}')::INTEGER = 3, 'waiting chats differ from «Ждут»: ' || :'sr_waiting' || :'sr_activity');
+  AND (:'sr_activity'::JSONB #>> '{ok,waiting_chats,total}')::INTEGER = 4
+  AND :'sr_activity'::JSONB #>> '{ok,waiting_chats,b2b_partner_chats}' = '1', 'waiting chats differ from «Ждут»: ' || :'sr_waiting' || :'sr_activity');
 SELECT pg_temp.sr_assert(:'sr_activity'::JSONB #> '{ok,waiting_chats,by_age}'
-    = '{"under_1h":1,"from_1h_to_24h":0,"from_1d_to_3d":1,"from_3d_to_7d":0,"over_7d":1}'::JSONB
+    = '{"under_1h":1,"from_1h_to_24h":1,"from_1d_to_3d":1,"from_3d_to_7d":0,"over_7d":1}'::JSONB
   AND :'sr_activity'::JSONB #>> '{ok,waiting_chats,on_closed_leads}' = '1'
   AND :'sr_activity'::JSONB #>> '{ok,waiting_chats,longest_waiting_this_week,0,conversation_id}' = pg_temp.sr_id(4001)::TEXT
-  AND jsonb_array_length(:'sr_activity'::JSONB #> '{ok,waiting_chats,longest_waiting_this_week}') = 2, 'waiting ages: ' || :'sr_activity');
+  AND jsonb_array_length(:'sr_activity'::JSONB #> '{ok,waiting_chats,longest_waiting_this_week}') = 3, 'waiting ages: ' || :'sr_activity');
 SELECT pg_temp.sr_assert(:'sr_activity'::JSONB #>> '{ok,first_reply,new_chats}' = '2'
   AND :'sr_activity'::JSONB #>> '{ok,first_reply,answered}' = '2' AND :'sr_activity'::JSONB #>> '{ok,first_reply,median_minutes}' = '13'
   AND :'sr_activity'::JSONB #> '{ok,first_reply,answered_within}' = '{"up_to_15m":1,"up_to_1h":1,"up_to_1_work_day":0,"longer":0}'::JSONB,
@@ -529,5 +564,5 @@ SELECT pg_temp.sr_assert((SELECT bool_and(pg_temp.sr_scope(t.tool) #> '{ok}' = '
     FROM unnest(ARRAY['sales_report', 'funnel_stats', 'sales_activity', 'student_debts']) AS t(tool))
   AND pg_temp.sr_scope('payments_summary') #>> '{ok,allowed}' = 'true', 'an event run reached an organization report');
 
-\echo SR513_AI_AGENT_SALES_REPORTS_SUITE_PASSED
+\echo AI_AGENT_SALES_REPORTS_SUITE_PASSED
 ROLLBACK;

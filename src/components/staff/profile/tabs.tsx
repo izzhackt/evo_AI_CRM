@@ -12,6 +12,7 @@ import {
   role as roleWord,
   source as sourceWord,
 } from "@/lib/v3/wording";
+import { caseEventDetailLine } from "@/lib/v3/case-event-words";
 import { buildV3InboxHref } from "@/lib/v3/inbox-href";
 
 import { Card } from "@/components/ui";
@@ -301,9 +302,10 @@ export function Overview({
         <span className="t-meta text-fg-3">
           {profile.financeStop
             ? `финансовый стоп: ${profile.financeStop}`
-            : draft.remaining
-              ? `остаток ${draft.remaining}`
-              : "плана платежей нет"}
+            : draft.paidPercent === null
+              ? caseMoneyWords.noPercent(draft.paidBasis)
+              : [draft.paidBasis === "schedule" ? "по графику" : null, draft.paidRemaining ? `остаток ${draft.paidRemaining}` : null,
+                draft.overpaid ? `переплата ${draft.overpaid}` : null].filter(Boolean).join(" · ")}
         </span>
       </a> : null}
 
@@ -523,7 +525,8 @@ export function History({ profile, nextUi = false }: { profile: PersonProfile; /
       <Card eyebrow title="Что происходило">
         <ol>
           {profile.timeline.map((entry) => {
-            const label = journalEventText(entry.transition, entry.directionChange, entry.paymentDetail) ?? eventLabel(entry.transition);
+            const label = caseEventDetailLine(entry)
+              ?? journalEventText(entry.transition, entry.directionChange, entry.paymentDetail) ?? eventLabel(entry.transition);
             // Неизвестное событие пропускается: сырой ключ на экране — это
             // ровно то, что мы убирали.
             if (!label) return null;

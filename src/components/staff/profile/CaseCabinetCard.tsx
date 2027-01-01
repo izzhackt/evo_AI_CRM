@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/components/ui";
 import { cabinetWords } from "@/lib/v3/cabinet-wording";
 
 import { StatusChip } from "../blocks/StatusChip";
@@ -16,11 +17,13 @@ export function CaseCabinetCard({ view, action }: Readonly<{ view: CabinetCardVi
   return (
     <NamedCard title={cabinetWords.title} id={CASE_CABINET_ID} testId="v3-case-cabinet"
       actions={<StatusChip label={view.word} tone={view.tone} />}>
-      <div className="space-y-3" data-state={view.state}>
+      <div className="group/cabinet space-y-3" data-state={view.state}>
         {view.lines.length > 0 ? (
           <div className="space-y-1">
             {view.lines.map((line, index) => (
-              <p key={line} className={index === 0 ? "whitespace-pre-wrap break-words t-body-compact text-fg" : "whitespace-pre-wrap break-words t-body-compact text-fg-2"}>{line}</p>
+              <p key={line} className={cn("whitespace-pre-wrap break-words t-body-compact", index === 0 ? "text-fg" : "text-fg-2",
+                // Блок временного пароля ниже уже называет логин (`data-shows-sign-in`): второй раз его не пишем.
+                line === view.signIn && "group-has-data-shows-sign-in/cabinet:hidden")}>{line}</p>
             ))}
           </div>
         ) : null}

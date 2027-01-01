@@ -92,7 +92,7 @@ export function admissionsFromLeadMessage(result: AdmissionsFromLeadResult): str
     case "saved": return result.state === "active" ? "Дело создано. Открываем его." : "Дело создано и ждёт куратора. Открываем «Ждут куратора».";
     case "case_exists": return "У этого человека уже есть дело.";
     case "lead_unavailable": return "Лид закрыт или удалён. Обновите поиск.";
-    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите Admin проверить вашу роль.";
+    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите администратора проверить вашу роль.";
     case "curator_forbidden": return "Этого куратора вы назначить не можете. Выберите другого.";
     case "invalid": return "Проверьте страну и куратора и повторите.";
     case "request_conflict": return "Этот запрос уже использован с другими данными. Закройте панель и выберите лид снова.";

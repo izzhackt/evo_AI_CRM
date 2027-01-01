@@ -295,8 +295,8 @@ test("the settings client sends one versioned patch, asks for a confirmation bef
   assert.match(code, /Результат неизвестен: повтор уйдёт с тем же id/u);
   assert.match(code, /router\.refresh\(\)/u);
   assert.match(code, /const issues = useMemo\(\(\) => telephonyDraftIssues\(draft\), \[draft\]\)/u);
-  // The page re-keys the form by version so it restarts from the saved settings.
-  assert.match(source("src/components/staff/settings-next/TelephonyNext.tsx"), /<TelephonySettingsForm key=\{overview\.settings\.version\}/u);
+  // A new settings version restarts the fields and keeps the «saved» message: checked as behaviour in a real browser by
+  // tests/staff-qa-screens-ui.test.mjs (the page no longer re-creates the form by version).
 });
 
 test("the draft check in the form is the same function the lib tests pin, and the form owns no CHECK of its own", () => {

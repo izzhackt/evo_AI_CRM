@@ -1,4 +1,4 @@
-/** Раздел карточки справа: заголовок, одно действие знаком и содержимое; разделы отделяет линия, а не коробка. */
+/** Раздел карточки партнёра: заголовок, одно действие знаком и содержимое; разделы отделяет линия, а не коробка. */
 export function PartnerSection({ id, title, action, children }: Readonly<{
   id: string; title: string; action?: React.ReactNode; children: React.ReactNode;
 }>) {

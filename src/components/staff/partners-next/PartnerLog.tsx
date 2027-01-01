@@ -1,5 +1,8 @@
-import { formatDateTimeRu } from "@/lib/v3/ai-agents-view";
+import { shortPersonName } from "@/components/staff/queue/person-name";
 import { B2B_LOG_LABELS, type B2bLogEntry } from "@/lib/v3/b2b";
+import { chatTime } from "@/lib/v3/whatsapp-chat";
+
+import { shortDay } from "./dates";
 
 /** Кто и что делал с партнёром: свёрнуто, пока не спросят. */
 export function PartnerLog({ log, nowIso }: Readonly<{ log: readonly B2bLogEntry[]; nowIso: string }>) {
@@ -11,7 +14,9 @@ export function PartnerLog({ log, nowIso }: Readonly<{ log: readonly B2bLogEntry
         {log.map((entry) => (
           <li key={`${entry.at}-${entry.action}`} className="t-body-compact text-fg">
             <span className="block">{B2B_LOG_LABELS[entry.action] ?? "Изменение"}</span>
-            <span className="t-caption text-fg-3">{[formatDateTimeRu(entry.at, nowIso), entry.actorName ?? "система"].join(" · ")}</span>
+            <span className="t-caption text-fg-3" title={entry.actorName ?? undefined}>
+              {shortDay(entry.at, nowIso)} {chatTime(entry.at)}, {entry.actorName ? shortPersonName(entry.actorName) : "система"}
+            </span>
           </li>
         ))}
       </ol>

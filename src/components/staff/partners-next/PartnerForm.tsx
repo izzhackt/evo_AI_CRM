@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { LEAVE_CONFIRM } from "@/components/staff/ai-agents/useDirtyGuard";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,7 +31,13 @@ export function PartnerForm({ trigger, partner }: Readonly<{ trigger: React.Reac
   return (
     <FormDialog trigger={trigger} title={partner ? "Изменить партнёра" : "Новый партнёр"} submit="Сохранить" operation="partner.save"
       payload={(form) => payload(form, partner)}
-      onDone={(result) => { if (result.partnerId) router.push(`/partners?partner=${result.partnerId}`); }}>
+      // Новый партнёр открывается; после правки человек остаётся там, где был (в «О партнёре»).
+      onDone={(result) => {
+        if (partner || !result.partnerId) return;
+        // Начатый под перепиской текст при переходе пропал бы: без согласия остаёмся, новый партнёр уже в списке.
+        if (document.querySelector("form[data-unsaved]") && !window.confirm(LEAVE_CONFIRM)) return;
+        router.push(`/partners?partner=${result.partnerId}`);
+      }}>
       <Field id="b2b-name" label="Название"><Input id="b2b-name" name="name" required maxLength={200} defaultValue={partner?.name} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="b2b-kind" label="Вид">

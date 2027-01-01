@@ -8,23 +8,22 @@ import { PartnerForm } from "./PartnerForm";
 import { PartnersWorkspace } from "./PartnersWorkspace";
 
 const HELP = "Школы, курсы, агентства и работодатели. Они не попадают в воронку и отчёты отдела продаж. "
-  + "Первое письмо — почтой: одобрите, откройте в своей почте и отметьте отправленным. В WhatsApp и Instagram только отвечаем тем, кто написал.";
+  + "Первое письмо — почтой: «Открыть в почте», отправьте у себя и нажмите «Отметить отправленным». В WhatsApp и Instagram только отвечаем тем, кто написал.";
 
-function openPartner(card: B2bRead<B2bCard> | null, readOnly: boolean, nowIso: string) {
+function openPartner(card: B2bRead<B2bCard> | null, about: boolean, readOnly: boolean, nowIso: string) {
   // Ключ по партнёру: начатый текст и сообщения об ошибках не переезжают в другую карточку.
-  if (card?.status === "ready") return <PartnerConversation key={card.value.partner.id} card={card.value} readOnly={readOnly} nowIso={nowIso} />;
+  if (card?.status === "ready") return <PartnerConversation key={card.value.partner.id} card={card.value} about={about} readOnly={readOnly} nowIso={nowIso} />;
   const missing = !card || card.status === "missing";
   return (
     <div className="flex min-w-0 items-center justify-center bg-bg">
-      <EmptyState title={missing ? "Партнёр не найден" : "Не удалось открыть партнёра. Обновите страницу."}
-        description={missing ? "Выберите другого в списке слева." : undefined} tone={missing ? "neutral" : "danger"} />
+      <EmptyState title={missing ? "Партнёр не найден" : "Не удалось открыть партнёра. Обновите страницу."} tone={missing ? "neutral" : "danger"} />
     </div>
   );
 }
 
 /** «Партнёры» на высоту окна: слева кто ждёт человека, справа переписка и следующее письмо. */
-export function PartnersScreen({ board, card, selectedId, readOnly, nowIso }: Readonly<{
-  board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null; readOnly: boolean; nowIso: string;
+export function PartnersScreen({ board, card, selectedId, about = false, readOnly, nowIso }: Readonly<{
+  board: B2bRead<B2bBoard>; card: B2bRead<B2bCard> | null; selectedId: string | null; about?: boolean; readOnly: boolean; nowIso: string;
 }>) {
   const ready = board.status === "ready" ? board.value : null;
   const empty = ready?.partners.length === 0;
@@ -47,14 +46,14 @@ export function PartnersScreen({ board, card, selectedId, readOnly, nowIso }: Re
       <div className="flex min-h-0 flex-1 flex-col" data-testid="v3-partners">
         {ready && !empty ? (
           <PartnersWorkspace partners={ready.partners} selectedId={selectedId} nowIso={nowIso} title={title}>
-            {openPartner(card, readOnly, nowIso)}
+            {openPartner(card, about, readOnly, nowIso)}
           </PartnersWorkspace>
         ) : (
           <>
             <header className="p-4">{title}</header>
             <div className="flex flex-1 items-center justify-center">
               {ready ? (
-                <EmptyState title="Партнёров пока нет" description="Добавьте школу, курсы, агентство или работодателя." action={add} />
+                <EmptyState title="Партнёров пока нет" action={add} />
               ) : (
                 <EmptyState title="Не удалось загрузить партнёров. Обновите страницу." tone="danger" />
               )}

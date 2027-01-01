@@ -17,7 +17,7 @@ export default async function PartnersPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireV3PageActor("/partners");
-  const { partner } = await searchParams;
+  const { partner, view } = await searchParams;
   const selectedId = parseB2bId(partner);
   const [board, card] = await Promise.all([
     readB2bBoard(actor),
@@ -27,7 +27,7 @@ export default async function PartnersPage({ searchParams }: {
   const first = selectedId || board.status !== "ready" ? null : b2bFirstPartnerId(board.value.partners);
   if (first) redirect(`/partners?partner=${first}`);
   return (
-    <PartnersScreen board={board} card={card} selectedId={selectedId} readOnly={actor.viewOnly || isStaffPreview(actor)}
+    <PartnersScreen board={board} card={card} selectedId={selectedId} about={view === "about"} readOnly={actor.viewOnly || isStaffPreview(actor)}
       nowIso={new Date().toISOString()} />
   );
 }

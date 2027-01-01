@@ -1,20 +1,30 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { Button } from "@/components/ui/button";
 import type { B2bGroup } from "@/lib/v3/b2b";
 import { cn } from "@/lib/utils";
 
 import { PartnerRow } from "./PartnerRow";
 
-/** Группа списка: сколько в ней и сами партнёры. Ненужный этап сворачивают; «Не интересно» свёрнуто сразу. Поиск раскрывает всё. */
+/** Сколько строк группы видно до «Показать ещё». */
+const FIRST = 8;
+
+/** Группа списка. Раскрыты только «Ждут вас» и группа открытого партнёра: остальное ищут редко. Поиск раскрывает всё. */
 export function PartnerGroup({ group, selectedId, nowIso, searching }: Readonly<{
   group: B2bGroup; selectedId: string | null; nowIso: string; searching: boolean;
 }>) {
   const [choice, setChoice] = useState<boolean | null>(null);
-  const open = choice ?? (group.key !== "declined" || group.partners.some((partner) => partner.id === selectedId));
+  const [more, setMore] = useState(false);
+  const rows = useRef<HTMLUListElement>(null);
+  const at = group.partners.findIndex((partner) => partner.id === selectedId);
+  const open = choice ?? (group.key === "todo" || at >= 0);
   const shown = open || searching;
+  // Кнопка ради одной строки не нужна, а открытый партнёр не должен пропадать из списка.
+  const cut = !searching && !more && at < FIRST && group.partners.length > FIRST + 1;
   const list = `b2b-group-${group.key}`;
   return (
     <section>
@@ -26,11 +36,18 @@ export function PartnerGroup({ group, selectedId, nowIso, searching }: Readonly<
             className={cn("ml-auto size-4 text-fg-3 transition-transform duration-150 motion-reduce:transition-none", shown ? null : "-rotate-90")} />
         </button>
       </h2>
-      <ul id={list} hidden={!shown} className="pb-2">
-        {group.partners.map((partner) => (
+      <ul ref={rows} id={list} hidden={!shown} className="pb-2">
+        {(cut ? group.partners.slice(0, FIRST) : group.partners).map((partner) => (
           <PartnerRow key={partner.id} partner={partner} selected={partner.id === selectedId} nowIso={nowIso} />
         ))}
       </ul>
+      {shown && cut ? (
+        <Button variant="ghost" className="mb-2 w-full justify-start px-2"
+          // Кнопка исчезает: фокус — на первую из показанных строк.
+          onClick={() => { flushSync(() => setMore(true)); rows.current?.querySelectorAll("a")[FIRST]?.focus(); }}>
+          Показать ещё {group.partners.length - FIRST}
+        </Button>
+      ) : null}
     </section>
   );
 }

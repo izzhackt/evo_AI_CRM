@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 
-const CONFIRM_TEXT = "Есть несохранённые изменения. Перейти без сохранения?";
+/** Тот же вопрос задают переходы, которые делает код, а не ссылка. */
+export const LEAVE_CONFIRM = "Есть несохранённые изменения. Перейти без сохранения?";
 
 /**
  * Щелчки, на которые уже ответили «Перейти»: при нескольких правленых черновиках охранников
@@ -14,7 +15,8 @@ const confirmed = new WeakSet<Event>();
  * Охрана несохранённых правок (инструкция, настройки, текст черновика): закрытие
  * вкладки браузера и переход по ссылке на другую страницу спрашивают подтверждение,
  * пока `dirty`. Набранное лежит только в памяти — ни в `localStorage`, ни в
- * сессии. Ссылка на тот же адрес, новая вкладка и якорь не прерываются.
+ * сессии. Не прерываются ссылка на тот же адрес, новая вкладка, якорь, ссылка в другую
+ * программу (`mailto:`, `tel:`) и ссылка с `data-keeps-input`: переход внутри экрана, на котором поле остаётся.
  */
 export function useDirtyGuard(dirty: boolean): void {
   useEffect(() => {
@@ -26,10 +28,11 @@ export function useDirtyGuard(dirty: boolean): void {
     const leave = (event: MouseEvent) => {
       if (confirmed.has(event) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      if (!link || link.hasAttribute("download") || link.hasAttribute("data-keeps-input") || (link.target && link.target !== "_self")) return;
       if (link.getAttribute("href")?.startsWith("#")) return;
+      if (!/^https?:$/.test(link.protocol)) return;
       if (link.href.split("#")[0] === window.location.href.split("#")[0]) return;
-      if (window.confirm(CONFIRM_TEXT)) {
+      if (window.confirm(LEAVE_CONFIRM)) {
         confirmed.add(event);
       } else {
         event.preventDefault();

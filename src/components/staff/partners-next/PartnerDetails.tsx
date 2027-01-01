@@ -1,7 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { B2bCard } from "@/lib/v3/b2b";
 
 import { PartnerChats } from "./PartnerChats";
@@ -15,7 +13,7 @@ type Props = Readonly<{ card: B2bCard; readOnly: boolean; nowIso: string }>;
 export function PartnerDetailsBody({ card, readOnly, nowIso }: Props) {
   return (
     <>
-      <PartnerFacts partner={card.partner} readOnly={readOnly} />
+      <PartnerFacts partner={card.partner} readOnly={readOnly} nowIso={nowIso} />
       <PartnerContacts partnerId={card.partner.id} contacts={card.contacts} readOnly={readOnly} />
       <PartnerChats chats={card.chats} />
       <PartnerLog log={card.log} nowIso={nowIso} />
@@ -23,17 +21,16 @@ export function PartnerDetailsBody({ card, readOnly, nowIso }: Props) {
   );
 }
 
-/** Карточка организации — в выезжающей панели: для письма она не нужна, а нужна, когда ищут номер или что-то правят. */
+/**
+ * Карточка организации на месте переписки: для письма она не нужна, а нужна, когда ищут номер или что-то правят.
+ * Не боковой панелью: справа ничего не выезжает (владелец, 01.01).
+ */
 export function PartnerDetails(props: Props) {
   return (
-    <Sheet>
-      <SheetTrigger asChild><Button variant="ghost">О партнёре</Button></SheetTrigger>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader><SheetTitle>{props.card.partner.name}</SheetTitle></SheetHeader>
-        <div role="region" aria-label="Карточка партнёра" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2!">
-          <PartnerDetailsBody {...props} />
-        </div>
-      </SheetContent>
-    </Sheet>
+    <div role="region" aria-label="Карточка партнёра" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto bg-surface focus-visible:-outline-offset-2!">
+      <div className="mx-auto max-w-[44rem]">
+        <PartnerDetailsBody {...props} />
+      </div>
+    </div>
   );
 }

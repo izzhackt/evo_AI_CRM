@@ -2,8 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { cn } from "@/lib/utils";
+
 /** Прокручиваемая лента: открывается на последнем сообщении и возвращается к нему, когда пришло новое. Открыли поле ответа — лента стала ниже, но последнее сообщение остаётся на виду. */
-export function ThreadScroll({ count, children }: Readonly<{ count: number; children: React.ReactNode }>) {
+export function ThreadScroll({ count, compact, children }: Readonly<{ count: number; /** Под лентой ждёт письмо. */ compact: boolean; children: React.ReactNode }>) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = ref.current;
@@ -20,7 +22,7 @@ export function ThreadScroll({ count, children }: Readonly<{ count: number; chil
     return () => { box.removeEventListener("scroll", remember); observer.disconnect(); };
   }, []);
   return (
-    <div ref={ref} role="region" aria-label="Лента переписки" tabIndex={0} className="min-h-40 flex-1 overflow-y-auto focus-visible:-outline-offset-2!">
+    <div ref={ref} role="region" aria-label="Лента переписки" tabIndex={0} className={cn("flex-1 overflow-y-auto focus-visible:-outline-offset-2!", compact ? "min-h-16" : "min-h-40")}>
       {children}
     </div>
   );

@@ -4,16 +4,15 @@ import { cn } from "@/lib/utils";
 
 import { ChannelMark } from "./PartnerIcons";
 
-/** Чьё сообщение, говорит сторона; словом — только то, чего по ней не видно: заметка, агент, который из двух чатов. */
-function caption(item: B2bFeedItem, showChat: boolean): string {
-  const author = item.direction === "internal" ? (item.author === "agent" ? "Заметка агента" : "Заметка")
-    : item.direction === "out" && item.author === "agent" ? "Агент" : null;
-  return [author, showChat ? item.chatLabel : null].filter(Boolean).join(" · ");
+/** Чьё сообщение, говорит сторона; словом — только то, чего по ней не видно: заметка или агент. */
+function authorWord(item: B2bFeedItem): string | null {
+  if (item.direction === "internal") return item.author === "agent" ? "Заметка агента" : "Заметка";
+  return item.direction === "out" && item.author === "agent" ? "Агент" : null;
 }
 
 /** Сторона говорит, чьё сообщение: партнёр слева, мы справа, внутренняя заметка — по центру без заливки. */
-export function ThreadMessage({ item, showChat }: Readonly<{ item: B2bFeedItem; showChat: boolean }>) {
-  const words = caption(item, showChat);
+export function ThreadMessage({ item, subject, showChat }: Readonly<{ item: B2bFeedItem; subject: string | null; showChat: boolean }>) {
+  const author = authorWord(item);
   return (
     <div data-direction={item.direction}
       className={cn("min-w-0 max-w-[85%] rounded-card border px-4 py-3",
@@ -23,10 +22,12 @@ export function ThreadMessage({ item, showChat }: Readonly<{ item: B2bFeedItem; 
       <p className="t-meta flex items-center gap-1.5 text-fg-2">
         <ChannelMark channel={item.channel} />
         {item.direction === "internal" ? null : <span className="sr-only">{item.direction === "in" ? "Партнёр" : "EVO"}</span>}
-        {words ? <span className="min-w-0 truncate">{words}</span> : null}
+        {author ? <span className="shrink-0">{author}</span> : null}
+        {/* Который из двух чатов — только когда их правда два. */}
+        {showChat && item.chatLabel ? <span className="min-w-0 truncate">{item.chatLabel}</span> : null}
         <time dateTime={item.at} className="shrink-0 tabular-nums">{chatTime(item.at)}</time>
       </p>
-      {item.subject ? <p className="t-item mt-2 break-words text-fg">{item.subject}</p> : null}
+      {subject ? <p className="t-item mt-2 break-words text-fg">{subject}</p> : null}
       <p className="t-body-compact mt-1 whitespace-pre-wrap break-words text-fg">{item.body || "Вложение"}</p>
     </div>
   );

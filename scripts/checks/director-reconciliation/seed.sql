@@ -502,3 +502,45 @@ VALUES (pg_temp.d(3014), pg_temp.d(1), pg_temp.d(3114), pg_temp.d(304), 'new', '
 INSERT INTO platform_private.b2b_closed_leads(organization_id, lead_id, partner_id, closed_at)
 VALUES (pg_temp.d(1), pg_temp.d(3014), pg_temp.d(9001), '2026-11-12 12:00+06');
 SET LOCAL session_replication_role = origin;
+-- Доска «Продажи» отдаёт лидов, только если этап, ответственный и шаг каждого подтверждены квитанциями и журналом
+-- (иначе sales_stage_entry_evidence_inconsistent). Приводим выдуманные квитанции к виду, что пишет mutate_sales_lead_workflow:
+-- последняя квитанция повторяет нынешнее состояние лида, без смены этапа (в переходы и «застрявшие» она не попадает).
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.sales_lead_workflow_receipts(request_id, organization_id, actor_membership_id, actor_profile_id,
+  lead_id, expected_workflow_version, desired_stage_key, desired_owner_membership_id, desired_next_action_text,
+  desired_next_action_due_date, clear_next_action, resulting_workflow_version, result, created_at)
+SELECT gen_random_uuid(), l.organization_id, pg_temp.d(304), pg_temp.d(204), l.id, v.version, l.stage_key,
+  l.current_owner_membership_id, l.next_action_text, l.next_action_due_date, l.next_action_text IS NULL, v.version + 1,
+  '{}'::JSONB, l.updated_at
+FROM platform.leads l
+CROSS JOIN LATERAL (SELECT COALESCE(max(r.resulting_workflow_version), 1) AS version
+  FROM platform_private.sales_lead_workflow_receipts r WHERE r.organization_id = l.organization_id AND r.lead_id = l.id) v
+WHERE l.organization_id = pg_temp.d(1) AND (l.next_action_text IS NOT NULL OR EXISTS (SELECT 1
+  FROM platform_private.sales_lead_workflow_receipts r WHERE r.organization_id = l.organization_id AND r.lead_id = l.id));
+UPDATE platform.leads l SET workflow_version = v.version
+FROM (SELECT lead_id, max(resulting_workflow_version) AS version FROM platform_private.sales_lead_workflow_receipts
+  WHERE organization_id = pg_temp.d(1) GROUP BY lead_id) v
+WHERE l.organization_id = pg_temp.d(1) AND l.id = v.lead_id;
+INSERT INTO platform.audit_events(organization_id, actor_kind, actor_principal, action, resource_type, resource_id,
+  before_state, after_state, reason, request_id, created_at)
+SELECT r.organization_id, 'system', 'rec', 'lead.sales.workflow.changed', 'lead', r.lead_id,
+  jsonb_build_object('stage_key', r.desired_stage_key), jsonb_build_object('stage_key', r.desired_stage_key),
+  'sales_workflow_update', r.request_id, r.created_at
+FROM platform_private.sales_lead_workflow_receipts r
+WHERE r.organization_id = pg_temp.d(1) AND NOT EXISTS (SELECT 1 FROM platform.audit_events e WHERE e.request_id = r.request_id);
+UPDATE platform.audit_events e SET actor_kind = 'user', actor_profile_id = r.actor_profile_id,
+  actor_membership_id = r.actor_membership_id, actor_principal = 'auth:' || p.auth_user_id::TEXT,
+  reason = COALESCE(r.requested_reason, 'sales_workflow_update'), resulting_version = r.resulting_workflow_version,
+  before_state = e.before_state || jsonb_build_object('workflow_version', r.expected_workflow_version),
+  after_state = e.after_state || jsonb_build_object('stage_key', r.desired_stage_key,
+    'current_owner_membership_id', r.desired_owner_membership_id, 'next_action_text', r.desired_next_action_text,
+    'next_action_due_date', r.desired_next_action_due_date, 'workflow_version', r.resulting_workflow_version)
+FROM platform_private.sales_lead_workflow_receipts r JOIN platform.profiles p ON p.id = r.actor_profile_id
+WHERE r.organization_id = pg_temp.d(1) AND e.request_id = r.request_id;
+UPDATE platform_private.sales_lead_workflow_receipts r SET result = jsonb_build_object('request_id', r.request_id,
+  'organization_id', r.organization_id, 'lead_id', r.lead_id, 'stage_key', r.desired_stage_key,
+  'current_owner_membership_id', r.desired_owner_membership_id, 'next_action_text', r.desired_next_action_text,
+  'next_action_due_date', r.desired_next_action_due_date, 'workflow_version', r.resulting_workflow_version,
+  'changed_at', r.created_at)
+WHERE r.organization_id = pg_temp.d(1);
+SET LOCAL session_replication_role = origin;

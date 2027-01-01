@@ -6,6 +6,7 @@ import { admissionsPipelineDirectionOfCountry, columnFor, stageLabel } from "../
 import { parseSalesRegisterWorkspace } from "../../../src/lib/platform-sales-register-contract.ts";
 import { parseSalesEvoRates } from "../../../src/lib/sales-evo-rate.ts";
 import { salesExcelSummary } from "../../../src/lib/sales-excel-summary.ts";
+import { resolveSalesStage } from "../../../src/lib/v3/sales-stage.ts";
 
 const ORG = "d1ec0000-0000-4000-8000-000000000001";
 const STAFF = { admin: "d1ec0000-0000-4000-8000-000000000101" };
@@ -109,6 +110,11 @@ function salesNumbers(tool, data, period) {
   return numbers;
 }
 
+/** Открытые лиды, что сейчас на доске «Продажи»: её постраничное чтение (id — для отметок передачи и теста). */
+const BOARD_PAGES = "platform.staff_sales_lead_pages_v1(100, 40)"; // как у доски: PAGE_SIZE и MAX_LEAD_PAGES
+const BOARD_LEADS = `(SELECT coalesce(array_agg((r ->> 'lead_id')::uuid), '{}') FROM jsonb_array_elements(${BOARD_PAGES} -> 'rows') AS r)`;
+const todayInBishkek = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bishkek" }).format(new Date());
+
 /** Колонка доски поступления, в которой экран рисует карточку дела. */
 const boardColumn = (row) => {
   const board = admissionsPipelineDirectionOfCountry(row.target_country);
@@ -158,6 +164,39 @@ export const ROWS = [
       ["квалифицированы («Маркетинг»)", tool.cohort.with_calls.qualified, marketing.cohort.totals.qualified],
       ["переданы куратору («Маркетинг»)", tool.cohort.with_calls.handed, marketing.cohort.totals.handed_off],
     ],
+  },
+  {
+    // Доска «Продажи» сейчас: «открытые без переданных и тестовых», как обещает правило инструмента.
+    id: "funnel_stats open_now",
+    tool: "funnel_stats",
+    periods: ["month"], // состояние на сейчас
+    args: ({ from, to }) => ({ from, to }),
+    screen: () => ({
+      board: { as: "admin", sql: BOARD_PAGES },
+      handoffs: { as: "admin", sql: `platform.staff_sales_handoff_facts('${ORG}', ${BOARD_LEADS})` },
+      tests: { as: "admin", sql: `platform.staff_lead_test_flags_v1('${ORG}', ${BOARD_LEADS})` },
+    }),
+    numbers: (tool, { board, handoffs, tests }) => {
+      if (board.truncated) throw new Error("доска обрезала список — seed.sql держите небольшим");
+      const handed = new Set(handoffs.leads.filter((lead) => lead.completed).map((lead) => lead.lead_id));
+      const test = new Set(tests.test_lead_ids);
+      // «Переданы» — колонку считает то же правило, что у доски; тестовые лиды доска показывает с меткой «Тест».
+      const open = board.rows.filter((row) => !test.has(row.lead_id) && resolveSalesStage({
+        lifecycleState: row.lifecycle_state, stageKey: row.stage_key, handedOff: handed.has(row.lead_id) }) !== "handed_off");
+      const today = todayInBishkek();
+      const count = (keep) => open.filter(keep).length;
+      return [
+        ["открытые лиды на доске «Продажи»", tool.open_now.total, open.length],
+        ["без ответственного", tool.open_now.unassigned, count((row) => row.current_owner_membership_id === null)],
+        // «Неразобранное» инструмента — это новые лиды без ответственного, на доске у них этап «new».
+        ["по этапам доски",
+          object(sumBy(tool.open_now.by_stage, (line) => (line.stage === "unsorted" ? "new" : line.stage), (line) => line.count)),
+          object(sumBy(open, (row) => row.stage_key, () => 1))],
+        ["шаг просрочен", tool.open_now.overdue_step, count((row) => row.next_action_due_date !== null && row.next_action_due_date < today)],
+        ["шаг на сегодня", tool.open_now.due_today, count((row) => row.next_action_due_date === today)],
+        ["без следующего шага", tool.open_now.no_step, count((row) => row.next_action_due_date === null)],
+      ];
+    },
   },
   {
     id: "sales_activity",

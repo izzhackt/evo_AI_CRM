@@ -4,7 +4,8 @@
 -- Proves: a salesperson's move to «Сотрудничество» creates or links one partner in the same transaction and opens the
 -- chat to it; moving away or closing shuts the chat and the lead-made partner to the agent at once; moving back makes no
 -- second partner; a phone taken from a lead never diverts later messages or calls from sales until a partnership is
--- confirmed by a person; only a direct refusal counts from a sales chat; a card nobody touched is deleted with the move.
+-- confirmed by a person; only a direct refusal counts from a sales chat; a card nobody touched is deleted with the move;
+-- a client family's contacts never open through a lead; a failure inside the partners code never fails the move.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 \echo B2B_LEADS_SUITE_START
@@ -216,6 +217,9 @@ CREATE FUNCTION pg_temp.f_linked(p_digits TEXT) RETURNS UUID LANGUAGE SQL STABLE
   SELECT x.partner_id FROM platform_private.b2b_partner_leads AS x
   WHERE x.lead_id = (SELECT l.id FROM pg_temp.f_lead_of(p_digits) AS l)
 $$;
+CREATE FUNCTION pg_temp.f_allowed(p_address TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
+  SELECT a.partner_id FROM platform_private.b2b_allowed_emails(pg_temp.f_org()) AS a WHERE a.address = p_address
+$$;
 CREATE FUNCTION pg_temp.f_card(p_partner UUID) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT p FROM jsonb_array_elements(pg_temp.f_funnel(2) -> 'partners') AS p WHERE p ->> 'id' = p_partner::TEXT
 $$;
@@ -390,10 +394,22 @@ SELECT pg_temp.f_id(507), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:ca
   'contract_confirmed', 'pending', pg_temp.f_id(402), 1, 'new', l.id, l.client_id
 FROM pg_temp.f_lead_of('996000053006') AS l;
 SET LOCAL session_replication_role = origin;
+UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053006') AS l);
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053006', 'partnership') ? 'error'), 'a parent is moved');
 SELECT pg_temp.f_assert(NOT platform_private.b2b_partner_chat(pg_temp.f_org(), pg_temp.f_chat_of('996000053006'))
   AND position('Личный вопрос' IN COALESCE(pg_temp.f_agent(pg_temp.f_linked('996000053006'))::TEXT, '')) = 0,
   'a student''s family chat stays closed to the agent');
+-- Номер и почта такой семьи партнёру из лида не достаются: ни агенту, ни почте. То же у родственника с той же почтой.
+SELECT pg_temp.f_person('b2bl-f2', '996000053030', 'Вопрос тёти', 'Тётя Вымышленная');
+UPDATE platform.clients AS k SET email = 'family@b2bl.example.invalid', normalized_email = 'family@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053030') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053030', 'partnership') ? 'error'), 'a relative is moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053006') IS NOT NULL AND pg_temp.f_linked('996000053030') IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id IN (pg_temp.f_linked('996000053006'), pg_temp.f_linked('996000053030')))
+  AND pg_temp.f_allowed('family@b2bl.example.invalid') IS NULL,
+  'a client family gets a card, but no number and no e-mail on it');
 
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset
@@ -445,6 +461,19 @@ SELECT pg_temp.f_assert((pg_temp.f_row(:'f_g')).do_not_contact
   AND (pg_temp.f_row(:'f_g')).do_not_contact_reason = 'asked' AND pg_temp.f_noted(:'f_g', 'b2b.lead.stop')
   AND pg_temp.f_agent(:'f_g') ->> 'message' = 'not_found',
   'a direct refusal in it is honoured and journaled, and the chat stays closed');
+
+-- Лид вернули на этап: «не звоните», сказанное в закрытом чате, партнёра не останавливает и потом.
+SELECT pg_temp.f_person('b2bl-u', '996000053033', 'Вопрос о партнёрстве');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053033', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053033') AS f_u \gset
+SELECT pg_temp.f_assert(pg_temp.f_do('note.add', jsonb_build_object('partnerId', :'f_u', 'body', 'Заметка'))
+  ->> 'status' = 'saved' AND NOT (pg_temp.f_move('996000053033', 'qualified') ? 'error'), 'and back to sales');
+SELECT pg_temp.f_ingest('b2bl-u2', '996000053033', 'Не звоните, я на уроке.');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053033', 'partnership') ? 'error'), 'on the stage again');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_row(:'f_u')).do_not_contact
+  AND platform_private.b2b_refusal(pg_temp.f_org(), :'f_u', 'whatsapp', 'reply', NULL) IS NULL,
+  'the old phrase does not refuse the reply: '
+    || COALESCE(platform_private.b2b_refusal(pg_temp.f_org(), :'f_u', 'whatsapp', 'reply', NULL), 'no refusal'));
 
 -- ---------------------------------------------------------------------------
 -- 9. История продажного чата не останавливает партнёра: «не звоните, я на уроке» — не отказ организации.
@@ -584,9 +613,6 @@ SELECT pg_temp.f_assert(bool_and(NOT platform_private.b2b_is_stop_message(x) AND
 -- 15. Какие адреса почты открыты агенту (и читаются из ящика): занесённые людьми; взятые у лида — пока лид с этим адресом
 -- на этапе; найденные агентом — только пока на этапе лид с этим адресом.
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.f_allowed(p_address TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
-  SELECT a.partner_id FROM platform_private.b2b_allowed_emails(pg_temp.f_org()) AS a WHERE a.address = p_address
-$$;
 SELECT pg_temp.f_assert(pg_temp.f_allowed('center@b2bl.example.invalid') = :'f_c'::UUID
   AND pg_temp.f_allowed('fond@b2bl.example.invalid') = :'f_q'::UUID
   AND pg_temp.f_allowed('lead-i@b2bl.example.invalid') IS NULL,
@@ -606,6 +632,61 @@ SELECT pg_temp.f_assert(pg_temp.f_linked('996000053024') = :'f_p'::UUID
   AND pg_temp.f_allowed('found@b2bl.example.invalid') = :'f_p'::UUID, 'moving its lead confirms the found address');
 SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053024', 'qualified') ? 'error'), 'moved away');
 SELECT pg_temp.f_assert(pg_temp.f_allowed('found@b2bl.example.invalid') IS NULL, 'the found address is closed again');
+
+-- Исправленный в лиде адрес прежний закрывает; лид, ставший учеником, закрывает свои контакты.
+SELECT pg_temp.f_person('b2bl-v', '996000053032', 'Вопрос');
+UPDATE platform.clients AS k SET email = 'tipo@b2bl.example.invalid', normalized_email = 'tipo@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053032') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053032', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_assert(pg_temp.f_allowed('tipo@b2bl.example.invalid') = pg_temp.f_linked('996000053032'), 'open');
+UPDATE platform.clients AS k SET email = 'typo@b2bl.example.invalid', normalized_email = 'typo@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053032') AS l);
+SELECT pg_temp.f_assert(pg_temp.f_allowed('tipo@b2bl.example.invalid') IS NULL, 'the corrected address closes the old one');
+SELECT pg_temp.f_person('b2bl-t', '996000053031', 'Вопрос директора');
+UPDATE platform.clients AS k SET email = 'dir@b2bl.example.invalid', normalized_email = 'dir@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053031') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053031', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_linked('996000053031') AS f_t \gset
+SELECT pg_temp.f_assert(pg_temp.f_allowed('dir@b2bl.example.invalid') = :'f_t'::UUID, 'open before the sale');
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  VALUES (pg_temp.f_id(403), pg_temp.f_org(), 'student_case', pg_temp.f_id(508), 1);
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, source_key, student_display_name,
+  target_country, target_degree, operational_stage, state, current_scope_id, current_scope_version, pipeline_stage,
+  canonical_lead_id, canonical_client_id)
+SELECT pg_temp.f_id(508), pg_temp.f_org(), pg_temp.f_id(302), 'synthetic:b2bl:case2', 'B2BL Student 2', 'MY', 'Bachelor',
+  'contract_confirmed', 'pending', pg_temp.f_id(403), 1, 'new', l.id, l.client_id
+FROM pg_temp.f_lead_of('996000053031') AS l;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.f_assert(pg_temp.f_allowed('dir@b2bl.example.invalid') IS NULL
+  AND pg_temp.f_agent(:'f_t') -> 'contacts' = '[]'::JSONB, 'a client now: the lead''s contacts close');
+
+-- ---------------------------------------------------------------------------
+-- 16. Сбой внутри «Партнёров» не отменяет перевод лида; связь появляется при следующем переводе.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform_private.b2b_suite_failure() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'suite: a failure inside the partners code';
+END
+$$;
+CREATE TRIGGER b2b_suite_failure BEFORE INSERT ON platform_private.b2b_partner_leads
+  FOR EACH ROW EXECUTE FUNCTION platform_private.b2b_suite_failure();
+SELECT pg_temp.f_person('b2bl-w', '996000053034', 'Вопрос');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053034', 'partnership') ? 'error'), 'the move succeeds');
+SELECT pg_temp.f_assert((SELECT l.stage_key = 'partnership' FROM pg_temp.f_lead_of('996000053034') AS l)
+  AND pg_temp.f_linked('996000053034') IS NULL, 'although linking failed');
+DROP TRIGGER b2b_suite_failure ON platform_private.b2b_partner_leads;
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053034', 'qualified') ? 'error')
+  AND NOT (pg_temp.f_move('996000053034', 'partnership') ? 'error'), 'moved away and back');
+SELECT pg_temp.f_linked('996000053034') AS f_w \gset
+SELECT pg_temp.f_assert(pg_temp.f_card(:'f_w') IS NOT NULL, 'the next move links it');
+CREATE TRIGGER b2b_suite_failure BEFORE DELETE ON platform_private.b2b_partners
+  FOR EACH ROW EXECUTE FUNCTION platform_private.b2b_suite_failure();
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053034', 'qualified') ? 'error'), 'the move away succeeds');
+SELECT pg_temp.f_assert(EXISTS (SELECT 1 FROM platform_private.b2b_partners WHERE id = :'f_w')
+  AND pg_temp.f_card(:'f_w') IS NULL AND pg_temp.f_agent(:'f_w') ->> 'message' = 'not_found',
+  'although removing the card failed; it is closed anyway');
+DROP TRIGGER b2b_suite_failure ON platform_private.b2b_partners;
 
 \echo B2B_LEADS_SUITE_PASSED
 ROLLBACK;

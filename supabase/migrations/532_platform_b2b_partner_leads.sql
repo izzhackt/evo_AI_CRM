@@ -150,33 +150,49 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE cardinality(platform_private.b2b_contact_keys(x.channel, x.value)) > 0
 $$;
 
--- Контакт, взятый у лида, агент видит, пока на этапе хотя бы один лид этой карточки с тем же номером или почтой.
-CREATE FUNCTION platform_private.b2b_contact_open(p_organization_id UUID, p_partner_id UUID, p_lead_id UUID,
+-- Лид человека, который уже ученик или клиент с продажей: сам, или клиент с тем же телефоном или почтой (семья), или
+-- чат этого лида клиентский. Его номер и почту партнёр из воронки не получает — как и чат (b2b_client_chat).
+CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM platform.communication_conversations AS c
+      WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id
+        AND platform_private.b2b_client_chat(c.organization_id, c.id))
+    OR EXISTS (SELECT 1 FROM platform.leads AS l
+      JOIN platform.clients AS k ON k.organization_id = l.organization_id AND k.id = l.client_id
+      JOIN platform.clients AS same ON same.organization_id = k.organization_id
+        AND (same.id = k.id OR same.normalized_email = k.normalized_email OR same.normalized_phone = k.normalized_phone)
+      WHERE l.organization_id = p_organization_id AND l.id = p_lead_id
+        AND (EXISTS (SELECT 1 FROM platform.student_cases AS s WHERE s.organization_id = same.organization_id
+            AND s.canonical_client_id = same.id AND s.state <> 'closed')
+          OR EXISTS (SELECT 1 FROM platform.leads AS w WHERE w.organization_id = same.organization_id
+            AND w.client_id = same.id AND w.lifecycle_state = 'converted')))
+$$;
+
+-- Контакт, взятый у лида, открыт, пока на этапе есть не клиентский лид этой карточки с тем же номером или почтой:
+-- исправленный в лиде адрес прежний закрывает.
+CREATE FUNCTION platform_private.b2b_contact_open(p_organization_id UUID, p_partner_id UUID, p_from_lead BOOLEAN,
   p_keys TEXT[])
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT p_lead_id IS NULL OR EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
+  SELECT NOT p_from_lead OR EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
     JOIN platform.leads AS l ON l.organization_id = x.organization_id AND l.id = x.lead_id
     WHERE x.organization_id = p_organization_id AND x.partner_id = p_partner_id
       AND l.lifecycle_state = 'open' AND l.stage_key = 'partnership'
-      AND (x.lead_id = p_lead_id OR EXISTS (SELECT 1
-        FROM platform_private.b2b_lead_contacts(p_organization_id, x.lead_id) AS k WHERE k.keys && p_keys)))
+      AND EXISTS (SELECT 1 FROM platform_private.b2b_lead_contacts(p_organization_id, x.lead_id) AS k
+        WHERE k.keys && p_keys)
+      AND NOT platform_private.b2b_client_lead(x.organization_id, x.lead_id))
 $$;
 
 -- Адреса почты, письма с которых открыты агенту; по ним же подключение Gmail выбирает, что читать (имя и форма
--- согласованы с той веткой, её простое правило это заменяет). Занесённые людьми — всегда; взятые у лида — пока лид с таким
--- адресом на этапе; найденные агентом в интернете — только пока на этапе лид с этим же адресом.
+-- согласованы с той веткой, её простое правило это заменяет). Занесённые людьми — всегда; взятые у лида и найденные
+-- агентом в интернете — только пока открывает лид на этапе.
 CREATE OR REPLACE FUNCTION platform_private.b2b_allowed_emails(p_organization_id UUID)
 RETURNS TABLE(address TEXT, partner_id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT DISTINCT ON (lower(btrim(c.value))) lower(btrim(c.value)), c.partner_id
   FROM platform_private.b2b_partner_contacts AS c
   WHERE c.organization_id = p_organization_id AND c.channel = 'email'
-    AND CASE WHEN c.added_by_agent THEN EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
-          JOIN platform.leads AS l ON l.organization_id = x.organization_id AND l.id = x.lead_id
-          CROSS JOIN LATERAL platform_private.b2b_lead_contacts(c.organization_id, x.lead_id) AS k
-          WHERE x.organization_id = c.organization_id AND x.partner_id = c.partner_id
-            AND l.lifecycle_state = 'open' AND l.stage_key = 'partnership' AND k.keys && c.match_keys)
-      ELSE platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys) END
+    AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.added_by_agent OR c.lead_id IS NOT NULL,
+      c.match_keys)
   ORDER BY lower(btrim(c.value)), c.created_at, c.id
 $$;
 
@@ -327,8 +343,9 @@ BEGIN
       CASE WHEN v_created THEN 'b2b.lead.add' ELSE 'b2b.lead.link' END, v_partner,
       jsonb_build_object('leadId', p_lead_id), gen_random_uuid());
   END IF;
-  -- Контакт лида дописывается, только если он ничей: чужой партнёр его не получает.
-  FOR v_contact IN SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id) AS x ORDER BY x.place LOOP
+  -- Контакт лида дописывается, только если он ничей (чужой партнёр его не получает) и лид не клиентский.
+  FOR v_contact IN SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id) AS x
+    WHERE NOT platform_private.b2b_client_lead(p_organization_id, p_lead_id) ORDER BY x.place LOOP
     IF platform_private.b2b_partner_by_keys(p_organization_id, v_contact.family, v_contact.keys) IS NULL THEN
       INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys,
         person_name, lead_id)
@@ -340,10 +357,16 @@ BEGIN
 END
 $$;
 
+-- Перевод лида не должен падать из-за «Партнёров» (замок «Это партнёр», гонка с заметкой агента): сбой пишется в журнал
+-- базы, связь появится при следующем переводе. Доступ агента от этого не зависит: он считается по этапу лида.
 CREATE FUNCTION platform_private.b2b_lead_entered_partnership() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  PERFORM platform_private.b2b_link_lead_partner(NEW.organization_id, NEW.id);
+  BEGIN
+    PERFORM platform_private.b2b_link_lead_partner(NEW.organization_id, NEW.id);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'b2b_lead_link_failed sqlstate=%', SQLSTATE;
+  END;
   RETURN NULL;
 END
 $$;
@@ -358,23 +381,27 @@ CREATE FUNCTION platform_private.b2b_lead_left_partnership() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_partner UUID; v_actor RECORD;
 BEGIN
-  SELECT x.partner_id INTO v_partner FROM platform_private.b2b_partner_leads AS x
-  WHERE x.organization_id = NEW.organization_id AND x.lead_id = NEW.id;
-  IF NOT FOUND THEN RETURN NULL; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('evo:b2b:' || NEW.organization_id::TEXT, 0));
-  IF NOT platform_private.b2b_partner_untouched(NEW.organization_id, v_partner) THEN RETURN NULL; END IF;
-  DELETE FROM platform_private.b2b_partner_conversations AS pc
-  WHERE pc.organization_id = NEW.organization_id AND pc.partner_id = v_partner;
-  DELETE FROM platform_private.b2b_partner_contacts AS c
-  WHERE c.organization_id = NEW.organization_id AND c.partner_id = v_partner;
-  DELETE FROM platform_private.b2b_partner_leads AS x
-  WHERE x.organization_id = NEW.organization_id AND x.partner_id = v_partner;
-  DELETE FROM platform_private.b2b_partners AS p WHERE p.organization_id = NEW.organization_id AND p.id = v_partner;
-  SELECT a.profile_id, a.auth_user_id, a.membership_id INTO v_actor FROM platform.current_actor_authority() AS a
-  WHERE a.organization_id = NEW.organization_id;
-  PERFORM platform_private.b2b_audit(NEW.organization_id, v_actor.profile_id,
-    COALESCE(v_actor.auth_user_id::TEXT, 'service:b2b'), v_actor.membership_id, 'b2b.lead.remove', v_partner,
-    jsonb_build_object('leadId', NEW.id), gen_random_uuid());
+  BEGIN
+    SELECT x.partner_id INTO v_partner FROM platform_private.b2b_partner_leads AS x
+    WHERE x.organization_id = NEW.organization_id AND x.lead_id = NEW.id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('evo:b2b:' || NEW.organization_id::TEXT, 0));
+    IF NOT platform_private.b2b_partner_untouched(NEW.organization_id, v_partner) THEN RETURN NULL; END IF;
+    DELETE FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.organization_id = NEW.organization_id AND pc.partner_id = v_partner;
+    DELETE FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.organization_id = NEW.organization_id AND c.partner_id = v_partner;
+    DELETE FROM platform_private.b2b_partner_leads AS x
+    WHERE x.organization_id = NEW.organization_id AND x.partner_id = v_partner;
+    DELETE FROM platform_private.b2b_partners AS p WHERE p.organization_id = NEW.organization_id AND p.id = v_partner;
+    SELECT a.profile_id, a.auth_user_id, a.membership_id INTO v_actor FROM platform.current_actor_authority() AS a
+    WHERE a.organization_id = NEW.organization_id;
+    PERFORM platform_private.b2b_audit(NEW.organization_id, v_actor.profile_id,
+      COALESCE(v_actor.auth_user_id::TEXT, 'service:b2b'), v_actor.membership_id, 'b2b.lead.remove', v_partner,
+      jsonb_build_object('leadId', NEW.id), gen_random_uuid());
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'b2b_lead_unlink_failed sqlstate=%', SQLSTATE;
+  END;
   RETURN NULL;
 END
 $$;
@@ -460,18 +487,22 @@ BEGIN
 END
 $$;
 
--- Стоп по словам: из истории чата, открытого этапом, до привязки считается только прямой отказ.
+-- Стоп по словам: из чата лида, связанного с партнёром, здесь читается только прямой отказ — это разговор продаж (до
+-- привязки и пока лид был не на этапе). «Не звоните», сказанное в открытом чате, действует сразу при получении
+-- (b2b_note_inbound ставит «Не писать»).
 SELECT pg_temp.b2b_leads_replace('platform_private.b2b_refusal(uuid,uuid,text,text,uuid)',
   $old$WHERE i.id = t.message_id AND i.imported)) THEN$old$,
   $new$WHERE i.id = t.message_id AND i.imported)
-      AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS s
-        WHERE s.organization_id = p_organization_id AND s.conversation_id = t.conversation_id AND s.linked_by = 'stage'
-          AND t.at < s.linked_at AND NOT platform_private.b2b_is_firm_stop(t.body))) THEN$new$);
+      AND (platform_private.b2b_is_firm_stop(t.body) OR NOT EXISTS (SELECT 1
+        FROM platform.communication_conversations AS s
+        JOIN platform_private.b2b_partner_leads AS x ON x.organization_id = s.organization_id
+          AND x.lead_id = s.canonical_lead_id
+        WHERE s.organization_id = p_organization_id AND s.id = t.conversation_id))) THEN$new$);
 -- Почта ушедшего лида — не адрес партнёра: письма на неё не готовят и не одобряют.
 SELECT pg_temp.b2b_leads_replace('platform_private.b2b_refusal(uuid,uuid,text,text,uuid)',
   $old$AND c.partner_id = p_partner_id AND c.channel = 'email') THEN$old$,
   $new$AND c.partner_id = p_partner_id AND c.channel = 'email'
-      AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys)) THEN$new$);
+      AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id IS NOT NULL, c.match_keys)) THEN$new$);
 
 -- Агент: закрытой карточки для него нет, а его черновик по ней не одобряется.
 CREATE OR REPLACE FUNCTION platform_private.b2b_tool_partner(p_organization_id UUID, p_partner_id UUID)
@@ -503,11 +534,11 @@ SELECT pg_temp.b2b_leads_replace('platform_private.b2b_refusal(uuid,uuid,text,te
 SELECT pg_temp.b2b_leads_replace('platform.ai_agent_tool_get_partner_v1(uuid,text,jsonb)',
   $old$FROM platform_private.b2b_partner_contacts AS c WHERE c.partner_id = partner.id)$old$,
   $new$FROM platform_private.b2b_partner_contacts AS c WHERE c.partner_id = partner.id
-        AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys))$new$);
+        AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id IS NOT NULL, c.match_keys))$new$);
 SELECT pg_temp.b2b_leads_replace('platform.ai_agent_tool_list_partners_v1(uuid,text,jsonb)',
   $old$WHERE c.partner_id = p.id AND c.channel = 'email')$old$,
   $new$WHERE c.partner_id = p.id AND c.channel = 'email'
-        AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys))$new$);
+        AND platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id IS NOT NULL, c.match_keys))$new$);
 
 -- Экран «Партнёры»: почему переписки чата здесь нет.
 SELECT pg_temp.b2b_leads_replace('platform.b2b_partner_v1(uuid,uuid,integer)',
@@ -522,7 +553,7 @@ SELECT pg_temp.b2b_leads_replace('platform.b2b_partner_v1(uuid,uuid,integer)',
 SELECT pg_temp.b2b_leads_replace('platform.b2b_partner_v1(uuid,uuid,integer)',
   $old$'personName', c.person_name, 'roleTitle', c.role_title, 'sourceUrl', c.source_url) ORDER BY c.created_at, c.id)$old$,
   $new$'personName', c.person_name, 'roleTitle', c.role_title, 'sourceUrl', c.source_url,
-        'closed', NOT platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys)) ORDER BY c.created_at, c.id)$new$);
+        'closed', NOT platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id IS NOT NULL, c.match_keys)) ORDER BY c.created_at, c.id)$new$);
 
 -- ---------------------------------------------------------------------------
 -- 5. Колонка воронки: у карточки названы лиды, которые сейчас на этапе (экран показывает пару одной карточкой); ушедшие
@@ -557,7 +588,7 @@ DECLARE f RECORD;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_catalog.pg_proc p
     WHERE p.pronamespace = 'platform_private'::regnamespace AND p.proname IN ('b2b_partner_hidden', 'b2b_partner_untouched',
-      'b2b_contact_open', 'b2b_allowed_emails', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
+      'b2b_client_lead', 'b2b_contact_open', 'b2b_allowed_emails', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
       'b2b_diverting_partner', 'b2b_lead_contacts', 'b2b_link_lead_chats', 'b2b_link_lead_partner', 'b2b_lead_entered_partnership')
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent',

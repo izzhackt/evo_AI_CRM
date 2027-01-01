@@ -10240,7 +10240,7 @@ SQL
     fi
   fi
   # Пакеты в ночном режиме, часть 2: доставка частей той же цепочкой. Matched by name. A second apply is refused
-  # (a529_already_applied), then the suite.
+  # (a531_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_part_delivery.sql ]]; then
     autosend_parts_again_log="$(mktemp -t evo-autosend-parts-again.XXXXXX)"
     if docker exec "$container_name" \

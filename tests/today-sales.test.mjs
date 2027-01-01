@@ -155,13 +155,15 @@ test("отказ базы прячет карточку, сбой и чужой 
 
 test("лиды за числом: отбор уходит в базу как есть, имя, этап, день по Бишкеку и ссылка — словами экрана", async () => {
   const lead = (n, fields) => ({ lead_id: id(n), name: "Нурай Образцова", phone: "+996700000011", source: "whatsapp", stage: "qualified", owner: "Бурулай Примерова", created_at: "2026-12-30T20:30:00+00:00", ...fields });
-  const db = database({ data: { total: 3, rows: [lead(1, {}), lead(2, { name: "Неизвестный номер ••••0011", source: "phone_call", stage: "handed_off", owner: null }), lead(3, { stage: "closed" })] }, error: null });
+  const db = database({ data: { total: 3, rows: [lead(1, {}), lead(2, { name: "Неизвестный номер ••••0011", source: "phone_call", stage: "handed_off", owner: null }), lead(3, { stage: "closed" }),
+    lead(4, { stage: "new", owner: null }), lead(5, { stage: "new" })] }, error: null });
   const query = { period: "week", source: "total", step: "qualified", owner: B, unowned: false, offset: 50 };
   const read = await readSalesLeads(seller, query, db.open);
   assert.equal(read.status, "ok");
   assert.equal(read.total, 3);
   assert.deepEqual(read.rows[0], { id: id(1), name: "Нурай Образцова", href: `/profile?id=${id(1)}`, createdDay: "2026-12-31", stage: "Лид квалифицирован", owner: "Бурулай Примерова" });
   assert.deepEqual([read.rows[1].stage, read.rows[1].owner, read.rows[2].stage], ["Переданы", null, "Закрыт"]);
+  assert.deepEqual([read.rows[3].stage, read.rows[4].stage], ["Неразобранное", "Лид распределён"], "без ответственного лида никому не распределили");
   assert.ok(read.rows[1].name.includes("0011"), read.rows[1].name);
   assert.deepEqual(db.calls, [{ schema: "platform", name: "staff_sales_conversion_leads_v1", args: {
     p_organization_id: ORG, p_period: "week", p_source: "total", p_step: "qualified", p_owner_membership_id: B, p_unowned: false, p_limit: 50, p_offset: 50,

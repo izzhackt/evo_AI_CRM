@@ -11,7 +11,7 @@ import type { TodayTaskLead } from "@/lib/v3/today-view";
 import { QUEUE_QUIET_LINK } from "../queue/QueueStates";
 import type { TaskRowPermissions } from "../tasks/TaskQueueRow";
 import { TodayDashboard } from "./TodayDashboard";
-import { TodaySalesListSlot, TodaySalesSlot } from "./TodaySalesSlot";
+import { TodaySalesListSlot, TodaySalesSlot, useSalesListFocusReturn } from "./TodaySalesSlot";
 import { useTodayAddress } from "./useTodayAddress";
 
 /**
@@ -64,6 +64,7 @@ export function TodayNext({ queue, board, nowIso, permissions, mainAction, dial 
   const empty = <Empty queue={queue} action={board.departments.length ? null : mainAction} />;
   const address = useTodayAddress();
   const list = sales ? salesListAddress(address) : null;
+  useSalesListFocusReturn(list);
   return (
     <>
       {sales && list ? <TodaySalesListSlot board={board} read={sales} list={list} /> : null}

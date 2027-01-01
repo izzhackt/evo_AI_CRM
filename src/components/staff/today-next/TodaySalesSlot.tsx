@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useEffect } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { SALES_STEP_WORDS, salesListNote, salesOwner, type SalesList } from "@/lib/v3/today-sales";
@@ -15,8 +15,34 @@ import { useTodayView } from "./useTodayView";
 
 type Props = Readonly<{ board: TodayBoard; read: Promise<TodaySalesRead> }>;
 
+/**
+ * Первый ответ приезжает потоком (`use`), а после обновления страницы прежние цифры остаются, пока не приедут новые:
+ * `router.refresh()` — переход React, и `use()` нового обещания задержал бы вместе с карточкой всю очередь.
+ */
+function useStreamed<T>(read: Promise<T>): T {
+  const [first] = useState(read);
+  const initial = use(first);
+  const [latest, setLatest] = useState({ read: first, value: initial });
+  useEffect(() => {
+    if (read === latest.read) return;
+    let current = true;
+    void read.then((value) => { if (current) setLatest({ read, value }); });
+    return () => { current = false; };
+  }, [read, latest.read]);
+  return latest.value;
+}
+
+function Loading({ label }: Readonly<{ label: string }>) {
+  return (
+    <div aria-busy="true" data-today-sales-loading="">
+      <p role="status" className="sr-only">{label}</p>
+      <Skeleton className="h-62 w-full rounded-card" />
+    </div>
+  );
+}
+
 function Card({ board, read }: Props) {
-  const value = use(read);
+  const value = useStreamed(read);
   return value.status === "hidden" ? null : <TodaySales board={board} read={value} />;
 }
 
@@ -27,21 +53,15 @@ function Card({ board, read }: Props) {
 export function TodaySalesSlot({ board, read }: Props) {
   const { selection } = useTodayView(board);
   const elsewhere = selection.department !== null && selection.department.section !== "sales";
-  const placeholder = (
-    <div aria-busy="true" data-today-sales-loading="">
-      <p role="status" className="sr-only">Загружаем лиды и конверсию…</p>
-      <Skeleton className="h-62 w-full rounded-card" />
-    </div>
-  );
   return (
-    <Suspense fallback={elsewhere ? null : placeholder}>
+    <Suspense fallback={elsewhere ? null : <Loading label="Загружаем лиды и конверсию…" />}>
       <Card board={board} read={read} />
     </Suspense>
   );
 }
 
 function List({ board, read, list }: Props & Readonly<{ list: SalesList }>) {
-  const value = use(read);
+  const value = useStreamed(read);
   const { selection, asked } = useTodayView(board);
   const back = todayHref(selection.who, asked);
   const owner = value.status === "available" ? salesOwner(value.data.scope, board, selection, value.actorMembershipId) : null;
@@ -63,11 +83,25 @@ function List({ board, read, list }: Props & Readonly<{ list: SalesList }>) {
   );
 }
 
-/** Список за числом воронки на месте «Сегодня». Цифры уже прочитаны карточкой, поэтому заглушки нет. */
+/** Список за числом воронки на месте «Сегодня»; по прямой ссылке цифры могут ещё ехать — тогда заглушка. */
 export function TodaySalesListSlot(props: Props & Readonly<{ list: SalesList }>) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Loading label="Загружаем список лидов…" />}>
       <List {...props} />
     </Suspense>
   );
+}
+
+/** Список закрыт — фокус возвращается на число, которым его открыли: иначе он пропадает вместе со списком. */
+export function useSalesListFocusReturn(list: SalesList | null) {
+  const opened = useRef<SalesList["step"] | null>(null);
+  useEffect(() => {
+    if (list) { opened.current = list.step; return; }
+    const step = opened.current;
+    opened.current = null;
+    // Только потерянный фокус: вкладку или ссылку, по которой нажали, не отбираем.
+    if (step && (document.activeElement === null || document.activeElement === document.body)) {
+      document.querySelector<HTMLElement>(`[data-sales-step="${step}"] a`)?.focus();
+    }
+  }, [list]);
 }

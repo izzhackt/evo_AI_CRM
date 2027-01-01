@@ -3,6 +3,7 @@ import "server-only";
 import { queueHref } from "../../components/staff/queue/queue-url.ts";
 import { isStaffPreview, staffWorksSales } from "../platform-access.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
+import { isSalesUnsorted, SALES_UNSORTED_TITLE } from "../sales-pipeline-steps.ts";
 import { dayInOrganizationTimezone } from "../platform-task-deadline.ts";
 import { createSupabaseServerClient } from "../supabase/server.ts";
 import { isUuid } from "../uuid.ts";
@@ -63,13 +64,15 @@ export async function readSalesLeads(actor: ActivePlatformActor, query: SalesLea
     const rows = (answer.rows as readonly Record<string, unknown>[]).map((row): SalesLead => {
       const id = String(row.lead_id);
       const stage = typeof row.stage === "string" ? row.stage : null;
+      const owner = typeof row.owner === "string" && row.owner ? row.owner : null;
       return {
         id,
         name: leadDisplayName(typeof row.source === "string" ? row.source : null, String(row.name ?? ""), typeof row.phone === "string" ? row.phone : null),
         href: queueHref("/profile", { id }),
         createdDay: dayInOrganizationTimezone(new Date(String(row.created_at))),
-        stage: stage === "closed" ? closureWords.lead.closed : salesStageTitle(stage),
-        owner: typeof row.owner === "string" && row.owner ? row.owner : null,
+        // Лида без ответственного никому не распределили: это «Неразобранное», а не «Лид распределён» (владелец 28.12).
+        stage: stage === "closed" ? closureWords.lead.closed : isSalesUnsorted(stage, owner) ? SALES_UNSORTED_TITLE : salesStageTitle(stage),
+        owner,
       };
     });
     return { status: "ok", total: answer.total, rows };

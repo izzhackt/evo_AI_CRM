@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { HelpTip } from "@/components/kit/HelpTip";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { useTodayView } from "./useTodayView";
  */
 export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: Exclude<TodaySalesRead, { status: "hidden" }> }>) {
   const router = useRouter();
+  const [retrying, retry] = useTransition();
   const { selection, asked } = useTodayView(board);
   const [period, setPeriod] = useState<SalesPeriod>("month");
   const [source, setSource] = useState<SalesSourceFilter>("total");
@@ -31,7 +32,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
     return (
       <p role="alert" className="flex min-h-11 flex-wrap items-center gap-x-3 rounded-card border border-border bg-surface px-4 py-1 t-body-compact" data-today-sales="unavailable">
         <span className="text-danger">Лиды и конверсия не прочитались.</span>
-        <Button variant="link" className="px-0" onClick={() => router.refresh()}>Повторить</Button>
+        <Button variant="link" className="px-0" disabled={retrying} onClick={() => retry(() => router.refresh())}>Повторить</Button>
       </p>
     );
   }
@@ -44,7 +45,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
         <div className="flex items-center gap-1.5">
           <h2 id="today-sales" className="t-section text-fg">{read.data.scope === "own" ? "Мои лиды и конверсия" : "Лиды и конверсия"}</h2>
           <HelpTip label="Пояснение: лиды и конверсия">
-            <p>Лиды, созданные за период по Бишкеку, без прямых заявок на поступление и строк «Отчёта продаж». Месяц — 30 дней.</p>
+            <p>Лиды, созданные за период по Бишкеку, без прямых заявок на поступление, строк «Отчёта продаж» и партнёров («Это партнёр»). Лиды на этапе «Сотрудничество» считаются. Месяц — 30 дней.</p>
             <p>Проценты — доля от этих лидов; меньше 10 — только число. Конверсия — переданы в поступление; у свежих лидов она ещё растёт.</p>
             <p>«Квалифицированы» и «Переданы» считаются как в «Маркетинге», встреча — только отмеченная в CRM.</p>
             <p>У перенесённых из amoCRM нет истории этапов: квалификация и встречи у них занижены. Сделки, закрытые до переноса, здесь не все, поэтому с теми днями не сравниваем.</p>

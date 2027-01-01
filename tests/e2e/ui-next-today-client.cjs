@@ -75,7 +75,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => { document.documentEleme
 `;
 
 const TODAY_ENTRY = `
-import { createElement } from "react";
+import { createElement, startTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
@@ -102,6 +102,15 @@ window.__serve = () => {
   props = { ...props, board: { ...board, departments: board.departments.map((department) => ({ ...department, lists: department.lists.map(left) })), own: left(board.own) } };
   page = createElement(TodayNextPage, props);
   render();
+};
+// Обновление страницы, как router.refresh() в Next: переход React с новой выдачей, а цифры продаж ещё едут.
+window.__refreshSales = () => {
+  const renamed = (department) => ({ ...department, lists: department.lists.map((list, at) => (at === 0 ? { ...list, label: list.label + " (новое)" } : list)) });
+  startTransition(() => {
+    props = { ...props, board: { ...props.board, departments: props.board.departments.map(renamed) }, sales: new Promise((resolve) => { window.__resolveSales = resolve; }) };
+    page = createElement(TodayNextPage, props);
+    render();
+  });
 };
 // «Сегодня» в меню: адрес меняет роутер, событий popstate и hashchange при этом нет.
 window.__menu = () => { history.pushState(null, "", "/main"); render(); };
@@ -625,11 +634,23 @@ async function main() {
     await page.goBack();
     await list.waitFor({ state: "detached" });
     report("d1440: browser back closes the sales list", (await card.isVisible()) && (await queue.isVisible()) && (await conversion()).includes("из 14"), await conversion());
+    const focusedStep = () => page.evaluate(() => document.activeElement?.closest("[data-sales-step]")?.getAttribute("data-sales-step") ?? null);
+    report("d1440: browser back returns focus to the number", (await focusedStep()) === "qualified", await focusedStep());
     await card.locator("[data-sales-step=qualified] a").click();
     await list.getByRole("link", { name: "← Назад" }).click();
     await list.waitFor({ state: "detached" });
     report("d1440: «Назад» returns the same card", (await card.isVisible()) && !page.url().includes("sales=") && (await conversion()).includes("из 14"), page.url());
-    const person = today["sales-conversion-head"].board.departments[0].lists.find((entry) => entry.counts.today > 0 && !entry.unassigned);
+    report("d1440: «Назад» returns focus to the number", (await focusedStep()) === "qualified", await focusedStep());
+    // Обновление после задачи: очередь и вкладки не ждут цифр продаж, карточка держит прежние, пока не приедут новые.
+    await page.evaluate(() => window.__refreshSales());
+    const updated = await page.locator("[data-today-tabs] a", { hasText: "(новое)" }).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    report("d1440: a page refresh does not wait for the sales numbers", updated && (await conversion()).includes("из 14"), await conversion());
+    const fresh = structuredClone(today["sales-conversion-head"].sales);
+    fresh.data.rows = fresh.data.rows.map((row) => ({ ...row, leads: row.leads * 2 }));
+    await page.evaluate((value) => window.__resolveSales(value), fresh);
+    await page.waitForFunction(() => document.querySelector("[data-sales-conversion]")?.textContent.includes("из 28"), null, { timeout: 5000 }).catch(() => {});
+    report("d1440: the card shows the new numbers when they arrive", (await conversion()).includes("из 28"), await conversion());
+    const person = today["sales-conversion-head"].board.departments[0].lists.find((entry, at) => at > 0 && entry.counts.today > 0 && !entry.unassigned);
     await page.locator("[data-today-tabs] a", { hasText: person.label }).click();
     await card.locator("[data-sales-step=qualified] a").click();
     await list.getByRole("link", { name: "Лид 2" }).waitFor();

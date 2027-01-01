@@ -18,6 +18,16 @@ export type OnecItem = Readonly<{
 }>;
 export type OnecBatch = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; items: readonly OnecItem[] }>;
 export type OnecPending = Readonly<{ type: OnecRecordType; action: OnecAction; count: number }>;
+/** Почему пара «продажа — дело» похожа на одни и те же деньги; `repeat` — строка отчёта записана дважды. */
+export type OnecHeldReason = "lead" | "phone" | "amount" | "contract" | "repeat";
+export type OnecHeld = Readonly<{
+  saleId: string; caseId: string;
+  /** Что не вошло в файл: дело или продажа (продажа — когда дело уже в 1С). */
+  side: "case" | "sale";
+  reason: OnecHeldReason; saleName: string | null; caseName: string | null;
+  records: readonly Readonly<{ type: OnecRecordType; currency: string | null; amountMinor: number | null; count: number }>[];
+}>;
+export type OnecPastFile = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; by: string | null; rows: number }>;
 export type OnecStatus = Readonly<{
   today: string;
   /** С какой даты ведётся учёт; null — ещё не выгружали. */
@@ -25,6 +35,11 @@ export type OnecStatus = Readonly<{
   last: Readonly<{ batchId: string; periodTo: string; createdAt: string; by: string | null }> | null;
   /** Что изменилось с прошлой выгрузки; null — ещё не выгружали. */
   pending: readonly OnecPending[] | null;
+  /** Не вошло в файл до проверки связи; в списке не больше 30 пар, всего — `heldCount`. */
+  held: readonly OnecHeld[];
+  heldCount: number;
+  /** Прошлые файлы, новые сверху, не больше 12. */
+  batches: readonly OnecPastFile[];
 }>;
 
 function fail(): never { throw new Error("1C export answer is unavailable."); }
@@ -44,6 +59,8 @@ const amount = (value: unknown): number | null =>
 
 const TYPES = ["counterparty", "contract", "payment", "refund"] as const;
 const ACTIONS = ["new", "changed", "cancelled"] as const;
+const SIDES = ["case", "sale"] as const;
+const REASONS = ["lead", "phone", "amount", "contract", "repeat"] as const;
 /** Больше строк в одном файле не бывает; больше — ответ не тот. */
 const MAX_ITEMS = 50_000;
 
@@ -85,5 +102,20 @@ export function parseOnecStatus(raw: unknown, organizationId: string): OnecStatu
     last: last ? Object.freeze({ batchId: uuid(last.batch_id), periodTo: day(last.period_to), createdAt: stamp(last.created_at), by: optional(last.by) }) : null,
     pending: r.pending === null ? null : Object.freeze(list(r.pending, 100).map((p) => Object.freeze({
       type: oneOf(p.type, TYPES), action: oneOf(p.action, ACTIONS), count: amount(p.count) ?? fail() }))),
+    held: Object.freeze(list(r.held, 30).map((h) => Object.freeze({
+      saleId: uuid(h.sale_id), caseId: uuid(h.case_id), side: oneOf(h.side, SIDES), reason: oneOf(h.reason, REASONS),
+      saleName: optional(h.sale_name), caseName: optional(h.case_name),
+      records: Object.freeze(list(h.records, 20).map((x) => Object.freeze({
+        type: oneOf(x.type, TYPES), currency: optional(x.currency), amountMinor: amount(x.amount_minor), count: amount(x.count) ?? fail() }))),
+    }))),
+    heldCount: amount(r.held_count) ?? fail(),
+    batches: Object.freeze(list(r.batches, 12).map((b) => Object.freeze({
+      batchId: uuid(b.batch_id), periodFrom: day(b.period_from), periodTo: day(b.period_to), createdAt: stamp(b.created_at),
+      by: optional(b.by), rows: amount(b.rows) ?? fail() }))),
   });
+}
+
+/** Ответ «Разные люди»: принято только явное `ok`. */
+export function parseOnecRelease(raw: unknown, organizationId: string): true {
+  return envelope(raw, organizationId).ok === true ? true : fail();
 }

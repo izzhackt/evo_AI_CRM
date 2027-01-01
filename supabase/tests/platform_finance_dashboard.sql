@@ -399,5 +399,42 @@ SELECT pg_temp.fd_assert((SELECT case_id = pg_temp.fd_id(20) FROM platform_priva
 SELECT pg_temp.fd_assert((SELECT t FROM jsonb_array_elements(pg_temp.fd_received(1) -> 'totals') t WHERE t ->> 'currency' = 'USD')
   = '{"currency":"USD","received_minor":"85000","student_count":5}'::JSONB, 'the returning client''s payment is counted once');
 
+-- ---------------------------------------------------------------------------
+-- 6. A closed case paid in full is the previous contract, even when it was closed on or after the signing day or the sale has
+--    no signing date: the new sale joins the new case and its debt is shown there.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.fd_case(21, 'FD Paid Closed Later', 'CN', 'closed', 21);
+SELECT pg_temp.fd_case(22, 'FD Paid Closed Later', 'CN', 'active', 21);
+SELECT pg_temp.fd_case(23, 'FD Paid Closed Undated', 'CN', 'closed', 23);
+SELECT pg_temp.fd_case(24, 'FD Paid Closed Undated', 'CN', 'active', 23);
+SELECT pg_temp.fd_obligation(18, 21, 40000, 'USD', 40000, NULL);
+SELECT pg_temp.fd_obligation(19, 23, 40000, 'USD', 40000, NULL);
+SELECT pg_temp.fd_event(6, 18, 21, 40000, 'USD', TIMESTAMPTZ '2026-10-02 12:00+06');
+SELECT pg_temp.fd_event(7, 19, 23, 40000, 'USD', TIMESTAMPTZ '2026-10-03 12:00+06');
+SELECT pg_temp.fd_sale(12, 21, '{"applicant_name":"FD Paid Closed Later","signing_date":"2026-11-10","service_cost_minor":60000,"service_cost_currency":"USD","paid_minor":55000,"paid_currency":"USD"}');
+SELECT pg_temp.fd_sale(13, 23, '{"applicant_name":"FD Paid Closed Undated","service_cost_minor":60000,"service_cost_currency":"USD","paid_minor":55000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(sale_id, case_id) ORDER BY sale_id)
+    FROM platform_private.sales_register_case_links(pg_temp.fd_id(1)) WHERE sale_id IN (pg_temp.fd_id(980012), pg_temp.fd_id(980013)))
+  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(980012), pg_temp.fd_id(22)), jsonb_build_array(pg_temp.fd_id(980013), pg_temp.fd_id(24))),
+  'a paid closed case does not take the new sale');
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', (r ->> 'debt_minor')::BIGINT) ORDER BY r ->> 'case_id')
+    FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r
+    WHERE r ->> 'case_id' IN (pg_temp.fd_id(21)::TEXT, pg_temp.fd_id(22)::TEXT, pg_temp.fd_id(23)::TEXT, pg_temp.fd_id(24)::TEXT))
+  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(22), 5000), jsonb_build_array(pg_temp.fd_id(24), 5000)), 'the new 5 000 debt is shown');
+
+-- ---------------------------------------------------------------------------
+-- 7. A long tail of old debts does not push today's payments out of the list of students to talk to.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.fd_case(100 + n, 'FD Old Debt ' || n, 'CN', 'active', 100 + n) FROM generate_series(1, 101) n;
+SELECT pg_temp.fd_obligation(100 + n, 100 + n, 1000, 'USD', 0, DATE '2026-01-15') FROM generate_series(1, 101) n;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.fd_assert((SELECT count(*) FILTER (WHERE r ->> 'due_on' < '2026-12-31') = 100
+      AND count(*) FILTER (WHERE r ->> 'due_on' >= '2026-12-31') = 2
+    FROM jsonb_array_elements(pg_temp.fd_schedule(2) -> 'talk') r)
+  AND (pg_temp.fd_schedule(2) ->> 'talk_count') = '106', 'old debts are cut at 100, today and the next days stay');
+
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

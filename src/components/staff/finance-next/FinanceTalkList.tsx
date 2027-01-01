@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
-import { DataTable, DetailSheet, EmptyState, HelpTip, type DataTableColumn } from "@/components/kit";
+import { DataTable, EmptyState, HelpTip, type DataTableColumn } from "@/components/kit";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { Button } from "@/components/ui/button";
 import type { FinanceDashboard, TalkRow } from "@/lib/v3/finance-dashboard";
 
 import { amount } from "./StudentDebtsNext";
 
-/** Сколько строк на экране: остальные — в панели. */
+/** Сколько строк на экране без «Все»: остальные раскрываются тут же. */
 const ON_SCREEN = 8;
 const date = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
 const due = (row: TalkRow) => row.days < 0 ? `просрочено ${-row.days} дн.` : row.days === 0 ? "сегодня" : row.days === 1 ? "завтра" : `через ${row.days} дн.`;
@@ -40,6 +41,7 @@ function emptyText(talk: Extract<FinanceDashboard["talk"], { status: "ready" }>)
 
 /** «С кем говорить сегодня»: просроченные и платежи ближайших дней, самые ранние сверху. Имя ведёт в «Деньги» дела. */
 export function FinanceTalkList({ talk }: Readonly<{ talk: FinanceDashboard["talk"] }>) {
+  const [all, setAll] = useState(false);
   return (
     <section className="grid min-w-0 gap-3" aria-labelledby="finance-talk-title" data-testid="finance-talk">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -47,24 +49,17 @@ export function FinanceTalkList({ talk }: Readonly<{ talk: FinanceDashboard["tal
           <HelpTip label="Пояснение: с кем говорить сегодня">Студенты с просроченным платежом и с платежом в ближайшие 7 дней по графику активных дел. Сумма — сколько осталось оплатить.</HelpTip>
         </h2>
         {talk.status === "ready" && talk.rows.length > ON_SCREEN ? (
-          <DetailSheet title="С кем говорить" trigger={<Button variant="outline">Все {talk.total}</Button>}>
-            <ul className="grid gap-3">
-              {talk.rows.map((row) => (
-                <li key={row.id} className="min-w-0 border-b border-border pb-3 last:border-b-0">
-                  <Name row={row} />
-                  <p className="t-body-compact text-fg-2"><span className="tabular-nums">{amount(row.amount.minor, row.amount.currency)}</span> · <Due row={row} /> · {curatorName(row)}</p>
-                </li>
-              ))}
-            </ul>
-            {talk.total > talk.rows.length ? <p className="mt-3 t-meta text-fg-2">Показаны {talk.rows.length} из {talk.total}.</p> : null}
-          </DetailSheet>
+          <Button variant="outline" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Свернуть" : `Все ${talk.total}`}</Button>
         ) : null}
       </div>
       {talk.status === "failed" ? (
         <p role="alert" className="rounded-card border border-border bg-card p-4 t-body-compact text-danger">Не удалось загрузить график платежей. Обновите страницу.</p>
       ) : (
-        <DataTable label={`С кем говорить сегодня: ${talk.total}`} data={talk.rows.slice(0, ON_SCREEN)} columns={columns} getRowId={(row) => row.id}
-          searchPlaceholder={null} paginate={false} columnMenu={false} empty={<EmptyState title="Нет платежей на этой неделе" description={emptyText(talk)} />} />
+        <>
+          <DataTable label={`С кем говорить сегодня: ${talk.total}`} data={all ? talk.rows : talk.rows.slice(0, ON_SCREEN)} columns={columns} getRowId={(row) => row.id}
+            searchPlaceholder={null} paginate={false} columnMenu={false} empty={<EmptyState title="Нет платежей на этой неделе" description={emptyText(talk)} />} />
+          {all && talk.total > talk.rows.length ? <p className="t-meta text-fg-2">Показаны {talk.rows.length} из {talk.total}.</p> : null}
+        </>
       )}
     </section>
   );

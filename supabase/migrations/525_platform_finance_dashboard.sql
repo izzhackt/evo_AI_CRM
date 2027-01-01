@@ -72,11 +72,15 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
         SELECT CASE WHEN count(*) = 1 THEN min(sc.id::TEXT)::UUID END FROM platform.student_cases sc
         WHERE sc.organization_id = p_organization_id AND sc.canonical_lead_id = s.lead_id)
       ELSE (
-        -- Одна продажа лида — одно дело: не закрытое ещё до подписания, затем где записаны взносы по договору, затем
-        -- открытое, затем последнее. Взносы берутся по индексу дела, а не общим списком на каждую продажу.
+        -- Одна продажа лида — одно дело: не закрытое ещё до подписания и не закрытое с полностью оплаченными взносами (это
+        -- прошлый договор), затем где записаны взносы по договору, затем открытое, затем последнее. Взносы берутся по индексу
+        -- дела, а не общим списком на каждую продажу.
         SELECT c.id FROM platform.student_cases c
         WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = s.lead_id
         ORDER BY coalesce(to_char(c.closed_at AT TIME ZONE 'Asia/Bishkek', 'YYYY-MM-DD') < s.signed_on, FALSE),
+          (c.state = 'closed' AND coalesce((SELECT bool_and(o.total_paid_minor - o.total_refunded_minor >= o.amount_minor)
+            FROM platform.payment_obligations o WHERE o.organization_id = c.organization_id AND o.student_case_id = c.id
+              AND o.category = 'evo_service_fee' AND o.archived_at IS NULL), FALSE)),
           EXISTS (SELECT 1 FROM platform.payment_obligations o WHERE o.organization_id = c.organization_id
             AND o.student_case_id = c.id AND o.category = 'evo_service_fee' AND o.archived_at IS NULL) DESC,
           (c.state <> 'closed') DESC, c.created_at DESC, c.id
@@ -93,7 +97,7 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
   FROM sales s
 $$;
 COMMENT ON FUNCTION platform_private.sales_register_case_links(UUID) IS
-  'Each working (not archived) sales report row and its student case: by lead (a lead with one working sale takes one case: not closed before the sale was signed, then the one holding the contract fees, then the open one, then the latest; with several sales only when the lead has one case), else by a unique last-9-digit questionnaire phone, else by a unique full name; NULL when none. Private helper of reports_month_received_v1.';
+  'Each working (not archived) sales report row and its student case: by lead (a lead with one working sale takes one case: not closed before the sale was signed and not a closed case paid in full, then the one holding the contract fees, then the open one, then the latest; with several sales only when the lead has one case), else by a unique last-9-digit questionnaire phone, else by a unique full name; NULL when none. Private helper of reports_month_received_v1.';
 
 -- ---------------------------------------------------------------------------
 -- 2а. «Долги студентов»: сомы под любым кодом и итоги по странам (какие строки считаются долгом — по-прежнему из 523)
@@ -276,13 +280,16 @@ BEGIN
   ), talk AS (
     SELECT case_id, currency, due_on < v_today AS overdue, min(due_on) AS due_on, sum(left_minor)::BIGINT AS left_minor
     FROM open_rows WHERE due_on <= v_today + 7 GROUP BY 1, 2, 3
+  ), talk_ranked AS (
+    SELECT t.*, row_number() OVER (PARTITION BY t.overdue ORDER BY t.due_on, t.left_minor DESC, t.case_id, t.currency) AS place FROM talk t
   ), talk_rows AS (
     SELECT t.case_id, t.currency, t.due_on, t.left_minor, sc.student_display_name AS student_name, cp.display_name AS curator
-    FROM talk t
+    FROM talk_ranked t
     JOIN platform.student_cases sc ON sc.organization_id = p_organization_id AND sc.id = t.case_id
     LEFT JOIN platform.organization_memberships cm ON cm.organization_id = p_organization_id AND cm.id = sc.current_curator_membership_id
     LEFT JOIN platform.profiles cp ON cp.id = cm.profile_id
-    ORDER BY t.due_on, t.left_minor DESC, t.case_id, t.currency LIMIT 100
+    -- Просроченные и ближайшие ограничены порознь: старые долги не вытесняют сегодняшние платежи.
+    WHERE t.place <= 100
   )
   SELECT jsonb_build_object(
     'schema_version', 1, 'organization_id', p_organization_id, 'today', v_today, 'horizon_days', 30, 'soon_days', 7,
@@ -309,6 +316,6 @@ $$;
 REVOKE ALL ON FUNCTION platform.finance_schedule_v1(UUID, DATE) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION platform.finance_schedule_v1(UUID, DATE) TO authenticated;
 COMMENT ON FUNCTION platform.finance_schedule_v1(UUID, DATE) IS
-  'Payment schedule of active student cases per currency, never converted: overdue (due date before today, Asia/Bishkek), expected within 30 days, without a due date, the same per destination country, and the students to talk to (overdue or due within 7 days, at most 100). Read only. Admin or finance.read.full over the WHOLE organization; others 42501.';
+  'Payment schedule of active student cases per currency, never converted: overdue (due date before today, Asia/Bishkek), expected within 30 days, without a due date, the same per destination country, and the students to talk to (overdue or due within 7 days, at most 100 of each). Read only. Admin or finance.read.full over the WHOLE organization; others 42501.';
 
 COMMIT;

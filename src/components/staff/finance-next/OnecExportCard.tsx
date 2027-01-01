@@ -10,6 +10,8 @@ import type { OnecResult } from "@/lib/integrations/onec";
 import type { OnecStatus } from "@/lib/integrations/onec/model";
 import { downloadOnecAction, exportOnecAction, type OnecExportAnswer } from "@/lib/v3/onec-export-actions";
 
+import { OnecHeldList } from "./OnecHeldList";
+import { OnecPastFiles } from "./OnecPastFiles";
 import { onecStatusText } from "./onec-status-text";
 
 const FAILED = {
@@ -58,7 +60,7 @@ export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="grid min-w-0 gap-1">
           <h2 id="onec-title" className="flex items-center gap-1.5 t-section">Выгрузка в 1С
-            <HelpTip label="Пояснение: выгрузка в 1С">Файл Excel для бухгалтера: что добавить, изменить или отменить в 1С — оплаты, возвраты, договоры и контрагенты. Уже выгруженное второй раз не попадает. Прямой связи с 1С пока нет.</HelpTip>
+            <HelpTip label="Пояснение: выгрузка в 1С">Файл Excel для бухгалтера: что добавить, изменить или отменить в 1С — оплаты, возвраты, договоры и контрагенты. Уже выгруженное второй раз не попадает. Две продажи одного дела идут в файл обе, а «Получено за месяц» считает большую из них, поэтому суммы могут расходиться. Прямой связи с 1С пока нет.</HelpTip>
           </h2>
           <p className={status ? "t-body-compact text-fg-2" : "t-body-compact text-danger"}>
             {status ? onecStatusText(status) : "Не удалось проверить, что уже выгружено в 1С. Обновите страницу."}</p>
@@ -74,9 +76,9 @@ export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus>
           </form>
         ) : null}
       </div>
-      {status?.last ? <Button variant="link" className="h-auto justify-self-start p-0" disabled={pending}
-        onClick={() => run(() => downloadOnecAction(status.last!.batchId))}>Прошлый файл ещё раз</Button> : null}
       {note ? <p role={note.alert ? "alert" : "status"} className={`t-body-compact ${note.alert ? "text-danger" : "text-fg-2"}`}>{note.text}</p> : null}
+      {status ? <OnecHeldList held={status.held} count={status.heldCount} /> : null}
+      {status ? <OnecPastFiles files={status.batches} disabled={pending} onDownload={(batchId) => run(() => downloadOnecAction(batchId))} /> : null}
     </section>
   );
 }

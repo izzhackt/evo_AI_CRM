@@ -39,3 +39,15 @@ export async function downloadOnecAction(batchId: string): Promise<OnecExportAns
   const adapter = await onecForActor(actor);
   return adapter ? answer(await adapter.download(batchId)) : { status: "denied" };
 }
+
+/** «Разные люди» в списке «Проверьте связь»: решение запоминается, в следующем файле идут и продажа, и дело. */
+export async function releaseOnecPairAction(saleId: string, caseId: string): Promise<Readonly<{ status: "ok" | "denied" | "invalid" | "unavailable" }>> {
+  const actor = await requirePlatformStaffActor();
+  if (!ID.test(saleId) || !ID.test(caseId)) return { status: "invalid" };
+  const adapter = await onecForActor(actor);
+  if (!adapter) return { status: "denied" };
+  const result = await adapter.release(saleId, caseId);
+  if (result.status !== "ok") return { status: result.status === "empty" ? "unavailable" : result.status };
+  revalidatePath("/finance");
+  return { status: "ok" };
+}

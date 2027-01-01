@@ -130,7 +130,7 @@ window.fetch = async (path, init = {}) => {
   return json({ error: { code: "forbidden" } }, 403);
 };
 createRoot(document.getElementById("root")).render(window.__PAGE
-  ? <KnowledgeAssistantMark nodeId="${ID(5)}" version={0} />
+  ? <KnowledgeAssistantMark nodeId="${ID(5)}" version={0} underReview={Boolean(window.__REVIEW)} />
   : <InboxChat conversationId="${ID(1)}" person="Выдуманный клиент" listPulse={null} searchQuery={null} sort="recent" tab="all"
       storageScope="test" mediaAttachmentContext={null} assistant={{ featureOn: true }}
       chat={{ messages: [], hasOlder: false, attempts: [], latestInboundMessageId: "${ID(2)}", replyAccess: "allowed", readAt: "${NOW}", pulse: "1", ...window.__CHAT }} />);
@@ -393,6 +393,17 @@ test("пакета нет в списке сотрудника (ответ со�
   await page.getByTestId("v3-ai-next-step").getByText("Предложите онлайн-звонок с родителями.").waitFor();
   await page.waitForFunction(() => window.__loads > 0);
   assert.equal(await page.getByTestId("v3-ai-package").count(), 0);
+});
+
+test("страница с открытым вопросом: вместо «знает этот текст» сказано, что пропускает; без помощника ничего не сказано", async (t) => {
+  const skipped = "Пропускает эту страницу, пока вопрос не решён";
+  const page = await open(t, { __PAGE: { nodeId: ID(5), audience: "client", sync: "ready" }, __REVIEW: true });
+  if (!page) return;
+  await page.getByTestId("knowledge-assistant").getByText(skipped).waitFor();
+  assert.equal(await page.getByTestId("knowledge-assistant").getByText("Помощник знает этот текст").count(), 0);
+  const unused = await open(t, { __PAGE: { nodeId: ID(5), audience: "none", sync: "off" }, __REVIEW: true });
+  await unused.getByTestId("knowledge-assistant").waitFor();
+  assert.equal(await unused.getByTestId("knowledge-assistant").getByText(skipped).count(), 0);
 });
 
 test("«помощник читает новую версию» перечитывается сам: на скрытой вкладке — нет, после прочтения — больше нет", async (t) => {

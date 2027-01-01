@@ -66218,5 +66218,6 @@ Change type: acceptance criteria.
 Affected plan section: knowledge search of the AI agents and the chat assistant.
 Reason: owner's fix plan of 01.01.2027, shared layer item 1: a page with an open question must not be used by AI.
 Decision: migration `platform_ai_knowledge_review_filter` (number given before merge) adds the pages with a review question, and their copies among the assistant documents, to what `search_knowledge` and the assistant ranking already hide. Staff search is unchanged. Search over knowledge-base files is a separate piece and is not built.
-Validation impact: new SQL suite in the authorization chain.
-Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release.
+Review fixes of 02.01: a confirmed lab answer built on such a page is not served while the question is open; a question appearing or being answered raises the knowledge version, so prepared assistant drafts go stale; the editor's assistant mark says the page is skipped until the question is answered.
+Validation impact: new SQL suite in the authorization chain; one browser test for the mark.
+Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release. This part goes after the chat-assistant change (PR 1964) and is built on its branch.

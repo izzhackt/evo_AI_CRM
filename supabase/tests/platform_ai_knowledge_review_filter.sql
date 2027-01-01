@@ -3,7 +3,8 @@
 -- Один откатываемый прогон на настоящей цепочке: своя вымышленная организация, тексты и единичные векторы; без провайдера.
 -- Proves: the two helpers are closed to every role; a page with an open question and its copy are not found by the catalogue
 -- agents' search_knowledge (by words and by vector) nor by the chat assistant's ranking; an upload and a page without a
--- question stay; clearing the question brings the page back at once, writing it again hides it again.
+-- question stay; clearing the question brings the page back at once, writing it again hides it again. A confirmed answer
+-- built on such a copy is not valid meanwhile, and a question appearing or being answered raises the knowledge version.
 BEGIN;
 
 SET LOCAL TIME ZONE 'UTC';
@@ -63,7 +64,22 @@ INSERT INTO platform_private.ai_chunks (organization_id, document_id, position, 
   (pg_temp.akr_id(1), pg_temp.akr_id(22), 1, 'Fees', 'The invitation letter fee is three hundred dollars', '', 'en', pg_temp.akr_vec(2)::public.halfvec),
   (pg_temp.akr_id(1), pg_temp.akr_id(23), 1, 'Samples', 'Invitation letter samples are attached', '', 'en', pg_temp.akr_vec(3)::public.halfvec),
   (pg_temp.akr_id(1), pg_temp.akr_id(24), 1, 'Prices', 'Old invitation letter prices from a marked file', '', 'en', pg_temp.akr_vec(4)::public.halfvec);
+-- The assistant's settings and one confirmed answer built on the copy of the page under question.
+INSERT INTO platform_private.ai_settings (organization_id) VALUES (pg_temp.akr_id(1));
+INSERT INTO platform_private.ai_golden_examples (organization_id, question_key, question, answer, knowledge_version,
+    confirmed_by, answer_model, source_doc_versions)
+  SELECT s.organization_id, 'akr-fee', 'How much is the invitation letter?', 'Three hundred dollars', s.knowledge_version,
+    pg_temp.akr_id(9), s.answer_model, jsonb_build_object(pg_temp.akr_id(22)::TEXT, jsonb_build_object('v', 1, 'a', 'client'))
+  FROM platform_private.ai_settings s WHERE s.organization_id = pg_temp.akr_id(1);
 SET LOCAL session_replication_role = origin;
+CREATE FUNCTION pg_temp.akr_example() RETURNS BOOLEAN LANGUAGE SQL AS $$
+  SELECT platform_private.ai_example_valid(g, s) FROM platform_private.ai_golden_examples g
+  JOIN platform_private.ai_settings s ON s.organization_id = g.organization_id WHERE g.organization_id = pg_temp.akr_id(1)
+$$;
+CREATE FUNCTION pg_temp.akr_version() RETURNS BIGINT LANGUAGE SQL AS $$
+  SELECT knowledge_version FROM platform_private.ai_settings WHERE organization_id = pg_temp.akr_id(1)
+$$;
+SELECT pg_temp.akr_assert(pg_temp.akr_example() IS FALSE, 'a confirmed answer built on the page under question is not served');
 
 SELECT pg_temp.akr_assert(NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN unnest(ARRAY['anon', 'authenticated', 'service_role']) AS r(name)
   WHERE p.pronamespace = 'platform_private'::REGNAMESPACE AND p.proname IN ('kb_nodes_under_review', 'kb_documents_under_review')
@@ -82,6 +98,18 @@ SET LOCAL session_replication_role = origin;
 SELECT pg_temp.akr_assert(pg_temp.akr_agent('invitation letter') = 'Visa fees | Visa guide | Загруженный файл | Копия: visa fees | Копия: visa guide'
   AND pg_temp.akr_assistant('invitation letter', 2) = 'Загруженный файл | Копия: visa fees | Копия: visa guide',
   'without a question both the page and the copy are back');
+SELECT pg_temp.akr_assert(pg_temp.akr_example() IS TRUE, 'the confirmed answer is back as well');
+
+-- A real edit: a question appearing or being answered is a knowledge change, another wording of the same question is not.
+SELECT pg_temp.akr_version() AS akr_v0 \gset
+UPDATE platform_private.kb_nodes SET review_question = 'Сумма точна?', version = version + 1 WHERE id = pg_temp.akr_id(12);
+SELECT pg_temp.akr_assert(pg_temp.akr_version() = :akr_v0 + 1 AND pg_temp.akr_example() IS FALSE,
+  'a new question raises the knowledge version');
+UPDATE platform_private.kb_nodes SET review_question = 'Сумма за какой год?', version = version + 1 WHERE id = pg_temp.akr_id(12);
+UPDATE platform_private.kb_nodes SET title = 'Visa fees', version = version + 1 WHERE id = pg_temp.akr_id(12);
+SELECT pg_temp.akr_assert(pg_temp.akr_version() = :akr_v0 + 1, 'another wording or another edit does not');
+UPDATE platform_private.kb_nodes SET review_question = '', version = version + 1 WHERE id = pg_temp.akr_id(12);
+SELECT pg_temp.akr_assert(pg_temp.akr_version() = :akr_v0 + 2, 'the answered question raises it again');
 
 SET LOCAL session_replication_role = replica;
 UPDATE platform_private.kb_nodes SET review_question = 'Проверить снова' WHERE id = pg_temp.akr_id(11);

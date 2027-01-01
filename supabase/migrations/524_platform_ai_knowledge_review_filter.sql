@@ -5,9 +5,10 @@
 -- агенты каталога читали её в `search_knowledge`, помощник в чате - по копии этой страницы в своих документах (`seed_kb`).
 -- Стало. Пока вопрос записан, ни один поиск ИИ не отдаёт ни страницу, ни её копию; помеченный файл скрыт так же (на случай
 -- копий файлов). Вопрос закрыли (поле очищено) - страница снова находится сразу, переиндексировать нечего. Сотрудники видят и
--- ищут эти страницы как раньше.
+-- ищут эти страницы как раньше. Подтверждённый в «Лаборатории» ответ, построенный на такой странице, тоже не отдаётся, пока
+-- вопрос открыт; появление и решение вопроса поднимают версию знаний, и готовые черновики помощника устаревают.
 --
--- Две действующие функции меняются заменой проверенных фрагментов (приём 493): фрагмента нет или их стало больше - миграция
+-- Три действующие функции меняются заменой проверенных фрагментов (приём 493): фрагмента нет или их стало больше - миграция
 -- падает, а не затирает чужую правку. Владелец, права, сигнатуры и ответы прежние.
 -- Повторное применение - knowledge_review_filter_already_applied.
 
@@ -68,6 +69,26 @@ SELECT pg_temp.knowledge_review_replace('platform_private.ai_search_rank(uuid,te
   $old$AND d.id <> ALL ((SELECT platform_private.ai_agent_brain_hidden_documents(p_organization_id, 'assistant'))::UUID[])$old$,
   $new$AND d.id <> ALL ((SELECT platform_private.ai_agent_brain_hidden_documents(p_organization_id, 'assistant'))::UUID[])
         AND d.id <> ALL ((SELECT platform_private.kb_documents_under_review(p_organization_id))::UUID[])$new$, 3);
+
+-- Подтверждённый ответ по странице с открытым вопросом не действует (как по закрытому файлу, 493).
+SELECT pg_temp.knowledge_review_replace('platform_private.ai_example_stale(platform_private.ai_golden_examples,platform_private.ai_settings)',
+  $old$OR d.id = ANY ((SELECT platform_private.ai_agent_brain_hidden_documents(p_example.organization_id, 'assistant'))::UUID[])$old$,
+  $new$OR d.id = ANY ((SELECT platform_private.ai_agent_brain_hidden_documents(p_example.organization_id, 'assistant'))::UUID[])
+        OR d.id = ANY ((SELECT platform_private.kb_documents_under_review(p_example.organization_id))::UUID[])$new$, 1);
+
+-- Вопрос появился или решён - знания помощника изменились.
+CREATE FUNCTION platform_private.kb_review_changed() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  PERFORM platform_private.ai_bump_knowledge(NEW.organization_id);
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION platform_private.kb_review_changed()
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+CREATE TRIGGER kb_nodes_review_changed AFTER UPDATE ON platform_private.kb_nodes
+  FOR EACH ROW WHEN ((OLD.review_question = '') IS DISTINCT FROM (NEW.review_question = ''))
+  EXECUTE FUNCTION platform_private.kb_review_changed();
 
 NOTIFY pgrst, 'reload schema';
 

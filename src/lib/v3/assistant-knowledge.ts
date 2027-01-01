@@ -24,6 +24,8 @@ export function parseAssistantPage(value: unknown): AssistantPage | null {
 export const ASSISTANT_AUDIENCE_LABEL: Readonly<Record<AssistantAudience, string>> = {
   client: "Можно говорить клиенту", internal: "Только сотрудникам", none: "Не использовать",
 };
+/** Пока на странице открыт вопрос «На уточнении», ни один поиск ИИ её не берёт (миграция knowledge_review_filter). */
+export const ASSISTANT_UNDER_REVIEW_LABEL = "Пропускает эту страницу, пока вопрос не решён";
 export const ASSISTANT_SYNC_LABEL: Readonly<Record<AssistantSync, string | null>> = {
   off: null, ready: "Помощник знает этот текст", pending: "Помощник читает новую версию", stale: "Новая версия ещё не дошла до помощника",
 };

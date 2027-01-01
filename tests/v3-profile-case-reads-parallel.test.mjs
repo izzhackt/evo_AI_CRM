@@ -194,6 +194,9 @@ test("the card's payment percent comes from the contract cost; without it, from 
   const noCost = { status: "ok", agreement: { costMinor: null, costCurrency: null, remainingMinor: null, currencyMismatch: false } };
   assert.deepEqual(await cardPayment(noCost), { percent: 100, basis: "schedule", remaining: null });
   assert.deepEqual(await cardPayment({ status: "unavailable" }), { percent: 100, basis: "schedule", remaining: null });
+  // Разные валюты: график оплачен, а стоимость в другой валюте — нет. Доля по графику читалась бы как «оплачено всё».
+  const mixed = { status: "ok", agreement: { costMinor: "500000", costCurrency: "USD", remainingMinor: null, currencyMismatch: true } };
+  assert.deepEqual(await cardPayment(mixed), { percent: null, basis: "mixed", remaining: null });
   // По графику тоже вниз: 199,99 из 200 — ещё не «100%», 20 000 из 30 000 — 66, а не 67.
   assert.equal((await cardPayment(noCost, { amount: 20000, paid: 19999 })).percent, 99);
   assert.equal((await cardPayment(noCost, { amount: 30000, paid: 20000 })).percent, 66);

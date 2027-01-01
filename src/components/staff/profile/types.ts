@@ -366,8 +366,8 @@ export type ProfileDraft = Readonly<{
   remaining: string | null;
   /** Доля оплаченного, 0–100, для шапки и «Хода дела»: от стоимости договора, без неё — по графику. null — считать не из чего. */
   paidPercent: number | null;
-  /** Откуда `paidPercent`; «schedule» подписывается словом «по графику». */
-  paidBasis: "contract" | "schedule" | null;
+  /** Откуда `paidPercent`; «schedule» подписывается словом «по графику», «mixed» — разные валюты, процента нет. */
+  paidBasis: "contract" | "schedule" | "mixed" | null;
   /** Остаток и переплата в том же основании, что процент (`remaining` — всегда по графику, для «Всего · оплачено · остаток»). */
   paidRemaining: string | null;
   overpaid: string | null;

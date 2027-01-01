@@ -11,6 +11,7 @@
  */
 import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
+import { moneyInputProblem, moneyInputWords } from "./money-input.ts";
 import { formatFullPhone } from "./phone-display.ts";
 import { bishkekDay } from "./platform-organization-time.ts";
 import {
@@ -220,6 +221,10 @@ const MAX_MINOR = 1_000_000_000_000;
 
 const AMOUNT_ERROR = "Сумма: число от 0, до двух знаков после запятой.";
 
+/** Отказ неверной суммы: непомерно большая — словами остальных денежных форм (проверка 30.12.2026, №53), прочее — формат. */
+const amountError = (value: string): string =>
+  moneyInputProblem(value.replace(/\s/gu, "")) === "tooLarge" ? `${moneyInputWords.tooLarge}.` : AMOUNT_ERROR;
+
 /** Сумма из поля в минимальных единицах: «1 500», «1500,50», «0». "" — пусто, null — неверно. Ноль допустим. */
 export function amountToMinor(value: string): number | "" | null {
   const normalized = value.replace(/[\s  ]/gu, "").replace(",", ".");
@@ -372,7 +377,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   }
 
   const costMinor = amountToMinor(draft.costAmount);
-  if (costMinor === null) errors.costAmount = AMOUNT_ERROR;
+  if (costMinor === null) errors.costAmount = amountError(draft.costAmount);
   if (costMinor !== "" && costMinor !== null && !isCurrency(draft.costCurrency)) errors.costCurrency = "Выберите валюту.";
   const signedOn = draft.signedOn.trim();
   // Договор студента, который пришёл с деньгами, уже подписан: дата не позже сегодня, как в 281.
@@ -385,7 +390,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   // Полученные деньги оплачены сегодня или раньше (день в Бишкеке), как в 281.
   const paymentErrors = draft.payments.map((payment): string | null => {
     const minor = amountToMinor(payment.amount);
-    if (minor === "" || minor === null) return AMOUNT_ERROR;
+    if (minor === "" || minor === null) return amountError(payment.amount);
     // Оплата 0 — «ничего не получено»: строка не записывается (решение владельца 17.11.2026).
     if (minor === 0) return null;
     if (!isCurrency(payment.currency)) return "Выберите валюту.";

@@ -23,6 +23,7 @@ import { resumedUndoDeadline } from "@/components/staff/tasks/undo-deadline";
 import {
   admissionsNarrowStage,
   admissionsPipelineDirectionOfCountry,
+  boardStageHint,
   boardStageLabel,
   columnFor,
   isStageOnBoard,
@@ -391,5 +392,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
     columnOf: (row: AdmissionsPipelineRow) => columnFor(row.pipelineStage, direction),
     /** Слово колонки этой доски. */
     stageWord: (stage: AdmissionsPipelineStage) => boardStageLabel(stage, board),
+    /** Все слова стран для подсказки заголовка, когда в нём общее слово; иначе null. */
+    stageHint: (stage: AdmissionsPipelineStage) => boardStageHint(stage, board),
   };
 }

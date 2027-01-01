@@ -240,21 +240,38 @@ export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string |
 }
 
 /**
- * Слово шага там, где страна не одна («Все страны», раздел «Европа», фильтр «Этап» без страны): у стран шаг называется
- * по-разному, поэтому показываются все их слова по порядку досок («Подача / Готовы к подаче»). Доска одной страны — слово
- * её файла. Этапы самих дел и их слова не меняются. `board` — доска страны, раздел «EUROPE» или ничего («Все страны»).
+ * Все слова шага там, где страна не одна («Все страны», раздел «Европа», фильтр «Этап» без страны): у стран шаг называется
+ * по-разному, и это слова всех стран по порядку досок. Доска одной страны — одно слово её файла. Этапы самих дел и их
+ * слова не меняются. `board` — доска страны, раздел «EUROPE» или ничего («Все страны»). null — ключ не из девяти.
  */
-export function boardStageLabel(stage: string | null | undefined, board?: string | null): string | null {
+export function boardStageNames(stage: string | null | undefined, board?: string | null): readonly string[] | null {
   if (!isStage(stage)) return null;
   // Читается до проверки доски: тип направления — строка, и после неё `board` для компилятора уже не строка.
   const europe = board === PER_COUNTRY_DIRECTION;
-  if (isAdmissionsPipelineDirection(board)) return stageLabel(stage, board);
+  if (isAdmissionsPipelineDirection(board)) return [stageLabel(stage, board)!];
   const boards = europe
     ? ADMISSIONS_PIPELINE_DIRECTIONS.filter((code) => studyCountryDirection(code) === PER_COUNTRY_DIRECTION)
     : ADMISSIONS_PIPELINE_DIRECTIONS;
   // Общий файл (`null`) — последним: так называется дело без известной страны, и там есть все шаги.
   const words = [...boards, null].flatMap((code) => pipelineStepsFor(code).filter((step) => step.key === stage).map((step) => step.label));
-  return [...new Set(words)].join(" / ");
+  return [...new Set(words)];
+}
+
+/**
+ * Слово колонки доски, пункта меню и сообщений: одно или два слова стран — «Подача / Готовы к подаче»; с трёх заголовок
+ * колонки вышел бы в четыре строки, поэтому общее слово общего файла, а все слова — в подсказке заголовка
+ * (`boardStageHint`).
+ */
+export function boardStageLabel(stage: string | null | undefined, board?: string | null): string | null {
+  const names = boardStageNames(stage, board);
+  if (names === null) return null;
+  return names.length < 3 ? names.join(" / ") : pipelineStepsFor(null).find((step) => step.key === stage)!.label;
+}
+
+/** Подсказка заголовка колонки: все слова стран, когда в заголовке общее слово; иначе null — подсказывать нечего. */
+export function boardStageHint(stage: string | null | undefined, board?: string | null): string | null {
+  const names = boardStageNames(stage, board);
+  return names !== null && names.length > 2 ? names.join(" / ") : null;
 }
 
 /**

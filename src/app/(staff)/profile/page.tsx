@@ -228,6 +228,7 @@ async function studentsQueueInput(
     curatorsRead,
   ]);
   const editor = nextStepEditor(actor);
+  const now = new Date();
   return {
     params,
     invalid: parse.kind === "invalid",
@@ -237,7 +238,8 @@ async function studentsQueueInput(
     coverage: reads?.[2] ?? null,
     handoff: reads?.[3] ?? null,
     closure: previewClosure(actor, reads?.[4] ?? null),
-    today: dayInOrganizationTimezone(new Date()),
+    today: dayInOrganizationTimezone(now),
+    nowIso: now.toISOString(),
     curatorNames: curators.map(({ membershipId, displayName }) => ({ membershipId, displayName })),
     editor: editor.input,
     recordScopes: editor.recordScopes,

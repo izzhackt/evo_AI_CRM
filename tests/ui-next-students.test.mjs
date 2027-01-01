@@ -261,6 +261,12 @@ test("срок в нагрузке кураторов: прошедший ден
     assert.doesNotMatch(shown(value), /data-due|прошёл|text-danger/u);
   }
   assert.doesNotMatch(shown({ due_on: "2026-09-01", due_at: null }, false), /прошёл|text-danger/u);
+  // С часами сервера (11:00 Бишкек) срок со временем, прошедший сегодня, — «прошёл», как в «Задачах»; будущий — нет.
+  const clocked = (value) => renderToStaticMarkup(createElement(CoverageDueTime, { value, today: "2026-09-24", nowIso: "2026-09-24T05:00:00Z", markPast: true }));
+  assert.match(text(clocked({ due_on: null, due_at: "2026-09-24T03:00:00Z" })), /24\.09 09:00 · Бишкек прошёл /u);
+  assert.match(clocked({ due_on: null, due_at: "2026-09-24T03:00:00Z" }), /data-due="overdue"/u);
+  assert.doesNotMatch(clocked({ due_on: null, due_at: "2026-09-24T08:00:00Z" }), /data-due|прошёл|text-danger/u);
+  assert.doesNotMatch(clocked({ due_on: "2026-09-24", due_at: null }), /data-due|прошёл|text-danger/u, "срок на весь день сегодня ещё не прошёл");
 });
 
 test("прежний адрес EVO Docs (`?section=docs`, с видом и поиском) — страница «Студенты» (17.11.2026): та же очередь, один заход на чтение", async () => {

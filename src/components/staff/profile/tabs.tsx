@@ -303,7 +303,7 @@ export function Overview({
           {profile.financeStop
             ? `финансовый стоп: ${profile.financeStop}`
             : draft.paidPercent === null
-              ? "плана платежей нет"
+              ? caseMoneyWords.noPercent(draft.paidBasis)
               : [draft.paidBasis === "schedule" ? "по графику" : null, draft.paidRemaining ? `остаток ${draft.paidRemaining}` : null,
                 draft.overpaid ? `переплата ${draft.overpaid}` : null].filter(Boolean).join(" · ")}
         </span>

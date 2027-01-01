@@ -125,3 +125,17 @@ test("saving a task while viewing answers «только просмотр» and 
   assert.equal((await caseActions.createPlatformAdmissionsTaskAction(idle, form)).status, "view_only");
   assert.equal((await caseActions.changePlatformAdmissionsTaskAction(idle, form)).status, "view_only");
 });
+
+test("saving a card note while viewing answers «только просмотр», not «временно недоступны»", async () => {
+  const notes = actionModule("src/lib/platform-case-note-actions.ts", {
+    "./platform-access.ts": platformAccess,
+    "node:crypto": { randomUUID: () => TARGET },
+    "next/cache": { revalidatePath() {} },
+    "./platform-guards": { requirePlatformStaffActor: async () => ({ viewOnly: true, systemRole: "staff", presentationRole: null, permissionKeys: [] }) },
+    "./platform-case-notes": { createCaseNote: async () => { throw new Error("database must not be reached"); } },
+    "./server/action-form-fields": {},
+  });
+  const form = new FormData();
+  form.set("request_id", TARGET);
+  assert.equal((await notes.createCaseNoteAction({ status: "idle", requestId: TARGET, caseNoteId: null, createdAt: null }, form)).status, "view_only");
+});

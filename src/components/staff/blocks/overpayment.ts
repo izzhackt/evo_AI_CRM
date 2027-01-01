@@ -38,12 +38,14 @@ export function salesRecordOverpayment(form: FormData): string | null {
 /** Оплата по делу: уже оплаченное (за вычетом возвратов) и новая сумма против стоимости договора. */
 export function casePaymentOverpayment(agreement: CaseAgreement, form: FormData): string | null {
   if (agreement.costMinor === null || agreement.costCurrency === null) return null;
-  // В договор идут только платежи услуг EVO (`tranches`): оплата по другому обязательству (расходы третьих сторон —
-  // по чеку студента такое тоже выбирается) стоимость не превышает. Пустой id — новый платёж, он создаётся платежом услуг.
-  const due = text(form, "payment_obligation_id");
-  if (due && !agreement.tranches.some((one) => one.id === due)) return null;
   const typed = amountInputMinor(text(form, "amount"));
   if (typed === null) return null;
+  // Пустой id — новый платёж: он создаётся платежом услуг. С id спрашивается только о платеже услуг EVO (`tranches`):
+  // расходы третьих сторон (по чеку студента их тоже можно выбрать) в договор не идут. Сумму больше остатка платежа
+  // сервер не примет: вопрос, «Да» на который не может пройти, не задаём — отказ виден сразу.
+  const due = text(form, "payment_obligation_id");
+  const tranche = agreement.tranches.find((one) => one.id === due);
+  if (due && (!tranche || BigInt(typed) > BigInt(tranche.outstandingMinor))) return null;
   return overpaymentQuestion(agreement.costMinor, agreement.costCurrency, [
     ...agreement.payments.map((one) => ({ minor: one.eventType === "refund" ? `-${one.amountMinor}` : one.amountMinor, currency: one.currency })),
     { minor: typed, currency: text(form, "currency") },

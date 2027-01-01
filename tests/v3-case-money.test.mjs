@@ -379,7 +379,8 @@ test("the card percent is counted from the contract cost: 100% only when all is 
   assert.deepEqual(head({ remainingMinor: "0" }), { paidPercent: 100, paidBasis: "contract", paidRemaining: null, overpaid: null });
   assert.deepEqual(head({ remainingMinor: "-20000" }), { paidPercent: 100, paidBasis: "contract", paidRemaining: null, overpaid: "200 USD" });
   assert.equal(contractPaymentHeadline(agreement({ costMinor: null, costCurrency: null, remainingMinor: null })), null);
-  assert.equal(contractPaymentHeadline(agreement({ currencyMismatch: true, remainingMinor: null })), null);
+  // Разные валюты — процента нет вовсе: доля по графику читалась бы как «оплачено всё» (№1).
+  assert.deepEqual(head({ currencyMismatch: true, remainingMinor: null }), { paidPercent: null, paidBasis: "mixed", paidRemaining: null, overpaid: null });
   assert.equal(contractPaymentHeadline(null), null);
 });
 
@@ -416,10 +417,13 @@ test("a case payment is compared with what is already paid, refunds subtracted",
   assert.match(plain(casePaymentOverpayment(paid, formOf({ amount: "800,00", currency: "USD" }))), /Переплата 100 USD/u);
   assert.equal(casePaymentOverpayment(paid, formOf({ amount: "800", currency: "KGS" })), null);
   assert.equal(casePaymentOverpayment(agreement({ costMinor: null, costCurrency: null }), formOf({ amount: "9000", currency: "USD" })), null);
-  // Чек принимается и на расходы третьих сторон: это не услуги EVO, стоимость договора они не превышают.
-  const planned = agreement({ tranches: [tranche(1, "150000", "USD", "70000")], payments: [payment(1, "80000", "USD")] });
-  const due = (paymentObligationId) => formOf({ amount: "800", currency: "USD", payment_obligation_id: paymentObligationId });
+  // График больше договора: вопрос есть, пока сумма помещается в платёж. Чек принимается и на расходы третьих сторон
+  // (их нет среди платежей услуг EVO): стоимость договора они не превышают. Больше остатка платежа сервер не примет.
+  const planned = agreement({ tranches: [tranche(1, "200000", "USD", "120000")], payments: [payment(1, "80000", "USD")] });
+  const due = (paymentObligationId, amount = "800") => formOf({ amount, currency: "USD", payment_obligation_id: paymentObligationId });
   assert.match(plain(casePaymentOverpayment(planned, due(id(1)))), /Переплата 100 USD/u);
   assert.match(plain(casePaymentOverpayment(planned, due(""))), /Переплата 100 USD/u, "новый платёж — услуги EVO");
   assert.equal(casePaymentOverpayment(planned, due(id(9))), null);
+  assert.match(plain(casePaymentOverpayment(planned, due(id(1), "1200"))), /Переплата 500 USD/u, "ровно остаток платежа ещё проходит");
+  assert.equal(casePaymentOverpayment(planned, due(id(1), "1200,01")), null);
 });

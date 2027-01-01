@@ -112,6 +112,7 @@ test("#9: строка сводки — «Документы 0/21 · Оплат�
   assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: { percent: 10, basis: "contract" } }), "Оплата 10%");
   assert.equal(line({ documents: counts(1, 2), documentsAwaitCurator: false, payment: null }), "Документы 1/2", "оплаты не видно — части нет");
   assert.equal(line({ documents: counts(0, 0), documentsAwaitCurator: false, payment: { percent: null } }), "Документы чек-лист не собран · Оплата плана платежей нет");
+  assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: { percent: null, basis: "mixed" } }), "Оплата разные валюты", "разные валюты не складываются - процента нет");
   assert.equal(line({ documents: counts(0, 5), documentsAwaitCurator: true, payment: null }), "Документы ждут куратора");
   assert.equal(line({ documents: null, documentsAwaitCurator: false, payment: null }), "");
 });

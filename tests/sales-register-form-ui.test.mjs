@@ -308,9 +308,9 @@ test("saving your own sale is not reported as another colleague's change", async
   await paid.fill("300");
   await view.page.getByLabel("Причина изменения").fill("Доплата получена");
   await view.page.getByRole("button", { name: "Сохранить продажу" }).click();
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   await view.page.evaluate((record) => window.__renderRecord(record), { ...RECORD, version: 4, paidMinor: 30000 });
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   assert.equal(await view.page.getByText(FOREIGN).count(), 0);
   assert.equal(await paid.inputValue(), "300.00", "the form shows what is saved now");
 });
@@ -329,10 +329,10 @@ test("archiving your own sale is not reported as another colleague's change", as
   await view.page.getByText("Источник и архив").click();
   await view.page.getByLabel("Причина", { exact: true }).fill("Дубль");
   await view.page.getByRole("button", { name: "Архивировать запись" }).click();
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   await view.page.evaluate((record) => window.__renderRecord(record), { ...RECORD, version: 4, archived: true });
   await view.page.getByText("Эта запись в архиве").waitFor();
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   assert.equal(await view.page.getByText(FOREIGN).count(), 0);
 });
 
@@ -343,9 +343,9 @@ test("saving the month plan is not reported as someone else's change either", as
   await view.page.getByLabel(/План отдела/).fill("12");
   await view.page.getByLabel("Причина").fill("Новый план");
   await view.page.getByRole("button", { name: "Сохранить план" }).click();
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   await view.page.evaluate((next) => window.__renderTarget(next), { ...target, version: 3, targetCount: 12 });
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   assert.equal(await view.page.getByText(/Текущий план:/).count(), 0);
 });
 
@@ -385,7 +385,7 @@ test("a payment above the contract is saved only after «Да, сохранит�
   assert.equal(await question.count(), 0, "правка суммы снимает прежний вопрос");
   await save.click();
   await question.getByRole("button", { name: "Да, сохранить" }).click();
-  await view.page.getByText("Сохранено в платформе.").waitFor();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
   assert.equal(await sent(), 1);
   assert.equal((await view.sent()).paid_minor, "600000");
 });

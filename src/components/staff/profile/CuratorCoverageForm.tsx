@@ -34,10 +34,12 @@ const RESULTS: Record<Exclude<CaseCoverageActionState["status"], "idle">, string
   unavailable: "Не удалось подтвердить сохранение. Проверьте актуальные данные перед повтором.",
 };
 
-export function CuratorCoverageForm({ preview, curators, requestId, today, returnHref = null, onPendingChange }: Readonly<{
+export function CuratorCoverageForm({ preview, curators, requestId, today, nowIso, returnHref = null, onPendingChange }: Readonly<{
   preview: CoveragePreview | null; curators: readonly CoverageCurator[]; requestId: string;
   /** Сегодня в Бишкеке, YYYY-MM-DD. */
   today: string;
+  /** Часы сервера: какой срок задачи уже прошёл. */
+  nowIso: string;
   /**
    * Форма открыта из карточки дела («Назначить замещение»): после сохранения и по «Отмене» — назад в карточку, а не на
    * «Нагрузку кураторов». null — прежнее поведение раздела «Нагрузка кураторов».
@@ -51,11 +53,11 @@ export function CuratorCoverageForm({ preview, curators, requestId, today, retur
   const [lastRead, setLastRead] = useState(preview ? { preview, curators } : null);
   if (preview && preview !== lastRead?.preview) setLastRead({ preview, curators });
   if (!lastRead) return null;
-  return <CoverageDraft preview={lastRead.preview} curators={lastRead.curators} requestId={requestId} readUnavailable={preview === null} today={today} returnHref={returnHref} onPendingChange={onPendingChange} />;
+  return <CoverageDraft preview={lastRead.preview} curators={lastRead.curators} requestId={requestId} readUnavailable={preview === null} today={today} nowIso={nowIso} returnHref={returnHref} onPendingChange={onPendingChange} />;
 }
 
-function CoverageDraft({ preview, curators, requestId, readUnavailable, today, returnHref, onPendingChange }: Readonly<{
-  preview: CoveragePreview; curators: readonly CoverageCurator[]; requestId: string; readUnavailable: boolean; today: string;
+function CoverageDraft({ preview, curators, requestId, readUnavailable, today, nowIso, returnHref, onPendingChange }: Readonly<{
+  preview: CoveragePreview; curators: readonly CoverageCurator[]; requestId: string; readUnavailable: boolean; today: string; nowIso: string;
   returnHref: string | null; onPendingChange?: (pending: boolean) => void;
 }>) {
   const router = useRouter();
@@ -142,7 +144,7 @@ function CoverageDraft({ preview, curators, requestId, readUnavailable, today, r
               const targetName = returning ? task.return_assignee_name : destinationName;
               return <li key={task.id} className="space-y-2 py-3 first:pt-0">
                 <p className="break-words text-sm font-medium text-fg">{task.title}</p>
-                <p className="text-sm text-fg-2">{task.assignee_name} · <CoverageDueTime value={task} today={today} markPast /></p>
+                <p className="text-sm text-fg-2">{task.assignee_name} · <CoverageDueTime value={task} today={today} nowIso={nowIso} markPast /></p>
                 {task.required || !task.can_transfer ? <>
                   <input type="hidden" name={`task_${task.id}`} value={transfer ? "true" : "false"} />
                   <p className="text-sm text-fg-2">{transfer ? `Переносится: ${targetName ?? "выбранный заместитель"}` : "Остаётся у текущего исполнителя"}</p>

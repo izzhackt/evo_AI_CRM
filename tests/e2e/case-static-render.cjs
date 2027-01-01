@@ -428,6 +428,11 @@ const SCENARIOS = {
     sales: SALES, work: work({ chat: CHAT.awaiting }),
     // «⋯» Admin: «Завершить дело…» (сервер подсказал право).
     closure: { studentCaseId: CASE_ID, state: "active", admissionsVersion: "4", closedAt: null, outcome: null, note: null, closedByName: null, canChange: true } },
+  // Стоимость есть, платежей в графике нет (0%) и разные валюты (процента нет): в обоих случаях путь в «Деньги» остаётся.
+  "admin-no-schedule": { actor: ADMIN, profile: profile(), draft: draft({ finance: true, contract: true, paidPercent: 0, remaining: "1 500 USD" }),
+    sales: null, work: work() },
+  "admin-mixed-currencies": { actor: ADMIN, profile: profile(), draft: draft({ finance: true, contract: true, paidBasis: "mixed" }),
+    sales: null, work: work() },
   // Admin после отказа куратора: в «Сведениях» — решение и причина отказа (ответить может только куратор).
   "admin-declined": { actor: ADMIN, profile: profile(), draft: draft({ handoff: HANDOFF_DECLINED }), sales: null,
     work: work() },

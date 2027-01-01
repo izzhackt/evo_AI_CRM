@@ -755,6 +755,14 @@ test("the contract download reads the file through the staff session, the servic
   assert.match(script, /a327_already_applied/u);
 });
 
+test("«Оплата»: при 0% и при разных валютах путь в «Деньги» остаётся; при разных валютах процента нет", () => {
+  assert.match(texts(surfaces.get("admin-no-schedule")), /Оплата 0% оплачено · остаток 1 500 USD Открыть договор и оплату/u);
+  const mixed = texts(surfaces.get("admin-mixed-currencies"));
+  assert.match(mixed, /Оплата разные валюты Открыть договор и оплату/u);
+  assert.doesNotMatch(mixed, /\d\s?%/u, "ни одного процента на всём «Обзоре»");
+  assert.doesNotMatch(texts(surfaces.get("admin")), /Открыть договор и оплату/u, "40% оплачено - ссылки нет");
+});
+
 test("статус заявки одним словом во всей карточке: «вариант», как первый шаг пути, без второго словаря", async () => {
   const wording = await import("../src/lib/v3/wording.ts");
   assert.equal(wording.applicationStatus("preparation"), "вариант");
@@ -777,7 +785,7 @@ test("«Назначить замещение» в карточке: замещ�
   assert.match(sheet, /onEscapeKeyDown=\{\(event\) => \{ if \(pending\) \{ event\.preventDefault\(\); return; \} sheetEscape\(event\); \}\}/u);
   // Неудачное перечитывание не убирает форму с черновиком: остаются последние прочитанные кураторы.
   assert.match(sheet, /if \(ready && ready\.workspace\.curators !== lastCurators\) setLastCurators\(ready\.workspace\.curators\);/u);
-  assert.match(sheet, /<CuratorCoverageForm preview=\{preview\} curators=\{lastCurators\} requestId=\{requestId\} today=\{today\}\n\s+returnHref=\{closeHref\} onPendingChange=\{setPending\} \/>/u);
+  // Что форма получает от панели, проверяется поведением: tests/v3-e4-student360.test.mjs.
   const form = read("src/components/staff/profile/CuratorCoverageForm.tsx");
   assert.match(form, /if \(returnHref\) \{ router\.replace\(returnHref, \{ scroll: false \}\); return; \}/u);
   assert.match(form, /href=\{returnHref\} replace scroll=\{false\}>Отмена<\/Link>/u);

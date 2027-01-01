@@ -23,10 +23,12 @@ import { ChineseLessonForm } from "./src/components/staff/marketing-next/Chinese
 import { DepartmentsNext } from "./src/components/staff/settings-next/DepartmentsNext.tsx";
 import { PaymentDetailsNext } from "./src/components/staff/settings-next/PaymentDetailsNext.tsx";
 import { RoleMembers } from "./src/components/staff/settings-next/RoleMembers.tsx";
+import { RolesNext } from "./src/components/staff/settings-next/RolesNext.tsx";
+import { StaffNext } from "./src/components/staff/settings-next/StaffNext.tsx";
 import { TelephonyNext } from "./src/components/staff/settings-next/TelephonyNext.tsx";
 import { TeamChatComposer } from "./src/components/staff/team-chat/TeamChatComposer.tsx";
 import { TeamChatMessageRow } from "./src/components/staff/team-chat/TeamChatMessageRow.tsx";
-const COMPONENTS = { ChineseLessonForm, DepartmentsNext, PaymentDetailsNext, RoleMembers, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
+const COMPONENTS = { ChineseLessonForm, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
 const app = createRoot(document.getElementById("root"));
 const noop = () => {};
 window.__mount = (name, props) => app.render(createElement(COMPONENTS[name], {
@@ -267,21 +269,60 @@ test("a voice message without text carries the «seen» marker for a colleague, 
 
 const DEPARTMENT = { id: "60000000-0000-4000-8000-000000000001", name: "Отдел проверки", description: null, status: "active", version: 1, memberCount: 0 };
 
+/**
+ * Как Next: запись с его собственным состоянием (`__NA`) маршрутизатор не замечает и после сохранения вернул бы
+ * в строку прежний адрес, без выбранной записи.
+ */
+const likeNextHistory = (page) => page.evaluate(() => {
+  const original = window.history.replaceState.bind(window.history);
+  original({ __NA: true }, "");
+  window.__routerUrl = window.location.href;
+  window.history.replaceState = (data, unused, url) => {
+    if (!data?.__NA && url) window.__routerUrl = new URL(url, window.location.href).href;
+    original({ ...data, __NA: true }, unused, url);
+  };
+});
+
+const ROLE = {
+  id: "70000000-0000-4000-8000-000000000001", label: "Проверочная роль", description: null, status: "active", version: 1,
+  bundleId: null, bundleVersion: null, permissionKeys: [], draftPermissionKeys: [], memberCount: 0,
+};
+const STAFFER = {
+  membershipId: "80000000-0000-4000-8000-000000000001", displayName: "Проверочный Сотрудник", status: "active", version: 1,
+  metadata: { version: 1, departmentId: null, jobTitle: "Проверяющий", directions: [] },
+};
+const ROLE_WORKSPACE = {
+  schemaVersion: 1, permissions: [], roles: [ROLE], departments: [],
+  members: [{ membershipId: STAFFER.membershipId, displayName: STAFFER.displayName, systemRole: "staff", accessVersion: 1, assignments: [] }],
+};
+
+for (const [component, view, key, id, name, props] of [
+  ["RolesNext", "roles", "role", ROLE.id, ROLE.label, { workspace: ROLE_WORKSPACE }],
+  ["StaffNext", "people", "member", STAFFER.membershipId, STAFFER.displayName,
+    { data: { members: [STAFFER], requests: [], available: true, departments: [] }, roles: ROLE_WORKSPACE, organizationId: "10000000-0000-4000-8000-000000000001" }],
+]) {
+  test(`${component}: the opened record stays in the address the router keeps after a save`, async (t) => {
+    const kit = await open(t, { path: `/settings?section=staff&view=${view}` });
+    if (!kit) return;
+    const { page, mount, errors } = kit;
+    await likeNextHistory(page);
+    await mount(component, props);
+    await page.getByRole("cell", { name }).click();
+    await page.getByRole("dialog").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get(key), id);
+    assert.equal(new URL(await page.evaluate(() => window.__routerUrl)).searchParams.get(key), id, "the router keeps it too");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(new URL(await page.evaluate(() => window.__routerUrl)).searchParams.get(key), null);
+    assert.deepEqual(errors, []);
+  });
+}
+
 test("an opened department has its own address; a link to it opens the panel, an unknown one says so", async (t) => {
   const kit = await open(t, { path: "/settings?section=staff&view=departments" });
   if (!kit) return;
   const { page, mount, errors } = kit;
-  // Как Next: запись с его собственным состоянием (`__NA`) маршрутизатор не замечает и после сохранения вернул бы
-  // в строку прежний адрес, без отдела.
-  await page.evaluate(() => {
-    const original = window.history.replaceState.bind(window.history);
-    original({ __NA: true }, "");
-    window.__routerUrl = window.location.href;
-    window.history.replaceState = (data, unused, url) => {
-      if (!data?.__NA && url) window.__routerUrl = new URL(url, window.location.href).href;
-      original({ ...data, __NA: true }, unused, url);
-    };
-  });
+  await likeNextHistory(page);
   await mount("DepartmentsNext", { departments: [DEPARTMENT] });
   await page.getByRole("cell", { name: DEPARTMENT.name }).click();
   await page.getByRole("dialog").waitFor();

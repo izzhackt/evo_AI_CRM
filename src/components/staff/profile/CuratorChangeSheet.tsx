@@ -24,11 +24,13 @@ const LINK = "inline-flex min-h-11 items-center t-label text-fg-2 underline unde
  * черновиком (сама не даёт отправить без свежих данных). Esc в поле не закрывает панель (`sheetEscape`), а пока
  * сохранение идёт, панель не закрывается вовсе: иначе ответ сохранения никто не увидит.
  */
-export function CuratorChangeSheet({ coverage, requestId, today, closeHref }: Readonly<{
+export function CuratorChangeSheet({ coverage, requestId, today, nowIso, closeHref }: Readonly<{
   coverage: StudentsCoverage;
   requestId: string;
   /** Сегодня в Бишкеке, YYYY-MM-DD. */
   today: string;
+  /** Часы сервера: какой срок задачи уже прошёл. */
+  nowIso: string;
   /** Карточка без панели: сюда ведут «Отмена», крестик, Esc и сохранение. */
   closeHref: string;
 }>) {
@@ -53,7 +55,7 @@ export function CuratorChangeSheet({ coverage, requestId, today, closeHref }: Re
       onEscapeKeyDown={(event) => { if (pending) { event.preventDefault(); return; } sheetEscape(event); }}>
       {moved ? <p role="status" className="t-body-compact text-fg-2">Куратор этого дела уже сменился: форма — по актуальному назначению.</p> : null}
       {lastCurators ? (
-        <CuratorCoverageForm preview={preview} curators={lastCurators} requestId={requestId} today={today}
+        <CuratorCoverageForm preview={preview} curators={lastCurators} requestId={requestId} today={today} nowIso={nowIso}
           returnHref={closeHref} onPendingChange={setPending} />
       ) : null}
       {!lastCurators || (ready && !preview) ? (

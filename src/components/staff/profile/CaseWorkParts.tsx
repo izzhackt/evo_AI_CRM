@@ -324,7 +324,7 @@ function curatorChangeLink(input: CaseWorkPartsInput, curatorId: string | null, 
   // Куратора страница берёт из самого дела: в адресе только то, что панель открыта.
   const href = `${closeHref}${closeHref.includes("?") ? "&" : "?"}panel=curator`;
   const sheet = input.curatorChange
-    ? <CuratorChangeSheet coverage={input.curatorChange.coverage} requestId={input.curatorChange.requestId} today={today} closeHref={closeHref} />
+    ? <CuratorChangeSheet coverage={input.curatorChange.coverage} requestId={input.curatorChange.requestId} today={today} nowIso={input.work.nowIso} closeHref={closeHref} />
     : null;
   return { href, sheet };
 }

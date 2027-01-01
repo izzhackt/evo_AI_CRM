@@ -46,7 +46,7 @@ export function StudentsNextPage({ input }: Readonly<{ input: StudentsQueueScree
     body = (
       <>
         <SectionTabs label="Виды списка студентов" tabs={tabs} value={params.view} />
-        <CuratorsNext coverage={input.coverage ?? { kind: "hidden" }} today={input.today} requestId={input.requestIds.coverage} />
+        <CuratorsNext coverage={input.coverage ?? { kind: "hidden" }} today={input.today} nowIso={input.nowIso} requestId={input.requestIds.coverage} />
       </>
     );
   } else {

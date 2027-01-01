@@ -1990,6 +1990,8 @@ export const caseCostWords = {
  */
 export const caseMoneyWords = {
   title: "Договор и оплата",
+  /** Процента на карточке дела нет: суммы разных валют не складываются (проверка 30.12.2026, №1), иначе считать не от чего. */
+  noPercent: (basis?: string | null) => basis === "mixed" ? "разные валюты" : "плана платежей нет",
   more: "Ещё: договор и оплата",
   close: "Закрыть",
   panels: {

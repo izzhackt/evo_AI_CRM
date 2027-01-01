@@ -666,11 +666,11 @@ test("«Воронка продаж»: поиск несёт с собой фи�
   assert.ok(menus.find((menu) => menu.key === "owner").options.some((option) => new URL(option.href, "https://x").searchParams.get("stage") === "new.qualified"), "смена ответственного не снимает галочки");
 });
 
-test("«Фильтры» продавца: своё имя рядом с «Мои» не повторяется, пока его не выбрали по имени", () => {
+test("«Фильтры» продавца: своё имя рядом с «Мои» не повторяется, ссылка по своему имени читается как «Мои» (№49)", () => {
   const owners = (name) => boardSurfaces.find((surface) => surface.name === name).menus.find((menu) => menu.key === "owner").options;
   const labels = (name) => owners(name).map((option) => option.label);
   assert.deepEqual(labels("next-sales-seller"), ["Все", "Мои", "Без ответственного", "Менеджер Второй"]);
-  assert.deepEqual(owners("next-sales-seller-own").filter((option) => option.selected).map((option) => option.label), ["Менеджер Первый"], "старая ссылка по имени читается");
+  assert.deepEqual(owners("next-sales-seller-own").filter((option) => option.selected).map((option) => option.label), ["Мои"], "старая ссылка по своему имени — это «Мои»");
   assert.deepEqual(labels("next-sales"), ["Все", "Мои", "Без ответственного", "Менеджер Первый", "Менеджер Второй"], "другому сотруднику видны все имена");
 });
 

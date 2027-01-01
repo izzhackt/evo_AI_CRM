@@ -294,15 +294,21 @@ test("the curator panel in the case card names what it really does: a substituti
     "next/navigation": { useRouter: () => ({ replace() {} }) },
     "@/components/kit/DetailSheet": { DetailSheet: ({ title, open, children }) => (open ? React.createElement("section", null, React.createElement("h2", null, title), children) : null) },
     "../panel/sheet-escape": { sheetEscape() {} },
-    "./CuratorCoverageForm": { CuratorCoverageForm: () => null },
+    "./CuratorCoverageForm": { CuratorCoverageForm: (props) => { formProps.push(props); return null; } },
     "./students-coverage-view": { coverageHref: (id) => `/profile?view=curators&coverage_curator=${id}` },
   };
+  const formProps = [];
   new Function("require", "module", "exports", code)((id) => (id in stubs ? stubs[id] : require(id)), compiled, compiled.exports);
   const panel = (coverage) => text(require("react-dom/server").renderToStaticMarkup(React.createElement(compiled.exports.CuratorChangeSheet, {
-    coverage, requestId: "99999999-9999-4999-8999-999999999999", today: "2027-01-01", closeHref: "/profile",
+    coverage, requestId: "99999999-9999-4999-8999-999999999999", today: "2027-01-01", nowIso: "2027-01-01T05:00:00Z", closeHref: "/profile",
   })));
   const ready = (active) => ({ kind: "ready", curatorId: "c1", workspace: { curators: [], preview: { owner_id: "c1", coverage: active } } });
   assert.match(panel(ready(null)), /^Назначить замещение /u);
+  // Форма получает прочитанное замещение, часы сервера и адрес карточки, куда вернуться после сохранения и по «Отмене».
+  assert.deepEqual({ ...formProps.at(-1), onPendingChange: typeof formProps.at(-1).onPendingChange }, {
+    preview: ready(null).workspace.preview, curators: [], requestId: "99999999-9999-4999-8999-999999999999", today: "2027-01-01",
+    nowIso: "2027-01-01T05:00:00Z", returnHref: "/profile", onPendingChange: "function",
+  });
   assert.match(panel(ready({ id: "v1" })), /^Замещение куратора /u);
   // Чтения нет: панель называется так же и говорит, что замещение сейчас недоступно.
   assert.match(panel({ kind: "unavailable", curatorId: "c1" }), /^Назначить замещение Данные для замещения сейчас недоступны/u);

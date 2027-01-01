@@ -10,7 +10,9 @@ import {
   ADMISSIONS_PIPELINE_FILE_KEYS,
   admissionsMoveTargets,
   admissionsPipelineDirectionOfCountry,
+  boardStageHint,
   boardStageLabel,
+  boardStageNames,
   columnFor,
   columnForSteps,
   entryStage,
@@ -234,14 +236,20 @@ test("move rule: a step off the case's board is refused", () => {
 test("without one country («Все страны», «Европа», «Этап» without a country) a step shows the words of all its countries (№8)", () => {
   assert.equal(boardStageLabel("ready_to_submit", null), "Подача / Готовы к подаче");
   assert.equal(boardStageLabel("documents", null), "Сбор документов / Документы");
-  assert.equal(boardStageLabel("confirmed", "EUROPE"), "Приглашение / Жильё / Поступление подтверждено");
   assert.equal(boardStageLabel("insurance", null), "Мед. страховка", "one word when the countries agree");
   assert.equal(boardStageLabel("confirmed", "CZ"), "Жильё", "a country board keeps its own word");
   assert.equal(boardStageLabel("intake", null), null);
-  // Whatever word a case shows on its own board, the general column of the same step says it too.
+  assert.equal(boardStageHint("ready_to_submit", null), null, "two words fit the header, nothing to hint");
+  assert.equal(boardStageHint("confirmed", "CZ"), null);
+  // Three words or more would make a four-line header: the word of the shared file, and every name in the hint.
+  assert.equal(boardStageLabel("confirmed", "EUROPE"), "Поступление подтверждено");
+  assert.equal(boardStageHint("confirmed", "EUROPE"), "Приглашение / Жильё / Поступление подтверждено");
+  assert.equal(boardStageLabel("predeparture", null), "Подготовка к выезду");
+  assert.equal(boardStageHint("predeparture", null), "Билеты & выезд / Подготовка к выезду / Билет / Подготовка к вылету");
+  // Whatever word a case shows on its own board, the names of the general column of the same step include it.
   for (const board of ADMISSIONS_PIPELINE_DIRECTIONS) {
     for (const step of pipelineStepsFor(board)) {
-      assert.ok(boardStageLabel(step.key, null).split(" / ").includes(step.label), `${board} ${step.key}`);
+      assert.ok(boardStageNames(step.key, null).includes(step.label), `${board} ${step.key}`);
     }
   }
   // The move menu of the general board names the steps like its columns.

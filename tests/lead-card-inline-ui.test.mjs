@@ -321,6 +321,35 @@ test("неверная сумма: причина под полем и на се
   assert.deepEqual([sent.service_cost_minor, sent.service_cost_currency], ["150000", "USD"]);
 });
 
+test("стоимость ниже оплаченного: сначала вопрос, на сервер уходит только после «Да, сохранить»", async (t) => {
+  const view = await open(t, { serviceCostMinor: 150000, serviceCostCurrency: "USD", paidMinor: 60000, paidCurrency: "USD" });
+  if (!view) return;
+  const amount = view.fields.getByLabel("Сумма", { exact: true });
+  const save = view.fields.getByRole("button", { name: "Сохранить", exact: true });
+  const question = view.fields.getByTestId("v3-save-confirm");
+  const sent = () => view.page.evaluate(() => window.__sent.length);
+  await amount.fill("500");
+  await save.click();
+  assert.match(await question.innerText(), /Оплата больше договора, верно\? Переплата 100\sUSD\./u);
+  // Enter в поле — это «Сохранить», а не «Да».
+  await amount.press("Enter");
+  assert.equal(await sent(), 0);
+  await question.getByRole("button", { name: "Исправить" }).click();
+  assert.equal(await question.count(), 0);
+  await save.click();
+  await amount.fill("400");
+  assert.equal(await question.count(), 0, "правка суммы снимает прежний вопрос");
+  await save.click();
+  const form = await view.sends(() => question.getByRole("button", { name: "Да, сохранить" }).click());
+  assert.deepEqual([form.field_group, form.service_cost_minor, form.paid_minor], ["sale", "40000", "60000"]);
+  assert.equal(await sent(), 1);
+  assert.equal(await question.count(), 0);
+  // Другая группа полей продажу не отправляет — и спрашивать не о чем.
+  await view.fields.getByLabel("Имя ученика").fill("Тестовый Ученик");
+  const other = await view.sends(() => save.click());
+  assert.equal(other.field_group, "student");
+});
+
 test("возраст: новый ввод вне 3–99 — подсказка без запрета; записанное раньше не трогаем", async (t) => {
   const view = await open(t, { studentAge: "abc" });
   if (!view) return;

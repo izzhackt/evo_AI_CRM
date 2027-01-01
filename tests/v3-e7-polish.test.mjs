@@ -866,6 +866,7 @@ function composerFrame(props) {
     if (id === "./composer-request-id") return composerRequestId;
     if (id === "./composer-draft") return composerDraft;
     if (id === "../queue/queue-buttons") return queueButtons;
+    if (id === "@/lib/view-as") return viewAs;
     return require(id);
   });
   const wrapper = stubbed.TaskComposerDialog({

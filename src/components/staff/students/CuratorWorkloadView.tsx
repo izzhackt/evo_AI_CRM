@@ -25,12 +25,15 @@ export function CuratorWorkloadView({
   head,
   coverage,
   today,
+  nowIso,
   requestId,
 }: Readonly<{
   head: React.ReactNode;
   coverage: StudentsCoverage;
   /** Сегодня в Бишкеке, YYYY-MM-DD. */
   today: string;
+  /** Часы сервера: какой срок задачи уже прошёл. */
+  nowIso: string;
   requestId: string;
 }>) {
   const workload = coverageWorkload(coverage);
@@ -44,10 +47,10 @@ export function CuratorWorkloadView({
       backLabel="К нагрузке"
       headingId="curator-coverage-title"
       title={subject.name}
-      context={subject.selected ? <CuratorCoverageFacts selected={subject.selected} today={today} /> : null}
+      context={subject.selected ? <CuratorCoverageFacts selected={subject.selected} today={today} nowIso={nowIso} /> : null}
       returnTo={queueRowReturn(selectedId)}
     >
-      <CuratorCoveragePanel coverage={coverage} fallbackName={selectedName} requestId={requestId} today={today} />
+      <CuratorCoveragePanel coverage={coverage} fallbackName={selectedName} requestId={requestId} today={today} nowIso={nowIso} />
     </SidePanel>
   ) : null;
 
@@ -61,7 +64,7 @@ export function CuratorWorkloadView({
           {coverage.kind === "hidden" ? (
             <p role="status" className="border-b border-border py-8 t-body-compact text-fg-2">Нагрузка кураторов для вашей учётной записи недоступна.</p>
           ) : coverage.kind === "invalid" ? (
-            <CuratorCoveragePanel coverage={coverage} fallbackName={null} requestId={requestId} today={today} />
+            <CuratorCoveragePanel coverage={coverage} fallbackName={null} requestId={requestId} today={today} nowIso={nowIso} />
           ) : !workload ? (
             <div role="alert" className="flex flex-col items-start gap-2 border-y border-border py-8">
               <p className="t-item text-fg">Нагрузка сейчас недоступна. Это не означает, что дел или задач нет.</p>
@@ -107,7 +110,7 @@ export function CuratorWorkloadView({
                         <td role="cell" className={`${CELL} [grid-area:due] text-fg`}>
                           <span className="@min-[40rem]/curators:hidden text-fg-2">Ближайший срок: </span>
                           {coverageDue(curator.nearest_due, today)
-                            ? <CoverageDueTime value={curator.nearest_due} today={today} markPast />
+                            ? <CoverageDueTime value={curator.nearest_due} today={today} nowIso={nowIso} markPast />
                             // «Без срока» в каждой строке — шум: пустой срок — тире, слова остаются читалке.
                             : <><span aria-hidden="true" className="text-fg-3">—</span><span className="sr-only">Без срока</span></>}
                         </td>

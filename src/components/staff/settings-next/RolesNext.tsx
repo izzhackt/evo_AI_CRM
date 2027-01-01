@@ -48,7 +48,8 @@ export function RolesNext({ workspace, selectedRoleId }: Readonly<{ workspace: S
   const guard = useSheetGuard();
   const visible = useMemo(() => workspace.roles.filter((role) => archived || role.status === "active"), [workspace.roles, archived]);
   const open = workspace.roles.find((role) => role.id === openId) ?? null;
-  const choose = (id: string | null) => { setOpenId(id); window.history.replaceState(window.history.state, "", roleHref(id)); };
+  // `null`, а не `history.state` — как у отделов: иначе Next не запоминает адрес и после сохранения вернёт прежний, без `role`.
+  const choose = (id: string | null) => { setOpenId(id); window.history.replaceState(null, "", roleHref(id)); };
   return (
     <StaffRoleControls>
       <div className="grid min-w-0 gap-4" data-testid="v3-settings-roles">

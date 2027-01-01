@@ -8,10 +8,12 @@ import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
 
 import { useDirtyGuard } from "../../ai-agents/useDirtyGuard";
+import { saleConditionsOverpayment } from "../../blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "../../blocks/SaveConfirm";
 
 import { ageWarning, fieldIssue, type FieldIssue } from "./lead-field-checks";
 import { FIELD_ACTIONS, FIELD_LINK } from "./lead-field-styles";
-import { dirtyGroups, fieldValues, LEAVE_CONFIRM, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields";
+import { dirtyGroups, fieldValues, groupPayload, LEAVE_CONFIRM, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields";
 import { LeadFieldRow } from "./LeadFieldRow";
 import { SAVE_ERRORS, useSaveLeadFields } from "./useSaveLeadFields";
 
@@ -61,8 +63,16 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
   const block = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDetailsElement>(null);
   const dirty = dirtyGroups(saved, values).length > 0;
+  // Стоимость ниже оплаченного — тот же вопрос, что в панели переписки (проверка 30.12.2026, №14): когда уходит продажа.
+  const confirm = useSaveConfirm(() => {
+    if (!dirtyGroups(saved, values).includes("sale")) return null;
+    const body = new FormData();
+    for (const [key, value] of Object.entries(groupPayload("sale", values))) body.set(key, value);
+    return saleConditionsOverpayment(body);
+  });
   const change = (key: string, value: string) => {
     setIssue(null);
+    confirm.cancel();
     setValues((previous) => ({ ...previous, [key]: value }));
   };
   useDirtyGuard(dirty && !readOnly, LEAVE_CONFIRM);
@@ -77,7 +87,7 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
     const found = fieldIssue(saved, values);
     setIssue(found);
     if (!found) {
-      setSaved(await save(saved, values));
+      if (confirm.guard(event)) setSaved(await save(saved, values));
       return;
     }
     // Поле с замечанием показываем и ставим на него курсор, даже если «Ещё поля» свёрнуты.
@@ -134,6 +144,7 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
         ) : null}
         {actions}
       </div>
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={pending} form={formId} />
     </div>
   );
 }

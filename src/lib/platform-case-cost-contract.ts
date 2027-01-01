@@ -87,8 +87,10 @@ export function caseCostChange(cost: CaseServiceCost, amount: string, currency: 
   const minor = toMinor(amount);
   if (minor === "") return cost.costMinor === null ? { kind: "none" } : { kind: "invalid", reason: "empty" };
   // Число, только не помещается в суммы CRM (база такую стоимость тоже не примет) — это не «не число».
-  if (moneyInputProblem(amount) === "tooLarge") return { kind: "invalid", reason: "too_large" };
-  if (minor === "invalid") return { kind: "invalid", reason: "amount" };
+  const problem = moneyInputProblem(amount);
+  if (problem === "tooLarge") return { kind: "invalid", reason: "too_large" };
+  // Как в самом поле: число без пробелов (общий разбор сумм пробелы прощает, здесь подсказка их не разрешает).
+  if (problem === "format" || minor === "invalid") return { kind: "invalid", reason: "amount" };
   if (minor === cost.costMinor && currency === cost.currency) return { kind: "none" };
   // Это уже правка. Сохраняются только свои валюты: сумму в чужой (рубли) здесь не меняют.
   if (!isCurrency(currency)) return { kind: "invalid", reason: "currency" };

@@ -291,8 +291,32 @@ async function run({ VIEWPORTS, NARROW, FIXTURE_ID, compileCss, buildBundle, pag
     await editor.getByRole("button", { name: "Отмена" }).click();
     report("lead pane d1440: «Отмена» closes the field, nothing was written", await editor.count() === 0 && (await harness(page)).errors.length === 0, (await harness(page)).errors);
     await page.locator("[data-testid=v3-lead-pane-budget] button").first().click();
-    report("lead pane d1440: the budget field has amount, currency and period", await page.locator("[data-testid=v3-lead-pane-budget] form [name=amount]").inputValue() === "4 000" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=currency]").inputValue() === "USD" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=period]").inputValue() === "year", null);
+    report("lead pane d1440: the budget field has amount, currency and period", await page.locator("[data-testid=v3-lead-pane-budget] form [name=amount]").inputValue() === "4000" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=currency]").inputValue() === "USD" && await page.locator("[data-testid=v3-lead-pane-budget] form [name=period]").inputValue() === "year", null);
     await page.locator("[data-testid=v3-lead-pane-budget]").getByRole("button", { name: "Отмена" }).click();
+    // Стоимость услуги ниже оплаченного (500 USD) — вопрос, что и на карточке лида (№14): записывает только «Да, сохранить».
+    const service = page.locator("[data-testid=v3-lead-pane-service]");
+    const saves = async () => (await harness(page)).conditionSaves ?? [];
+    await service.locator("dd button").click();
+    await service.locator("form [name=amount]").fill("400");
+    await service.getByRole("button", { name: "Сохранить", exact: true }).click();
+    const question = service.getByTestId("v3-save-confirm");
+    const asked = (await question.innerText()).replace(/\s+/gu, " ");
+    report("lead pane d1440: a cost below the paid amount is asked about before it is saved", /Оплата больше договора, верно\? Переплата 100 USD\./u.test(asked) && (await saves()).length === 0, { asked });
+    await shot(page, "inbox-lead-pane-overpayment-d1440");
+    await question.getByRole("button", { name: "Исправить" }).click();
+    report("lead pane d1440: «Исправить» keeps the field open, nothing was written", await question.count() === 0 && await service.locator("form").count() === 1 && (await saves()).length === 0, null);
+    await service.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await question.getByRole("button", { name: "Да, сохранить" }).click();
+    await service.locator("form").waitFor({ state: "detached" });
+    const saved = await saves();
+    report("lead pane d1440: «Да, сохранить» writes the new cost once", saved.length === 1 && saved[0].field_group === "sale" && saved[0].service_cost_minor === "40000" && saved[0].paid_minor === "50000"
+      && /400\D?USD/u.test(await service.innerText()), saved);
+    // Стоимость не ниже оплаченного — без вопроса.
+    await service.locator("dd button").click();
+    await service.locator("form [name=amount]").fill("600");
+    await service.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await service.locator("form").waitFor({ state: "detached" });
+    report("lead pane d1440: a cost above the paid amount is saved without a question", (await saves()).length === 2 && (await saves())[1].service_cost_minor === "60000" && (await harness(page)).errors.length === 0, { saves: await saves(), errors: (await harness(page)).errors });
     // Сворачивание: колонка уходит, чат занимает её место, выбор помнится после перезагрузки.
     const chatBefore = await page.locator("[data-testid=v3-inbox-thread]").boundingBox();
     await page.locator("[data-testid=v3-lead-pane-collapse]").click();

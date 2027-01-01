@@ -708,7 +708,10 @@ BEGIN
           'Закрыты пачками (10 и больше за минуту одним действием): это не разбор лидов по одному. Не считай это '
           || 'изменением спроса и не оценивай по этим закрытиям менеджеров.')
         FROM closed c WHERE c.bulk HAVING count(*) > 0)),
-    'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору, как на доске «Продажи», но без тестовых', 'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
+    'open_now', (SELECT jsonb_build_object('rule', 'открытые лиды без переданных куратору и без тестовых; всего — как на доске '
+          || '«Продажи». «Неразобранное» — все новые без ответственного, как в воронке «Динамики по дням»; в колонке доски с '
+          || 'этим названием только лиды с чатом, остальные доска показывает в «Лид распределён»',
+        'total', count(*), 'unassigned', count(*) FILTER (WHERE owner_id IS NULL),
         'overdue_step', count(*) FILTER (WHERE due_on < v_today), 'due_today', count(*) FILTER (WHERE due_on = v_today),
         'no_step', count(*) FILTER (WHERE due_on IS NULL),
         'by_stage', COALESCE((SELECT jsonb_agg(jsonb_build_object('stage', g.stage_shown, 'count', g.n) ORDER BY g.n DESC, g.stage_shown)

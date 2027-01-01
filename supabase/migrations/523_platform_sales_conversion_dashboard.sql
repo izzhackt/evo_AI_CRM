@@ -60,7 +60,8 @@ BEGIN
 END
 $$;
 
--- Лиды когорты и их источник для разбивки дашборда.
+-- Лиды когорты и их источник для разбивки дашборда. Тестовые лиды (385) не считаются, как на доске «Продажи» (№46). В общей
+-- когорте они остаются: отчёт «Директора» и «Маркетинг» их считают.
 CREATE FUNCTION platform_private.sales_conversion_facts(p_organization_id UUID, p_from DATE, p_to DATE)
 RETURNS TABLE (lead_id UUID, created_at TIMESTAMPTZ, day DATE, owner_membership_id UUID, client_name TEXT, client_phone TEXT,
   source_key TEXT, stage TEXT, source_group TEXT, qualified BOOLEAN, meeting BOOLEAN, met BOOLEAN, handed_off BOOLEAN)
@@ -75,6 +76,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     END,
     f.qualified, f.meeting, f.met, f.handed_off
   FROM platform_private.sales_cohort_facts_v1(p_organization_id, p_from, p_to) AS f
+  JOIN platform.leads AS l ON l.organization_id = p_organization_id AND l.id = f.lead_id AND NOT l.is_test
 $$;
 
 -- Цифры трёх периодов разом (сегодня, 7 дней, 30 дней) по ответственным и источникам: переключение периода и вкладки

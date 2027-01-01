@@ -156,7 +156,8 @@ INSERT INTO a513_leads VALUES
   (16, 3,    'sales_report',    'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
   (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE),
   (18, 4,    'other',           'new',               'open',         80, FALSE, 'amo_new', NULL,                FALSE),
-  (19, 3,    'whatsapp',        'partnership',       'disqualified', 0,  FALSE, NULL,      NULL,                FALSE);
+  (19, 3,    'whatsapp',        'partnership',       'disqualified', 0,  FALSE, NULL,      NULL,                FALSE),
+  (20, 3,    'whatsapp',        'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE);
 
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone)
@@ -222,6 +223,8 @@ INSERT INTO platform_private.b2b_partners(id, organization_id, name, name_key, k
 INSERT INTO platform_private.b2b_closed_leads(organization_id, lead_id, partner_id)
   VALUES (pg_temp.a513_id(1), pg_temp.a513_id(1019), pg_temp.a513_id(8001));
 UPDATE platform.leads SET interest_direction = 'CN' WHERE id = pg_temp.a513_id(1003);
+-- Lead 20 is a test lead (385): the shared cohort keeps it, «Сегодня» does not, like the sales board.
+UPDATE platform.leads SET is_test = TRUE WHERE id = pg_temp.a513_id(1020);
 SET LOCAL session_replication_role = origin;
 
 -- ---------------------------------------------------------------------------
@@ -231,7 +234,7 @@ CREATE TEMP TABLE a513_core AS
 SELECT right(f.lead_id::TEXT, 12)::INTEGER - 1000 AS k, f.*
 FROM platform_private.sales_cohort_facts_v1(pg_temp.a513_id(1), (now() AT TIME ZONE 'Asia/Bishkek')::DATE - 89,
   (now() AT TIME ZONE 'Asia/Bishkek')::DATE) AS f;
-SELECT pg_temp.a513_assert((SELECT count(*) = 16 FROM a513_core)
+SELECT pg_temp.a513_assert((SELECT count(*) = 17 FROM a513_core)
   AND NOT EXISTS (SELECT 1 FROM a513_core WHERE k IN (16, 17, 19)),
   'no technical cards and no partner among the leads: ' || (SELECT string_agg(k::TEXT, ',' ORDER BY k) FROM a513_core));
 SELECT pg_temp.a513_assert(
@@ -315,14 +318,14 @@ SELECT pg_temp.a513_assert(
 SELECT pg_temp.a513_assert(jsonb_array_length(body -> 'rows') = 0, 'a department-scoped head has no leads of their own')
 FROM a513_answers WHERE who = 'dept';
 -- «Маркетинг» и «Сегодня» — одна когорта: за те же даты (его «Сегодня», «Неделя», «Месяц») все группы дашборда вместе, и
--- звонки с amoCRM тоже, дают его итог.
+-- звонки с amoCRM тоже, дают его итог без одного тестового лида (сегодняшний, квалифицирован): его считает только «Маркетинг».
 CREATE TEMP TABLE a513_marketing AS
 SELECT p.period, pg_temp.a513_call('authenticated', :'a513_admin', format(
     'SELECT platform.marketing_overview_v1(%L::DATE, %L::DATE)', d.today - p.back, d.today)) #> '{cohort,totals}' AS totals
 FROM (VALUES ('today', 0), ('week', 6), ('month', 29)) AS p(period, back),
   (SELECT (now() AT TIME ZONE 'Asia/Bishkek')::DATE AS today) AS d;
-SELECT pg_temp.a513_assert((m.totals ->> 'leads')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'leads')
-    AND (m.totals ->> 'qualified')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'qualified')
+SELECT pg_temp.a513_assert((m.totals ->> 'leads')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'leads') + 1
+    AND (m.totals ->> 'qualified')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'qualified') + 1
     AND (m.totals ->> 'handed_off')::BIGINT = pg_temp.a513_sum('head', m.period, s.every, 'handed'),
   format('«Маркетинг» and «Сегодня» differ for %s: %s', m.period, m.totals))
 FROM a513_marketing AS m,
@@ -367,7 +370,8 @@ FROM (SELECT pg_temp.a513_list(:'a513_head', format('''month'', ''whatsapp'', ''
 SELECT pg_temp.a513_assert(r ->> 'total' = pg_temp.a513_sum('head', 'month', pg_temp.a513_total(), 'leads')::TEXT
   AND jsonb_array_length(r -> 'rows') = 12
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'lead_id' = pg_temp.a513_id(1008)::TEXT)
-  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'rows') e WHERE e ->> 'lead_id' = pg_temp.a513_id(1006)::TEXT),
+  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'rows') e
+    WHERE e ->> 'lead_id' IN (pg_temp.a513_id(1006)::TEXT, pg_temp.a513_id(1020)::TEXT)),
   'the total list: ' || r::TEXT)
 FROM (SELECT pg_temp.a513_list(:'a513_head', '''month'', ''total'', ''leads''') AS r) AS x;
 -- A dropped lead keeps the steps it reached and says «closed»; newest first.

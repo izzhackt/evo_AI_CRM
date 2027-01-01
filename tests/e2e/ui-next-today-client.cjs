@@ -613,6 +613,7 @@ async function main() {
     report("d1440: sales number opens its leads in place of the page",
       (await list.locator("tbody tr").count()) === 2 && (await list.innerText()).includes("Квалифицированы") && !(await card.isVisible()) && !(await queue.isVisible()), await list.innerText());
     report("d1440: sales list keeps the choice in the address", /sales=qualified&period=month&source=whatsapp/u.test(page.url()), page.url());
+    report("d1440: the department list names who owns each lead", (await list.locator("thead th").allInnerTexts()).includes("Ответственный"), await list.locator("thead").innerText());
     report("d1440: sales list moves focus to its title", (await page.evaluate(() => document.activeElement?.id)) === "today-sales-list", null);
     await list.getByRole("button", { name: "Показать ещё" }).click();
     await list.getByRole("link", { name: "Лид 3" }).waitFor();
@@ -628,6 +629,11 @@ async function main() {
     await list.getByRole("link", { name: "← Назад" }).click();
     await list.waitFor({ state: "detached" });
     report("d1440: «Назад» returns the same card", (await card.isVisible()) && !page.url().includes("sales=") && (await conversion()).includes("из 14"), page.url());
+    const person = today["sales-conversion-head"].board.departments[0].lists.find((entry) => entry.counts.today > 0 && !entry.unassigned);
+    await page.locator("[data-today-tabs] a", { hasText: person.label }).click();
+    await card.locator("[data-sales-step=qualified] a").click();
+    await list.getByRole("link", { name: "Лид 2" }).waitFor();
+    report("d1440: one person's list has no owner column", !(await list.locator("thead th").allInnerTexts()).includes("Ответственный") && (await list.locator("header").innerText()).includes(person.label), await list.innerText());
     report("d1440: console clean (sales)", errors.length === 0, errors);
     await context.close();
   }

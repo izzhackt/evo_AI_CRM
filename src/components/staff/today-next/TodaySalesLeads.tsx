@@ -54,6 +54,8 @@ export function TodaySalesLeads({ query, title, description, today, back }: Read
     return () => { current = false; };
   }, [filter, offset, key]);
   const loading = loaded.key !== key;
+  // У одного человека и у ничьих ответственный во всех строках один: он назван в подписи, а не колонкой.
+  const withOwner = filter.owner === null && !filter.unowned;
   return (
     <section aria-labelledby="today-sales-list" className="v3-soft-card flex min-w-0 flex-col gap-3 p-4" data-sales-list={filter.step}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -65,7 +67,7 @@ export function TodaySalesLeads({ query, title, description, today, back }: Read
         <Table aria-labelledby="today-sales-list">
           <TableHeader>
             <TableRow>
-              <TableHead>Клиент</TableHead><TableHead>Этап</TableHead><TableHead>Ответственный</TableHead><TableHead>Создан</TableHead>
+              <TableHead>Клиент</TableHead><TableHead>Этап</TableHead>{withOwner ? <TableHead>Ответственный</TableHead> : null}<TableHead>Создан</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -75,7 +77,7 @@ export function TodaySalesLeads({ query, title, description, today, back }: Read
                   <IntentPrefetchLink href={lead.href} className="inline-flex min-h-11 items-center t-item text-fg underline underline-offset-4">{lead.name}</IntentPrefetchLink>
                 </TableCell>
                 <TableCell>{lead.stage}</TableCell>
-                <TableCell>{lead.owner ?? "Без ответственного"}</TableCell>
+                {withOwner ? <TableCell>{lead.owner ?? "Без ответственного"}</TableCell> : null}
                 <TableCell className="whitespace-nowrap tabular-nums"><time dateTime={lead.createdDay}>{formatQueueDay(lead.createdDay, today)}</time></TableCell>
               </TableRow>
             ))}

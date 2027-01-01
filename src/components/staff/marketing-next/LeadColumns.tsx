@@ -4,12 +4,13 @@ import type { MarketingLeadRow } from "@/lib/marketing-contract";
 import { formatBishkekMoment, leadRowStageWord } from "@/lib/marketing-view";
 import { SALES_STAGE_TITLE } from "@/lib/sales-pipeline-steps";
 
-import { ChannelCell, connectionWord, DealCell } from "./LeadCells";
+import { ChannelCell, DealCell } from "./LeadCells";
+import { connectionWord } from "./marketing-next-format";
 
 export type LeadChannelSaves = Readonly<Record<string, LeadChannelRead>>;
 
 /**
- * Колонки «Заявок» маркетинга. Главная — имя и время; в строке к ней четыре данных (откуда узнал, этап, договор и оплата, ответственный), на
+ * Колонки «Лидов» маркетинга. Главная — имя и время; в строке к ней четыре данных (откуда узнал, этап, договор и оплата, ответственный), на
  * телефоне под именем три (без ответственного). Телефон, канал связи и кампания — только в панели записи: рядом с меню разделов и шире 64rem
  * они добавляли ещё три колонки, имя сжималось до трёх строк, а на экране умещалось пять заявок (правило: не больше четырёх данных в строке).
  * Поиск «Найти среди показанных» по-прежнему находит по телефону, кампании и каналу связи: они входят в то, по чему ищет колонка имени.

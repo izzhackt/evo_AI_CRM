@@ -17,7 +17,7 @@ export const LeadPartnersContext = createContext<B2bLeadPartners>({});
  * «Партнёр» на карточке и в строке лида: лид и партнёр — одна карточка, поэтому переписка открывается отсюда, с возвратом на эту доску
  * к этому лиду; «Ответить», пока партнёр ждёт. Стоит над растянутой ссылкой карточки. В выборе получателей рассылки ссылки нет.
  */
-export function LeadPartnerLink({ leadId }: Readonly<{ leadId: string }>) {
+export function LeadPartnerLink({ leadId, className }: Readonly<{ leadId: string; className: string }>) {
   const partner = useContext(LeadPartnersContext)[leadId];
   const search = useSearchParams();
   const pathname = usePathname() ?? "/pipeline";
@@ -31,7 +31,7 @@ export function LeadPartnerLink({ leadId }: Readonly<{ leadId: string }>) {
     window.history.replaceState(null, "", boardHrefOf(pathname, search?.toString() ?? "", { lead: leadId, partner: null }));
   };
   return (
-    <span className="relative z-10 ms-auto inline-flex shrink-0 items-center gap-1.5">
+    <span className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 ${className}`}>
       <Link href={withPipelineReturn(b2bHref({ partner: partner.partnerId }), pipelineReturnHref(here))} prefetch={false} draggable={false}
         onClick={open} data-lead-partner={partner.partnerId}
         className="-my-0.5 inline-flex min-h-6 items-center t-label text-fg-2 underline underline-offset-4 hover:text-fg">Партнёр</Link>

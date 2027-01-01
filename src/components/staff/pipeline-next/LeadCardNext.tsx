@@ -73,9 +73,10 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
             <span className="sr-only">Ответственный: </span>
             {owner ? <><OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /><span className="text-fg" title={owner} data-testid="v3-pipeline-card-owner">{shortPersonName(owner)}</span></> : "Не назначен"}
           </p>
-          <LeadPartnerLink leadId={lead.id} />
           <LeadStageMenu lead={lead} />
         </div>
+        {/* Своей строкой: рядом с ответственным в колонке доски им вдвоём не хватает ширины. */}
+        <LeadPartnerLink leadId={lead.id} className="justify-self-start" />
         {terminal ? null : (
           <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
             {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}

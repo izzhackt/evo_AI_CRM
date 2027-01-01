@@ -82,7 +82,7 @@ export function PipelineStageList({ leads, selectedId, showOwner, today, hrefFor
                   </span>
                 ) : null}
                 {word ? <span className="shrink-0"><DueWord view={word} /></span> : null}
-                <LeadPartnerLink leadId={lead.id} />
+                <LeadPartnerLink leadId={lead.id} className="ms-auto" />
                 <BroadcastCardMark leadId={lead.id} inline />
               </span>
               {showOwner ? <span className="min-w-0 truncate t-meta text-fg-2"><span className="sr-only">Ответственный: </span>{owner ? <OwnerDot membershipId={lead.workflow.currentOwnerMembershipId} /> : null}{owner ?? "Не назначен"}</span> : null}

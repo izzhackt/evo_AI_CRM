@@ -101,7 +101,7 @@ function HandoffContext({ handoff, nextUi = false }: Readonly<{
 }>) {
   const Heading = nextUi ? "h3" : "h4";
   const exceptional = handoff.handoffMode === "exceptional_override";
-  const modeLabel = exceptional ? "Исключение Admin" : handoff.handoffMode === "sales_report" ? "Из отчёта продаж" : "Обычная передача";
+  const modeLabel = exceptional ? "Исключение администратора" : handoff.handoffMode === "sales_report" ? "Из отчёта продаж" : "Обычная передача";
   // Ключ из базы на экран не попадает: неизвестный этап или источник не называется.
   const salesContext = [salesStage(handoff.salesContext.stageKey), sourceWord(handoff.salesContext.sourceKey)]
     .filter(Boolean).join(" · ");

@@ -696,12 +696,12 @@ export async function executeAiAgentTool(
   if (def.name === "admissions_report") value = presentAdmissionsReport(data, runtime.maxOutputChars);
   // 382: база не видит файлы путей стран; шаг пути («3 из 7, Малайзия») считает приложение теми же функциями, что кабинет студента.
   if (def.name === "get_case_dossier") value = attachDossierTimelineStep(data);
-  // 513: суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
+  // Суммы, долг, план и менеджеров отчёта продаж считает приложение, как страницу; не разобрать — строки не отдаются.
   if (def.name === "sales_report") {
     value = buildAgentSalesReport(data);
     if (value === null) return fail("internal_error", args);
   }
-  // 513: коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
+  // Коды этапов, источников, причин и стран — словами из тех же словарей, что у экранов.
   if (def.name === "funnel_stats") value = labelAgentFunnel(data);
   if (def.name === "student_debts") value = labelAgentDebts(data);
   if (def.name === "get_document_file" || def.name === "send_message") {

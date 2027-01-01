@@ -10,7 +10,11 @@ export function teamChatAttachmentHref(id: string, download = false): string {
 
 export type TeamChatUploadResult =
   | Readonly<{ ok: true; attachment: TeamChatAttachment }>
-  | Readonly<{ ok: false; message: string }>;
+  /** `retryable: false` — тот же файл получит тот же отказ: остаётся только «Убрать». */
+  | Readonly<{ ok: false; message: string; retryable: boolean }>;
+
+/** Отказы, которые повтор того же файла не изменит: файл не принят или нет доступа к каналу. */
+const FINAL_STATUSES: ReadonlySet<number> = new Set([400, 403, 413, 422]);
 
 const STATUS_COPY: Readonly<Record<number, string>> = {
   400: "Файл не принят. Проверьте тип и размер.",
@@ -28,7 +32,7 @@ export async function uploadTeamChatAttachment(input: Readonly<{
   channel: TeamChatChannelKey; requestId: string; file: File; voice?: boolean; durationMs?: number | null; fetcher?: typeof fetch;
 }>): Promise<TeamChatUploadResult> {
   const check = checkTeamChatAttachment({ size: input.file.size, type: input.file.type, voice: input.voice, durationMs: input.durationMs ?? null });
-  if (!check.ok) return { ok: false, message: TEAM_CHAT_ATTACHMENT_FAILURE_COPY[check.reason] };
+  if (!check.ok) return { ok: false, message: TEAM_CHAT_ATTACHMENT_FAILURE_COPY[check.reason], retryable: false };
   const form = new FormData();
   form.set("channel", input.channel);
   form.set("requestId", input.requestId);
@@ -36,11 +40,11 @@ export async function uploadTeamChatAttachment(input: Readonly<{
   if (input.voice) { form.set("voice", "1"); form.set("durationMs", String(input.durationMs)); }
   try {
     const response = await (input.fetcher ?? fetch)(TEAM_CHAT_ATTACHMENT_ROUTE, { method: "POST", body: form });
-    if (!response.ok) return { ok: false, message: STATUS_COPY[response.status] ?? TEAM_CHAT_UPLOAD_UNAVAILABLE };
+    if (!response.ok) return { ok: false, message: STATUS_COPY[response.status] ?? TEAM_CHAT_UPLOAD_UNAVAILABLE, retryable: !FINAL_STATUSES.has(response.status) };
     const body: unknown = await response.json();
     const attachment = typeof body === "object" && body !== null ? (body as { attachment?: unknown }).attachment : null;
-    return teamChatAttachmentValid(attachment) ? { ok: true, attachment } : { ok: false, message: TEAM_CHAT_UPLOAD_UNAVAILABLE };
+    return teamChatAttachmentValid(attachment) ? { ok: true, attachment } : { ok: false, message: TEAM_CHAT_UPLOAD_UNAVAILABLE, retryable: true };
   } catch {
-    return { ok: false, message: TEAM_CHAT_UPLOAD_UNAVAILABLE };
+    return { ok: false, message: TEAM_CHAT_UPLOAD_UNAVAILABLE, retryable: true };
   }
 }

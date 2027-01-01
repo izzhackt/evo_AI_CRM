@@ -9,6 +9,7 @@ import {
   type AiAgentKey,
   type AiAgentRunGetResult,
 } from "@/lib/ai-agents/contract";
+import { stripAiAgentPartner } from "@/lib/ai-agents/partner-context";
 import { aiAgentHref, draftStatusWords, draftTargetHref, durationWords, formatDateTimeRu, formatUsdCents, pluralRu, runIsOwnCommand, runIsSystemEvent, runOriginLabel, runStatusTone, runTextForPeople } from "@/lib/v3/ai-agents-view";
 
 import { Markdown } from "@/components/staff/ai-agents/Markdown";
@@ -60,7 +61,7 @@ export function NextRunDetail({
           {run.promptPreview && !runIsSystemEvent(run) ? (
             <section>
               {run.triggerKind === "command" ? null : <h3 className="t-caption text-fg-3">Поручение</h3>}
-              <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{run.promptPreview}</p>
+              <p className="whitespace-pre-wrap break-words t-body-compact text-fg">{stripAiAgentPartner(run.promptPreview)}</p>
             </section>
           ) : null}
           {run.summary ? (

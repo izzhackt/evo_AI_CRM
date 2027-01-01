@@ -1,20 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { contractFileName, type ContractValues } from "@/lib/v3/contract-fields";
+import { CONTRACT_FIELD_LIMITS, contractFileName, contractProblem, type ContractValues } from "@/lib/v3/contract-fields";
 
 import { ContractPreview } from "./ContractPreview";
 import { CONTRACT_SECTIONS } from "./contract-form";
 
 const MESSAGES: Record<string, string> = {
   template_missing: "Нет шаблона: положите .docx в папку «Шаблон договора» в Базе знаний.",
-  invalid: "Проверьте суммы (только цифры) и даты.",
+  invalid: "Проверьте поля договора.",
   forbidden: "Нет доступа к этому лиду.",
   authentication_required: "Войдите в CRM заново.",
   unavailable: "Не получилось. Попробуйте ещё раз.",
@@ -25,11 +26,18 @@ export function ContractBuilder({ leadId, defaults }: Readonly<{ leadId: string;
   const [preview, setPreview] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Первое неверное поле: ошибка стоит под ним, туда же идёт фокус.
+  const [problem, setProblem] = useState<ReturnType<typeof contractProblem>>(null);
   const name = contractFileName(values);
 
   async function generate(): Promise<Blob | null> {
+    const found = contractProblem(values);
+    flushSync(() => { setProblem(found); setError(""); });
+    if (found) {
+      document.getElementById(`contract-${found.field}`)?.focus();
+      return null;
+    }
     setBusy(true);
-    setError("");
     try {
       const response = await fetch("/api/v3/contract", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leadId, values }),
@@ -67,20 +75,30 @@ export function ContractBuilder({ leadId, defaults }: Readonly<{ leadId: string;
         <Card key={section.title}>
           <CardHeader><CardTitle>{section.title}</CardTitle></CardHeader>
           <CardContent className="grid gap-3 @2xl:grid-cols-2">
-            {section.fields.map((field) => (
-              <div key={field.code} className={field.wide ? "grid gap-1.5 @2xl:col-span-2" : "grid gap-1.5"}>
-                <Label htmlFor={`contract-${field.code}`}>{field.label}</Label>
-                {field.options ? (
-                  <NativeSelect id={`contract-${field.code}`} value={values[field.code]}
-                    onChange={(event) => setValues({ ...values, [field.code]: event.target.value })}>
-                    {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
-                  </NativeSelect>
-                ) : (
-                  <Input id={`contract-${field.code}`} type={field.type ?? "text"} inputMode={field.inputMode} autoComplete="off"
-                    value={values[field.code]} onChange={(event) => setValues({ ...values, [field.code]: event.target.value })} />
-                )}
-              </div>
-            ))}
+            {section.fields.map((field) => {
+              const id = `contract-${field.code}`;
+              const wrong = problem?.field === field.code;
+              const change = (value: string) => {
+                setValues({ ...values, [field.code]: value });
+                if (wrong) setProblem(null);
+              };
+              return (
+                <div key={field.code} className={field.wide ? "grid gap-1.5 @2xl:col-span-2" : "grid gap-1.5"}>
+                  <Label htmlFor={id}>{field.label}</Label>
+                  {field.options ? (
+                    <NativeSelect id={id} value={values[field.code]} onChange={(event) => change(event.target.value)}>
+                      {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </NativeSelect>
+                  ) : (
+                    <Input id={id} type={field.type ?? "text"} inputMode={field.inputMode} autoComplete="off"
+                      maxLength={field.type === "date" ? undefined : CONTRACT_FIELD_LIMITS[field.code]}
+                      aria-invalid={wrong || undefined} aria-describedby={wrong ? `${id}-problem` : undefined}
+                      value={values[field.code]} onChange={(event) => change(event.target.value)} />
+                  )}
+                  {wrong ? <p id={`${id}-problem`} role="alert" className="t-body-compact text-danger">{problem.message}</p> : null}
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       ))}

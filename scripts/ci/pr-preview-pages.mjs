@@ -15,6 +15,8 @@ export const STAFF_PAGES = [
   { path: "/finance", anchor: { testIds: ["reports-overview"], text: ["Требует внимания"] } },
   { path: "/finance?tab=sales", anchor: { testIds: ["v3-sales-summary"], text: ["Отчёт продаж"] } },
   { path: "/finance?tab=finance", anchor: { testIds: ["v3-student-debts"], text: ["договоры 1 000 USD · оплачено 400 USD"] } },
+  // «Партнёры» (B2B) ничего не засеивают: пустое состояние тоже настоящее, ошибка чтения метки не даёт.
+  { path: "/partners", anchor: { testIds: ["v3-partners"] } },
   // Каркас страницы (`UniversityFrame`) есть и у пустого списка: проверяем засеянные вузы.
   { path: "/universities", anchor: { testIds: ["v3-universities-next"], text: ["Test University Alpha", "Test University Beta", "Test University Gamma"] } },
 ];

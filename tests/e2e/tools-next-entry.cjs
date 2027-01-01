@@ -124,6 +124,14 @@ function body(search, epoch) {
 function App() {
   const [search, setSearch] = React.useState(fx.search);
   const [epoch, setEpoch] = React.useState(0);
+  // Как Next 16: свой window.history.pushState меняет адрес и useSearchParams без запроса к серверу.
+  React.useEffect(() => {
+    const native = window.history.pushState;
+    window.history.pushState = (data, unused, url) => {
+      const next = new URL(String(url), "https://crm.invalid").search.slice(1); window.__harness.history.push(next); setSearch(next);
+    };
+    return () => { window.history.pushState = native; };
+  }, []);
   const router = React.useMemo(() => ({
     // Как Next 16: новая навигация вытесняет ту, что ещё ждёт ответа сервера (она не применяется), поэтому доходит последняя.
     push(href) {

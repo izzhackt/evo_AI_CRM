@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { PlatformSalesOwnerOption, PlatformSalesWorkflowLead } from "@/lib/platform-sales-contract";
 
+import { useDirtyGuard } from "../../ai-agents/useDirtyGuard";
+
 import { FIELD_BUTTON, FIELD_LINK } from "./lead-field-styles";
+import { LEAVE_CONFIRM } from "./lead-fields";
 import { LeadSelect } from "./LeadSelect";
 import { useLeadWorkflow, WORKFLOW_ERRORS } from "./useLeadWorkflow";
 
@@ -33,6 +36,8 @@ export function LeadOwnerField({ lead, options }: Readonly<{
     else if (state.status !== "idle" && lead.currentOwnerMembershipId === null) setChoice(current);
   }
   const asking = choice !== current && lead.currentOwnerMembershipId !== null;
+  // Набранную, но не отправленную причину передачи при уходе не теряем молча (п. 43).
+  useDirtyGuard(asking && !pending && reason.trim() !== "", LEAVE_CONFIRM);
   const error = state.status === "idle" || state.status === "saved" ? null : WORKFLOW_ERRORS[state.status];
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

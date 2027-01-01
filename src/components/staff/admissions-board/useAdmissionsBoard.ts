@@ -23,10 +23,12 @@ import { resumedUndoDeadline } from "@/components/staff/tasks/undo-deadline";
 import {
   admissionsNarrowStage,
   admissionsPipelineDirectionOfCountry,
-  columnFor,
+  boardStageHint,
+  boardStageLabel,
+  caseColumn,
   isStageOnBoard,
+  moveWritesNothing,
   pipelineStepsFor,
-  stageLabel,
 } from "@/lib/admissions-pipeline-steps";
 import { moveCasePipelineAction } from "@/lib/platform-admissions-pipeline-actions";
 import { ADMISSIONS_COMPLETED_COLUMN, type AdmissionsPipelineRow, type AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
@@ -58,8 +60,10 @@ export type AdmissionsBoardProps = Readonly<{
 export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeline", requestedStage = null, completed = null }: AdmissionsBoardProps) {
   // Шаги доски — файл страны, выбранной фильтром «Страна» (решения владельца 03.12 и 05.12.2026): у каждой страны свои
   // колонки, «Все страны» — общий файл со всеми двенадцатью шагами. Дело в шаге, которого на доске нет,
-  // стоит в ближайшей колонке (`columnFor`).
+  // стоит в ближайшей колонке (`caseColumn`).
   const direction = admissionsPipelineDirectionOfCountry(query.country);
+  // Слова этапов (№8): доска страны — её слова; «Все страны» и раздел «Европа» — слова всех их стран.
+  const board = direction ?? query.country;
   const router = useRouter();
   const idPrefix = useId();
   const [retrying, startRetry] = useTransition();
@@ -177,12 +181,17 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
       || Boolean(active.closest("[data-testid='v3-undo-toasts']"));
   }
 
+  /** Колонка этой доски для дела на шаге `stage`: карточка стоит в ней (`caseColumn`), слова и переход называют её. */
+  function columnAt(row: Pick<AdmissionsPipelineRow, "targetCountry">, stage: AdmissionsPipelineStage): AdmissionsPipelineStage {
+    return caseColumn({ pipelineStage: stage, targetCountry: row.targetCountry }, direction);
+  }
+
   /**
    * Ответ сервера поставил карточку на этап — телефон показывает этот этап, и
    * адрес называет его (Э8.11).
    */
-  function showStage(stage: AdmissionsPipelineStage) {
-    chooseNarrowStage(columnFor(stage, direction));
+  function showStage(row: Pick<AdmissionsPipelineRow, "targetCountry">, stage: AdmissionsPipelineStage) {
+    chooseNarrowStage(columnAt(row, stage));
   }
 
   /**
@@ -201,8 +210,8 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   }
 
   /** Отказ одной строкой: причина и где дело сейчас (`position` — только то, что назвал сервер). */
-  function refusal(message: string, name: string, position: BoardServerPosition | null): BoardError {
-    return { message, where: whereNow(name, position, direction) };
+  function refusal(message: string, row: AdmissionsPipelineRow, position: BoardServerPosition | null): BoardError {
+    return { message, where: whereNow(row.studentDisplayName, position && { ...position, stage: columnAt(row, position.stage) }, board) };
   }
 
   /** «Завершить дело» с доски отклонено: строка ошибки доски. */
@@ -221,12 +230,10 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
     const previousRow = cards.find((row) => row.studentCaseId === studentCaseId);
     if (!previousRow) return;
     const previousStage = previousRow.pipelineStage;
-    // Тот же шаг — ничего не двигаем. Карточку бросили в колонку, где она и стоит (дело в шаге, которого на доске нет, —
-    // в ближайшей колонке): тоже ничего, случайный бросок не пишет в базу. Явный выбор этой колонки в меню переводит дело.
-    if (!target.remove && (target.stage === previousStage || (via === "drag" && target.stage === columnFor(previousStage, direction)))) return;
+    if (!target.remove && moveWritesNothing(previousRow, target.stage, via, direction)) return;
     // Шага нет на доске направления самого дела (доска «Все страны» показывает девять колонок и китайским делам).
     if (!target.remove && !isStageOnBoard(target.stage, admissionsPipelineDirectionOfCountry(previousRow.targetCountry))) {
-      setError({ message: notOnBoardMessage(stageLabel(target.stage, direction)) });
+      setError({ message: notOnBoardMessage(boardStageLabel(target.stage, board)) });
       return;
     }
     setError(null);
@@ -296,8 +303,8 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
             // Позднее перечитывание доски (от самого перемещения) могло вернуть
             // карточку на прежнее место — ставим её туда, где она по квитанции.
             setCards((current) => current.map((row) => (row.studentCaseId === studentCaseId ? { ...row, pipelineStage: fromStage } : row)));
-            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${stageLabel(fromStage, direction)}».`);
-            showStage(fromStage);
+            setUndoNote(`Перемещение отменено: дело «${name}» снова в «${boardStageLabel(columnAt(offer.row, fromStage), board)}».`);
+            showStage(offer.row, fromStage);
             if (hadFocus) setRefocus({ studentCaseId });
             return;
           }
@@ -310,8 +317,8 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
           setCards((current) => placeAfterRefusedUndo(current, offer, position));
           // Одна строка итога: причина и где дело сейчас (только по словам сервера).
           const placed = position ?? { stage: offer.toStage, hidden: false };
-          setError(refusal(MESSAGES[result.status], name, position));
-          if (!placed.hidden) showStage(placed.stage);
+          setError(refusal(MESSAGES[result.status], offer.row, position));
+          if (!placed.hidden) showStage(offer.row, placed.stage);
           if (hadFocus) setRefocus({ studentCaseId });
         });
     });
@@ -341,9 +348,9 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
             setCards((current) => (current.some((card) => card.studentCaseId === studentCaseId)
               ? current.map((card) => (card.studentCaseId === studentCaseId ? { ...card, pipelineStage: stage } : card))
               : [...current, { ...row, pipelineStage: stage }]));
-            showStage(stage);
+            showStage(row, stage);
           }
-          setError(refusal(MESSAGES.moved, row.studentDisplayName, position));
+          setError(refusal(MESSAGES.moved, row, position));
           if (hadFocus) setRefocus({ studentCaseId });
           return;
         }
@@ -363,7 +370,7 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
   // (UndoToast), а слова перемещения здесь — только для читалки. У каждой
   // строки своя вежливая живая область.
   const moved = undo ? { name: undo.row.studentDisplayName, stage: undo.toStage } : null;
-  const movedText = moved ? `Дело «${moved.name}» перемещено в «${stageLabel(moved.stage, direction)}».` : null;
+  const movedText = moved ? `Дело «${moved.name}» перемещено в «${boardStageLabel(moved.stage, board)}».` : null;
   const moveText = undoNote ?? movedText;
   const moveShown = Boolean(undoNote);
   // Строка называет дело, как «Задачи» свою задачу: карточка ушла с видимого
@@ -383,10 +390,13 @@ export function useAdmissionsBoard({ rows, query, basePath = "/admissions-pipeli
     cards, error, errorRef, noticeRef, removal, restoreRemoved, moveShown, moveText, retrying, boardEmpty,
     retry: () => startRetry(() => router.refresh()),
     narrowStage, chooseNarrowStage, stages, idPrefix, moveCard, showCurator, toasts, hold, refuseCompletion, settleCompletion,
-    direction,
+    /** Доска карточек и их меню: страна, раздел «Европа» или null («Все страны»). */
+    direction: board,
     /** Колонка карточки на этой доске. */
-    columnOf: (row: AdmissionsPipelineRow) => columnFor(row.pipelineStage, direction),
+    columnOf: (row: AdmissionsPipelineRow) => caseColumn(row, direction),
     /** Слово колонки этой доски. */
-    stageWord: (stage: AdmissionsPipelineStage) => stageLabel(stage, direction),
+    stageWord: (stage: AdmissionsPipelineStage) => boardStageLabel(stage, board),
+    /** Все слова стран для подсказки заголовка, когда в нём общее слово; иначе null. */
+    stageHint: (stage: AdmissionsPipelineStage) => boardStageHint(stage, board),
   };
 }

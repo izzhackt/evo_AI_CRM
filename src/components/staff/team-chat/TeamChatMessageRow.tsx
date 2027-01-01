@@ -25,6 +25,8 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
   const menu = useRef<HTMLDetailsElement>(null);
   const [linkState, setLinkState] = useState<"idle" | "copied" | "failed">("idle");
   const isOwn = message.authorMembershipId === ownMembershipId;
+  // Что отмечается увиденным: чужое и не удалённое — на тексте, а у голосового и файла без текста на вложениях.
+  const seenId = message.deletedAt || isOwn ? undefined : message.id.toLowerCase();
   // replyCount counts legacy root children, not incoming direct quotes to a reply.
   const compactDeleted = Boolean(message.deletedAt) && message.parentMessageId === null
     && message.replyCount === 0 && quote === null;
@@ -54,11 +56,11 @@ export function TeamChatMessageRow({ message, quote, ownMembershipId, canModerat
         {quote ? <button id={`team-quote-${message.id}`} type="button" className={styles.quote} onClick={() => onQuote(quote.id)} aria-label={`Перейти к сообщению ${quote.authorName}`}>
           <strong>{quote.authorName}</strong><span>{quote.deletedAt ? "Сообщение удалено" : quote.bodyPreview}</span>
         </button> : null}
-        {message.deletedAt || message.body ? <p className={`t-body-compact ${message.deletedAt ? styles.muted : styles.body}`} data-chat-body={message.deletedAt || isOwn ? undefined : message.id.toLowerCase()}>
+        {message.deletedAt || message.body ? <p className={`t-body-compact ${message.deletedAt ? styles.muted : styles.body}`} data-chat-body={seenId}>
           {message.deletedAt ? "Сообщение удалено" : plainTextLinks(message.body).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">{part.text}</a> : part.text)}
           {meta}
         </p> : null}
-        {!message.deletedAt && message.attachments?.length ? <TeamChatAttachments attachments={message.attachments} /> : null}
+        {!message.deletedAt && message.attachments?.length ? <TeamChatAttachments attachments={message.attachments} seenId={message.body ? undefined : seenId} /> : null}
         {!message.deletedAt && !message.body ? <p className="t-body-compact">{meta}</p> : null}
         {!message.deletedAt && mentionedNames.length ? <p className={styles.mentionNames}>@{mentionedNames.join(", @")}</p> : null}
         <div className={styles.messageFooter}>

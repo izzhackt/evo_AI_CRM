@@ -520,7 +520,7 @@ test("empty, error and loading states are honest", () => {
 test("«Нагрузка кураторов» keeps the coverage read, form and permissions as an Admin view", () => {
   const html = surfaces.get("curators");
   const headers = [...html.matchAll(/<th role="columnheader" scope="col"[^>]*>([^<]+)<\/th>/gu)].map((match) => match[1]);
-  assert.deepEqual(headers, ["Куратор", "Активных дел", "Открытых задач", "Ближайший срок"]);
+  assert.deepEqual(headers, ["Куратор", "Активных дел", "Задач по студентам", "Ближайший срок"]);
   assert.match(html, /<a data-queue-open="" aria-current="true"[^>]*href="\/profile\?view=curators&amp;coverage_curator=aaaaaaaa-1111-4111-8111-000000000002#curator-coverage">Эрмек Токтосунов<\/a>/u);
   assert.match(html, /недоступен для нового назначения/u);
   const panel = html.slice(html.indexOf("<dialog"));

@@ -1,4 +1,4 @@
--- 513: инструменты отчётов ОП у агента «Директор» (задача владельца 31.12.2026: «агент для отчетов ОП… инструменты и всё
+-- 522 (номер временный): инструменты отчётов ОП у агента «Директор» (задача владельца 31.12.2026: «агент для отчетов ОП… инструменты и всё
 -- такое, чтобы он давал хорошие отчёты… по продажам»). НОМЕР ВРЕМЕННЫЙ: окончательный назначает ведущая сессия перед слиянием.
 --
 -- Что расходилось с экранами CRM (сверка 31.12.2026):
@@ -9,12 +9,13 @@
 --     компании — «без движения по этапам больше 7 дней», и не было ни движения по этапам, ни конверсии как на экране.
 --
 -- Что делает:
---   1. `telephony_report_v1`, `student_debts_v2` и `reports_month_received_v1` разделены на закрытое ядро и обёртку с
---      прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
+--   1. `telephony_report_v1`, `student_debts_v2`, `reports_month_received_v1` и «Ждут» (`staff_waiting_chats_v1`) разделены
+--      на закрытое ядро и обёртку с прежней проверкой прав (ядро — фрагментом из ТЕКУЩЕГО тела, якорь ровно один раз): экран и агент считают одним кодом.
 --   2. `sales_report` отдаёт приложению строки отчёта тем же отбором, что страница, без персональных данных; суммы считают
 --      те же функции, что и страницу (src/lib/sales-report-totals.ts), плюс «Получено за месяц» по месяцам периода.
 --   3. `funnel_stats` (аргументы прежние): новые лиды и конверсия — когорта «Маркетинга» (485), второго определения нет;
---      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа (как в #1941);
+--      перенесённые из amoCRM — в итоге, отдельно только карточки телефонии, встречи по отметке этапа; эти отметки —
+--      в общей с дашбордом «Сегодня» когорте `sales_cohort_facts_v1` (#1942);
 --      движение по этапам по журналу смен этапа, зависшие по факту компании, просроченные и пустые следующие шаги.
 --      Период с днями до переноса из amoCRM помечен неполным (`incomplete_history`), день переноса — как в #1941.
 --   4. Новые `sales_activity` (ждущие чаты по правилу «Сегодня», скорость первого ответа, звонки и перезвоны) и
@@ -23,10 +24,14 @@
 -- Ничего не включает и не отправляет.
 BEGIN;
 
-DO $a513_guard$
+DO $asr_guard$
 BEGIN
   IF to_regprocedure('platform.ai_agent_tool_sales_activity_v1(uuid,text,jsonb)') IS NOT NULL THEN
-    RAISE EXCEPTION 'a513_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_already_applied' USING ERRCODE = '55000';
+  END IF;
+  -- Когорту создаёт только эта миграция: уже есть — значит её поставил кто-то другой, молча не заменяем.
+  IF to_regprocedure('platform_private.sales_cohort_facts_v1(uuid,date,date)') IS NOT NULL THEN
+    RAISE EXCEPTION 'agent_sales_reports_cohort_exists' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform.telephony_report_v1(uuid,date,date)') IS NULL
     OR to_regprocedure('platform.student_debts_v2(uuid)') IS NULL
@@ -39,8 +44,11 @@ BEGIN
     OR to_regprocedure('platform_private.sales_manager_label_key(text)') IS NULL
     OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
     OR to_regprocedure('platform_private.marketing_cohort(uuid,date,date)') IS NULL
+    OR to_regprocedure('platform_private.lead_is_partner(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.b2b_partner_chat(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform.staff_waiting_chats_v1(uuid)') IS NULL
     OR to_regprocedure('platform_private.telephony_work_seconds_between(timestamptz,timestamptz,smallint[],time,time)') IS NULL THEN
-    RAISE EXCEPTION 'a513_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
   -- sales_report и funnel_stats переписываются целиком: другое тело — значит их меняли после этой миграции, отказ.
   IF (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
@@ -48,18 +56,18 @@ BEGIN
       IS DISTINCT FROM '290ca55732b696fcea6d681855d6d5ee'
     OR (SELECT md5(p.prosrc) FROM pg_catalog.pg_proc p
         WHERE p.oid = 'platform.ai_agent_tool_funnel_stats_v1(uuid,text,jsonb)'::REGPROCEDURE)
-      IS DISTINCT FROM '18ffe5d662986924c4c952cc2de6dfed' THEN
-    RAISE EXCEPTION 'a513_tool_body_drift' USING ERRCODE = '55000';
+      IS DISTINCT FROM '96b793669bee0326d5bce21b8564511e' THEN
+    RAISE EXCEPTION 'agent_sales_reports_tool_body_drift' USING ERRCODE = '55000';
   END IF;
 END
-$a513_guard$;
+$asr_guard$;
 
 -- Замена фрагмента тела функции: якорь обязан встретиться ровно один раз, иначе миграция падает.
-CREATE FUNCTION pg_temp.a513_once(p_body TEXT, p_old TEXT, p_new TEXT, p_label TEXT)
+CREATE FUNCTION pg_temp.asr_once(p_body TEXT, p_old TEXT, p_new TEXT, p_label TEXT)
 RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
   IF length(p_body) - length(replace(p_body, p_old, '')) <> length(p_old) THEN
-    RAISE EXCEPTION 'a513_anchor_drift:%', p_label USING ERRCODE = '55000';
+    RAISE EXCEPTION 'agent_sales_reports_anchor_drift:%', p_label USING ERRCODE = '55000';
   END IF;
   RETURN replace(p_body, p_old, p_new);
 END
@@ -68,12 +76,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 1. «Звонки»: ядро отчёта без проверки прав, экранная функция — прежние проверки и вызов ядра.
 -- ---------------------------------------------------------------------------
-DO $a513_telephony$
+DO $asr_telephony$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
+  body := pg_temp.asr_once(body, $gate$  SELECT a.membership_id INTO v_actor FROM platform.current_actor_authority() a
    WHERE a.organization_id = p_organization_id AND a.platform_role IS DISTINCT FROM 'student' LIMIT 1;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
@@ -84,7 +92,7 @@ BEGIN
        'telephony.report.read.own', 'organization', p_organization_id) THEN
     RAISE EXCEPTION 'telephony_report_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
   v_all := p_all;
   SELECT p_membership_id AS membership_id INTO v_actor;
 $core$, 'telephony.gate');
@@ -92,7 +100,7 @@ $core$, 'telephony.gate');
     || 'p_all BOOLEAN, p_membership_id UUID) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS '
     || quote_literal(body);
 END
-$a513_telephony$;
+$asr_telephony$;
 
 CREATE OR REPLACE FUNCTION platform.telephony_report_v1(
   p_organization_id UUID,
@@ -130,12 +138,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2. «Долги студентов»: так же.
 -- ---------------------------------------------------------------------------
-DO $a513_debts$
+DO $asr_debts$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.student_debts_v2(uuid)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  body := pg_temp.asr_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
   FROM platform.current_actor_authority() a
   WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
     AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
@@ -148,15 +156,15 @@ BEGIN
   THEN
     RAISE EXCEPTION 'student_debts_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
 $core$, 'debts.gate');
   -- Экран берёт 500 крупнейших строк (в любых валютах), инструменту нужны все: сомы в мелких единицах иначе вытесняют доллары.
-  body := pg_temp.a513_once(body, $top$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT 500$top$,
+  body := pg_temp.asr_once(body, $top$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT 500$top$,
     $all$ORDER BY debt_minor DESC, coalesce(case_id, sale_id) LIMIT p_row_limit$all$, 'debts.limit');
   EXECUTE 'CREATE FUNCTION platform_private.student_debts_core_v1(p_organization_id UUID, p_row_limit INTEGER DEFAULT 500) '
     || 'RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
 END
-$a513_debts$;
+$asr_debts$;
 
 CREATE OR REPLACE FUNCTION platform.student_debts_v2(p_organization_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -183,12 +191,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2б. «Получено за месяц» («Отчёты» → «Главное», 446/499): так же.
 -- ---------------------------------------------------------------------------
-DO $a513_received$
+DO $asr_received$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
+  body := pg_temp.asr_once(body, $gate$  SELECT a.organization_id, a.membership_id, a.platform_role INTO v_actor
   FROM platform.current_actor_authority() a
   WHERE p_organization_id IS NOT NULL AND a.organization_id = p_organization_id
     AND a.membership_id IS NOT NULL AND a.platform_role IS DISTINCT FROM 'student'
@@ -201,12 +209,12 @@ BEGIN
   THEN
     RAISE EXCEPTION 'month_received_forbidden' USING ERRCODE = '42501';
   END IF;
-$gate$, $core$  -- 513: права проверил вызывающий (обёртка экрана или инструмент директора).
+$gate$, $core$  -- Права проверил вызывающий (обёртка экрана или инструмент директора).
 $core$, 'received.gate');
   EXECUTE 'CREATE FUNCTION platform_private.reports_month_received_core_v1(p_organization_id UUID, p_year INTEGER, '
     || 'p_month INTEGER) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
 END
-$a513_received$;
+$asr_received$;
 
 CREATE OR REPLACE FUNCTION platform.reports_month_received_v1(p_organization_id UUID, p_year INTEGER, p_month INTEGER)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -234,11 +242,118 @@ REVOKE ALL ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DAT
   platform_private.student_debts_core_v1(UUID, INTEGER), platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON FUNCTION platform_private.reports_month_received_core_v1(UUID, INTEGER, INTEGER) IS
-  '513: расчёт «Получено за месяц» (446/499) без проверки прав; зовут только reports_month_received_v1 и инструмент агента sales_report.';
+  'Расчёт «Получено за месяц» (446/499) без проверки прав; зовут только reports_month_received_v1 и инструмент агента sales_report.';
 COMMENT ON FUNCTION platform_private.telephony_report_core_v1(UUID, DATE, DATE, BOOLEAN, UUID) IS
-  '513: расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
+  'Расчёт «Звонков» (301) без проверки прав; зовут только telephony_report_v1 и инструмент агента sales_activity.';
 COMMENT ON FUNCTION platform_private.student_debts_core_v1(UUID, INTEGER) IS
-  '513: расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
+  'Расчёт «Долгов студентов» (436/499) без проверки прав; зовут только student_debts_v2 и инструмент агента student_debts.';
+
+-- ---------------------------------------------------------------------------
+-- 2в. «Сегодня» → «Ждут» (486): какие чаты ждут ответа и чьи они — общее ядро. Экран передаёт переписки, которые читает
+--     сотрудник, инструмент директора — все; проверки прав и видимости остаются в экранной функции.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION platform_private.waiting_chats_core_v1(p_organization_id UUID, p_conversation_ids UUID[])
+RETURNS TABLE(id UUID, queue platform.communication_queue, subject TEXT, student_case_id UUID, canonical_client_id UUID,
+  canonical_lead_id UUID, current_curator_membership_id UUID, wazzup_channel_id UUID, waiting_since TIMESTAMPTZ,
+  case_id UUID, case_curator UUID, section TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $core$
+  WITH waiting AS MATERIALIZED (
+    SELECT c.id, c.queue, c.subject, c.student_case_id, c.canonical_client_id, c.canonical_lead_id,
+      c.current_curator_membership_id, c.wazzup_channel_id, unanswered.created_at AS waiting_since
+    FROM platform.communication_conversations AS c
+    JOIN LATERAL (
+      SELECT m.direction FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS latest ON latest.direction = 'inbound'
+    LEFT JOIN LATERAL (
+      SELECT m.created_at, m.id FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS answered ON TRUE
+    JOIN LATERAL (
+      SELECT m.created_at FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
+        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
+      ORDER BY m.created_at, m.id
+      LIMIT 1
+    ) AS unanswered ON TRUE
+    WHERE c.organization_id = p_organization_id AND (p_conversation_ids IS NULL OR c.id = ANY (p_conversation_ids))
+  )
+  -- Клиент уже студент: дело переписки или незакрытое дело клиента (как в 470: студент — не новое обращение).
+  SELECT w.*, student.id AS case_id, student.current_curator_membership_id AS case_curator,
+    CASE WHEN student.id IS NOT NULL OR w.queue = 'curator' THEN 'admissions' ELSE 'sales' END AS section
+  FROM waiting AS w
+  LEFT JOIN LATERAL (
+    SELECT s.id, s.current_curator_membership_id FROM platform.student_cases AS s
+    WHERE s.organization_id = p_organization_id
+      AND (s.id = w.student_case_id
+        OR (w.student_case_id IS NULL AND s.canonical_client_id = w.canonical_client_id AND s.state <> 'closed'))
+    ORDER BY s.created_at DESC, s.id
+    LIMIT 1
+  ) AS student ON TRUE
+$core$;
+
+DO $asr_waiting$
+DECLARE body TEXT;
+BEGIN
+  SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
+    WHERE p.oid = 'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE;
+  body := pg_temp.asr_once(body, $old$  waiting AS MATERIALIZED (
+    SELECT c.id, c.queue, c.subject, c.student_case_id, c.canonical_client_id, c.canonical_lead_id,
+      c.current_curator_membership_id, c.wazzup_channel_id, unanswered.created_at AS waiting_since
+    FROM platform.communication_conversations AS c
+    JOIN LATERAL (
+      SELECT m.direction FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS latest ON latest.direction = 'inbound'
+    LEFT JOIN LATERAL (
+      SELECT m.created_at, m.id FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 1
+    ) AS answered ON TRUE
+    JOIN LATERAL (
+      SELECT m.created_at FROM platform.communication_messages AS m
+      WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
+        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
+      ORDER BY m.created_at, m.id
+      LIMIT 1
+    ) AS unanswered ON TRUE
+    WHERE c.organization_id = p_organization_id AND c.id IN (SELECT r.id FROM readable AS r)
+  ),
+  -- Клиент уже студент: дело переписки или незакрытое дело клиента (как в 470: студент — не новое обращение).
+  located AS MATERIALIZED (
+    SELECT w.*, student.id AS case_id, student.current_curator_membership_id AS case_curator,
+      CASE WHEN student.id IS NOT NULL OR w.queue = 'curator' THEN 'admissions' ELSE 'sales' END AS section
+    FROM waiting AS w
+    LEFT JOIN LATERAL (
+      SELECT s.id, s.current_curator_membership_id FROM platform.student_cases AS s
+      WHERE s.organization_id = p_organization_id
+        AND (s.id = w.student_case_id
+          OR (w.student_case_id IS NULL AND s.canonical_client_id = w.canonical_client_id AND s.state <> 'closed'))
+      ORDER BY s.created_at DESC, s.id
+      LIMIT 1
+    ) AS student ON TRUE
+  ),
+$old$, $new$  -- «Кто ждёт и чей это чат» — общий расчёт с отчётом агента «Директор»: среди переписок, которые читает сотрудник.
+  located AS MATERIALIZED (
+    SELECT * FROM platform_private.waiting_chats_core_v1(p_organization_id, ARRAY(SELECT r.id FROM readable AS r))
+  ),
+$new$, 'waiting.chats');
+  EXECUTE 'CREATE OR REPLACE FUNCTION platform.staff_waiting_chats_v1(p_organization_id UUID) RETURNS JSONB '
+    || 'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '''' AS ' || quote_literal(body);
+END
+$asr_waiting$;
+
+REVOKE ALL ON FUNCTION platform_private.waiting_chats_core_v1(UUID, UUID[])
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.waiting_chats_core_v1(UUID, UUID[]) IS
+  'Кто ждёт ответа и чей это чат (486) без проверки прав; зовут только staff_waiting_chats_v1 и инструмент агента sales_activity.';
 
 -- Имена менеджеров как в меню «Отчёта продаж» (499): таблица владельца, иначе самое частое написание по всем записям.
 -- Один расчёт для sales_report и student_debts: «Асель» и «асель.» — один человек в обоих.
@@ -259,7 +374,7 @@ REVOKE ALL ON FUNCTION platform_private.ai_agent_sales_manager_names(UUID)
 
 -- День переноса из amoCRM по Бишкеку: первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL —
 -- переноса не было. До него в CRM только открытые на тот день сделки и старая закрытая база, поэтому данные неполные.
--- Одно определение с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1941): кто из двух PR сольётся вторым, оставляет одно.
+-- Этот день и когорта ниже — общие с дашбордом «Сегодня» (izzhackt/evo_AI_CRM#1942): дашборд берёт их отсюда.
 CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
 RETURNS DATE
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -271,7 +386,59 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 COMMENT ON FUNCTION platform_private.sales_transfer_day_v1(UUID) IS
-  '513: день переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+  'День переноса из amoCRM (NULL — не было); раньше него данные по лидам неполные. Общая с дашбордом «Сегодня».';
+
+-- Когорта продаж с отметками, одна на funnel_stats и дашборд «Сегодня» (план исправлений ИИ-агентов, 5.2: одно определение
+-- на число). Кто «новый лид», «квалифицирован» и «передан», решает только когорта «Маркетинга» (485 и 514); здесь к ней
+-- добавлены отметки: imported — карточку завёл перенос из amoCRM; from_calls — телефония по звонку с незнакомого номера;
+-- meeting и met — стоит на шаге встречи или записан переход в него или из него; stage_changed — есть записанная смена этапа.
+-- Прав не проверяет: закрыта для всех ролей, вызывают её только функции со своей проверкой.
+-- Один лид когорты — одна строка. Дни считаются по Бишкеку, как в «Маркетинге».
+CREATE FUNCTION platform_private.sales_cohort_facts_v1(p_organization_id UUID, p_from DATE, p_to DATE)
+RETURNS TABLE (lead_id UUID, created_at TIMESTAMPTZ, day DATE, owner_membership_id UUID, client_name TEXT, client_phone TEXT,
+  source_key TEXT, stage TEXT, lead_stage_key TEXT, lifecycle_state TEXT, interest_direction TEXT, qualified BOOLEAN,
+  handed_off BOOLEAN, meeting BOOLEAN, met BOOLEAN, stage_changed BOOLEAN, imported BOOLEAN, from_calls BOOLEAN)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH cohort AS MATERIALIZED (
+    SELECT c.lead_id, c.created_at, c.owner_membership_id, c.client_name, c.client_phone, c.source_key, c.stage,
+      c.lifecycle_state::TEXT AS lifecycle_state, c.qualified, c.handed_off
+    FROM platform_private.marketing_cohort(p_organization_id, p_from, p_to) AS c
+  ), marks AS MATERIALIZED (
+    SELECT e.lead_id,
+      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
+      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
+    FROM cohort AS c
+    JOIN platform.external_identifiers AS e ON e.organization_id = p_organization_id AND e.lead_id = c.lead_id
+    GROUP BY e.lead_id
+  ), history AS MATERIALIZED (
+    -- Записанные смены этапа: та же проверка «этап действительно сменился», что у квалификации в 485.
+    SELECT r.lead_id,
+      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
+        OR ae.before_state->>'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
+      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state->>'stage_key' = 'meeting_completed') AS completed
+    FROM platform_private.sales_lead_workflow_receipts AS r
+    JOIN platform.audit_events AS ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
+      AND ae.resource_id = r.lead_id
+    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT cc.lead_id FROM cohort AS cc)
+      AND ae.before_state->>'stage_key' IS DISTINCT FROM ae.after_state->>'stage_key'
+    GROUP BY r.lead_id
+  )
+  SELECT c.lead_id, c.created_at, (c.created_at AT TIME ZONE 'Asia/Bishkek')::DATE, c.owner_membership_id, c.client_name,
+    c.client_phone, c.source_key, c.stage, l.stage_key, c.lifecycle_state, l.interest_direction, c.qualified, c.handed_off,
+    coalesce(l.stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE) OR coalesce(h.meeting, FALSE),
+    coalesce(l.stage_key = 'meeting_completed', FALSE) OR coalesce(h.completed, FALSE),
+    h.lead_id IS NOT NULL,
+    coalesce(m.imported, FALSE),
+    coalesce(NOT coalesce(m.imported, FALSE) AND c.source_key = 'phone_call' AND m.auto_call, FALSE)
+  FROM cohort AS c
+  JOIN platform.leads AS l ON l.organization_id = p_organization_id AND l.id = c.lead_id
+  LEFT JOIN marks AS m ON m.lead_id = c.lead_id
+  LEFT JOIN history AS h ON h.lead_id = c.lead_id
+$$;
+REVOKE ALL ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE) IS
+  'Когорта новых лидов «Маркетинга» с отметками встреч, переноса и телефонии, без проверки прав; funnel_stats и «Сегодня».';
 
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
@@ -396,6 +563,8 @@ BEGIN
     FROM platform.leads l
     LEFT JOIN transferred t ON t.lead_id = l.id
     WHERE l.organization_id = p_organization_id AND NOT l.is_test
+      -- Лид, закрытый кнопкой «Это партнёр», не лид продаж (514, как в прежней функции).
+      AND NOT platform_private.lead_is_partner(l.organization_id, l.id)
       AND (NOT p_args ? 'source'
         OR CASE WHEN t.lead_id IS NULL THEN l.source_key ELSE 'previous_crm' END = p_args ->> 'source')
       AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
@@ -435,53 +604,22 @@ BEGIN
       AND e.after_state ->> 'lifecycle' = 'closed' AND e.created_at >= v_from_ts AND e.created_at < v_to_ts),
   closed AS MATERIALIZED (
     SELECT ca.reason, ca.day, ca.bulk FROM closed_all ca WHERE ca.resource_id IN (SELECT s.id FROM scope s)),
-  -- Новые лиды периода: когорта «Маркетинга» (485). Второго определения «квалифицирован» и «передан» здесь нет.
-  cohort AS MATERIALIZED (
-    SELECT c.lead_id AS id, c.created_at, c.owner_membership_id AS owner_id, c.source_key, c.stage, c.qualified, c.handed_off,
-      c.lifecycle_state::TEXT AS lifecycle, l.stage_key AS lead_stage_key, t.lead_id IS NOT NULL AS imported
-    FROM platform_private.marketing_cohort(p_organization_id, v_from, v_to) AS c
-    JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = c.lead_id
-    LEFT JOIN transferred t ON t.lead_id = c.lead_id
-    WHERE (NOT p_args ? 'source'
-        OR CASE WHEN t.lead_id IS NULL THEN c.source_key ELSE 'previous_crm' END = p_args ->> 'source')
-      AND (NOT p_args ? 'direction' OR l.interest_direction = v_direction)),
-  -- Перенесённые из amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге. Вне итога
-  -- только карточки, что телефония завела по звонку с незнакомого номера. То же правило у дашборда «Сегодня»
-  -- (izzhackt/evo_AI_CRM#1941; после слияния обоих свести в одну функцию).
-  auto_calls AS MATERIALIZED (
-    SELECT DISTINCT e.lead_id
-    FROM platform.external_identifiers e
-    WHERE e.organization_id = p_organization_id AND e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead'
-      AND e.lead_id IN (SELECT c.id FROM cohort c)),
-  -- Записанные смены этапа новых лидов. Встреча — по отметке этапа: стоит на шаге встречи или записан переход в него
-  -- либо из него (перенесённый уже стоял на встрече, когда его двинули дальше); передача без отметки — не встреча.
-  history AS MATERIALIZED (
-    SELECT r.lead_id,
-      bool_or(r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
-        OR ae.before_state ->> 'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')) AS meeting,
-      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state ->> 'stage_key' = 'meeting_completed') AS completed
-    FROM platform_private.sales_lead_workflow_receipts r
-    JOIN platform.audit_events ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
-      AND ae.resource_id = r.lead_id
-    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT c.id FROM cohort c)
-      AND ae.before_state ->> 'stage_key' IS DISTINCT FROM ae.after_state ->> 'stage_key'
-    GROUP BY r.lead_id),
+  -- Новые лиды периода с отметками: общая с дашбордом «Сегодня» когорта (в ней «Маркетинг», 485 и 514). Перенесённые из
+  -- amoCRM — настоящие обращения периода (дата карточки равна дате сделки): они в итоге; вне итога только карточки, что
+  -- телефония завела по звонку с незнакомого номера (from_calls).
   facts AS MATERIALIZED (
-    SELECT c.id, c.owner_id, c.source_key, c.qualified, c.handed_off AS handed,
+    SELECT c.lead_id AS id, c.owner_membership_id AS owner_id, c.qualified, c.handed_off AS handed, c.imported, c.from_calls,
+      c.meeting, c.met,
       -- Источник перенесённых не переносился (в базе у всех «other»): в источниках они отдельной строкой, как на «Сегодня».
       CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END AS source_shown,
-      CASE WHEN c.stage = 'new' AND c.owner_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
-      c.imported,
-      NOT c.imported AND c.source_key = 'phone_call' AND ac.lead_id IS NOT NULL AS from_calls,
-      COALESCE(c.lead_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE)
-        OR COALESCE(h.meeting, FALSE) AS meeting,
-      COALESCE(c.lead_stage_key = 'meeting_completed', FALSE) OR COALESCE(h.completed, FALSE) AS met,
+      CASE WHEN c.stage = 'new' AND c.owner_membership_id IS NULL THEN 'unsorted' ELSE c.stage END AS stage,
       -- Перенесённый, закрытый без единой записанной смены этапа и не считающийся квалифицированным: был ли он им до
       -- переноса, CRM не знает.
-      c.imported AND c.lifecycle = 'disqualified' AND h.lead_id IS NULL AND NOT c.qualified AS closed_without_history
-    FROM cohort c
-    LEFT JOIN auto_calls ac ON ac.lead_id = c.id
-    LEFT JOIN history h ON h.lead_id = c.id),
+      c.imported AND c.lifecycle_state = 'disqualified' AND NOT c.stage_changed AND NOT c.qualified AS closed_without_history
+    FROM platform_private.sales_cohort_facts_v1(p_organization_id, v_from, v_to) AS c
+    WHERE (NOT p_args ? 'source'
+        OR CASE WHEN c.imported THEN 'previous_crm' ELSE c.source_key END = p_args ->> 'source')
+      AND (NOT p_args ? 'direction' OR c.interest_direction = v_direction)),
   parts AS (
     SELECT v.part, jsonb_build_object('leads', count(f.id), 'qualified', count(*) FILTER (WHERE f.qualified),
         'meeting', count(*) FILTER (WHERE f.meeting), 'met', count(*) FILTER (WHERE f.met),
@@ -525,7 +663,8 @@ BEGIN
         || 'дни занижены, конверсия неточна: по ним не оценить работу менеджеров и не судить о росте или падении.') END,
     'cohort', (SELECT jsonb_build_object('rule',
           'новые лиды периода — как считает «Маркетинг»: созданные в эти дни по Бишкеку, без технических карточек '
-          || '«Отчёта продаж» и прямого добавления студента (тестовые входят). Перенесённые из прежней системы входят '
+          || '«Отчёта продаж», прямого добавления студента и закрытых как «Это партнёр» (тестовые входят). Лиды на этапе '
+          || '«Сотрудничество» входят и считаются квалифицированными. Перенесённые из прежней системы входят '
           || '(сколько их — of_them_from_previous_crm), не входят только карточки, что телефония завела по звонку '
           || '(from_calls); with_calls — вместе с ними, это числа «Маркетинга». qualified — стоит на этапе «Лид '
           || 'квалифицирован» или дальше, переходил в него или передан; meeting и met — встреча назначена и проведена по '
@@ -622,30 +761,19 @@ BEGIN
   v_day_minutes := COALESCE(floor(extract(epoch FROM (v_settings.work_to - v_settings.work_from)) / 60)::BIGINT, 1440);
 
   WITH
-  -- Переписки продаж: без очереди куратора; в «ждут» — ещё и клиент не стал студентом (раздел «sales» в «Сегодня»).
+  -- Переписки продаж для скорости первого ответа: без очереди куратора (своего экрана у этой скорости нет).
   chats AS MATERIALIZED (
-    SELECT c.id, c.canonical_lead_id AS lead_id, l.current_owner_membership_id AS owner_id, l.lifecycle_state::TEXT AS lifecycle,
-      COALESCE(l.is_test, FALSE) AS is_test,
-      c.student_case_id IS NULL AND NOT EXISTS (SELECT 1 FROM platform.student_cases sc
-        WHERE sc.organization_id = c.organization_id AND sc.canonical_client_id = c.canonical_client_id
-          AND sc.state::TEXT <> 'closed') AS not_student
+    SELECT c.id, l.current_owner_membership_id AS owner_id, COALESCE(l.is_test, FALSE) AS is_test
     FROM platform.communication_conversations c
     LEFT JOIN platform.leads l ON l.organization_id = c.organization_id AND l.id = c.canonical_lead_id
     WHERE c.organization_id = p_organization_id AND c.queue::TEXT <> 'curator'),
+  -- Ждущие ответа — тот же расчёт, что у «Сегодня» → «Ждут», раздел продаж.
   waiting AS MATERIALIZED (
-    SELECT c.id, c.lead_id, c.owner_id, c.lifecycle, u.created_at AS since
-    FROM chats c
-    JOIN LATERAL (SELECT m.direction FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON latest.direction = 'inbound'
-    LEFT JOIN LATERAL (SELECT m.created_at, m.id FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'outbound'
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 1) answered ON TRUE
-    JOIN LATERAL (SELECT m.created_at FROM platform.communication_messages m
-      WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id AND m.direction = 'inbound'
-        AND (answered.id IS NULL OR (m.created_at, m.id) > (answered.created_at, answered.id))
-      ORDER BY m.created_at, m.id LIMIT 1) u ON TRUE
-    WHERE c.not_student),
+    SELECT w.id, w.canonical_lead_id AS lead_id, l.current_owner_membership_id AS owner_id,
+      l.lifecycle_state::TEXT AS lifecycle, w.waiting_since AS since
+    FROM platform_private.waiting_chats_core_v1(p_organization_id, NULL) w
+    LEFT JOIN platform.leads l ON l.organization_id = p_organization_id AND l.id = w.canonical_lead_id
+    WHERE w.section = 'sales'),
   new_chats AS MATERIALIZED (
     SELECT c.id, c.owner_id, f.created_at AS first_at
     FROM chats c
@@ -653,7 +781,8 @@ BEGIN
       WHERE m.organization_id = p_organization_id AND m.conversation_id = c.id
       ORDER BY m.created_at, m.id LIMIT 1) f
       ON f.direction = 'inbound' AND f.created_at >= v_from_ts AND f.created_at < v_to_ts
-    WHERE NOT c.is_test),
+    -- Чат партнёра (514) не новый клиент: в скорости первого ответа продаж его нет.
+    WHERE NOT c.is_test AND NOT platform_private.b2b_partner_chat(p_organization_id, c.id)),
   replies AS MATERIALIZED (
     SELECT n.id, n.owner_id, r.created_at AS reply_at,
       CASE WHEN r.created_at IS NULL THEN NULL
@@ -669,6 +798,7 @@ BEGIN
     'waiting_chats', (SELECT jsonb_build_object(
         'rule', 'как «Сегодня» → «Ждут»: последнее сообщение от клиента, мы не ответили; клиент ещё не студент; сейчас',
         'total', count(*),
+        'b2b_partner_chats', count(*) FILTER (WHERE platform_private.b2b_partner_chat(p_organization_id, w.id)),
         'by_age', jsonb_build_object(
           'under_1h', count(*) FILTER (WHERE v_now - w.since < INTERVAL '1 hour'),
           'from_1h_to_24h', count(*) FILTER (WHERE v_now - w.since >= INTERVAL '1 hour' AND v_now - w.since < INTERVAL '24 hours'),
@@ -688,7 +818,8 @@ BEGIN
             FROM (SELECT * FROM waiting WHERE since >= v_now - INTERVAL '7 days' ORDER BY since, id LIMIT 10) t), '[]'::JSONB))
       FROM waiting w),
     'first_reply', (SELECT jsonb_build_object(
-        'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды не считаются): минуты до нашего первого сообщения',
+        'rule', 'новые чаты периода (первое сообщение от клиента; тестовые лиды и чаты партнёров не считаются): минуты до '
+          || 'нашего первого сообщения',
         'minutes_are', CASE WHEN v_settings.organization_id IS NULL THEN 'календарные' ELSE 'рабочие по часам телефонии' END,
         'new_chats', count(*), 'answered', count(x.reply_at), 'not_answered', count(*) - count(x.reply_at),
         'median_minutes', round(percentile_cont(0.5) WITHIN GROUP (ORDER BY x.minutes)::NUMERIC),
@@ -808,26 +939,26 @@ GRANT EXECUTE ON FUNCTION
   platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) TO service_role;
 
 COMMENT ON FUNCTION platform.ai_agent_tool_sales_activity_v1(UUID, TEXT, JSONB) IS
-  '513: только агент «director»: ждущие чаты (правило «Сегодня»), скорость первого ответа, звонки периода без номеров.';
+  'Только агент «director»: ждущие чаты (правило «Сегодня»), скорость первого ответа, звонки периода без номеров.';
 COMMENT ON FUNCTION platform.ai_agent_tool_student_debts_v1(UUID, TEXT, JSONB) IS
-  '513: только агент «director»: итоги «Долгов студентов» и крупнейшие долги.';
+  'Только агент «director»: итоги «Долгов студентов» и крупнейшие долги.';
 
 -- ---------------------------------------------------------------------------
 -- 8. Запуск по событию читает только свой диалог, лид или дело: отчётов по всей организации в нём нет.
 -- ---------------------------------------------------------------------------
-DO $a513_scope$
+DO $asr_scope$
 DECLARE body TEXT;
 BEGIN
   SELECT p.prosrc INTO STRICT body FROM pg_catalog.pg_proc p
     WHERE p.oid = 'platform.ai_agent_mcp_scope_check_v1(uuid,text,text,jsonb)'::REGPROCEDURE;
-  body := pg_temp.a513_once(body, $old$  IF v_events = 0 THEN
+  body := pg_temp.asr_once(body, $old$  IF v_events = 0 THEN
     RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
   END IF;
 $old$, $new$  IF v_events = 0 THEN
     RETURN jsonb_build_object('scoped', FALSE, 'allowed', TRUE, 'reason', NULL);
   END IF;
 
-  -- 513: отчёты по всей организации не относятся ни к одному чату, лиду или делу.
+  -- Отчёты по всей организации не относятся ни к одному чату, лиду или делу.
   IF p_tool IN ('sales_report', 'funnel_stats', 'sales_activity', 'student_debts') THEN
     RETURN jsonb_build_object('scoped', TRUE, 'allowed', FALSE, 'reason', 'report');
   END IF;
@@ -836,12 +967,12 @@ $new$, 'scope.report');
     || 'p_tool TEXT, p_args JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '''' AS '
     || quote_literal(body);
 END
-$a513_scope$;
+$asr_scope$;
 
 -- ---------------------------------------------------------------------------
 -- Проверка в конце: определитель, пустой search_path, права.
 -- ---------------------------------------------------------------------------
-DO $a513_verify$
+DO $asr_verify$
 DECLARE f REGPROCEDURE;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
@@ -857,10 +988,13 @@ BEGIN
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
-    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
+    'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE,
+    'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
         FROM pg_catalog.pg_proc p WHERE p.oid = f) THEN
-      RAISE EXCEPTION 'a513_verify_function: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_function: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
@@ -872,7 +1006,7 @@ BEGIN
     IF NOT has_function_privilege('service_role', f::OID, 'EXECUTE')
       OR has_function_privilege('authenticated', f::OID, 'EXECUTE') OR has_function_privilege('anon', f::OID, 'EXECUTE')
       OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
-      RAISE EXCEPTION 'a513_verify_tool_grant: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_tool_grant: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
@@ -880,20 +1014,23 @@ BEGIN
     'platform_private.student_debts_core_v1(uuid,integer)'::REGPROCEDURE,
     'platform_private.reports_month_received_core_v1(uuid,integer,integer)'::REGPROCEDURE,
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
-    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE] LOOP
+    'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
+    'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
+    'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN
-      RAISE EXCEPTION 'a513_verify_core_grant: %', f USING ERRCODE = '55000';
+      RAISE EXCEPTION 'agent_sales_reports_verify_core_grant: %', f USING ERRCODE = '55000';
     END IF;
   END LOOP;
   IF NOT has_function_privilege('authenticated', 'platform.telephony_report_v1(uuid,date,date)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated', 'platform.student_debts_v2(uuid)'::REGPROCEDURE::OID, 'EXECUTE')
     OR NOT has_function_privilege('authenticated',
-      'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE') THEN
-    RAISE EXCEPTION 'a513_verify_screen_grant' USING ERRCODE = '55000';
+      'platform.reports_month_received_v1(uuid,integer,integer)'::REGPROCEDURE::OID, 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE::OID, 'EXECUTE') THEN
+    RAISE EXCEPTION 'agent_sales_reports_verify_screen_grant' USING ERRCODE = '55000';
   END IF;
 END
-$a513_verify$;
+$asr_verify$;
 
 NOTIFY pgrst, 'reload schema';
 

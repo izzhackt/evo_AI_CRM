@@ -2,7 +2,10 @@
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inputCls, fieldLabelCls } from "@/components/ui";
+import { AmountInput } from "../blocks/AmountInput";
+import { keepFormValues } from "../blocks/keep-form-values";
 import { QUEUE_CONFIRM, QUEUE_SECONDARY } from "../queue/queue-buttons";
+import { MONEY_CURRENCIES } from "@/lib/money-currencies";
 import { saveFinanceEntryAction } from "@/lib/platform-finance-entry-actions";
 import { financeMoney, type FinanceEntryState, type FinanceEntryWorkspace } from "@/lib/platform-finance-entry-contract";
 
@@ -30,17 +33,18 @@ function FinanceEntryEditor({ workspace, operation, requestId, onAnother }: Prop
     || (state.status === "request_conflict" && currentRequestId === state.requestId);
   const obligation = workspace.obligations.find(item => item.id === obligationId);
   const title = operation === "obligation" ? "Добавить обязательство" : operation === "payment" ? "Записать оплату" : "Записать возврат";
-  const messages: Record<FinanceEntryState["status"], string> = { idle: "", saved: "Операция сохранена в финансовой истории.", invalid: "Проверьте поля, валюту и доступную сумму. Возврат не может превышать исходную оплату.", forbidden: "Нет действующего права на эту операцию. Проверьте доступ с Admin.", request_conflict: "Этот запрос уже использован. Проверьте историю перед новой операцией.", unavailable: "Результат неизвестен. Ввод сохранён; повторите тот же запрос, не создавая второй платёж." };
+  const messages: Record<FinanceEntryState["status"], string> = { idle: "", saved: "Операция сохранена в финансовой истории.", invalid: "Проверьте поля, валюту и доступную сумму. Возврат не может превышать исходную оплату.", forbidden: "Нет действующего права на эту операцию. Проверьте доступ с администратором.", request_conflict: "Этот запрос уже использован. Проверьте историю перед новой операцией.", unavailable: "Результат неизвестен. Ввод сохранён; повторите тот же запрос, не создавая второй платёж." };
   return <details className="border-t border-border py-3">
     <summary className="min-h-11 cursor-pointer py-3 t-label text-fg underline underline-offset-4">{title}</summary>
-    <form action={action} className="mt-3 space-y-4" aria-busy={pending}>
+    {/* Отказ не сбрасывает выбор: иначе «Обязательство» показало бы первое, а повторное сохранение записало бы оплату не в него. */}
+    <form ref={keepFormValues} action={action} className="mt-3 space-y-4" aria-busy={pending}>
       <input type="hidden" name="request_id" value={currentRequestId} /><input type="hidden" name="case_id" value={workspace.caseId} /><input type="hidden" name="operation" value={operation} />
       <fieldset disabled={locked} className="space-y-4">
         {operation === "obligation" ? <>
           <input type="hidden" name="obligation_id" value="" /><input type="hidden" name="payment_id" value="" /><input type="hidden" name="source" value="" /><input type="hidden" name="evidence" value="" />
           <label className="block"><span className={fieldLabelCls}>Назначение</span><input name="label" required maxLength={500} className={inputCls} /></label>
           <div className="grid gap-4 sm:grid-cols-2"><label><span className={fieldLabelCls}>Тип</span><select name="category" className={inputCls}><option value="evo_service_fee">Услуги EVO</option><option value="third_party_cost">Расходы третьих сторон</option></select></label>
-            <label><span className={fieldLabelCls}>Валюта</span><input name="currency" required pattern="[A-Za-z]{3}" maxLength={3} placeholder="USD" className={inputCls} /></label></div>
+            <label><span className={fieldLabelCls}>Валюта</span><select name="currency" required defaultValue="" className={inputCls}><option value="" disabled>Выберите</option>{MONEY_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label></div>
           <label className="block"><span className={fieldLabelCls}>Следующий шаг по оплате</span><input name="next_action" required maxLength={1000} className={inputCls} /></label>
         </> : <>
           <input type="hidden" name="label" value="" /><input type="hidden" name="category" value="" /><input type="hidden" name="next_action" value="" />
@@ -54,7 +58,7 @@ function FinanceEntryEditor({ workspace, operation, requestId, onAnother }: Prop
           <div className="grid gap-4 sm:grid-cols-2"><label><span className={fieldLabelCls}>Способ / источник оплаты</span><input name="source" required maxLength={200} className={inputCls} /></label>
             <label><span className={fieldLabelCls}>Ссылка или номер подтверждения</span><input name="evidence" required maxLength={512} className={inputCls} /></label></div>
         </>}
-        <div className="grid gap-4 sm:grid-cols-2"><label><span className={fieldLabelCls}>Сумма{operation !== "obligation" && obligation ? ` (${obligation.currency})` : ""}</span><input name="amount" inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required className={inputCls} /></label>
+        <div className="grid gap-4 sm:grid-cols-2"><label><span className={fieldLabelCls}>Сумма{operation !== "obligation" && obligation ? ` (${obligation.currency})` : ""}</span><AmountInput name="amount" required positive className={inputCls} /></label>
           {operation === "obligation"
             // Срок оплаты — только день: в базу уходит конец этого дня по Бишкеку, чтобы просрочка наступала после него.
             ? <label><span className={fieldLabelCls}>Срок оплаты</span><input type="date" required value={dueDay} onChange={event => setDueDay(event.target.value)} className={inputCls} /><input type="hidden" name="at" value={dueDay ? `${dueDay}T23:59` : ""} /></label>

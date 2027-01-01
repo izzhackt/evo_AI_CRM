@@ -1,4 +1,5 @@
 import type { StudentCaseChecklistCounts } from "../../../lib/platform-student-case-queue-contract.ts";
+import { caseMoneyWords } from "../../../lib/v3/wording.ts";
 
 /**
  * Одна строка сводки дела под «Что дальше» (решение владельца 06.11.2026): «Документы 0/21 · Оплата 50%».
@@ -10,7 +11,7 @@ export type CaseSummaryPart = Readonly<{ key: "documents" | "payment"; label: st
 export function caseSummaryParts(input: Readonly<{
   documents: StudentCaseChecklistCounts | null;
   documentsAwaitCurator: boolean;
-  payment: Readonly<{ percent: number | null }> | null;
+  payment: Readonly<{ percent: number | null; basis?: "contract" | "schedule" | "mixed" | null }> | null;
 }>): readonly CaseSummaryPart[] {
   const parts: CaseSummaryPart[] = [];
   if (input.documentsAwaitCurator) {
@@ -26,7 +27,9 @@ export function caseSummaryParts(input: Readonly<{
     parts.push({
       key: "payment",
       label: "Оплата",
-      value: input.payment.percent === null ? "плана платежей нет" : `${input.payment.percent}%`,
+      // Без стоимости договора доля считается от суммы платежей графика — это сказано словом.
+      value: input.payment.percent === null ? caseMoneyWords.noPercent(input.payment.basis)
+        : `${input.payment.percent}%${input.payment.basis === "schedule" ? " по графику" : ""}`,
     });
   }
   return parts;

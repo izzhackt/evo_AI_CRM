@@ -40,6 +40,9 @@ const SCENARIOS = {
   "admin-cookie-no-plan": { actor: "admin", rows: "no-plan" },
   // Архив: сводки нет — план остаётся отдельной карточкой.
   "admin-cookie-archive-management-unavailable": { actor: "admin", rows: "management-unavailable", search: `${SEARCH}&archived=true` },
+  // «Продажа добавлена»: без дела кнопка ведёт в лид, с делом — в дело.
+  "admin-saved-lead": { actor: "admin", search: `${SEARCH}&saved=78787878-5555-4555-8555-000000000005` },
+  "admin-saved-case": { actor: "admin", search: `${SEARCH}&saved=78787878-5555-4555-8555-000000000005&case=15151515-5555-4555-8555-000000000001` },
 };
 
 async function renderJson() {

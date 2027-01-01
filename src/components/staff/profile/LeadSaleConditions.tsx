@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 
 import { btnCls, btnGhostCls, Card, cn, inputCls, fieldLabelCls } from "@/components/ui";
+import { AmountInput } from "@/components/staff/blocks/AmountInput";
+import { saleConditionsOverpayment } from "@/components/staff/blocks/overpayment";
+import { SaveConfirm, useSaveConfirm } from "@/components/staff/blocks/SaveConfirm";
 import {
   saveLeadSaleConditionsGroupAction,
   type SaveLeadSaleConditionsActionState,
@@ -108,6 +111,8 @@ export function LeadSaleConditions({
     { status: "idle", requestId, leadId, revision: null } as SaveLeadSaleConditionsActionState,
   );
   const locked = readOnly || pending;
+  // «Оплачено» больше стоимости — сначала вопрос (проверка 30.12.2026, №14).
+  const confirm = useSaveConfirm(saleConditionsOverpayment);
   const update = (key: keyof Draft, value: string) => {
     setEdited(true);
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -162,10 +167,12 @@ export function LeadSaleConditions({
         <form
           action={action}
           onSubmit={(event) => {
+            if (!confirm.guard(event)) return;
             setEdited(false);
             setSentComplete(draft.costAmount.trim() !== "" && draft.signingDate !== "");
             submitKeepingValues(event, action);
           }}
+          onChange={confirm.cancel}
           className="space-y-4"
           aria-busy={pending}
         >
@@ -208,10 +215,8 @@ export function LeadSaleConditions({
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
                 <span className={fieldLabelCls}>Сумма</span>
-                <input
+                <AmountInput
                   id="sale-cost"
-                  inputMode="decimal"
-                  pattern="[0-9]+([.,][0-9]{1,2})?"
                   value={draft.costAmount}
                   onChange={(event) => update("costAmount", event.target.value)}
                   disabled={locked}
@@ -223,9 +228,7 @@ export function LeadSaleConditions({
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">
               <label>
                 <span className={fieldLabelCls}>Оплачено</span>
-                <input
-                  inputMode="decimal"
-                  pattern="[0-9]+([.,][0-9]{1,2})?"
+                <AmountInput
                   value={draft.paidAmount}
                   onChange={(event) => update("paidAmount", event.target.value)}
                   disabled={locked}
@@ -270,6 +273,7 @@ export function LeadSaleConditions({
               </p>
             ) : null}
           </div>
+          <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={locked} />
           {state.status === "stale" || state.status === "request_conflict" ? (
             <button type="button" className={cn(btnGhostCls, "min-h-11")} onClick={() => window.location.reload()}>
               Обновить карточку

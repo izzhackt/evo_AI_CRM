@@ -218,6 +218,30 @@ export function columnForSteps(steps: readonly AdmissionsPipelineStep[], stage: 
   return best.key;
 }
 
+/**
+ * Колонка дела на доске `board`: сначала шаг, который показывает само дело (доска его страны), затем колонка этой доски.
+ * Без первого шага итальянское дело в `new` на «Все страны» стояло в «Новые», а в самом деле был «Сбор документов» (№8).
+ */
+export function caseColumn(
+  row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
+  board?: string | null,
+): AdmissionsPipelineStage {
+  return columnFor(columnFor(row.pipelineStage, admissionsPipelineDirectionOfCountry(row.targetCountry)), board);
+}
+
+/**
+ * Перенос, который ничего не пишет: тот же шаг, а бросок карточки — ещё и в колонку, где она уже стоит (случайный бросок
+ * не должен писать в базу). Явный выбор этой колонки в меню дело переводит.
+ */
+export function moveWritesNothing(
+  row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
+  stage: AdmissionsPipelineStage,
+  via: "menu" | "drag",
+  board?: string | null,
+): boolean {
+  return stage === row.pipelineStage || (via === "drag" && stage === caseColumn(row, board));
+}
+
 function stepOf(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineStep {
   const column = columnFor(stage, direction);
   return pipelineStepsFor(direction).find((step) => step.key === column)!;
@@ -240,16 +264,54 @@ export function stageTabFor(stage: AdmissionsPipelineStage, direction?: string |
 }
 
 /**
+ * Все слова шага там, где страна не одна («Все страны», раздел «Европа», фильтр «Этап» без страны): у стран шаг называется
+ * по-разному, и это слова всех стран по порядку досок. Доска одной страны — одно слово её файла. Этапы самих дел и их
+ * слова не меняются. `board` — доска страны, раздел «EUROPE» или ничего («Все страны»). null — ключ не из девяти.
+ */
+export function boardStageNames(stage: string | null | undefined, board?: string | null): readonly string[] | null {
+  if (!isStage(stage)) return null;
+  // Читается до проверки доски: тип направления — строка, и после неё `board` для компилятора уже не строка.
+  const europe = board === PER_COUNTRY_DIRECTION;
+  if (isAdmissionsPipelineDirection(board)) return [stageLabel(stage, board)!];
+  const boards = europe
+    ? ADMISSIONS_PIPELINE_DIRECTIONS.filter((code) => studyCountryDirection(code) === PER_COUNTRY_DIRECTION)
+    : ADMISSIONS_PIPELINE_DIRECTIONS;
+  // Общий файл (`null`) — последним: так называется дело без известной страны, и там есть все шаги.
+  const words = [...boards, null].flatMap((code) => pipelineStepsFor(code).filter((step) => step.key === stage).map((step) => step.label));
+  return [...new Set(words)];
+}
+
+/**
+ * Слово колонки доски, пункта меню и сообщений: одно или два слова стран — «Подача / Готовы к подаче»; с трёх заголовок
+ * колонки вышел бы в четыре строки, поэтому общее слово общего файла, а все слова — в подсказке заголовка
+ * (`boardStageHint`).
+ */
+export function boardStageLabel(stage: string | null | undefined, board?: string | null): string | null {
+  const names = boardStageNames(stage, board);
+  if (names === null) return null;
+  return names.length < 3 ? names.join(" / ") : pipelineStepsFor(null).find((step) => step.key === stage)!.label;
+}
+
+/** Подсказка заголовка колонки: все слова стран, когда в заголовке общее слово; иначе null — подсказывать нечего. */
+export function boardStageHint(stage: string | null | undefined, board?: string | null): string | null {
+  const names = boardStageNames(stage, board);
+  return names !== null && names.length > 2 ? names.join(" / ") : null;
+}
+
+/**
  * Куда меню «⋯ → Переместить в…» карточки предлагает перенести дело: все шаги доски (страна фильтра) по порядку, кроме
  * шага самого дела и шагов, которых нет на доске страны дела (их перемещение отказывает). Дело в шаге, которого на доске
  * нет (Китай: `new`), стоит в ближайшей колонке — её шаг предлагается: так дело переводят в шаг своей доски.
+ * Слова пунктов — слова колонок этой доски (`boardStageLabel`).
  */
 export function admissionsMoveTargets(
   boardDirection: string | null | undefined,
   row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
 ): readonly AdmissionsPipelineStep[] {
   const caseDirection = admissionsPipelineDirectionOfCountry(row.targetCountry);
-  return pipelineStepsFor(boardDirection).filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection));
+  return pipelineStepsFor(boardDirection)
+    .filter((step) => step.key !== row.pipelineStage && isStageOnBoard(step.key, caseDirection))
+    .map((step) => ({ ...step, label: boardStageLabel(step.key, boardDirection)! }));
 }
 
 /**
@@ -266,15 +328,15 @@ export function admissionsPipelineDirectionOfCountry(country: string | null | un
 /**
  * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он есть на
  * доске направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в своей колонке,
- * `columnFor`); все этапы пусты — первый. С 15.12.2026 все шаги доски в одном ряду, без вкладок.
+ * `caseColumn`); все этапы пусты — первый. С 15.12.2026 все шаги доски в одном ряду, без вкладок.
  */
 export function admissionsNarrowStage(
   direction: string | null | undefined,
-  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage }>[],
+  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>[],
   requested: string | null | undefined,
 ): AdmissionsPipelineStage {
   const stages = pipelineStepsFor(direction).map((step) => step.key);
   return stages.find((stage) => stage === requested)
-    ?? stages.find((stage) => rows.some((row) => columnFor(row.pipelineStage, direction) === stage))
+    ?? stages.find((stage) => rows.some((row) => caseColumn(row, direction) === stage))
     ?? stages[0]!;
 }

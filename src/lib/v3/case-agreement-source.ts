@@ -116,6 +116,8 @@ export async function recordCasePayment(
     return outcome(
       error.code === "42501"
         ? "forbidden"
+        : error.code === "22023" && error.message === "case_agreement_exceeds_balance"
+        ? "over_balance"
         : error.code === "22023" || error.code === "23505"
         ? /request|replay|idempot/i.test(error.message)
           ? "request_conflict"

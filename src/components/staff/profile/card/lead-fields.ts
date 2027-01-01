@@ -8,9 +8,13 @@ import {
   type LeadSaleConditions, type LeadSaleConditionsGroup,
 } from "../../../../lib/lead-sale-conditions-contract.ts";
 import { studyCountryOptions } from "../../../../lib/study-countries.ts";
-import { allFieldValues, decimal, toMinor } from "../../../../lib/lead-sale-conditions-form-values.ts";
+import { allFieldValues, toMinor } from "../../../../lib/lead-sale-conditions-form-values.ts";
+import { minorToAmount } from "../../../../lib/admissions-direct-student-contract.ts";
 
 export type LeadFieldValues = Readonly<Record<string, string>>;
+
+/** Вопрос при уходе с карточки с несохранённым (поля, следующий шаг, заметка). */
+export const LEAVE_CONFIRM = "Есть несохранённые изменения. Уйти?";
 
 export type LeadFieldSpec = Readonly<{
   key: string;
@@ -80,14 +84,14 @@ export const MORE_FIELDS: readonly LeadFieldSpec[] = [
   { key: "conditions_note", label: "Ограничения", kind: "textarea", maxLength: 2000 },
 ];
 
-/** Значения, как их видит человек: суммы — десятичной строкой в ключе `*_raw`. */
+/** Значения, как их видит человек: суммы в ключе `*_raw` — «1 500», «1 500,50» (п. 50: один вид на экранах). */
 export function fieldValues(conditions: LeadSaleConditions): LeadFieldValues {
-  const all = allFieldValues(conditions);
+  const amount = (minor: number | null) => (minor === null ? "" : minorToAmount(minor));
   return {
-    ...all,
-    service_cost_raw: decimal(all.service_cost_minor),
-    paid_raw: decimal(all.paid_minor),
-    conditions_budget_raw: decimal(all.conditions_budget_minor),
+    ...allFieldValues(conditions),
+    service_cost_raw: amount(conditions.serviceCostMinor),
+    paid_raw: amount(conditions.paidMinor),
+    conditions_budget_raw: amount(conditions.conditionsBudgetMinor),
   };
 }
 

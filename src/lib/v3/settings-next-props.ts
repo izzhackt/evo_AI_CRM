@@ -33,6 +33,7 @@ export function settingsNextProps(input: Readonly<{
   staffOrganizationId: string;
   selectedStaffMemberId?: string;
   selectedStaffRoleId?: string;
+  selectedStaffDepartmentId?: string;
   telephony?: TelephonyAdminRead | null;
   telephonyReadOnly: boolean;
   reports?: Readonly<Record<ReportKey, ReportLinkRead>>;
@@ -70,7 +71,7 @@ export function settingsNextProps(input: Readonly<{
     integrations: input.integrations, integrationsHref: input.hrefFor("integrations", null), deletionOpen: input.deletionOpen,
     whatsapp: input.whatsappConnect,
     staff: input.staff && input.staffRoles
-      ? { data: input.staff, roles: input.staffRoles, organizationId: input.staffOrganizationId, selectedMemberId: input.selectedStaffMemberId, selectedRoleId: input.selectedStaffRoleId }
+      ? { data: input.staff, roles: input.staffRoles, organizationId: input.staffOrganizationId, selectedMemberId: input.selectedStaffMemberId, selectedRoleId: input.selectedStaffRoleId, selectedDepartmentId: input.selectedStaffDepartmentId }
       : undefined,
     telephony: section === "telephony" ? { read: input.telephony ?? null, readOnly: input.telephonyReadOnly } : undefined,
     countryCurators: section === "curators" && input.countryCurators

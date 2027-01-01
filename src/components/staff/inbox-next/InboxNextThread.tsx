@@ -26,6 +26,8 @@ export type InboxNextThreadProps = Readonly<{
   profileLabel: string;
   /** У чата нет ни лида, ни дела, а сотрудник может завести лида: имя и «Карточка лида» его открывают (26.12.2026). */
   canOpenLead?: boolean;
+  /** Лид есть, но карточка не открыта: вместо кнопок — почему («Лид у другого менеджера»), №17, №22. */
+  leadNote?: string | null;
   storageScope: string;
   mediaAttachmentContext: V3InboxMediaAttachmentContext | null;
   assistant: InboxAssistantConfig | null;
@@ -44,7 +46,7 @@ export type InboxNextThreadProps = Readonly<{
  * черновики, ворота отправки и строка «Только чтение» (Wazzup, `receive_only`) — его. Своего поля ответа и вызова
  * отправки у шапки нет.
  */
-export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead = false, storageScope, mediaAttachmentContext, assistant, dial, presence = null, presencePreview, leadPane }: InboxNextThreadProps) {
+export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead = false, leadNote = null, storageScope, mediaAttachmentContext, assistant, dial, presence = null, presencePreview, leadPane }: InboxNextThreadProps) {
   const open = view.selected;
   if (!open) return null;
   // Над полем ответа та же беда уже сказана своей строкой («требует проверки», «не подключён»): в шапке второй раз её нет.
@@ -81,6 +83,7 @@ export function InboxNextThread({ view, profileHref, profileLabel, canOpenLead =
               <span className="@max-2xl:group-has-[[data-presence=viewing],[data-presence=typing]]/line:hidden"><StageChip label={open.chat.stage.label} phase={open.chat.stage.phase} /></span>
             ) : null}
             {open.phone ? <ContactPhone phone={open.phone} className="block tabular-nums text-fg-2 @max-2xl:hidden" /> : null}
+            {leadNote ? <span data-testid="v3-inbox-lead-note">{leadNote}</span> : null}
             {open.chat.autoreplyAtNight ? (
               <span className="@max-2xl:sr-only" data-testid="v3-inbox-autoreply-chip">Ночью отвечает автоответчик</span>
             ) : null}

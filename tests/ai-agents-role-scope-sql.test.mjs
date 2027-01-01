@@ -5,7 +5,7 @@
 //
 //   node --conditions=react-server --experimental-strip-types --test tests/ai-agents-role-scope-sql.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import { AI_AGENT_CATALOG, AI_AGENT_KEYS } from "../src/lib/ai-agents/contract.ts";
@@ -19,8 +19,15 @@ const body = (name) => {
 };
 const keysFn = body("ai_agent_role_keys");
 
+// Агента «Партнёры» добавляет позже своя миграция (ищется по имени — номер временный до слияния): правка списка v_all.
+const b2bFile = readdirSync(new URL("../supabase/migrations/", import.meta.url)).find((name) => name.endsWith("_platform_b2b_agent.sql"));
+const b2bSql = readFileSync(new URL(`../supabase/migrations/${b2bFile}`, import.meta.url), "utf8");
+const patch = b2bSql.match(/a\d+_replace\('platform_private\.ai_agent_role_keys\(uuid,uuid,boolean\)',\s*\$old\$([\s\S]*?)\$old\$, \$new\$([\s\S]*?)\$new\$\)/u);
+assert.ok(patch, "the B2B migration patches the role rule");
+assert.ok(keysFn.includes(patch[1]), "the patched fragment is in the 421 body");
+
 // То, что читает база: ключи и направления кураторов.
-const sqlAllKeys = [...keysFn.match(/v_all CONSTANT TEXT\[\] := ARRAY\[([^\]]+)\]/u)[1].matchAll(/'([^']+)'/gu)].map((m) => m[1]);
+const sqlAllKeys = [...keysFn.replace(patch[1], patch[2]).match(/v_all CONSTANT TEXT\[\] := ARRAY\[([^\]]+)\]/u)[1].matchAll(/'([^']+)'/gu)].map((m) => m[1]);
 const sqlDirections = Object.fromEntries(
   [...keysFn.matchAll(/\('(curator-[a-z]+)', '([A-Z]+)'\)/gu)].map((m) => [m[1], m[2]]),
 );

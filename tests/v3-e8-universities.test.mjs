@@ -201,6 +201,43 @@ test("a row: university · program, the path with one chip, the own deadline and
   assert.doesNotMatch(orphan.slice(0, orphan.indexOf("</li>")), /popovertarget/u);
 });
 
+test("«Начать подготовку» without the Portal is unavailable and says why next to it; a saved preparation still opens", () => {
+  const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([^<]+)<\/button>/gu)].map(([, attributes, label]) => ({ attributes, label }));
+  const closed = surfaces.get("programs-portal-closed");
+  const reason = closed.match(/<p id="([^"]+)"[^>]*>Начать подготовку можно после открытия Портала на «Обзоре» дела\.<\/p>/u);
+  assert.ok(reason, "the reason is written next to the buttons");
+  const [saved, fresh] = buttons(closed);
+  assert.deepEqual([saved.label, fresh.label], ["Открыть подготовку", "Начать подготовку"]);
+  assert.doesNotMatch(saved.attributes, /disabled=""/u, "an existing choice reopens without the Portal");
+  assert.match(fresh.attributes, /disabled=""/u);
+  assert.ok(fresh.attributes.includes(`aria-describedby="${reason[1]}"`), "the disabled button points at the reason");
+  for (const name of ["programs-portal-open", "programs-portal-unknown"]) {
+    const html = surfaces.get(name);
+    assert.doesNotMatch(html, /после открытия Портала|disabled=""|aria-describedby/u, name);
+    assert.deepEqual(buttons(html).map((button) => button.label), ["Открыть подготовку", "Начать подготовку"], name);
+  }
+});
+
+test("a university of a country the database refuses offers no new preparation and says only that", () => {
+  const html = surfaces.get("programs-country-unsupported");
+  const reason = html.match(/<p id="([^"]+)"[^>]*>Для этой страны пока доступно ручное добавление заявки\.<\/p>/u);
+  assert.ok(reason, "the reason is written next to the buttons");
+  assert.doesNotMatch(html, /после открытия Портала/u, "opening the Portal would not help, so it is not suggested");
+  const [saved, fresh] = [...html.matchAll(/<button\b([^>]*)>([^<]+)<\/button>/gu)].map(([, attributes, label]) => ({ attributes, label }));
+  assert.doesNotMatch(saved.attributes, /disabled=""/u);
+  assert.equal(fresh.label, "Начать подготовку");
+  assert.match(fresh.attributes, /disabled=""/u);
+  assert.ok(fresh.attributes.includes(`aria-describedby="${reason[1]}"`), "the disabled button points at the reason");
+});
+
+test("an application confirmation that is a web address is a new-tab link; anything else stays text", () => {
+  const html = surfaces.get("many");
+  const address = "https://example.invalid/confirmation/0001";
+  assert.match(html, new RegExp(`<a href="${address}" target="_blank" rel="noopener noreferrer"[^>]*>${address}<span class="sr-only">`, "u"));
+  assert.doesNotMatch(html, /href="javascript:/iu);
+  assert.match(html, /<p [^>]*>[^<]*javascript:alert\(1\)<\/p>/u);
+});
+
 test("disclosures: one chevron style, 44 px, no red summaries; anchors and proof addresses stay", () => {
   const html = surfaces.get("decision");
   assert.match(html, /<section id="applications" aria-labelledby="applications-title" class="@container\/unis scroll-mt-4" data-testid="v3-profile-admissions-workspace">/u);

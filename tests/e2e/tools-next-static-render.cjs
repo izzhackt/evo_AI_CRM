@@ -58,7 +58,8 @@ export async function readTeamChatAction(query) {
   if (query.mode === "search") return { status: "ready", snapshot: { page: { messages: [], cursor: "0", watermark: "40", hasMore: false, latestMessageId: null, rootId: null }, channels: data.channels, participants: data.participants } };
   return { status: "ready", snapshot: { page: { messages: [], cursor: "40", watermark: "40", hasMore: false, latestMessageId: data.page.latestMessageId, rootId: null }, channels: data.channels, participants: data.participants } };
 }
-export async function teamChatCommandAction(_previous, form) { window.__harness.actions.push("command"); return { status: "unavailable", requestId: form.get("request_id"), messageId: null }; }`,
+export async function teamChatCommandAction(_previous, form) { window.__harness.actions.push("command"); return { status: "unavailable", requestId: form.get("request_id"), messageId: null }; }
+export async function searchTeamChatMessagesAction(input) { window.__harness.actions.push("search:" + input.query); return { status: "ready", hits: [] }; }`,
   "platform-team-chat-v2-actions.ts": `
 export async function readTeamChatTimelineV2Action(input) {
   window.__harness.actions.push("timeline:" + input.mode);
@@ -145,7 +146,7 @@ const base = (screen, pathname, search, extra = {}) => ({
 });
 const calendar = (tasks, extra = {}) => ({ tasks, readAccess: { caseTasks: true, staffTasks: true, tasks: true }, cases: fx.CASE_OPTIONS, ...extra });
 const files = (extra = {}) => ({
-  folders: fx.FOLDERS, files: fx.FILES, canManage: true, canUpload: true, createFolderRequestId: fx.id("66666666", 1), createFileRequestId: fx.id("66666666", 2), ...extra,
+  folders: fx.FOLDERS, files: fx.FILES, canManage: true, canUpload: true, createFolderRequestId: fx.id("66666666", 1), createFileRequestId: fx.id("66666666", 2), allowExport: true, ...extra,
 });
 const chat = (extra = {}) => ({
   initial: { page: fx.CHAT.page, channels: fx.CHAT.channels, participants: fx.CHAT.participants }, channel: "general", organizationId: fx.ORG, membershipId: fx.ME,

@@ -57,7 +57,11 @@ export function ChineseLessonForm({ lesson }: Readonly<{ lesson: ChineseLessonSt
         </div>
       </form>
       {lesson ? (
-        <form aria-busy={clearing} onSubmit={(event) => { event.preventDefault(); startTransition(() => clear(new FormData())); }}>
+        <form aria-busy={clearing} onSubmit={(event) => {
+          event.preventDefault();
+          if (!window.confirm("Снять урок? Студенты перестанут его видеть. Записавшиеся не переносятся на новый урок.")) return;
+          startTransition(() => clear(new FormData()));
+        }}>
           <Button type="submit" variant="outline" disabled={saving || clearing}>{clearing ? "Снимаем…" : "Снять урок"}</Button>
         </form>
       ) : null}

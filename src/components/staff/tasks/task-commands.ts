@@ -7,6 +7,7 @@
  */
 import type { PlatformCaseTaskPriority, PlatformCaseTaskStatus } from "../../../lib/platform-admissions-task-contract.ts";
 import { dayInOrganizationTimezone, projectPlatformTaskDeadline } from "../../../lib/platform-task-deadline.ts";
+import { VIEW_ONLY_MESSAGE } from "../../../lib/view-as.ts";
 import { shiftDay } from "../calendar/types.ts";
 
 export type DeadlineKind = "none" | "all_day" | "timed";
@@ -93,10 +94,10 @@ export function staffStatusForm(task: Pick<StaffTaskFields, "id" | "version">, s
   return form;
 }
 
-/** Правка рабочей задачи: исполнитель и срок; название, описание и приоритет — как есть. */
-export function staffEditForm(task: StaffTaskFields, change: Readonly<{ assigneeMembershipId?: string; deadline: DeadlineFieldValues }>): FormData {
+/** Правка рабочей задачи: исполнитель, срок, состояние; название, описание и приоритет — как есть. */
+export function staffEditForm(task: StaffTaskFields, change: Readonly<{ assigneeMembershipId?: string; status?: PlatformCaseTaskStatus; deadline: DeadlineFieldValues }>): FormData {
   const form = staffForm(task, "edit");
-  form.set("status", task.status);
+  form.set("status", change.status ?? task.status);
   form.set("completion_note", "");
   form.set("title", task.title);
   form.set("assignee_membership_id", change.assigneeMembershipId ?? task.assigneeMembershipId);
@@ -107,6 +108,17 @@ export function staffEditForm(task: StaffTaskFields, change: Readonly<{ assignee
   form.set("due_at", change.deadline.dueAt);
   return form;
 }
+
+/**
+ * Отмена рабочей задачи, поставленной по ошибке (удаления нет: состояние «отменена»). Тот, кто вправе её завершать,
+ * меняет состояние; автор без этого права — правкой, которая пишет и состояние. Права проверяет база.
+ */
+export function staffCancelForm(task: StaffTaskFields & Readonly<{ dueOn: string | null; dueAt: string | null }>, canComplete: boolean): FormData {
+  return canComplete ? staffStatusForm(task, "cancelled") : staffEditForm(task, { status: "cancelled", deadline: currentDeadline(task) });
+}
+
+/** Команда по студенту всегда требует причину; у «Вернуть» она одна и та же. */
+export const REOPEN_REASON = "Возвращена в работу";
 
 /**
  * Изменение задачи по студенту — одна команда на всё: состояние, исполнитель,
@@ -138,6 +150,7 @@ export function caseChangeForm(task: CaseTaskFields, change: Readonly<{
 export const STAFF_ERROR_COPY: Readonly<Record<string, string>> = {
   invalid: "Проверьте исполнителя и срок.",
   forbidden: "Нет доступа к изменению этой задачи. Обновите страницу.",
+  view_only: VIEW_ONLY_MESSAGE,
   stale: "Задачу только что изменили. Обновите страницу и повторите.",
   request_conflict: "Это уже отправлялось. Обновите страницу и проверьте задачу.",
   unavailable: "Не удалось подтвердить сохранение. Проверьте задачу и повторите.",
@@ -146,6 +159,7 @@ export const STAFF_ERROR_COPY: Readonly<Record<string, string>> = {
 export const CASE_ERROR_COPY: Readonly<Record<string, string>> = {
   invalid: "Проверьте исполнителя, срок и причину.",
   forbidden: "Нет доступа к изменению этой задачи. Обновите страницу.",
+  view_only: VIEW_ONLY_MESSAGE,
   stale: "Задачу только что изменили. Обновите страницу и повторите.",
   request_conflict: "Это уже отправлялось. Обновите страницу и проверьте задачу.",
   unavailable: "Не удалось подтвердить сохранение. Проверьте задачу и повторите.",

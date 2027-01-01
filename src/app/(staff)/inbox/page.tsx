@@ -12,6 +12,8 @@ import { requireV3PageActor } from "@/lib/platform-guards";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { readConversationCaseId } from "@/lib/v3/conversation-case-source";
 import { buildV3InboxHref, legacyWaitingHref, type V3InboxSort, type V3InboxTab } from "@/lib/v3/inbox-href";
+import { inboxChatForLeadCard } from "@/lib/v3/inbox-lead-card";
+import { readInboxLeadCard } from "@/lib/v3/inbox-lead-card-source";
 import { v3InboxProfileHref } from "@/lib/v3/inbox-profile-link";
 import { readV3InboxMediaAttachmentContext } from "@/lib/v3/inbox-media";
 import type { InboxLeadPaneData } from "@/lib/v3/inbox-lead-pane";
@@ -86,7 +88,7 @@ export default async function InboxPart({
     }));
   }
 
-  const { view } = await readInbox(actor, {
+  let { view } = await readInbox(actor, {
     conversationId,
     queueCursor,
     query: inboxQuery,
@@ -106,10 +108,13 @@ export default async function InboxPart({
   let dial: DialOptions = DIAL_OFF;
   // Панель лида справа от чата (решение владельца 11.12.2026): читается только у чата с лидом и идёт вместе с остальным.
   let leadPane: InboxLeadPaneData | null = null;
+  // Почему у чата с лидом нет «Карточки лида»: лид у другого менеджера или его ещё берут в воронке (№17, №22).
+  let leadNote: string | null = null;
   if (view.selected) {
     const selected = view.selected;
     let studentCaseId: string | null;
-    [mediaAttachmentContext, dial, leadPane, studentCaseId] = await Promise.all([
+    let leadCard: Awaited<ReturnType<typeof readInboxLeadCard>>;
+    [mediaAttachmentContext, dial, leadPane, studentCaseId, leadCard] = await Promise.all([
       readV3InboxMediaAttachmentContext(actor, {
         conversationId: selected.id,
         studentCaseId: selected.canonicalContext.studentCaseId,
@@ -120,8 +125,13 @@ export default async function InboxPart({
       // Приём WhatsApp и Instagram чат к делу не привязывает: дело студента для ссылки куратора находит база.
       selected.canonicalContext.studentCaseId === null && !worksSales
         ? readConversationCaseId(actor, selected.id) : Promise.resolve(selected.canonicalContext.studentCaseId),
+      // Откроется ли карточка лида и «Заметка» — по правилу страницы профиля, отвечает база.
+      selected.canonicalContext.leadId && staffPresentationCan(actor, "sales.read")
+        ? readInboxLeadCard(actor, selected.id, selected.canonicalContext.leadId) : Promise.resolve(null),
     ]);
-    profileHref = v3InboxProfileHref(actor, { leadId: selected.canonicalContext.leadId, studentCaseId });
+    const lead = inboxChatForLeadCard(leadCard, { view, dial, leadId: selected.canonicalContext.leadId, worksSales });
+    ({ view, dial, note: leadNote } = lead);
+    profileHref = v3InboxProfileHref(actor, { leadId: lead.leadId, studentCaseId });
     profileLabel = profileHref?.startsWith("/profile?case=") ? "Открыть дело" : "Карточка лида";
     // Приём WhatsApp лида не заводит: тогда карточка открывается командой, которая найдёт его по номеру или заведёт (464).
     canOpenLead = profileHref === null && selected.canonicalContext.leadId === null && selected.canonicalContext.studentCaseId === null
@@ -144,6 +154,7 @@ export default async function InboxPart({
       profileHref={profileHref}
       profileLabel={profileLabel}
       canOpenLead={canOpenLead}
+      leadNote={leadNote}
       settingsHref={settingsHref}
       storageScope={`${actor.organizationId}:${actor.membershipId}`}
       mediaAttachmentContext={mediaAttachmentContext}

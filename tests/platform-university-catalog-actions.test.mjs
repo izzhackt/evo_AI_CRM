@@ -4,6 +4,8 @@ import { createRequire, registerHooks } from "node:module";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+
+import * as keepForm from "../src/components/staff/blocks/keep-form-values.ts";
 const require = createRequire(import.meta.url);
 const { getURLFromRedirectError } = require("next/dist/client/components/redirect.js");
 const root = new URL("../src/lib/", import.meta.url);
@@ -91,6 +93,7 @@ function reviewFormAction(serverAction = mutateUniversityCatalogAction) {
   runInNewContext(compiled, { module: componentModule, exports: componentModule.exports, require(specifier) {
     if (specifier === "react") return { useRef: (current) => ({ current }), useState: (value) => [value, () => {}], useActionState: (action, initial) => [initial, action, false] };
     if (specifier === "next/link") return () => null;
+    if (specifier === "@/components/staff/blocks/keep-form-values") return keepForm;
     if (specifier === "next/navigation") return require("next/dist/client/components/unstable-rethrow.browser.js");
     if (specifier === "@/lib/platform-university-catalog-actions") return { mutateUniversityCatalogAction: serverAction };
     if (specifier === "@/lib/platform-university-catalog") return catalog;

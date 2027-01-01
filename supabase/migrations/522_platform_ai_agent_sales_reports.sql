@@ -440,6 +440,23 @@ REVOKE ALL ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE)
 COMMENT ON FUNCTION platform_private.sales_cohort_facts_v1(UUID, DATE, DATE) IS
   'Когорта новых лидов «Маркетинга» с отметками встреч, переноса и телефонии, без проверки прав; funnel_stats и «Сегодня».';
 
+-- Входы лида в этап: подтверждённые смены (квитанция и запись журнала с другим этапом, правило 111). NULL — все лиды.
+-- Один расчёт для «движения по этапам» и «дней на этапе» воронки и для переходов на «Сотрудничество» в отчёте B2B.
+CREATE FUNCTION platform_private.sales_stage_entries_v1(p_organization_id UUID, p_lead_ids UUID[])
+RETURNS TABLE (lead_id UUID, stage_key TEXT, entered_at TIMESTAMPTZ, version BIGINT, request_id UUID)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT r.lead_id, r.desired_stage_key, r.created_at, r.resulting_workflow_version, r.request_id
+  FROM platform_private.sales_lead_workflow_receipts AS r
+  JOIN platform.audit_events AS e ON e.request_id = r.request_id AND e.organization_id = r.organization_id
+    AND e.resource_type = 'lead' AND e.resource_id = r.lead_id AND e.action = 'lead.sales.workflow.changed'
+  WHERE r.organization_id = p_organization_id AND (p_lead_ids IS NULL OR r.lead_id = ANY (p_lead_ids))
+    AND e.before_state ->> 'stage_key' <> e.after_state ->> 'stage_key'
+$$;
+REVOKE ALL ON FUNCTION platform_private.sales_stage_entries_v1(UUID, UUID[])
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+COMMENT ON FUNCTION platform_private.sales_stage_entries_v1(UUID, UUID[]) IS
+  'Подтверждённые входы лидов в этапы, без проверки прав; зовут только инструменты агента funnel_stats и b2b_report.';
+
 -- ---------------------------------------------------------------------------
 -- 3. sales_report: те же строки, что у страницы «Отчёт продаж» за эти месяцы (по дате продажи, без архива). Суммы, долг
 --    по курсу EVO, менеджеров и отказы считает приложение теми же функциями, что страница. Персональные поля пустые.
@@ -571,15 +588,8 @@ BEGIN
   handed AS MATERIALIZED (
     SELECT DISTINCT h.lead_id FROM platform_private.sales_lead_handoffs(p_organization_id,
       ARRAY(SELECT s.id FROM scope s WHERE s.lifecycle = 'open')) h),
-  -- Подтверждённые смены этапа: квитанция и запись журнала с другим этапом (правило 111).
   entries AS MATERIALIZED (
-    SELECT r.lead_id, r.desired_stage_key AS stage_key, r.created_at AS entered_at,
-      r.resulting_workflow_version AS version, r.request_id
-    FROM platform_private.sales_lead_workflow_receipts r
-    JOIN platform.audit_events e ON e.request_id = r.request_id AND e.organization_id = r.organization_id
-      AND e.resource_type = 'lead' AND e.resource_id = r.lead_id AND e.action = 'lead.sales.workflow.changed'
-    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT s.id FROM scope s)
-      AND e.before_state ->> 'stage_key' <> e.after_state ->> 'stage_key'),
+    SELECT * FROM platform_private.sales_stage_entries_v1(p_organization_id, ARRAY(SELECT s.id FROM scope s))),
   last_entry AS MATERIALIZED (
     SELECT DISTINCT ON (e.lead_id, e.stage_key) e.lead_id, e.stage_key, e.entered_at
     FROM entries e ORDER BY e.lead_id, e.stage_key, e.version DESC, e.request_id DESC),
@@ -990,6 +1000,7 @@ BEGIN
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
     'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
+    'platform_private.sales_stage_entries_v1(uuid,uuid[])'::REGPROCEDURE,
     'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE,
     'platform.staff_waiting_chats_v1(uuid)'::REGPROCEDURE] LOOP
     IF (SELECT p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[] OR NOT p.prosecdef
@@ -1016,6 +1027,7 @@ BEGIN
     'platform_private.ai_agent_sales_manager_names(uuid)'::REGPROCEDURE,
     'platform_private.sales_transfer_day_v1(uuid)'::REGPROCEDURE,
     'platform_private.sales_cohort_facts_v1(uuid,date,date)'::REGPROCEDURE,
+    'platform_private.sales_stage_entries_v1(uuid,uuid[])'::REGPROCEDURE,
     'platform_private.waiting_chats_core_v1(uuid,uuid[])'::REGPROCEDURE] LOOP
     IF has_function_privilege('service_role', f::OID, 'EXECUTE') OR has_function_privilege('authenticated', f::OID, 'EXECUTE')
       OR has_function_privilege('anon', f::OID, 'EXECUTE') OR has_function_privilege('evo_ai_agent', f::OID, 'EXECUTE') THEN

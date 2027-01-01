@@ -1,7 +1,7 @@
 import type { BoardServerPosition } from "@/components/staff/board/board-undo";
 import type { MoveCasePipelineActionStatus } from "@/lib/platform-admissions-pipeline-actions";
 import type { ADMISSIONS_COMPLETED_COLUMN, AdmissionsPipelineRow, AdmissionsPipelineStage } from "@/lib/platform-admissions-pipeline-contract";
-import { stageLabel } from "@/lib/admissions-pipeline-steps";
+import { boardStageLabel } from "@/lib/admissions-pipeline-steps";
 
 /**
  * Слова, типы и чистые помощники доски поступления — общие у прежнего и нового вида (`useAdmissionsBoard`). Вынесены из
@@ -71,7 +71,7 @@ export function whereNow(name: string, position: BoardServerPosition | null, dir
   if (!position) return null;
   return position.hidden
     ? `Сейчас дело «${name}» убрано из воронки.`
-    : `Сейчас дело «${name}» — в «${stageLabel(position.stage, direction)}».`;
+    : `Сейчас дело «${name}» — в «${boardStageLabel(position.stage, direction)}».`;
 }
 
 /** Отказ доски до запроса: этапа нет на доске направления самого дела. */

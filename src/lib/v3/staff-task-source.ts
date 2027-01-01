@@ -107,10 +107,22 @@ export async function readStaffTaskWorkspace(
   const canReadStaffDirectory = ["staff.task.read", "staff.task.create", "staff.task.edit", "staff.task.complete"].some(key => staffHasPermission(actor, key));
   // Справочники сотрудников и очереди не зависят друг от друга: одним
   // заходом (план A, 16.10.2026), а не справочники, потом очереди.
+  // Исполнителей чужой или удалённой задачи база не отдаёт. Такая ссылка не должна ронять список: отказ откладывается
+  // и всплывает, только если сама задача прочиталась (тогда это настоящий сбой).
+  const assigneesFailure: { error?: unknown } = {};
+  async function readAssignees() {
+    if (isStaffPreview(actor) || !staffHasPermission(actor, options.taskId ? "staff.task.edit" : "staff.task.create")) return [];
+    try {
+      return await listStaffTaskAssignees(actor, options.taskId);
+    } catch (error) {
+      if (!options.taskId) throw error;
+      assigneesFailure.error = error;
+      return [];
+    }
+  }
   const directoryRead = Promise.all([
     canReadStaffDirectory ? listStaffParticipants(actor) : [],
-    !isStaffPreview(actor) && (options.taskId ? staffHasPermission(actor, "staff.task.edit") : staffHasPermission(actor, "staff.task.create"))
-      ? listStaffTaskAssignees(actor, options.taskId) : [],
+    readAssignees(),
   ]);
   directoryRead.catch(() => {});
 
@@ -159,6 +171,7 @@ export async function readStaffTaskWorkspace(
     options.taskId && canReadStaffTasks ? listStaffTasks(actor, { view: "all", status: "all", taskId: options.taskId }) : null,
     canReadCases && options.selectedCaseId ? listPlatformStudentCases(actor, { studentCaseId: options.selectedCaseId, state: "active", pageSize: 1 }) : null,
   ]);
+  if (assigneesFailure.error && selectedTaskPage?.rows[0]) throw assigneesFailure.error;
   const caseRow = selectedCasePage?.rows[0];
   const caseWorkspace = options.selectedCaseId && canReadCases && staffHasPermission(actor, "task.create")
     ? await getPlatformAdmissionsTaskWorkspace(actor, options.selectedCaseId) : null;

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AI_AGENT_AUTHORITY_NOTE_MARKER } from "../src/lib/ai-agents/contract.ts";
+import { withAiAgentPartner } from "../src/lib/ai-agents/partner-context.ts";
 import {
   advanceCursor,
   convertSessionEvents,
@@ -50,6 +51,11 @@ test("events: каждый тип события превращается в с�
   assert.equal(ui[5].label, "Песочница: bash");
   assert.deepEqual(ui[6], { id: "e8", at: t(8), kind: "usage", inputTokens: 1200, outputTokens: 300, costCents: 42 });
   assert.deepEqual(ui[7], { id: "e9", at: t(9), kind: "status", status: "idle", stopReason: "end_turn" });
+});
+
+test("events: начало поручения про партнёра (его id) человеку не показывается", () => {
+  const command = { type: "user.message", id: "p1", processed_at: t(1), content: text(withAiAgentPartner("20000000-0000-4000-8000-000000000001", "Напиши им про даты")) };
+  assert.equal(convertSessionEvents([command], new Map(), NOW)[0].text, "Напиши им про даты");
 });
 
 test("events: результат инструмента без вызова в пачке получает имя «инструмент», с картой — своё", () => {

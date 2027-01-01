@@ -27,7 +27,7 @@ export function NextAgentPage(props: NextAgentPageProps) {
   const chat = tab === "command";
   const off = props.power?.off === true;
   const roleLine = aiAgentRoleLine(detail.roleLine);
-  const switches = <NextAgentSwitches agentKey={detail.key} enabled={detail.enabled} autoSend={detail.autoSend} configVersion={detail.configVersion} hasInstructions={gate.hasInstructions} canEdit={canEdit} />;
+  const switches = <NextAgentSwitches agentKey={detail.key} enabled={detail.enabled} autoSend={detail.autoSend} scheduleCron={detail.scheduleCron} configVersion={detail.configVersion} hasInstructions={gate.hasInstructions} canEdit={canEdit} />;
   // Первый несделанный шаг — «Отправка в Claude»: «Обзор» и закрытый чат уже несут эту же кнопку, второй такой же рядом с плашкой не нужен.
   const stepOnScreen = gate.step === "sync" && (tab === "overview" || tab === "command");
   const syncAction = canEdit && runtimeConfigured && gate.hasInstructions && !stepOnScreen

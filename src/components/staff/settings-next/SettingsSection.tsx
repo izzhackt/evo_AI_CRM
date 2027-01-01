@@ -20,10 +20,10 @@ function SectionBody(props: SettingsNextProps) {
   const { section, staffView } = props;
   if (section === "staff") {
     if (!props.staff) return <StaffUnavailable view={staffView} />;
-    const { data, roles, organizationId, selectedMemberId, selectedRoleId } = props.staff;
+    const { data, roles, organizationId, selectedMemberId, selectedRoleId, selectedDepartmentId } = props.staff;
     if (!data.available) return <StaffUnavailable view={staffView} />;
     if (staffView === "roles") return <RolesNext workspace={roles} selectedRoleId={selectedRoleId} />;
-    if (staffView === "departments") return <DepartmentsNext departments={data.departments} />;
+    if (staffView === "departments") return <DepartmentsNext departments={data.departments} selectedDepartmentId={selectedDepartmentId} />;
     return <StaffNext data={data} roles={roles} organizationId={organizationId} selectedMemberId={selectedMemberId} />;
   }
   if (section === "integrations") return <IntegrationsNext rows={props.integrations} whatsapp={props.whatsapp} nowIso={props.nowIso} />;

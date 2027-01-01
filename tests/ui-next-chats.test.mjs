@@ -96,7 +96,8 @@ test("«WhatsApp»: те же диалоги и адреса в каждом в�
   const next = page("inbox", "list", "admin-cookie");
   assert.match(next, /<form role="search"[^>]*action="\/inbox" method="get"/u);
   assert.match(next, /aria-label="Найти"/u);
-  assert.match(next, /placeholder="Имя, телефон или текст"/u);
+  // Подсказка поля есть; что она помещается в поле, проверяет tests/e2e/chats-next-checks.cjs (п. 65 проверки 31.12).
+  assert.match(next.match(/<input\b[^>]*name="q"[^>]*>/u)?.[0] ?? "", /placeholder="[^"]+"/u);
   assert.match(next, /aria-label="Сортировка: сначала новые"/u, "кнопка-значок называет выбранный порядок");
 });
 
@@ -234,7 +235,7 @@ test("Wazzup: в новом виде чат «только чтение» — о
   const next = page("inbox", "wazzup-read-only", "admin-cookie");
   for (const [label, html] of [["прежний", legacy], ["новый", next]]) {
     assert.match(html, /data-testid="v3-inbox-reply-unavailable"[^>]*data-reason="receive_only"|data-reason="receive_only"[^>]*data-testid="v3-inbox-reply-unavailable"/u, `${label}: причина receive_only`);
-    assert.match(text(html), /Только чтение: отвечайте в amoCRM или Wazzup\./u, `${label}: строка`);
+    assert.match(text(html), /Только чтение: отвечайте в Wazzup\./u, `${label}: строка`);
     assert.doesNotMatch(html, /<textarea/u, `${label}: поля ответа нет`);
     assert.doesNotMatch(text(html), /Отправить|Шаблон|Помочь с ответом/u, `${label}: ни «Отправить», ни шаблонов, ни окна ИИ`);
     assert.deepEqual(all(html, /data-testid="v3-inbox-message"[^>]*data-origin="([^"]+)"/gu), ["client", "wazzup", "client"], `${label}: происхождения`);
@@ -243,7 +244,7 @@ test("Wazzup: в новом виде чат «только чтение» — о
   // У обычного чата (путь WAHA) поле и «Отправить» есть в обоих видах: правило не расползлось.
   for (const html of [page("inbox", "chat", "admin-no-cookie"), page("inbox", "chat", "admin-cookie")]) {
     assert.match(html, /<textarea/u);
-    assert.doesNotMatch(text(html), /Только чтение: отвечайте в amoCRM или Wazzup\./u);
+    assert.doesNotMatch(text(html), /Только чтение: отвечайте в Wazzup\./u);
   }
 });
 

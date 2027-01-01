@@ -70,7 +70,8 @@ npm run dev
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | как вносить изменения и открывать PR |
 | [`CONTEXT.md`](CONTEXT.md) | словарь терминов и текущие решения |
 | [`PRODUCT.md`](PRODUCT.md) | для кого продукт и каким он должен быть |
-| [`DESIGN.md`](DESIGN.md) | дизайн-контракт интерфейса |
+| [`DESIGN.md`](DESIGN.md) | правила дизайна CRM: короткий файл, читать целиком |
+| [`docs/design/crm-ui-reference.md`](docs/design/crm-ui-reference.md) | справочник по экранам CRM и набору виджетов |
 | [`SECURITY.md`](SECURITY.md) | как сообщить об уязвимости |
 
 План работ: [`docs/EVO_LAUNCH_PLAN.md`](docs/EVO_LAUNCH_PLAN.md), журнал решений

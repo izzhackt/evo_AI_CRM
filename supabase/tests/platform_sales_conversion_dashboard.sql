@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
--- Boundary suite for the sales dashboard of «Сегодня» (31.12.2026). Runs right after its migration, matched by name, in one
+-- Boundary suite for the sales cohort facts (shared with the Director's report) and the sales dashboard of «Сегодня»
+-- (31.12.2026, agents fix plan 01.01.2027). Runs right after the dashboard migration, matched by name, in one
 -- transaction that is rolled back; synthetic organization, staff, leads and numbers only. Fixture rows are written with
 -- triggers off: only the two reads are under test.
 --
@@ -7,11 +8,12 @@
 -- другое, amoCRM transfer, auto call leads), the total holds all but the auto call leads, and a deal merely linked to an
 -- existing card is not a transfer; no previous period that starts before the transfer day is compared; «квалифицирован»
 -- and «передан» are the «Маркетинг» answers; a meeting counts only when marked (stage or a recorded move that changed the
--- stage); the head (organization-wide «назначать ответственных») and the admin see the department, a salesperson only own
--- leads, a department-scoped head too; a curator and anon get nothing; the private helpers stay closed.
+-- stage); a lead closed as a partner («Это партнёр») is counted nowhere; the head (organization-wide «назначать
+-- ответственных») and the admin see the department, a salesperson only own leads, a department-scoped head too; a curator
+-- and anon get nothing; the private helpers stay closed.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
-\echo A513_SALES_CONVERSION_SUITE_START
+\echo SALES_CONVERSION_SUITE_START
 
 CREATE FUNCTION pg_temp.a513_id(n INTEGER) RETURNS UUID LANGUAGE SQL IMMUTABLE AS $$
   SELECT ('51300000-0000-4000-8000-' || lpad(n::TEXT, 12, '0'))::UUID
@@ -153,7 +155,8 @@ INSERT INTO a513_leads VALUES
   (15, 3,    'whatsapp',        'new',               'open',         60, FALSE, NULL,      NULL,                FALSE),
   (16, 3,    'sales_report',    'qualified',         'open',         0,  FALSE, NULL,      NULL,                FALSE),
   (17, 3,    'admissions_direct', 'qualified',       'open',         0,  FALSE, NULL,      NULL,                FALSE),
-  (18, 4,    'other',           'new',               'open',         80, FALSE, 'amo_new', NULL,                FALSE);
+  (18, 4,    'other',           'new',               'open',         80, FALSE, 'amo_new', NULL,                FALSE),
+  (19, 3,    'whatsapp',        'partnership',       'disqualified', 0,  FALSE, NULL,      NULL,                FALSE);
 
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone)
@@ -213,7 +216,33 @@ SELECT pg_temp.a513_id(5000 + k), pg_temp.a513_id(1), pg_temp.a513_id(1000 + k),
   pg_temp.a513_id(303), pg_temp.a513_id(203), pg_temp.a513_id(305), 1, 'satisfied', 1, '{}'::JSONB, '{}'::JSONB,
   '[]'::JSONB, '[]'::JSONB, pg_temp.a513_ts(age, late) + INTERVAL '1 second'
 FROM a513_leads WHERE handed;
+-- Lead 19 is a partner organization, not a student: closed with «Это партнёр» (514). Lead 3 has a direction of interest.
+INSERT INTO platform_private.b2b_partners(id, organization_id, name, name_key, kind, source)
+  VALUES (pg_temp.a513_id(8001), pg_temp.a513_id(1), 'A513 Partner school', 'a513 partner school', 'school', 'manual');
+INSERT INTO platform_private.b2b_closed_leads(organization_id, lead_id, partner_id)
+  VALUES (pg_temp.a513_id(1), pg_temp.a513_id(1019), pg_temp.a513_id(8001));
+UPDATE platform.leads SET interest_direction = 'CN' WHERE id = pg_temp.a513_id(1003);
 SET LOCAL session_replication_role = origin;
+
+-- ---------------------------------------------------------------------------
+-- 0. The shared cohort (the Director's report reads the same rows): one row per lead with its marks.
+-- ---------------------------------------------------------------------------
+CREATE TEMP TABLE a513_core AS
+SELECT right(f.lead_id::TEXT, 12)::INTEGER - 1000 AS k, f.*
+FROM platform_private.sales_cohort_facts_v1(pg_temp.a513_id(1), (now() AT TIME ZONE 'Asia/Bishkek')::DATE - 89,
+  (now() AT TIME ZONE 'Asia/Bishkek')::DATE) AS f;
+SELECT pg_temp.a513_assert((SELECT count(*) = 16 FROM a513_core)
+  AND NOT EXISTS (SELECT 1 FROM a513_core WHERE k IN (16, 17, 19)),
+  'no technical cards and no partner among the leads: ' || (SELECT string_agg(k::TEXT, ',' ORDER BY k) FROM a513_core));
+SELECT pg_temp.a513_assert(
+  ARRAY(SELECT k FROM a513_core WHERE imported ORDER BY k) = ARRAY[8, 14, 18]
+  AND ARRAY(SELECT k FROM a513_core WHERE from_calls ORDER BY k) = ARRAY[6]
+  AND ARRAY(SELECT k FROM a513_core WHERE meeting ORDER BY k) = ARRAY[3, 4, 8, 12, 13]
+  AND ARRAY(SELECT k FROM a513_core WHERE met ORDER BY k) = ARRAY[4, 8, 12]
+  AND ARRAY(SELECT k FROM a513_core WHERE stage_changed ORDER BY k) = ARRAY[8, 12]
+  AND (SELECT interest_direction = 'CN' AND lead_stage_key = 'meeting_scheduled' FROM a513_core WHERE k = 3)
+  AND (SELECT lifecycle_state = 'disqualified' AND stage = 'closed' FROM a513_core WHERE k = 13),
+  'wrong marks in the shared cohort');
 
 -- ---------------------------------------------------------------------------
 -- 1. The head sees the department; numbers per period, source and step.
@@ -372,8 +401,9 @@ SELECT pg_temp.a513_assert(pg_temp.a513_call('anon', '{"role":"anon"}',
 SELECT pg_temp.a513_assert(pg_temp.a513_call('authenticated', :'a513_head',
   format('SELECT to_jsonb(count(*)) FROM platform_private.sales_conversion_facts(%L, current_date, current_date)',
     pg_temp.a513_id(1))) ->> 'error' = '42501', 'the facts stay private');
-SELECT pg_temp.a513_assert(NOT has_function_privilege('authenticated', 'platform_private.sales_transfer_day_v1(uuid)', 'EXECUTE'),
-  'the transfer day stays private');
+SELECT pg_temp.a513_assert(NOT has_function_privilege('authenticated', 'platform_private.sales_transfer_day_v1(uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'platform_private.sales_cohort_facts_v1(uuid,date,date)', 'EXECUTE'),
+  'the transfer day and the shared cohort stay private');
 SELECT pg_temp.a513_assert(bool_and(p.prosecdef AND p.proconfig = ARRAY['search_path=""']
   AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')), 'definer functions with an empty search_path, closed to anon')
 FROM pg_catalog.pg_proc p
@@ -381,7 +411,8 @@ WHERE p.oid IN ('platform.staff_sales_conversion_v1(uuid)'::regprocedure,
   'platform.staff_sales_conversion_leads_v1(uuid,text,text,text,uuid,boolean,integer,integer)'::regprocedure,
   'platform_private.sales_conversion_actor(uuid)'::regprocedure,
   'platform_private.sales_conversion_facts(uuid,date,date)'::regprocedure,
+  'platform_private.sales_cohort_facts_v1(uuid,date,date)'::regprocedure,
   'platform_private.sales_transfer_day_v1(uuid)'::regprocedure);
 
-\echo A513_SALES_CONVERSION_SUITE_PASSED
+\echo SALES_CONVERSION_SUITE_PASSED
 ROLLBACK;

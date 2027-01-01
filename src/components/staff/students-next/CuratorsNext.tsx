@@ -33,15 +33,15 @@ function NameCell({ curator }: Readonly<{ curator: Curator }>) {
   );
 }
 
-function columns(today: string): DataTableColumn<Curator>[] {
+function columns(today: string, nowIso: string): DataTableColumn<Curator>[] {
   return [
     { id: "name", header: "Куратор", accessorFn: (curator) => curator.name, sortFn: "text", enableHiding: false, meta: { label: "Куратор", mobile: "title", opensRow: true },
       cell: ({ row }) => <NameCell curator={row.original} /> },
     { id: "cases", header: "Активных дел", accessorFn: (curator) => curator.active_case_count, sortFn: "basic", meta: { label: "Активных дел" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.active_case_count}</span> },
-    { id: "tasks", header: "Открытых задач", accessorFn: (curator) => curator.open_task_count, sortFn: "basic", meta: { label: "Открытых задач" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.open_task_count}</span> },
+    { id: "tasks", header: "Задач по студентам", accessorFn: (curator) => curator.open_task_count, sortFn: "basic", meta: { label: "Задач по студентам" }, cell: ({ row }) => <span className="tabular-nums text-fg">{row.original.open_task_count}</span> },
     { id: "due", header: "Ближайший срок", accessorFn: (curator) => curator.nearest_due?.due_on ?? curator.nearest_due?.due_at ?? "9999", sortFn: "text", meta: { label: "Ближайший срок" },
       cell: ({ row }) => coverageDue(row.original.nearest_due, today)
-        ? <CoverageDueTime value={row.original.nearest_due} today={today} />
+        ? <CoverageDueTime value={row.original.nearest_due} today={today} nowIso={nowIso} markPast />
         // «Без срока» в каждой строке — шум: пустой срок — тире, слова остаются читалке.
         : <><span aria-hidden="true" className="text-fg-3">—</span><span className="sr-only">Без срока</span></> },
   ];
@@ -51,14 +51,14 @@ function columns(today: string): DataTableColumn<Curator>[] {
  * «Нагрузка кураторов» в «Новом виде»: таблица из того же чтения (`read_curator_coverage_workspace`), выбор куратора
  * открывает прежние `CuratorCoveragePanel` и форму замещения в панели. Нет чтения — нет чисел, и это сказано словами.
  */
-export function CuratorsNext({ coverage, today, requestId }: Readonly<{ coverage: StudentsCoverage; today: string; requestId: string }>) {
+export function CuratorsNext({ coverage, today, nowIso, requestId }: Readonly<{ coverage: StudentsCoverage; today: string; nowIso: string; requestId: string }>) {
   const router = useRouter();
   const workload = coverageWorkload(coverage);
   const selectedId = coverage.kind === "hidden" || coverage.kind === "invalid" ? null : coverage.curatorId;
   const sheet = useDismissedSheet(selectedId);
-  const defs = useMemo(() => columns(today), [today]);
-  if (coverage.kind === "hidden") return <p role="status" className="t-body-compact text-fg-2">Нагрузка кураторов для вашей учётной записи недоступна.</p>;
-  if (coverage.kind === "invalid") return <CuratorCoveragePanel coverage={coverage} fallbackName={null} requestId={requestId} today={today} />;
+  const defs = useMemo(() => columns(today, nowIso), [today, nowIso]);
+  if (coverage.kind === "hidden") return <p role="status" className="t-body-compact text-fg-2">Нагрузка кураторов для вас недоступна.</p>;
+  if (coverage.kind === "invalid") return <CuratorCoveragePanel coverage={coverage} fallbackName={null} requestId={requestId} today={today} nowIso={nowIso} />;
   if (!workload) {
     return (
       <div role="alert" className="rounded-card border border-border bg-surface">
@@ -87,8 +87,8 @@ export function CuratorsNext({ coverage, today, requestId }: Readonly<{ coverage
         </QueueList>
         {selectedId ? (
           <DetailSheet open={!sheet.closed} onOpenChange={(next) => { if (!next) { sheet.dismiss(); router.push(COVERAGE_VIEW_HREF, { scroll: false }); } }} onEscapeKeyDown={sheetEscape} title={subject.name}>
-            {subject.selected ? <div className="mb-4"><CuratorCoverageFacts selected={subject.selected} today={today} /></div> : null}
-            <CuratorCoveragePanel key={selectedId} coverage={coverage} fallbackName={selectedName} requestId={requestId} today={today} />
+            {subject.selected ? <div className="mb-4"><CuratorCoverageFacts selected={subject.selected} today={today} nowIso={nowIso} /></div> : null}
+            <CuratorCoveragePanel key={selectedId} coverage={coverage} fallbackName={selectedName} requestId={requestId} today={today} nowIso={nowIso} />
           </DetailSheet>
         ) : null}
       </div>

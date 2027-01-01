@@ -11,6 +11,7 @@ import { createPlatformAdmissionsTaskAction } from "@/lib/platform-admissions-ta
 import { PLATFORM_CASE_TASK_PRIORITIES, type PlatformCaseTaskPriority } from "@/lib/platform-admissions-task-contract";
 import { readTaskCaseAssigneesAction } from "@/lib/v3/task-case-actions";
 import { readTaskComposerAssigneesAction } from "@/lib/v3/task-composer-actions";
+import { VIEW_ONLY_MESSAGE } from "@/lib/view-as";
 import { ComposerDeadlineField } from "./ComposerDeadlineField";
 import { TaskCasePicker } from "./TaskCasePicker";
 import { nextComposerRequestId } from "./composer-request-id";
@@ -31,7 +32,7 @@ const QUIET = "inline-flex min-h-11 items-center rounded-ctl px-2 t-label text-f
 const DISCLOSURE = "flex min-h-11 w-full cursor-pointer list-none items-center gap-1.5 t-label text-fg-2 hover:text-fg [&::-webkit-details-marker]:hidden";
 const PRIORITY_LABEL: Record<PlatformCaseTaskPriority, string> = { low: "Низкий", normal: "Обычный", high: "Высокий", urgent: "Срочный" };
 
-type ComposerStatus = "idle" | "saved" | "invalid" | "forbidden" | "stale" | "request_conflict" | "unavailable";
+type ComposerStatus = "idle" | "saved" | "invalid" | "forbidden" | "view_only" | "stale" | "request_conflict" | "unavailable";
 type ComposerState = Readonly<{ status: ComposerStatus; href: string | null }>;
 type CaseAssignee = Readonly<{ membershipId: string; displayName: string }>;
 type StaffPeople = Readonly<{ status: "loading" | "ready" | "unavailable"; rows: readonly StaffParticipant[] }>;
@@ -164,6 +165,8 @@ function TaskComposerModal({
   const [staffPeople, setStaffPeople] = useState<StaffPeople>(participants ? { status: "ready", rows: participants } : { status: "loading", rows: [] });
   const [staffRead, setStaffRead] = useState(0);
   const [state, setState] = useState<ComposerState>({ status: "idle", href: null });
+  // Название из одних пробелов: поле `required` его пропускает — говорим под полем, что не так.
+  const [titleMissing, setTitleMissing] = useState(false);
   const [pending, setPending] = useState(false);
   // Каждая новая задача («Создать ещё») — свой срок по умолчанию и свой ключ формы.
   const [attempt, setAttempt] = useState(0);
@@ -264,6 +267,11 @@ function TaskComposerModal({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitBlocked) return;
+    if (!title.trim()) {
+      setTitleMissing(true);
+      titleInputRef.current?.focus();
+      return;
+    }
     const raw = new FormData(event.currentTarget);
     const text = (name: string) => String(raw.get(name) ?? "").trim();
     setPending(true);
@@ -337,6 +345,7 @@ function TaskComposerModal({
   const errorCopy: Partial<Record<ComposerStatus, string>> = {
     invalid: "Проверьте название, исполнителя и срок.",
     forbidden: "Нет доступа к созданию такой задачи. Обновите страницу.",
+    view_only: VIEW_ONLY_MESSAGE,
     stale: "Данные только что изменились. Обновите страницу и повторите.",
     request_conflict: "Это уже отправлялось. Проверьте список задач, прежде чем создавать снова.",
     unavailable: "Не удалось подтвердить сохранение. Проверьте список задач и повторите.",
@@ -363,18 +372,22 @@ function TaskComposerModal({
         {/* Поля прокручиваются, «Создать задачу» — в закреплённом низу окна:
             на телефоне с открытыми «Дата» и «Время» главная кнопка остаётся видна. */}
         <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
-          <label className={LABEL}>Название
-            <input ref={titleInputRef} name="title" required maxLength={1000} autoFocus value={title} placeholder="Например: позвонить семье, проверить перевод аттестата"
-              onChange={(event) => setTitle(event.target.value)} disabled={locked} autoComplete="off" className={CONTROL} />
-          </label>
+          <div>
+            <label className={LABEL}>Название
+              <input ref={titleInputRef} name="title" required maxLength={1000} autoFocus value={title} placeholder="Например: позвонить семье, проверить перевод аттестата"
+                aria-invalid={titleMissing || undefined} aria-describedby={titleMissing ? `${titleId}-missing` : undefined}
+                onChange={(event) => { setTitle(event.target.value); setTitleMissing(false); }} disabled={locked} autoComplete="off" className={CONTROL} />
+            </label>
+            {titleMissing ? <p id={`${titleId}-missing`} role="alert" className="mt-1 t-body-compact text-danger">Введите название задачи</p> : null}
+          </div>
 
-          {sourceLeadId ? <p className="t-body-compact" data-composer-context="lead">
+          {sourceLeadId ? <p className="t-body-compact [overflow-wrap:anywhere]" data-composer-context="lead">
             <span className="text-fg-2">Лид: </span>{sourceLeadName ?? "Имя клиента не указано"}
           </p> : null}
 
           {/* «Без дела» — рядом с именем; перенесённое на телефоне — по левому краю полей (-ms-2 снимает отступ зоны нажатия). */}
           {caseAllowed ? (attachedCase ? <div className="flex flex-wrap items-center gap-x-4 t-body-compact" data-composer-context="case">
-            <span><span className="text-fg-2">Студент: </span>{attachedCase.name}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]"><span className="text-fg-2">Студент: </span>{attachedCase.name}</span>
             {caseRemovable && staffAllowed ? <button type="button" className={`${QUIET} -ms-2`} disabled={locked} onClick={detachCase}>
               Без дела
             </button> : null}

@@ -29,6 +29,8 @@ export type DocumentsViewInput = Readonly<{
   sorting?: ReactNode;
   /** Ключ списка документов дела (`documentChecklistKey`): «Новый документ» предлагает сначала документы этого списка. */
   documentListKey?: string | null;
+  /** Открыт ли Портал студента по делу (`staff_student_case_cabinet_v1`); null — не прочитано. */
+  portalOpen?: boolean | null;
 }>;
 
 /**
@@ -45,6 +47,9 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
   );
   const counts = caseChecklistCounts(input.groups);
   const checklistEmpty = counts.total === 0;
+  // Готовый список страны заводит база при открытии Портала (338) и только в дело без единого пункта, считая убранные.
+  const listWillAssemble = input.portalOpen === false && Boolean(input.documentListKey)
+    && input.groups.every((group) => group.items.length === 0);
 
   return (
     <ProfileDocumentsClient
@@ -61,6 +66,7 @@ export function documentsView(input: DocumentsViewInput): ReactElement {
         <ProgressBar done={counts.approved} total={counts.total} word="принято" />
       )}
       checklistEmpty={checklistEmpty}
+      listWillAssemble={listWillAssemble}
       kindOptions={documentKindOptions(input.documentListKey ?? null,
         activeGroups.flatMap((group) => group.items.map((item) => item.kindCode)))}
       nextUi={input.nextUi}

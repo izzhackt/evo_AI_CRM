@@ -87,6 +87,11 @@ export function salesStage(key: string | null | undefined): string | null {
 /** Слово для лида, которого ещё никому не дали: так называется колонка доски перед первым этапом. */
 export const SALES_UNSORTED_TITLE = "Неразобранное";
 
+/** Тестовый лид (пометка 385) стоит на доске со своей меткой, но ни в одно число воронки не входит (№46). */
+export function countedLeads(leads: readonly Readonly<{ isTest?: boolean }>[]): number {
+  return leads.reduce((sum, lead) => sum + (lead.isTest ? 0 : 1), 0);
+}
+
 /**
  * Лид первого этапа без ответственного никому не распределён, поэтому этапом «Лид распределён» его не подписываем
  * (владелец 28.12.2026). `owner`: кто ведёт лид; `null` — никто, `undefined` — не прочитано (тогда не утверждаем).

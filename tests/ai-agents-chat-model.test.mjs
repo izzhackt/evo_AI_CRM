@@ -113,7 +113,9 @@ test("переключатель агента: только агенты сот�
   const options = (keys) => chatAgentOptions(aiAgentsListOnly(F.LIST, keys), { runtimeConfigured: true, preview: false, hasDefault });
 
   const admin = options(AI_AGENT_CATALOG.map((entry) => entry.key));
-  const catalogOrder = AI_AGENT_CATALOG.map((entry) => entry.key).filter((key) => admin.some((option) => option.key === key));
+  // Порядок показа задаёт sortOrder каталога («Партнёры» — после «Продаж», хотя в списке ключей они последние).
+  const catalogOrder = [...AI_AGENT_CATALOG].sort((a, b) => a.sortOrder - b.sortOrder).map((entry) => entry.key)
+    .filter((key) => admin.some((option) => option.key === key));
   assert.deepEqual(admin.map((option) => option.key), catalogOrder, "порядок каталога");
   assert.ok(admin.some((option) => option.key === "director"), "администратор — все, в том числе «Директор / Аналитик»");
   assert.ok(!admin.some((option) => ["curator-ae", "curator-tr"].includes(option.key)), "агентов без правил в переключателе нет");

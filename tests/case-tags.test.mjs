@@ -147,7 +147,7 @@ test("фильтры доски: тег — любой из выбранных; 
   assert.deepEqual(choices.tags.map((choice) => [choice.key, choice.selected, choice.filters.tags]),
     [["all", false, []], [A, true, []], [B, false, [A, B]]], "тег — переключатель в наборе");
   assert.deepEqual(choices.intake.map((choice) => choice.label), ["Все наборы", "Осень 2027"], "наборы — только встречающиеся");
-  assert.deepEqual(choices.cabinet.map((choice) => choice.label), ["Все", "Входил", "Не входил", "Кабинета нет"]);
+  assert.deepEqual(choices.cabinet.map((choice) => choice.label), ["Все", "Входил", "Не входил", "Портал не открыт"]);
   const blind = admissionsBoardFilterChoices({ filters: { tags: [], intake: null, tasks: null, cabinet: null }, rows, tagOptions: [],
     facts: parseAdmissionsBoardFacts({ rows: [{ student_case_id: rows[0].studentCaseId, tags: [], open_tasks: 0, cabinet: null }] }) });
   assert.deepEqual([blind.tags, blind.cabinet], [[], []], "без тегов и без видимых кабинетов — этих меню нет");

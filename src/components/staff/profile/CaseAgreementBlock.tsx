@@ -202,7 +202,7 @@ export function CaseAgreementView({
           {summary.paid.length > 0 ? summary.paid.join(" · ") : <span className={MUTED}>оплат нет</span>}
           {summary.refunds ? <span className="block t-meta text-fg-2">с учётом возвратов</span> : null}
         </MoneyRow>
-        <MoneyRow term={caseMoneyWords.rows.remaining}>
+        <MoneyRow term={summary.remaining.overpaid ? caseMoneyWords.rows.overpaid : caseMoneyWords.rows.remaining}>
           {summary.remaining.values.length > 0 ? summary.remaining.values.join(" · ") : <span className={MUTED}>—</span>}
           {summary.remaining.note ? <span className="block t-meta text-fg-2">{summary.remaining.note}</span> : null}
         </MoneyRow>

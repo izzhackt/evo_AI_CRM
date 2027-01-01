@@ -99,6 +99,16 @@ export function TelephonySettingsForm({
   const [pending, setPending] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [result, setResult] = useState<Readonly<{ tone: "ok" | "error"; text: string }> | null>(null);
+  // Новая версия настроек (после сохранения или чужой правки): поля берут значения из неё, а «Сохранено» остаётся на виду.
+  const [draftVersion, setDraftVersion] = useState(settings.version);
+  if (draftVersion !== settings.version) {
+    setDraftVersion(settings.version);
+    setDraft(initial);
+    setTried(false);
+    setConfirmedKey("");
+    setRequestId(null);
+    setResult((current) => (current?.tone === "ok" ? current : null));
+  }
   const statusRef = useRef<HTMLParagraphElement>(null);
   const issues = useMemo(() => telephonyDraftIssues(draft), [draft]);
   const shown = tried ? issues : [];

@@ -23,23 +23,38 @@ const AMOUNTS = ["price", "stage1", "stage2", "stage3"] as const;
 const DATES = ["contractDate", "passportIssuedDate"] as const;
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
+const CONTROL = /[\u0000-\u001f\u007f\ufffe\uffff]|\p{Surrogate}/u;
+
+/** Что исправить в одном поле, или null. */
+function fieldProblem(field: ContractField, value: string): string | null {
+  if ([...value].length > CONTRACT_FIELD_LIMITS[field]) return `Не больше ${CONTRACT_FIELD_LIMITS[field]} знаков`;
+  if (CONTROL.test(value)) return "Уберите служебные символы";
+  const text = value.trim();
+  if (field === "currency") return (CONTRACT_CURRENCIES as readonly string[]).includes(text) ? null : "Выберите валюту";
+  if (field === "reviewDays") return /^\d{0,3}$/.test(text) ? null : "Только цифры";
+  if (text === "") return null;
+  if ((AMOUNTS as readonly string[]).includes(field)) return amountToMinor(text) === null ? "Только цифры, без пробелов: например 1500" : null;
+  if ((DATES as readonly string[]).includes(field)) return parseSalesDate(text) === null ? "Проверьте дату" : null;
+  return null;
+}
+
+/** Первое неверное поле в порядке формы. Одни правила для формы и сервера: форма называет поле, сервер отвергает то же. */
+export function contractProblem(values: ContractValues): Readonly<{ field: ContractField; message: string }> | null {
+  for (const field of FIELDS) {
+    const message = fieldProblem(field, values[field]);
+    if (message) return { field, message };
+  }
+  return null;
+}
+
 /** Строгий разбор запроса: ровно эти ключи, строки в пределах, без управляющих символов. Иначе null. */
 export function parseContractValues(raw: unknown): ContractValues | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
-  if (Object.keys(record).length !== FIELDS.length) return null;
-  const values = {} as Record<ContractField, string>;
-  for (const field of FIELDS) {
-    const value = record[field];
-    if (typeof value !== "string" || [...value].length > CONTRACT_FIELD_LIMITS[field]
-      || /[\u0000-\u001f\u007f\ufffe\uffff]|\p{Surrogate}/u.test(value)) return null;
-    values[field] = value.trim();
-  }
-  if (!(CONTRACT_CURRENCIES as readonly string[]).includes(values.currency)) return null;
-  if (AMOUNTS.some((field) => values[field] !== "" && amountToMinor(values[field]) === null)) return null;
-  if (DATES.some((field) => values[field] !== "" && parseSalesDate(values[field]) === null)) return null;
-  if (!/^\d{0,3}$/.test(values.reviewDays)) return null;
-  return values;
+  if (Object.keys(record).length !== FIELDS.length || FIELDS.some((field) => typeof record[field] !== "string")) return null;
+  const values = record as ContractValues;
+  if (contractProblem(values)) return null;
+  return Object.fromEntries(FIELDS.map((field) => [field, values[field].trim()])) as ContractValues;
 }
 
 const decimal = (minor: number | null) => minor === null ? "" : `${Math.floor(minor / 100)}${minor % 100 ? `.${String(minor % 100).padStart(2, "0")}` : ""}`;

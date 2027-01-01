@@ -37,18 +37,19 @@ const image = find(ContactAvatar({ src: ${JSON.stringify(PHOTO)} }), "img");
 const dropped = (complete, naturalWidth) => { const element = { complete, naturalWidth, hidden: false }; image.props.ref(element); return element.hidden; };
 const errored = { hidden: false };
 image.props.onError({ currentTarget: errored });
-const thread = (patch) => render(InboxNextThread, {
+const thread = (patch, props = {}) => render(InboxNextThread, {
   view: {
     selected: { ...conversation(patch), channelState: "ready", canonicalContext: { leadId: null, clientId: null, studentCaseId: null }, chat: { replyAccess: "allowed", stage: null, messages: [] } },
     queueCurrentHref: "/inbox",
   },
-  profileHref: null, profileLabel: "Карточка лида", storageScope: "o:u", mediaAttachmentContext: null, assistant: null, dial: null,
+  profileHref: null, profileLabel: "Карточка лида", storageScope: "o:u", mediaAttachmentContext: null, assistant: null, dial: null, ...props,
 });
 
 process.stdout.write(JSON.stringify({
   plain: render(ContactAvatar, {}), photo: render(ContactAvatar, { src: ${JSON.stringify(PHOTO)} }), instagram: render(ContactAvatar, { channel: "instagram" }),
   rowPlain: row({}), rowPhoto: row({ avatarUrl: ${JSON.stringify(PHOTO)} }), rowInstagram: row(instagram),
   threadPhoto: thread({ avatarUrl: ${JSON.stringify(PHOTO)} }), threadInstagram: thread(instagram),
+  threadLeadNote: thread({}, { leadNote: "Лид у другого менеджера" }),
   dropped: { failedBeforeMount: dropped(true, 0), loading: dropped(false, 0), loaded: dropped(true, 96), errored: errored.hidden },
 }));
 `;
@@ -153,4 +154,11 @@ test("шапка открытого чата: фото между «Назад»
   assert.ok(images(threadPhoto)[0].includes(`src="${PHOTO}"`));
   assert.match(threadInstagram, /data-channel="instagram"/u);
   assert.equal(images(threadInstagram).length, 0);
+});
+
+test("лид у другого менеджера: в шапке сказано почему, ни кнопки «Карточка лида», ни ссылки на имени (№17)", async () => {
+  const { threadLeadNote } = await load();
+  assert.match(text(threadLeadNote), /Лид у другого менеджера/u);
+  assert.doesNotMatch(threadLeadNote, /v3-inbox-profile-link|v3-inbox-lead-name/u);
+  assert.doesNotMatch(text(threadLeadNote), /Карточка лида/u);
 });

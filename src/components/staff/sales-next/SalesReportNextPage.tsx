@@ -53,7 +53,7 @@ export function SalesReportNextPage({ period, addHref, alerts, summary, summaryA
       {alerts.map((alert) => <p key={alert.text} role={alert.role} className="t-body-compact text-fg-2">{alert.text}</p>)}
       {summary ? <SalesExcelSummary data={summary} actions={summaryActions} /> : null}
       {saved ? (
-        <WidgetCard title="Продажа добавлена" id="saved-sale" actions={saved.openHref ? <Button variant="outline" asChild><Link href={saved.openHref}>Открыть дело</Link></Button> : undefined}>
+        <WidgetCard title="Продажа добавлена" id="saved-sale" actions={saved.open ? <Button variant="outline" asChild><Link href={saved.open.href}>{saved.open.label}</Link></Button> : undefined}>
           {saved.caseCreated ? <p className="t-body-compact text-fg-2">Дело студента создано и передано куратору.</p> : null}
           <p className="t-body-compact text-fg"><span className="break-words font-medium">{saved.name}</span><span className="text-fg-2"> · {saved.facts}</span></p>
         </WidgetCard>

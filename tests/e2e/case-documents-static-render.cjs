@@ -166,6 +166,11 @@ function checklist(allowed = true) {
   ];
 }
 
+/** Только убранный пункт: активных нет, но база список по такому делу уже не соберёт. */
+function removedGroup() {
+  return checklist().find((group) => group.kind === "removed");
+}
+
 const HANDOFF_PENDING = {
   organizationId: ORG, studentCaseId: CASE_ID, assignmentEventId: uuid("55555555", 1), canRespond: true, current: null,
   requestId: uuid("44444444", 1),
@@ -230,6 +235,10 @@ const SCENARIOS = {
   "empty": { actor: CURATOR, handoff: HANDOFF_ACCEPTED, flags: [], documents: [], baseline: "options" },
   // Просмотр роли: только чтение.
   "preview": { actor: PREVIEW, handoff: HANDOFF_ACCEPTED, flags: [], documents: checklist(false), baseline: "none" },
+  // Портал ещё не открыт, а у страны есть готовый список: он соберётся при открытии.
+  "portal-closed": { actor: CURATOR, handoff: HANDOFF_ACCEPTED, flags: [], documents: [], baseline: "options", portalOpen: false },
+  // Пункт уже был (убран в архив): база список не соберёт — прежняя подсказка.
+  "portal-closed-removed": { actor: CURATOR, handoff: HANDOFF_ACCEPTED, flags: [], documents: [removedGroup()], baseline: "none", portalOpen: false },
 };
 
 function hrefFor(tab) {
@@ -244,7 +253,7 @@ function tabInput(name) {
   const allowed = uploadAccess === "allowed";
   return {
     groups: scenario.documents, uploadAccess, studentCaseId: CASE_ID,
-    today: TODAY, documentListKey: "CN",
+    today: TODAY, documentListKey: "CN", portalOpen: scenario.portalOpen ?? null,
     createRequestId: allowed ? uuid("17000000", 1) : null,
     baselineOptions: allowed && scenario.baseline === "options"
       ? [{ countryRequirementVersionId: uuid("18000000", 1), label: "Китай · Бакалавриат · версия 3 — 7 документов" }] : [],

@@ -5,7 +5,7 @@
 import { leadMoney } from "../../components/staff/profile/lead-work-view.ts";
 import { leadChannelText, type LeadChannelRead } from "../lead-channel-contract.ts";
 import type { LeadSaleConditions } from "../lead-sale-conditions-contract.ts";
-import { formatFullPhone } from "../phone-display.ts";
+import { storedPhoneText } from "../admissions-direct-student-contract.ts";
 import { LEAD_DIRECTIONS } from "../platform-manual-lead-contract.ts";
 import { v3InboxMediaTitle } from "./inbox-media-view.ts";
 import type { V3InboxMessageMedia } from "./inbox-media.ts";
@@ -60,7 +60,7 @@ export function leadPaneRows(data: InboxLeadPaneData): LeadPaneRows {
   const cost = conditions ? leadMoney(conditions.serviceCostMinor, conditions.serviceCostCurrency) : null;
   const paid = conditions ? leadMoney(conditions.paidMinor, conditions.paidCurrency) : null;
   const candidates: readonly (LeadPaneRow & Readonly<{ group: "contact" | "deal"; available: boolean }>)[] = [
-    { group: "contact", available: true, key: "phone", label: "Телефон", value: data.phone?.trim() ? (formatFullPhone(data.phone) ?? data.phone.trim()) : null, editable: canEdit },
+    { group: "contact", available: true, key: "phone", label: "Телефон", value: storedPhoneText(data.phone), editable: canEdit },
     { group: "contact", available: true, key: "direction", label: "Направление",
       value: data.direction ? LEAD_DIRECTIONS[data.direction] : null, editable: canEdit },
     { group: "contact", available: data.channel !== null, key: "source", label: "Откуда узнал",

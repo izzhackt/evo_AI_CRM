@@ -610,7 +610,7 @@ function leadBuild(name, extra = {}) {
     ownerOptions: [{ membershipId: ME, displayLabel: "Санжар Эскизов" }], ownerOptionsHaveMore: false,
     // `submissions` и `chat` — заявки с сайта и переписка колонкой справа (`card-next-static-render.cjs`).
     agreement: scenario.agreement ?? null, submissions: extra.submissions ?? null, calls: extra.calls ?? null, dial: extra.dial ?? null,
-    openTasks: extra.openTasks ?? null, chat: extra.chat ?? null, hrefFor,
+    openTasks: extra.openTasks ?? null, timeline: extra.timeline ?? null, chat: extra.chat ?? null, hrefFor,
     now: new Date("2026-09-27T06:00:00.000Z"),
   });
   return { profile, draft, sales, notes, requestIds, hrefFor, parts, actor };

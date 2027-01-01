@@ -1,9 +1,11 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { requireStudentPortalActor } from "../student-portal-guards";
+import { cscaSubjectFromValue, type CscaSubject } from "./csca";
 import { cscaAvailableFor } from "./csca-home-card";
+import { readCscaSubjects } from "./csca-source";
 import { readStudentCountryChoice } from "./country-choice-source";
 
 /**
@@ -21,4 +23,12 @@ export async function requireCscaStudentPortalActor() {
   const actor = await requireStudentPortalActor();
   if (!(await cscaAccessForCurrentStudent())) redirect("/portal");
   return actor;
+}
+
+/** Предмет из адреса `/portal/csca/<предмет>/...`: только открытый, иначе 404. Математика открыта всегда. */
+export async function requireCscaSubject(segment: string): Promise<CscaSubject> {
+  const subject = cscaSubjectFromValue(segment);
+  if (subject === null) notFound();
+  if (subject !== "math" && !(await readCscaSubjects()).includes(subject)) notFound();
+  return subject;
 }

@@ -5,6 +5,7 @@ import { BookOpen, CheckCheck, Redo2, Timer, type LucideIcon } from "lucide-reac
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
+import type { CscaSubject } from "@web/lib/portal/csca";
 import type { CscaContinueView, CscaTarget } from "@web/lib/portal/csca-path";
 
 import { PrimaryButton } from "@/features/hub/controls";
@@ -39,7 +40,7 @@ function MetaLine({ entries }: { entries: readonly string[] }) {
   );
 }
 
-export function ContinueCard({ view }: { view: CscaContinueView }) {
+export function ContinueCard({ view, subject }: { view: CscaContinueView; subject: CscaSubject }) {
   const { t } = useLang();
   const { target, action, skip } = view;
   return (
@@ -65,12 +66,12 @@ export function ContinueCard({ view }: { view: CscaContinueView }) {
         </Text>
       ) : null}
       {target && action ? (
-        <PrimaryButton label={action} accessibilityLabel={`${action}: ${view.title}`} onPress={() => openNextStep(target)} testID="next-step-action" />
+        <PrimaryButton label={action} accessibilityLabel={`${action}: ${view.title}`} onPress={() => openNextStep(target, subject)} testID="next-step-action" />
       ) : (
-        <PillButton label={t("csca").openReview} onPress={() => openNextStep({ kind: "review" })} testID="next-step-review" />
+        <PillButton label={t("csca").openReview} onPress={() => openNextStep({ kind: "review" }, subject)} testID="next-step-review" />
       )}
       {skip ? (
-        <Pressable accessibilityRole="link" onPress={() => openNextStep({ kind: "lesson", lessonId: skip.lessonId })} testID="next-step-skip" style={{ minHeight: MIN_TARGET, justifyContent: "center", alignSelf: "center", marginVertical: -6 }}>
+        <Pressable accessibilityRole="link" onPress={() => openNextStep({ kind: "lesson", lessonId: skip.lessonId }, subject)} testID="next-step-skip" style={{ minHeight: MIN_TARGET, justifyContent: "center", alignSelf: "center", marginVertical: -6 }}>
           <Text variant="secondary" style={[font.sub, { fontFamily: sansFont("semibold"), textDecorationLine: "underline" }]}>
             {skip.label}
           </Text>

@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n-data";
-import type { CscaHome } from "@/lib/portal/csca";
+import type { CscaHome, CscaSubject } from "@/lib/portal/csca";
 import { cscaContinueView, cscaExamRow, cscaPath } from "@/lib/portal/csca-path";
 import type { PortalStrings } from "@/lib/portal/i18n";
 
@@ -14,12 +14,14 @@ type Strings = PortalStrings<"csca">;
  * «диагностика → модули → пробный тест». Всё посчитано общей с приложением моделью `csca-path.ts` из
  * `learning_track_home_v1`.
  */
-export function CscaLessonsView({ home, locale, strings }: { home: CscaHome; locale: Locale; strings: Strings }) {
+export function CscaLessonsView({ home, subject = "math", locale, strings }: {
+  home: CscaHome; subject?: CscaSubject; locale: Locale; strings: Strings;
+}) {
   return (
     <div className="cs-lessons">
-      <ContinueCard view={cscaContinueView(home, locale, strings)} strings={strings} />
-      <QuickRows review={home.review} exam={cscaExamRow(home, locale, strings)} strings={strings} />
-      <PathView path={cscaPath(home, locale, strings)} locale={locale} strings={strings} />
+      <ContinueCard view={cscaContinueView(home, locale, strings)} subject={subject} strings={strings} />
+      <QuickRows review={home.review} exam={cscaExamRow(home, locale, strings)} subject={subject} strings={strings} />
+      <PathView path={cscaPath(home, locale, strings)} subject={subject} locale={locale} strings={strings} />
     </div>
   );
 }

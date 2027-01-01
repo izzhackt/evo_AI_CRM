@@ -52,11 +52,13 @@ test("the Student workspace preserves four portal pages, private tests and publi
   assert.deepEqual(pageFiles, [
     "src/app/(portal)/portal/applications/page.tsx",
     "src/app/(portal)/portal/chinese/page.tsx",
-    // S5.1 (миграции 285, 286): CSCA, предмет в пути оставляет место физике и химии.
-    "src/app/(portal)/portal/csca/math/lesson/[lessonId]/page.tsx",
-    "src/app/(portal)/portal/csca/math/progress/page.tsx",
-    "src/app/(portal)/portal/csca/math/review/page.tsx",
-    "src/app/(portal)/portal/csca/math/test/[formId]/page.tsx",
+    // S5.1 (миграции 285, 286): CSCA. 31.12: предмет в пути (математика, физика, химия, открытые по одному),
+    // и отдельная страница «Лицензии» с авторами учебников CC BY 4.0.
+    "src/app/(portal)/portal/csca/[subject]/lesson/[lessonId]/page.tsx",
+    "src/app/(portal)/portal/csca/[subject]/progress/page.tsx",
+    "src/app/(portal)/portal/csca/[subject]/review/page.tsx",
+    "src/app/(portal)/portal/csca/[subject]/test/[formId]/page.tsx",
+    "src/app/(portal)/portal/csca/licenses/page.tsx",
     "src/app/(portal)/portal/csca/page.tsx",
     "src/app/(portal)/portal/document-notifications/[notificationId]/page.tsx",
     "src/app/(portal)/portal/documents/page.tsx",

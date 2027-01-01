@@ -4,7 +4,7 @@
  */
 import { sessionLabels } from "../../components/portal/csca/session-labels.ts";
 import type { Locale } from "../i18n-data.ts";
-import { cscaDayLabel, daysBetween, type CscaHome, type CscaLessonSummary, type CscaTestSummary, type CscaTopic, type CscaTopicState } from "./csca.ts";
+import { cscaDayLabel, daysBetween, type CscaHome, type CscaLessonSummary, type CscaSubject, type CscaTestSummary, type CscaTopic, type CscaTopicState } from "./csca.ts";
 import { formatPortalString, type PortalStrings } from "./i18n.ts";
 
 type Strings = PortalStrings<"csca">;
@@ -26,11 +26,14 @@ export function cscaTabFromParam(view: unknown): CscaTab {
 /** Даты и регистрация: сессии на вкладке «Об экзамене» (веб прокручивает к ним, приложение открывает вкладку). */
 export const CSCA_SESSIONS_HREF = "/portal/csca?view=about#cs-sessions";
 
-export function cscaTargetHref(target: CscaTarget): string {
-  if (target.kind === "test") return `/portal/csca/math/test/${target.formId}`;
-  if (target.kind === "lesson") return `/portal/csca/math/lesson/${target.lessonId}`;
-  return "/portal/csca/math/review";
+export function cscaTargetHref(target: CscaTarget, subject: CscaSubject = "math"): string {
+  if (target.kind === "test") return `/portal/csca/${subject}/test/${target.formId}`;
+  if (target.kind === "lesson") return `/portal/csca/${subject}/lesson/${target.lessonId}`;
+  return `/portal/csca/${subject}/review`;
 }
+
+/** Адрес веба главной раздела на вкладке «Занятия» выбранного предмета. */
+export const cscaHomeHref = (subject: CscaSubject) => `/portal/csca?subject=${subject}`;
 
 export type CscaContinue = Readonly<{
   target: CscaTarget | null;

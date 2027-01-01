@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { Locale } from "@/lib/i18n-data";
-import { cscaMomentDayLabel } from "@/lib/portal/csca";
+import { cscaMomentDayLabel, type CscaSubject } from "@/lib/portal/csca";
 import { cscaTargetHref, type CscaModuleStage, type CscaPath, type CscaTestStage } from "@/lib/portal/csca-path";
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
 
@@ -10,7 +10,6 @@ import { StateChip, TopicStrip } from "./StateChip";
 
 type Strings = PortalStrings<"csca">;
 
-const testHref = (formId: string) => cscaTargetHref({ kind: "test", formId });
 
 function Chevron({ size = 18 }: { size?: number }) {
   return (
@@ -21,7 +20,10 @@ function Chevron({ size = 18 }: { size?: number }) {
 }
 
 /** Диагностика и пробный тест: название, объём, прошлый результат и кнопка. Если тест и есть главный шаг, кнопка наверху. */
-function TestStage({ stage, primary, locale, strings }: { stage: CscaTestStage; primary: boolean; locale: Locale; strings: Strings }) {
+function TestStage({ stage, primary, subject, locale, strings }: {
+  stage: CscaTestStage; primary: boolean; subject: CscaSubject; locale: Locale; strings: Strings;
+}) {
+  const href = cscaTargetHref({ kind: "test", formId: stage.formId }, subject);
   return (
     <div className="cs-stage-card cs-stage-test">
       <div className="cs-stage-text">
@@ -29,7 +31,7 @@ function TestStage({ stage, primary, locale, strings }: { stage: CscaTestStage; 
         <p className="cs-stage-meta">{stage.meta}</p>
         {stage.status === "current" ? <span className="cs-here">{strings["path.here"]}</span> : null}
         {stage.last ? (
-          <Link className="cs-inline-link" href={`${testHref(stage.formId)}?attempt=${stage.last.attemptId}`}>
+          <Link className="cs-inline-link" href={`${href}?attempt=${stage.last.attemptId}`}>
             {formatPortalString(strings.testLast, {
               date: cscaMomentDayLabel(stage.last.completedAt, locale),
               correct: String(stage.last.correct),
@@ -38,13 +40,15 @@ function TestStage({ stage, primary, locale, strings }: { stage: CscaTestStage; 
           </Link>
         ) : null}
       </div>
-      {primary ? null : <Link className="pt-btn-ghost" href={testHref(stage.formId)}>{stage.action}</Link>}
+      {primary ? null : <Link className="pt-btn-ghost" href={href}>{stage.action}</Link>}
     </div>
   );
 }
 
 /** Модуль свёрнут в строку (номер, название, сколько пройдено); открыт тот, где ученик сейчас. */
-function ModuleStage({ stage, currentLessonId, strings }: { stage: CscaModuleStage; currentLessonId: string | null; strings: Strings }) {
+function ModuleStage({ stage, currentLessonId, subject, strings }: {
+  stage: CscaModuleStage; currentLessonId: string | null; subject: CscaSubject; strings: Strings;
+}) {
   return (
     <details className="cs-mod" open={stage.status === "current"}>
       <summary className="cs-mod-head">
@@ -71,7 +75,7 @@ function ModuleStage({ stage, currentLessonId, strings }: { stage: CscaModuleSta
                     data-done={lesson.done ? "" : undefined}
                     data-current={lesson.lessonId === currentLessonId ? "" : undefined}
                     aria-current={lesson.lessonId === currentLessonId ? "true" : undefined}
-                    href={cscaTargetHref({ kind: "lesson", lessonId: lesson.lessonId })}
+                    href={cscaTargetHref({ kind: "lesson", lessonId: lesson.lessonId }, subject)}
                   >
                     <span className="cs-tbtn-kind">{lesson.kindLabel}</span>
                     <span className="cs-tbtn-meta">{lesson.meta}</span>
@@ -106,12 +110,14 @@ function ModuleStage({ stage, currentLessonId, strings }: { stage: CscaModuleSta
  * Путь к экзамену: диагностика, модули программы, пробный тест. Отметка слева говорит, что пройдено (галочка), где ученик
  * сейчас (красная точка и «Вы здесь») и что впереди (пустой круг).
  */
-export function PathView({ path, locale, strings }: { path: CscaPath; locale: Locale; strings: Strings }) {
+export function PathView({ path, subject, locale, strings }: {
+  path: CscaPath; subject: CscaSubject; locale: Locale; strings: Strings;
+}) {
   return (
     <section className="cs-path" aria-labelledby="cs-path-title">
       <div className="cs-path-head">
         <h2 id="cs-path-title" className="cs-section-title">{strings["path.heading"]}</h2>
-        <Link className="cs-inline-link" href="/portal/csca/math/progress">{strings["path.map"]}</Link>
+        <Link className="cs-inline-link" href={`/portal/csca/${subject}/progress`}>{strings["path.map"]}</Link>
       </div>
       <p className="cs-path-progress">
         {formatPortalString(strings["path.topicsDone"], { done: String(path.topicsDone), total: String(path.topicsTotal) })}
@@ -131,8 +137,8 @@ export function PathView({ path, locale, strings }: { path: CscaPath; locale: Lo
               {stage.status === "done" ? <><CheckMark /><span className="pt-sr-only">{strings["path.stageDone"]}</span></> : null}
             </span>
             {stage.kind === "test"
-              ? <TestStage stage={stage} primary={stage.formId === path.currentTestId} locale={locale} strings={strings} />
-              : <ModuleStage stage={stage} currentLessonId={path.currentLessonId} strings={strings} />}
+              ? <TestStage stage={stage} primary={stage.formId === path.currentTestId} subject={subject} locale={locale} strings={strings} />
+              : <ModuleStage stage={stage} currentLessonId={path.currentLessonId} subject={subject} strings={strings} />}
           </li>
         ))}
       </ol>

@@ -4,11 +4,12 @@ import { router } from "expo-router";
 import { CalendarDays, Redo2, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
-import type { CscaHome } from "@web/lib/portal/csca";
+import type { CscaHome, CscaSubject } from "@web/lib/portal/csca";
 import type { cscaExamRow } from "@web/lib/portal/csca-path";
 
 import { Chevron, HubCard, IconTile, RowLine, font } from "@/features/hub/parts";
 import { CARD_PAD } from "@/features/learning/csca/parts";
+import { subjectRoute } from "@/features/learning/csca/routes";
 import { useLang } from "@/i18n/LangProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/ui/Text";
@@ -38,14 +39,14 @@ function Row({ icon, title, note, hint, onPress, testID }: { icon: LucideIcon; t
   );
 }
 
-export function QuickRows({ review, exam, onOpenExam }: { review: CscaHome["review"]; exam: ReturnType<typeof cscaExamRow>; onOpenExam: () => void }) {
+export function QuickRows({ review, exam, subject, onOpenExam }: { review: CscaHome["review"]; exam: ReturnType<typeof cscaExamRow>; subject: CscaSubject; onOpenExam: () => void }) {
   const { t, format } = useLang();
   const c = t("csca");
   if (review.activeCount === 0 && !exam) return null;
   return (
     <HubCard testID="csca-quick" style={{ overflow: "hidden" }}>
       {review.activeCount > 0 ? (
-        <Row icon={Redo2} title={c.reviewHeading} note={format(c.reviewDue, { count: String(review.dueCount) })} hint={c.reviewTitle} onPress={() => router.navigate("/csca/review")} testID="quick-review" />
+        <Row icon={Redo2} title={c.reviewHeading} note={format(c.reviewDue, { count: String(review.dueCount) })} hint={c.reviewTitle} onPress={() => router.navigate(subjectRoute("/csca/review", subject))} testID="quick-review" />
       ) : null}
       {review.activeCount > 0 && exam ? <RowLine /> : null}
       {exam ? <Row icon={CalendarDays} title={exam.label} note={exam.dates} hint={c.sessionsHeading} onPress={onOpenExam} testID="quick-exam" /> : null}

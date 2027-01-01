@@ -6,7 +6,8 @@ import { EmptyIcon } from "@/components/portal/home/HomeParts";
 import { getLocale } from "@/lib/i18n";
 import { formatPortalString, getPortalStrings } from "@/lib/portal/i18n";
 import { cscaDayLabel } from "@/lib/portal/csca";
-import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
+import { requireCscaStudentPortalActor, requireCscaSubject } from "@/lib/portal/csca-access";
+import { cscaHomeHref } from "@/lib/portal/csca-path";
 import { readCscaReview } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * «Ошибки» CSCA: один вызов learning_review_v2 (до 20 заданий со сроком
  * сегодня по Бишкеку), ответы через record_learning_review_v1.
  */
-export default async function CscaReviewPage() {
+export default async function CscaReviewPage({ params }: { params: Promise<{ subject: string }> }) {
   await requireCscaStudentPortalActor();
+  const subject = await requireCscaSubject((await params).subject);
   const [locale, review] = await Promise.all([
     getLocale(),
-    readCscaReview().catch(() => null),
+    readCscaReview(subject).catch(() => null),
   ]);
   const strings = getPortalStrings("csca", locale);
 
@@ -31,7 +33,7 @@ export default async function CscaReviewPage() {
     <main className="pt-page cs-page">
       <header className="cs-lesson-header">
         <p className="cs-back-row">
-          <Link className="cs-back" href="/portal/csca?view=lessons">
+          <Link className="cs-back" href={cscaHomeHref(subject)}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -55,10 +57,10 @@ export default async function CscaReviewPage() {
               })
               : strings.reviewEmptyBankBody}
           </p>
-          <Link className="pt-btn-ghost" href="/portal/csca?view=lessons">{strings.backToTopics}</Link>
+          <Link className="pt-btn-ghost" href={cscaHomeHref(subject)}>{strings.backToTopics}</Link>
         </div>
       ) : (
-        <ReviewRunner review={review} locale={locale} strings={strings} homeHref="/portal/csca" />
+        <ReviewRunner review={review} locale={locale} strings={strings} homeHref={cscaHomeHref(subject)} />
       )}
     </main>
   );

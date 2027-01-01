@@ -9,7 +9,7 @@ import { NotebookPen } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
-import type { CscaOptionId, CscaReview, CscaReviewReceipt } from "@web/lib/portal/csca";
+import type { CscaOptionId, CscaReview, CscaReviewReceipt, CscaSubject } from "@web/lib/portal/csca";
 
 import { usePortalApi } from "@/api/PortalApi";
 import { loadErrorKey } from "@/api/queries";
@@ -19,7 +19,7 @@ import { cscaOnLabelSafe } from "@/features/learning/csca/format";
 import { ItemCard, verdictAnnouncement } from "@/features/learning/csca/ItemCard";
 import { CARD_PAD, CSCA_BUTTON } from "@/features/learning/csca/parts";
 import { ReportSheet } from "@/features/learning/csca/ReportSheet";
-import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
+import { cscaTopicsFallback, openCscaTopics } from "@/features/learning/csca/routes";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
 import { useCscaReviewBank, useInvalidateCsca } from "@/features/learning/queries";
 import { StackPage, SubHeader, useBack } from "@/features/learning/ui";
@@ -36,12 +36,12 @@ export function reviewOutcome(receipt: CscaReviewReceipt, text: { retired: strin
   return receipt.correct && receipt.dueOn ? text.nextDue(receipt.dueOn) : text.tomorrow;
 }
 
-export function CscaReviewScreen() {
+export function CscaReviewScreen({ subject = "math" }: { subject?: CscaSubject }) {
   useWarmMath();
   const { m, t } = useLang();
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
   const c = t("csca");
-  const bank = useCscaReviewBank();
+  const bank = useCscaReviewBank(subject);
   // Набор заданий сессии повторения фиксируется при открытии экрана: перечитанный после ответа банк его не двигает.
   const [review, setReview] = useState<CscaReview | null>(null);
   if (review === null && bank.data) setReview(bank.data);
@@ -63,18 +63,18 @@ export function CscaReviewScreen() {
   if (review.items.length === 0) {
     return (
       <StackPage header={header} testID="review-screen">
-        <ReviewEmpty review={review} />
+        <ReviewEmpty review={review} subject={subject} />
       </StackPage>
     );
   }
   return (
     <StackPage header={header} testID="review-screen">
-      <ReviewRunner review={review} />
+      <ReviewRunner review={review} subject={subject} />
     </StackPage>
   );
 }
 
-function ReviewEmpty({ review }: { review: CscaReview }) {
+function ReviewEmpty({ review, subject }: { review: CscaReview; subject: CscaSubject }) {
   const { lang, t, format } = useLang();
   const c = t("csca");
   // Тело - только данные: дата следующего повторения и число заданий в банке. У пустого банка тела нет: «Банк ошибок пуст. Неверные
@@ -86,13 +86,13 @@ function ReviewEmpty({ review }: { review: CscaReview }) {
         icon={NotebookPen}
         title={c.reviewEmptyTitle}
         body={next}
-        action={<Button variant="ghost" label={c.backToTopics} onPress={openCscaTopics} testID="review-to-topics" style={CSCA_BUTTON} />}
+        action={<Button variant="ghost" label={c.backToTopics} onPress={() => openCscaTopics(subject)} testID="review-to-topics" style={CSCA_BUTTON} />}
       />
     </HubCard>
   );
 }
 
-function ReviewRunner({ review }: { review: CscaReview }) {
+function ReviewRunner({ review, subject }: { review: CscaReview; subject: CscaSubject }) {
   const { lang, m, t, format } = useLang();
   const c = t("csca");
   const invalidate = useInvalidateCsca();
@@ -148,7 +148,7 @@ function ReviewRunner({ review }: { review: CscaReview }) {
         <Text variant="secondary" tone="text2" style={font.sub}>
           {format(c.reviewDoneBody, { correct: String(correctCount), total: String(done) })}
         </Text>
-        <Button label={c.backToTopics} onPress={openCscaTopics} testID="review-done-topics" style={CSCA_BUTTON} />
+        <Button label={c.backToTopics} onPress={() => openCscaTopics(subject)} testID="review-done-topics" style={CSCA_BUTTON} />
       </HubCard>
     );
   }

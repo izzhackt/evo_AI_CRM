@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
-import type { CscaHome } from "@/lib/portal/csca";
-import { CSCA_SESSIONS_HREF } from "@/lib/portal/csca-path";
+import type { CscaHome, CscaSubject } from "@/lib/portal/csca";
+import { CSCA_SESSIONS_HREF, cscaTargetHref } from "@/lib/portal/csca-path";
 
 type Strings = PortalStrings<"csca">;
 
@@ -15,9 +15,10 @@ function Arrow() {
 }
 
 /** Под главной кнопкой: ошибки к повторению (когда в банке что-то есть) и сколько дней до экзамена (ведёт к сессиям). */
-export function QuickRows({ review, exam, strings }: {
+export function QuickRows({ review, exam, subject, strings }: {
   review: CscaHome["review"];
   exam: Readonly<{ label: string; dates: string }> | null;
+  subject: CscaSubject;
   strings: Strings;
 }) {
   if (review.activeCount === 0 && !exam) return null;
@@ -25,7 +26,7 @@ export function QuickRows({ review, exam, strings }: {
     <ul className="cs-quick">
       {review.activeCount > 0 ? (
         <li>
-          <Link className="cs-quick-row" href="/portal/csca/math/review">
+          <Link className="cs-quick-row" href={cscaTargetHref({ kind: "review" }, subject)}>
             <span className="cs-quick-text">
               <span className="cs-quick-title">{strings.reviewHeading}</span>
               <span className="cs-quick-note">{formatPortalString(strings.reviewDue, { count: String(review.dueCount) })}</span>

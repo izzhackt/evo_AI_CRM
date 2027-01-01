@@ -8,7 +8,8 @@ import { TheoryBlocks, theoryBlockId, theoryBlockLabel } from "@/components/port
 import { getLocale } from "@/lib/i18n";
 import { formatPortalString, getPortalStrings } from "@/lib/portal/i18n";
 import { isCscaUuid, type CscaLessonSummary, type CscaLessonView } from "@/lib/portal/csca";
-import { requireCscaStudentPortalActor } from "@/lib/portal/csca-access";
+import { requireCscaStudentPortalActor, requireCscaSubject } from "@/lib/portal/csca-access";
+import { cscaHomeHref, cscaTargetHref } from "@/lib/portal/csca-path";
 import { CscaSourceError, readCscaLesson, readCscaModuleLessons } from "@/lib/portal/csca-source";
 
 export const dynamic = "force-dynamic";
@@ -33,17 +34,18 @@ export async function generateMetadata(): Promise<Metadata> {
  * блоков, рядом оглавление, затем «Проверка». Практика: только задания.
  * Чужой, несуществующий урок и урок «Английского» неразличимы: честный 404.
  */
-export default async function CscaLessonPage({ params }: { params: Promise<{ lessonId: string }> }) {
+export default async function CscaLessonPage({ params }: { params: Promise<{ subject: string; lessonId: string }> }) {
   await requireCscaStudentPortalActor();
-  const { lessonId } = await params;
+  const { subject: segment, lessonId } = await params;
   if (!isCscaUuid(lessonId)) notFound();
+  const subject = await requireCscaSubject(segment);
   const [locale, loaded, siblings] = await Promise.all([
     getLocale(),
-    readCscaLesson(lessonId).then(
+    readCscaLesson(lessonId, subject).then(
       (view): CscaLessonView | "denied" | null => view,
       (error: unknown) => (error instanceof CscaSourceError && error.code === "denied" ? "denied" : null),
     ),
-    readCscaModuleLessons().catch((): CscaLessonSummary[] => []),
+    readCscaModuleLessons(subject).catch((): CscaLessonSummary[] => []),
   ]);
   if (loaded === "denied") notFound();
   const strings = getPortalStrings("csca", locale);
@@ -52,7 +54,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ les
   if (loaded === null) {
     return (
       <main className="pt-page cs-page">
-        <p className="cs-back-row"><Link className="cs-back" href="/portal/csca?view=lessons">{strings.backToHome}</Link></p>
+        <p className="cs-back-row"><Link className="cs-back" href={cscaHomeHref(subject)}>{strings.backToHome}</Link></p>
         <h1 className="pt-page-title">{strings.title}</h1>
         <p role="alert" className="pt-alert">{strings.unavailable}</p>
       </main>
@@ -71,10 +73,10 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ les
       .filter((entry) => entry.metadata.kind === (isPractice ? "lesson" : "practice"))
       .slice(0, 1)
       .map((entry) => ({
-        href: `/portal/csca/math/lesson/${entry.lessonId}`,
+        href: cscaTargetHref({ kind: "lesson", lessonId: entry.lessonId }, subject),
         label: isPractice ? strings.toLesson : strings.toPractice,
       })),
-    { href: "/portal/csca", label: strings.backToTopics },
+    { href: cscaHomeHref(subject), label: strings.backToTopics },
   ];
   const metaLine = formatPortalString(strings.lessonMeta, {
     kind: strings[`kind.${meta.kind}`],
@@ -86,7 +88,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ les
     <main className="pt-page cs-page" data-kind={meta.kind}>
       <header className="cs-lesson-header">
         <p className="cs-back-row">
-          <Link className="cs-back" href="/portal/csca?view=lessons">
+          <Link className="cs-back" href={cscaHomeHref(subject)}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

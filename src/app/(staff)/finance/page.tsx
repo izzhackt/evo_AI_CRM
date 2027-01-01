@@ -1,9 +1,10 @@
 import { FinanceNextLazy } from "@/components/staff/finance-next/FinanceNextLazy";
 import { FINANCE_TAB_ALIAS, FinanceTabs, type FinanceTabKey } from "@/components/staff/finance-next/FinanceTabs";
 import { DepartmentsTabView } from "@/components/staff/finance-next/DepartmentsTabView";
+import { ExpensesTabView } from "@/components/staff/finance-next/expenses/ExpensesTabView";
 import { OverviewTabView } from "@/components/staff/reports-overview/OverviewTabView";
 import { SalesTabView } from "@/components/staff/sales-next/SalesTabView";
-import { staffCanDepartmentsTab, staffCanFinanceTabHint, staffCanSalesTab } from "@/lib/platform-access";
+import { staffCanDepartmentsTab, staffCanExpensesTab, staffCanFinanceTabHint, staffCanSalesTab, staffHasPermission } from "@/lib/platform-access";
 import { dayInOrganizationTimezone } from "@/lib/platform-task-deadline";
 import { requireV3PageActor } from "@/lib/platform-guards";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
@@ -42,6 +43,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     ...(staffCanSalesTab(actor) ? ["sales" as const] : []),
     ...(staffCanDepartmentsTab(actor) ? ["admissions" as const] : []),
     ...(finance.status !== "denied" ? ["finance" as const] : []),
+    // Журнал расходов: тем, кто смотрит финансы всей организации, и тем, кому дали вносить расходы.
+    ...(staffCanExpensesTab(actor) && (finance.status !== "denied" || staffHasPermission(actor, "finance.expenses.manage")) ? ["expenses" as const] : []),
   ];
   const raw = typeof query.tab === "string" ? query.tab : null;
   const requested = raw ? FINANCE_TAB_ALIAS[raw] ?? raw : null;
@@ -50,6 +53,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   if (current === "sales") return <SalesTabView actor={actor} query={query} tabs={tabs} />;
   if (current === "admissions") return <DepartmentsTabView actor={actor} tabs={tabs} />;
   if (current === "overview") return <OverviewTabView actor={actor} tabs={tabs} />;
+  if (current === "expenses") return <ExpensesTabView actor={actor} query={query} tabs={tabs} />;
   const isAdmin = actor.systemRole === "admin";
   const source = "Цифры — из Google Таблицы финансиста, а не из CRM. Они могут не совпадать с «Отчётом продаж» и вкладкой «Деньги».";
   const adminNote = "Отчёт открывает Google, а не CRM. Снятие роли в CRM не закрывает отчёт: когда человек уходит, уберите его в «Поделиться» отчёта и таблицы.";

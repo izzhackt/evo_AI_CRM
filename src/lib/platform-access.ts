@@ -63,6 +63,13 @@ export function staffCanSalesTab(actor: ActivePlatformActor): boolean {
   // и не `finance.read.full`: бухгалтер без права на записи видит только финансовые вкладки, поступление «Финансы» не получает (решение владельца 06.11.2026).
   return !isStaffPreview(actor) && staffCan(actor, "sales.report.read");
 }
+/**
+ * Вкладка «Расходы» (журнал расходов компании): «Расходы компании: вносить и отменять» или «Полный просмотр финансов»; админ —
+ * тоже. Область «вся организация» и запись проверяет база; просмотр роли не видит.
+ */
+export function staffCanExpensesTab(actor: ActivePlatformActor): boolean {
+  return !isStaffPreview(actor) && (staffHasPermission(actor, "finance.read.full") || staffHasPermission(actor, "finance.expenses.manage"));
+}
 /** Вкладка «Отделы» страницы «Отчёты» (08.12.2026): только настоящий системный администратор, не просмотр роли; проверку повторяет база (миграция 411). */
 export function staffCanDepartmentsTab(actor: Pick<ActivePlatformActor, "systemRole" | "presentationRole">): boolean {
   return actor.systemRole === "admin" && !isStaffPreview(actor);
@@ -71,7 +78,7 @@ export function staffCanAccessRoute(actor: ActivePlatformActor, route: FixedRole
   // «Финансы» (решение владельца 26.10.2026 «Админы + бухгалтер»): настоящий Admin без просмотра роли или держатель
   // finance.read.full. Это подсказка раздела: область «вся организация» проверяет база (RPC отчёта) и сборка меню
   // (`readFinanceSectionAccess` в layout). Просмотр роли отказан первой же строкой, как у «Маркетинга».
-  if (route === "/finance") return staffCanFinanceTabHint(actor) || staffCanSalesTab(actor);
+  if (route === "/finance") return staffCanExpensesTab(actor) || staffCanSalesTab(actor);
   // «Заявки» — тоже только настоящий администратор (решение владельца 28.12.2026: «чисто чтобы admin мог это видеть»). Права на сами
   // лиды это не меняет: продажи работают с ними на воронке, в «Неразобранном» и в Inbox.
   if (route === "/requests" || route === "/knowledge" || route === "/marketing" || route === "/partners" || route === "/ui-kit") return actor.systemRole === "admin" && !isStaffPreview(actor);

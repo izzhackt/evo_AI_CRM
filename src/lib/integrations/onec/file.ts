@@ -1,6 +1,6 @@
 import { studyCountryFromText, studyCountryName } from "../../study-countries.ts";
 import type { OnecBatch, OnecItem } from "./model.ts";
-import { xlsxWorkbook, type XlsxCell, type XlsxSheet } from "./xlsx.ts";
+import { xlsxWorkbook, type XlsxCell, type XlsxSheet } from "../../xlsx-workbook.ts";
 
 /**
  * Файл для бухгалтера: листы «Оплаты», «Возвраты», «Договоры», «Контрагенты». В каждой строке — что сделать («Добавить»,

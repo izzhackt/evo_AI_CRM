@@ -15,6 +15,7 @@ import { readReleaseMetadata } from "@/lib/release-metadata";
 import { readViewAsMenu } from "@/lib/server/view-as-menu";
 import { readOpenAccountDeletionCount } from "@/lib/v3/account-deletion-source";
 import { readPhoneState } from "@/lib/v3/phone-source";
+import { readB2bAccess } from "@/lib/v3/b2b-source";
 import { readFinanceSectionAccess } from "@/lib/v3/report-links-source";
 import { readStaffNotificationsForActor } from "@/lib/v3/staff-notification-source";
 
@@ -55,20 +56,22 @@ export default async function V3Layout({ children }: { children: ReactNode }) {
   // просмотра роли (иначе `null`), любой сбой чтения — «нет счётчика», а не ошибка страницы. «Финансы» — точная
   // проверка права на всю организацию (план внешних отчётов §6.2): просмотр роли, настоящий Admin и сотрудник без
   // finance.read.full решаются без чтения, держатель права — одним лёгким чтением; ошибка — пункта нет.
-  const [notifications, deletionRequests, financeSection, viewAs, phone] = await Promise.all([
+  const [notifications, deletionRequests, financeSection, viewAs, phone, partnersSection] = await Promise.all([
     !isStaffPreview(actor) ? readStaffNotificationsForActor(actor).catch(() => null) : Promise.resolve(null),
     readOpenAccountDeletionCount(actor),
     readFinanceSectionAccess(actor).catch(() => false),
     readViewAsMenu(actor),
     // Телефон сотрудника (29.12.2026): null — флаг выключен, нет права, просмотр роли или «Смотреть как».
     readPhoneState(actor),
+    // «Партнёры» в меню: администратор без чтения, продавец — одним лёгким вопросом базе (роль Sales Manager).
+    readB2bAccess(actor),
   ]);
 
   return (
     <PhoneProvider initial={phone} canCreateLead={staffHasPermission(actor, "lead.sales.workflow.manage")} ownMembershipId={actor.membershipId}>
     <div className="v3-world" data-surface="staff" data-ui="next">
       <ViewOnlyProvider value={Boolean(actor.viewOnly)}>
-        <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
+        <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} partnersSection={partnersSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
           {children}
         </AppShell>
       </ViewOnlyProvider>

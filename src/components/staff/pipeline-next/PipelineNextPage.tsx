@@ -20,6 +20,7 @@ import { pipelineFilterMenus, pipelineStageView, stageTickRows, stageViewWord } 
 import type { PipelineLead, PipelineStage } from "@/components/staff/pipeline-next/types";
 import { useStageTicks } from "@/components/staff/pipeline-next/useStageTicks";
 import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
+import type { B2bFunnelColumn } from "@/lib/v3/b2b";
 import { pipelineHref, type PipelineQuery } from "@/lib/v3/pipeline-query";
 import { closureWords } from "@/lib/v3/wording";
 
@@ -34,7 +35,7 @@ type Unsorted = ComponentProps<typeof PipelineBoardNext>["unsorted"];
  * и столбцы. Сервер отбирает поиском, сроком и ответственным и читает все этапы разом; отмеченные этапы доска отбирает здесь, без запроса.
  * Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, viewerId = null, today, actions, form, notes, canMove, canBroadcast = false }: Readonly<{
+export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, viewerId = null, today, actions, form, notes, canMove, canBroadcast = false, partners = null }: Readonly<{
   query: PipelineQuery;
   /** Прочитаны не все лиды: чисел нет, частичное не выдаётся за общее. */
   truncated: boolean;
@@ -54,6 +55,8 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   canMove: boolean;
   /** «Рассылка» из воронки: только настоящий администратор и не в просмотре роли. */
   canBroadcast?: boolean;
+  /** Партнёры «Сотрудничества»: не лиды — в числах, отборе этапов и рассылке их нет. */
+  partners?: B2bFunnelColumn;
 }>) {
   const ticks = useStageTicks(hasUnsorted);
   const data = { stages, leads, unsorted, query, truncated };
@@ -64,6 +67,8 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   const menus = pipelineFilterMenus({ query, stage: ticks.param, dated: chosen.dated, truncated, owners: ownerOptions, viewerId });
   const resetHref = pipelineHref({ ...query, ...EMPTY_QUERY }, null);
   const stageWord = stageViewWord(rows, ticks.view);
+  // Найденные партнёры при неотмеченном «Сотрудничестве»: пустой поиск не должен говорить, что никого нет.
+  const hiddenPartners = Array.isArray(partners) && !board.stages.some((stage) => stage.key === "partnership") ? partners.length : 0;
   const toolbar = (
     <div className="flex min-w-0 items-center gap-2 @2xl:gap-3">
       <PipelineSearch query={query} stage={ticks.param} menus={menus} marked={stageWord !== null || chosenMenus(menus).length > 0} resetHref={resetHref}>
@@ -87,7 +92,7 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
         <BroadcastStrip />
         {board.stages.length === 0 && !board.unsorted && !board.closed ? (board.nothingTicked || !board.closedNarrowed ? <PipelineNoColumns nothingTicked={board.nothingTicked} query={query} /> : null)
         : <PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
-            hiddenUnsorted={board.hiddenUnsorted} handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
+            hiddenElsewhere={board.hiddenUnsorted + hiddenPartners} partners={partners} handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
             trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} />}
         <BroadcastBar />
         <BroadcastPanel />

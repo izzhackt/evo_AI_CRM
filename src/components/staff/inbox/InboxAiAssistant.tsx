@@ -238,6 +238,7 @@ export function InboxAiAssistant({
   config,
   triggerSlot,
   fieldHasText,
+  fieldHasFiles,
   onInsert,
   onInsertPackage,
   onHasPackage,
@@ -250,6 +251,8 @@ export function InboxAiAssistant({
   triggerSlot: HTMLElement | null;
   /** В поле ответа есть текст: добавленный ответ остаётся «Уже в поле ответа», пока поле не опустеет. */
   fieldHasText: boolean;
+  /** К полю приложены файлы: пакет может состоять из одних файлов. */
+  fieldHasFiles: boolean;
   /** Добавляет текст в поле ответа и ставит туда фокус; ничего не отправляет. */
   onInsert: (text: string) => void;
   /** Кладёт пакет быстрых ответов в поле (текст и файлы); `false` — пакета нет или список не прочитан. */
@@ -297,6 +300,13 @@ export function InboxAiAssistant({
   if (seenFieldText !== fieldHasText) {
     setSeenFieldText(fieldHasText);
     if (!fieldHasText && inserted) setInserted(null);
+  }
+  // Поле снова пусто — отправили или убрали: пакет можно добавить ещё раз.
+  const fieldFilled = fieldHasText || fieldHasFiles;
+  const [seenFieldFilled, setSeenFieldFilled] = useState(fieldFilled);
+  if (seenFieldFilled !== fieldFilled) {
+    setSeenFieldFilled(fieldFilled);
+    if (!fieldFilled && packed?.state === "added") setPacked(null);
   }
 
   const finishStream = useCallback(() => {

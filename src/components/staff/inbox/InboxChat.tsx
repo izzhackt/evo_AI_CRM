@@ -701,7 +701,9 @@ export function InboxChat({
 
   // Пакет, который предложил помощник: тот же список, что у «/», файлы только прикладываются.
   // Ответ мог сохранить коллега: пакет показывается, только если он есть в списке этого сотрудника.
-  const hasPackage = useCallback(async (id: string) => (await readQuickReplies(loadQuickRepliesAction)).some((reply) => reply.id === id), []);
+  // В Instagram уходит только текст: пакет из одних файлов там не предлагаем.
+  const hasPackage = useCallback(async (id: string) => (await readQuickReplies(loadQuickRepliesAction))
+    .some((reply) => reply.id === id && (!instagram || reply.body.trim() !== "")), [instagram]);
   const insertPackageFromAssistant = useCallback(async (id: string) => {
     const reply = (await readQuickReplies(loadQuickRepliesAction)).find((item) => item.id === id);
     const text = reply ? (instagram ? reply.body : quickReplyText(reply)).trim() : "";
@@ -913,6 +915,7 @@ export function InboxChat({
               autoreply={!instagram}
               triggerSlot={aiSlot}
               fieldHasText={store.draft.trim() !== ""}
+              fieldHasFiles={(store.attachments ?? []).length > 0}
               onInsert={insertFromAssistant}
               onInsertPackage={insertPackageFromAssistant}
               onHasPackage={hasPackage}

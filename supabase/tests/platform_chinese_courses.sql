@@ -361,6 +361,12 @@ SELECT pg_temp.pcc_assert((SELECT count(*) FROM jsonb_array_elements(:'pcc_queue
     AND (:'pcc_queue'::JSONB #>> '{ok,counts,chinese_lesson}')::INTEGER >= 2,
   'the course lead is missing from the «Китайский» tab: ' || left(:'pcc_queue', 400));
 
+-- The board search finds the course lead by the source word the card shows.
+SELECT pg_temp.pcc_as(101, 'platform.staff_sales_lead_pages_v1(50, 4, p_query => ''Китайский: курс'')') AS pcc_found \gset
+SELECT pg_temp.pcc_assert((SELECT count(*) FROM jsonb_array_elements(:'pcc_found'::JSONB #> '{ok,rows}') AS r
+      WHERE r ->> 'lead_id' = :'pcc_lead_112') = 1,
+  'the board search by the source word does not find the course lead: ' || left(:'pcc_found', 400));
+
 -- ---------------------------------------------------------------------------
 -- (g) Privacy posture and account deletion.
 -- ---------------------------------------------------------------------------

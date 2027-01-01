@@ -17,6 +17,7 @@
 --  e) RPC сотрудника — только настоящий администратор (marketing_admin_actor). Открытых курсов не больше 20.
 --  f) Удаление аккаунта (280): записи на курсы — «свои» строки замыкания.
 --  g) «Заявки» (v5): лиды источника chinese_course — во вкладке «Китайский».
+--  h) Поиск доски продаж (517) знает слово нового источника.
 -- Даты, цены и преподавателей никто не выдумывает: пустые поля не показываются. Сообщений студентам не отправляется.
 -- Forward-only: повтор — chinese_courses_already_applied.
 -- ============================================================
@@ -33,10 +34,11 @@ BEGIN
     OR to_regclass('platform_private.chinese_lesson_signups') IS NULL
     OR to_regprocedure('platform_private.marketing_admin_actor()') IS NULL
     OR to_regprocedure('platform.staff_requests_queue_v5(uuid,text,text,integer,jsonb,integer)') IS NULL
+    OR to_regprocedure('platform_private.sales_search_source_word(text)') IS NULL
     OR strpos(pg_get_functiondef('platform_private.account_deletion_closure(uuid,uuid)'::regprocedure),
       '''platform_private.chinese_lesson_signups''') = 0
   THEN
-    RAISE EXCEPTION 'chinese_courses_anchor_drift: the 265 / 417 / 489 objects this migration builds on changed'
+    RAISE EXCEPTION 'chinese_courses_anchor_drift: the 265 / 417 / 489 / 517 objects this migration builds on changed'
       USING ERRCODE = '55000';
   END IF;
 END
@@ -399,6 +401,31 @@ BEGIN
   EXECUTE body;
 END
 $queue$;
+
+-- ---------------------------------------------------------------------------
+-- h) Доска продаж ищет лиды по слову источника, что на карточке: тело 517 и строка chinese_course
+--    (сверяет tests/platform-qa-history-search.test.mjs). Права функции CREATE OR REPLACE не меняет.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION platform_private.sales_search_source_word(p_source_key TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE PARALLEL SAFE
+AS $$
+  SELECT CASE p_source_key
+    WHEN 'whatsapp' THEN 'WhatsApp'
+    WHEN 'whatsapp_manual' THEN 'WhatsApp (вручную)'
+    WHEN 'instagram' THEN 'Instagram Direct'
+    WHEN 'website' THEN 'сайт'
+    WHEN 'platform_application' THEN 'Портал'
+    WHEN 'admissions_direct' THEN 'добавлен поступлением'
+    WHEN 'chinese_lesson' THEN 'Китайский: урок'
+    WHEN 'chinese_course' THEN 'Китайский: курс'
+    WHEN 'referral' THEN 'по рекомендации'
+    WHEN 'office' THEN 'встреча в офисе'
+    WHEN 'phone_call' THEN 'звонок'
+    WHEN 'other' THEN 'другой источник'
+  END
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Права

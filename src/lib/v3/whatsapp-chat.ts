@@ -10,6 +10,7 @@
 import { PLATFORM_ORGANIZATION_TIMEZONE } from "../platform-organization-time.ts";
 import { shortPersonName } from "../../components/staff/queue/person-name.ts";
 import type { V3InboxMessageMedia } from "./inbox-media.ts";
+import { parseQuickReplyFileCaption, QUICK_REPLY_FILE_PREFIX } from "./quick-replies.ts";
 import { WAZZUP_READ_ONLY_LINE } from "./wazzup-words.ts";
 
 /** Предел текста одного сообщения WhatsApp из CRM (контракт отправки, знаки Unicode). */
@@ -228,9 +229,25 @@ const PREVIEW_MEDIA_WORD: Readonly<Record<NonNullable<InboxLastMessage["media"]>
   image: "Фото", audio: "Голосовое", video: "Видео", file: "Файл",
 });
 
+/** Начало текста в списке обрезается (438): длинная подпись файла приходит без расширения. */
+const PREVIEW_TEXT_LIMIT = 120;
+
+/** Подпись отправленного пакетом файла — не текст: вместо неё вид файла и название пакета, имя только у документа. */
+function fileCaptionPreview(text: string): string | null {
+  const caption = parseQuickReplyFileCaption(text);
+  if (caption) {
+    if (caption.kind === "document") return `Файл · ${caption.name}`;
+    return [caption.kind === "video" ? "Видео" : "Фото", caption.pack].filter(Boolean).join(" · ");
+  }
+  const cut = text.lastIndexOf(" · ");
+  const truncated = text.startsWith(QUICK_REPLY_FILE_PREFIX) && Array.from(text).length >= PREVIEW_TEXT_LIMIT && cut > 0;
+  return truncated ? `Файл · ${text.slice(QUICK_REPLY_FILE_PREFIX.length, cut)}` : null;
+}
+
 /** Вторая строка списка: «Вы: » перед нашим, подпись или слово вложения; нечего показать — null (места под заглушку нет). */
 export function inboxPreviewLine(last: InboxLastMessage | null): string | null {
-  const body = last?.text ?? (last?.media ? PREVIEW_MEDIA_WORD[last.media] : null);
+  const text = last?.mine && last.text !== null ? fileCaptionPreview(last.text) ?? last.text : last?.text ?? null;
+  const body = text ?? (last?.media ? PREVIEW_MEDIA_WORD[last.media] : null);
   if (!last || !body) return null;
   return last.mine ? `Вы: ${body}` : body;
 }
@@ -491,6 +508,9 @@ export type OutgoingBubble = Readonly<{
   resend: Readonly<{ requestId: string; sourceMessageId: string }> | null;
 }>;
 
+/** «Повторить» с другого устройства приносит только текст: подпись файла пакета по-прежнему означает файл. */
+const resentFile = (item: LocalChatSend | undefined): boolean => item?.resent === true && parseQuickReplyFileCaption(item.text) !== null;
+
 /**
  * Исходящие пузыри поверх ленты: попытки сервера, ещё не ставшие сообщением,
  * и отправки этого браузера, которых сервер ещё не показал. Отправка, которую
@@ -539,7 +559,7 @@ export function outgoingBubbles(
       refusal: null,
       failureCode: attempt.failureCode,
       isFile: attempt.failureCode === "file_unavailable" || Boolean(mine?.file)
-        || (attempt.requestId !== null && files.has(attempt.requestId)),
+        || (attempt.requestId !== null && files.has(attempt.requestId)) || resentFile(mine),
       localRequestId: mine ? mine.requestId : null,
       resend: attempt.authorIsViewer && attempt.requestId
         ? Object.freeze({ requestId: attempt.requestId, sourceMessageId: attempt.sourceMessageId })
@@ -561,7 +581,7 @@ export function outgoingBubbles(
       readback: null,
       readbackSettled: false,
       refusal: item.refusal,
-      isFile: Boolean(item.file) || files.has(item.requestId),
+      isFile: Boolean(item.file) || files.has(item.requestId) || resentFile(item),
       localRequestId: item.requestId,
       resend: null,
     }));

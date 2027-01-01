@@ -4,7 +4,7 @@ import { SquarePen } from "lucide-react";
 import { useMemo } from "react";
 
 import type { EviFailure } from "@/lib/portal/evi";
-import { formatPortalString, type PortalStrings } from "@/lib/portal/i18n";
+import type { PortalStrings } from "@/lib/portal/i18n";
 import { noteStaleDeployment } from "@/lib/stale-deployment";
 import { useInlineStalePrompt, useStaleDeployment } from "@/lib/use-stale-deployment";
 
@@ -19,8 +19,8 @@ export type { EviMessage, EviOptions } from "./useEviConversation";
 /**
  * Разговор с Эви: белое окно на обычном фоне кабинета (решение владельца 17.11.2026), одна ось разговора, живой робот у
  * последней реплики. До первого ответа — экран приветствия (крупный робот и имя по центру), шапка появляется с
- * разговором: неподвижный робот, имя и живая вторая строка — «Вопрос 3 из 10», пока модель это присылает, «печатает» с
- * бегущими точками, пока она пишет ответ; прогресс — неподвижная полоса по нижней кромке шапки.
+ * разговором: неподвижный робот, имя и живая вторая строка — кто такой Эви или «печатает» с бегущими точками, пока он
+ * пишет ответ. Номеров вопросов и полосы прогресса нет: это разговор, а не анкета (владелец 31.12.2026).
  * `ask` — серверное действие разговора; без него отправка честно говорит «Эви сейчас недоступен».
  * `offline` — модели нет вовсе: это видно сразу на приветствии, вместо вариантов — «Открыть каталог», поле закрыто.
  * `initial*` — состояние для статического рендера и проверок.
@@ -67,22 +67,13 @@ export function EviChat({ strings, ask, owner = null, offline = false, stale = n
                 {strings["evi.typing"]}<span className="pt-evi-dots" aria-hidden="true"><i /><i /><i /></span>
               </p>
             ) : (
-              <p className="pt-evi-role">
-                {chat.progress
-                  ? formatPortalString(strings["evi.progress"], { step: String(chat.progress.step), total: String(chat.progress.total) })
-                  : strings["evi.role"]}
-              </p>
+              <p className="pt-evi-role">{strings["evi.role"]}</p>
             )}
           </div>
           <button type="button" className="pt-evi-new" onClick={() => { chat.restart(); keepEviFocus(); }}>
             <SquarePen size={20} strokeWidth={2} aria-hidden="true" />
             <span className="pt-evi-new-label">{strings["evi.newChat"]}</span>
           </button>
-          {chat.progress ? (
-            <span className="pt-evi-line" aria-hidden="true">
-              <i className="pt-evi-line-fill" style={{ transform: `scaleX(${chat.progress.step / chat.progress.total})` }} />
-            </span>
-          ) : null}
         </div>
       )}
       <EviThread strings={strings} messages={chat.messages} round={chat.round} intro={chat.intro} pending={chat.pending} failure={chat.failure}

@@ -1396,6 +1396,29 @@ test("чат клиента, уже стоящего заявкой, второ�
   assert.deepEqual(own.rows.map((item) => item.key).sort(), [leadKey(9), leadKey(10), chatKey(2)].sort());
 });
 
+test("ничей клиент, написавший вчера вечером: заявка называет тот же срок, что «Сообщения», а не «1 дн»", async () => {
+  const yesterday = "2026-09-25T17:00:00.000Z"; // 25.09 23:00 по Бишкеку, сейчас 26.09 10:00
+  const office = {
+    ...NOTHING,
+    people: EVERYONE,
+    leads: [client(9, null, { stage: "new", age: 1, source: "whatsapp" }), client(10, null, { stage: "new", age: 1, source: "phone_call" })],
+    // Два чата одного клиента: он ждёт с самого раннего.
+    waiting: [waiting(1, { lead: 9, since: "2026-09-26T02:00:00.000Z" }), waiting(2, { lead: 9, since: yesterday, channel: "instagram" }), waiting(3, { lead: 10, since: yesterday })],
+  };
+  const wordOf = (rows, key) => todayRowWords(rows.find((item) => item.key === key), NOW, { lead: null, group: null }).word.text;
+  const own = (await pageOf(MARAT, { office })).board.own.rows;
+  assert.equal(wordOf(own, leadKey(9)), "ждёт 11 ч");
+  // Звонок — не сообщение: его строка ждёт по дням, а чат остаётся своей строкой.
+  assert.equal(wordOf(own, leadKey(10)), "ждёт 1 дн");
+  assert.equal(wordOf(own, chatKey(3)), "ждёт 11 ч");
+  // У руководителя та же строка среди ничьих.
+  const nobody = listsOf((await pageOf(SALES_HEAD, { office })).board).find((list) => list.key === "sales-none");
+  assert.equal(wordOf(nobody.rows, leadKey(9)), "ждёт 11 ч");
+  // Чаты не прочитались — остаются дни на этапе «Новый».
+  const blind = await pageOf(MARAT, { office, broken: { async readWaitingChats() { throw new Error("synthetic"); } } });
+  assert.equal(wordOf(blind.board.own.rows, leadKey(9)), "ждёт 1 дн");
+});
+
 test("у длинного списка чатов руководитель видит все, а не первые строки отдела", async () => {
   const many = (count, from, fields) => Array.from({ length: count }, (_, index) => waiting(from + index, fields(index)));
   const office = {

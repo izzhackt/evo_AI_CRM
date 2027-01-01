@@ -23,6 +23,7 @@ import { AI_AGENTS_CURATOR_KEYS } from "./server/ai-agents/agent-access.ts";
 import { pollAiAgentRun, type AiAgentsStaffContext } from "./server/ai-agents/runtime.ts";
 import { createSupabaseServerClient } from "./supabase/server";
 import { agentSuggestionOutcome } from "./v3/wording";
+import { quietViewAs, reportViewAsRefusal } from "./view-as.ts";
 
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 const DISMISS_REASON_MAX = 300;
@@ -38,7 +39,10 @@ async function authorize(): Promise<Authorized> {
   if (result.status !== "authenticated") return { ok: false, code: "forbidden" };
   const actor = result.actor;
   if (isStaffPreview(actor)) return { ok: false, code: "preview_read_only" };
-  if (actor.viewOnly) return { ok: false, code: "preview_read_only" };
+  if (actor.viewOnly) {
+    await reportViewAsRefusal();
+    return { ok: false, code: "preview_read_only" };
+  }
   // Те же держатели, что у записи шага дела; саму запись и право на дело решает база.
   if (!staffCan(actor, "admissions.write")) return { ok: false, code: "forbidden" };
   // Кнопки карточки дела поручают только агентам-кураторам (агента выбирает дело): остальные агенты контексту закрыты.
@@ -80,7 +84,8 @@ export async function pollAgentWorkAction(runId: string): Promise<AgentWorkPoll>
     const result = await resolvePlatformActor();
     // Опрос — тех же держателей, что запуск по кнопке, и только запусков агентов-кураторов: чужой запуск (Директор, Продажи) — «нет».
     if (result.status !== "authenticated" || !staffCan(result.actor, "admissions.write")) return { state: "unavailable" };
-    const polled = await pollAiAgentRun({ staffClient: await createSupabaseServerClient(), actor: result.actor, agentKeys: AI_AGENTS_CURATOR_KEYS }, { runId, cursor: null });
+    // Опрос идёт сам, без просьбы человека: под чужими глазами отказ в записи хода не повод для окна «Только просмотр».
+    const polled = await quietViewAs(async () => pollAiAgentRun({ staffClient: await createSupabaseServerClient(), actor: result.actor, agentKeys: AI_AGENTS_CURATOR_KEYS }, { runId, cursor: null }));
     if (!polled.ok) return { state: "unavailable" };
     const { run, done } = polled.poll;
     if (run.status === "failed" || run.status === "needs_attention" || run.status === "budget_reached" || run.status === "interrupted") {

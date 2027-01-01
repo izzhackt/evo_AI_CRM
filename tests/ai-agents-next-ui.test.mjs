@@ -34,12 +34,18 @@ function Link(props) { const { href, prefetch, scroll, replace, children, ...res
 module.exports = Link; module.exports.default = Link; module.exports.__esModule = true;`;
 const ACTION_STUB = `const f = async () => ({ status: "idle", code: null, message: null, requestId: null });
 module.exports = { setAiAgentsPowerAction: f, setAiAgentEnabledAction: f, updateAiAgentAction: f, saveAiAgentInstructionsAction: f, syncAiAgentAction: f, startAiAgentRunAction: f, followUpAiAgentRunAction: f,
-  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f };`;
+  pollAiAgentRunAction: async () => ({ ok: false, code: "unavailable" }), interruptAiAgentRunAction: f, loadAiAgentRunTranscriptAction: async () => ({ ok: false, code: "unavailable" }), decideAiAgentDraftAction: f, setAiAgentBrainAction: f, setAiAgentAutopilotAction: f };`;
 /** Действия с файлами агента: «Мозг агента» зовёт их из браузера, а серверная часть (вход, база) в разметку не входит. */
 const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").matchAll(/^export async function (\w+)/gmu)]
   .map(([, name]) => `export const ${name} = async () => ({ status: "idle", requestId: null });`).join("\n");
 /** Границы данных и прав страниц: чтения возвращают синтетические данные, сверка и базы нет.  */
 const STUBS = {
+  // Пробный мир: у «Куратора ОАЭ» и «Куратора Турция» правил нет (как в фикстурах). В настоящем каталоге с 31.12.2026 они есть
+  // у всех семи, но вид агента без правил и «тупик» куратора остаются частью интерфейса и проверяются на этих двух.
+  "@/content/ai-agents": `import { AI_AGENT_DEFAULTS as REAL, AI_AGENT_PREAMBLE } from "@/content/ai-agents/index.ts";
+export { AI_AGENT_PREAMBLE };
+const unset = (key) => ({ key, instructions: "", schedulePrompt: null, hasInstructions: false });
+export const AI_AGENT_DEFAULTS = { ...REAL, "curator-ae": unset("curator-ae"), "curator-tr": unset("curator-tr") };`,
   "@/lib/platform-guards": `export async function requireV3PageActor() { return globalThis.__world.actor; }`,
   "@/lib/supabase/server": `export async function createSupabaseServerClient() { return {}; }`,
   "@/lib/server/ai-agents/config-hash": `export const computeAiAgentConfigHash = () => "a".repeat(64); export const resolveAiAgentsMcpUrl = () => "https://crm.example.invalid/api/mcp/v1";`,
@@ -64,6 +70,8 @@ export const readAiAgentDigests = async () => F.available({ digests: F.DIGESTS }
 export const readAiAgentRuns = async () => F.available({ runs: F.RUNS, hasMore: false });
 export const readAiAgentRun = async () => F.available(F.RUN_DETAIL);
 export const readAiAgentDrafts = async () => F.available(F.DRAFTS);
+// «Авторежим» куратора: без world.autopilot — как база без миграции.
+export const readAiAgentAutopilot = async (_actor, key) => { (globalThis.__autopilotCalls ??= []).push(key); return globalThis.__world.autopilot ?? { status: "not_ready" }; };
 // «Мозг агента»: чьи папки страница спросила (globalThis.__brainCalls).
 export const readAiAgentBrain = async (_actor, key, folder) => { (globalThis.__brainCalls ??= []).push([key, folder]); return F.available(F.brain(folder)); };
 // Дочитывание хаба записывает свои вызовы (globalThis.__nowCalls) и отдаёт то, что отдаёт сервер.
@@ -153,7 +161,7 @@ async function views() {
           b.onLoad({ filter: /.*/, namespace: "actions" }, () => ({ contents: ACTION_STUB, loader: "js" }));
           b.onResolve({ filter: /^@\/lib\/platform-ai-agent-actions$/ }, () => ({ path: "file-actions-stub", namespace: "file-actions" }));
           b.onLoad({ filter: /.*/, namespace: "file-actions" }, () => ({ contents: FILE_ACTIONS_STUB, loader: "js" }));
-          b.onResolve({ filter: /^(@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
+          b.onResolve({ filter: /^(@\/content\/ai-agents|@\/lib\/platform-guards|@\/lib\/supabase\/server|@\/lib\/server\/ai-agents\/config-hash|@\/lib\/server\/ai-agents\/sync-badges|@\/lib\/server\/ai-agents\/runtime|@\/lib\/v3\/ai-agents-source|next\/headers|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
           b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: STUBS[args.path], resolveDir: base, loader: "ts" }));
           b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
           // Маскоты агентов — статический импорт картинок, как в сборке Next: путь, ширина, высота.
@@ -1678,7 +1686,9 @@ test("страница отдаёт новому виду из каталога 
   const { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE } = await import("../src/content/ai-agents/index.ts");
   const { hubElement, agentElement } = await views();
   const hub = (await hubElement(world(ADMIN, "next"))).props;
-  assert.deepEqual(hub.hasDefault, Object.fromEntries(Object.entries(AI_AGENT_DEFAULTS).map(([key, value]) => [key, value.hasInstructions])));
+  // В пробном мире ОАЭ и Турция без правил (STUBS["@/content/ai-agents"]); остальные пять — как в настоящем каталоге.
+  const catalog = { ...AI_AGENT_DEFAULTS, "curator-ae": { hasInstructions: false }, "curator-tr": { hasInstructions: false } };
+  assert.deepEqual(hub.hasDefault, Object.fromEntries(Object.entries(catalog).map(([key, value]) => [key, value.hasInstructions])));
   assert.ok(Object.values(hub.hasDefault).includes(false) && Object.values(hub.hasDefault).includes(true), "и «есть», и «нет» (curator-ae)");
   const snippets = [AI_AGENT_PREAMBLE, ...Object.values(AI_AGENT_DEFAULTS).flatMap((value) => [value.instructions, value.schedulePrompt ?? ""])].filter(Boolean).map((text) => text.slice(0, 80));
   assert.ok(snippets.length >= 5);
@@ -1861,4 +1871,30 @@ test("выключатель всех агентов (владелец 28.12.202
   const chatOff = await chat({ power: power(true, true) });
   assert.match(chatOff, /Все ИИ-агенты выключены/u);
   assert.doesNotMatch(chatOff, /Авто вкл|data-testid="v3-aia-direct"/u);
+});
+
+test("авторежим: карточка только на «Обзоре» куратора; режим меняет администратор, куратор видит слово; без миграции карточки нет", async () => {
+  const { agentPage } = await views();
+  const row = { caseId: "c1111111-1111-4111-8111-111111111111", name: "Тестовый Студент", reason: "documents", action: "message", outcome: null, skip: null, text: "Здравствуйте! Пример напоминания." };
+  const view = {
+    mode: "dry_run", changedByName: null, changedAt: null, lastRunOn: null,
+    today: { messages: 2, tasks: 1, proposals: 0, skipped: 3 }, waiting: { drafts: 1, proposals: 2, tasks: 1 },
+    log: [{ ...row, outcome: "skipped", skip: "daily_cap", text: null }], next: [row],
+  };
+  const autopilot = { autopilot: F.available(view) };
+  globalThis.__autopilotCalls = [];
+  const admin = strip(await agentPage(world(ADMIN, "next", autopilot), "curator-cn", { tab: "overview" }));
+  assert.match(admin, /data-testid="v3-aia-autopilot-mode"/u);
+  assert.match(admin, /aria-pressed="true"[^>]*>Вхолостую</u);
+  assert.match(admin, /href="\/profile\?case=c1111111-1111-4111-8111-111111111111"/u, "имя ведёт в дело");
+  assert.match(admin, /href="\/ai-agents\/curator-cn\?tab=drafts"/u, "черновики ждут на своей вкладке");
+  const curator = strip(await agentPage(world(CURATOR, "next", { ...STAFF_LIST, ...autopilot }), "curator-cn", { tab: "overview" }));
+  assert.match(curator, /data-testid="v3-aia-autopilot"/u);
+  assert.doesNotMatch(curator, /data-testid="v3-aia-autopilot-mode"/u, "переключателя у куратора нет");
+  assert.match(curator, /Вхолостую/u);
+  const director = strip(await agentPage(world(ADMIN, "next", autopilot), "director", { tab: "overview" }));
+  assert.doesNotMatch(director, /data-testid="v3-aia-autopilot"/u);
+  assert.deepEqual(globalThis.__autopilotCalls, ["curator-cn", "curator-cn"], "у директора авторежим не читается");
+  const missing = strip(await agentPage(world(ADMIN, "next"), "curator-cn", { tab: "overview" }));
+  assert.doesNotMatch(missing, /data-testid="v3-aia-autopilot"/u);
 });

@@ -11,15 +11,19 @@ export type FeedEntry =
   | Readonly<{ kind: "call"; key: string; call: InboxCall }>
   | Readonly<{ kind: "note"; key: string; note: InboxNote }>;
 
+/** Отправка ещё идёт: «sent» принята и вот-вот станет сообщением ленты. */
+const IN_TRANSIT: ReadonlySet<OutgoingBubble["state"]> = new Set(["sending", "queued", "sent"]);
+
 /** Сколько после нажатия отправленные сообщения ещё считаются «тем же пакетом», что и неушедшие файлы браузера. */
 const SAME_SEND_MS = 5 * 60_000;
 
 /**
  * Файлы пакета, которые знает только этот браузер, помнят время нажатия, а сообщения перед ними получают время отправки.
- * Чтобы такие файлы не вставали выше уже отправленных, они стоят после них.
+ * Пока файл уходит или ждёт очереди, он стоит после уже отправленных. Отказ и неизвестный итог остаются на своём месте:
+ * под новыми сообщениями старый файл попал бы в новый альбом с «Повторить», и его отправили бы дважды.
  */
 function queuedFileAt(bubble: OutgoingBubble, messages: readonly InboxChatMessage[], bubbles: readonly OutgoingBubble[]): string {
-  if (!bubble.isFile || bubble.key !== bubble.localRequestId) return bubble.at;
+  if (!bubble.isFile || bubble.key !== bubble.localRequestId || !IN_TRANSIT.has(bubble.state)) return bubble.at;
   const from = Date.parse(bubble.at);
   const sent = [
     ...messages.filter((message) => !message.inbound).map((message) => message.createdAt),

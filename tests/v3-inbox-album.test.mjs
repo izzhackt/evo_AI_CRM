@@ -72,6 +72,10 @@ test("фото клиента, фото без пакета и набранны�
   assert.deepEqual(shape(feed([], [typed])), ["outgoing"]);
   // Сервер отказал ему как файлу без вложения: слова всё равно остаются на экране.
   assert.deepEqual(shape(feed([], [{ ...typed, isFile: true, failureCode: "file_unavailable", localRequestId: null }])), ["outgoing"]);
+  // Записанная сервером отправка без пометки: пока уходит — файл по подписи, отказ или неизвестный итог — обычный текст.
+  const server = (state) => bubble("s", 5, "a.jpeg", { isFile: false, localRequestId: null, state });
+  assert.deepEqual(shape(feed([], [server("sending")])), ["album:1"]);
+  for (const state of ["rejected", "unknown", "stalled"]) assert.deepEqual(shape(feed([], [server(state)])), ["outgoing"], state);
 });
 
 test("«Повторить» с другого устройства: файл пакета остаётся файлом и остаётся в альбоме", () => {
@@ -92,6 +96,25 @@ test("очередь браузера не обгоняет файл, котор
   const sending = bubble("w", 20, "photo_01.jpeg", { localRequestId: "a" });
   const rows = feed([], [bubble("b", 0, "photo_02.jpeg"), bubble("c", 0, "photo_03.jpeg"), sending]);
   assert.deepEqual(rows.at(-1).files.map((item) => item.name), ["photo_01.jpeg", "photo_02.jpeg", "photo_03.jpeg"]);
+});
+
+test("отказ и неизвестный итог не переезжают под новые сообщения и не попадают в новый альбом", () => {
+  for (const state of ["unknown", "lost", "rejected", "refused", "stuck", "stalled"]) {
+    // Старый файл нажат в 00:00, потом ушёл текст и заново — пакет.
+    const rows = feed([message(1, 100, "Ещё раз"), file(2, 104, "photo_01.jpeg")], [bubble("old", 0, "photo_02.jpeg", { state })]);
+    assert.deepEqual(shape(rows), ["album:1", "message", "album:1"], state);
+    assert.equal(rows.filter((row) => row.kind === "album")[0].files[0].name, "photo_02.jpeg", state);
+  }
+});
+
+test("два разных пакета не склеиваются, когда у первого подпись без названия", () => {
+  const short = (n, second, name) => message(n, second, quickReplyFileCaption(name, PACK), { media: [photo()] });
+  const other = message(3, 8, quickReplyFileCaption("x.jpeg", "Общежитие"), { media: [photo()] });
+  // «Кампус 1.jpeg» — имя с названия другого пакета: подпись его не повторяет.
+  const first = message(1, 0, "📎 Корпус 1.jpeg", { media: [photo()] });
+  assert.deepEqual(shape(feed([first, other])), ["album:1", "album:1"]);
+  assert.deepEqual(shape(feed([short(1, 0, `${PACK} 1.jpeg`), short(2, 4, "photo_2.jpeg")])), ["album:2"]);
+  assert.deepEqual(shape(feed([short(1, 0, `${PACK} 1.jpeg`), message(2, 4, "📎 Корпус 2.jpeg", { media: [photo()] }), other])), ["album:2", "album:1"]);
 });
 
 test("пока эхо приходит по одному и файлы ждут очереди, альбом один, с тем же ключом и в прежнем порядке", () => {

@@ -38,10 +38,12 @@ function messagePart(message: InboxChatMessage): Part | null {
 }
 
 function bubblePart(bubble: OutgoingBubble): Part | null {
-  // Своя отправка этого браузера — файл, только если он это знает: набранный текст в альбом не прячется. Неподготовленный
-  // файл («file_unavailable») остаётся отдельным пузырём: там нужно имя, чтобы выбрать его заново.
-  const typed = (bubble.localRequestId !== null && !bubble.isFile) || bubble.failureCode === "file_unavailable";
-  const caption = typed ? null : parseQuickReplyFileCaption(bubble.text);
+  // Без пометки «это файл» отправка — обычный текст, какими бы знаками он ни начинался: набранное в альбом не прячется.
+  // Чужую, пока она уходит, берём по подписи — действий с текстом у неё нет. Неподготовленный файл («file_unavailable»)
+  // остаётся отдельным пузырём: там нужно имя, чтобы выбрать его заново.
+  const inTransit = bubble.state === "sending" || bubble.state === "queued";
+  const knownFile = bubble.isFile || (bubble.localRequestId === null && inTransit);
+  const caption = !knownFile || bubble.failureCode === "file_unavailable" ? null : parseQuickReplyFileCaption(bubble.text);
   if (!caption) return null;
   const sender = bubble.autoreply ? "autoreply" : bubble.authorIsViewer ? "me" : `crm:${bubble.authorName}`;
   const file = Object.freeze({ id: `o:${bubble.key}`, kind: caption.kind, name: caption.name, at: bubble.at, media: null, message: null, bubble });
@@ -49,12 +51,13 @@ function bubblePart(bubble: OutgoingBubble): Part | null {
 }
 
 /** Один пакет: подписи называют его одинаково; файл, чьё имя начинается с названия, подпись называет без него (506). */
-function samePack(pack: string | null, part: Part): boolean {
-  if (pack !== null && part.pack !== null) return pack === part.pack;
-  const named = pack ?? part.pack;
+function samePack(open: Readonly<{ pack: string | null; files: readonly AlbumFile[] }>, part: Part): boolean {
+  if (open.pack !== null && part.pack !== null) return open.pack === part.pack;
+  const named = open.pack ?? part.pack;
   if (named === null) return true;
-  const unnamed = part.pack === null ? part.files[0]?.name : null;
-  return unnamed == null || unnamed.toLowerCase().startsWith(named.toLowerCase());
+  // Названия нет либо у открытого альбома, либо у новой части: проверяются все имена безымянной стороны.
+  const unnamed = open.pack === null ? open.files : part.files;
+  return unnamed.every((file) => file.name?.toLowerCase().startsWith(named.toLowerCase()));
 }
 
 /**
@@ -78,7 +81,7 @@ export function groupAlbums(entries: readonly FeedEntry[]): readonly (FeedEntry 
       result.push(entry);
       continue;
     }
-    const joins = open !== null && open.sender === part.sender && samePack(open.pack, part)
+    const joins = open !== null && open.sender === part.sender && samePack(open, part)
       && Date.parse(part.at) - Date.parse(open.at) < ALBUM_GAP_MS;
     if (!joins) {
       close();

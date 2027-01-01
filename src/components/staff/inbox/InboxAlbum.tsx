@@ -64,9 +64,8 @@ export function InboxAlbum({ album, attachmentContext, readAt, busy, renderStatu
   const note = albumNote(files, album.pack, now);
   const sending = items.some((item) => item.state === "sending");
   const undelivered = items.filter((item) => item.state === "undelivered");
-  // Подпись файла в поле ответа не возвращается, даже если этот браузер не отправлял его сам: это не набранный текст.
   const waiting = files.flatMap((file, index) => (file.bubble && !["sending", "sent"].includes(file.bubble.state)
-    ? [{ bubble: { ...file.bubble, isFile: true }, label: items[index].label, short: items[index].label.replace(/ из \d+$/u, "") }] : []));
+    ? [{ bubble: file.bubble, label: items[index].label, short: items[index].label.replace(/ из \d+$/u, "") }] : []));
   const first = files[0];
 
   return (

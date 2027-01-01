@@ -83,8 +83,15 @@ module.exports = async function albumChecks({ browser, pages, fixtures, outDir, 
     report("album sending: no page errors", errors.length === 0, errors);
     await context.close();
   }
+  // Браузер, из которого отправляли, помнит, что эти отправки — файлы (без этого они остались бы обычным текстом).
+  const storeKey = `evo-whatsapp-chat-v1:${fx.ORG}:${fx.ME}:${fx.WA_CONVERSATION}`;
+  const seed = (value) => ({
+    script: ({ key, stored }) => { if (!window.sessionStorage.getItem("seeded")) { window.localStorage.setItem(key, stored); window.sessionStorage.setItem("seeded", "1"); } },
+    argument: { key: storeKey, stored: JSON.stringify(value) },
+  });
+  const own = seed({ draft: "", local: [], files: fixtures["inbox-chat-album-failed"].props.view.selected.chat.attempts.map((attempt) => attempt.requestId) });
   for (const [name, key] of [["no-echo", "d1440"], ["failed", "d1440"], ["failed", "d1024"], ["one", "d1024"]]) {
-    const { context, page, errors } = await open(`inbox-chat-album-${name}`, DESKTOP[key]);
+    const { context, page, errors } = await open(`inbox-chat-album-${name}`, DESKTOP[key], name === "failed" ? own : undefined);
     await shot(page, `inbox-album-${name}-${key}`);
     report(`album ${name} ${key}: no file captions`, !/photo_|📎/u.test(await feedText(page)), await feedText(page));
     if (name === "failed") {
@@ -99,14 +106,9 @@ module.exports = async function albumChecks({ browser, pages, fixtures, outDir, 
   }
 
   // Настоящий путь отправки: текст и десять файлов под полем → «Отправить». Сервер стенда не отвечает (`hold`) или отвечает отказом.
-  const storeKey = `evo-whatsapp-chat-v1:${fx.ORG}:${fx.ME}:${fx.WA_CONVERSATION}`;
   const attachments = Array.from({ length: 10 }, (_, index) => ({ nodeId: `synthetic-${index}`, title: `photo_${String(index + 1).padStart(2, "0")}.jpeg`, pack: PACK }));
-  const seed = (draft) => ({
-    script: ({ key, value }) => { if (!window.sessionStorage.getItem("seeded")) { window.localStorage.setItem(key, value); window.sessionStorage.setItem("seeded", "1"); } },
-    argument: { key: storeKey, value: JSON.stringify({ draft, attachments, local: [] }) },
-  });
   {
-    const { context, page } = await open("inbox-chat", DESKTOP.d1440, seed(DESCRIPTION));
+    const { context, page } = await open("inbox-chat", DESKTOP.d1440, seed({ draft: DESCRIPTION, attachments, local: [] }));
     await page.evaluate(() => { window.__harness.hold = true; });
     await page.getByRole("button", { name: "Отправить" }).click();
     await page.waitForTimeout(200);
@@ -117,7 +119,7 @@ module.exports = async function albumChecks({ browser, pages, fixtures, outDir, 
     await context.close();
   }
   {
-    const { context, page } = await open("inbox-chat", DESKTOP.d1440, seed(""));
+    const { context, page } = await open("inbox-chat", DESKTOP.d1440, seed({ draft: "", attachments, local: [] }));
     await page.getByRole("button", { name: "Отправить" }).click();
     await page.getByRole("group", { name: "Фото 1 из 1" }).waitFor();
     await shot(page, "inbox-album-send-lost-d1440");

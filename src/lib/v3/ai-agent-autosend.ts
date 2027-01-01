@@ -331,8 +331,9 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   budget: "Исчерпан месячный лимит ИИ",
   server_switch_off: "Отправка выключена на сервере",
 });
+/** Незнакомый код базы на экран не выводится: говорим общими словами. */
 export function aiAutosendReasonRu(code: string): string {
-  return AI_AUTOSEND_REASON_RU[code] ?? code.replaceAll("_", " ");
+  return Object.hasOwn(AI_AUTOSEND_REASON_RU, code) ? AI_AUTOSEND_REASON_RU[code]! : "Другая причина";
 }
 
 export const AI_AUTOSEND_COPY = Object.freeze({
@@ -582,7 +583,7 @@ export const AI_AUTOSEND_OUTCOME_RU: Readonly<Record<string, string>> = Object.f
 
 /**
  * Почему вместо ответа сказана финальная фраза — код агента (277,
- * `final_reason_code`) словами журнала. Незнакомый код — как у причин сводки.
+ * `final_reason_code`) словами журнала. Незнакомый код не показывается: «нужен человек».
  */
 export const AI_AUTOSEND_FINAL_REASON_RU: Readonly<Record<string, string>> = Object.freeze({
   qualified: "квалификация собрана",
@@ -681,7 +682,7 @@ export function aiAutosendJournalReason(row: Pick<AiAutosendJournalRow, "reasonR
 export function aiAutosendJournalFinalReason(row: Pick<AiAutosendJournalRow, "kind" | "finalReasonCode">): string | null {
   if (row.kind !== "final_phrase" || !row.finalReasonCode) return null;
   const code = row.finalReasonCode;
-  return `Вместо ответа: ${Object.hasOwn(AI_AUTOSEND_FINAL_REASON_RU, code) ? AI_AUTOSEND_FINAL_REASON_RU[code] : code.replaceAll("_", " ")}`;
+  return `Вместо ответа: ${Object.hasOwn(AI_AUTOSEND_FINAL_REASON_RU, code) ? AI_AUTOSEND_FINAL_REASON_RU[code] : "нужен человек"}`;
 }
 
 // ------------------------------------------------------------------ summary

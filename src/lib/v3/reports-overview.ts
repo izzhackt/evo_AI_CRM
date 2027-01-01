@@ -1,4 +1,5 @@
 import type { DepartmentReportsRead } from "../department-reports-contract.ts";
+import type { FinanceScheduleRead } from "../finance-dashboard-contract.ts";
 import type { MonthReceivedRead } from "../month-received-contract.ts";
 import type { PortalUsageRead } from "../portal-usage-contract.ts";
 import type { SalesCountRead } from "../sales-numbers-contract.ts";
@@ -21,6 +22,8 @@ export type OverviewInputs = Readonly<{
   payments: MonthReceivedRead;
   departments: DepartmentReportsRead;
   debts: StudentDebtsRead;
+  /** График платежей: просрочка — сигнал; нет чтения — строки нет. */
+  schedule?: FinanceScheduleRead;
   portal: PortalUsageRead;
 }>;
 
@@ -51,7 +54,7 @@ export type ReportsOverview = Readonly<{
   missing: number;
 }>;
 
-const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+export const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 export const n = (value: number) => value.toLocaleString("ru-RU");
 
@@ -102,6 +105,11 @@ export function reportsOverview(input: OverviewInputs): ReportsOverview {
     if (overdue > 0) signals.push({ id: "overdue", urgent: true, text: "Просроченные задачи у кураторов", value: n(overdue), href: tab("admissions"), action: "Поступление" });
     if (documents > 0) signals.push({ id: "documents", urgent: false, text: "Документы студентов ждут проверки", value: n(documents), href: tab("admissions"), action: "Поступление" });
   } else missing += 1;
+
+  if (input.schedule?.status === "available") {
+    const students = input.schedule.schedule.overdueStudents;
+    if (students > 0) signals.push({ id: "payments", urgent: true, text: "Студенты с просроченным платежом", value: n(students), href: tab("finance"), action: "Финансы" });
+  } else if (input.schedule) missing += 1;
 
   if (input.debts.status === "available") {
     const students = input.debts.debts.rowCount;

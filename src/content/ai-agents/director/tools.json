@@ -22,6 +22,7 @@
     "post_digest",
     "create_task",
     "notify_staff",
-    "marketing_report"
+    "marketing_report",
+    "expenses_report"
   ]
 }

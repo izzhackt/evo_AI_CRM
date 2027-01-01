@@ -144,7 +144,7 @@ const BROWSER_STUBS = [
   [/platform-case-note-actions$/, "export async function createCaseNoteAction(previous) { return previous; }"],
   [/^next\/navigation$/, `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} }); export const usePathname = () => "/inbox"; export const useSearchParams = () => new URLSearchParams();`],
   [/useInboxPulse$/, "export function useInboxPulse() { return { stalled: false, resume() {} }; }"],
-  [/InboxMessageMedia$/, "export function InboxMessageMedia() { return null; }"],
+  [/InboxMessageMedia$/, "export function InboxMessageMedia() { return null; } export const MediaAttachmentForm = InboxMessageMedia;"],
   [/^server-only$/, ""],
 ];
 

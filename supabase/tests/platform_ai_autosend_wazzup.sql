@@ -616,25 +616,25 @@ SELECT pg_temp.w_assert(NOT (:'ab_maintenance'::JSONB ? 'error')
   AND pg_temp.w_item((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID) = 'unknown_manual_review:unknown_result',
   'maintenance releases it too: ' || :'ab_maintenance' || pg_temp.w_item((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID));
 
--- 13a. The common inbound route (539): a sold client or a student gets no night answer, also when the sale or the case
+-- 13c. The common inbound route (539): a sold client or a student gets no night answer, also when the sale or the case
 --      appears after the answer was planned; the chat stays in the sales queue the whole time.
-SELECT pg_temp.w_inbound('aw-s1', '996000007061') AS s1 \gset
-SELECT pg_temp.w_inbound('aw-s2', '996000007062') AS s2 \gset
-SELECT pg_temp.w_scheduled(:'s2'::JSONB) AS s2_d \gset
+SELECT pg_temp.w_inbound('aw-sc1', '996000007061') AS sc1 \gset
+SELECT pg_temp.w_inbound('aw-sc2', '996000007062') AS sc2 \gset
+SELECT pg_temp.w_scheduled(:'sc2'::JSONB) AS sc2_d \gset
 SET LOCAL session_replication_role = replica;
 UPDATE platform.leads SET lifecycle_state = 'converted' WHERE id IN (SELECT c.canonical_lead_id
   FROM platform.communication_conversations c
-  WHERE c.id IN ((:'s1'::JSONB ->> 'c')::UUID, (:'s2'::JSONB ->> 'c')::UUID));
+  WHERE c.id IN ((:'sc1'::JSONB ->> 'c')::UUID, (:'sc2'::JSONB ->> 'c')::UUID));
 SET LOCAL session_replication_role = origin;
-SELECT pg_temp.w_due(:'s1'::JSONB) AS s1_due \gset
-SELECT pg_temp.w_authorize(:'s2_d') AS s2_auth \gset
+SELECT pg_temp.w_due(:'sc1'::JSONB) AS sc1_due \gset
+SELECT pg_temp.w_authorize(:'sc2_d') AS sc2_auth \gset
 SELECT pg_temp.w_assert((SELECT count(*) = 2 AND bool_and(c.queue = 'sales') FROM platform.communication_conversations c
-    WHERE c.id IN ((:'s1'::JSONB ->> 'c')::UUID, (:'s2'::JSONB ->> 'c')::UUID))
-  AND :'s1_due'::JSONB ->> 'reasonCode' = 'student_chat' AND :'s2_auth'::JSONB ->> 'authorized' = 'false'
-  AND :'s2_auth'::JSONB ->> 'reason' = 'student_chat',
-  'sold client: ' || :'s1_due' || :'s2_auth');
+    WHERE c.id IN ((:'sc1'::JSONB ->> 'c')::UUID, (:'sc2'::JSONB ->> 'c')::UUID))
+  AND :'sc1_due'::JSONB ->> 'reasonCode' = 'student_chat' AND :'sc2_auth'::JSONB ->> 'authorized' = 'false'
+  AND :'sc2_auth'::JSONB ->> 'reason' = 'student_chat',
+  'sold client: ' || :'sc1_due' || :'sc2_auth');
 
--- 13b. The morning summary hands the model only chats the night mode may serve: partner, student and client chats stay
+-- 13d. The morning summary hands the model only chats the night mode may serve: partner, student and client chats stay
 --      counted in the summary, their text is not sent for qualification.
 UPDATE platform_private.ai_autosend_log SET interval_end = clock_timestamp() - INTERVAL '1 second'
 WHERE organization_id = pg_temp.w_id(1);
@@ -646,10 +646,10 @@ SELECT pg_temp.w_assert(
   EXISTS (SELECT 1 FROM jsonb_array_elements(:'m_ctx'::JSONB -> 'chats') c
     WHERE c ->> 'conversationId' = :'ab2'::JSONB ->> 'c')
   AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'m_ctx'::JSONB -> 'chats') c WHERE c ->> 'conversationId'
-    IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'s1'::JSONB ->> 'c', :'s2'::JSONB ->> 'c'))
+    IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c'))
   AND (SELECT count(*) = 4 FROM platform_private.ai_autosend_summaries s, jsonb_array_elements(s.items) i
     WHERE s.organization_id = pg_temp.w_id(1) AND i ->> 'conversationId'
-      IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'s1'::JSONB ->> 'c', :'s2'::JSONB ->> 'c')),
+      IN (:'p1'::JSONB ->> 'c', :'p2'::JSONB ->> 'c', :'sc1'::JSONB ->> 'c', :'sc2'::JSONB ->> 'c')),
   'summary chats: ' || :'m_due' || (:'m_ctx'::JSONB - 'models')::TEXT);
 
 -- 14. Autosend disabled (the shipped default) refuses «due» altogether.

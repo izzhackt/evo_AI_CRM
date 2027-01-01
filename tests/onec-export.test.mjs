@@ -1,5 +1,6 @@
 // Выгрузка в 1С (31.12.2026): строгий разбор ответа базы, файл XLSX (листы «Оплаты», «Возвраты», «Договоры», «Контрагенты» с
-// тем, что сделать), адаптер (отказы, пусто, прямой обмен выключен), серверные действия (кто может) и экран (статус и кнопка).
+// тем, что сделать), адаптер (отказы, пусто, прямой обмен выключен), серверные действия (кто может) и экран (статус, кнопка,
+// «Проверьте связь» с «Разные люди», прошлые файлы).
 // Все данные выдуманы. Журнал, повтор без дублей и права в базе — supabase/tests/platform_onec_export.sql.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -64,6 +65,23 @@ const rawBatch = () => ({
   ],
 });
 
+/** Выдуманный ответ статуса: одна пара на проверку, один повтор строки и два прошлых файла. */
+const CASE = "51400000-0000-4000-8000-0000000000d1";
+const SALE = "51400000-0000-4000-8000-0000000000e1";
+const rawStatus = (over = {}) => ({
+  schema_version: 1, organization_id: ORG, today: "2026-12-31", first_from: "2026-12-01", added_later: true,
+  last: { batch_id: BATCH, period_to: "2026-12-30", created_at: "2026-12-30T12:00:00+06:00", by: "Тест Бухгалтер" },
+  pending: [{ type: "payment", action: "new", count: 2 }, { type: "contract", action: "changed", count: 1 }, { type: "refund", action: "new", count: 1 }],
+  held_count: 2, held: [
+    { sale_id: SALE, case_id: CASE, side: "case", reason: "amount", sale_name: "Пример Продажа", case_name: "Example Case", date: "2026-12-10",
+      records: [{ type: "contract", currency: "USD", amount_minor: 144100, count: 1 }, { type: "payment", currency: "USD", amount_minor: 44100, count: 2 }] },
+    { sale_id: BATCH, case_id: CASE, side: "sale", reason: "repeat", sale_name: null, case_name: null, records: [{ type: "payment", currency: "USD", amount_minor: 11100, count: 1 }] },
+  ],
+  batches: [{ batch_id: BATCH, period_from: "2026-12-01", period_to: "2026-12-30", created_at: "2026-12-30T19:00:00+00:00", by: "Тест Бухгалтер", rows: 12 },
+    { batch_id: SALE, period_from: "2026-12-01", period_to: "2026-12-15", created_at: "2026-12-15T09:00:00+06:00", by: null, rows: 3 }],
+  ...over,
+});
+
 test("the database answer is read strictly, extra keys are tolerated, nothing to export is not a file", () => {
   const batch = parseOnecBatch(rawBatch(), ORG);
   assert.equal(batch.items.length, 5);
@@ -75,9 +93,14 @@ test("the database answer is read strictly, extra keys are tolerated, nothing to
     { items: [{ ...first, data: { date: "yesterday" } }] }]) {
     assert.throws(() => parseOnecBatch({ ...rawBatch(), ...bad }, ORG), JSON.stringify(bad));
   }
-  const status = parseOnecStatus({ schema_version: 1, organization_id: ORG, today: "2026-12-31", first_from: "2026-12-01",
-    last: { batch_id: BATCH, period_to: "2026-12-30", created_at: "2026-12-30T12:00:00+06:00", by: "Тест Бухгалтер" },
-    pending: [{ type: "payment", action: "new", count: 2 }, { type: "contract", action: "changed", count: 1 }, { type: "refund", action: "new", count: 1 }] }, ORG);
+  const status = parseOnecStatus(rawStatus(), ORG);
+  assert.deepEqual([status.heldCount, status.held[0].side, status.held[0].records[1].count, status.batches.length, status.batches[1].by],
+    [2, "case", 2, 2, null]);
+  const [held] = rawStatus().held;
+  for (const bad of [{ held: null }, { held_count: -1 }, { held: [{ ...held, reason: "name" }] }, { held: [{ ...held, side: "both" }] },
+    { held: [{ ...held, sale_id: "x" }] }, { held: [{ ...held, records: [{ type: "payment", count: 1.5 }] }] }, { batches: [{ batch_id: BATCH }] }]) {
+    assert.throws(() => parseOnecStatus(rawStatus(bad), ORG), JSON.stringify(bad));
+  }
   assert.equal(onecStatusText(status), "Выгружено до 30.12.2026 · Тест Бухгалтер. С тех пор: добавить 3, изменить 1.");
   assert.equal(onecStatusText({ ...status, pending: [] }), "Выгружено до 30.12.2026 · Тест Бухгалтер. Новых записей нет.");
   assert.match(onecStatusText({ ...status, firstFrom: null, last: null, pending: null }), /^Ещё не выгружали\./u);
@@ -136,6 +159,11 @@ test("the adapter: the three database commands, refusals in words, the direct ex
     ["onec_export_run_v1", { p_organization_id: ORG, p_from: "2026-12-01", p_to: "2026-12-30", p_request_id: request }],
     ["onec_export_batch_v1", { p_organization_id: ORG, p_batch_id: BATCH }],
   ]);
+  calls.length = 0;
+  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG, ok: true }, error: null }), ORG).release(SALE, CASE),
+    { status: "ok", value: true });
+  assert.deepEqual(calls, [["onec_export_unrelated_v1", { p_organization_id: ORG, p_sale_id: SALE, p_case_id: CASE }]]);
+  assert.deepEqual(await onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG }, error: null }), ORG).release(SALE, CASE), { status: "unavailable" });
   const empty = onecAdapter(rpc({ data: { schema_version: 1, organization_id: ORG, batch_id: null, items: [] }, error: null }), ORG);
   assert.deepEqual(await empty.export("2026-12-01", "2026-12-30", request), { status: "empty" });
   for (const [code, status] of [["42501", "denied"], ["25006", "denied"], ["22023", "invalid"], ["P0002", "unavailable"], [undefined, "unavailable"]]) {
@@ -159,6 +187,7 @@ test("the actions: only Admin or finance.read.full reach the database; a bad per
     const refused = actions(actor);
     assert.deepEqual(await refused.exportOnecAction("2026-12-01", "2026-12-30", request), { status: "denied" });
     assert.deepEqual(await refused.downloadOnecAction(BATCH), { status: "denied" });
+    assert.deepEqual(await refused.releaseOnecPairAction(SALE, CASE), { status: "denied" });
     assert.equal(refused.calls.length, 0);
   }
   const allowed = actions(accountant);
@@ -166,6 +195,7 @@ test("the actions: only Admin or finance.read.full reach the database; a bad per
     assert.deepEqual(await allowed.exportOnecAction(from, to, id), { status: "invalid" });
   }
   assert.deepEqual(await allowed.downloadOnecAction("x"), { status: "invalid" });
+  assert.deepEqual(await allowed.releaseOnecPairAction("x", CASE), { status: "invalid" });
   assert.equal(allowed.calls.length, 0);
   const file = await allowed.exportOnecAction("2026-12-01", "2026-12-30", request);
   assert.deepEqual([file.status, file.count], ["file", 5]);
@@ -179,21 +209,32 @@ test("the status read never breaks the page: a client that cannot be made is «u
   assert.deepEqual(await readOnecStatus(salesperson), { status: "denied" });
 });
 
-test("the screen: «выгружено до», one button; dates «с» only the first time; the last file again", () => {
-  const load = loader({ "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}) } });
+test("the screen: «выгружено до», one button; dates «с» only the first time; past files and the pairs to check", () => {
+  const load = loader({ "@/lib/v3/onec-export-actions": { exportOnecAction: async () => ({}), downloadOnecAction: async () => ({}), releaseOnecPairAction: async () => ({}) } });
   const { OnecExportCard } = load("src/components/staff/finance-next/OnecExportCard.tsx");
   const render = (value) => renderToStaticMarkup(createElement(OnecExportCard, { read: value }));
-  const first = render({ status: "ok", value: { today: "2026-12-31", firstFrom: null, last: null, pending: null } });
+  const first = render({ status: "ok", value: parseOnecStatus(rawStatus({ first_from: null, last: null, pending: null, held: [], held_count: 0, batches: [] }), ORG) });
   assert.match(first, /Ещё не выгружали/u);
   assert.match(first, /id="onec-from"[^>]*value="2026-12-01"/u);
   assert.match(first, /Скачать для 1С/u);
-  assert.doesNotMatch(first, /Прошлый файл/u);
-  const later = render({ status: "ok", value: { today: "2026-12-31", firstFrom: "2026-12-01",
-    last: { batchId: BATCH, periodTo: "2026-12-30", createdAt: "2026-12-30T12:00:00+06:00", by: null }, pending: [] } });
+  assert.doesNotMatch(first, /Прошлые файлы|проверьте связь/u);
+  const later = render({ status: "ok", value: parseOnecStatus(rawStatus({ pending: [] }), ORG) });
+  const seen = later.replace(/<!-- -->/gu, "").replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
   assert.doesNotMatch(later, /id="onec-from"/u);
   assert.match(later, /id="onec-to"[^>]*value="2026-12-31"/u);
-  assert.match(later, /Выгружено до 30\.12\.2026\. Новых записей нет\./u);
-  assert.match(later, /Прошлый файл ещё раз/u);
+  assert.match(seen, /Выгружено до 30\.12\.2026 · Тест Бухгалтер\. Новых записей нет\./u);
+  // Пара: имена обеих сторон, причина, что не вошло, и дело открывается; повтор строки отпустить нельзя.
+  assert.match(seen, /Не вошли в файл — проверьте связь: 2/u);
+  assert.match(seen, /Пример Продажа \(продажа\) · Example Case \(дело\)/u);
+  assert.match(seen, /та же сумма в близкие дни · в файл не идёт дело: договор 1\s441 USD, оплаты \(2\) 441 USD/u);
+  assert.match(seen, /повтор строки в отчёте · в файл не идёт повтор: оплата 111 USD/u);
+  assert.match(later, new RegExp(`href="/profile\\?case=${CASE}&amp;tab=money"`, "u"));
+  assert.equal((later.match(/Разные люди<\/button>/gu) ?? []).length, 1);
+  // Прошлые файлы: день по Бишкеку, кто, за какие даты, сколько записей, «Скачать» у каждого.
+  assert.match(seen, /Прошлые файлы: 2/u);
+  assert.match(seen, /31\.12\.2026 · Тест Б\. · 01\.12\.2026 – 30\.12\.2026 · записей: 12/u);
+  assert.match(seen, /15\.12\.2026 · Сотрудник · 01\.12\.2026 – 15\.12\.2026 · записей: 3/u);
+  assert.equal((later.match(/Скачать<\/button>/gu) ?? []).length, 2);
   const broken = render({ status: "unavailable" });
   assert.match(broken, /Не удалось проверить/u);
   assert.doesNotMatch(broken, /Скачать для 1С/u);

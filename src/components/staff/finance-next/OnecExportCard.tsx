@@ -10,6 +10,8 @@ import type { OnecResult } from "@/lib/integrations/onec";
 import type { OnecStatus } from "@/lib/integrations/onec/model";
 import { downloadOnecAction, exportOnecAction, type OnecExportAnswer } from "@/lib/v3/onec-export-actions";
 
+import { OnecHeldList } from "./OnecHeldList";
+import { OnecPastFiles } from "./OnecPastFiles";
 import { onecStatusText } from "./onec-status-text";
 
 const FAILED = {
@@ -74,9 +76,9 @@ export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus>
           </form>
         ) : null}
       </div>
-      {status?.last ? <Button variant="link" className="h-auto justify-self-start p-0" disabled={pending}
-        onClick={() => run(() => downloadOnecAction(status.last!.batchId))}>Прошлый файл ещё раз</Button> : null}
       {note ? <p role={note.alert ? "alert" : "status"} className={`t-body-compact ${note.alert ? "text-danger" : "text-fg-2"}`}>{note.text}</p> : null}
+      {status ? <OnecHeldList held={status.held} count={status.heldCount} /> : null}
+      {status ? <OnecPastFiles files={status.batches} disabled={pending} onDownload={(batchId) => run(() => downloadOnecAction(batchId))} /> : null}
     </section>
   );
 }

@@ -225,7 +225,7 @@ test("the page: the dashboard sits above the debts and Looker; without any read 
     const html = renderToStaticMarkup(createElement(load("src/components/staff/finance-next/FinanceNextPage.tsx").FinanceNextPage, element.props));
     return { html, calls };
   };
-  const onec = { status: "ok", value: { today: "2026-12-31", firstFrom: null, last: null, pending: null } };
+  const onec = { status: "ok", value: { today: "2026-12-31", firstFrom: null, last: null, pending: null, held: [], heldCount: 0, batches: [] } };
   const shown = await page({ received, debts, schedule: available(), onec });
   assert.equal(shown.calls.length, 1);
   const order = ['data-testid="v3-finance-dashboard"', 'data-testid="v3-onec-export"', 'id="debts"', "Цифры — из Google Таблицы финансиста"]

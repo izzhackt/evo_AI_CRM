@@ -334,7 +334,7 @@ test("journal: 277 rows with text only for readable chats, outcome codes in word
   assert.equal(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: "constructor" }), "Вместо ответа: нужен человек");
   assert.deepEqual(["intent_complaint", "intent_partnership"].map((finalReasonCode) =>
     aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode })),
-  ["Вместо ответа: жалоба или возврат", "Вместо ответа: похоже на сотрудничество, нужен человек"]);
+  ["Вместо ответа: жалоба или возврат", "Вместо ответа: похоже на сотрудничество"]);
   assert.equal(aiAutosendJournalReason(journal.items[3]), "Отправка прервалась — проверьте в чате, дошло ли сообщение");
   assert.deepEqual(journal.next, { beforeCreatedAt: "2026-10-06T22:00:00Z", beforeId: ID(12) });
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "x", status: "sent" }] }), /ai_agent_shape_invalid/u);

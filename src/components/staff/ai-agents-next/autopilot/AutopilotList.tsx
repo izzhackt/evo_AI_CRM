@@ -15,7 +15,7 @@ export function AutopilotList({ agentKey, view, list }: Readonly<{ agentKey: AiA
   return (
     <div data-testid="v3-aia-autopilot-list">
       <WidgetCard title={journal ? "Журнал за сутки" : NEXT_TITLE[view.mode]}
-        actions={<Button variant="outline" asChild><Link href={aiAgentHref(agentKey, { tab: "overview" })}>← Обзор</Link></Button>}>
+        actions={<Button variant="outline" asChild><Link href={aiAgentHref(agentKey, { tab: "overview" })}>К обзору</Link></Button>}>
         {rows.length > 0 ? <AutopilotRows rows={rows} journal={journal} /> : <p className="t-body-compact text-fg-2">{journal ? "Записей за сутки нет." : "Сейчас делать нечего."}</p>}
       </WidgetCard>
     </div>

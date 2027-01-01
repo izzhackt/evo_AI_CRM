@@ -48,7 +48,7 @@ export function AutopilotCard({ agentKey, view, canEdit, agentEnabled }: Readonl
             { label: proposals, value: today.proposals },
             { label: "Пропущено", value: today.skipped },
           ]} />
-          {waits.length > 0 ? <p className="t-body-compact text-fg" data-testid="v3-aia-autopilot-waiting">Ждёт человека: {waits.map((item, index) => <span key={index}>{index > 0 ? " · " : ""}{item}</span>)}</p> : null}
+          {waits.length > 0 ? <p className="t-body-compact text-fg" data-testid="v3-aia-autopilot-waiting">Ждёт человека: {waits.map((item, index) => <span key={index}>{index > 0 ? ", " : ""}{item}</span>)}</p> : null}
           <div>
             <h3 className="t-caption text-fg-3">{NEXT_TITLE[view.mode]}</h3>
             {next.length > 0 ? <AutopilotRows rows={next.slice(0, SHOWN)} /> : <p className="t-body-compact text-fg-2">Сейчас делать нечего.</p>}

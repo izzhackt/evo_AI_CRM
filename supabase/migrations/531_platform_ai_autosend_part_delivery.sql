@@ -541,6 +541,29 @@ SELECT pg_temp.a531_replace('platform_ai_agent.maintenance_v1()',
   DELETE FROM platform_private.ai_autosend_summaries s WHERE s.id IN (SELECT o.id$new$);
 
 -- ---------------------------------------------------------------------------
+-- 4a. Повтор указателя агента: пока остаток пакета может уйти, снова «send».
+-- ---------------------------------------------------------------------------
+-- CRM отвечает 503 parts_pending, а агент не повторяет POST: он возвращается к своему указателю и сначала зовёт
+-- autosend_context_v1. Для отправленного ответа тот говорил «none», работа закрывалась, и клиент получал часть пакета.
+CREATE FUNCTION platform_private.ai_autosend_parts_waiting(p_log platform_private.ai_autosend_log)
+RETURNS BOOLEAN LANGUAGE sql VOLATILE SET search_path = '' AS $$
+  SELECT COALESCE(clock_timestamp() - p_log.finished_at <= INTERVAL '10 minutes', FALSE)
+    AND EXISTS (SELECT 1 FROM platform_private.ai_autosend_parts p
+      LEFT JOIN platform_private.durable_work_items i
+        ON i.organization_id = p.organization_id AND i.id = p.work_item_id
+      WHERE p.organization_id = p_log.organization_id AND p.decision_id = p_log.id
+        -- ещё не начатые и разрешённые, но никем не взятые; взятую часть ведёт другой запрос
+        AND (p.status = 'pending' OR (p.status = 'authorized' AND i.state = 'queued' AND i.attempt_count = 0)))
+$$;
+SELECT pg_temp.a531_replace('platform_ai_agent.autosend_context_v1(uuid,text,integer)',
+  $old$  IF v_row.status <> 'considering' THEN$old$,
+  $new$  IF v_row.status = 'sent' AND platform_private.ai_autosend_parts_waiting(v_row) THEN
+    RETURN jsonb_build_object('action', 'send', 'decisionId', v_row.id, 'organizationId', v_row.organization_id,
+      'conversationId', v_row.conversation_id, 'status', v_row.status, 'sendAt', v_row.send_at);
+  END IF;
+  IF v_row.status <> 'considering' THEN$new$);
+
+-- ---------------------------------------------------------------------------
 -- 5. Утренняя сводка: отправленные пакеты и ошибки частей.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.a531_replace('platform_ai_agent.autosend_summary_due_v1()',
@@ -566,6 +589,7 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_part_check(platform_private.ai_autosend_log, platform_private.ai_autosend_parts, UUID),
   platform_private.ai_autosend_part_stop(UUID, UUID, SMALLINT, TEXT),
   platform_private.ai_autosend_parts_maintenance(),
+  platform_private.ai_autosend_parts_waiting(platform_private.ai_autosend_log),
   platform.ai_autosend_parts_v1(UUID, UUID),
   platform.ai_autosend_part_authorize_v1(UUID, UUID, INTEGER, TEXT, TEXT, UUID),
   platform.ai_autosend_part_file_v1(UUID, UUID),

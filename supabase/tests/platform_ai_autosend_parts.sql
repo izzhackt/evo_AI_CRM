@@ -585,6 +585,36 @@ SELECT pg_temp.k_part_auth(:'de', 1) AS de_a \gset
 SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p1') ->> 'state' = 'allowed' AND :'de_a'::JSONB ->> 'reason' = 'package_unavailable',
   'edited and allowed again: ' || :'pk_edit' || :'de_a' || pg_temp.k_parts(:'de'));
 
+-- 7c. The CRM answered 503 parts_pending: the agent does not POST again, it goes back to its queue pointer and asks
+-- autosend_context_v1 first. That must say «send» while parts can still go, and «none» when there is nothing to resume.
+CREATE FUNCTION pg_temp.k_context(p_decision UUID) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.k_agent(format('SELECT platform_ai_agent.autosend_context_v1(%L, ''pk-worker'', 120)', p_decision))
+$$;
+SELECT pg_temp.k_inbound('pk-resume', '996000009106') AS cr \gset
+SELECT pg_temp.k_answered(:'cr'::JSONB, :'pk_p1') AS dr \gset
+SELECT pg_temp.k_context(:'dr') AS dr_ctx \gset
+SELECT pg_temp.k_assert(:'dr_ctx'::JSONB ->> 'action' = 'send' AND :'dr_ctx'::JSONB ->> 'decisionId' = :'dr'
+  AND :'dr_ctx'::JSONB ->> 'organizationId' = pg_temp.k_id(1)::TEXT AND :'dr_ctx'::JSONB ->> 'status' = 'sent'
+  AND (:'dr_ctx'::JSONB ->> 'sendAt')::TIMESTAMPTZ < clock_timestamp(), 'resume: ' || :'dr_ctx');
+SELECT pg_temp.k_part_send(:'dr', 1) AS dr_p1 \gset
+SELECT pg_temp.k_part_send(:'dr', 2) AS dr_p2 \gset
+SELECT pg_temp.k_part_send(:'dr', 3) AS dr_p3 \gset
+SELECT pg_temp.k_assert(pg_temp.k_context(:'dr') ->> 'action' = 'send', 'one part left: ' || pg_temp.k_parts(:'dr'));
+-- Authorized and never claimed is still to be sent; claimed belongs to the request that holds it.
+SELECT pg_temp.k_part_auth(:'dr', 4) AS dr_a4 \gset
+SELECT pg_temp.k_assert(pg_temp.k_context(:'dr') ->> 'action' = 'send', 'not claimed: ' || pg_temp.k_parts(:'dr'));
+SELECT pg_temp.k_claim((:'dr_a4'::JSONB ->> 'work_item_id')::UUID) AS dr_c4 \gset
+SELECT pg_temp.k_assert(pg_temp.k_context(:'dr') ->> 'action' = 'none', 'in flight: ' || pg_temp.k_parts(:'dr'));
+SELECT pg_temp.k_finish(:'dr_c4'::JSONB, 'pk-resume-4');
+SELECT pg_temp.k_part_record(:'dr', 4, 'sent') AS dr_r4 \gset
+SELECT pg_temp.k_assert(pg_temp.k_context(:'dr') ->> 'action' = 'none'
+  AND pg_temp.k_parts(:'dr') = '1:sent 2:sent 3:sent 4:sent', 'all sent: ' || pg_temp.k_parts(:'dr'));
+-- Ten minutes after the answer the parts may not go any more, so there is nothing to resume.
+SELECT pg_temp.k_inbound('pk-late', '996000009107') AS cx \gset
+SELECT pg_temp.k_answered(:'cx'::JSONB, :'pk_p1') AS dx \gset
+UPDATE platform_private.ai_autosend_log SET finished_at = clock_timestamp() - INTERVAL '11 minutes' WHERE id = :'dx';
+SELECT pg_temp.k_assert(pg_temp.k_context(:'dx') ->> 'action' = 'none', 'too late: ' || pg_temp.k_parts(:'dx'));
+
 -- 8. Only the app server reaches the delivery functions.
 SELECT pg_temp.k_assert(has_function_privilege('service_role', 'platform.ai_autosend_part_authorize_v1(uuid,uuid,integer,text,text,uuid)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'platform.ai_autosend_part_authorize_v1(uuid,uuid,integer,text,text,uuid)', 'EXECUTE')

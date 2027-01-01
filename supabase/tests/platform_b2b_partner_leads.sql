@@ -259,6 +259,10 @@ SELECT pg_temp.f_assert((SELECT l.stage_key = 'partnership' AND l.lifecycle_stat
 SELECT pg_temp.f_assert(pg_temp.f_card(:'f_a') -> 'leadIds' = (SELECT jsonb_build_array(l.id)
     FROM pg_temp.f_lead_of('996000053001') AS l) AND (pg_temp.f_card(:'f_a') ->> 'waiting')::BOOLEAN,
   'the funnel card names its lead and waits for an answer: ' || COALESCE(pg_temp.f_card(:'f_a')::TEXT, 'none'));
+SELECT pg_temp.f_assert((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.f_card(:'f_a')) AS k)
+    = ARRAY['country', 'id', 'kind', 'lastAt', 'leadIds', 'name', 'stage', 'waiting']
+  AND position('Секретный' IN pg_temp.f_funnel(2)::TEXT) = 0 AND position('996000053001' IN pg_temp.f_funnel(2)::TEXT) = 0,
+  'a funnel card still carries no letter text and no contacts');
 SELECT pg_temp.f_assert(position('Секретный вопрос' IN pg_temp.f_agent(:'f_a')::TEXT) > 0 AND pg_temp.f_listed(:'f_a'),
   'the agent reads the partner and its chat');
 SELECT pg_temp.f_assert(pg_temp.f_as(3, format('SELECT platform.b2b_partner_v1(%L, %L)', pg_temp.f_org(), :'f_a'))

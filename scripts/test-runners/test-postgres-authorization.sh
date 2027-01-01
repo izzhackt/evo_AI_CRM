@@ -9560,6 +9560,53 @@ SQL
       exit 1
     fi
   fi
+  # Помощник в чате ОП (01.01.2027): весь чат, факты с ценами, каталог, пакеты; «База знаний» и помощник - одни тексты.
+  if [[ "$(basename "$migration")" == *_platform_assistant_context_tools.sql ]]; then
+    assistant_tools_again_log="$(mktemp -t evo-assistant-context-tools-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$assistant_tools_again_log" 2>&1; then
+      echo "the assistant-tools migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "assistant_tools_already_applied" "$assistant_tools_again_log"; then
+      echo "a second apply of the assistant-tools migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$assistant_tools_again_log" >&2
+      exit 1
+    fi
+    rm -f "$assistant_tools_again_log"
+    assistant_tools_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_assistant_context_tools.sql </dev/null)"
+    printf '%s\n' "$assistant_tools_log"
+    if ! grep -q 'ASSISTANT_CONTEXT_TOOLS_SUITE_PASSED' <<<"$assistant_tools_log"; then
+      echo "platform_assistant_context_tools.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  if [[ "$(basename "$migration")" == *_platform_assistant_live_knowledge.sql ]]; then
+    assistant_kb_again_log="$(mktemp -t evo-assistant-live-knowledge-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$assistant_kb_again_log" 2>&1; then
+      echo "the assistant-knowledge migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "assistant_kb_already_applied" "$assistant_kb_again_log"; then
+      echo "a second apply of the assistant-knowledge migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$assistant_kb_again_log" >&2
+      exit 1
+    fi
+    rm -f "$assistant_kb_again_log"
+    assistant_kb_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_assistant_live_knowledge.sql </dev/null)"
+    printf '%s\n' "$assistant_kb_log"
+    if ! grep -q 'ASSISTANT_LIVE_KNOWLEDGE_SUITE_PASSED' <<<"$assistant_kb_log"; then
+      echo "platform_assistant_live_knowledge.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   if [[ "$(basename "$migration")" == *_platform_knowledge_home.sql ]]; then
     knowledge_home_again_log="$(mktemp -t evo-knowledge-home-again.XXXXXX)"
     if docker exec "$container_name" \

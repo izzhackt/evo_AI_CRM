@@ -87,7 +87,7 @@ const { board } = props;
 let page = createElement(TodayNextPage, props);
 const root = createRoot(document.getElementById("root"));
 window.__pushes = [];
-const router = { push(href) { window.__pushes.push(href); }, refresh() { window.__serve(); }, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {} };
+const router = { push(href) { window.__pushes.push(href); }, refresh() { (window.__refreshHook || window.__serve)(); }, replace() {}, back() {}, forward() {}, prefetch() {}, hmrRefresh() {} };
 // Роутер Next: новый адрес доходит до useSearchParams, сама страница от этого не перерисовывается (тот же элемент).
 function render() {
   root.render(
@@ -656,6 +656,20 @@ async function main() {
     await list.getByRole("link", { name: "Лид 2" }).waitFor();
     report("d1440: one person's list has no owner column", !(await list.locator("thead th").allInnerTexts()).includes("Ответственный") && (await list.locator("header").innerText()).includes(person.label), await list.innerText());
     report("d1440: console clean (sales)", errors.length === 0, errors);
+    await context.close();
+  }
+  // «Повторить» после сбоя: кнопка занята, пока не приедет новый ответ, а потом на её месте карточка.
+  {
+    const { context, page, errors } = await open(todayPages["sales-conversion-failed"], "d1440", "");
+    const retry = page.getByRole("button", { name: "Повторить" });
+    await page.evaluate(() => { window.__refreshHook = window.__refreshSales; });
+    await retry.click();
+    await page.locator("[data-today-tabs] a", { hasText: "(новое)" }).first().waitFor({ timeout: 5000 });
+    report("d1440: «Повторить» stays busy until the numbers arrive", await retry.isDisabled(), null);
+    await page.evaluate((value) => window.__resolveSales(value), today["sales-conversion-head"].sales);
+    const returned = await page.locator("[data-today-sales=team]").waitFor({ timeout: 5000 }).then(() => true, () => false);
+    report("d1440: a successful retry brings the card back", returned, null);
+    report("d1440: console clean (sales retry)", errors.length === 0, errors);
     await context.close();
   }
   await browser.close();

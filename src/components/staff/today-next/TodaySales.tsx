@@ -21,7 +21,7 @@ import { useTodayView } from "./useTodayView";
  * «Лиды и конверсия» над очередью отдела продаж (31.12.2026). Цифры трёх периодов уже на странице: период, источник и вкладка
  * человека только выбирают строки. Вкладка не про продажи — карточки нет. Что видит смотрящий (отдел или свои), решила база.
  */
-export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: Exclude<TodaySalesRead, { status: "hidden" }> }>) {
+export function TodaySales({ board, read, refreshing }: Readonly<{ board: TodayBoard; read: Exclude<TodaySalesRead, { status: "hidden" }>; refreshing: boolean }>) {
   const router = useRouter();
   const [retrying, retry] = useTransition();
   const { selection, asked } = useTodayView(board);
@@ -32,7 +32,7 @@ export function TodaySales({ board, read }: Readonly<{ board: TodayBoard; read: 
     return (
       <p role="alert" className="flex min-h-11 flex-wrap items-center gap-x-3 rounded-card border border-border bg-surface px-4 py-1 t-body-compact" data-today-sales="unavailable">
         <span className="text-danger">Лиды и конверсия не прочитались.</span>
-        <Button variant="link" className="px-0" disabled={retrying} onClick={() => retry(() => router.refresh())}>Повторить</Button>
+        <Button variant="link" className="px-0" disabled={retrying || refreshing} onClick={() => retry(() => router.refresh())}>Повторить</Button>
       </p>
     );
   }

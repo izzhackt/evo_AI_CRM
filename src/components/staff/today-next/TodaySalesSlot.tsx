@@ -17,9 +17,10 @@ type Props = Readonly<{ board: TodayBoard; read: Promise<TodaySalesRead> }>;
 
 /**
  * Первый ответ приезжает потоком (`use`), а после обновления страницы прежние цифры остаются, пока не приедут новые:
- * `router.refresh()` — переход React, и `use()` нового обещания задержал бы вместе с карточкой всю очередь.
+ * `router.refresh()` — переход React, и `use()` нового обещания задержал бы вместе с карточкой всю очередь. Второе значение — «новые
+ * цифры ещё едут».
  */
-function useStreamed<T>(read: Promise<T>): T {
+function useStreamed<T>(read: Promise<T>): readonly [T, boolean] {
   const [first] = useState(read);
   const initial = use(first);
   const [latest, setLatest] = useState({ read: first, value: initial });
@@ -29,7 +30,7 @@ function useStreamed<T>(read: Promise<T>): T {
     void read.then((value) => { if (current) setLatest({ read, value }); });
     return () => { current = false; };
   }, [read, latest.read]);
-  return latest.value;
+  return [latest.value, read !== latest.read];
 }
 
 function Loading({ label }: Readonly<{ label: string }>) {
@@ -42,8 +43,8 @@ function Loading({ label }: Readonly<{ label: string }>) {
 }
 
 function Card({ board, read }: Props) {
-  const value = useStreamed(read);
-  return value.status === "hidden" ? null : <TodaySales board={board} read={value} />;
+  const [value, refreshing] = useStreamed(read);
+  return value.status === "hidden" ? null : <TodaySales board={board} read={value} refreshing={refreshing} />;
 }
 
 /**
@@ -61,7 +62,7 @@ export function TodaySalesSlot({ board, read }: Props) {
 }
 
 function List({ board, read, list }: Props & Readonly<{ list: SalesList }>) {
-  const value = useStreamed(read);
+  const [value] = useStreamed(read);
   const { selection, asked } = useTodayView(board);
   const back = todayHref(selection.who, asked);
   const owner = value.status === "available" ? salesOwner(value.data.scope, board, selection, value.actorMembershipId) : null;

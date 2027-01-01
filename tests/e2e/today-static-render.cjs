@@ -818,7 +818,7 @@ async function pageJson() {
 /** Свойства страницы по сценариям — для tests/e2e/ui-next-today-client.cjs (тот же компонент в Chromium). */
 async function nextProps() {
   const out = {};
-  for (const name of ["head-sales", "admin", "partial", "empty-admissions", "sales-conversion-head"]) {
+  for (const name of ["head-sales", "admin", "partial", "empty-admissions", "sales-conversion-head", "sales-conversion-failed"]) {
     const { props } = await buildNextPage(name);
     // Промис в JSON не уходит: отдаётся значение, стенд браузера снова делает из него промис.
     out[name] = props.sales ? { ...props, sales: await props.sales } : props;

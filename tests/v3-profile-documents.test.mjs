@@ -485,6 +485,7 @@ function documentsClient(router) {
     if (id === "next/link") return { default: () => null };
     if (id === "next/navigation") return { useRouter: () => router };
     if (id === "@/components/icons") return { Icon: () => null };
+    if (id === "@/components/staff/blocks/keep-form-values") return compile("src/components/staff/blocks/keep-form-values.ts", () => undefined);
     if (id === "@/components/ui") {
       return { btnGhostCls: "btn-ghost", inputCls: "input", fieldLabelCls: "label" };
     }

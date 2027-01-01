@@ -254,8 +254,9 @@ test("one shell: no top bar; menu holds create, bell, preview exit and account; 
       assert.doesNotMatch(html, /data-testid="preview-active"/u, name);
       assert.match(html, /aria-label="Уведомления: 3 непрочитанных"/u, `${name}: bell with count`);
       assert.match(html, /aria-label="Ещё: меню, непрочитанных уведомлений — 3"/u, `${name}: count reaches «Ещё»`);
-      assert.match(html, /<a class="v3-raised [^"]*text-fg-2[^"]*" href="\/tasks\?create=staff">/u, `${name}: neutral «Создать задачу»`);
-      assert.doesNotMatch(html, /<a class="[^"]*bg-accent[^"]*" href="\/tasks\?create=staff">/u, `${name}: never red`);
+      const [create = ""] = html.match(/<a [^>]*href="\/tasks\?create=staff"[^>]*>/u) ?? [];
+      assert.match(create, /class="v3-raised [^"]*text-fg-2/u, `${name}: neutral «Создать задачу»`);
+      assert.doesNotMatch(create, /bg-accent/u, `${name}: never red`);
     }
   }
   // Меню одно на всех страницах (решение владельца 06.11.2026): доски — те же 260 px с подписями, что и остальные

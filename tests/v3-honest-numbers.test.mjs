@@ -407,6 +407,7 @@ const transition = compile("src/components/staff/profile/ProfileSalesTransition.
   if (id === "@/components/ui") return ui;
   if (id === "@/components/icons") return icons;
   if (id === "@/components/staff/Pill") return pill;
+  if (id === "@/components/staff/blocks/keep-form-values") return compile("src/components/staff/blocks/keep-form-values.ts");
   if (id === "@/lib/platform-student-handoff-actions") return { mutatePlatformLeadAdmissionsGateAction: inert };
   if (id === "@/lib/platform-handoff-acknowledgement-actions") return { respondToHandoffAction: inert };
   if (id === "./handoff-strip-view") return stripView;

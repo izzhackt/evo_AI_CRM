@@ -36,6 +36,7 @@ import { ViewAsMenu } from "./src/components/staff/view-as/ViewAsMenu.tsx";
 import { LoginForm } from "./src/components/AuthForms.tsx";
 import { InboxMessageMedia } from "./src/components/staff/inbox/InboxMessageMedia.tsx";
 import { ApplicationCreateDialog } from "./src/components/staff/profile/ApplicationCreateDialog.tsx";
+import { ProfileAdmissionsWorkspacePanel } from "./src/components/staff/profile/ProfileAdmissionsWorkspace.tsx";
 import { ProfileDocumentsClient } from "./src/components/staff/profile/ProfileDocumentsClient.tsx";
 import { StaffRoleCommandForm } from "./src/components/staff/settings/StaffRoleForms.tsx";
 // Настоящая форма команды ролей с причиной и галочкой проверки.
@@ -63,7 +64,7 @@ function BoardProbe(props) {
     createElement("p", { role: "status" }, board.moveText ?? ""),
     createElement("span", { "data-narrow": "" }, board.narrowStage));
 }
-const COMPONENTS = { ApplicationCreateDialog, InboxMessageMedia, LoginForm, ProfileDocumentsClient, RoleFormProbe, ApplicationDecision, BoardProbe, ChineseLessonForm, FinanceEntryForm, GuardProbe, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
+const COMPONENTS = { ApplicationCreateDialog, ProfileAdmissionsWorkspacePanel, InboxMessageMedia, LoginForm, ProfileDocumentsClient, RoleFormProbe, ApplicationDecision, BoardProbe, ChineseLessonForm, FinanceEntryForm, GuardProbe, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
 const app = createRoot(document.getElementById("root"));
 const noop = () => {};
 window.__mount = (name, props) => app.render(createElement(COMPONENTS[name], {
@@ -763,5 +764,50 @@ test("a refused role change keeps the reason and the confirmation tick", async (
   await callCount(page, "staffRolesAction", 2);
   const second = (await calls("staffRolesAction"))[1].args[1];
   assert.deepEqual([second.reason, second.confirm_impact], ["пробная причина", "yes"]);
+  assert.deepEqual(errors, []);
+});
+
+test("«Партнёр и решение» of a university row posts that application's fields; without the right there is no form", async (t) => {
+  const kit = await open(t);
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  const application = {
+    organizationId: ID(9), universityApplicationId: ID(2), version: "3", studentCaseId: ID(1), studentDisplayName: "Тест Студентов",
+    targetCountry: "MY", targetDegree: "bachelor", programDirection: null, intake: null, institutionName: "Вымышленный университет",
+    programName: "Информатика", isPrimary: true, universityDeadlineOn: null, country: "MY", degree: "bachelor", status: "preparation",
+    latestEvidenceReference: null, createdAt: "2026-12-01T08:00:00Z", updatedAt: "2026-12-01T08:00:00Z",
+    responsibleSalesDisplayName: null, currentCuratorDisplayName: null, documentCount: 0, openDocumentCount: 0, taskCount: 0,
+    openTaskCount: 0, paymentObligationCount: 0, outstandingPaymentObligationCount: 0, createdByMembershipId: ID(8), createdByDisplayName: null,
+  };
+  const ids = (tail) => ({ [ID(2)]: ID(tail) });
+  const props = {
+    actor: { systemRole: "admin", presentationRole: null, organizationId: ID(9), membershipId: ID(8), permissionKeys: [] },
+    workspace: {
+      studentCaseId: ID(1), caseState: "active", applications: [application], applicationIntakes: {},
+      requestIds: { partnerDetails: ids(4), changeStatus: ids(5), applicationDetails: ids(6), applicationIntake: ids(7) },
+    },
+    nowIso: "2027-01-01T06:00:00Z",
+    partnerDetails: [{ applicationId: ID(2), version: "3", partnerContact: "Партнёр Выдуманный", externalLink: null, decisionReference: null, decisionNote: null }],
+  };
+  await mount("ProfileAdmissionsWorkspacePanel", props);
+  const row = page.getByTestId("v3-profile-application");
+  assert.match(await row.textContent(), /Партнёр: Партнёр Выдуманный/);
+  await row.getByRole("button", { name: "Ещё: Вымышленный университет" }).click();
+  await row.getByTestId("v3-application-menu").getByRole("button", { name: "Партнёр и решение" }).click();
+  const form = row.locator('[data-row-panel="partner"]');
+  await form.getByLabel("Номер / ссылка решения").fill("Р-1");
+  await form.getByLabel("Заметка о решении").fill("Ждём письмо");
+  await form.getByRole("button", { name: "Сохранить" }).click();
+  await page.waitForFunction(() => window.__calls.some((call) => call.name === "updateApplicationPartnerDetailsAction"));
+  const [sent] = await calls("updateApplicationPartnerDetailsAction");
+  assert.deepEqual(sent.args[1], {
+    application_id: ID(2), student_case_id: ID(1), request_id: ID(4), expected_version: "3",
+    partner_contact: "Партнёр Выдуманный", external_link: "", decision_reference: "Р-1", decision_note: "Ждём письмо",
+  });
+
+  // Без права «Заявки» сохранённое видно, а «⋯» нет.
+  await mount("ProfileAdmissionsWorkspacePanel", { ...props, actor: { ...props.actor, systemRole: "staff" } });
+  await row.getByRole("button", { name: "Ещё: Вымышленный университет" }).waitFor({ state: "detached" });
+  assert.match(await row.textContent(), /Партнёр: Партнёр Выдуманный/);
   assert.deepEqual(errors, []);
 });

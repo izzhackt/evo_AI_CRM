@@ -50,6 +50,7 @@ const component = compile("src/components/staff/profile/ProfileSalesTransition.t
   if (id === "@/components/ui") return ui;
   if (id === "@/components/icons") return icons;
   if (id === "@/components/staff/Pill") return pill;
+  if (id === "@/components/staff/blocks/keep-form-values") return compile("src/components/staff/blocks/keep-form-values.ts");
   if (id === "@/lib/platform-student-handoff-actions") return {
     mutatePlatformLeadAdmissionsGateAction: unavailableAction,
   };

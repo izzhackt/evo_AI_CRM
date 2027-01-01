@@ -396,7 +396,7 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
         { conversationId: ID(1), considered: 3, answered: 2, finalPhrase: true, callDate: "2026-10-06", statuses: { shadow: 3 },
           reasons: { limit_chat_hour: 1 }, qualification: { country: "Малайзия", grade_or_age: "11 класс", call_time: "после 18:00", phone: "+996" },
           taskId: null, taskSkipped: false, hidden: false },
-        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3, some_new_reason: 1 } },
+        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3, some_new_reason: 1, another_new_reason: 2 } },
       ],
     },
     shadowNights: 1,
@@ -411,6 +411,8 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
   assert.deepEqual(hidden.qualification, {});
   assert.deepEqual(hidden.reasons.map((reason) => reason.ru).sort(),
     ["В сообщении только медиа", "Другая причина", "Сотрудник отвечал или был активен в чате последние 15 минут"]);
+  // Два незнакомых кода — одна строка с общей суммой, а не две одинаковые.
+  assert.deepEqual(hidden.reasons.filter((reason) => reason.ru === "Другая причина").map((reason) => reason.count), [3]);
   assert.deepEqual(read.summary.counts, { conversations: 2, considered: 5, answered: 2, finalPhrases: 1 });
   assert.equal(read.summary.shadow, true);
   assert.deepEqual(normalizeAiAutosendSummary({ summary: null, shadowNights: 0 }), { summary: null, shadowNights: 0 });

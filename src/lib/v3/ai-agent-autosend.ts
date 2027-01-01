@@ -333,10 +333,25 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   blocked: "ИИ-модель отклонила запрос",
   budget: "Исчерпан месячный лимит ИИ",
   server_switch_off: "Отправка выключена на сервере",
+  not_live_test: "Чат убран из списка живого теста",
+  receive_only: "WhatsApp подключён только на чтение",
+  wazzup_ai_off: "Тексты чатов Wazzup не передаются в ИИ-модель",
+  error: "Пропущено агентом",
 });
 /** Незнакомый код базы на экран не выводится: говорим общими словами. */
 export function aiAutosendReasonRu(code: string): string {
   return Object.hasOwn(AI_AUTOSEND_REASON_RU, code) ? AI_AUTOSEND_REASON_RU[code]! : "Другая причина";
+}
+/** Причины чата в сводке: одна подпись — одна строка, незнакомые коды вместе идут в «Другая причина». */
+function reasonCounts(reasons: Record<string, unknown>): readonly Readonly<{ ru: string; count: number }>[] {
+  const counts = new Map<string, number>();
+  for (const [code, value] of Object.entries(reasons)) {
+    const times = int(value, 1, 1_000_000);
+    if (!CODE.test(code) || !times) continue;
+    const ru = aiAutosendReasonRu(code);
+    counts.set(ru, (counts.get(ru) ?? 0) + times);
+  }
+  return Object.freeze(Array.from(counts, ([ru, count]) => Object.freeze({ ru, count })).sort((left, right) => right.count - left.count));
 }
 
 export const AI_AUTOSEND_COPY = Object.freeze({
@@ -826,10 +841,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
           considered: count(item.considered),
           answered: count(item.answered),
           finalPhrase: item.finalPhrase === true,
-          reasons: Object.freeze(Object.entries(reasons).flatMap(([code, n]) => {
-            const times = int(n, 1, 1_000_000);
-            return CODE.test(code) && times ? [Object.freeze({ ru: aiAutosendReasonRu(code), count: times })] : [];
-          }).sort((left, right) => right.count - left.count)),
+          reasons: reasonCounts(reasons),
           callDate: !hidden && typeof item.callDate === "string" && DATE.test(item.callDate) ? item.callDate : null,
           taskId: hidden ? null : uuid(item.taskId),
           taskSkipped: !hidden && item.taskSkipped === true,

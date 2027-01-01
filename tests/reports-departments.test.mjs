@@ -78,6 +78,7 @@ test("the finance page shows «Отчёт поступления» after «От�
       "@/lib/v3/student-receipts-source": { readStudentReceiptQueue: async () => null },
       "@/components/staff/sales-next/SalesTabView": { SalesTabView },
       "@/components/staff/finance-next/DepartmentsTabView": { DepartmentsTabView },
+      "@/components/staff/finance-next/expenses/ExpensesTabView": { ExpensesTabView: () => null },
     });
     const element = await load("src/app/(staff)/finance/page.tsx").default({ searchParams: Promise.resolve({ tab }) });
     const tabs = element.props.tabs ? renderToStaticMarkup(element.props.tabs) : "";
@@ -86,7 +87,7 @@ test("the finance page shows «Отчёт поступления» after «От�
   for (const tab of ["admissions", "departments"]) {
     const forAdmin = await page(admin, tab);
     assert.equal(forAdmin.type, DepartmentsTabView, `tab=${tab}`);
-    assert.deepEqual(forAdmin.labels, ["Главное", "Отчёт продаж", "Отчёт поступления"], `tab=${tab}`);
+    assert.deepEqual(forAdmin.labels, ["Главное", "Отчёт продаж", "Отчёт поступления", "Расходы"], `tab=${tab}`);
     const preview = await page({ ...admin, presentationRole: "sales" }, tab);
     assert.ok(!preview.labels.includes("Отчёт поступления"));
     const forSales = await page(salesperson, tab);

@@ -20,6 +20,7 @@ import { searchCommandPaletteAction } from "@/lib/v3/command-palette-actions";
 import type { V3Navigation, V3NavigationLinkId } from "@/lib/v3/navigation";
 import { LINK_ICONS } from "@/lib/v3/shell-tabs";
 
+import { mayLeave } from "../ai-agents/useDirtyGuard";
 import { openTaskComposer } from "../tasks/task-composer-context";
 import { taskComposerAccess } from "../tasks/task-composer-access";
 import { openKeyboardHelp } from "./KeyboardHelpDialog";
@@ -207,6 +208,8 @@ export function CommandPalette({ actor, navigation }: Readonly<{ actor: ActivePl
       openTaskComposer();
       return;
     }
+    // Несохранённые поля карточки: переход из поиска спрашивает так же, как ссылка (№43).
+    if (!mayLeave()) { hide(); return; }
     hide(false);
     router.push(option.target.href);
   }

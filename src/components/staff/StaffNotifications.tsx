@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
+import { mayLeave } from "@/components/staff/ai-agents/useDirtyGuard";
 import { placeMenu } from "@/components/staff/board/menu-position";
 import { loadStaffNotificationsAction, markAllStaffNotificationsReadAction, markStaffNotificationReadAction } from "@/lib/v3/staff-notification-actions";
 import type { StaffNotification, StaffNotificationCursor, StaffNotificationPage } from "@/lib/platform-staff-notifications-contract";
@@ -217,6 +218,8 @@ export function StaffNotifications({ initialPage, onCountChange, onChatUnreadCha
     if (owedReload.current && mutationsInFlight.current === 0) { owedReload.current = false; void load(); }
   }
   async function openItem(item: StaffNotification) {
+    // Несохранённые поля на странице: спрашиваем до того, как отметить уведомление прочитанным.
+    if (!mayLeave()) return;
     setBusy(true); mutationsInFlight.current++;
     try {
       const result = await markStaffNotificationReadAction(item.id);

@@ -11,7 +11,7 @@ import { useDirtyGuard } from "../../ai-agents/useDirtyGuard";
 import { saleConditionsOverpayment } from "../../blocks/overpayment";
 import { SaveConfirm, useSaveConfirm } from "../../blocks/SaveConfirm";
 
-import { ageWarning, fieldIssue, type FieldIssue } from "./lead-field-checks";
+import { ageWarning, fieldIssue, zeroSumWarning, type FieldIssue } from "./lead-field-checks";
 import { FIELD_ACTIONS, FIELD_LINK } from "./lead-field-styles";
 import { dirtyGroups, fieldValues, groupPayload, LEAVE_CONFIRM, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields";
 import { LeadFieldRow } from "./LeadFieldRow";
@@ -100,7 +100,8 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
   const row = (spec: (typeof PRIMARY_FIELDS)[number]) => (
     <LeadFieldRow key={spec.key} spec={spec} values={values} formId={formId} readOnly={readOnly} disabled={pending} onChange={change}
       issue={issue?.key === spec.key ? issue.message : null}
-      warning={spec.key === "student_age" ? ageWarning(saved[spec.key] ?? "", values[spec.key] ?? "") : null}
+      warning={spec.key === "student_age" ? ageWarning(saved[spec.key] ?? "", values[spec.key] ?? "")
+        : spec.key === "service_cost_raw" ? zeroSumWarning(saved[spec.key] ?? "", values[spec.key] ?? "") : null}
       extra={spec.kind === "date" && today ? <Button type="button" variant="ghost" className="h-8 px-1.5 pointer-coarse:h-11" disabled={pending} onClick={() => change(spec.key, today)}>Сегодня</Button> : null} />
   );
 

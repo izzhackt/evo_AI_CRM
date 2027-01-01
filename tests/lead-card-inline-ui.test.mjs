@@ -20,6 +20,8 @@ import { LeadFields } from "./src/components/staff/profile/card/LeadFields.tsx";
 import { LeadOwnerField } from "./src/components/staff/profile/card/LeadOwnerField.tsx";
 import { LeadStageSelect } from "./src/components/staff/profile/card/LeadStageSelect.tsx";
 import { LeadStepField } from "./src/components/staff/profile/card/LeadStepField.tsx";
+import { mayLeave } from "./src/components/staff/ai-agents/useDirtyGuard.ts";
+window.__mayLeave = mayLeave;
 const { conditions, lead, stages, owners, readOnly } = window.__SETUP;
 createRoot(document.getElementById("root")).render(<>
   <LeadStageSelect lead={lead} stages={stages} stageTitle="Лид распределён" />
@@ -350,11 +352,11 @@ test("стоимость ниже оплаченного: сначала воп�
   assert.equal(other.field_group, "student");
 });
 
-test("возраст: новый ввод вне 3–99 — подсказка без запрета; записанное раньше не трогаем", async (t) => {
+test("возраст: новый ввод вне 5–99 — подсказка без запрета; записанное раньше не трогаем", async (t) => {
   const view = await open(t, { studentAge: "abc" });
   if (!view) return;
   const age = view.fields.getByLabel("Возраст");
-  const hint = view.fields.getByText("Проверьте возраст: обычно это число от 3 до 99.");
+  const hint = view.fields.getByText("Проверьте возраст: обычно это число от 5 до 99.");
   assert.equal(await hint.count(), 0, "старое значение без подсказки");
   await age.fill("999");
   await hint.waitFor();
@@ -389,6 +391,40 @@ test("уход с несохранённым полем или шагом спр
   await away.click();
   await view.page.waitForURL("http://localhost:4173/pipeline");
   assert.equal(asked.length, 2, "без правок уходим без вопроса");
+});
+
+test("«Назад» браузера и переход из кода с набранным спрашивают; отказ оставляет на карточке", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const asked = [];
+  let answer = "dismiss";
+  view.page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer === "accept" ? dialog.accept() : dialog.dismiss()); });
+  // Предыдущая запись истории — «/», карточка — «/lead». Слушатель вместо Next считает, дошёл ли до него возврат.
+  await view.page.evaluate(() => {
+    window.history.pushState({ card: true }, "", "/lead");
+    window.__popped = 0;
+    window.addEventListener("popstate", () => { window.__popped += 1; });
+  });
+  assert.equal(await view.page.evaluate(() => window.__mayLeave()), true);
+  assert.deepEqual(asked, [], "без правок переход из кода не спрашивает");
+  const name = view.fields.getByLabel("Имя ученика");
+  await name.fill("Айбек Тестовый");
+  assert.equal(await view.page.evaluate(() => window.__mayLeave()), false);
+  const back = async () => {
+    const dialog = view.page.waitForEvent("dialog");
+    await view.page.evaluate(() => window.history.back());
+    await dialog;
+  };
+  await back();
+  await view.page.waitForFunction(() => window.location.pathname === "/lead");
+  assert.equal(await name.inputValue(), "Айбек Тестовый");
+  assert.equal(await view.page.evaluate(() => window.__popped), 0, "отменённый возврат не доходит до Next");
+  answer = "accept";
+  // Второй раз браузер даёт отменить только после нового щелчка.
+  await name.click();
+  await back();
+  await view.page.waitForFunction(() => window.location.pathname === "/" && window.__popped === 1);
+  assert.deepEqual(asked, Array(3).fill("Есть несохранённые изменения. Уйти?"));
 });
 
 test("дата шага в прошлом или далёкий год — предупреждение под полем, сохранить можно", async (t) => {

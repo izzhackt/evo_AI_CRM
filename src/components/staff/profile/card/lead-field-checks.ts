@@ -4,6 +4,7 @@
  */
 import { LEAD_SALE_CONDITION_GROUP_KEYS } from "../../../../lib/lead-sale-conditions-contract.ts";
 import { toMinor } from "../../../../lib/lead-sale-conditions-form-values.ts";
+import { isStudentAge, STUDENT_AGE } from "../../../../lib/student-age.ts";
 import { dirtyGroups, MORE_FIELDS, PRIMARY_FIELDS, type LeadFieldValues } from "./lead-fields.ts";
 
 export type FieldIssue = Readonly<{ key: string; message: string }>;
@@ -33,6 +34,11 @@ export function fieldIssue(saved: LeadFieldValues, values: LeadFieldValues): Fie
 /** Только для нового ввода: то, что пришло из amoCRM, не трогаем. Не запрет — сохранить можно. */
 export function ageWarning(saved: string, value: string): string | null {
   const age = value.trim();
-  if (age === "" || value === saved) return null;
-  return /^\d{1,2}$/u.test(age) && Number(age) >= 3 ? null : "Проверьте возраст: обычно это число от 3 до 99.";
+  if (age === "" || value === saved || isStudentAge(age)) return null;
+  return `Проверьте возраст: обычно это число от ${STUDENT_AGE.min} до ${STUDENT_AGE.max}.`;
+}
+
+/** Тоже только подсказка: «Сумма» 0 у нового ввода — почти всегда опечатка (п. 44). */
+export function zeroSumWarning(saved: string, value: string): string | null {
+  return value !== saved && toMinor(value) === "0" ? "Сумма 0 — проверьте, так ли это." : null;
 }

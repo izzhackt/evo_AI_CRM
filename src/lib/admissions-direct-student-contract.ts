@@ -14,6 +14,7 @@ import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./plat
 import { moneyInputProblem, moneyInputWords } from "./money-input.ts";
 import { formatFullPhone } from "./phone-display.ts";
 import { bishkekDay } from "./platform-organization-time.ts";
+import { isStudentAge, STUDENT_AGE } from "./student-age.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
   PLATFORM_APPLICATION_DEGREES,
@@ -349,7 +350,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   const ageText = draft.age.trim();
   const age = ageText === "" ? undefined : Number(ageText);
   // Возраст нужен только без даты рождения: с датой поле выключено и не отправляется.
-  if (!birthDate && age !== undefined && (!/^\d{1,2}$/u.test(ageText) || age < 5 || age > 99)) errors.age = "Возраст: целое число от 5 до 99.";
+  if (!birthDate && age !== undefined && !isStudentAge(ageText)) errors.age = `Возраст: целое число от ${STUDENT_AGE.min} до ${STUDENT_AGE.max}.`;
 
   const parentFirstName = text("parentFirstName");
   const parentLastName = text("parentLastName");
@@ -479,7 +480,7 @@ export function parseAdmissionsDirectPayload(input: unknown): AdmissionsDirectPa
     || typeof student.name !== "string" || !optionalText(student.name, 200)
     || !optionalText(student.firstName, 60) || !optionalText(student.lastName, 60) || !optionalText(student.phone, 40)
     || !optionalText(student.email, 120) || !(student.birthDate === undefined || (typeof student.birthDate === "string" && isCalendarDate(student.birthDate)))
-    || !(student.age === undefined || (Number.isInteger(student.age) && (student.age as number) >= 5 && (student.age as number) <= 99))) return null;
+    || !(student.age === undefined || (Number.isInteger(student.age) && (student.age as number) >= STUDENT_AGE.min && (student.age as number) <= STUDENT_AGE.max))) return null;
   if (parent !== undefined && (!isRecord(parent) || !exactKeys(parent, ["relation", "firstName", "lastName", "phone"])
     || (parent.relation !== "mother" && parent.relation !== "father")
     || !optionalText(parent.firstName, 60) || !optionalText(parent.lastName, 60) || !optionalText(parent.phone, 40))) return null;

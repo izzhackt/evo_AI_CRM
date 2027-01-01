@@ -9,7 +9,7 @@ import { storedPhoneText } from "../src/lib/admissions-direct-student-contract.t
 import { toMinor } from "../src/lib/lead-sale-conditions-form-values.ts";
 import { dateWarning } from "../src/lib/date-warnings.ts";
 import { leadTimelineLine } from "../src/lib/v3/wording.ts";
-import { ageWarning, fieldIssue } from "../src/components/staff/profile/card/lead-field-checks.ts";
+import { ageWarning, fieldIssue, zeroSumWarning } from "../src/components/staff/profile/card/lead-field-checks.ts";
 import { fieldValues } from "../src/components/staff/profile/card/lead-fields.ts";
 import { leadMoney } from "../src/components/staff/profile/lead-work-view.ts";
 
@@ -54,10 +54,16 @@ test("один вид суммы на карточке и в панели лид
   assert.deepEqual([values.service_cost_raw, values.paid_raw, values.conditions_budget_raw], ["1 500,50", "600", ""]);
 });
 
-test("возраст: подсказка только на новый ввод вне 3–99", () => {
-  for (const wrong of ["abc", "-5", "999", "2", "17 лет"]) assert.match(ageWarning("", wrong) ?? "", /от 3 до 99/u, wrong);
-  for (const fine of ["3", "17", "99", ""]) assert.equal(ageWarning("", fine), null, fine);
+test("возраст: подсказка только на новый ввод вне 5–99, как в «Новом студенте»", () => {
+  for (const wrong of ["abc", "-5", "999", "4", "100", "17 лет"]) assert.match(ageWarning("", wrong) ?? "", /от 5 до 99/u, wrong);
+  for (const fine of ["5", "17", "99", ""]) assert.equal(ageWarning("", fine), null, fine);
   assert.equal(ageWarning("abc", "abc"), null, "старое значение из amoCRM не трогаем");
+});
+
+test("«Сумма» 0: подсказка только на новый ввод", () => {
+  for (const zero of ["0", "0,00", "0.0"]) assert.notEqual(zeroSumWarning("", zero), null, zero);
+  for (const other of ["", "1", "0,01", "abc"]) assert.equal(zeroSumWarning("", other), null, other);
+  assert.equal(zeroSumWarning("0", "0"), null, "старое значение не трогаем");
 });
 
 test("предупреждения о датах: прошлое, далёкий год, просроченный паспорт; сегодня и пустое — без них", () => {

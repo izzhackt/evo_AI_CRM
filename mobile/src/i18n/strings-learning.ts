@@ -5,6 +5,7 @@ export const LEARN_RU = {
   "learn.back": "Назад",
   "learn.testExitTitle": "Выйти из теста?",
   "learn.testExitBody": "Таймер продолжит идти, ответы сохранены. Вернуться можно с экрана CSCA.",
+  "learn.testExitUnsent": "Нет связи: последние ответы ещё не отправлены. Если выйти сейчас, они могут потеряться.",
   "learn.testExitStay": "Остаться",
   "learn.testExitLeave": "Выйти",
   // Тексты теста на время без слов веба «в другой вкладке» и «Обновите страницу» (в приложении вкладок и страниц нет).
@@ -67,6 +68,7 @@ export const LEARN_KY: Readonly<Record<LearnStringKey, string>> = {
   "learn.back": "Артка",
   "learn.testExitTitle": "Тесттен чыгасызбы?",
   "learn.testExitBody": "Таймер иштей берет, жооптор сакталган. CSCA экранынан кайра кире аласыз.",
+  "learn.testExitUnsent": "Байланыш жок: акыркы жооптор жөнөтүлө элек. Азыр чыксаңыз, алар жоголушу мүмкүн.", // KY: needs native proofreading
   "learn.testExitStay": "Калуу",
   "learn.testExitLeave": "Чыгуу",
   "learn.testConflict": "Аракет башка түзмөктө өзгөрдү. Сакталган жооптор көрсөтүлдү.", // KY: needs native proofreading

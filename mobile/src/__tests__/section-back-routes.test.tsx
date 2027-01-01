@@ -32,7 +32,8 @@ import { LangProvider } from "@/i18n/LangProvider";
 import { useFocusEffect } from "@/lib/focus";
 import type { RpcTransport } from "@/lib/rpc";
 import { reportTopNoticeHeight } from "@/shell/top-chrome";
-import { useOpenSection } from "@/shell/open-section";
+import { holdSection } from "@/shell/held-sections";
+import { switchToSection, useOpenSection } from "@/shell/open-section";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 jest.mock("@/lib/focus", () => jest.requireActual("@/lib/focus"));
@@ -158,6 +159,16 @@ function CscaRoot() {
     </>
   );
 }
+/** Тест с неотправленными ответами: удерживает раздел так же, как `TestScreen`; отпускает тест сам проверяющий. */
+let releaseHeldTest: () => void = () => undefined;
+function HeldTest() {
+  const navigation = useNavigation();
+  useEffect(() => {
+    releaseHeldTest = holdSection("csca", () => switchToSection(navigation, "csca"));
+    return () => releaseHeldTest();
+  }, [navigation]);
+  return <Text testID="route-csca-test">test</Text>;
+}
 /** Оглавление «Учёба»: кнопки входа в «Английский» и «Университеты» (с 02.12.2026 вузы здесь, а не в «Ещё») с начала (`useOpenSection`). */
 function StudyHub() {
   const open = useOpenSection();
@@ -168,6 +179,9 @@ function StudyHub() {
       </Pressable>
       <Pressable testID="open-universities" onPress={() => open("universities", "/universities")}>
         <Text>universities</Text>
+      </Pressable>
+      <Pressable testID="open-csca" onPress={() => open("csca", "/csca")}>
+        <Text>csca</Text>
       </Pressable>
     </>
   );
@@ -229,6 +243,7 @@ function files() {
     "(app)/csca/_layout": CscaLayoutModule as never,
     "(app)/csca/index": CscaRoot,
     "(app)/csca/lesson/[lessonId]": deeper("csca-lesson", "csca"),
+    "(app)/csca/test/[formId]": HeldTest,
     "(app)/universities/_layout": UniversitiesLayoutModule as never,
     "(app)/universities/index": section("universities"),
     "(app)/universities/[id]": deeper("university", "universities"),
@@ -445,6 +460,31 @@ describe("раздел из оглавления открывается с на�
     expect(stackOf(view.getRouterState() as never, "english")).toEqual(["index"]);
     expect(await pressBack()).toBe("TabBar");
     expect(view.getPathname()).toBe("/study");
+  });
+
+  it("тест с неотправленными ответами: карточка раздела и строка даты открывают его как есть; отпущенный раздел снова открывается с начала", async () => {
+    const view = await mount("/study");
+    await fireEvent.press(screen.getByTestId("open-csca"));
+    await open("/csca/test/f1");
+    const held = ["index", "test/[formId]"];
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(held);
+
+    await open("/study");
+    await fireEvent.press(screen.getByTestId("open-csca"));
+    expect(view.getPathname()).toBe("/csca/test/f1");
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(held);
+
+    // Строка «CSCA: экзамен» на «Главной» (`go`): второй главной раздела поверх теста не появляется.
+    await open("/home");
+    await goFromScreen("/csca?view=about");
+    expect(view.getPathname()).toBe("/csca/test/f1");
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(held);
+
+    await act(async () => releaseHeldTest());
+    await open("/study");
+    await fireEvent.press(screen.getByTestId("open-csca"));
+    expect(view.getPathname()).toBe("/csca");
+    expect(stackOf(view.getRouterState() as never, "csca")).toEqual(["index"]);
   });
 
   // Код-ревью #1636, мутация M12: заглушка `StudyHub` выше сама зовёт `useOpenSection`, и карточка «Университеты» настоящей «Учёбы»

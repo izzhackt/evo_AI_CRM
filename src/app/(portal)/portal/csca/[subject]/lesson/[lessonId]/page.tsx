@@ -54,7 +54,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ sub
   if (loaded === null) {
     return (
       <main className="pt-page cs-page">
-        <p className="cs-back-row"><Link className="cs-back" href={cscaHomeHref(subject)}>{strings.backToHome}</Link></p>
+        <p className="cs-back-row"><Link className="cs-back" href={cscaHomeHref(subject)}>{strings.backToHome} · {strings[`subjectName.${subject}`]}</Link></p>
         <h1 className="pt-page-title">{strings.title}</h1>
         <p role="alert" className="pt-alert">{strings.unavailable}</p>
       </main>
@@ -92,7 +92,7 @@ export default async function CscaLessonPage({ params }: { params: Promise<{ sub
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {strings.backToHome}
+            {strings.backToHome} · {strings[`subjectName.${subject}`]}
           </Link>
         </p>
         <h1 className="pt-page-title">{ky ? meta.title_ky : meta.title_ru}</h1>

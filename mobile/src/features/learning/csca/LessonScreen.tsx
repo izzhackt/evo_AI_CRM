@@ -181,7 +181,7 @@ export function LessonScreen({ lessonId, subject = "math" }: { lessonId: string;
   const meta = view?.lesson.metadata;
   const ky = lang === "ky";
   return (
-    <StackPage header={<SubHeader title={c.backToHome} onBack={back} backLabel={m("learn.back")} testID="lesson-bar" />} testID="lesson-screen">
+    <StackPage header={<SubHeader title={`${c.backToHome} · ${c[`subjectName.${(view && cscaSubjectOfTrack(view.module.track)) || subject}`]}`} onBack={back} backLabel={m("learn.back")} testID="lesson-bar" />} testID="lesson-screen">
       {!view || !meta ? (
         lesson.status === "error" ? (
           <InlineAlert message={m(loadErrorKey(lesson.error))} retryLabel={m("gate.retry")} onRetry={() => void lesson.refetch()} testID="lesson-load-error" />

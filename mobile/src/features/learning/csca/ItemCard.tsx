@@ -76,14 +76,14 @@ function Difficulty({ level }: { level: number }) {
   );
 }
 
-/** Буква варианта в круге: выбранный закрашен цветом действия, разобранный верный и неверный своим цветом. */
+/** Буква варианта в круге: выбранный закрашен цветом текста (красный читался бы как «неверно»), разобранный верный и неверный своим цветом. */
 function Letter({ id, tone }: { id: CscaOptionId; tone: "plain" | "selected" | "ok" | "bad" }) {
   const { tokens } = useTheme();
-  const fill = tone === "selected" ? tokens.accent : tone === "ok" ? tokens.ok : tone === "bad" ? tokens.error : "transparent";
+  const fill = tone === "selected" ? tokens.text : tone === "ok" ? tokens.ok : tone === "bad" ? tokens.error : "transparent";
   const edge = tone === "plain" ? tokens.controlEdge : fill;
   return (
     <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: edge, backgroundColor: fill, alignItems: "center", justifyContent: "center" }}>
-      <Text variant="caption" bold style={{ fontFamily: monoFont("bold"), color: tone === "plain" ? tokens.text2 : tone === "selected" ? tokens.onAccent : tokens.surface }}>
+      <Text variant="caption" bold style={{ fontFamily: monoFont("bold"), color: tone === "plain" ? tokens.text2 : tokens.surface }}>
         {LETTER[id]}
       </Text>
     </View>
@@ -112,8 +112,8 @@ function OptionOpen({ id, label, selected, disabled, onPress, testID }: { id: Cs
         paddingVertical: selected ? 10 : 11,
         borderRadius: INNER_RADIUS,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? tokens.accent : tokens.line,
-        backgroundColor: selected ? tint(tokens.accent, 7) : tokens.surface,
+        borderColor: selected ? tokens.text : tokens.line,
+        backgroundColor: selected ? tint(tokens.text, 6) : tokens.surface,
       }}
     >
       <Letter id={id} tone={selected ? "selected" : "plain"} />

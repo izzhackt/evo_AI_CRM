@@ -36,6 +36,10 @@ import { StackPage, SubHeader, useBack } from "@/features/learning/ui";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
+import { useIsFocused } from "@/lib/focus";
+import { holdSection } from "@/shell/held-sections";
+import { switchToSection } from "@/shell/open-section";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
@@ -70,14 +74,14 @@ export function TestScreen({ formId, attemptId, subject = "math" }: { formId: st
 
   if (attemptId !== null && shown.data === undefined) {
     return (
-      <StackPage header={<SubHeader title={titleFor(lang)} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
+      <StackPage header={<SubHeader title={titleFor(lang)} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
         {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
   }
   if (attemptId === null && !form) {
     return (
-      <StackPage header={<SubHeader title={c.testTitle} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
+      <StackPage header={<SubHeader title={c.testTitle} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
         {home.status === "error" ? <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
@@ -154,7 +158,17 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
     page.toTop();
   }, [stage, page]);
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  usePreventRemove(running && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), m));
+  // Пока сервер не подтвердил ответы, раздел удерживается: с «Учёбы» и «Главной» он откроется на этом тесте, а не с начала
+  // (закрытый тест досылает ответы только один раз, без связи они пропали бы).
+  const unconfirmed = state.saveStatus === "pending" || state.saveStatus === "saving" || state.saveStatus === "retrying";
+  useEffect(
+    () => (running && unconfirmed ? holdSection("csca", () => switchToSection(navigation, "csca")) : undefined),
+    [running, unconfirmed, navigation],
+  );
+  // Спрашиваем только когда ученик уходит с самого экрана теста: вопрос с другой вкладки всплывал бы поверх чужого экрана.
+  const focused = useIsFocused();
+  const unsent = state.saveStatus === "retrying";
+  usePreventRemove(running && focused && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), unsent, m));
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !running });
   }, [navigation, running]);
@@ -164,7 +178,7 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
 
   return (
     <StackPage
-      header={<SubHeader title={title} onBack={back} backLabel={c.backToHome} testID="test-title" right={running && state.remaining !== null ? <Clock state={state} /> : undefined} />}
+      header={<SubHeader title={title} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" right={running && state.remaining !== null ? <Clock state={state} /> : undefined} />}
       testID="test-screen"
       scrollRef={scroller}
       onScrollY={page.onScrollY}
@@ -176,9 +190,9 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
   );
 }
 
-/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. */
-function confirmLeave(session: CscaTestSession, back: () => void, m: (key: MobileStringKey) => string) {
-  Alert.alert(m("learn.testExitTitle"), m("learn.testExitBody"), [
+/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. Без связи вопрос честно говорит, что не всё ушло. */
+function confirmLeave(session: CscaTestSession, back: () => void, unsent: boolean, m: (key: MobileStringKey) => string) {
+  Alert.alert(m("learn.testExitTitle"), m(unsent ? "learn.testExitUnsent" : "learn.testExitBody"), [
     { text: m("learn.testExitStay"), style: "cancel" },
     {
       text: m("learn.testExitLeave"),
@@ -314,7 +328,7 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
             {format(c.answeredCount, { answered: String(answeredCount), total: String(attempt.items.length) })}
           </Text>
           {/* Состояние сохранения читается живой областью; слова завершения читает `announce` (в `TestFlow`), иначе Android скажет их дважды. */}
-          <Text variant="secondary" tone="text2" style={font.sub} accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
+          <Text variant="secondary" tone="text2" style={[font.sub, state.saveStatus === "retrying" && !finishing ? { color: tokens.warn, fontFamily: sansFont("semibold") } : null]} accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
             {barStatus}
           </Text>
         </View>
@@ -359,7 +373,8 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
         }
       />
       {attempt.allowEarlyFinish ? (
-        <Button label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} style={BUTTON_SHAPE} testID="test-finish" />
+        // Как на вебе: сдать досрочно не главное действие во время теста (красная кнопка тянула к ней).
+        <Button variant="ghost" label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} style={BUTTON_SHAPE} testID="test-finish" />
       ) : (
         <Text variant="secondary" tone="text2" style={[font.sub, { paddingHorizontal: 4 }]} testID="test-mock-note">
           {c.mockNoFinish}
@@ -428,7 +443,8 @@ function Result({ attempt, subject, onRestart }: { attempt: CscaTestAttempt; sub
               variant={action.primary ? "primary" : "ghost"}
               label={action.label}
               onPress={() => run(action)}
-              style={BUTTON_SHAPE}
+              // Название темы в кнопке идёт в две-три строки: без полей сверху и снизу текст упирался в края.
+              style={[BUTTON_SHAPE, { paddingVertical: 10 }]}
               testID={action.kind === "lesson" ? "result-next" : action.kind === "topics" ? "result-topics" : "result-restart"}
             />
           ))}

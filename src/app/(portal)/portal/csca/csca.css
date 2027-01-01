@@ -2341,10 +2341,11 @@ label.cs-option:active {
   transform: scale(0.995);
 }
 
+/* Выбранный, но ещё не проверенный вариант тёмный, а не красный: красный рядом читается как «неверно» (проход ученика). */
 .cs-option[data-selected] {
-  border-color: var(--pt-accent);
-  background: var(--cs-accent-tint);
-  box-shadow: inset 0 0 0 1px var(--pt-accent);
+  border-color: var(--pt-text);
+  background: color-mix(in srgb, var(--pt-text) 6%, var(--pt-surface));
+  box-shadow: inset 0 0 0 1px var(--pt-text);
 }
 
 .cs-option:has(.cs-option-input:focus-visible) {
@@ -2384,9 +2385,9 @@ label.cs-option:active {
 }
 
 .cs-option[data-selected] .cs-option-letter {
-  border-color: var(--pt-accent);
-  background: var(--pt-accent);
-  color: var(--pt-on-accent);
+  border-color: var(--pt-text);
+  background: var(--pt-text);
+  color: var(--pt-surface);
 }
 
 .cs-option-label {
@@ -2825,6 +2826,12 @@ label.cs-option:active {
   font-size: var(--pt-size-caption);
 }
 
+/* Нет связи: ответы ещё не дошли до сервера, это должно быть видно. */
+.cs-test-save[data-warn] {
+  color: var(--pt-warn);
+  font-weight: 600;
+}
+
 .cs-clock {
   display: flex;
   flex-direction: column;
@@ -3233,6 +3240,70 @@ label.cs-option:active {
   min-height: 0;
   padding-block: 10px;
   margin-block: -10px;
+}
+
+/* Телефон: пять столбцов не помещаются (по-кыргызски ссылка на разбор уезжала за край), поэтому каждый тест — блок: название и
+   итог, под ними дата и как завершён, ссылка отдельной строкой. */
+@media (max-width: 560px) {
+  .cs-history-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cs-history-table,
+  .cs-history-table tbody {
+    display: block;
+  }
+
+  .cs-history-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "test result" "date how" "open open";
+    gap: 2px 12px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--pt-line);
+  }
+
+  .cs-history-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .cs-history-table tbody th,
+  .cs-history-table tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .cs-history-table tbody tr > :nth-child(1) {
+    grid-area: date;
+    color: var(--pt-text-2);
+    font-size: var(--pt-size-caption);
+  }
+
+  .cs-history-table tbody tr > :nth-child(2) {
+    grid-area: test;
+    font-weight: 600;
+  }
+
+  .cs-history-table tbody tr > :nth-child(3) {
+    grid-area: result;
+    text-align: end;
+  }
+
+  .cs-history-table tbody tr > :nth-child(4) {
+    grid-area: how;
+    color: var(--pt-text-2);
+    font-size: var(--pt-size-caption);
+    text-align: end;
+  }
+
+  .cs-history-table tbody tr > :nth-child(5) {
+    grid-area: open;
+    padding-block-start: 6px;
+  }
 }
 
 .cs-own-inline {

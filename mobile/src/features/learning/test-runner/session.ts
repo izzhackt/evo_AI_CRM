@@ -101,6 +101,8 @@ export class CscaTestSession {
   private dirty = false;
   private saving: Promise<void> | null = null;
   private retry: SaveRequest | null = null;
+  /** Последнее сохранение принято сервером. */
+  private lastSaveOk = false;
   private lastSaveAt = -Infinity;
   private batchTimer: unknown = null;
   private tickTimer: unknown = null;
@@ -156,19 +158,30 @@ export class CscaTestSession {
   debug = () => ({ revision: this.revision, offset: this.offset, dirty: this.dirty, retry: this.retry?.write.requestId ?? null });
 
   /**
-   * Экран закрыт (свайп назад, системная «назад», выход): несохранённые ответы и время на задании
-   * уходят «по возможности» (запрос идёт и после закрытия), затем таймеры останавливаются.
-   * Досылка одна: после закрытия новых таймеров и повторов нет (сбой досылки, опоздавший ответ, конфликт, выбор после закрытия),
-   * иначе без связи запрос шёл бы каждые 3 с, пока не пройдёт. Второе закрытие ничего не шлёт.
+   * Экран закрыт (свайп назад, системная «назад», выход, раздел открыт заново с другой вкладки): несохранённые ответы и время на
+   * задании уходят «по возможности» (запросы идут и после закрытия), затем таймеры останавливаются.
+   * Досылка одна (`sendRemaining`): после закрытия новых таймеров и повторов нет (сбой досылки, опоздавший ответ, конфликт, выбор
+   * после закрытия), иначе без связи запрос шёл бы каждые 3 с, пока не пройдёт. Второе закрытие ничего не шлёт.
    */
   dispose(): void {
     if (this.disposed) return;
-    if (this.attempt?.status === "draft" && this.state.phase === "running") void this.flush({ settle: true }).catch(() => undefined);
+    if (this.attempt?.status === "draft" && this.state.phase === "running") void this.sendRemaining().catch(() => undefined);
     this.disposed = true;
     if (this.batchTimer) this.env.clearTimer(this.batchTimer);
     if (this.tickTimer) this.env.clearTimer(this.tickTimer);
     this.batchTimer = null;
     this.tickTimer = null;
+  }
+
+  /**
+   * Досылка при закрытии экрана. Если после обрыва ждёт замороженный повтор, уходит он, а когда сервер его принял, то и всё, что
+   * выбрано после него (без этого новые выборы терялись). При любом сбое всё кончается: повторов по кругу после закрытия нет.
+   */
+  private async sendRemaining(): Promise<void> {
+    while (this.saving) await this.saving;
+    const afterOutage = this.retry !== null;
+    await this.flush({ settle: true });
+    if (afterOutage && this.lastSaveOk && this.dirty) await this.flush();
   }
 
   /**
@@ -453,11 +466,13 @@ export class CscaTestSession {
       this.sentSeconds = payload.itemSeconds;
       this.dirty = false;
     }
-    this.patch({ saveStatus: "saving" });
+    // Пока идёт повтор после обрыва, на экране остаётся «Нет связи»: сохранено ещё не всё.
+    this.patch({ saveStatus: this.retry ? "retrying" : "saving" });
     let receipt;
     try {
       receipt = await sendTestSave(this.env.transport, request.write);
     } catch (error) {
+      this.lastSaveOk = false;
       // Вышли из аккаунта, пока запрос шёл: повтор, перечитывание и завершение с отозванным токеном не заводятся.
       if (this.abandoned) return;
       const code = cscaFailure(error);
@@ -517,6 +532,7 @@ export class CscaTestSession {
     }
     const receivedAt = this.env.now();
     this.lastSaveAt = receivedAt;
+    this.lastSaveOk = true;
     this.retry = null;
     this.conflictRounds = 0; // удачное сохранение: серия конфликтов кончилась
     // Подтверждено только то, что ушло и не менялось за время запроса.

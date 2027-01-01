@@ -226,3 +226,23 @@ test("«Оплачено» больше стоимости записывает�
   assert.equal((await view.page.evaluate(() => window.__sent[0])).paid_minor, "150000");
   assert.equal(await question.count(), 0);
 });
+
+test("оплата в другой валюте спрашивается по курсу EVO, а без курса — нет", async (t) => {
+  const view = await open(t, { conditions: { ...EMPTY, evoRates: { USD: 87.5 } } });
+  if (!view) return;
+  await view.cost.fill("1000");
+  await view.currency.selectOption("USD");
+  await view.paid.fill("131250");
+  await view.paidCurrency.selectOption("KGS");
+  await view.sale.getByRole("button", { name: "Сохранить условия" }).click();
+  assert.match(await view.sale.getByTestId("v3-save-confirm").innerText(), /Переплата 500\sUSD/u);
+  assert.equal(await view.sent(), 0);
+
+  const blind = await open(t);
+  await blind.cost.fill("1000");
+  await blind.currency.selectOption("USD");
+  await blind.paid.fill("131250");
+  await blind.paidCurrency.selectOption("KGS");
+  await blind.saveSale();
+  assert.equal(await blind.sale.getByTestId("v3-save-confirm").count(), 0);
+});

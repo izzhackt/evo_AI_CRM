@@ -527,10 +527,14 @@ export function todayLeadItems(leads: readonly PipelineLead[], today: string): r
  * «Заявки» (Э3, 27.09): вкладку своего источника в «Ждут разбора» с панелью этого лида (`open=lead:<id>`), где его берут себе; лид не на
  * первой странице — открыт список без панели. Звонок с неизвестного номера (`phone_call`) так же открывает вкладку «Звонки» — когда вкладка
  * заведомо читается (`callsTab`, T9: этому сотруднику открыт набор). Лид из других источников в «Заявки» не входит.
+ *
+ * Клиент написал и ждёт ответа (`chatSince` — по id лида, из тех же чатов, что в «Сообщениях»): его чат второй строкой не идёт, поэтому
+ * ожидание заявка берёт оттуда и называет тот же срок — «ждёт 4 ч», а не «ждёт 1 дн» наутро (проверка CRM 30.12.2026, №54). Звонков это
+ * не касается: их чат остаётся своей строкой.
  */
 export function todayRequestItems(
   leads: readonly PipelineLead[],
-  options: Readonly<{ requestsPage?: boolean; callsTab?: boolean; assign?: boolean }> = {},
+  options: Readonly<{ requestsPage?: boolean; callsTab?: boolean; assign?: boolean; chatSince?: ReadonlyMap<string, string> }> = {},
 ): readonly TodayItem[] {
   const items: TodayItem[] = [];
   for (const lead of leads) {
@@ -550,7 +554,7 @@ export function todayRequestItems(
       // Первый этап доски называется «Лид распределён»: о заявке, которую никому не дали, это неправда.
       stage: lead.stageKey === "new" ? null : salesStageTitle(lead.stageKey),
       due: null,
-      since: null,
+      since: lead.source === "phone_call" ? null : options.chatSince?.get(lead.id) ?? null,
       waitingDays: lead.stageKey === "new" ? lead.stageAgeDays : null,
       openHref: options.requestsPage === true && isLeadSource(lead.source) && (lead.source !== "phone_call" || options.callsTab === true)
         ? queueHref(TODAY_REQUESTS_PATH, { source: requestLeadTab(lead.source) as string, open: `lead:${lead.id}` })

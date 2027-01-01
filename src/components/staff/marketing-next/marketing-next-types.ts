@@ -1,6 +1,7 @@
 import type { LeadChannelRead } from "@/lib/lead-channel-contract";
 import type { MarketingLeadFilters, MarketingLeadsRead, MarketingOverviewRead } from "@/lib/marketing-contract";
 import type { ChineseLessonStaffResult } from "@/lib/portal/chinese-lesson";
+import type { ChineseCoursesResult } from "@/lib/v3/chinese-course-source";
 import type { MarketingView } from "@/lib/marketing-view";
 import type { ReportLinkRead } from "@/lib/report-link-contract";
 
@@ -41,7 +42,7 @@ export type MarketingLeadsBody = Readonly<{
 
 export type MarketingReportsBody = Readonly<{ kind: "reports"; read: ReportLinkRead; retryHref: string }>;
 
-export type MarketingChineseBody = Readonly<{ kind: "chinese"; read: ChineseLessonStaffResult; retryHref: string }>;
+export type MarketingChineseBody = Readonly<{ kind: "chinese"; read: ChineseLessonStaffResult; courses: ChineseCoursesResult; retryHref: string }>;
 
 export type MarketingNextProps = Readonly<{
   view: MarketingView;

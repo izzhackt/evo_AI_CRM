@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { DataTable, EmptyState, HelpTip, type DataTableColumn } from "@/components/kit";
+import { DataTable, EmptyState, type DataTableColumn } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { salesRateText } from "@/lib/sales-evo-rate";
 import { SALES_REPORT_HREF } from "@/lib/sales-register-navigation";
@@ -11,7 +11,7 @@ import { caseCountry, caseProgram } from "@/lib/v3/wording";
 
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 /** «120 000 KGS» как записано: сумма в минимальных единицах и её валюта, без пересчёта. */
-const amount = (minor: number, currency: string) => `${number.format(minor / 100)} ${currency}`;
+export const amount = (minor: number, currency: string) => `${number.format(minor / 100)} ${currency}`;
 /** Строка дела ведёт в дело, строка продажи без дела — в её запись «Отчёта продаж». */
 const rowHref = (row: StudentDebtRow) => row.caseId
   ? `/profile?case=${encodeURIComponent(row.caseId)}`
@@ -53,15 +53,15 @@ function buildColumns(): DataTableColumn<StudentDebtRow>[] {
 const COLUMNS = buildColumns();
 
 /** Как считается долг, простыми словами (владелец 11.12.2026: брать оплаты и из дела, и из «Отчёта продаж»). */
-export const DEBT_RULE = "Долг = стоимость договора минус оплачено. Учитываются и дела, и «Отчёт продаж»: один студент — одна строка. Если оплата записана и в деле, и в продаже, берётся большая из двух записей: это одни и те же деньги, они не складываются. Оплата в другой валюте (например, в сомах по договору в долларах) пересчитывается по курсу EVO из «Отчёта продаж»; без курса она не вычитается, и строка про это говорит. Продажа, у которой дела нет, — своя строка; отказ и архив не входят. Итоги — отдельно по каждой валюте.";
+export const DEBT_RULE = "Долг = стоимость договора минус оплачено. Учитываются и дела, и «Отчёт продаж»: строка — дело или продажа без дела, в валюте договора. Если оплата записана и в деле, и в продаже, берётся большая из двух записей: это одни и те же деньги, они не складываются. Оплата в другой валюте (например, в сомах по договору в долларах) пересчитывается по курсу EVO из «Отчёта продаж»; без курса она не вычитается, и строка про это говорит. Продажа, у которой дела нет, — своя строка; отказ и архив не входят. Итоги — отдельно по каждой валюте.";
 
 /**
  * «Долги студентов»: студенты, у которых стоимость договора больше оплаченного, по убыванию долга — из дел и «Отчёта продаж»
- * вместе (436). Оплата в другой валюте пересчитана базой по «Курсу EVO»; итоги — по каждой валюте отдельно, валюты не складываются.
+ * вместе (436). Оплата в другой валюте пересчитана базой по «Курсу EVO»; итоги по валютам — в дашборде сверху (31.12.2026).
  * Строка ведёт в дело, а продажа без дела — в «Отчёт продаж». Цифры читает функция базы `student_debts_v2`
  * (право «Финансы» на всю организацию), страница ничего не считает сама. Нет долгов — честное пустое состояние, а не нули.
  */
-export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>) {
+export function StudentDebtsNext({ read, rateShown = false }: Readonly<{ read: StudentDebtsRead; rateShown?: boolean }>) {
   if (read.status === "denied") {
     return <div className="rounded-card border border-border bg-surface" data-testid="v3-student-debts-denied"><EmptyState title="Нет доступа к долгам студентов: нужно право «Полный просмотр финансов» на всю организацию." /></div>;
   }
@@ -72,31 +72,19 @@ export function StudentDebtsNext({ read }: Readonly<{ read: StudentDebtsRead }>)
       </div>
     );
   }
-  const { rows, totals, truncated, rowCount } = read.debts;
-  const rateText = read.rates ? salesRateText(read.rates, true) : null;
+  const { rows, truncated, rowCount } = read.debts;
+  // Курс уже назван под цифрами дашборда — второй раз не повторяем.
+  const rateText = read.rates && !rateShown ? salesRateText(read.rates, true) : null;
   return (
     <div className="grid min-w-0 gap-4" data-testid="v3-student-debts">
       {rows.length === 0 ? (
         <div className="rounded-card border border-border bg-card"><EmptyState title="Долгов нет." description="По всем делам и продажам оплачено не меньше стоимости договора." /></div>
       ) : (
         <>
-          {/* Итоги — мягкими карточками, как «Главное» (15.12.2026): по одной на валюту, валюты не складываются. */}
-          <ul className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @3xl:gap-5 @6xl:grid-cols-3" data-testid="student-debts-totals" aria-label="Итого долг по валютам">
-            {totals.map((total, index) => (
-              <li key={total.currency} className="v3-soft-card min-w-0 p-5 @3xl:p-6">
-                <p className="flex min-h-6 items-center gap-1.5 t-label text-fg-2">
-                  Итого долг · {total.currency}
-                  {index === 0 ? <HelpTip label="Пояснение: как считается долг">{DEBT_RULE}</HelpTip> : null}
-                </p>
-                <p className="v3-soft-figure is-money mt-2 tabular-nums">{amount(total.debtMinor, total.currency)}</p>
-                <p className="mt-3 t-body-compact tabular-nums text-fg-2">студентов {total.rowCount.toLocaleString("ru-RU")} · договоры {amount(total.costMinor, total.currency)} · оплачено {amount(total.paidMinor, total.currency)}</p>
-              </li>
-            ))}
-          </ul>
           {rateText ? <p className="t-meta text-fg-3" data-testid="student-debts-rate">{rateText}</p> : null}
           <DataTable label={`Долги студентов: ${rowCount}`} data={rows} columns={COLUMNS} getRowId={(row) => `${row.kind}:${row.caseId ?? row.saleId}:${row.currency}`}
             searchPlaceholder="Поиск по студенту" paginate={false} columnMenu={false} empty={<EmptyState title="Ничего не найдено." />} />
-          {truncated ? <p className="t-meta text-fg-2" role="status">Показаны {rows.length.toLocaleString("ru-RU")} студентов с самым большим долгом из {rowCount.toLocaleString("ru-RU")}; итоги выше — по всем.</p> : null}
+          {truncated ? <p className="t-meta text-fg-2" role="status">Показаны {rows.length.toLocaleString("ru-RU")} студентов с самым большим долгом из {rowCount.toLocaleString("ru-RU")}; итоги «Долг по договорам» — по всем.</p> : null}
         </>
       )}
     </div>

@@ -1215,6 +1215,13 @@ SQL
       psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
       -f /workspace/supabase/tests/platform_china_entry_stage_pre.sql </dev/null
   fi
+  # The company expenses journal (platform_company_expenses, 01.01.2027) moves «Маркетинг» spend into the journal: the
+  # pre-seed commits such spend (one of it cancelled) right before the migration; the suite after it proves it moved once.
+  if [[ "$(basename "$migration")" == *_platform_company_expenses.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_expenses_pre.sql </dev/null
+  fi
 
   docker exec "$container_name" \
     psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
@@ -10310,6 +10317,81 @@ SQL
     printf '%s\n' "$sales_conversion_log"
     if ! grep -q 'SALES_CONVERSION_SUITE_PASSED' <<<"$sales_conversion_log"; then
       echo "platform_sales_conversion_dashboard.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Финансовый отчёт»: one sale — one case for the month's money, totals by country and the payment schedule
+  # (31.12.2026). Matched by name, not number. A second apply refuses (finance_dashboard_already_applied), then the suite,
+  # insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_finance_dashboard.sql ]]; then
+    finance_dashboard_again_log="$(mktemp -t evo-finance-dashboard-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$finance_dashboard_again_log" 2>&1; then
+      echo "the finance dashboard migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "finance_dashboard_already_applied" "$finance_dashboard_again_log"; then
+      echo "a second apply of the finance dashboard migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$finance_dashboard_again_log" >&2
+      exit 1
+    fi
+    rm -f "$finance_dashboard_again_log"
+    finance_dashboard_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_finance_dashboard.sql </dev/null)"
+    printf '%s\n' "$finance_dashboard_log"
+    if ! grep -q 'FINANCE_DASHBOARD_SUITE_PASSED' <<<"$finance_dashboard_log"; then
+      echo "platform_finance_dashboard.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # The company expenses journal («Финансы → Расходы»). Matched by name, not number. A second apply refuses
+  # (company_expenses_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_company_expenses.sql ]]; then
+    company_expenses_again_log="$(mktemp -t evo-company-expenses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$company_expenses_again_log" 2>&1; then
+      echo "the company expenses migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "company_expenses_already_applied" "$company_expenses_again_log"; then
+      echo "a second apply of the company expenses migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$company_expenses_again_log" >&2
+      exit 1
+    fi
+    rm -f "$company_expenses_again_log"
+    company_expenses_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_company_expenses.sql </dev/null)"
+    printf '%s\n' "$company_expenses_log"
+    if ! grep -q 'COMPANY_EXPENSES_SUITE_PASSED' <<<"$company_expenses_log"; then
+      echo "platform_company_expenses.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Директор»: расходы компании (01.01.2027). A second apply is refused, then the suite compares the tool's numbers.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_expenses_report.sql ]]; then
+    expenses_report_again_log="$(mktemp -t evo-agent-expenses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$expenses_report_again_log" 2>&1; then
+      echo "the agent expenses report migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "agent_expenses_report_already_applied" "$expenses_report_again_log"; then
+      echo "a second apply of the agent expenses report migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$expenses_report_again_log" >&2
+      exit 1
+    fi
+    rm -f "$expenses_report_again_log"
+    expenses_report_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_expenses_report.sql </dev/null)"
+    printf '%s\n' "$expenses_report_log"
+    if ! grep -q 'AI_AGENT_EXPENSES_REPORT_SUITE_PASSED' <<<"$expenses_report_log"; then
+      echo "platform_ai_agent_expenses_report.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

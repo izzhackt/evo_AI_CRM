@@ -581,6 +581,15 @@ export const AI_AUTOSEND_OUTCOME_RU: Readonly<Record<string, string>> = Object.f
   send_unknown: "Итог отправки неизвестен",
   /** Часть пакета: файла больше нет в хранилище или ссылка на него не выдана. */
   file_unavailable: "Файл недоступен",
+  /** Отказы и сбои канала (Wazzup) — слова вместо кода. */
+  provider_rate_limited: "Слишком частые сообщения — не принято",
+  provider_forbidden: "Нет прав на отправку в этом канале",
+  provider_authentication_failed: "Нет доступа к каналу — проверьте подключение",
+  provider_network_failure: "Сбой связи — проверьте в чате, дошло ли",
+  provider_malformed_response: "Непонятный ответ канала — проверьте в чате, дошло ли",
+  provider_message_ambiguous: "Непонятный ответ канала — проверьте в чате, дошло ли",
+  configuration_invalid: "Канал не настроен",
+  invalid_request: "Канал не принял сообщение",
   /** 277: отправку взяли, но не завершили — сообщение могло и уйти. */
   lease_expired: "Отправка прервалась — проверьте в чате, дошло ли сообщение",
 });
@@ -668,8 +677,12 @@ function journalParts(value: unknown): readonly AiAutosendJournalPart[] {
 
 /** Слово состояния части и, если она не ушла, почему. `problem` — то, на что надо посмотреть человеку. */
 export function aiAutosendPartState(part: AiAutosendJournalPart): Readonly<{ label: string; reason: string | null; problem: boolean }> {
-  const reason = part.status === "sent" || !part.reasonCode ? null : AI_AUTOSEND_OUTCOME_RU[part.reasonCode] ?? part.reasonRu;
-  return { label: PART_STATUS_LABEL[part.status], reason, problem: part.status === "failed" || part.status === "unknown" };
+  const code = part.status === "sent" ? null : part.reasonCode;
+  const problem = part.status === "failed" || part.status === "unknown";
+  // У кода сбоя без своих слов у базы их тоже нет — на экране был бы сам код; тогда хватает слова состояния.
+  const reason = !code ? null : Object.hasOwn(AI_AUTOSEND_OUTCOME_RU, code) ? AI_AUTOSEND_OUTCOME_RU[code]!
+    : problem ? null : part.reasonRu;
+  return { label: PART_STATUS_LABEL[part.status], reason, problem };
 }
 
 export type AiAutosendJournal = Readonly<{

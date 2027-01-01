@@ -219,9 +219,10 @@ const STUBS = {
       if (window.holdSave) await new Promise((resolve) => { window.releaseSave = resolve; });
       return null; }
     export async function quickReplyPackageCommandAction(requestId, command) { (window.commands ??= []).push(command); return null; }`,
-  night: `export async function setAiAutoPackageAction(id, allowed) { (window.night ??= []).push([id, allowed]); return window.nightAnswer ?? null; }`,
+  night: `export async function setAiAutoPackageAction(id, allowed, version) { (window.night ??= []).push([id, allowed, version]);
+    if (window.nightFails) throw new Error("network"); return window.nightAnswer ?? null; }`,
   navigation: `export const useRouter = () => ({ refresh() {}, push() {} }); export const usePathname = () => "/quick-replies";
-    export const useSearchParams = () => new URLSearchParams();`,
+    export const useSearchParams = () => new URLSearchParams(); export const unstable_rethrow = () => {};`,
 };
 
 async function openScreen(t) {
@@ -411,7 +412,8 @@ test("«для автоответа»: видит только админист�
   assert.equal(await sheet.getByRole("region", { name: "Ночной автоответ" }).count(), 0, "без отметок (не администратор) строки нет");
   await close();
 
-  await page.evaluate(() => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "off", problem: null } } }));
+  const shown = "a".repeat(64);
+  await page.evaluate((version) => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "off", problem: null, version } } }), shown);
   await open();
   const night = sheet.getByRole("region", { name: "Ночной автоответ" });
   await night.getByRole("button", { name: "Разрешить", exact: true }).click();
@@ -420,12 +422,24 @@ test("«для автоответа»: видит только админист�
   assert.equal(await night.getByRole("button", { name: "Разрешить", exact: true }).isDisabled(), true, "сначала сохранить");
   await night.getByText("Сначала сохраните изменения").waitFor();
 
-  await page.evaluate(() => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "allowed", problem: null } } }));
+  await page.evaluate((version) => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "allowed", problem: null, version } } }), shown);
   await page.getByText("Автоответ", { exact: true }).waitFor();
   await open();
   await night.getByRole("button", { name: "Запретить" }).click();
   await page.waitForFunction(() => window.night?.length === 2);
-  assert.deepEqual(await page.evaluate(() => window.night), [["p1", true], ["p1", false]]);
+  assert.deepEqual(await page.evaluate(() => window.night), [["p1", true, shown], ["p1", false, shown]]);
+
+  // Сбой связи: кнопка отпускается и говорит, что не получилось, а не молчит.
+  await page.evaluate(() => { window.nightFails = true; });
+  await night.getByRole("button", { name: "Запретить" }).click();
+  await night.getByRole("alert").getByText("Не получилось. Повторите.").waitFor();
+  await page.evaluate(() => { window.nightFails = false; });
+
+  // Разрешённый, но сейчас не отправляемый пакет в списке не называется «Автоответ».
+  await close();
+  await page.evaluate(() => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "allowed", problem: "file_not_ready" } } }));
+  await page.getByText("Автоответ не отправит").waitFor();
+  assert.equal(await page.getByText("Автоответ", { exact: true }).count(), 0);
 
   await page.evaluate(() => window.show(true, [], "shared", { canManage: true, items: { p1: { state: "changed", problem: "text_link" } } }));
   await page.getByText("Автоответ снят").waitFor();
@@ -436,9 +450,13 @@ test("«для автоответа»: видит только админист�
 
 test("отметки читаются терпимо, а незнакомый код проблемы не показывается как есть", async () => {
   const { parseAiAutoPackages, aiAutoPackageLine } = await import("../src/lib/v3/ai-auto-packages.ts");
+  const version = "0".repeat(64);
   assert.deepEqual(parseAiAutoPackages({ canManage: true, extra: 1, items: [
-    { id: "a", state: "allowed", problem: null, files: 2, title: "Цены" }, { id: "b", state: "later" }, null,
-  ] }), { canManage: true, items: { a: { state: "allowed", problem: null } } });
+    { id: "a", state: "allowed", problem: null, files: 2, title: "Цены", version }, { id: "c", state: "off", version: "not-a-hash" },
+    { id: "b", state: "later" }, null,
+  ] }), { canManage: true, items: { a: { state: "allowed", problem: null, version }, c: { state: "off", problem: null, version: null } } });
+  assert.equal(aiAutoPackageLine({ state: "off", problem: "file_name" }).text,
+    "В названии файла есть ссылка, пометка или слово, которое нельзя отправлять без сотрудника");
   assert.equal(parseAiAutoPackages({ items: [] }), null);
   assert.equal(aiAutoPackageLine({ state: "off", problem: "something_new" }).text, "Пакет сейчас нельзя отправлять ночью");
   assert.equal(aiAutoPackageLine({ state: "allowed", problem: "file_not_ready" }).text, "Разрешён, но не отправится. Файл ещё не проверен");

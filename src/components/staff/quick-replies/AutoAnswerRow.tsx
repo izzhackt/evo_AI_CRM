@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { HelpTip } from "@/components/kit";
@@ -16,6 +17,15 @@ export function AutoAnswerRow({ packageId, item, unsaved }: Readonly<{ packageId
   const [error, setError] = useState<string | null>(null);
   const line = aiAutoPackageLine(item);
   const blocked = unsaved || (line.action.allow && item.problem !== null);
+  const change = () => start(async () => {
+    try {
+      setError(await setAiAutoPackageAction(packageId, line.action.allow, item.version));
+    } catch (cause) {
+      // Переход на вход должен дойти до роутера; остальное — сказать и дать повторить.
+      unstable_rethrow(cause);
+      setError("Не получилось. Повторите.");
+    }
+  });
   return (
     <section aria-label="Ночной автоответ" className="mt-4 border-t border-border pt-3">
       <div className="flex items-center justify-between gap-3">
@@ -25,8 +35,7 @@ export function AutoAnswerRow({ packageId, item, unsaved }: Readonly<{ packageId
           </p>
           <p className={`t-meta ${line.problem ? "text-danger" : "text-fg-3"}`}>{unsaved ? "Сначала сохраните изменения" : line.text}</p>
         </div>
-        <Button type="button" variant="outline" size="sm" disabled={pending || blocked}
-          onClick={() => start(async () => { setError(await setAiAutoPackageAction(packageId, line.action.allow)); })}>
+        <Button type="button" variant="outline" size="sm" disabled={pending || blocked} onClick={change}>
           {pending ? "Сохраняем…" : line.action.label}
         </Button>
       </div>

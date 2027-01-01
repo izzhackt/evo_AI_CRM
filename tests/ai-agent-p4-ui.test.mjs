@@ -354,6 +354,17 @@ test("journal and summary: package parts say what went and why not; unknown shap
     [2, "file", { label: "Не отправлено", reason: "Файл недоступен", problem: true }],
     [3, "link", { label: "Не отправлено", reason: "Предыдущая часть пакета не ушла", problem: false }],
   ]);
+  // Код сбоя канала: знакомый — словами, незнакомый — без причины, а не сырым кодом из базы.
+  const [failed] = normalizeAiAutosendJournal({ items: [{
+    id: ID(32), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent",
+    parts: [
+      { index: 1, kind: "file", name: "Программа.pdf", status: "failed", reasonCode: "provider_rate_limited", reasonRu: "provider rate limited" },
+      { index: 2, kind: "file", name: "Каталог.pdf", status: "unknown", reasonCode: "new_provider_code", reasonRu: "new provider code" },
+      { index: 3, kind: "link", name: "Видео.mp4", status: "skipped", reasonCode: "new_database_reason", reasonRu: "Чат передан человеку" },
+    ],
+  }] }).items;
+  assert.deepEqual(failed.parts.map((part) => aiAutosendPartState(part).reason), ["Слишком частые сообщения — не принято", null,
+    "Чат передан человеку"]);
   const old = normalizeAiAutosendJournal({ items: [{ id: ID(31), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent" }] });
   assert.deepEqual(old.items[0].parts, []);
 

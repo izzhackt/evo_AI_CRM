@@ -42,7 +42,7 @@ export function QuickRepliesScreen({ data, auto = null, readOnly }: Readonly<{
         // Элемент сетки по умолчанию не уже своего текста: без `min-w-0` длинная строка растягивала список на всю свою длину.
         <ul className="min-w-0 divide-y divide-border rounded-card border border-border bg-surface">
           {shown.map((pack) => (
-            <PackageRow key={pack.id} pack={pack} night={auto?.items[pack.id]?.state ?? null} disabled={!canEdit} onOpen={() => setOpen({ pack })} />
+            <PackageRow key={pack.id} pack={pack} night={auto?.items[pack.id] ?? null} disabled={!canEdit} onOpen={() => setOpen({ pack })} />
           ))}
         </ul>
       ) : null}

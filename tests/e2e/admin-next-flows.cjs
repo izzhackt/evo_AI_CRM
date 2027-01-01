@@ -242,7 +242,7 @@ flow("marketing-leads", async (env) => {
   await page.getByRole("button", { name: "Показать ещё" }).click();
   await page.waitForTimeout(300);
   report("marketing-leads: «Показать ещё» adds the next page once and the button goes", (await page.locator("tr", { hasText: "Лид со второй страницы" }).count()) === 1 && (await page.getByRole("button", { name: "Показать ещё" }).count()) === 0, before);
-  report("marketing-leads: the count line stays true (48 total)", /Заявок по фильтрам: 48/u.test(await page.locator('[data-testid="marketing-leads-count"]').innerText()), null);
+  report("marketing-leads: the count line stays true (48 total)", /Лидов по фильтрам: 48/u.test(await page.locator('[data-testid="marketing-leads-count"]').innerText()), null);
   report("marketing-leads: console clean", errors.length === 0, errors);
   await context.close();
 });

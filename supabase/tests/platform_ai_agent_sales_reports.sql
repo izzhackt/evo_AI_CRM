@@ -526,16 +526,55 @@ SELECT pg_temp.sr_assert(:'sr_activity'::JSONB #> '{ok,waiting_chats,by_age}'
   AND jsonb_array_length(:'sr_activity'::JSONB #> '{ok,waiting_chats,longest_waiting_this_week}') = 3, 'waiting ages: ' || :'sr_activity');
 SELECT pg_temp.sr_assert(:'sr_activity'::JSONB #>> '{ok,first_reply,new_chats}' = '2'
   AND :'sr_activity'::JSONB #>> '{ok,first_reply,answered}' = '2' AND :'sr_activity'::JSONB #>> '{ok,first_reply,median_minutes}' = '13'
-  AND :'sr_activity'::JSONB #> '{ok,first_reply,answered_within}' = '{"up_to_15m":1,"up_to_1h":1,"up_to_1_work_day":0,"longer":0}'::JSONB,
+  AND :'sr_activity'::JSONB #> '{ok,first_reply,answered_within}' = '{"within_15m":1,"within_1h":2,"within_1_work_day":2,"longer":0}'::JSONB,
   'first reply: ' || :'sr_activity');
 SELECT pg_temp.sr_call('authenticated', :'sr_admin', format(
   'platform.telephony_report_v1(%L::UUID, ''2026-10-01'', ''2026-10-31'')', pg_temp.sr_id(1))) AS sr_calls \gset
 SELECT pg_temp.sr_assert((:'sr_calls'::JSONB -> 'ok') - 'missedList' - 'missedMore'
-    = (:'sr_activity'::JSONB #> '{ok,calls}') - 'missed_without_callback' - 'rule' - 'without_staff'
+    = (:'sr_activity'::JSONB #> '{ok,calls}') - 'missed_without_callback' - 'missed_without_callback_total' - 'rule'
+      - 'without_staff'
   AND :'sr_activity'::JSONB #> '{ok,calls,without_staff}' = '{"in":1,"out":0}'::JSONB
   AND jsonb_array_length(:'sr_activity'::JSONB #> '{ok,calls,missed_without_callback}') = 1
+  AND :'sr_activity'::JSONB #>> '{ok,calls,missed_without_callback_total}' = '1'
   AND :'sr_activity'::JSONB #>> '{ok,calls,missed_without_callback,0,lead_id}' = pg_temp.sr_id(3001)::TEXT
   AND :'sr_activity' !~ '99655051' AND :'sr_activity' !~ 'secret', 'calls differ from «Звонки»: ' || :'sr_calls' || :'sr_activity');
+-- Пропущенных без перезвона больше, чем помещается в список (ещё 21): названы 20 самых свежих, всего — все 22. И два
+-- новых чата с ответом через три часа и через двое суток: корзины накопительные, «за час» включает «за 15 минут».
+SAVEPOINT sr_many_more;
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.telephony_calls(id, organization_id, pbx_callid, direction, state, outcome, outcome_source,
+  started_at, answered_at, ended_at, talk_seconds, client_phone, client_id, lead_id, membership_id, match_state, created_via)
+SELECT pg_temp.sr_id(6100 + k.n), pg_temp.sr_id(1), 'sr513-many-' || k.n, 'in', 'ended', 'missed', 'webhook', k.at, NULL,
+  k.at, 0, '+9965505132' || lpad(k.n::TEXT, 2, '0'), NULL, NULL, NULL, 'unmatched', 'webhook'
+FROM (SELECT g AS n, TIMESTAMPTZ '2026-10-20 09:00+06' + g * INTERVAL '1 minute' AS at FROM generate_series(1, 21) g) AS k;
+INSERT INTO platform.clients(id, organization_id, display_name, normalized_name, phone, normalized_phone, lifecycle_state)
+SELECT pg_temp.sr_id(3100 + n), pg_temp.sr_id(1), 'SR513 Fictional contact ' || n,
+  platform_private.normalize_person_name('SR513 Fictional contact ' || n), '+9965505131' || lpad(n::TEXT, 2, '0'),
+  platform_private.normalize_person_phone('+9965505131' || lpad(n::TEXT, 2, '0')), 'active'
+FROM generate_series(15, 16) n;
+INSERT INTO platform.communication_conversations(id, organization_id, responsible_sales_membership_id, queue, subject,
+  current_scope_id, current_scope_version, created_from_webhook_event_id, canonical_client_id, sales_authority_source,
+  wazzup_channel_id)
+SELECT pg_temp.sr_id(4000 + n), pg_temp.sr_id(1), pg_temp.sr_id(301), 'sales', 'SR513 chat ' || n, pg_temp.sr_id(401), 1,
+  pg_temp.sr_id(4100 + n), pg_temp.sr_id(3106 + n), 'platform_intake', pg_temp.sr_id(9001)
+FROM generate_series(9, 10) n;
+INSERT INTO platform.communication_messages(id, organization_id, conversation_id, sender_participant_id, direction,
+  body_text, language, source_webhook_event_id, created_at, message_identity_source)
+SELECT pg_temp.sr_id(5000 + m.ord), pg_temp.sr_id(1), pg_temp.sr_id(4000 + m.chat), pg_temp.sr_id(9999),
+  m.direction::platform.communication_direction, 'SR513 secret message ' || m.ord, 'ru', pg_temp.sr_id(5100 + m.ord), m.at,
+  'private_waha_history_binding'
+FROM (VALUES (21, 9, 'inbound', TIMESTAMPTZ '2026-10-10 10:00+06'), (22, 9, 'outbound', TIMESTAMPTZ '2026-10-10 13:00+06'),
+  (23, 10, 'inbound', TIMESTAMPTZ '2026-10-11 10:00+06'), (24, 10, 'outbound', TIMESTAMPTZ '2026-10-13 10:00+06'))
+  AS m(ord, chat, direction, at);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.sr_tool('sales_activity', 'director', '{"from":"2026-10-01","to":"2026-10-31"}') AS sr_more \gset
+SELECT pg_temp.sr_assert(:'sr_more'::JSONB #>> '{ok,calls,missed_without_callback_total}' = '22'
+  AND jsonb_array_length(:'sr_more'::JSONB #> '{ok,calls,missed_without_callback}') = 20
+  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(:'sr_more'::JSONB #> '{ok,calls,missed_without_callback}') x
+    WHERE x ->> 'lead_id' = pg_temp.sr_id(3001)::TEXT)
+  AND :'sr_more'::JSONB #> '{ok,first_reply,answered_within}'
+    = '{"within_15m":1,"within_1h":2,"within_1_work_day":3,"longer":1}'::JSONB, 'long missed list and slow replies: ' || :'sr_more');
+ROLLBACK TO SAVEPOINT sr_many_more;
 
 -- ---------------------------------------------------------------------------
 -- 5. Who may: only the director, only through the server; screens still refuse; cores are closed; event runs refused.
@@ -561,7 +600,9 @@ SELECT pg_temp.sr_assert(pg_temp.sr_call('authenticated', :'sr_admin', format(
     '(SELECT count(*) FROM platform_private.waiting_chats_core_v1(%L::UUID, NULL))', pg_temp.sr_id(1))) ->> 'error' = '42501'
   AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
     '(SELECT count(*) FROM platform_private.sales_cohort_facts_v1(%L::UUID, DATE ''2026-10-01'', DATE ''2026-10-31''))',
-    pg_temp.sr_id(1))) ->> 'error' = '42501',
+    pg_temp.sr_id(1))) ->> 'error' = '42501'
+  AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
+    '(SELECT count(*) FROM platform_private.sales_stage_entries_v1(%L::UUID, NULL))', pg_temp.sr_id(1))) ->> 'error' = '42501',
   'a report core is callable');
 SELECT pg_temp.sr_assert((pg_temp.sr_scope('sales_report') #>> '{ok,scoped}') = 'false', 'no event: reports are open');
 INSERT INTO platform_private.ai_agent_runs(organization_id, agent_key, trigger_kind, status, trigger_ref)

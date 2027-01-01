@@ -119,6 +119,8 @@ export type EviSearchInput = Readonly<{
 const LANGUAGE_PATTERN = { english: /англ|english/iu, chinese: /кита|chinese/iu } as const;
 /** Направление выводится из названия программы, а название говорит не всё (Mass Communication — «общество», хотя это и медиа). */
 const FIELD_MISS_HINT = "По этому направлению ничего не нашлось. Программа может стоять в соседнем: поищи без field, словом из названия на английском (text), например design, game, tourism.";
+const TEXT_MISS_HINT = "По этому text ни одна программа вуза не подошла. Названия программ на английском: возьми другое слово или посмотри вуз без text.";
+const MORE_PRICES_NOTE = "Цены есть и сверх показанных (moreTuitionRows): они не вошли в выдачу. Сузь text до слова из названия программы или отправь ученика на страницу вуза. Не говори, что цены нет.";
 
 function countryName(code: string): string {
   return studyCountryName(code, "ru") ?? code;
@@ -148,6 +150,24 @@ function matchPrograms(university: EviUniversity, input: EviSearchInput) {
   });
 }
 
+/** Без страны в запросе — по очереди из каждой, чтобы выдача не состояла из одной самой большой. */
+function spreadByCountry<T extends Readonly<{ university: EviUniversity }>>(items: readonly T[]): T[] {
+  const queues = new Map<string, T[]>();
+  for (const item of items) queues.set(item.university.country, [...(queues.get(item.university.country) ?? []), item]);
+  const lists = [...queues.values()];
+  const shown: T[] = [];
+  for (let round = 0; shown.length < SEARCH_RESULTS && lists.some((list) => list[round]); round += 1) {
+    for (const list of lists) if (list[round] && shown.length < SEARCH_RESULTS) shown.push(list[round]);
+  }
+  return shown;
+}
+
+function countByCountry(items: readonly Readonly<{ university: EviUniversity }>[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { university } of items) counts[countryName(university.country)] = (counts[countryName(university.country)] ?? 0) + 1;
+  return counts;
+}
+
 export function searchEviUniversities(catalog: EviCatalog, input: EviSearchInput) {
   const programFilters = input.field !== undefined || input.level !== undefined || input.language !== undefined || input.text !== undefined;
   const found = catalog.universities.flatMap((university) => {
@@ -158,36 +178,32 @@ export function searchEviUniversities(catalog: EviCatalog, input: EviSearchInput
     return [{ university, programs: [...programs].sort((a, b) => Number(b.stated) - Number(a.stated) || Number(b.main) - Number(a.main)) }];
   });
   // Сначала вузы, где язык подтверждён карточкой, потом где больше программ с этим направлением как главным; дальше — где
-  // программ больше вообще, потом по названию.
+  // больше программ с подтверждённым языком и вообще, потом по названию.
   const mainCount = (item: (typeof found)[number]) => item.programs.filter((program) => program.main).length;
-  found.sort((a, b) => Number(b.programs.some((item) => item.stated)) - Number(a.programs.some((item) => item.stated))
+  const statedCount = (item: (typeof found)[number]) => item.programs.filter((program) => program.stated).length;
+  found.sort((a, b) => Number(statedCount(b) > 0) - Number(statedCount(a) > 0)
     || mainCount(b) - mainCount(a)
+    || statedCount(b) - statedCount(a)
     || b.programs.length - a.programs.length
     || a.university.name.localeCompare(b.university.name));
-  // Без страны в запросе — по очереди из каждой, чтобы выдача не состояла из одной самой большой.
-  let shown = found;
-  if (input.country === undefined) {
-    const queues = new Map<string, typeof found>();
-    for (const item of found) queues.set(item.university.country, [...(queues.get(item.university.country) ?? []), item]);
-    const lists = [...queues.values()];
-    shown = [];
-    for (let round = 0; shown.length < SEARCH_RESULTS && lists.some((list) => list[round]); round += 1) {
-      for (const list of lists) if (list[round] && shown.length < SEARCH_RESULTS) shown.push(list[round]);
-    }
-  }
-  const byCountry: Record<string, number> = {};
-  for (const item of found) byCountry[countryName(item.university.country)] = (byCountry[countryName(item.university.country)] ?? 0) + 1;
+  // Язык в запросе: «нашлось» — только там, где он назван в карточке. Где не указан — это не «да», такие вузы идут отдельно.
+  const byLanguage = input.language !== undefined;
+  const confirmed = byLanguage ? found.filter((item) => statedCount(item) > 0) : found;
+  const unstated = byLanguage ? found.filter((item) => statedCount(item) === 0) : [];
+  const shown = input.country === undefined ? [...spreadByCountry(confirmed), ...spreadByCountry(unstated)] : found;
   return {
-    found: found.length,
+    found: confirmed.length,
+    byCountry: countByCountry(confirmed),
+    ...(byLanguage ? { languageNotStated: { found: unstated.length, byCountry: countByCountry(unstated) } } : {}),
     ...(found.length === 0 && input.field !== undefined ? { hint: FIELD_MISS_HINT } : {}),
-    byCountry,
-    universities: shown.slice(0, SEARCH_RESULTS).map(({ university, programs }) => ({
-      id: university.id,
-      name: university.name,
-      country: countryName(university.country),
-      city: university.city,
-      matchingPrograms: programs.length,
-      examples: programs.slice(0, SEARCH_EXAMPLES).map(({ program }) => programLine(program)),
+    universities: shown.slice(0, SEARCH_RESULTS).map((item) => ({
+      id: item.university.id,
+      name: item.university.name,
+      country: countryName(item.university.country),
+      city: item.university.city,
+      matchingPrograms: item.programs.length,
+      ...(byLanguage ? { languageConfirmedPrograms: statedCount(item) } : {}),
+      examples: item.programs.slice(0, SEARCH_EXAMPLES).map(({ program }) => programLine(program)),
     })),
   };
 }
@@ -222,22 +238,30 @@ function costLine(row: CostRow, programs: ReadonlyMap<string, string>): string {
 export async function readEviUniversityDetails(
   client: SupabaseClient,
   universityId: string,
-  filters: Readonly<{ field?: ProgramField; level?: UniversityLevel }> = {},
+  filters: Readonly<{ field?: ProgramField; level?: UniversityLevel; text?: string }> = {},
 ) {
   const detail = parseStudentUniversityDetail(await rpc(client, "student_university_detail_v1", { p_institution_id: universityId }), universityId);
   if (!detail) throw new EviCatalogError();
   const { content } = detail.university;
   const main = (program: UniversityProgram) => filters.field === undefined || programField(program.title) === filters.field;
-  const programs = content.programs.filter((program) => (
-    (filters.field === undefined || programFields(program.title).includes(filters.field))
-    && (filters.level === undefined || program.level === filters.level)
-  )).sort((a, b) => Number(main(b)) - Number(main(a)));
+  // С text совпавшее целиком идёт раньше похожего: иначе общее название («Master of Science») вытеснит нужную строку за
+  // предел выдачи.
+  const closeness = (program: UniversityProgram) => (filters.text === undefined ? 0 : searchLevel(filters.text, program.title));
+  const programs = content.programs.flatMap((program) => {
+    if (filters.field !== undefined && !programFields(program.title).includes(filters.field)) return [];
+    if (filters.level !== undefined && program.level !== filters.level) return [];
+    const match = closeness(program);
+    return match === null ? [] : [{ program, match }];
+  }).sort((a, b) => a.match - b.match || Number(main(b.program)) - Number(main(a.program))).map(({ program }) => program);
   const titles = new Map(content.programs.map((program) => [program.id, program.title]));
-  const matching = new Set(programs.map((program) => program.id));
+  const order = new Map(programs.map((program, index) => [program.id, index]));
   const rows = (detail.costs?.rows ?? []).filter((row) => (
     (filters.level === undefined || row.studyLevel === null || row.studyLevel === filters.level)
-    && (row.programId === null || matching.has(row.programId))
+    && (row.programId === null || order.has(row.programId))
   ));
+  // С text цены найденных программ идут в порядке программ, общие цены вуза — после них.
+  const place = (row: CostRow) => (row.programId === null ? programs.length : order.get(row.programId) ?? programs.length);
+  if (filters.text !== undefined) rows.sort((a, b) => place(a) - place(b));
   const tuition = rows.filter((row) => row.kind === "tuition");
   const other = rows.filter((row) => row.kind !== "tuition");
   return {
@@ -247,11 +271,13 @@ export async function readEviUniversityDetails(
     city: detail.city?.name.ru ?? content.city,
     overview: content.overview.slice(0, OVERVIEW_CHARS),
     checkedOn: content.verifiedOn,
+    ...(filters.text !== undefined && programs.length === 0 ? { hint: TEXT_MISS_HINT } : {}),
     programsTotal: programs.length,
     programs: programs.slice(0, DETAIL_PROGRAMS).map(programLine),
     costs: rows.length === 0 ? null : {
       tuition: tuition.slice(0, DETAIL_TUITION_ROWS).map((row) => costLine(row, titles)),
       moreTuitionRows: Math.max(0, tuition.length - DETAIL_TUITION_ROWS),
+      ...(tuition.length > DETAIL_TUITION_ROWS ? { note: MORE_PRICES_NOTE } : {}),
       other: other.slice(0, DETAIL_OTHER_ROWS).map((row) => costLine(row, titles)),
     },
   };
@@ -264,7 +290,7 @@ const LEVEL_VALUES = [...UNIVERSITY_LEVELS];
 export const EVI_TOOLS = [
   {
     name: "search_universities",
-    description: "Поиск по опубликованному каталогу вузов EVO — тому же, что ученик видит в разделе «Университеты». Вызывай, когда речь о том, где учиться: страна, город, направление, уровень, язык обучения, название вуза. Все поля необязательны; чем их меньше, тем шире выдача. Названия программ в каталоге на английском, поэтому text пиши по-английски.",
+    description: "Поиск по опубликованному каталогу вузов EVO — тому же, что ученик видит в разделе «Университеты». Вызывай, когда речь о том, где учиться: страна, город, направление, уровень, язык обучения, название вуза. Все поля необязательны; чем их меньше, тем шире выдача. Названия программ в каталоге на английском, поэтому text пиши по-английски. Если задан language: found и byCountry — только вузы, где этот язык назван в карточке; languageNotStated — вузы, где подходящие программы есть, а язык не указан: не говори, что там учат на этом языке, скажи, что это надо уточнить.",
     input_schema: {
       type: "object",
       additionalProperties: false,
@@ -280,7 +306,7 @@ export const EVI_TOOLS = [
   },
   {
     name: "university_details",
-    description: "Программы и опубликованные цены (обучение, жильё, взносы) одного вуза по его id из search_universities. Вызывай, когда спрашивают про стоимость, общежитие или программы конкретного вуза. field и level сужают список.",
+    description: "Программы и опубликованные цены (обучение, жильё, взносы) одного вуза по его id из search_universities. Вызывай, когда спрашивают про стоимость, общежитие или программы конкретного вуза. field, level и text сужают и программы, и цены. Выдача ограничена: moreTuitionRows больше нуля значит, что цена есть, но не вошла, — спроси про одну программу через text или отправь на страницу вуза, а не говори, что цены нет.",
     input_schema: {
       type: "object",
       additionalProperties: false,
@@ -289,6 +315,7 @@ export const EVI_TOOLS = [
         universityId: { type: "string", description: "id вуза из search_universities" },
         field: { type: "string", enum: PROGRAM_FIELDS.filter((field) => field !== "other") },
         level: { type: "string", enum: LEVEL_VALUES },
+        text: { type: "string", description: "Слово из названия программы на английском (например accounting, computer science): останутся эти программы и их цены" },
       },
     },
   },
@@ -334,6 +361,7 @@ export async function runEviTool(
       const detail = await readEviUniversityDetails(context.client, args.universityId.toLowerCase(), {
         field: args.field as ProgramField | undefined,
         level: args.level as UniversityLevel | undefined,
+        text: args.text,
       });
       return { content: JSON.stringify(detail) };
     }

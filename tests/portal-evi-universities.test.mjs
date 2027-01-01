@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { resolveEviLinks } from "../src/lib/server/evi/links.ts";
 import { EVI_TOOLS, readEviUniversityCatalog, resetEviUniversityCatalog, runEviTool, searchEviUniversities } from "../src/lib/server/evi/universities.ts";
-import { CN_ID, MY_ARTS_ID, MY_ID, fakeCatalogClient } from "./fixtures/evi-catalog.mjs";
+import { CN_ID, DETAIL, MY_ARTS_ID, MY_ID, fakeCatalogClient } from "./fixtures/evi-catalog.mjs";
 
 // Поиск Эви по каталогу вузов (31.12.2026): те же опубликованные данные, что видит ученик, правами его сессии. Всё выдумано.
 const ORG = "99999999-9999-4999-8999-999999999999";
@@ -63,6 +63,63 @@ test("search results carry the id, the Russian country and city, a count by coun
   assert.deepEqual([shanghai.name, shanghai.country, shanghai.city, shanghai.matchingPrograms], ["Demo Shanghai University", "Китай", "Шанхай", 2]);
   assert.ok(shanghai.examples.every((line) => line.includes("Бакалавриат")));
   assert.doesNotMatch(JSON.stringify(result), /рабочей таблицы|overview|websiteUrl/u, "internal notes and links stay out");
+});
+
+test("with a teaching language, confirmed universities and unstated ones are counted apart, confirmed ones first", async () => {
+  const english = parsed(await run(fakeCatalogClient(), "search_universities", { field: "it", language: "english", level: "bachelor" }));
+  assert.equal(english.found, 1);
+  assert.deepEqual(english.byCountry, { "Китай": 1 });
+  assert.deepEqual(english.languageNotStated, { found: 1, byCountry: { "Малайзия": 1 } });
+  assert.deepEqual(english.universities.map((item) => [item.id, item.languageConfirmedPrograms]), [[CN_ID, 1], [MY_ID, 0]]);
+  const any = parsed(await run(fakeCatalogClient(), "search_universities", { field: "it" }));
+  assert.deepEqual([any.found, any.languageNotStated, any.universities[0].languageConfirmedPrograms], [2, undefined, undefined]);
+
+  // По очереди из стран сначала идут все подтверждённые: вуз без языка не обгоняет второй вуз страны с языком.
+  const uni = (id, country, language) => ({ id, name: id, country, city: null, cityAliases: [],
+    programs: [{ id: `${id}-p`, title: "Computer Science", level: "bachelor", duration: "3 года", language }] });
+  const mixed = searchEviUniversities({ universities: [uni("m1", "MY", null), uni("a1", "AE", "English"), uni("a2", "AE", "English"), uni("c1", "CN", "English")] }, { language: "english" });
+  assert.deepEqual(mixed.universities.map((item) => item.id), ["a1", "c1", "a2", "m1"]);
+  assert.deepEqual([mixed.found, mixed.languageNotStated.found], [3, 1]);
+});
+
+/** Большой вуз: по программе на название, цена на каждую (по алфавиту, как в каталоге) и одна общая на уровень. */
+function bigUniversity(titles, level) {
+  const base = DETAIL(MY_ID);
+  const programs = titles.map((title, index) => ({ ...base.university.content.programs[0], id: `p${index}`, title, level }));
+  const row = (index, programId, amount) => ({ ...base.costs.rows[0], id: `44444444-0000-4000-8000-${String(100 + index).padStart(12, "0")}`,
+    programId, studyLevel: level, amountMinMinor: amount, amountMaxMinor: null, usdApproxMin: null, usdApproxMax: null, note: null });
+  const rows = [row(0, null, 500000), ...programs.map((program, index) => row(index + 1, program.id, 1000000 + index * 100))];
+  return fakeCatalogClient({ student_university_detail_v1: () => ({ ...base, university: { ...base.university, content: { ...base.university.content, programs } }, costs: { ...base.costs, rows } }) });
+}
+
+test("a late programme at a big university is reached by its name, not lost behind the ten-price limit", async () => {
+  const titles = [..."ABCDEFGHIJKLMNOPQRSTUVW"].map((letter) => `Bachelor of Business Studies ${letter}`).concat("Bachelor of Business Zeta Analytics");
+  const client = bigUniversity(titles, "bachelor");
+  const ask = async (extra) => parsed(await run(client, "university_details", { universityId: MY_ID, field: "business", level: "bachelor", ...extra }));
+  const all = await ask({});
+  assert.deepEqual([all.programsTotal, all.programs.length, all.costs.tuition.length, all.costs.moreTuitionRows], [24, 12, 10, 15]);
+  assert.ok(all.costs.tuition.every((line) => !line.includes("Zeta")), "the wanted price is past the limit");
+  assert.match(all.costs.note, /text/u);
+
+  const one = await ask({ text: "zeta analytics" });
+  assert.equal(one.programsTotal, 1);
+  assert.match(one.programs[0], /Zeta Analytics/u);
+  assert.equal(one.costs.tuition.length, 2, "the programme price and the general one");
+  assert.match(one.costs.tuition[0], /Zeta Analytics/u, "the programme price comes before the general one");
+  assert.deepEqual([one.costs.moreTuitionRows, one.costs.note], [0, undefined]);
+
+  const none = await ask({ text: "astronomy" });
+  assert.equal(none.programsTotal, 0);
+  assert.match(none.hint, /text/u);
+});
+
+test("a programme named exactly comes before the longer names that contain it", async () => {
+  const titles = [..."ABCDEFGHIJKLMNO"].map((letter) => `Master of Science in Topic ${letter}`).concat("Master of Science");
+  const client = bigUniversity(titles, "master");
+  const detail = parsed(await run(client, "university_details", { universityId: MY_ID, text: "Master of Science" }));
+  assert.equal(detail.programsTotal, 16);
+  assert.match(detail.programs[0], /^Master of Science · /u);
+  assert.match(detail.costs.tuition[0], /· Master of Science · /u);
 });
 
 test("details give programs and published prices, never the student's own fields", async () => {

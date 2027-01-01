@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { renderToStaticMarkup } from "react-dom/server";
 
 import { CSCA_SUBJECTS, cscaSubjectFromValue, cscaSubjectOfKey, cscaTrack, parseCscaSubjects } from "../src/lib/portal/csca.ts";
 import { CSCA_TEXTBOOKS, cscaTextbooks } from "../src/lib/portal/csca-credits.ts";
@@ -141,9 +140,12 @@ const PAGES = {
 async function loadPages() {
   const dir = mkdtempSync(join(tmpdir(), "csca-pages-"));
   try {
-    writeFileSync(join(dir, "entry.ts"), Object.entries(PAGES)
-      .map(([name, page]) => `export { default as ${name} } from ${JSON.stringify(`${ROOT}src/app/(portal)/portal/csca/${page}`)};`)
-      .join("\n"));
+    // Отрисовка тоже внутри сборки: тест запускается и с `--conditions=react-server`, где react-dom/server недоступен.
+    writeFileSync(join(dir, "entry.ts"), [
+      `export { renderToStaticMarkup as render } from "react-dom/server";`,
+      ...Object.entries(PAGES)
+        .map(([name, page]) => `export { default as ${name} } from ${JSON.stringify(`${ROOT}src/app/(portal)/portal/csca/${page}`)};`),
+    ].join("\n"));
     const outfile = join(dir, "out.cjs");
     const key = (path) => path in PAGE_STUBS ? path : ["student-portal-guards", "country-choice-source", "csca-source"].find((name) => path.endsWith(`/${name}`));
     await build({
@@ -167,10 +169,10 @@ async function loadPages() {
 }
 
 const FORM = "6a568c67-44e7-56dd-8ba5-c1b77305daba";
-const show = async (page, open, data = {}) => {
+const show = async (pages, name, open, data = {}) => {
   globalThis.__subjects = { open, data };
-  const element = await page({ params: Promise.resolve({ subject: "physics", formId: FORM, lessonId: FORM }), searchParams: Promise.resolve({}) });
-  return renderToStaticMarkup(element);
+  const element = await pages[name]({ params: Promise.resolve({ subject: "physics", formId: FORM, lessonId: FORM }), searchParams: Promise.resolve({}) });
+  return pages.render(element);
 };
 
 test("on a failed read of the open subjects every physics page says it could not load, not «not found»", async () => {
@@ -183,12 +185,12 @@ test("on a failed read of the open subjects every physics page says it could not
   const data = { readCscaHome: home, readCscaProgress: {}, readCscaReview: {}, readCscaLesson: {}, readCscaModuleLessons: [] };
 
   for (const name of Object.keys(PAGES)) {
-    const html = await show(pages[name], null, data);
+    const html = await show(pages, name, null, data);
     assert.ok(html.includes(unavailable), `${name}: says it could not load`);
     assert.doesNotMatch(html, /_RUNNER/u, name);
-    await assert.rejects(show(pages[name], ["math"], data), /NOT_FOUND/u, `${name}: a closed subject is still not found`);
+    await assert.rejects(show(pages, name, ["math"], data), /NOT_FOUND/u, `${name}: a closed subject is still not found`);
   }
-  assert.match(await show(pages.test, ["math", "physics"], data), /TEST_RUNNER/u, "an open subject shows the test");
+  assert.match(await show(pages, "test", ["math", "physics"], data), /TEST_RUNNER/u, "an open subject shows the test");
   delete globalThis.__subjects;
 });
 

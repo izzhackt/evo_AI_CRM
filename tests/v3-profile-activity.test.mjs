@@ -41,7 +41,7 @@ test("the history page refuses a duplicate event or another case's answer, and l
     target_id: "132e0000-0000-4000-8000-000000007001", occurred_at: "2026-10-01T10:00:00+00:00", changed_fields: [] };
   const page = (events, extra = {}) => ({ organization_id: org, student_case_id: caseId, events, next_cursor: null, ...extra });
   const [row] = parseProfileActivityPage(page([task]), org, caseId).events;
-  assert.equal(row.href, `/calendar?case=${caseId}&task=${task.target_id}`);
+  assert.equal(row.href, `/tasks?case=${caseId}&task=${task.target_id}&kind=case`);
   assert.throws(() => parseProfileActivityPage(page([task, task]), org, caseId), /История дела сейчас недоступна/u, "повтор события");
   assert.throws(() => parseProfileActivityPage(page([task], { student_case_id: task.target_id }), org, caseId), /История дела сейчас недоступна/u, "чужое дело");
   assert.throws(() => parseProfileActivityPage(page([task], { organization_id: caseId }), org, caseId), /История дела сейчас недоступна/u, "чужая организация");

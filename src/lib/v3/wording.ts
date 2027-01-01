@@ -2553,11 +2553,12 @@ export function leadTimelineLine(
     }
     case "owner_changed": {
       const owner = payload.ownerName?.trim();
-      if (!owner) return null;
+      const removed = payload.ownerRemoved === "true";
+      if (!owner && !removed) return null;
       // Причину передачи пишет сотрудник (514). Постоянный код вместо слов («sales_workflow_update») на экран не идёт.
       const reason = payload.reason?.trim();
       const said = reason && !/^[a-z0-9]+(?:[_.:-][a-z0-9]+)+$/u.test(reason) ? ` · причина: ${reason}` : "";
-      return `Ответственный: ${shortPersonName(owner)}${said}`;
+      return `Ответственный: ${owner ? shortPersonName(owner) : "не назначен"}${said}`;
     }
     case "task_created": {
       const title = payload.title?.trim();

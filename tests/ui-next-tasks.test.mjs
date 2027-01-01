@@ -881,14 +881,16 @@ test("«История» дела: у события о завершении з�
   const client = (error) => ({ schema: () => ({ rpc: async (_name, args) => {
     asked.push(args.p_case_task_id);
     if (error || args.p_case_task_id !== cid(1)) return { data: null, error: error ?? { code: "42501" } };
-    return { data: { result: "Паспорт загружен", completed_by: "Эрмек", completed_at: "2026-09-22T15:15:00.000001+06:00" }, error: null };
+    return { data: { result: "Паспорт загружен", completed_by: "Эрмек", completed_at: "2026-09-22T15:15:00.000001+06:00",
+      earlier: [{ result: "Анкета отправлена", completed_by: "Эрмек", completed_at: "2026-09-21T15:00:00+06:00" }] }, error: null };
   } }) });
   const event = (n, fields = {}) => ({ id: `e${n}`, transition: "task.change", targetKind: "task", targetId: cid(1), changedFields: ["status"],
     occurredAt: "2026-09-22T09:15:00.000001+00:00", href: null, ...fields });
   const events = [event(1), event(2, { occurredAt: "2026-09-21T09:00:00+00:00" }), event(3, { changedFields: ["due_on"] }),
     event(4, { transition: "task.create" }), event(5, { targetId: cid(2) })];
   const results = await readCaseHistoryResults(ADMIN, "case", events, client());
-  assert.deepEqual([...results.keys()], ["e1"], "только событие того завершения, чей результат отдала база");
+  assert.deepEqual([...results].map(([id, one]) => [id, one.note]).sort(), [["e1", "Паспорт загружен"], ["e2", "Анкета отправлена"]],
+    "каждое завершение подписывает своё событие — и прежнее, до «Вернуть»");
   assert.deepEqual(asked.sort(), [cid(1), cid(2)], "по одному чтению на задачу");
   assert.equal((await readCaseHistoryResults(ADMIN, "case", events, client({ code: "PGRST202" }))).size, 0);
   asked.length = 0;
@@ -898,7 +900,7 @@ test("«История» дела: у события о завершении з�
   const { caseHistory } = load("src/components/staff/profile/case-history-view.ts");
   const history = caseHistory({ notes: { rows: [], more: false }, journal: { kind: "ready", next: null, events: events.slice(0, 2), results },
     cursors: { notes: null, activity: null }, chat: { kind: "forbidden" }, links: { overview: "/profile", route: null, money: null, documents: null, messages: "/inbox" }, applications: [] });
-  assert.deepEqual(history.items.map((item) => item.result), ["Паспорт загружен", null]);
+  assert.deepEqual(history.items.map((item) => item.result), ["Паспорт загружен", "Анкета отправлена"]);
   const { CaseHistoryNext } = load("src/components/staff/profile/next/tabs/CaseHistoryNext.tsx");
   const html = renderToStaticMarkup(createElement(CaseHistoryNext, { profile: { handoff: null, source: null, arrived: null }, history, composer: null, today: DAY, olderHref: null, latestHref: null }));
   assert.equal(words(html).match(/Результат: Паспорт загружен/gu)?.length, 1);

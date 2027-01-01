@@ -103,7 +103,7 @@ export function CaseNextStep({
     <>
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-body-compact text-fg" data-testid="v3-case-next-step">
         {step ? <ClampedText text={step} /> : openTask ? (
-          <span className="min-w-0 break-words" data-testid="v3-case-next-task">
+          <span className="min-w-0 [overflow-wrap:anywhere]" data-testid="v3-case-next-task">
             <Link href={`/tasks?task=${encodeURIComponent(openTask.id)}&kind=case&case=${encodeURIComponent(openTask.studentCaseId ?? "")}`}
               className="-my-3 inline-flex min-h-11 items-center text-fg underline underline-offset-4 hover:text-fg-2">{openTask.title}</Link>
             <span className="text-fg-2"> · открытая задача{openTasks.length > 1 ? ` и ещё ${openTasks.length - 1}` : ""}</span>

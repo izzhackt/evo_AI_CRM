@@ -89,6 +89,9 @@ test("передача ответственного: причина в стро�
   assert.equal(line(null), "Ответственный: Айгерим У.");
   assert.equal(line("   "), "Ответственный: Айгерим У.");
   assert.equal(line("sales_workflow_update"), "Ответственный: Айгерим У.");
+  assert.equal(leadTimelineLine("owner_changed", { ownerName: null, ownerRemoved: "true", reason: "Лид не наш" }, null),
+    "Ответственный: не назначен · причина: Лид не наш", "сняли ответственного — это тоже строка ленты");
+  assert.equal(leadTimelineLine("owner_changed", { ownerName: null }, null), null, "без имени и без снятия строки нет");
 });
 
 test("телефон клиента на карточке и в панели: номер Кыргызстана и без кода страны, чужой без «+» — как записан", () => {

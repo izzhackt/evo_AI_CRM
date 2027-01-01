@@ -29,6 +29,7 @@ import {
   isRetiredPlatformRoute,
   platformHomeRoute,
 } from "../src/lib/platform-route-contract.ts";
+import { chromeWords } from "../src/lib/v3/wording.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -995,4 +996,27 @@ test("the unknown-address page is the ordinary not-found of the staff shell", as
   const navigation = { notFound: () => { throw new Error("NEXT_NOT_FOUND"); } };
   new Function("require", "module", "exports", bundled.outputFiles[0].text)((id) => (id === "next/navigation" ? navigation : require(id)), loaded, loaded.exports);
   assert.throws(() => loaded.exports.default(), /NEXT_NOT_FOUND/u);
+});
+
+test("a retired address in a browser shows «Страница не найдена» with a way out, still a 404 before sign-in", async () => {
+  const proxy = await loadBundledProxy();
+  const open = (path, method = "GET") => proxy(new NextRequest(`https://crm.evoadmissions.com${path}`, {
+    method, headers: { host: "crm.evoadmissions.com" },
+  }));
+  for (const path of ["/sales", "/reports", "/register"]) {
+    const response = await open(path);
+    assert.equal(response.status, 404, path);
+    assert.match(response.headers.get("content-type"), /^text\/html/u);
+    const page = await response.text();
+    for (const word of [chromeWords.notFound.staffTitle, chromeWords.notFound.staffText, chromeWords.notFound.staffAction]) {
+      assert.ok(page.includes(word), `${path}: ${word}`);
+    }
+    assert.match(page, /<a href="\/">/u);
+    assert.equal(response.headers.get("x-middleware-next"), null);
+    assert.equal(response.cookies.getAll().length, 0);
+  }
+  assert.equal(await (await open("/sales", "HEAD")).text(), "");
+  const posted = await open("/sales", "POST");
+  assert.equal(posted.status, 404);
+  assert.equal(await posted.text(), "");
 });

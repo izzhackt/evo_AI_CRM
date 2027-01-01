@@ -77,13 +77,13 @@ export function LeadStepField({ lead, editable, dueLabel, dueWord, openTask }: R
           </div>
         </form>
       ) : lead.nextActionText ? (
-        <p className="break-words t-body-compact text-fg">
+        <p className="t-body-compact text-fg [overflow-wrap:anywhere]">
           {lead.nextActionText}
           {dueLabel ? <span className="text-fg-2"> · <time dateTime={lead.nextActionDueDate ?? undefined} className="font-mono tabular-nums">{dueLabel}</time></span> : null}
           {dueWord ? <> <DueWord view={dueWord} /></> : null}
         </p>
       ) : openTask ? (
-        <p className="break-words t-body-compact text-fg">
+        <p className="t-body-compact text-fg [overflow-wrap:anywhere]">
           <Link href={openTask.href} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-fg-2">{openTask.title}</Link>
           <span className="text-fg-2"> · открытая задача{openTask.more > 0 ? ` и ещё ${openTask.more}` : ""}</span>
         </p>

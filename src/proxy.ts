@@ -19,6 +19,7 @@ import {
   isRetiredPlatformRoute,
 } from "@/lib/platform-route-contract";
 import { requestId } from "@/lib/request-id";
+import { RETIRED_ROUTE_CSP, RETIRED_ROUTE_PAGE } from "@/lib/retired-route-page";
 import { SESSION_ONLY_COOKIE, sessionAwareCookieOptions } from "@/lib/session-cookie";
 import { VIEW_AS_COOKIE, viewAsOpensAsSelf } from "@/lib/view-as";
 import { markProxied } from "@/lib/request-timing";
@@ -95,6 +96,17 @@ function trailingSlashRedirect(request: NextRequest, id: string): NextResponse |
   if (isHiddenRoute(bare)) return null;
   const response = setResponseHeaders(NextResponse.redirect(new URL(`${bare}${search}`, request.url), 308), id);
   response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
+
+/** Тот же скрытый 404, но страницей с выходом для человека, открывшего убранный адрес в браузере (№57). */
+function hiddenRouteNotFound(request: NextRequest, id: string) {
+  if (request.nextUrl.pathname.startsWith("/api/") || !["GET", "HEAD"].includes(request.method)) return hiddenNotFound(id);
+  const response = new NextResponse(request.method === "HEAD" ? null : RETIRED_ROUTE_PAGE, { status: 404 });
+  response.headers.set("x-request-id", id);
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Content-Type", "text/html; charset=utf-8");
+  response.headers.set("Content-Security-Policy", RETIRED_ROUTE_CSP);
   return response;
 }
 
@@ -346,7 +358,7 @@ export async function proxy(request: NextRequest) {
   const slashRedirect = observabilityPathCandidate ? null : trailingSlashRedirect(request, id);
   if (slashRedirect) return slashRedirect;
 
-  if (isHiddenRoute(path)) return hiddenNotFound(id);
+  if (isHiddenRoute(path)) return hiddenRouteNotFound(request, id);
 
   if (path === "/api/readiness" || path === "/metrics") {
     const response = nextResponse(requestHeaders);

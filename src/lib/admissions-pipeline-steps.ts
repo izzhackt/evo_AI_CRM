@@ -218,6 +218,30 @@ export function columnForSteps(steps: readonly AdmissionsPipelineStep[], stage: 
   return best.key;
 }
 
+/**
+ * Колонка дела на доске `board`: сначала шаг, который показывает само дело (доска его страны), затем колонка этой доски.
+ * Без первого шага итальянское дело в `new` на «Все страны» стояло в «Новые», а в самом деле был «Сбор документов» (№8).
+ */
+export function caseColumn(
+  row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
+  board?: string | null,
+): AdmissionsPipelineStage {
+  return columnFor(columnFor(row.pipelineStage, admissionsPipelineDirectionOfCountry(row.targetCountry)), board);
+}
+
+/**
+ * Перенос, который ничего не пишет: тот же шаг, а бросок карточки — ещё и в колонку, где она уже стоит (случайный бросок
+ * не должен писать в базу). Явный выбор этой колонки в меню дело переводит.
+ */
+export function moveWritesNothing(
+  row: Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>,
+  stage: AdmissionsPipelineStage,
+  via: "menu" | "drag",
+  board?: string | null,
+): boolean {
+  return stage === row.pipelineStage || (via === "drag" && stage === caseColumn(row, board));
+}
+
 function stepOf(stage: AdmissionsPipelineStage, direction?: string | null): AdmissionsPipelineStep {
   const column = columnFor(stage, direction);
   return pipelineStepsFor(direction).find((step) => step.key === column)!;
@@ -304,15 +328,15 @@ export function admissionsPipelineDirectionOfCountry(country: string | null | un
 /**
  * Этап, который телефон (одна колонка доски) показывает при открытии (Э8.11): этап из адреса (`?stage=`), если он есть на
  * доске направления, — обновление страницы его сохраняет; иначе первый этап с делами (дело стоит в своей колонке,
- * `columnFor`); все этапы пусты — первый. С 15.12.2026 все шаги доски в одном ряду, без вкладок.
+ * `caseColumn`); все этапы пусты — первый. С 15.12.2026 все шаги доски в одном ряду, без вкладок.
  */
 export function admissionsNarrowStage(
   direction: string | null | undefined,
-  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage }>[],
+  rows: readonly Readonly<{ pipelineStage: AdmissionsPipelineStage; targetCountry: string | null }>[],
   requested: string | null | undefined,
 ): AdmissionsPipelineStage {
   const stages = pipelineStepsFor(direction).map((step) => step.key);
   return stages.find((stage) => stage === requested)
-    ?? stages.find((stage) => rows.some((row) => columnFor(row.pipelineStage, direction) === stage))
+    ?? stages.find((stage) => rows.some((row) => caseColumn(row, direction) === stage))
     ?? stages[0]!;
 }

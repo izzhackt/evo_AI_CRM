@@ -203,12 +203,6 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
     onUploaded: (attachment) => update({ ...draftRef.current, attachments: [...(draftRef.current.attachments ?? []), attachment] }),
     onVoiceUploaded: () => { sendAfterVoice.current = true; },
   });
-  // «Отправить» у записи голосового: когда файл загружен и лежит в черновике, сообщение уходит само.
-  useEffect(() => {
-    if (!sendAfterVoice.current || uploads.uploading || !files.length) return;
-    sendAfterVoice.current = false;
-    form.current?.requestSubmit();
-  });
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field || field.getBoundingClientRect().width === 0) return;
@@ -263,6 +257,13 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
     else if (result.status !== "unavailable") update({ ...draft, requestId: crypto.randomUUID(), retryInput: undefined });
     return result;
   }, initial.retryInput ? { status: "unavailable", requestId: initial.requestId, messageId: null } : TEAM_CHAT_INITIAL_ACTION);
+  // «Отправить» у записи голосового: когда файл загружен и лежит в черновике, сообщение уходит само. Эффект стоит после
+  // `useActionState`: React обновляет его действие эффектом, и отправка раньше ушла бы прежним черновиком — без записи.
+  useEffect(() => {
+    if (!sendAfterVoice.current || uploads.uploading || !files.length) return;
+    sendAfterVoice.current = false;
+    form.current?.requestSubmit();
+  });
   const pending = actionPending || disabled;
   const uncertain = Boolean(draft.retryInput);
   const bodyTooLong = Array.from(draft.body).length > 8000;
@@ -307,7 +308,8 @@ function DraftForm({ initial, fieldRef, focus, channel, participants, quotes, on
           if (mentions.onKeyDown(event)) { event.preventDefault(); return; }
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (!pending && teamChatDraftInput(draft)) form.current?.requestSubmit();
+            // Пока файл загружается, Enter не отправляет: иначе файл добавился бы в уже отправленный черновик.
+            if (!pending && !uploads.uploading && teamChatDraftInput(draft)) form.current?.requestSubmit();
           }
         }} />
       <details className={styles.mentions}>

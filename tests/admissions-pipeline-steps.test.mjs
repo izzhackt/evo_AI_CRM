@@ -13,10 +13,13 @@ import {
   boardStageHint,
   boardStageLabel,
   boardStageNames,
+  caseColumn,
   columnFor,
   columnForSteps,
   entryStage,
   isStageOnBoard,
+  moveWritesNothing,
+  admissionsNarrowStage,
   parseAdmissionsPipelineFile,
   pipelineStepsFor,
   stageLabel,
@@ -219,7 +222,12 @@ test("move rule: a step off the case's board is refused", () => {
   // предлагает шаг колонки делу, чей шаг на доске не стоит (Китай: `new` → «Сбор документов»).
   const engine = read("src/components/staff/admissions-board/useAdmissionsBoard.ts");
   assert.match(engine, /if \(!target\.remove && !isStageOnBoard\(target\.stage, admissionsPipelineDirectionOfCountry\(previousRow\.targetCountry\)\)\) \{/u);
-  assert.match(engine, /if \(!target\.remove && \(target\.stage === previousStage \|\| \(via === "drag" && target\.stage === columnFor\(previousStage, direction\)\)\)\) return;/u);
+  const chinese = { pipelineStage: "new", targetCountry: "CN" };
+  assert.equal(moveWritesNothing(chinese, "documents", "drag", "CN"), true, "бросок в свою колонку не пишет");
+  assert.equal(moveWritesNothing(chinese, "documents", "menu", "CN"), false, "явный выбор этой колонки в меню переводит дело");
+  assert.equal(moveWritesNothing(chinese, "documents", "drag", null), true, "на «Все страны» карточка стоит там же");
+  assert.equal(moveWritesNothing(chinese, "new", "menu", null), true, "тот же шаг");
+  assert.equal(moveWritesNothing(chinese, "visa", "drag", null), false);
   // Меню «Переместить в…» (`admissionsMoveTargets`): все шаги доски одним списком — и поступление, и виза с выездом
   // (одна доска, 15.12.2026), — кроме шага самого дела и шагов, которых нет на доске его страны.
   const keys = (board, row) => admissionsMoveTargets(board, row).map((step) => step.key);
@@ -441,4 +449,24 @@ test("цвета этапов доски (04.12.2026): у каждого код�
   assert.ok(![...colours.values()].includes("#d70217"), "красный бренда — не цвет этапа");
   const extra = [...css.matchAll(/--stage-([a-z_]+): #/gu)].map(([, code]) => code).filter((code) => !ADMISSIONS_PIPELINE_STAGES.includes(code));
   assert.deepEqual(extra, [], "лишних цветов для несуществующих этапов нет");
+});
+
+test("a card stands on a shared board where its own case shows it (№8)", () => {
+  const card = (pipelineStage, targetCountry) => ({ pipelineStage, targetCountry });
+  // Италия и Китай не имеют шага `new`: в деле «Сбор документов», значит и на «Все страны» — он же.
+  assert.equal(caseColumn(card("new", "IT"), null), "documents");
+  assert.equal(caseColumn(card("new", "CN"), "EUROPE"), "documents");
+  // Чехия начинает с подачи: не «Новые».
+  assert.equal(caseColumn(card("new", "CZ"), null), "ready_to_submit");
+  // Где шаг есть, колонка его; без известной страны — как есть.
+  assert.equal(caseColumn(card("new", "MY"), null), "new");
+  assert.equal(caseColumn(card("new", null), null), "new");
+  assert.equal(caseColumn(card("ddv", "IT"), "IT"), "ddv");
+});
+
+test("the narrow board opens on the column that holds the card, not on its stored stage (№8)", () => {
+  // Итальянское дело в `new` на «Все страны» стоит в «Сбор документов» — узкий вид открывает эту колонку, а не пустые «Новые».
+  assert.equal(admissionsNarrowStage(null, [{ pipelineStage: "new", targetCountry: "IT" }], null), "documents");
+  assert.equal(admissionsNarrowStage("EUROPE", [{ pipelineStage: "new", targetCountry: "CZ" }], null), "ready_to_submit");
+  assert.equal(admissionsNarrowStage(null, [{ pipelineStage: "new", targetCountry: "MY" }], null), "new");
 });

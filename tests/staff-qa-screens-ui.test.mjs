@@ -28,7 +28,17 @@ import { StaffNext } from "./src/components/staff/settings-next/StaffNext.tsx";
 import { TelephonyNext } from "./src/components/staff/settings-next/TelephonyNext.tsx";
 import { TeamChatComposer } from "./src/components/staff/team-chat/TeamChatComposer.tsx";
 import { TeamChatMessageRow } from "./src/components/staff/team-chat/TeamChatMessageRow.tsx";
-const COMPONENTS = { ChineseLessonForm, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
+import { useAdmissionsBoard } from "./src/components/staff/admissions-board/useAdmissionsBoard.ts";
+// Движок доски поступления без вёрстки: перемещение, «Отменить», строка итога и этап узкого вида.
+function BoardProbe(props) {
+  const board = useAdmissionsBoard(props);
+  return createElement("div", null,
+    createElement("button", { type: "button", onClick: () => board.moveCard(props.rows[0].studentCaseId, { stage: "visa" }, "menu") }, "Перевести"),
+    board.toasts.map((toast) => createElement("button", { key: toast.key, type: "button", onClick: toast.onUndo }, "Отменить")),
+    createElement("p", { role: "status" }, board.moveText ?? ""),
+    createElement("span", { "data-narrow": "" }, board.narrowStage));
+}
+const COMPONENTS = { BoardProbe, ChineseLessonForm, DepartmentsNext, PaymentDetailsNext, RoleMembers, RolesNext, StaffNext, TelephonyNext, TeamChatComposer, TeamChatMessageRow };
 const app = createRoot(document.getElementById("root"));
 const noop = () => {};
 window.__mount = (name, props) => app.render(createElement(COMPONENTS[name], {
@@ -85,7 +95,8 @@ function browserKit() {
           },
         }],
       });
-      browser = await chromium.launch({ headless: true });
+      // Ненастоящий микрофон Chromium и согласие на него — для записи голосового.
+      browser = await chromium.launch({ headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
       cleanups.push(() => browser.close());
       return { browser, script: readFileSync(out, "utf8") };
     } catch (error) {
@@ -242,6 +253,22 @@ test("a file the server will never accept offers only «Убрать»; a broken
   await pick("broken.pdf");
   await staged.waitFor();
   assert.equal(await staged.getByRole("button", { name: "Повторить" }).count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test("«Отправить» on a voice recording sends the message with the voice file, not the draft from before it", async (t) => {
+  const voice = { id: "50000000-0000-4000-8000-000000000002", kind: "voice", fileName: "voice.webm", mimeType: "audio/webm", byteSize: 2048, durationMs: 1200 };
+  const kit = await open(t, { routes: { "/api/v3/team-chat-attachments": (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ attachment: voice }) }) } });
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await mount("TeamChatComposer", COMPOSER);
+  await page.getByRole("button", { name: "Записать голосовое" }).click();
+  const recorder = page.getByRole("group", { name: "Запись голосового" });
+  await page.waitForTimeout(1200);
+  await recorder.getByRole("button", { name: "Отправить" }).click();
+  await page.waitForFunction(() => window.__calls.some((call) => call.name === "postTeamChatV2Action"), null, { timeout: 5000 });
+  const [posted] = await calls("postTeamChatV2Action");
+  assert.deepEqual(posted.args[0].input.attachmentIds, [voice.id], "the message carries the recording");
   assert.deepEqual(errors, []);
 });
 
@@ -445,5 +472,58 @@ test("removing the lesson asks first and does nothing when the answer is «no»"
   await remove.click();
   await page.waitForFunction(() => window.__calls.some((call) => call.name === "clearChineseLessonAction"));
   assert.equal((await calls("clearChineseLessonAction")).length, 1);
+  assert.deepEqual(errors, []);
+});
+
+/* ---------------------------------------------------------------- воронка поступления */
+
+test("«Отменить» on a shared board names the column the card returns to, and the narrow view follows it (№8)", async (t) => {
+  const kit = await open(t, { path: "/admissions-pipeline" });
+  if (!kit) return;
+  const { page, mount, errors } = kit;
+  await page.evaluate(() => { window.__answers = { moveCasePipelineAction: { status: "saved", pipelineStage: "visa", pipelineVersion: 2 } }; });
+  // Итальянское дело хранится в `new`, а на «Все страны» стоит в «Сбор документов» — как в самом деле.
+  await mount("BoardProbe", { rows: [{ studentCaseId: "case-1", studentDisplayName: "Тест Карточка", pipelineStage: "new", targetCountry: "IT" }],
+    query: { q: null, country: null, curator: null } });
+  assert.equal(await page.locator("[data-narrow]").textContent(), "documents", "the narrow view opens on the card's column");
+  await page.getByRole("button", { name: "Перевести" }).click();
+  await page.getByRole("button", { name: "Отменить" }).click();
+  await page.getByRole("status").filter({ hasText: "Перемещение отменено" }).waitFor();
+  const note = await page.getByRole("status").textContent();
+  assert.match(note, /снова в «[^»]*Документы[^»]*»/u);
+  assert.doesNotMatch(note, /Новые/u);
+  assert.equal(await page.locator("[data-narrow]").textContent(), "documents");
+  assert.equal(new URL(page.url()).searchParams.get("stage"), "documents", "the address follows the card without a server round trip");
+
+  // Поздний ответ после ухода с доски не пишет `?stage=` в чужой адрес.
+  await page.evaluate(() => window.history.replaceState(null, "", "/students?stage=visa"));
+  await page.getByRole("button", { name: "Перевести" }).click();
+  await page.getByRole("button", { name: "Отменить" }).click();
+  await page.getByRole("status").filter({ hasText: "Перемещение отменено" }).waitFor();
+  assert.equal(new URL(page.url()).search, "?stage=visa");
+  assert.deepEqual(errors, []);
+});
+
+test("Enter while a file uploads does not send; it sends once the file is in", async (t) => {
+  const file = { id: "50000000-0000-4000-8000-000000000003", kind: "file", fileName: "plan.pdf", mimeType: "application/pdf", byteSize: 2048, durationMs: null };
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const kit = await open(t, { routes: { "/api/v3/team-chat-attachments": async (route) => { await held; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ attachment: file }) }); } } });
+  if (!kit) return;
+  const { page, mount, calls, errors } = kit;
+  await mount("TeamChatComposer", COMPOSER);
+  const field = page.getByRole("textbox", { name: "Сообщение в канал" });
+  await field.fill("План на неделю");
+  await page.locator("input[type=file]").setInputFiles({ name: "plan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
+  await page.locator("li[data-state=uploading]").waitFor();
+  await field.press("Enter");
+  await page.waitForTimeout(300);
+  assert.equal((await calls("postTeamChatV2Action")).length, 0, "nothing is sent while the file uploads");
+  release();
+  await page.getByRole("button", { name: "Убрать plan.pdf" }).waitFor();
+  await field.press("Enter");
+  await page.waitForFunction(() => window.__calls.some((call) => call.name === "postTeamChatV2Action"), null, { timeout: 5000 });
+  const [posted] = await calls("postTeamChatV2Action");
+  assert.deepEqual(posted.args[0].input.attachmentIds, [file.id]);
   assert.deepEqual(errors, []);
 });

@@ -314,9 +314,9 @@ export function leadWorkParts(input: LeadWorkPartsInput): Readonly<{ header: Rea
   ) : (
     <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-body-compact text-fg" data-testid="v3-lead-next-step">
       {sales.lead.nextActionText
-        ? <span className="min-w-0 break-words">{sales.lead.nextActionText}</span>
+        ? <span className="min-w-0 [overflow-wrap:anywhere]">{sales.lead.nextActionText}</span>
         : openTask ? (
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             <Link href={`/tasks?task=${encodeURIComponent(openTask.id)}`} className="-my-3 inline-flex min-h-11 items-center text-fg underline underline-offset-4 hover:text-fg-2">{openTask.title}</Link>
             <span className="text-fg-2"> · открытая задача{openTasks.length > 1 ? ` и ещё ${openTasks.length - 1}` : ""}</span>
           </span>

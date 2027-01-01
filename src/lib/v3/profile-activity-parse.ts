@@ -95,14 +95,16 @@ export function parseProfileActivityPage(data: unknown, organizationId: string, 
     const timestamp = row.occurred_at;
     if (timestamp !== null && (typeof timestamp !== "string"
       || !parseProfileActivityCursor(timestamp, id))) return fail();
+    // Задача открывается на «Задачах», как из списков дела: там у выполненной есть результат и «Вернуть», а в панели
+    // «Календаря» их нет.
     const query = kind === "task"
-      ? new URLSearchParams({ case: studentCaseId, task: targetId })
+      ? new URLSearchParams({ case: studentCaseId, task: targetId, kind: "case" })
       : kind === "conversation"
         ? new URLSearchParams({ conversation: targetId })
         : new URLSearchParams({ case: studentCaseId, tab: String(kind) });
     return Object.freeze({
       id, transition: row.action, role: "", at: timestamp === null ? null : DATE.format(new Date(timestamp as string)),
-      href: `${kind === "task" ? "/calendar" : kind === "conversation" ? "/inbox" : "/profile"}?${query}`,
+      href: `${kind === "task" ? "/tasks" : kind === "conversation" ? "/inbox" : "/profile"}?${query}`,
       changedFields: fields,
       targetKind: kind as NonNullable<ProfileEvent["targetKind"]>,
       occurredAt: timestamp as string | null,

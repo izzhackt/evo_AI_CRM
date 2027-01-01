@@ -315,6 +315,21 @@ test("saving your own sale is not reported as another colleague's change", async
   assert.equal(await paid.inputValue(), "300.00", "the form shows what is saved now");
 });
 
+test("the lists and the tick keep the saved values after «Сохранить продажу»", async (t) => {
+  const view = await open(t, { __record: { ...RECORD, needsReview: true } });
+  if (!view) return;
+  const shown = () => view.page.locator("form[data-testid=sales-register-form]").evaluate((form) => [
+    ...[...form.querySelectorAll("select")].map((select) => select.value),
+    form.querySelector("input[type=checkbox]").checked,
+  ]);
+  const before = await shown();
+  assert.ok(before.filter((value) => value === "USD").length >= 2, `the record is shown: ${before}`);
+  await view.page.getByLabel("Причина изменения").fill("Уточнение");
+  await view.page.getByRole("button", { name: "Сохранить продажу" }).click();
+  await view.page.getByText("Сохранено.", { exact: true }).waitFor();
+  assert.deepEqual(await shown(), before, "not «Не указана» and not unticked");
+});
+
 test("a colleague's change is still reported", async (t) => {
   const view = await open(t, { __record: RECORD });
   if (!view) return;

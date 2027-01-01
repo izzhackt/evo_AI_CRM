@@ -24,6 +24,7 @@ import { salesManualReview, salesRowContractPaid } from "@/lib/sales-register-vi
 import { salesCountryCurator, salesCountryDirection } from "@/lib/sales-country-curator";
 import { isStudyCountryCode, studyCountryFromText, studyCountryOptions } from "@/lib/study-countries";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
+import type { SalesEvoRates } from "@/lib/sales-evo-rate";
 
 const MESSAGES: Record<Exclude<SalesRegisterActionState["status"], "idle">, string> = {
   saved: "Сохранено.", invalid: "Проверьте поля, суммы, даты, валюту и причину изменения.",
@@ -88,6 +89,8 @@ type FormProps = Readonly<{
    * сам по имени лида и выбирает его, если он найден; иначе — прежний выбор.
    */
   initialLead?: Readonly<{ id: string; query: string }> | null;
+  /** Курсы EVO: вопрос «Оплата больше договора» пересчитывает оплату в другой валюте, как «Долг» отчёта (№14). */
+  rates?: SalesEvoRates | null;
 }>;
 
 export function SalesRegisterForm(props: FormProps) {
@@ -128,7 +131,7 @@ function ConditionsPreview({ leadId, preview, pending }: {
   </dl>;
 }
 
-function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwner, ownMembershipId, ownLabel, requestId, archiveRequestId, backHref, readUnavailable, intakeOptions, panelHeadingId, initialLead }: FormProps) {
+function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwner, ownMembershipId, ownLabel, requestId, archiveRequestId, backHref, readUnavailable, intakeOptions, panelHeadingId, initialLead, rates }: FormProps) {
   const panel = Boolean(panelHeadingId);
   const pair = panel ? "grid gap-4" : "grid gap-4 sm:grid-cols-2";
   const router = useRouter();
@@ -154,6 +157,16 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
   // Форму могли закрыть, пока чек загружался: тогда с открытой страницы не уводим.
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // React 19 после `action` сбрасывает форму: списки показали бы «Не указана» и «Не назначен» при сохранённых значениях.
+  // Все поля ведёт состояние, поэтому сброс не нужен. `onReset` здесь не сработает: сброс идёт во время коммита.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const keep = (event: Event) => event.preventDefault();
+    form.addEventListener("reset", keep);
+    return () => form.removeEventListener("reset", keep);
+  }, []);
   const initialLeadRef = useRef(initialLead ?? null);
   const [state, action, pending] = useActionState(async (previous: SalesRegisterActionState & { submittedVersion: number }, form: FormData) => ({
     ...await saveSalesRegisterAction(previous, form), submittedVersion: base.version,
@@ -206,7 +219,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     && (Boolean(recordId) || (Boolean(intakeOptions) && Boolean(curatorId) && Boolean(leadId) && Boolean(country) && conditionsReady));
   const update = (key: string, value: string) => setDraft(previous => ({ ...previous, [key]: value }));
   // Оплачено больше стоимости — сначала вопрос (проверка 30.12.2026, №14).
-  const confirm = useSaveConfirm(salesRecordOverpayment);
+  const confirm = useSaveConfirm((form) => salesRecordOverpayment(form, rates ?? undefined));
   /** Страна договора, файл чека, родители, дата и пометка чека принадлежат лиду, при котором их ввели: у другого лида их нет. */
   function forgetStudentDetails() {
     setChosenCountry(null); setChosenCurator(previous => previous || null); setReceiptFile(null); setReceiptProblem(null);
@@ -275,7 +288,7 @@ function SalesDraft({ record, recordId, reportMonth, ownerOptions, canChooseOwne
     </>}
     {!panel && record?.sourceKind === "pipeline" && record.leadId ? <Link href={`/profile?id=${encodeURIComponent(record.leadId)}`} className="inline-flex min-h-11 items-center t-body-compact underline underline-offset-4">Открыть профиль студента</Link> : null}
     {record?.archived ? <p className="t-body-compact text-fg-2">Эта запись в архиве и не входит в рабочие итоги. Для редактирования сначала восстановите её.</p> : null}
-    <form action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
+    <form ref={formRef} action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="space-y-6" data-testid="sales-register-form">
       <input type="hidden" name="operation" value={recordId ? "update" : "create"} />
       <input type="hidden" name="record_id" value={recordId ?? ""} />
       <input type="hidden" name="expected_version" value={base.version} />

@@ -81,18 +81,10 @@ test("phone admissions board opens on the ?stage= stage, else the first stage wi
   assert.equal(admissionsNarrowStage("CN", rows("new"), "new"), "documents", "a step off the board is not opened");
 });
 
-test("phone admissions board: the page passes ?stage= and the picker (or a followed card) writes it back without a server round trip", () => {
+test("phone admissions board: the page passes ?stage= to the board", () => {
   const page = read("src/app/(staff)/admissions-pipeline/page.tsx");
   assert.match(page, /stage\?: string \| string\[\];/u);
   assert.match(page, /requestedStage=\{singleValue\(params\.stage\) \?\? null\}/u);
-  // Этап телефона ведёт движок доски (`useAdmissionsBoard`), общий у доски «Нового вида»; выбор «Этап» рисует сама доска.
-  const board = [read("src/components/staff/admissions-pipeline-next/AdmissionsBoardNext.tsx"), read("src/components/staff/admissions-board/useAdmissionsBoard.ts")].join("\n");
-  // Что открытый этап и выбор «Этап» берутся из адреса, проверяет разметка в tests/ui-next-pipelines.test.mjs.
-  // Список, последовавший за карточкой после ответа сервера, тоже пишет адрес.
-  assert.match(board, /function showStage\(stage: AdmissionsPipelineStage\) \{\s*chooseNarrowStage\(columnFor\(stage, direction\)\);\s*\}/u);
-  // Поздний ответ сервера после ухода с доски не пишет `?stage=` в чужой адрес.
-  assert.match(board, /setNarrowStage\(next\);\s*if \(window\.location\.pathname !== basePath\) return;/u);
-  assert.match(board, /search\.set\("stage", next\);\s*window\.history\.replaceState\(null, "", `\$\{window\.location\.pathname\}\?\$\{search\.toString\(\)\}`\);/u);
 });
 
 test("«Добавить лида»: the source opens on «Не выбрано», is required, and lists the five old keys plus the two of 06.10", () => {

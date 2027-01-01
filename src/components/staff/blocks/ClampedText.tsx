@@ -25,7 +25,7 @@ export function ClampedText({ text, className }: Readonly<{ text: string; classN
 
   return (
     <span className={cn("min-w-0", className)}>
-      <span id={id} ref={box} title={open ? undefined : text} className={cn("break-words", open ? "block" : "line-clamp-2")}>{text}</span>
+      <span id={id} ref={box} title={open ? undefined : text} className={cn("[overflow-wrap:anywhere]", open ? "block" : "line-clamp-2")}>{text}</span>
       {cut || open ? (
         <Button variant="link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="-ml-1">
           {open ? "Свернуть" : "Показать полностью"}

@@ -57,8 +57,9 @@ export function PageHeader({
         {leading}
         <h1 className={cn("t-page-title text-fg", inline && "min-w-0")}>
           {title}
-          {/* Пробел — не отступом: читалка иначе читает название и число одним словом. */}
-          {typeof count === "number" ? <>{" "}<span className="ml-1 font-normal tabular-nums text-fg-3">{count}</span></> : null}
+          {/* Пробел — в том же куске текста, что и число: отдельный пробел Chrome теряет после отрисовки на сервере, и
+              читалка читает название и число одним словом. */}
+          {typeof count === "number" ? <span className="ml-1 font-normal tabular-nums text-fg-3">{` ${count}`}</span> : null}
         </h1>
         {help ? <HelpTip label={helpLabel ?? `Пояснение: ${title}`} className={helpClassName}>{help}</HelpTip> : null}
         {meta ? <p className="t-meta basis-full text-fg-3">{meta}</p> : null}

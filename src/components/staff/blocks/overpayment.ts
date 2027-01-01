@@ -1,10 +1,13 @@
 import type { CaseAgreement } from "../../../lib/platform-case-agreement-contract.ts";
 import { amountInputMinor } from "../../../lib/money-kgs.ts";
+import type { SalesEvoRates } from "../../../lib/sales-evo-rate.ts";
+import type { SalesRegisterRow } from "../../../lib/platform-sales-register-contract.ts";
+import { salesRowPaidTotal } from "../../../lib/sales-register-view.ts";
 import { moneyAmount } from "../profile/case-money-view.ts";
 
 /**
- * «Оплата больше договора, верно?» (проверка 30.12.2026, №14): одно правило для всех форм оплаты. Сравниваются только
- * суммы в валюте договора — другие валюты не пересчитываются, поэтому вопрос звучит, лишь когда переплата уже видна.
+ * «Оплата больше договора, верно?» (проверка 30.12.2026, №14): одно правило для всех форм оплаты. Без курсов сравниваются
+ * только суммы в валюте договора; запись отчёта пересчитывает и оплату в другой валюте — тем же правилом, что «Долг».
  */
 type Money = Readonly<{ minor: string; currency: string }>;
 
@@ -24,11 +27,22 @@ export function saleConditionsOverpayment(form: FormData): string | null {
     [{ minor: text(form, "paid_minor"), currency: text(form, "paid_currency") }]);
 }
 
-/** Запись отчёта: первая оплата (или она же в валюте договора) и доплаты. */
-export function salesRecordOverpayment(form: FormData): string | null {
+const amount = (value: string) => (MINOR.test(value) ? Number(value) : null);
+
+/** Запись отчёта: первая оплата (или она же в валюте договора) и доплаты; с курсами EVO — как считает «Долг». */
+export function salesRecordOverpayment(form: FormData, rates?: SalesEvoRates): string | null {
   let extras: readonly Readonly<{ amount_minor?: string; currency?: string }>[] = [];
   try { extras = JSON.parse(text(form, "extra_payments") || "[]"); } catch { /* Разбор формы скажет сервер. */ }
-  return overpaymentQuestion(text(form, "service_cost_minor"), text(form, "service_cost_currency"), [
+  const cost = text(form, "service_cost_minor"), currency = text(form, "service_cost_currency");
+  const total = salesRowPaidTotal({
+    serviceCostCurrency: currency || null,
+    paidMinor: amount(text(form, "paid_minor")), paidCurrency: text(form, "paid_currency") || null, paidRaw: "",
+    paidContractMinor: amount(text(form, "paid_contract_minor")), paidContractCurrency: text(form, "paid_contract_currency") || null,
+    extraPayments: extras.map((one) => ({ amountMinor: amount(one.amount_minor ?? ""), currency: one.currency || null })),
+  } as unknown as SalesRegisterRow, rates);
+  if (total) return overpaymentQuestion(cost, currency, [{ minor: String(total.minor), currency }]);
+  // Курса нет — спрашиваем, только когда переплата видна уже по суммам в валюте договора.
+  return overpaymentQuestion(cost, currency, [
     { minor: text(form, "paid_minor"), currency: text(form, "paid_currency") },
     { minor: text(form, "paid_contract_minor"), currency: text(form, "paid_contract_currency") },
     ...extras.map((one) => ({ minor: one.amount_minor ?? "", currency: one.currency ?? "" })),

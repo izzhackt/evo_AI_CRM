@@ -409,6 +409,10 @@ test("the sale conditions and the report record count what is being saved", () =
   assert.match(plain(salesRecordOverpayment(formOf({ ...cost, paid_minor: "9000000", paid_currency: "KGS",
     paid_contract_minor: "160000", paid_contract_currency: "USD" }))), /Переплата 100 USD/u);
   assert.equal(salesRecordOverpayment(formOf({ ...cost, paid_minor: "100000", paid_currency: "USD", extra_payments: "{" })), null);
+  // Оплата в сомах без суммы в валюте договора — по курсу EVO, как «Долг» отчёта: 500 000 KGS при 87,5 = 5 714,29 USD.
+  const som = formOf({ ...cost, paid_minor: "50000000", paid_currency: "KGS" });
+  assert.match(plain(salesRecordOverpayment(som, { USD: 87.5 })), /Переплата 4 214,29 USD/u);
+  assert.equal(salesRecordOverpayment(som), null, "без курса переплаты не видно");
 });
 
 test("a case payment is compared with what is already paid, refunds subtracted", () => {

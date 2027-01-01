@@ -36,6 +36,7 @@ import { NextStepEditor } from "./src/components/staff/students/NextStepEditor.t
 import { useDirtyGuard } from "./src/components/staff/ai-agents/useDirtyGuard.ts";
 import { ViewAsMenu } from "./src/components/staff/view-as/ViewAsMenu.tsx";
 import { ViewOnlyNotice } from "./src/components/staff/view-as/ViewOnlyNotice.tsx";
+import { Dialog, DialogContent, DialogTitle } from "./src/components/ui/dialog.tsx";
 import { InboxAiAssistant } from "./src/components/staff/inbox/InboxAiAssistant.tsx";
 import { LoginForm } from "./src/components/AuthForms.tsx";
 import { InboxMessageMedia } from "./src/components/staff/inbox/InboxMessageMedia.tsx";
@@ -65,10 +66,11 @@ function GuardProbe() {
       pickAction: () => { record("pick"); }, exitAction: () => {} }, "Меню"));
 }
 // Под «Смотреть как»: несохранённое поле и кнопка, которая пишет в наш маршрут.
-function ViewOnlyProbe() {
+function ViewOnlyProbe({ panel = false }) {
   useDirtyGuard(true, "Уйти без сохранения?");
+  const save = createElement("button", { type: "button", onClick: () => { void fetch("/api/v3/contract", { method: "POST" }).then(() => window.__calls.push({ name: "answered", args: [] })); } }, "Сохранить");
   return createElement("div", null,
-    createElement("button", { type: "button", onClick: () => { void fetch("/api/v3/contract", { method: "POST" }).then(() => window.__calls.push({ name: "answered", args: [] })); } }, "Сохранить"),
+    panel ? createElement(Dialog, { open: true }, createElement(DialogContent, { "aria-describedby": undefined }, createElement(DialogTitle, null, "Анкета"), save)) : save,
     createElement(ViewOnlyNotice));
 }
 // Окно помощника в чате: кнопка живёт в месте, которое даёт строка поля ответа.
@@ -896,6 +898,20 @@ test("while viewing as someone, a refused write says «Только просмо
   await Promise.all([page.waitForEvent("load"), notice.getByRole("button", { name: "Понятно" }).click()]);
   assert.deepEqual(questions, []);
   assert.equal(await page.evaluate(() => window.__calls === undefined), true, "the page was loaded again");
+  assert.deepEqual(errors, []);
+});
+
+test("the «Только просмотр» button answers the mouse over an open panel", async (t) => {
+  const kit = await open(t, { routes: {
+    "/api/v3/contract": (route) => route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"view_as_read_only"}' }),
+  } });
+  if (!kit) return;
+  const { page, mount, errors } = kit;
+  await mount("ViewOnlyProbe", { panel: true });
+  await page.getByRole("button", { name: "Сохранить" }).click();
+  const notice = page.getByRole("dialog", { name: "Только просмотр: изменения недоступны." });
+  await notice.waitFor();
+  await Promise.all([page.waitForEvent("load", { timeout: 8000 }), notice.getByRole("button", { name: "Понятно" }).click({ timeout: 5000 })]);
   assert.deepEqual(errors, []);
 });
 

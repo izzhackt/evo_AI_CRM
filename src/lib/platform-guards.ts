@@ -48,7 +48,8 @@ export async function requirePlatformMutationCapability(
   // Отметка — до проверки права: под чужими глазами ни один уход отсюда не должен дойти до экрана.
   if ((await requirePlatformStaffActor()).viewOnly) await reportViewAsRefusal();
   const actor = await requirePlatformCapability(capability, from);
-  if (isStaffPreview(actor) || actor.viewOnly) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
+  if (isStaffPreview(actor)) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
+  if (actor.viewOnly) redirect(`/access-denied?from=${encodeURIComponent(from)}`);
   return actor;
 }
 

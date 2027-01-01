@@ -96,7 +96,6 @@ export async function viewAsCurrent(): Promise<string | null> {
   return await registry.evoViewAsReader?.() ?? null;
 }
 
-/** Эти маршруты страница зовёт сама: отказ им человеку не показывают. */
 /** Эти маршруты страница зовёт сама (присутствие в чате, ответ помощника): отказ показывает сам компонент или молчит. */
 const VIEW_AS_SILENT_ROUTES = [/^\/api\/v3\/inbox\/presence$/u, /^\/api\/v3\/ai-agent\/conversations\/[^/]+\/answer$/u];
 

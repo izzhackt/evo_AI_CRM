@@ -462,15 +462,19 @@ test("«для автоответа»: после чужой правки отк
 
   await page.evaluate((auto) => window.show(true, [], "shared", auto), items(seen));
   await open();
+  // Пакет изменили в другой вкладке: первое «Разрешить» база отклоняет, а свежие данные приходят в открытое окно.
+  await page.evaluate(() => { window.nightAnswer = "Пакет изменили, пока вы смотрели. Откройте его заново и проверьте."; });
+  await allow.click();
+  await night.getByRole("alert").getByText("Пакет изменили, пока вы смотрели.").waitFor();
   await page.evaluate((auto) => window.refresh(true, [], "shared", auto), items(edited));
   await night.getByText("Пакет изменили. Откройте его заново.").waitFor();
-  assert.equal(await allow.isDisabled(), true);
+  assert.equal(await allow.isDisabled(), true, "второй раз разрешить невиденное нельзя");
 
-  await page.evaluate((auto) => window.show(true, [], "shared", auto), items(edited));
+  await page.evaluate((auto) => { window.nightAnswer = null; window.show(true, [], "shared", auto); }, items(edited));
   await open();
   await allow.click();
-  await page.waitForFunction(() => window.night?.length === 1);
-  assert.deepEqual(await page.evaluate(() => window.night), [["p1", true, edited]]);
+  await page.waitForFunction(() => window.night?.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.night), [["p1", true, seen], ["p1", true, edited]]);
 });
 
 test("отметки читаются терпимо, а незнакомый код проблемы не показывается как есть", async () => {

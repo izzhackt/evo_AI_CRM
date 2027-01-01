@@ -162,6 +162,24 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         FROM platform_private.b2b_lead_contacts(p_organization_id, x.lead_id) AS k WHERE k.keys && p_keys)))
 $$;
 
+-- Адреса почты, письма с которых открыты агенту; по ним же подключение Gmail выбирает, что читать (имя и форма
+-- согласованы с той веткой, её простое правило это заменяет). Занесённые людьми — всегда; взятые у лида — пока лид с таким
+-- адресом на этапе; найденные агентом в интернете — только пока на этапе лид с этим же адресом.
+CREATE OR REPLACE FUNCTION platform_private.b2b_allowed_emails(p_organization_id UUID)
+RETURNS TABLE(address TEXT, partner_id UUID)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT DISTINCT ON (lower(btrim(c.value))) lower(btrim(c.value)), c.partner_id
+  FROM platform_private.b2b_partner_contacts AS c
+  WHERE c.organization_id = p_organization_id AND c.channel = 'email'
+    AND CASE WHEN c.added_by_agent THEN EXISTS (SELECT 1 FROM platform_private.b2b_partner_leads AS x
+          JOIN platform.leads AS l ON l.organization_id = x.organization_id AND l.id = x.lead_id
+          CROSS JOIN LATERAL platform_private.b2b_lead_contacts(c.organization_id, x.lead_id) AS k
+          WHERE x.organization_id = c.organization_id AND x.partner_id = c.partner_id
+            AND l.lifecycle_state = 'open' AND l.stage_key = 'partnership' AND k.keys && c.match_keys)
+      ELSE platform_private.b2b_contact_open(c.organization_id, c.partner_id, c.lead_id, c.match_keys) END
+  ORDER BY lower(btrim(c.value)), c.created_at, c.id
+$$;
+
 -- Правило стопа 514, разделённое на две функции. Прямой отказ от переписки («больше не пишите», «прошу не звонить»,
 -- «отпишите меня») — единственное, что действует в переписке продаж: «не звоните, я на уроке» оттуда партнёра не закрывает.
 CREATE FUNCTION platform_private.b2b_is_firm_stop(p_text TEXT) RETURNS BOOLEAN
@@ -539,7 +557,7 @@ DECLARE f RECORD;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_catalog.pg_proc p
     WHERE p.pronamespace = 'platform_private'::regnamespace AND p.proname IN ('b2b_partner_hidden', 'b2b_partner_untouched',
-      'b2b_contact_open', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
+      'b2b_contact_open', 'b2b_allowed_emails', 'b2b_is_firm_stop', 'b2b_lead_left_partnership',
       'b2b_diverting_partner', 'b2b_lead_contacts', 'b2b_link_lead_chats', 'b2b_link_lead_partner', 'b2b_lead_entered_partnership')
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent',

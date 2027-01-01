@@ -576,5 +576,32 @@ SELECT pg_temp.f_assert(bool_and(NOT platform_private.b2b_is_stop_message(x) AND
   FROM unnest(ARRAY['Не пишите в Telegram, напишите в WhatsApp', 'Пришлите программу, пожалуйста', 'Хорошо, до встречи',
     '']) AS x;
 
+-- ---------------------------------------------------------------------------
+-- 15. Какие адреса почты открыты агенту (и читаются из ящика): занесённые людьми; взятые у лида — пока лид с этим адресом
+-- на этапе; найденные агентом — только пока на этапе лид с этим адресом.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.f_allowed(p_address TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
+  SELECT a.partner_id FROM platform_private.b2b_allowed_emails(pg_temp.f_org()) AS a WHERE a.address = p_address
+$$;
+SELECT pg_temp.f_assert(pg_temp.f_allowed('center@b2bl.example.invalid') = :'f_c'::UUID
+  AND pg_temp.f_allowed('fond@b2bl.example.invalid') = :'f_q'::UUID
+  AND pg_temp.f_allowed('lead-i@b2bl.example.invalid') IS NULL,
+  'a person''s address stays; a lead''s address only while its lead is on the stage');
+SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный клуб «Юг»","kind":"school"}')
+  ->> 'status' = 'created', 'a club');
+SELECT id AS f_p FROM platform_private.b2b_partners WHERE organization_id = pg_temp.f_org()
+  AND name = 'Вымышленный клуб «Юг»' \gset
+INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys, added_by_agent)
+VALUES (pg_temp.f_org(), :'f_p', 'email', 'found@b2bl.example.invalid', ARRAY['found@b2bl.example.invalid'], TRUE);
+SELECT pg_temp.f_assert(pg_temp.f_allowed('found@b2bl.example.invalid') IS NULL, 'an address the agent found opens nothing');
+SELECT pg_temp.f_person('b2bl-s', '996000053024', 'Вопрос');
+UPDATE platform.clients AS k SET email = 'found@b2bl.example.invalid', normalized_email = 'found@b2bl.example.invalid'
+  WHERE k.id = (SELECT l.client_id FROM pg_temp.f_lead_of('996000053024') AS l);
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053024', 'partnership') ? 'error'), 'moved');
+SELECT pg_temp.f_assert(pg_temp.f_linked('996000053024') = :'f_p'::UUID
+  AND pg_temp.f_allowed('found@b2bl.example.invalid') = :'f_p'::UUID, 'moving its lead confirms the found address');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_move('996000053024', 'qualified') ? 'error'), 'moved away');
+SELECT pg_temp.f_assert(pg_temp.f_allowed('found@b2bl.example.invalid') IS NULL, 'the found address is closed again');
+
 \echo B2B_LEADS_SUITE_PASSED
 ROLLBACK;

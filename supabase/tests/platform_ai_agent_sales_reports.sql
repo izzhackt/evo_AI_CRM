@@ -558,7 +558,10 @@ SELECT pg_temp.sr_assert(pg_temp.sr_call('authenticated', :'sr_admin', format(
   AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
     'platform_private.reports_month_received_core_v1(%L::UUID, 2026, 10)', pg_temp.sr_id(1))) ->> 'error' = '42501'
   AND pg_temp.sr_call('authenticated', :'sr_admin', format(
-    '(SELECT count(*) FROM platform_private.waiting_chats_core_v1(%L::UUID, NULL))', pg_temp.sr_id(1))) ->> 'error' = '42501',
+    '(SELECT count(*) FROM platform_private.waiting_chats_core_v1(%L::UUID, NULL))', pg_temp.sr_id(1))) ->> 'error' = '42501'
+  AND pg_temp.sr_call('service_role', '{"role":"service_role"}', format(
+    '(SELECT count(*) FROM platform_private.sales_cohort_facts_v1(%L::UUID, DATE ''2026-10-01'', DATE ''2026-10-31''))',
+    pg_temp.sr_id(1))) ->> 'error' = '42501',
   'a report core is callable');
 SELECT pg_temp.sr_assert((pg_temp.sr_scope('sales_report') #>> '{ok,scoped}') = 'false', 'no event: reports are open');
 INSERT INTO platform_private.ai_agent_runs(organization_id, agent_key, trigger_kind, status, trigger_ref)

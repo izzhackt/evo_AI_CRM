@@ -10120,6 +10120,31 @@ SQL
       exit 1
     fi
   fi
+  # The 1C export (31.12.2026): the journal of what already went to 1C and the period file. Matched by name, not number. A
+  # second apply refuses (onec_export_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_onec_export.sql ]]; then
+    onec_export_again_log="$(mktemp -t evo-onec-export-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$onec_export_again_log" 2>&1; then
+      echo "the 1C export migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "onec_export_already_applied" "$onec_export_again_log"; then
+      echo "a second apply of the 1C export migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$onec_export_again_log" >&2
+      exit 1
+    fi
+    rm -f "$onec_export_again_log"
+    onec_export_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_onec_export.sql </dev/null)"
+    printf '%s\n' "$onec_export_log"
+    if ! grep -q 'ONEC_EXPORT_SUITE_PASSED' <<<"$onec_export_log"; then
+      echo "platform_onec_export.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # The company expenses journal («Финансы → Расходы»). Matched by name, not number. A second apply refuses
   # (company_expenses_already_applied), then the suite, insisting on its marker.
   if [[ "$(basename "$migration")" == *_platform_company_expenses.sql ]]; then

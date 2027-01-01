@@ -107,6 +107,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
     "navigation.ts",
+    "onec-export-actions.ts", // выгрузка в 1С (31.12.2026): кнопка «Скачать для 1С», RPC сотрудника от его имени
+    "onec-export-source.ts", // «выгружено до» для 1С, session
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): replaced by
@@ -267,6 +269,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "manual-lead-source.ts",
     "marketing-source.ts", // «Маркетинг» М1 (06.10.2026)
     "month-received-source.ts", // «Отчёты → Главное»: «Получено за месяц» (445, 14.12.2026): RPC сотрудника от его имени
+    "onec-export-source.ts", // выгрузка в 1С (31.12.2026)
     "parent-phone-lookalikes-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "pending-receipts-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     // operations-source.ts retired by #1067 (26.09.2026): see the file

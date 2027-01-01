@@ -152,6 +152,20 @@ test("the document catalog runs the migration boundary and every code check", ()
   assert.equal(result.unknown, false);
 });
 
+test("the Director reconciliation and the number logic it compares run the migration boundary and every code check", () => {
+  // The reconciliation runs at the end of the migration chain and fails when a Director tool and a screen disagree, so a
+  // change to the number code alone must reach it too.
+  for (const path of ["scripts/checks/director-reconciliation.mjs", "scripts/checks/director-reconciliation/rows.mjs",
+    "scripts/checks/director-reconciliation/seed.sql", "src/lib/server/ai-agents/mcp-tools.ts",
+    "src/lib/ai-agents/sales-report.ts", "src/lib/sales-excel-summary.ts"]) {
+    const result = classifyNameStatus(nul("M", path));
+    assert.equal(result.migration_boundary, true, path);
+    assert.equal(result.code, true, path);
+    assert.equal(result.lint, true, path);
+    assert.equal(result.unknown, false, path);
+  }
+});
+
 test("known code, mixed and rename histories route to stronger checks", () => {
   for (const input of [
     nul("M", "src/app/page.tsx"),

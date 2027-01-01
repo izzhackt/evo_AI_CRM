@@ -10170,6 +10170,14 @@ node --experimental-strip-types \
   "$document_catalog_log"
 rm -f "$document_catalog_log"
 
+# director_reconciliation (план исправлений агентов, 5.2 п. 7): на выдуманных данных числа инструментов агента «Директор»
+# сверяются с функциями экранов CRM; расхождение останавливает прогон. Всё внутри одной транзакции с ROLLBACK. Только
+# встроенные модули node (в этом задании CI нет `npm ci`). Новый инструмент — строка в director-reconciliation/rows.mjs.
+node --experimental-strip-types \
+  "$repo_root/scripts/checks/director-reconciliation.mjs" \
+  --container "$container_name" \
+  --database "$test_database"
+
 # P7A journal contract (fix for PLAN_CHANGES 29.09.2026 — «Журнал действий»:
 # контракт аудита отстал от сервера): proves src/lib/platform-audit.ts's
 # allowlists against the LIVE platform_private.p7a_safe_audit_actions/

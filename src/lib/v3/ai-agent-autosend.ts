@@ -585,7 +585,7 @@ export const AI_AUTOSEND_FINAL_REASON_RU: Readonly<Record<string, string>> = Obj
   intent_human: "клиент просит менеджера",
   intent_complaint: "жалоба или возврат",
   intent_partnership: "похоже на сотрудничество",
-  gemini_error: "сбой ИИ, чат не разобран",
+  plan_failed: "ИИ-модель не ответила",
   payment_words: "в сообщении клиента слова об оплате или обещаниях",
   no_sources: "нет разрешённых материалов по вопросу",
   not_covered: "материалы не отвечают на вопрос",

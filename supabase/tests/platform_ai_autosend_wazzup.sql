@@ -410,9 +410,9 @@ SELECT pg_temp.w_assert(:'o1_due'::JSONB ->> 'status' = 'refused' AND :'o1_due':
   AND NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_log l WHERE l.conversation_id = (:'o1'::JSONB ->> 'c')::UUID),
   'channel off: ' || :'o1_due' || :'o1_ticket' || :'o1_poke');
 SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)', pg_temp.w_id(1)));
--- WhatsApp was switched four times (off, on, off, on); a repeated «on» writes nothing.
+-- WhatsApp was switched six times (off, on in section 1, then off, on, off, on); a repeated «on» writes nothing.
 SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)', pg_temp.w_id(1)));
-SELECT pg_temp.w_assert((SELECT count(*) = 4 FROM platform.audit_events e WHERE e.organization_id = pg_temp.w_id(1)
+SELECT pg_temp.w_assert((SELECT count(*) = 6 FROM platform.audit_events e WHERE e.organization_id = pg_temp.w_id(1)
     AND e.action = 'ai.agent.config.change' AND e.reason LIKE 'Помощник в чате: канал WhatsApp %'),
   'every WhatsApp switch is journaled once');
 

@@ -36,8 +36,9 @@ const CONTENT_DIR = path.join(ROOT, "src", "content", "ai-agents");
 const GENERATOR = path.join(ROOT, "scripts", "maintenance", "build-ai-agent-prompts.mjs");
 
 const MARKER = "<!-- red-line -->";
-const WITH_INSTRUCTIONS = ["director", "sales", "curator-cn", "curator-my", "curator-eu"];
-const PLACEHOLDERS = ["curator-ae", "curator-tr"];
+// С 31.12.2026 правила есть у всех семи агентов. У «Куратора ОАЭ» и «Куратора Турция» утверждённого регламента EVO нет: их тексты
+// честно говорят, чего не знают, поэтому они короче остальных кураторов.
+const WITH_INSTRUCTIONS = ["director", "sales", "curator-cn", "curator-my", "curator-eu", "curator-ae", "curator-tr"];
 
 const rawFile = (name) => readFileSync(path.join(CONTENT_DIR, name), "utf8");
 /** Сырой источник инструкции: role.md + rules.md в папке агента. */
@@ -86,13 +87,10 @@ test("для каждого ключа каталога есть файл, front
   }
 });
 
-test("hasInstructions: пять ролей с текстом, две заготовки пустые", () => {
-  for (const key of WITH_INSTRUCTIONS) assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, true, key);
-  for (const key of PLACEHOLDERS) {
-    assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, false, key);
-    assert.equal(AI_AGENT_DEFAULTS[key].instructions, "", key);
-    assert.equal(AI_AGENT_DEFAULTS[key].schedulePrompt, null, key);
-  }
+test("hasInstructions: все роли с текстом", () => {
+  // «Партнёры» (b2b) не в общем списке: у них свои правила и свои тесты, но текст роли нужен и им.
+  assert.deepEqual([...WITH_INSTRUCTIONS, "b2b"].sort(), [...AI_AGENT_KEYS].sort());
+  for (const key of AI_AGENT_KEYS) assert.equal(AI_AGENT_DEFAULTS[key].hasInstructions, true, key);
 });
 
 test("эталоны «Директора»: каждый называет вызовы только из его инструментов", () => {
@@ -130,7 +128,7 @@ test("размеры: пределы контракта и объём по ро�
   const preambleWords = wordCount(AI_AGENT_PREAMBLE);
   assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
   // У «Директора» два отчёта — ОП и ОЗО, поэтому его предел выше прежних 1500 слов.
-  const ranges = { director: [800, 2500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000] };
+  const ranges = { director: [800, 2500], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const words = wordCount(roleText(key));
     assert.ok(words >= min && words <= max, `${key}: ${words} слов, ожидалось ${min}–${max}`);
@@ -148,7 +146,7 @@ test("у агента один промпт: стандартный — общи
   assert.equal(effectiveAiAgentInstructions("sales", null), AI_AGENT_DEFAULTS.sales.instructions, "поле в CRM показывает ровно то, что уходит в Claude");
   assert.equal(effectiveAiAgentInstructions("sales", "   "), AI_AGENT_DEFAULTS.sales.instructions);
   assert.equal(effectiveAiAgentInstructions("sales", "  свой промпт  "), "свой промпт");
-  for (const key of PLACEHOLDERS) assert.equal(effectiveAiAgentInstructions(key, null), "", `${key}: без роли промпта нет, одни общие правила агента не включают`);
+  for (const key of AI_AGENT_KEYS) assert.ok(effectiveAiAgentInstructions(key, null).startsWith(`${AI_AGENT_PREAMBLE}\n\n---\n\n`), `${key}: общие правила EVO — начало стандартного текста`);
   for (const key of AI_AGENT_KEYS) assert.ok(AI_AGENT_DEFAULTS[key].instructions.length <= AI_AGENT_LIMITS.instructionsMaxChars, `${key}: стандартный текст помещается в поле`);
 });
 

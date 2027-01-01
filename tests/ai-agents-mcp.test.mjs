@@ -1368,11 +1368,36 @@ test("event run: its own chat, case and file still work; staff runs and calls wi
 
 test("event run: tools that name no chat, case, lead or file do not ask the database for a scope", async () => {
   const { handler, state } = harness({ rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null })), scope: eventScope(true) });
-  for (const [name, args] of [["search_clients", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
+  for (const [name, args] of [["search_catalog", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
     const { result } = await toolCall(handler, name, args);
     assert.equal(result.isError, false, name);
   }
   assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+});
+
+test("auto mode switched off: the open auto run cannot write, even with a tool that names no case", async () => {
+  const stopped = () => ({ data: { allowed: false, reason: "autopilot_off" }, error: null });
+  const { handler, state, toolCalls } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: stopped });
+  const { result, body } = await toolCall(handler, "notify_staff", { role: "Куратор", title: "A", body: "B" });
+  assert.equal(result.isError, true);
+  assert.equal(body.error_code, "forbidden");
+  assert.match(body.message, /Авторежим выключен/u);
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});
+
+test("listing cases, tasks, clients or payments asks the database about the open run first", async () => {
+  const refused = () => ({ data: { scoped: true, allowed: false, reason: "listing" }, error: null });
+  const { handler, state, toolCalls } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: refused });
+  const calls = [["list_student_cases", {}], ["list_tasks", {}], ["search_clients", { query: "ab" }], ["payments_summary", {}]];
+  for (const [name, args] of calls) {
+    const { result, body } = await toolCall(handler, name, args);
+    assert.equal(result.isError, true, name);
+    assert.equal(body.error_code, "forbidden", name);
+  }
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.deepEqual(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").map((entry) => entry.args.p_tool),
+    calls.map(([name]) => name));
 });
 
 test("event run: a scope check that fails or answers nonsense closes the tool instead of opening it", async () => {
@@ -1515,7 +1540,7 @@ const REPORTS_SQL = readFileSync(new URL(
   import.meta.url,
 ), "utf8");
 
-test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает 513", async () => {
+test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает миграция отчётов", async () => {
   const closed = /p_tool IN \(([^)]*)\)/u.exec(REPORTS_SQL)[1].match(/[a-z_]+/gu);
   assert.deepEqual([...closed].sort(), ["funnel_stats", "sales_activity", "sales_report", "student_debts"]);
   const args = {
@@ -1531,7 +1556,7 @@ test("отчёты ОП: в запуске по событию приложен�
     assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
   }
   const other = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null }), { principal: DIRECTOR }), scope: denied });
-  assert.equal((await toolCall(other.handler, "payments_summary", {})).result.isError, false);
+  assert.equal((await toolCall(other.handler, "list_staff", {})).result.isError, false);
   assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
 });
 

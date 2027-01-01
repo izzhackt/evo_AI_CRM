@@ -399,7 +399,7 @@ test("the editor validates like the SQL and submits exactly the action's fields"
   assert.match(source, /startRefresh\(\(\) => router\.refresh\(\)\);/u);
   // Input errors sit directly under their own field and are wired to it.
   assert.match(source, /aria-invalid=\{stepError \? true : undefined\}\s+aria-describedby=\{stepError \? stepErrorId : undefined\}\s+className=\{STEP_FIELD\}\s+\/>\s+\{stepError \? <p id=\{stepErrorId\} role="alert"/u);
-  assert.match(source, /aria-invalid=\{dateError \? true : undefined\}\s+aria-describedby=\{dateError \? dateErrorId : undefined\}/u);
+  // Ошибка и предупреждение поля даты проверяются поведением в tests/staff-qa-screens-ui.test.mjs.
   // The step field never collapses below three lines; the five due choices are one 44 px button group.
   assert.match(source, /const STEP_FIELD = "mt-1 block min-h-24 /u);
   assert.match(source, /const SEGMENT = "v3-choice relative -ms-px inline-flex min-h-11 min-w-0 flex-auto /u);

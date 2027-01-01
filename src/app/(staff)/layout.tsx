@@ -7,6 +7,8 @@ import { ServerReleaseMark } from "@/components/ServerReleaseMark";
 import { AppShell } from "@/components/staff/AppShell";
 import { PhoneProvider } from "@/components/staff/phone/PhoneProvider";
 import { PhoneWindow } from "@/components/staff/phone/PhoneWindow";
+import { ViewOnlyNotice } from "@/components/staff/view-as/ViewOnlyNotice";
+import { ViewOnlyProvider } from "@/components/staff/view-as/view-only";
 import { MENU_COLLAPSED_COOKIE } from "@/lib/v3/shell-tabs";
 import { requirePlatformStaffActor } from "@/lib/platform-guards";
 import { readReleaseMetadata } from "@/lib/release-metadata";
@@ -65,10 +67,13 @@ export default async function V3Layout({ children }: { children: ReactNode }) {
   return (
     <PhoneProvider initial={phone} canCreateLead={staffHasPermission(actor, "lead.sales.workflow.manage")} ownMembershipId={actor.membershipId}>
     <div className="v3-world" data-surface="staff" data-ui="next">
-      <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
-        {children}
-      </AppShell>
+      <ViewOnlyProvider value={Boolean(actor.viewOnly)}>
+        <AppShell actor={actor} initialNotifications={notifications} deletionRequests={deletionRequests} financeSection={financeSection} menuCollapsed={menuCollapsed} viewAs={viewAs}>
+          {children}
+        </AppShell>
+      </ViewOnlyProvider>
       <PhoneWindow />
+      {actor.viewOnly ? <ViewOnlyNotice /> : null}
       <ServerReleaseMark release={release.status === "available" ? release.revision : null} />
     </div>
     </PhoneProvider>

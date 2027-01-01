@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 
 import { btnCls, btnGhostCls, Card, cn, inputCls, fieldLabelCls } from "@/components/ui";
 import { AmountInput } from "@/components/staff/blocks/AmountInput";
 import { saleConditionsOverpayment } from "@/components/staff/blocks/overpayment";
+import { DateWarning } from "@/components/staff/blocks/DateWarning";
 import { SaveConfirm, useSaveConfirm } from "@/components/staff/blocks/SaveConfirm";
 import {
   saveLeadSaleConditionsGroupAction,
@@ -111,8 +112,9 @@ export function LeadSaleConditions({
     { status: "idle", requestId, leadId, revision: null } as SaveLeadSaleConditionsActionState,
   );
   const locked = readOnly || pending;
+  const signingWarningId = useId();
   // «Оплачено» больше стоимости — сначала вопрос (проверка 30.12.2026, №14).
-  const confirm = useSaveConfirm(saleConditionsOverpayment);
+  const confirm = useSaveConfirm((form) => saleConditionsOverpayment(form, conditions.evoRates));
   const update = (key: keyof Draft, value: string) => {
     setEdited(true);
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -191,25 +193,29 @@ export function LeadSaleConditions({
               className={cn(inputCls, "min-h-11 w-full")}
             />
           </label>
-          <div className="flex items-end gap-2">
-            <label className="block min-w-0 max-w-60 flex-1">
-              <span className={fieldLabelCls}>Дата продажи</span>
-              <input
-                type="date"
-                name="signing_date"
-                value={draft.signingDate}
-                onChange={(event) => update("signingDate", event.target.value)}
-                min="1900-01-01"
-                max="2100-12-31"
-                disabled={locked}
-                className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
-              />
-            </label>
-            {today && !readOnly ? (
-              <button type="button" disabled={locked} className={cn(btnGhostCls, "min-h-11")} onClick={() => update("signingDate", today)}>
-                Сегодня
-              </button>
-            ) : null}
+          <div>
+            <div className="flex items-end gap-2">
+              <label className="block min-w-0 max-w-60 flex-1">
+                <span className={fieldLabelCls}>Дата продажи</span>
+                <input
+                  type="date"
+                  name="signing_date"
+                  value={draft.signingDate}
+                  onChange={(event) => update("signingDate", event.target.value)}
+                  min="1900-01-01"
+                  max="2100-12-31"
+                  disabled={locked}
+                  aria-describedby={signingWarningId}
+                  className={cn(inputCls, "min-h-11 w-full font-mono text-sm")}
+                />
+              </label>
+              {today && !readOnly ? (
+                <button type="button" disabled={locked} className={cn(btnGhostCls, "min-h-11")} onClick={() => update("signingDate", today)}>
+                  Сегодня
+                </button>
+              ) : null}
+            </div>
+            <DateWarning id={signingWarningId} value={draft.signingDate} kind="received" />
           </div>
           <div className="grid gap-3 @2xl:grid-cols-2">
             <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-3">

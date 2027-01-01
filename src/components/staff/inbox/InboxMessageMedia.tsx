@@ -83,7 +83,8 @@ function MediaAttachmentForm({
       documentVersionId: null,
     }),
   );
-  // Выбор держится, пока действие не прошло: успех меняет request_id, и второе нажатие не приложит файл ещё раз.
+  // Выбор держится, пока сервер не выдал новый request_id: после успеха (второе нажатие не приложит файл ещё раз),
+  // устаревшего списка или повторённого запроса документ выбирают заново.
   const selectedSlotId = selection.requestId === state.requestId ? selection.slotId : "";
   const selectedSlot = context.slots.find(
     (slot) => slot.documentSlotId === selectedSlotId,

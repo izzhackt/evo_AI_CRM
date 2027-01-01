@@ -88,11 +88,22 @@ test("drift guard: «Маркетинг» counts as qualified every step from «
   assert.deepEqual([...list.matchAll(/'([a-z_]+)'/gu)].map(([, key]) => key),
     PLATFORM_SALES_STAGES.slice(PLATFORM_SALES_STAGES.indexOf("qualified")));
   // Функцию не переопределили позже: иначе тест сверял бы устаревший список. «B2B-партнёры» добавляют в выборку только
-  // исключение партнёров и список этапов не трогают.
+  // исключение партнёров и список этапов не трогают; отчёты ОП «Директора» (31.12.2026) её только читают, чтобы не заводить
+  // второе определение «квалифицирован»: там разрешены чтение из функции и проверка, что она есть, а любое другое
+  // упоминание (переопределение, переписывание тела) по-прежнему отказ.
+  const reader = /^\d{3}_platform_ai_agent_sales_reports\.sql$/u;
+  const reads = /--[^\n]*|FROM platform_private\.marketing_cohort\(|to_regprocedure\('platform_private\.marketing_cohort\(uuid,date,date\)'\) IS NULL/gu;
   const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
     .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 485)
     .filter((name) => !name.endsWith("_platform_b2b_partners.sql"))
-    .filter((name) => /marketing_cohort/u.test(read(`supabase/migrations/${name}`)));
+    // Отчёт «Маркетинга» «Директора» только читает выборку (кампании); любое другое упоминание по-прежнему отказ.
+    .filter((name) => {
+      const sql = read(`supabase/migrations/${name}`);
+      const text = name.endsWith("_platform_ai_agent_marketing_report.sql")
+        ? sql.replace(/FROM platform_private\.marketing_cohort\(|to_regprocedure\('platform_private\.marketing_cohort\(uuid,date,date\)'\)/gu, "")
+        : reader.test(name) ? sql.replace(reads, "") : sql;
+      return /marketing_cohort/u.test(text);
+    });
   assert.deepEqual(later, []);
 });
 

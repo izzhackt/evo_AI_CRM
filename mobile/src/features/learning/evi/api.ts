@@ -3,7 +3,7 @@
 // шести исходам (EviFailure), что и на вебе: экран показывает ту же строку и то же одно действие. Тексты ответов сервера и ошибок
 // наружу не отдаются. GET - «есть ли у сервера ключ Эви» (`{ available }`, веб: `eviOnline` на странице «Профессий»): приложение
 // спрашивает его один раз за сеанс, чтобы не предлагать разговор, который заведомо не ответит; не узнали - `null`, как прежде.
-import { isEviMood, type EviActionResult, type EviAnswer, type EviProgress, type EviResult, type EviTurn } from "@web/lib/portal/evi";
+import { isEviMood, type EviActionResult, type EviAnswer, type EviLink, type EviResult, type EviTurn } from "@web/lib/portal/evi";
 
 export type EviFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -16,9 +16,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function parseProgress(value: unknown): EviProgress | null {
-  if (!isRecord(value) || !Number.isInteger(value.step) || !Number.isInteger(value.total)) return null;
-  return { step: value.step as number, total: value.total as number };
+/** Ссылки под репликой: незнакомый вид (сервер новее приложения) и кривая запись пропускаются, а не ломают реплику. */
+function parseLinks(value: unknown): readonly EviLink[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item): EviLink[] => {
+    if (!isRecord(item)) return [];
+    const { kind, id, code, label } = item;
+    if (kind === "curator" || kind === "consultation") return [{ kind }];
+    if (kind === "university" && typeof id === "string" && /^[0-9a-f-]{36}$/u.test(id) && typeof label === "string") return [{ kind, id, label }];
+    if (kind === "country" && typeof code === "string" && /^[A-Z]{2}$/u.test(code) && typeof label === "string") return [{ kind, code, label }];
+    return [];
+  });
 }
 
 function parseResults(value: unknown): readonly EviResult[] | null | undefined {
@@ -53,7 +61,7 @@ export function parseEviActionResult(value: unknown): EviActionResult | null {
     options: answer.options as string[],
     multi: answer.multi,
     results,
-    progress: parseProgress(answer.progress),
+    links: parseLinks(answer.links),
   };
   return { ok: true, answer: parsed };
 }

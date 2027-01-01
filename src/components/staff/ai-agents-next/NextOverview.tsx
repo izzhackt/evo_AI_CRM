@@ -22,8 +22,9 @@ export function NextOverview({
   now,
   canRun = true,
   setup = null,
+  autopilot = null,
   canMakeTasks = false,
-}: Readonly<{ detail: AiAgentDetail; digests: readonly AiAgentDigestRow[]; now: string; canRun?: boolean; setup?: ReactNode; canMakeTasks?: boolean }>) {
+}: Readonly<{ detail: AiAgentDetail; digests: readonly AiAgentDigestRow[]; now: string; canRun?: boolean; setup?: ReactNode; autopilot?: ReactNode; canMakeTasks?: boolean }>) {
   const { stats, charts } = detail;
   const toolRows = chartToolRows(charts.actionsByTool);
   const last = detail.lastDigest;
@@ -59,6 +60,7 @@ export function NextOverview({
     return (
       <div className="grid gap-4" data-testid="v3-aia-overview">
         {setup}
+        {autopilot}
         {/* Без шагов настройки (нет ключа Claude, просмотр роли) вкладка была пустой: карточка остаётся, «Поручить» — только когда можно. */}
         {canRun || !setup ? (
           <div data-testid="v3-aia-first-run">
@@ -75,6 +77,7 @@ export function NextOverview({
   return (
     <div className="grid gap-4" data-testid="v3-aia-overview">
       {setup}
+      {autopilot}
       <NextOverviewWeek detail={detail} />
       {last || detail.key === "director" ? (
         <WidgetCard

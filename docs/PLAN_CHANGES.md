@@ -66026,3 +66026,14 @@ Reviewer notes: pending independent review on the exact PR head.
   напоминаний — задача; «Выключен» останавливает.
 - Validation: SQL-набор `platform_ai_agent_autopilot.sql`, node-тесты, настоящее приложение на синтетической базе по всем пяти
   направлениям. Боевая база не менялась.
+
+## 2027-01-02 - AI knowledge search skips pages «На уточнении»
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: acceptance criteria.
+Affected plan section: knowledge search of the AI agents and the chat assistant.
+Reason: owner's fix plan of 01.01.2027, shared layer item 1: a page with an open question must not be used by AI.
+Decision: migration `platform_ai_knowledge_review_filter` (number given before merge) adds the pages with a review question, and their copies among the assistant documents, to what `search_knowledge` and the assistant ranking already hide. Staff search is unchanged. Search over knowledge-base files is a separate piece and is not built.
+Validation impact: new SQL suite in the authorization chain.
+Reviewer notes: production has no page under review on 2027-01-02, so results do not change at release.

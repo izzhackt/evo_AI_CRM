@@ -450,6 +450,12 @@ SELECT pg_temp.f_assert(pg_temp.f_linked('996000053041') = :'f_o41'::UUID
   AND position('Вопрос бабушки' IN pg_temp.f_agent(:'f_o41')::TEXT) = 0
   AND jsonb_array_length(pg_temp.f_agent(:'f_o41') -> 'contacts') = 1,
   'linked to the organisation, which gets neither the name nor the chat: ' || pg_temp.f_agent(:'f_o41')::TEXT);
+-- И в базу ничего его не записано: ни контакта из лида, ни привязки чата.
+SELECT pg_temp.f_assert(NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_contacts AS c
+    WHERE c.partner_id = :'f_o41' AND c.lead_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.partner_id = :'f_o41' AND pc.conversation_id = pg_temp.f_chat_of('996000053041')),
+  'nothing of the relative is written onto the organisation');
 
 -- Чат, привязанный автоматически по номеру, закрывается так же, когда лид оказался семьёй клиента.
 SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', '{"name":"Вымышленный союз «Орда»","kind":"other",

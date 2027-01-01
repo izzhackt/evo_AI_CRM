@@ -423,8 +423,10 @@ SELECT pg_temp.k_assert(:'dl_again'::JSONB ->> 'authorized' = 'true' AND :'dl_ag
   AND pg_temp.k_attempts(:'dl') = 1, 'lost record: ' || :'dl_again');
 SELECT pg_temp.k_part_record(:'dl', 1, 'sent') AS dl_record \gset
 SELECT pg_temp.k_part_send(:'dl', 2) AS dl_p2 \gset
+SELECT pg_temp.k_part_send(:'dl', 3) AS dl_p3 \gset
+SELECT pg_temp.k_part_send(:'dl', 4) AS dl_p4 \gset
 SELECT pg_temp.k_assert(:'dl_record'::JSONB ->> 'status' = 'sent' AND :'dl_p2'::JSONB -> 'record' ->> 'status' = 'sent'
-  AND pg_temp.k_parts(:'dl') = '1:sent 2:sent 3:pending 4:pending' AND pg_temp.k_attempts(:'dl') = 2,
+  AND pg_temp.k_parts(:'dl') = '1:sent 2:sent 3:sent 4:sent' AND pg_temp.k_attempts(:'dl') = 4,
   'rest after a lost record: ' || pg_temp.k_parts(:'dl'));
 
 -- 2. A replayed authorization before the claim returns the same send; a switched-off channel then stops it at the claim.
@@ -533,7 +535,7 @@ SELECT set_config('evo.ai_autosend_authorize', '', TRUE);
 UPDATE platform_private.ai_autosend_log SET interval_end = clock_timestamp() - INTERVAL '1 second'
 WHERE organization_id = pg_temp.k_id(1);
 SELECT pg_temp.k_agent('SELECT platform_ai_agent.autosend_summary_due_v1()') AS pk_summary \gset
-SELECT pg_temp.k_assert((SELECT s.counts ->> 'packages' = '2' AND s.counts ->> 'packageErrors' = '1'
+SELECT pg_temp.k_assert((SELECT s.counts ->> 'packages' = '3' AND s.counts ->> 'packageErrors' = '1'
     FROM platform_private.ai_autosend_summaries s WHERE s.organization_id = pg_temp.k_id(1)),
   'summary: ' || :'pk_summary' || (SELECT s.counts::TEXT FROM platform_private.ai_autosend_summaries s
     WHERE s.organization_id = pg_temp.k_id(1)));

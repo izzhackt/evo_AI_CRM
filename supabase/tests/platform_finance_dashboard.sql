@@ -10,7 +10,8 @@
 --     organization and no organization are refused (42501). The case-link helper stays private;
 --  2. a lead with a closed AND an open case is counted ONCE: the sale joins one case (the open one; the closed one when it
 --     carries the same fee; never one closed before the sale was signed). Without a lead link nothing is guessed: a phone or a
---     name shared by two cases keeps the sale a row of its own, one case still matches; a closed case's unpaid fee is a debt;
+--     name shared by two cases keeps the sale a row of its own, one case still matches; a closed case's unpaid fee is a debt.
+--     A returning client: the old paid contract stays on its closed case, the new sale's debt shows on the new case;
 --  3. the debts carry totals per destination country, the month's money a split by country; currencies are never added;
 --  4. the schedule: only active cases; overdue is a due date before today (today itself is not overdue); expected is today plus
 --     30 days; undated and later rows are apart; paid and archived rows are out; the talk list is overdue plus due within 7 days,
@@ -374,6 +375,25 @@ SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(t ->> 'currency', (
 SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', r ->> 'currency', (r ->> 'debt_minor')::BIGINT))
     FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r WHERE r ->> 'case_id' IN (pg_temp.fd_id(17)::TEXT, pg_temp.fd_id(18)::TEXT))
   = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(17), 'KGS', 100000)), 'a SOM fee keeps the report row of its lead: one debt');
+
+-- ---------------------------------------------------------------------------
+-- 5. A returning client: the old contract is paid on a case closed before the new sale was signed; the new case has no fee
+--    yet. The new sale joins the new case, so its debt is not lost on the old paid one; its payment is counted once.
+-- ---------------------------------------------------------------------------
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.fd_case(19, 'FD Returning', 'CN', 'closed', 19);
+SELECT pg_temp.fd_case(20, 'FD Returning', 'CN', 'active', 19);
+SELECT pg_temp.fd_obligation(17, 19, 40000, 'USD', 40000, NULL);
+SELECT pg_temp.fd_event(5, 17, 19, 40000, 'USD', TIMESTAMPTZ '2026-10-01 12:00+06');
+SELECT pg_temp.fd_sale(11, 19, '{"applicant_name":"FD Returning","signing_date":"2026-12-23","service_cost_minor":60000,"service_cost_currency":"USD","paid_minor":15000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.fd_assert((SELECT jsonb_agg(jsonb_build_array(r ->> 'case_id', (r ->> 'paid_minor')::BIGINT, (r ->> 'debt_minor')::BIGINT))
+    FROM jsonb_array_elements(pg_temp.fd_debts(2) -> 'rows') r WHERE r ->> 'case_id' IN (pg_temp.fd_id(19)::TEXT, pg_temp.fd_id(20)::TEXT))
+  = jsonb_build_array(jsonb_build_array(pg_temp.fd_id(20), 15000, 45000)), 'a returning client''s new debt is on the new case');
+SELECT pg_temp.fd_assert((SELECT case_id = pg_temp.fd_id(20) FROM platform_private.sales_register_case_links(pg_temp.fd_id(1))
+    WHERE sale_id = pg_temp.fd_id(980011)), 'the month links the new sale to the new case');
+SELECT pg_temp.fd_assert((SELECT t FROM jsonb_array_elements(pg_temp.fd_received(1) -> 'totals') t WHERE t ->> 'currency' = 'USD')
+  = '{"currency":"USD","received_minor":"85000","student_count":5}'::JSONB, 'the returning client''s payment is counted once');
 
 \echo FINANCE_DASHBOARD_SUITE_PASSED
 ROLLBACK;

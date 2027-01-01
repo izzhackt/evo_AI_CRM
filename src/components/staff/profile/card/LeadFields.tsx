@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { dateWarning } from "@/lib/date-warnings";
 import type { LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 import { salesReportHref } from "@/lib/v3/inbox-lead-pane";
 
@@ -68,7 +69,7 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
     if (!dirtyGroups(saved, values).includes("sale")) return null;
     const body = new FormData();
     for (const [key, value] of Object.entries(groupPayload("sale", values))) body.set(key, value);
-    return saleConditionsOverpayment(body);
+    return saleConditionsOverpayment(body, conditions.evoRates);
   });
   const change = (key: string, value: string) => {
     setIssue(null);
@@ -101,7 +102,9 @@ function Editor({ conditions, readOnly, today, contractHref, before, middle, mor
     <LeadFieldRow key={spec.key} spec={spec} values={values} formId={formId} readOnly={readOnly} disabled={pending} onChange={change}
       issue={issue?.key === spec.key ? issue.message : null}
       warning={spec.key === "student_age" ? ageWarning(saved[spec.key] ?? "", values[spec.key] ?? "")
-        : spec.key === "service_cost_raw" ? zeroSumWarning(saved[spec.key] ?? "", values[spec.key] ?? "") : null}
+        : spec.key === "service_cost_raw" ? zeroSumWarning(saved[spec.key] ?? "", values[spec.key] ?? "")
+          // Дата продажи уже случилась: прошлое обычно, спрашивают только о будущем и странном годе (№41).
+          : spec.kind === "date" ? dateWarning(values[spec.key], "received") : null}
       extra={spec.kind === "date" && today ? <Button type="button" variant="ghost" className="h-8 px-1.5 pointer-coarse:h-11" disabled={pending} onClick={() => change(spec.key, today)}>Сегодня</Button> : null} />
   );
 

@@ -3,18 +3,21 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { isConnectedStudentPortalApi, isPublicStudentRegistrationApi } from "../src/lib/platform-route-contract.ts";
+import { EVI_LIMITS } from "../src/lib/portal/evi.ts";
 import { runEviTurn } from "../src/lib/portal/evi-core.ts";
 import { parseProfessionCard } from "../src/lib/portal/professions.ts";
 import { resetEviSlots } from "../src/lib/server/evi/limiter.ts";
 import { readEviApiKey } from "../src/lib/server/evi/messages.ts";
+import { resetEviUniversityCatalog } from "../src/lib/server/evi/universities.ts";
 import { createStudentPortalMobileEviHandler, createStudentPortalMobileEviStatusHandler } from "../src/lib/server/student-portal-mobile-evi-route-handler.ts";
+import { MY_ID, fakeCatalogClient } from "./fixtures/evi-catalog.mjs";
 
 // «Подбор с Эви» в приложении: границы маршрута и общее ядро. Все данные выдуманы; Supabase и модель не вызываются:
 // клиент базы — заглушка с записью вызовов, сеть модели — подмена `fetch` на границе провайдера (api.anthropic.com).
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const TOKEN = ["synthetichead", "syntheticbody", "syntheticpart"].join(".");
-const STUDENT = { authUserId: "3f6a1e9c-2b3d-4c5e-8f90-123456789abc", accessTier: "assisted" };
+const STUDENT = { authUserId: "3f6a1e9c-2b3d-4c5e-8f90-123456789abc", accessTier: "assisted", organizationId: "99999999-9999-4999-8999-999999999999" };
 const KEY = "sk-ant-synthetic-key-0000000000000003";
 const ENV = { EVO_EVI_ANTHROPIC_API_KEY: KEY };
 
@@ -67,7 +70,7 @@ function providerFetch(replyText, log = []) {
 
 const HISTORY = [{ role: "assistant", content: "Привет! Начнём?" }, { role: "user", content: "Начнём!" }];
 
-function harness({ actor = STUDENT, consent = GRANTED, env = ENV, replyText = '{"message":"Что тебе нравится делать?","options":["Рисовать","Считать"],"mood":"talk","progress":{"step":1,"total":10}}', resolve } = {}) {
+function harness({ actor = STUDENT, consent = GRANTED, env = ENV, replyText = '{"message":"Что тебе нравится делать?","options":["Рисовать","Считать"],"mood":"talk"}', resolve } = {}) {
   const state = { resolved: [], clients: [], provider: [], client: fakeClient(consent) };
   const handler = createStudentPortalMobileEviHandler({
     async resolveActor(token) {
@@ -91,7 +94,10 @@ function post(body, headers = { authorization: `Bearer ${TOKEN}` }, contentType 
   });
 }
 
-test.beforeEach(() => resetEviSlots());
+test.beforeEach(() => {
+  resetEviSlots();
+  resetEviUniversityCatalog();
+});
 
 test("no token, a malformed token or another scheme: 401 before anything is read or resolved", async () => {
   const { handler, state } = harness();
@@ -161,7 +167,7 @@ test("history is validated by the same parser as the web: a bad shape is «inval
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: false, reason: "invalid" }, JSON.stringify(history).slice(0, 60));
   }
-  const long = Array.from({ length: 31 }, (_, index) => ({ role: index % 2 === 0 ? "assistant" : "user", content: "ок" }));
+  const long = Array.from({ length: EVI_LIMITS.maxTurns + 1 }, (_, index) => ({ role: index % 2 === 0 ? "assistant" : "user", content: "ок" }));
   assert.deepEqual(await (await handler(post({ history: long }))).json(), { ok: false, reason: "limit" });
   assert.deepEqual(state.provider, []);
   assert.equal(state.client.calls.length, 0, "the shape is checked before the database is read");
@@ -199,7 +205,7 @@ test("happy path: the student's own client is built from the token, the model ge
   assert.equal(response.headers.get("set-cookie"), null);
   assert.deepEqual(await response.json(), {
     ok: true,
-    answer: { message: "Что тебе нравится делать?", mood: "talk", options: ["Рисовать", "Считать"], multi: false, results: null, progress: { step: 1, total: 10 } },
+    answer: { message: "Что тебе нравится делать?", mood: "talk", options: ["Рисовать", "Считать"], multi: false, results: null, links: [] },
   });
   assert.deepEqual(state.resolved, [TOKEN]);
   assert.deepEqual(state.clients, [TOKEN], "database reads carry the student's own token");
@@ -212,8 +218,41 @@ test("happy path: the student's own client is built from the token, the model ge
   assert.equal(sent.model, "claude-sonnet-5-5");
   // Разговор: заметка кабинета, затем реплики; реплики Эви уходят в форме JSON. Ничего о деле и профиле.
   assert.deepEqual(sent.messages.slice(1), [{ role: "assistant", content: '{"message":"Привет! Начнём?"}' }, { role: "user", content: "Начнём!" }]);
-  assert.match(sent.system[0].text, /Пиши по-кыргызски;/u, "the app's locale reaches the prompt");
-  assert.doesNotMatch(init.body, new RegExp(`${STUDENT.authUserId}|${TOKEN}`, "u"));
+  assert.match(sent.system[0].text, /непонятно — по-кыргызски\./u, "the app's locale reaches the prompt");
+  assert.doesNotMatch(init.body, new RegExp(`${STUDENT.authUserId}|${STUDENT.organizationId}|${TOKEN}`, "u"));
+  assert.deepEqual(sent.tools.map((tool) => tool.name), ["search_universities", "university_details"]);
+});
+
+test("a tool round: Эви searches the catalogue with the student's own client, and the reply links only what exists", async () => {
+  const client = fakeCatalogClient({ portal_ai_consent_get_v1: () => GRANTED });
+  const answers = [
+    { stop_reason: "tool_use", content: [{ type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "toolu_1", name: "search_universities", input: { country: "MY" } }] },
+    {
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ message: "Нашлось два.", links: [{ kind: "university", ref: MY_ID }, { kind: "university", ref: "55555555-5555-4555-8555-555555555555" }] }) }],
+    },
+  ];
+  const requests = [];
+  const result = await runEviTurn(
+    { history: HISTORY, actor: STUDENT, client, locale: "ru" },
+    {
+      env: ENV,
+      sleep: async () => {},
+      fetch: async (_url, init) => {
+        requests.push(JSON.parse(init.body));
+        return new Response(JSON.stringify(answers[requests.length - 1]), { status: 200 });
+      },
+      ...readers(client),
+    },
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.answer.links, [{ kind: "university", id: MY_ID, label: "Demo Kuala Lumpur University" }]);
+  assert.equal(requests.length, 2);
+  const [assistant, toolResult] = requests[1].messages.slice(-2);
+  assert.deepEqual(assistant.content, answers[0].content, "the model's turn goes back unchanged, thinking included");
+  assert.equal(toolResult.content[0].tool_use_id, "toolu_1");
+  assert.equal(JSON.parse(toolResult.content[0].content).found, 2);
+  assert.ok(client.calls.includes("platform.student_university_index_v1"), "the catalogue is read with the student's client");
 });
 
 test("a three-card result is mapped to the catalogue in the student's language", async () => {

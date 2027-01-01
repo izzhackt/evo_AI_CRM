@@ -72,6 +72,8 @@ export type TodayRowsContext = Readonly<{
   curators: TodayCaseCurators;
   /** Лиды, уже стоящие строкой «Новая заявка»: их чат второй строкой не нужен. */
   requestLeads: ReadonlySet<string>;
+  /** С какого момента клиент лида ждёт ответа в чате: по нему заявка называет тот же срок, что «Сообщения». */
+  chatSince: ReadonlyMap<string, string>;
 }>;
 
 function isRead(rows: TodayRows): rows is ReadRows {
@@ -90,6 +92,18 @@ export function todayCaseCurators(rows: TodayRows | null | undefined): TodayCase
 export function todayRequestLeads(rows: TodayRows | null | undefined): ReadonlySet<string> {
   if (!rows || !isRead(rows) || rows.source !== "requests") return new Set();
   return new Set(todayRequestItems(rows.leads).filter((item) => item.band === "waiting").map((item) => item.key.slice("lead:".length)));
+}
+
+/** По лиду продаж — с какого момента ждёт его чат; чатов два (WhatsApp и Instagram) — с самого раннего. */
+export function todayChatSince(rows: TodayRows | null | undefined): ReadonlyMap<string, string> {
+  const since = new Map<string, string>();
+  if (!rows || !isRead(rows) || rows.source !== "inbox") return since;
+  for (const { section, leadId, waitingSince } of rows.chats) {
+    if (section !== "sales" || leadId === null) continue;
+    const known = since.get(leadId);
+    if (known === undefined || Date.parse(waitingSince) < Date.parse(known)) since.set(leadId, waitingSince);
+  }
+  return since;
 }
 
 /** Этап каждого прочитанного клиента по id его лида или дела: задача и переписка сами этапа не несут. */
@@ -146,7 +160,7 @@ function itemsOf(rows: ReadRows, whose: TodayWhose, context: TodayRowsContext): 
     case "requests":
       // Заявки без ответственного: строкой отдела у того, кто его видит, иначе — в своём списке, как раньше.
       return whose.kind === (context.team.sales ? "none" : "own")
-        ? todayRequestItems(rows.leads, { requestsPage: rows.requestsPage, callsTab: rows.callsTab, assign: context.assign }) : [];
+        ? todayRequestItems(rows.leads, { requestsPage: rows.requestsPage, callsTab: rows.callsTab, assign: context.assign, chatSince: context.chatSince }) : [];
     case "chats":
       return todayChatItems(rows.threads.filter((thread) => ownsChat(thread.studentCaseId, whose, context)));
     case "inbox":

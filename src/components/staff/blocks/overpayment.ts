@@ -1,13 +1,13 @@
 import type { CaseAgreement } from "../../../lib/platform-case-agreement-contract.ts";
 import { amountInputMinor } from "../../../lib/money-kgs.ts";
-import type { SalesEvoRates } from "../../../lib/sales-evo-rate.ts";
+import { salesConvertMinor, type SalesEvoRates } from "../../../lib/sales-evo-rate.ts";
 import type { SalesRegisterRow } from "../../../lib/platform-sales-register-contract.ts";
 import { salesRowPaidTotal } from "../../../lib/sales-register-view.ts";
 import { moneyAmount } from "../profile/case-money-view.ts";
 
 /**
  * «Оплата больше договора, верно?» (проверка 30.12.2026, №14): одно правило для всех форм оплаты. Без курсов сравниваются
- * только суммы в валюте договора; запись отчёта пересчитывает и оплату в другой валюте — тем же правилом, что «Долг».
+ * только суммы в валюте договора; запись отчёта и «Условия продажи» пересчитывают и оплату в другой валюте по курсу EVO.
  */
 type Money = Readonly<{ minor: string; currency: string }>;
 
@@ -21,10 +21,13 @@ export function overpaymentQuestion(cost: string, currency: string, paid: readon
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
-/** «Условия продажи»: «Оплачено» против «Стоимости». */
-export function saleConditionsOverpayment(form: FormData): string | null {
-  return overpaymentQuestion(text(form, "service_cost_minor"), text(form, "service_cost_currency"),
-    [{ minor: text(form, "paid_minor"), currency: text(form, "paid_currency") }]);
+/** «Условия продажи»: «Оплачено» против «Стоимости»; оплата в другой валюте — по курсу EVO, если он прочитан. */
+export function saleConditionsOverpayment(form: FormData, rates?: SalesEvoRates | null): string | null {
+  const currency = text(form, "service_cost_currency");
+  const paid = { minor: text(form, "paid_minor"), currency: text(form, "paid_currency") };
+  const converted = rates && currency && MINOR.test(paid.minor) ? salesConvertMinor(Number(paid.minor), paid.currency, currency, rates) : null;
+  return overpaymentQuestion(text(form, "service_cost_minor"), currency,
+    [converted === null ? paid : { minor: String(converted), currency }]);
 }
 
 const amount = (value: string) => (MINOR.test(value) ? Number(value) : null);

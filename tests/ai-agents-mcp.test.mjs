@@ -1368,11 +1368,36 @@ test("event run: its own chat, case and file still work; staff runs and calls wi
 
 test("event run: tools that name no chat, case, lead or file do not ask the database for a scope", async () => {
   const { handler, state } = harness({ rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null })), scope: eventScope(true) });
-  for (const [name, args] of [["search_clients", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
+  for (const [name, args] of [["search_catalog", { query: "ab" }], ["get_my_settings", {}], ["search_knowledge", { query: "dormitory fee" }]]) {
     const { result } = await toolCall(handler, name, args);
     assert.equal(result.isError, false, name);
   }
   assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
+});
+
+test("auto mode switched off: the open auto run cannot write, even with a tool that names no case", async () => {
+  const stopped = () => ({ data: { allowed: false, reason: "autopilot_off" }, error: null });
+  const { handler, state, toolCalls } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: stopped });
+  const { result, body } = await toolCall(handler, "notify_staff", { role: "Куратор", title: "A", body: "B" });
+  assert.equal(result.isError, true);
+  assert.equal(body.error_code, "forbidden");
+  assert.match(body.message, /Авторежим выключен/u);
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
+});
+
+test("listing cases, tasks, clients or payments asks the database about the open run first", async () => {
+  const refused = () => ({ data: { scoped: true, allowed: false, reason: "listing" }, error: null });
+  const { handler, state, toolCalls } = harness({ rpc: rpcWith(eventTools, { principal: CURATOR }), principal: CURATOR, scope: refused });
+  const calls = [["list_student_cases", {}], ["list_tasks", {}], ["search_clients", { query: "ab" }], ["payments_summary", {}]];
+  for (const [name, args] of calls) {
+    const { result, body } = await toolCall(handler, name, args);
+    assert.equal(result.isError, true, name);
+    assert.equal(body.error_code, "forbidden", name);
+  }
+  assert.equal(toolCalls().length, 0, "no database tool ran");
+  assert.deepEqual(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").map((entry) => entry.args.p_tool),
+    calls.map(([name]) => name));
 });
 
 test("event run: a scope check that fails or answers nonsense closes the tool instead of opening it", async () => {
@@ -1515,7 +1540,7 @@ const REPORTS_SQL = readFileSync(new URL(
   import.meta.url,
 ), "utf8");
 
-test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает 513", async () => {
+test("отчёты ОП: в запуске по событию приложение спрашивает базу ровно для тех инструментов, что закрывает миграция отчётов", async () => {
   const closed = /p_tool IN \(([^)]*)\)/u.exec(REPORTS_SQL)[1].match(/[a-z_]+/gu);
   assert.deepEqual([...closed].sort(), ["funnel_stats", "sales_activity", "sales_report", "student_debts"]);
   const args = {
@@ -1531,25 +1556,35 @@ test("отчёты ОП: в запуске по событию приложен�
     assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
   }
   const other = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: { items: [], next_cursor: null }, error: null }), { principal: DIRECTOR }), scope: denied });
-  assert.equal((await toolCall(other.handler, "payments_summary", {})).result.isError, false);
+  assert.equal((await toolCall(other.handler, "list_staff", {})).result.isError, false);
   assert.equal(other.state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 0);
 });
 
 test("отчёты по всей организации: всё, что база закрывает в запуске по событию, приложение у неё спрашивает", async () => {
-  // Список растёт миграциями (513, 514), поэтому читается из всех: новый отчёт в SQL без строки в приложении уронит тест.
+  // Список растёт миграциями, поэтому читается из всех: новый отчёт в SQL без строки в приложении уронит тест.
+  // Отчёты закрыты общим списком (отчёты ОП) или своим условием с тем же отказом 'report'.
   const directory = new URL("../supabase/migrations/", import.meta.url);
-  const closed = new Set(readdirSync(directory).filter((name) => name.endsWith(".sql")).flatMap((name) =>
-    [...readFileSync(new URL(name, directory), "utf8").matchAll(/p_tool IN \(('sales_report'[^)]*)\)/gu)]
-      .flatMap((found) => found[1].match(/[a-z_]+/gu))));
+  const closed = new Set(readdirSync(directory).filter((name) => name.endsWith(".sql")).flatMap((name) => {
+    const sql = readFileSync(new URL(name, directory), "utf8");
+    return [
+      ...[...sql.matchAll(/p_tool IN \(('sales_report'[^)]*)\)/gu)].flatMap((found) => found[1].match(/[a-z0-9_]+/gu)),
+      ...[...sql.matchAll(/IF p_tool = '([a-z0-9_]+)' THEN\s+RETURN jsonb_build_object\('scoped', TRUE, 'allowed', FALSE, 'reason', 'report'\)/gu)]
+        .map((found) => found[1]),
+    ];
+  }));
   assert.ok(closed.has("admissions_report") && closed.has("sales_report"));
   const args = {
     sales_report: { from_month: "2026-09" }, funnel_stats: { from: "2026-09-01", to: "2026-09-30" },
     sales_activity: { from: "2026-09-01", to: "2026-09-30" },
   };
   const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  // Обязательные аргументы нового отчёта — период: без них отказ был бы «неверные аргументы», а не охват.
+  const period = { from: "2026-09-01", to: "2026-09-30" };
+  const sample = (name) => args[name] ?? Object.fromEntries(
+    (AI_AGENT_TOOLS.find((tool) => tool.name === name).inputSchema.required ?? []).map((key) => [key, period[key]]));
   for (const name of closed) {
     const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
-    const { body } = await toolCall(handler, name, args[name] ?? {});
+    const { body } = await toolCall(handler, name, sample(name));
     assert.equal(body.error_code, "forbidden", name);
     assert.equal(toolCalls().length, 0, `${name}: функция инструмента не вызывается`);
     assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1, name);
@@ -1584,4 +1619,48 @@ test("отчёты ОП: коды этапов, источников, причи
 
   const debts = await call("student_debts", {}, { largest: [{ country: "CN" }, { country: "Italy" }, { country: null }] });
   assert.deepEqual(debts.largest.map((row) => row.country), ["Китай", "Италия", null]);
+});
+
+test("B2B-отчёт: «Ждут вас», этапы и виды считает приложение, как экран «Партнёры»; строки и имена дальше не идут", async () => {
+  const row = (kind, stage, extra = {}) => ({ kind, stage, doNotContact: false, pending: null, awaitingUs: false, reminderDue: false, ...extra });
+  const report = {
+    rows: [
+      row("school", "found"),
+      row("school", "contacted", { reminderDue: true }),
+      row("agency", "replied", { awaitingUs: true }),
+      row("university", "talks", { pending: "draft" }),
+      row("university", "partner", { pending: "approved" }),
+      row("other", "declined", { doNotContact: true, awaitingUs: true }),
+    ],
+    new_contacts_today: { count: 1, limit: 10 },
+    in_period: { added: { count: 2, loaded_from_mail: 0 }, we_wrote: { partners: 1, messages: 1, first_time: 1 },
+      they_wrote: { partners: 1, messages: 2, first_time: 0 } },
+    partnership_leads: { moved_in_period: 3 }, rule: "правило", notes: ["заметка"],
+  };
+  const call = async (data) => {
+    const { handler } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data, error: null }), { principal: DIRECTOR }) });
+    return toolCall(handler, "b2b_report", { from: "2026-09-01", to: "2026-09-07" });
+  };
+  const { result, body } = await call(report);
+  assert.equal(result.isError, false);
+  assert.equal(body.rows, undefined, "строки партнёров агенту не отдаются");
+  assert.deepEqual([body.now.partners, body.now.do_not_contact, body.now.waiting_for_us.total], [6, 1, 4]);
+  assert.deepEqual(body.now.waiting_for_us.by_step,
+    [{ label: "Отправить", count: 2 }, { label: "Ответить", count: 1 }, { label: "Напомнить", count: 1 }]);
+  assert.deepEqual(body.now.by_stage.map((stage) => stage.count), [1, 0, 1, 1, 1, 1, 1]);
+  assert.deepEqual(body.now.by_stage.map((stage) => stage.label).slice(4, 6), ["Переговоры", "Партнёр"]);
+  assert.deepEqual(body.now.by_kind.slice(0, 2), [{ label: "Школа", count: 2 }, { label: "Вуз", count: 2 }]);
+  assert.deepEqual([body.in_period, body.partnership_leads, body.new_contacts_today], [report.in_period, report.partnership_leads, report.new_contacts_today]);
+  // Не тот ответ базы — отчёта нет, сырые строки не уходят.
+  const broken = await call({ rows: "x" });
+  assert.deepEqual([broken.result.isError, broken.body.error_code], [true, "internal_error"]);
+});
+
+test("B2B-отчёт: в запуске по событию приложение спрашивает базу и не зовёт инструмент после отказа", async () => {
+  const denied = () => ({ data: { scoped: true, allowed: false, reason: "report" }, error: null });
+  const { handler, toolCalls, state } = harness({ principal: DIRECTOR, rpc: rpcWith(() => ({ data: {}, error: null }), { principal: DIRECTOR }), scope: denied });
+  const { body } = await toolCall(handler, "b2b_report", { from: "2026-09-01", to: "2026-09-07" });
+  assert.equal(body.error_code, "forbidden");
+  assert.equal(toolCalls().length, 0);
+  assert.equal(state.calls.filter((entry) => entry.functionName === "ai_agent_mcp_scope_check_v1").length, 1);
 });

@@ -256,9 +256,9 @@ SELECT platform_private.inbox_quick_replies_seed_v1() AS pk_seeded \gset
 INSERT INTO platform_private.kb_blobs(id, organization_id, area, sha256, byte_size, owner_membership_id, state, scan_status)
   SELECT pg_temp.k_id(v.n), pg_temp.k_id(1), 'internal', encode(sha256(convert_to('pk-' || v.n, 'UTF8')), 'hex'), v.size,
     pg_temp.k_id(301), 'ready', 'clean'
-  FROM (VALUES (901, 1000000), (902, 2000000), (903, 15000000), (904, 1000000)) v(n, size);
+  FROM (VALUES (901, 1000000), (902, 2000000), (903, 15000000), (904, 1000000), (905, 500000)) v(n, size);
 INSERT INTO platform_private.quick_reply_uploads(organization_id, membership_id, blob_id)
-  SELECT pg_temp.k_id(1), pg_temp.k_id(m), pg_temp.k_id(n) FROM unnest(ARRAY[301, 302]) m, unnest(ARRAY[901, 902, 903, 904]) n;
+  SELECT pg_temp.k_id(1), pg_temp.k_id(m), pg_temp.k_id(n) FROM unnest(ARRAY[301, 302]) m, unnest(ARRAY[901, 902, 903, 904, 905]) n;
 
 CREATE FUNCTION pg_temp.k_save(p_member INTEGER, p_command JSONB) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT pg_temp.k_svc(format('SELECT platform.quick_reply_package_save_v1(%L, %L, %L, %L)', pg_temp.k_id(1),
@@ -285,8 +285,13 @@ $$;
 CREATE FUNCTION pg_temp.k_item(p_id TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT e FROM jsonb_array_elements(pg_temp.k_items() -> 'items') e WHERE e ->> 'id' = p_id
 $$;
+-- The admin allows what is on screen: the version the list shows is sent back.
+CREATE FUNCTION pg_temp.k_set(p_who TEXT, p_id TEXT, p_on BOOLEAN, p_version TEXT) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT pg_temp.k_as(p_who, format('SELECT platform.ai_agent_auto_package_set_v1(%L, %L, %L, %L)', pg_temp.k_id(1), p_id,
+    p_on, p_version))
+$$;
 CREATE FUNCTION pg_temp.k_allow(p_who TEXT, p_id TEXT, p_on BOOLEAN) RETURNS JSONB LANGUAGE SQL AS $$
-  SELECT pg_temp.k_as(p_who, format('SELECT platform.ai_agent_auto_package_set_v1(%L, %L, %L)', pg_temp.k_id(1), p_id, p_on))
+  SELECT pg_temp.k_set(p_who, p_id, p_on, pg_temp.k_item(p_id) ->> 'version')
 $$;
 
 -- The operator allows night auto replies through Wazzup for this synthetic organization.
@@ -314,6 +319,16 @@ SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p1') ->> 'state' = 'allowed' AND pg_
 -- A file that is no longer clean makes the package unsendable.
 UPDATE platform_private.kb_blobs SET scan_status = 'pending' WHERE id = pg_temp.k_id(904);
 SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p3') ->> 'problem' = 'file_not_ready', 'unscanned file');
+-- A file name is shown to the client too: the same words are refused there. Unsendable files have no way out.
+SELECT pg_temp.k_save(301, jsonb_build_object('title', 'Акция', 'body', '',
+  'files', jsonb_build_array(pg_temp.k_file(905, 'Гарантия поступления 100%.pdf', 'application/pdf')))) ->> 'id' AS pk_p4 \gset
+SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p4') ->> 'problem' = 'file_name'
+  AND pg_temp.k_allow('admin', :'pk_p4', TRUE) ->> 'message' = 'ai_auto_package_file_name'
+  AND platform_private.ai_autosend_file_delivery('whatsapp', 'application/pdf', 40000000, 'code') IS NULL
+  AND platform_private.ai_autosend_file_delivery('whatsapp', 'application/zip', 100, 'code') IS NULL
+  AND platform_private.ai_autosend_file_delivery('instagram', 'application/pdf', 100, 'code') = 'link'
+  AND platform_private.ai_autosend_file_delivery('whatsapp', 'application/pdf', 20000000, NULL) IS NULL,
+  'file names and unsupported files: ' || pg_temp.k_item(:'pk_p4')::TEXT);
 
 -- The agent's path: due, lease, packages, commit with a package.
 CREATE FUNCTION pg_temp.k_lease(p JSONB) RETURNS UUID LANGUAGE plpgsql AS $$
@@ -384,6 +399,7 @@ SELECT pg_temp.k_assert(:'d2_packages'::JSONB = '{"packages": []}'::JSONB AND :'
 SELECT a.id AS pk_a901 FROM platform_private.ai_autosend_parts p
   JOIN platform_private.quick_reply_attachments a ON a.id = p.attachment_id WHERE p.decision_id = :'d1' AND p.part_index = 2 \gset
 SELECT k.version AS pk_v1 FROM platform_private.kb_nodes k WHERE k.id = :'pk_p1' \gset
+SELECT pg_temp.k_item(:'pk_p1') ->> 'version' AS pk_seen \gset
 SELECT pg_temp.k_save(301, jsonb_build_object('id', :'pk_p1', 'expectedVersion', :pk_v1, 'title', 'Китай документы',
   'body', 'Новый список документов.', 'files', (SELECT jsonb_agg(jsonb_build_object('id', a.id) ORDER BY a.position)
     FROM platform_private.quick_reply_attachments a WHERE a.node_id = :'pk_p1'))) AS pk_resave \gset
@@ -394,6 +410,10 @@ SELECT pg_temp.k_commit2(:'d3', jsonb_build_object('packageId', :'pk_p1')) AS d3
 SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p1') ->> 'state' = 'changed' AND :'d3_packages'::JSONB = '{"packages": []}'::JSONB
   AND :'d3_commit'::JSONB ->> 'reasonCode' = 'package_unavailable' AND :'d3_commit'::JSONB ->> 'parts' = '0',
   'changed: ' || :'pk_resave' || :'d3_commit');
+-- The old screen cannot allow the new text.
+SELECT pg_temp.k_set('admin', :'pk_p1', TRUE, :'pk_seen') AS pk_stale \gset
+SELECT pg_temp.k_assert(:'pk_stale'::JSONB ->> 'message' = 'ai_auto_package_changed'
+  AND pg_temp.k_item(:'pk_p1') ->> 'state' = 'changed', 'stale screen: ' || :'pk_stale');
 SELECT pg_temp.k_allow('admin', :'pk_p1', TRUE) AS pk_a1b \gset
 
 -- 6. A cancelled decision takes its unsent parts with it.
@@ -429,6 +449,17 @@ SELECT pg_temp.k_commit2(:'d6', jsonb_build_object('packageId', :'pk_p1')) AS d6
 SELECT pg_temp.k_assert(pg_temp.k_parts(:'d6') = '1:text:Новый список документов.:pending | 2:link:Файл 1:pending'
     || ' | 3:file:📎 Китай документы · photo.jpg:pending | 4:link:Файл 2:pending', 'Instagram: ' || :'d6_commit' || pg_temp.k_parts(:'d6'));
 
+-- The answer that failed takes its parts with its own reason.
+SELECT pg_temp.k_inbound('pk-8', '996000008006') AS c8 \gset
+SELECT pg_temp.k_lease(:'c8'::JSONB) AS d8 \gset
+SELECT pg_temp.k_commit2(:'d8', jsonb_build_object('packageId', :'pk_p1')) AS d8_commit \gset
+UPDATE platform_private.ai_autosend_log SET send_at = clock_timestamp() - INTERVAL '1 second' WHERE id = :'d8';
+SELECT pg_temp.k_authorize(:'d8') AS d8_auth \gset
+UPDATE platform_private.ai_autosend_log SET status = 'failed', outcome_code = 'send_failed' WHERE id = :'d8';
+SELECT pg_temp.k_assert((SELECT bool_and(p.status = 'skipped' AND p.reason_code = 'answer_not_sent')
+    AND count(*) = 4 FROM platform_private.ai_autosend_parts p WHERE p.decision_id = :'d8'),
+  'parts of a failed answer: ' || :'d8_commit' || :'d8_auth' || pg_temp.k_parts(:'d8'));
+
 -- 9. The morning summary counts the package parts of sent answers only; the journal names why a part stayed.
 -- The answer really goes (authorise, claim, finish, record); the parts' outcomes are then set as delivery would leave them.
 SELECT pg_temp.k_inbound('pk-7', '996000008005') AS c7 \gset
@@ -463,7 +494,7 @@ SELECT pg_temp.k_assert(has_function_privilege('evo_ai_agent',
     'platform_ai_agent.autosend_commit_v2(uuid,text,text,text,text,bigint[],text,jsonb,text,jsonb)', 'EXECUTE')
   AND has_function_privilege('evo_ai_agent', 'platform_ai_agent.autosend_packages_v1(uuid,text)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'platform_ai_agent.autosend_packages_v1(uuid,text)', 'EXECUTE')
-  AND NOT has_function_privilege('service_role', 'platform.ai_agent_auto_package_set_v1(uuid,uuid,boolean)', 'EXECUTE')
+  AND NOT has_function_privilege('service_role', 'platform.ai_agent_auto_package_set_v1(uuid,uuid,boolean,text)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'platform.ai_agent_auto_packages_v1(uuid)', 'EXECUTE')
   AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['authenticated', 'anon', 'service_role', 'evo_ai_agent']) r,
     unnest(ARRAY['platform_private.ai_autosend_packages', 'platform_private.ai_autosend_parts']) t

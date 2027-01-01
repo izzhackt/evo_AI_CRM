@@ -72,6 +72,8 @@ CREATE TABLE platform_private.ai_autosend_parts (
   byte_size BIGINT,
   link_token TEXT,
   body TEXT NOT NULL CHECK (body <> '' AND body !~ '^\s|\s$' AND char_length(body) <= 1000),
+  -- Из какого содержимого пакета снята часть: изменили пакет и разрешили снова — старый снимок не уходит.
+  content_sha256 TEXT NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'authorized', 'sent', 'failed', 'unknown', 'skipped')),
   reason_code TEXT CHECK (reason_code IS NULL OR reason_code ~ '^[a-z][a-z0-9_]{0,63}$'),
   manual_send_authorization_id UUID,
@@ -156,6 +158,12 @@ BEGIN
     WHERE platform_private.ai_autosend_file_delivery(p_channel, f ->> 'mime', (f ->> 'bytes')::BIGINT, f ->> 'link') IS NULL) THEN
     RETURN 'file_unsupported';
   END IF;
+  -- Имя файла клиент видит при скачивании: то же правило, что для текста (без расширения, «_» как пробел).
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_content -> 'files') f
+    WHERE platform_private.ai_autosend_text_reason(
+        btrim(translate(regexp_replace(f ->> 'name', '\.(pdf|jpe?g|png|mp4)$', '', 'i'), '_', ' '))) IN ('link', 'marker', 'stop_word')) THEN
+    RETURN 'file_name';
+  END IF;
   RETURN NULL;
 END
 $$;
@@ -211,6 +219,7 @@ BEGIN
   RETURN jsonb_build_object('canManage', v_actor.is_admin, 'items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title,
         'files', jsonb_array_length(x.content -> 'files'),
+        'version', platform_private.ai_autosend_content_sha(x.content),
         'state', CASE WHEN a.node_id IS NULL THEN 'off'
           WHEN a.content_sha256 = platform_private.ai_autosend_content_sha(x.content) THEN 'allowed' ELSE 'changed' END,
         'problem', platform_private.ai_autosend_package_problem(p_organization_id, x.content, 'whatsapp'))
@@ -222,7 +231,8 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION platform.ai_agent_auto_package_set_v1(p_organization_id UUID, p_node_id UUID, p_allowed BOOLEAN)
+CREATE FUNCTION platform.ai_agent_auto_package_set_v1(p_organization_id UUID, p_node_id UUID, p_allowed BOOLEAN,
+  p_seen_version TEXT)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_actor RECORD; v_content JSONB; v_problem TEXT; v_sha TEXT; v_before platform_private.ai_autosend_packages;
 BEGIN
@@ -243,6 +253,10 @@ BEGIN
       RAISE EXCEPTION 'ai_auto_package_%', v_problem USING ERRCODE = '22023';
     END IF;
     v_sha := platform_private.ai_autosend_content_sha(v_content);
+    -- Разрешают то, что видели: пакет изменили после открытия списка — пусть посмотрят ещё раз.
+    IF p_seen_version IS DISTINCT FROM v_sha THEN
+      RAISE EXCEPTION 'ai_auto_package_changed' USING ERRCODE = 'PT409';
+    END IF;
     INSERT INTO platform_private.ai_autosend_packages (organization_id, node_id, content_sha256, allowed_by)
     VALUES (p_organization_id, p_node_id, v_sha, v_actor.membership_id)
     ON CONFLICT (organization_id, node_id) DO UPDATE
@@ -338,9 +352,11 @@ BEGIN
     END IF;
     IF v_content IS NOT NULL AND NOT v_problem AND v_result ->> 'status' IN ('scheduled', 'shadow') THEN
       INSERT INTO platform_private.ai_autosend_parts (organization_id, decision_id, part_index, kind, package_id,
-        attachment_id, blob_id, file_name, mime_type, byte_size, link_token, body, status, reason_code, finished_at)
+        attachment_id, blob_id, file_name, mime_type, byte_size, link_token, body, content_sha256, status, reason_code,
+        finished_at)
       SELECT v_row.organization_id, v_row.id, row_number() OVER (ORDER BY q.ord), q.kind, v_package, q.attachment_id,
         q.blob_id, q.file_name, q.mime_type, q.byte_size, q.link_token, q.body,
+        platform_private.ai_autosend_content_sha(v_content),
         CASE WHEN v_result ->> 'status' = 'shadow' THEN 'skipped' ELSE 'pending' END,
         CASE WHEN v_result ->> 'status' = 'shadow' THEN 'shadow_mode' END,
         CASE WHEN v_result ->> 'status' = 'shadow' THEN clock_timestamp() END
@@ -359,7 +375,7 @@ CREATE FUNCTION platform_private.ai_autosend_close_parts()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   UPDATE platform_private.ai_autosend_parts p SET status = 'skipped',
-    reason_code = CASE WHEN NEW.status IN ('failed', 'unknown') THEN 'previous_part'
+    reason_code = CASE WHEN NEW.status IN ('failed', 'unknown') THEN 'answer_not_sent'
       ELSE COALESCE(NEW.reason_code, 'previous_part') END,
     finished_at = clock_timestamp()
   WHERE p.decision_id = NEW.id AND p.status = 'pending';
@@ -394,6 +410,7 @@ SELECT pg_temp.a528_replace('platform_private.ai_autosend_reason_ru(text)',
   $old$    ELSE 'Пропущено агентом'$old$,
   $new$    WHEN 'package_unavailable' THEN 'Пакет для автоответа недоступен'
     WHEN 'previous_part' THEN 'Предыдущая часть пакета не ушла'
+    WHEN 'answer_not_sent' THEN 'Ответ не отправился или не подтверждён'
     ELSE 'Пропущено агентом'$new$);
 
 -- Утренняя сводка: сколько частей пакета ушло к отправленным ответам этого чата за ночь. NULL — пакета не было.
@@ -431,11 +448,11 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_parts_json(UUID, BOOLEAN),
   platform_private.ai_autosend_summary_package(UUID, UUID, TIMESTAMPTZ),
   platform.ai_agent_auto_packages_v1(UUID),
-  platform.ai_agent_auto_package_set_v1(UUID, UUID, BOOLEAN),
+  platform.ai_agent_auto_package_set_v1(UUID, UUID, BOOLEAN, TEXT),
   platform_ai_agent.autosend_packages_v1(UUID, TEXT),
   platform_ai_agent.autosend_commit_v2(UUID, TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, JSONB, TEXT, JSONB)
 FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
-GRANT EXECUTE ON FUNCTION platform.ai_agent_auto_packages_v1(UUID), platform.ai_agent_auto_package_set_v1(UUID, UUID, BOOLEAN)
+GRANT EXECUTE ON FUNCTION platform.ai_agent_auto_packages_v1(UUID), platform.ai_agent_auto_package_set_v1(UUID, UUID, BOOLEAN, TEXT)
   TO authenticated;
 GRANT EXECUTE ON FUNCTION platform_ai_agent.autosend_packages_v1(UUID, TEXT),
   platform_ai_agent.autosend_commit_v2(UUID, TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, JSONB, TEXT, JSONB)

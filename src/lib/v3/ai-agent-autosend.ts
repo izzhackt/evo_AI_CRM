@@ -292,6 +292,7 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   duplicate_of_unresolved: "Тот же текст уже отправлялся, а итог неизвестен",
   package_unavailable: "Пакет для автоответа недоступен",
   previous_part: "Предыдущая часть пакета не ушла",
+  answer_not_sent: "Ответ не отправился или не подтверждён",
   no_consent: "Нет согласия на передачу текстов провайдерам ИИ",
   ai_consent_missing: "Студент не дал согласия на ИИ-помощников",
   paused: "Автоответчик на паузе",

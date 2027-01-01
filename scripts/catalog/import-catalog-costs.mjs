@@ -34,6 +34,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalogAgencyUrl, catalogText } from "../../src/lib/catalog-text.ts";
+import { bishkekDay } from "../../src/lib/platform-organization-time.ts";
 import { publicUrlOk } from "./geography-seed-lib.mjs";
 import { SELFHOSTED_SUPABASE_ORIGIN } from "../lib/evo-supabase-target.mjs";
 
@@ -87,8 +88,8 @@ export function stableUuid(text) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-/** Проверяет файл и строит вызовы RPC; ошибки собираются целиком. */
-export function planImport(file, { fileSha256, organizationId, today = new Date().toISOString().slice(0, 10) }) {
+/** Проверяет файл и строит вызовы RPC; ошибки собираются целиком. «Сегодня» — день по Бишкеку, как в базе (520). */
+export function planImport(file, { fileSha256, organizationId, today = bishkekDay() }) {
   const problems = [];
   if (file?.schemaVersion !== 1 || !Array.isArray(file?.rows) || !(file.fxRates === undefined || Array.isArray(file.fxRates))) {
     return { problems: ["expected { schemaVersion: 1, rows: [], fxRates?: [] }"] };

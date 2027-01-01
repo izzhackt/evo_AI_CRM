@@ -6,6 +6,7 @@ import { UniversityShell } from "@/components/staff/universities-next/University
 import { CityEditor } from "@/components/staff/universities/geography/CityEditor";
 import { CityList } from "@/components/staff/universities/geography/CityList";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { bishkekDay } from "@/lib/platform-organization-time";
 import { isStudyCountryCode } from "@/lib/study-countries";
 import { canManageCatalogGeography, geographyPhotoBase, readStaffCatalogGeography } from "@/lib/v3/catalog-geography-source";
 
@@ -29,8 +30,7 @@ export default async function UniversityCitiesPage({ searchParams }: { searchPar
   const country = one(params.country), cityKey = one(params.city), fresh = one(params.new);
   if (country === undefined || cityKey === undefined || fresh === undefined) notFound();
   if ((country !== null && !isStudyCountryCode(country)) || (fresh !== null && !isStudyCountryCode(fresh)) || (cityKey !== null && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cityKey))) notFound();
-  // День по UTC: с ним сравнивают действие сохранения и current_date базы.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = bishkekDay();
   let geography;
   try { geography = await readStaffCatalogGeography(actor); } catch {
     return <UniversityShell title="Города"><p role="alert" className="rounded-card border border-border bg-surface p-5 t-body-compact text-danger">Не удалось загрузить города. Обновите страницу: это не значит, что справочник пуст.</p></UniversityShell>;

@@ -6,6 +6,7 @@ import { UniversityPhoto } from "@/components/staff/universities/UniversityPhoto
 import { UniversityBackLink, UniversityUnavailable, universityCountry } from "@/components/staff/universities/UniversityCatalogue";
 import { UniversityGeographyPanel } from "@/components/staff/universities/geography/UniversityGeographyPanel";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { bishkekDay } from "@/lib/platform-organization-time";
 import { universityUuid } from "@/lib/platform-university-catalog";
 import { universityCityName } from "@/lib/university-geo-groups";
 import { canConfirmAgencyCosts, canManageCatalogGeography, readStaffCatalogGeographyBrowse, readStaffInstitutionGeography } from "@/lib/v3/catalog-geography-source";
@@ -47,8 +48,7 @@ export default async function UniversityPage({ params }: { params: Promise<{ id:
           content={content}
           geography={geography}
           canConfirm={canConfirmAgencyCosts(actor)}
-          // День по UTC: с ним сравнивают действие сохранения и current_date базы.
-          today={now.toISOString().slice(0, 10)}
+          today={bishkekDay(now)}
         />
       )}
     </UniversityDetailNextLazy>

@@ -114,8 +114,10 @@ export function hiddenExpenseHref(filters: ExpenseFilters, saved: Readonly<{
 function invalid(): never { throw new Error("company_expenses_invalid_contract"); }
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : invalid();
-const list = <T>(value: unknown, item: (row: Record<string, unknown>) => T): T[] =>
-  Array.isArray(value) ? value.map((row) => item(record(row))) : invalid();
+// Обычная функция: стрелку с <T> тестовый загрузчик читает как JSX.
+function list<T>(value: unknown, item: (row: Record<string, unknown>) => T): T[] {
+  return Array.isArray(value) ? value.map((row) => item(record(row))) : invalid();
+}
 const text = (value: unknown): string => typeof value === "string" ? value : invalid();
 const optional = (value: unknown): string | null => value === null || value === undefined ? null : text(value);
 const date = (value: unknown): string => isRealIsoDate(value) ? value : invalid();

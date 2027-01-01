@@ -159,6 +159,7 @@ const SCREENS = [
   ["settings-documents", "settings", { section: "documents" }, {}],
   ["settings-platform", "settings", { section: "platform" }, {}],
   ["marketing-overview", "marketing", {}, {}],
+  ["marketing-channels", "marketing", { view: "channels" }, {}],
   ["marketing-leads", "marketing", { view: "leads" }, {}],
   ["marketing-reports", "marketing", { view: "reports" }, {}],
   // С 06.11.2026 первая вкладка «Финансов» — «Отчёт продаж»: финансовый отчёт открывает `?tab=finance`.

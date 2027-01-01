@@ -1,5 +1,5 @@
 // «Новый вид» (решение владельца 27.10.2026), поток «admin»: «Настройки» (все разделы, в том числе карточка канала Wazzup и «Отчёты»), «Маркетинг»
-// («Обзор», «Заявки», «Отчёты»), «Финансы» и «ИИ-агент» (ответы Gemini в чате: шесть подразделов). Проверяется то, что обещано: новый вид единственный у каждой роли (переключателя и cookie нет, #1327;
+// («Обзор», «Каналы», «Лиды», «Отчёты»), «Финансы» и «ИИ-агент» (ответы Gemini в чате: шесть подразделов). Проверяется то, что обещано: новый вид единственный у каждой роли (переключателя и cookie нет, #1327;
 // режимы стенда «admin-no-cookie» и «admin-cookie» отдают одно и то же); данные, права, команды, поля форм и адреса те же; правила Wazzup (только чтение) в новом виде те же;
 // ленивые входы не тянут новый вид в первую загрузку; файлы нового вида короткие и собраны из набора. Разметку даёт НАСТОЯЩАЯ страница с
 // синтетическими данными (tests/e2e/admin-next-pages.cjs, отдельный node-процесс); взаимодействия в браузере — tests/e2e/admin-next-static-render.cjs.
@@ -44,7 +44,7 @@ test("каждый экран потока рисуется новым видо�
     }
   }
   // «Маркетинг» открыт только настоящему администратору: просмотр роли и сотрудник получают прежний отказ.
-  for (const name of ["marketing-overview", "marketing-leads", "marketing-reports"]) {
+  for (const name of ["marketing-overview", "marketing-channels", "marketing-leads", "marketing-reports"]) {
     for (const mode of ["admin-cookie", "admin-no-cookie"]) {
       assert.match(html(`${name}:${mode}`), /data-testid="v3-marketing"/u, `${name}:${mode}`);
       assert.match(html(`${name}:${mode}`), NEXT, `${name}:${mode}`);
@@ -198,29 +198,43 @@ test("«Документы и передача» и «Платформа»: те
 
 /* ------------------------------------------------------------------------------------------ «Маркетинг» */
 
-test("«Маркетинг»: те же вкладки и адреса, те же числа обзора; расход — те же поля и действия; сверка с «Продажами» на виду", () => {
+test("«Маркетинг»: вкладки и адреса; на обзоре числа, что сделать и откуда лиды; расход — те же поля и действие в обеих формах", () => {
   const next = html("marketing-overview:admin-cookie");
   const legacy = html("marketing-overview:admin-no-cookie");
   const tabs = (value) => [...new Set(all(value, /href="(\/marketing[^"]*)"/gu).map((href) => href.replaceAll("&amp;", "&")))].sort();
   assert.deepEqual(tabs(next), tabs(legacy), "те же адреса вкладок и периода");
+  assert.ok(tabs(next).includes("/marketing?view=channels"), "таблицы каналов — своя вкладка");
   assert.ok(tabs(next).includes("/marketing?view=reports"), "вкладка «Отчёты» — при подключённой ссылке");
   for (const mode of ["admin-cookie", "admin-no-cookie"]) {
     const value = text(html(`marketing-overview:${mode}`));
-    for (const word of ["1 200 USD", "18", "11 из 18", "Совпадает", "связано вручную 1", "Повторные обращения", "Откуда узнал", "Без привязки к лиду", "Расход вводился|Расход периода"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    // 1 200 USD за часть дней на 18 лидов рекламы при 4 неизвестных: часть из них могла прийти из рекламы, поэтому не «не меньше».
+    for (const word of ["Лиды 48", "Из них с договором 9", "Договоры за период 9", "1 200 USD", "только за 01.10–15.10", "Цена лида из рекламы 66,67 USD", "расход неполный", "Что сделать", "Указать источник", "Каналы связи", "Откуда узнали"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    assert.doesNotMatch(value, /не меньше/u, mode);
+    for (const word of ["Квалифицированы", "Без привязки к лиду"]) assert.doesNotMatch(value, new RegExp(word, "u"), `${mode}: таблиц на обзоре нет (${word})`);
   }
   const sheet = read("src/components/staff/marketing-next/SpendAddSheet.tsx");
-  assert.deepEqual([...new Set(actionsIn(sheet))], ["addMarketingSpendAction"], "запись расхода — одно действие");
+  const quick = read("src/components/staff/marketing-next/QuickSpendForm.tsx");
+  assert.deepEqual([...new Set(actionsIn(read("src/components/staff/marketing-next/spend-form.ts")))], ["addMarketingSpendAction"], "запись расхода — одно действие");
+  assert.deepEqual(names(quick), names(sheet), "короткая и полная форма расхода отправляют одни и те же поля");
   assert.ok(names(sheet).length > 0, "поля формы расхода на месте");
   assert.deepEqual([...new Set(actionsIn(read("src/components/staff/marketing-next/LeadsNext.tsx")))], ["loadMoreMarketingLeadsAction"], "«Показать ещё» — одно действие");
+});
+
+test("«Маркетинг → Каналы»: таблицы лидов по «Откуда узнал» и договоров периода; сверка с «Продажами» на виду", () => {
+  for (const mode of ["admin-cookie", "admin-no-cookie"]) {
+    const value = text(html(`marketing-channels:${mode}`));
+    for (const word of ["11 из 18", "Совпадает", "связано вручную 1", "Повторные обращения", "Откуда узнал", "Без привязки к лиду", "Анкеты в Портале"]) assert.match(value, new RegExp(word, "u"), `${mode}: ${word}`);
+    assert.match(html(`marketing-channels:${mode}`), /data-testid="marketing-website-source"[^>]*>10</u, "источник «Сайт» — то же число");
+  }
+  const next = html("marketing-channels:admin-cookie");
   assert.equal(count(next, /data-testid="marketing-reconciliation"/gu), 1);
-  for (const value of [next, legacy]) assert.match(value, /data-testid="marketing-website-source"[^>]*>10</u, "источник «Сайт» — то же число");
   assert.match(next, /data-matches="true"/u);
 });
 
-test("«Маркетинг → Заявки»: те же лиды; фильтры — та же GET-форма с теми же именами; «Указать» у «Не известно»; «Показать ещё» при неполном списке", () => {
+test("«Маркетинг → Лиды»: те же лиды; фильтры — та же GET-форма с теми же именами; «Указать» у «Не известно»; «Показать ещё» при неполном списке", () => {
   const next = html("marketing-leads:admin-cookie");
   const legacy = html("marketing-leads:admin-no-cookie");
-  for (const word of ["Лид Вымышленный 1", "Лид без имени", "Заявок по фильтрам: 48", "показано 6", "Показать ещё", "Указать"]) {
+  for (const word of ["Лид Вымышленный 1", "Лид без имени", "Лидов по фильтрам: 48", "показано 6", "Показать ещё", "Указать"]) {
     assert.match(text(next), new RegExp(word, "u"), `новый: ${word}`);
     assert.match(text(legacy), new RegExp(word, "u"), `прежний: ${word}`);
   }
@@ -371,7 +385,8 @@ test("входы нового вида ленивые, с заглушкой п�
     const imports = [...page.matchAll(/^import .* from "(@\/components\/staff\/[^"]+)";$/gmu)].map((match) => match[1]);
     // Исключение (06.11.2026, «Финансы» с вкладками): серверные части страницы — ряд вкладок и вкладка «Отчёт продаж». Они не входят в клиентскую
     // сборку: у них нет `"use client"`, а тяжёлый кусок они отдают тем же ленивым входам (`SalesNextLazy`). Любой другой модуль нового вида — только ленивый вход и типы.
-    const SERVER_PARTS = new Set(["@/components/staff/finance-next/FinanceTabs", "@/components/staff/sales-next/SalesTabView", "@/components/staff/finance-next/DepartmentsTabView"]);
+    const SERVER_PARTS = new Set(["@/components/staff/finance-next/FinanceTabs", "@/components/staff/sales-next/SalesTabView", "@/components/staff/finance-next/DepartmentsTabView",
+      "@/components/staff/finance-next/expenses/ExpensesTabView"]);
     for (const path of imports.filter((value) => /-next\//u.test(value))) {
       if (SERVER_PARTS.has(path)) {
         assert.equal(route, "finance", `${route}: серверные части вкладок только у «Финансов»`);
@@ -508,7 +523,7 @@ test("длинные подписи кнопок-команд ИИ-агента 
   assert.ok(classes.includes("max-w-full"));
 });
 
-test("«Интеграции»: «Что не работает» стоит в таблице на виду (не колонка второго плана, которой на ноутбуке нет); «Заявки» маркетинга: имя и четыре данных, остальное в панели", () => {
+test("«Интеграции»: «Что не работает» стоит в таблице на виду (не колонка второго плана, которой на ноутбуке нет); «Лиды» маркетинга: имя и четыре данных, остальное в панели", () => {
   const integrations = html("settings-integrations:admin-cookie");
   const header = integrations.match(/<th[^>]*>(?:(?!<\/th>)[\s\S])*Что не работает/u)?.[0] ?? "";
   assert.ok(header.length > 0, "колонка есть");
@@ -555,9 +570,9 @@ test("панели с полями у «Настроек», «Маркетинг
   }
 });
 
-test("итоговые таблицы («Заявки по каналам», «Продажи периода», «Расходы по назначению») на узкой карточке — стопка с теми же словами и числами; таблица и стопка показываются взаимно", () => {
+test("итоговые таблицы («Лиды по каналам», «Договоры за период», «Расходы по назначению») на узкой карточке — стопка с теми же словами и числами; таблица и стопка показываются взаимно", () => {
   const rows = (block, pattern) => all(block, pattern).map(text);
-  for (const name of ["marketing-overview:admin-cookie", "ai-spend:admin-cookie"]) {
+  for (const name of ["marketing-channels:admin-cookie", "ai-spend:admin-cookie"]) {
     const page = html(name);
     const tables = [...page.matchAll(/<div class="@container[^"]*"[^>]*>\s*<div role="region" aria-label="([^"]+)"[^>]*class="([^"]*)"[\s\S]*?<ul aria-label="\1" data-slot="report-stack" class="([^"]*)">([\s\S]*?)<\/ul><\/div>/gu)];
     assert.ok(tables.length >= 1, `${name}: итоговая таблица со стопкой`);
@@ -574,9 +589,9 @@ test("итоговые таблицы («Заявки по каналам», «�
         return [head, ...cells.flatMap((cell, index) => [columns[index + 1], cell])].join(" ");
       });
       assert.deepEqual(all(stack, /<li[^>]*>([\s\S]*?)<\/li>/gu).map(text), expected, `${label}: в стопке те же названия, подписи и числа`);
-      // «Заявки по каналам» на телефоне — строки со стрелкой (14.11.2026): название и «Заявки N», этапы раскрываются; другие стопки открыты.
+      // «Лиды по каналам» на телефоне — строки со стрелкой (14.11.2026): название и «Лиды N», этапы раскрываются; другие стопки открыты.
       const folded = (stack.match(/<li><details class="group" data-stack-fold=""><summary /gu) ?? []).length;
-      assert.equal(folded, label === "Таблица заявок по каналам" ? expected.length : 0, `${label}: свёрнутые строки`);
+      assert.equal(folded, label === "Таблица лидов по каналам" ? expected.length : 0, `${label}: свёрнутые строки`);
       assert.doesNotMatch(stack, /<li[^>]*data-channel=|data-testid=/u, `${label}: у строк стопки нет меток строк таблицы (они не дублируются)`);
     }
   }
@@ -586,7 +601,7 @@ test("полоса фокуса итоговой таблицы рисуется
   // Независимая проверка сборки 2B (28.10.2026): область таблицы берёт фокус с клавиатуры, а общая полоса (2 px, снаружи) целиком попадала под обрезку.
   // Картинку проверяет стенд Chromium (`admin-next-flows-focus.cjs`: рамка по всем четырём сторонам, до исправления 0 точек); здесь — разметка настоящих страниц.
   const RING = ["outline-2", "outline-offset-3", "outline-focus-ring"].map((utility) => `has-[>[role=region]:focus-visible]:${utility}`);
-  for (const name of ["marketing-overview:admin-cookie", "ai-spend:admin-cookie"]) {
+  for (const name of ["marketing-channels:admin-cookie", "ai-spend:admin-cookie"]) {
     const cards = all(html(name).replaceAll("&gt;", ">"), /<div class="(@container[^"]*)"[^>]*>\s*<div role="region"[^>]*tabindex="0"/gu);
     assert.ok(cards.length >= 1, `${name}: итоговая таблица с областью, берущей фокус`);
     for (const classes of cards) {

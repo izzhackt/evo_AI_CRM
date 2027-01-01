@@ -1,8 +1,9 @@
 import { WidgetCard } from "@/components/kit";
 import type { MarketingOverview, SpendRow } from "@/lib/marketing-contract";
-import { formatMinor } from "@/lib/marketing-view";
+import { formatMinor, nextSpendStart } from "@/lib/marketing-view";
 import { MarketingSpendCancel } from "@/components/staff/marketing/MarketingSpendCancel";
 
+import { CostLevels } from "./CostLevels";
 import { dayText } from "./marketing-next-format";
 import { SpendAddSheet } from "./SpendAddSheet";
 
@@ -19,7 +20,7 @@ function SpendList({ rows, testId, cancelIds }: Readonly<{ rows: readonly SpendR
               <span className="tabular-nums">{formatMinor(row.amountMinor, row.currency)}</span>
               <span className="text-fg-3"> · {periodText(row)}{row.campaign ? ` · ${row.campaign}` : ""}</span>
             </p>
-            <p className="t-meta text-fg-3">введено вручную{row.note ? ` · ${row.note}` : ""}</p>
+            {row.note ? <p className="t-meta text-fg-3">{row.note}</p> : null}
           </div>
           <MarketingSpendCancel spendId={row.id} requestId={cancelIds[row.id] ?? row.id} />
         </li>
@@ -29,9 +30,9 @@ function SpendList({ rows, testId, cancelIds }: Readonly<{ rows: readonly SpendR
 }
 
 /**
- * «Расход периода» — ручные записи по валютам с пометкой «введено вручную» и «Отменить» у каждой (с подтверждением, как раньше).
- * В итог входят только записи, целиком лежащие в периоде; пересекающиеся частично названы отдельно и не делятся по дням.
- * «Добавить расход» открывает панель с прежней формой.
+ * «Расход на рекламу» — цена лида по уровням и записи расхода с «Отменить» (с подтверждением). Сумма периода — в плитке
+ * выше. В неё входят только записи, целиком лежащие в периоде; пересекающиеся частично названы отдельно и не делятся по дням.
+ * Карточка есть, только когда есть записи; без них расход записывают из «Что сделать».
  */
 export function SpendCard({ overview, period, addId, cancelIds }: Readonly<{
   overview: MarketingOverview;
@@ -41,19 +42,17 @@ export function SpendCard({ overview, period, addId, cancelIds }: Readonly<{
 }>) {
   const { spend } = overview;
   return (
-    <WidgetCard title="Расход периода" actions={<SpendAddSheet requestId={addId} defaultStart={period.from} defaultEnd={period.to} />} bodyClassName="grid gap-3">
-      <div data-testid="marketing-spend" className="grid gap-3">
-        {spend.insidePeriod.length ? (
-          <>
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              {spend.insideTotals.map((total) => <span key={total.currency} className="t-figure tabular-nums text-fg">{formatMinor(total.amountMinor, total.currency)}</span>)}
-            </p>
-            <SpendList rows={spend.insidePeriod} testId="marketing-spend-inside" cancelIds={cancelIds} />
-          </>
-        ) : <p className="t-body-compact text-fg-3">Расход за период не введён.</p>}
+    <WidgetCard
+      title="Расход на рекламу"
+      help="Расход на Instagram-рекламу, записанный вручную. Цена лида: по метке — лиды с меткой рекламы; со слов клиента — все лиды «Instagram — реклама»; включая неизвестные — и лиды без источника."
+      actions={<SpendAddSheet requestId={addId} defaultStart={nextSpendStart(overview, period)} defaultEnd={period.to} />}
+    >
+      <div data-testid="marketing-spend" className="grid gap-4">
+        <CostLevels overview={overview} />
+        {spend.insidePeriod.length ? <SpendList rows={spend.insidePeriod} testId="marketing-spend-inside" cancelIds={cancelIds} /> : null}
         {spend.partiallyOverlapping.length ? (
           <div className="grid gap-1">
-            <p className="t-body-compact text-fg-2">Частично в периоде (не входят в итог):</p>
+            <p className="t-body-compact text-fg-2">Заходят за края периода (не входят в сумму и цену):</p>
             <SpendList rows={spend.partiallyOverlapping} testId="marketing-spend-partial" cancelIds={cancelIds} />
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { WarnedDateInput } from "@/components/staff/blocks/WarnedDateInput";
 import { fieldLabelCls, inputCls } from "@/components/ui";
 import { LEAD_CHANNEL_UNKNOWN_HINT, LEAD_CHANNELS } from "@/lib/lead-channel-contract";
 import { LEAD_DIRECTIONS, MANUAL_LEAD_SOURCES, PERSON_NAME_LIMIT } from "@/lib/platform-manual-lead-contract";
@@ -45,7 +46,7 @@ export function ManualLeadFields({ idPrefix, problems, ownerId, owners, channelU
     </div>
     <details><summary className="t-label min-h-11 cursor-pointer py-3">Следующее действие</summary><div className="grid gap-4 sm:grid-cols-2">
       <div><label><span className={fieldLabelCls}>Что сделать</span><textarea name="next_action" maxLength={500} rows={2} className={CONTROL} {...invalid("next_action")} /></label>{problem("next_action")}</div>
-      <div><label><span className={fieldLabelCls}>Срок</span><input name="due_date" type="date" className={CONTROL} {...invalid("due_date")} /></label>{problem("due_date")}</div>
+      <div><label><span className={fieldLabelCls}>Срок</span><WarnedDateInput kind="plan" name="due_date" className={CONTROL} {...invalid("due_date")} /></label>{problem("due_date")}</div>
     </div></details>
   </>;
 }

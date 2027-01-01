@@ -1,5 +1,4 @@
--- Номер временный: окончательный даёт ведущая сессия. «Кто отвечает на входящее»: одно место в базе для WhatsApp и
--- Instagram. Только читает.
+-- «Кто отвечает на входящее»: одно место в базе для WhatsApp и Instagram. Только читает.
 --
 -- platform_private.inbound_route_v1(organization, conversation) → jsonb или NULL (чата в организации нет):
 --   {"route": "student"|"partner"|"sales", "channel": "whatsapp"|"instagram", "reason": код,

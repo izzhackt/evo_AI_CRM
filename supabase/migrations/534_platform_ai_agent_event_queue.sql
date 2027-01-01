@@ -1,5 +1,4 @@
--- Номер временный: окончательный даёт ведущая сессия. «ИИ-агенты»: запуск по событию работает только со своим чатом,
--- а пропущенные события не теряются.
+-- «ИИ-агенты»: запуск по событию работает только со своим чатом, а пропущенные события не теряются.
 --
 -- Зачем (проверено по main 423026727).
 --   1) Инструменты MCP знают только агента, а не запуск (токен в хранилище Claude один на агента), поэтому 420 разрешала
@@ -18,7 +17,8 @@
 --     `…_event_claim_v1` отдаёт по одному на свободного агента, `…_event_sweep_v1` (догрузка без id чата) кладёт
 --     неотвеченные чаты за два часа вместо одного запуска «обойди всё».
 --   * Событие не теряется, если запуск не начался (`rate_limited`, `anthropic_error`, `start_lost` без сессии): строка
---     ждёт пять минут и пробует снова, всего три раза.
+--     ждёт пять минут и пробует снова, всего три раза. Пока сессия запуска только создаётся, строка не удаляется, а заявку
+--     сайта, чей запуск не успел записать цель (приложение перезапустили), очередь узнаёт по ключу резерва.
 --   * Продолжение разговора идёт мимо резерва, поэтому `…_run_follow_up_v1` под тем же замком агента отказывает, пока
 --     открыт другой запуск по событию, а продолженный запуск по событию снова считает открытым (`reopened_at`).
 --   * `ai_agent_mcp_scope_check_v1`: пока открыт запуск по событию, разрешены справочники без данных клиентов и инструменты
@@ -66,6 +66,17 @@ RETURNS BOOLEAN LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
     AND p_error_code IN ('rate_limited', 'anthropic_error', 'start_lost'), FALSE)
 $$;
 REVOKE ALL ON FUNCTION platform_private.ai_agent_run_unstarted(TEXT, TEXT, TEXT)
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
+
+-- Запуск этого события: по записанной цели. Заявка сайта, чей запуск цель записать не успел (приложение перезапустили между
+-- резервом и привязкой), узнаётся по ключу резерва `wl:<ref>` или `wl:<ref>:rN`: иначе повтор брал бы тот же ключ, получал
+-- «дубль», и заявка пропадала бы через сутки.
+CREATE FUNCTION platform_private.ai_agent_run_for_event(p_trigger_ref UUID, p_dedupe_key TEXT, p_trigger_kind TEXT, p_ref UUID)
+RETURNS BOOLEAN LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT COALESCE(p_trigger_ref = p_ref OR (p_trigger_ref IS NULL AND p_trigger_kind = 'website_lead'
+    AND (p_dedupe_key = 'wl:' || p_ref::TEXT OR p_dedupe_key LIKE 'wl:' || p_ref::TEXT || ':r%')), FALSE)
+$$;
+REVOKE ALL ON FUNCTION platform_private.ai_agent_run_for_event(UUID, TEXT, TEXT, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- Когда продолжили разговор запуска по событию: час «открытости» считается отсюда, а не только от старта.
@@ -187,16 +198,22 @@ BEGIN
   IF platform_private.ai_agents_off(p_organization_id) THEN
     RETURN jsonb_build_object('items', '[]'::JSONB, 'busy', '[]'::JSONB);
   END IF;
-  -- Старше суток; запуск после события уже был (не начавшийся не считается); три попытки не начались (они видны в
-  -- «Запусках»); агент выключен или это событие не слушает; в чате отвечать нечего.
+  -- Старше суток; запуск после события уже был (не начавшийся и ещё создающий сессию не считаются: старт может не
+  -- состояться); три попытки не начались (они видны в «Запусках»); агент выключен или это событие не слушает; в чате
+  -- отвечать нечего.
   DELETE FROM platform_private.ai_agent_event_queue AS q
   WHERE q.organization_id = p_organization_id AND (
     q.requested_at < clock_timestamp() - INTERVAL '24 hours'
     OR EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
-      AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+      AND r.agent_key = q.agent_key
+      AND platform_private.ai_agent_run_for_event(r.trigger_ref, r.dedupe_key, q.trigger_kind, q.ref)
+      AND r.started_at >= q.requested_at
+      AND NOT (r.status = 'starting' AND r.claude_session_id IS NULL)
       AND NOT platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id))
     OR (SELECT count(*) FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
-      AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+      AND r.agent_key = q.agent_key
+      AND platform_private.ai_agent_run_for_event(r.trigger_ref, r.dedupe_key, q.trigger_kind, q.ref)
+      AND r.started_at >= q.requested_at
       AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) >= 3
     OR NOT EXISTS (SELECT 1 FROM platform_private.ai_agents AS a WHERE a.organization_id = q.organization_id
       AND a.key = q.agent_key AND a.enabled
@@ -211,12 +228,15 @@ BEGIN
       AND COALESCE(r.reopened_at, r.started_at) > clock_timestamp() - INTERVAL '1 hour') AS busy,
       -- Запуск только что не начался: повтор не раньше чем через пять минут (одно пятиминутное окно ключа).
       EXISTS (SELECT 1 FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
-        AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref AND r.started_at >= q.requested_at
+        AND r.agent_key = q.agent_key
+        AND platform_private.ai_agent_run_for_event(r.trigger_ref, r.dedupe_key, q.trigger_kind, q.ref)
+        AND r.started_at >= q.requested_at
         AND r.started_at > clock_timestamp() - INTERVAL '5 minutes'
         AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) AS cooling,
       -- Сколько раз это событие уже не началось: ключ дедупликации повтора должен отличаться (у заявки сайта он один).
       (SELECT count(*)::INTEGER FROM platform_private.ai_agent_runs AS r WHERE r.organization_id = q.organization_id
-        AND r.agent_key = q.agent_key AND r.trigger_ref = q.ref
+        AND r.agent_key = q.agent_key
+        AND platform_private.ai_agent_run_for_event(r.trigger_ref, r.dedupe_key, q.trigger_kind, q.ref)
         AND platform_private.ai_agent_run_unstarted(r.status, r.error_code, r.claude_session_id)) AS retry
     FROM platform_private.ai_agent_event_queue AS q WHERE q.organization_id = p_organization_id
   ), picked AS (

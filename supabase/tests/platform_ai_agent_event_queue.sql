@@ -12,7 +12,8 @@
 --     search and organisation-wide reads are refused); a run without a recorded event reads nothing about clients; with no
 --     event run open nothing is restricted;
 --  4. the queue: one event per free agent, oldest first; a busy agent is reported; an event already covered by a later run,
---     a chat that needs no answer, a disabled agent, an old row and the general switch are handled;
+--     a chat that needs no answer, a disabled agent, an old row and the general switch are handled; a start still being
+--     made covers nothing, and a website request lost before its run recorded it is retried under a new key;
 --  5. the sweep queues unanswered chats of the last two hours once.
 BEGIN;
 
@@ -336,9 +337,14 @@ SELECT pg_temp.aiq_finish('sales');
 SELECT pg_temp.aiq_assert(pg_temp.aiq_refs(pg_temp.aiq_claim()) = 'sales:' || :'aiq_chat_b', 'the oldest wait is first');
 -- Not started: it stays, but the other one goes first next time.
 SELECT pg_temp.aiq_assert(pg_temp.aiq_refs(pg_temp.aiq_claim()) = 'sales:' || :'aiq_chat_a', 'a row that did not start yields');
--- Started and bound: covered, removed at the next claim.
+-- Bound, the session still being made: nothing is handed out and the row stays, because the start may yet fail.
 SELECT pg_temp.aiq_reserve('sales', 'whatsapp_inbound', 'wa:' || :'aiq_chat_a' || ':3') ->> 'runId' AS aiq_run_c \gset
 SELECT pg_temp.aiq_trigger(:'aiq_run_c', :'aiq_chat_a') IS NOT NULL;
+SELECT pg_temp.aiq_claim() AS aiq_c1a \gset
+SELECT pg_temp.aiq_assert(pg_temp.aiq_refs((:'aiq_c1a')::JSONB) = '' AND position(:'aiq_chat_a' IN pg_temp.aiq_queued()) > 0,
+  'a start in progress does not cover the event yet');
+-- The session is recorded: covered, removed at the next claim.
+UPDATE platform_private.ai_agent_runs SET status = 'running', claude_session_id = 'sesn_aiq_c' WHERE id = :'aiq_run_c'::UUID;
 SELECT pg_temp.aiq_claim() AS aiq_c1 \gset
 SELECT pg_temp.aiq_assert(pg_temp.aiq_refs((:'aiq_c1')::JSONB) = '' AND pg_temp.aiq_queued() = 'sales:' || :'aiq_chat_b',
   'an event already covered by a later run is dropped');
@@ -475,6 +481,37 @@ UPDATE platform_private.ai_agent_event_queue SET requested_at = clock_timestamp(
 SELECT pg_temp.aiq_refused(:'aiq_chat_d', 'wa:' || :'aiq_chat_d' || ':4', 'create_unconfirmed', 70) \g /dev/null
 SELECT pg_temp.aiq_claim() \g /dev/null
 SELECT pg_temp.aiq_assert(pg_temp.aiq_queued() = '', 'an unconfirmed start covers the event');
+
+-- A website request whose start was lost before the run recorded it (the app restarted between the reserve and the
+-- binding): the run is known by its reserve key, counts as a start that never happened, and the retry has its own key.
+DELETE FROM platform_private.ai_agent_event_queue;
+INSERT INTO platform_private.website_lead_receipts (request_id, organization_id, lead_id, payload)
+  VALUES (pg_temp.aiq_id(910), pg_temp.aiq_id(1), :'aiq_lead_a', '{}'::JSONB);
+SELECT pg_temp.aiq_rt('ai_agent_runtime_event_defer_v1', format('%L, %L, %L', 'sales', 'website_lead', pg_temp.aiq_id(910)))
+  \g /dev/null
+UPDATE platform_private.ai_agent_event_queue SET requested_at = pg_temp.aiq_ago(6000);
+SELECT pg_temp.aiq_reserve('sales', 'website_lead', 'wl:' || pg_temp.aiq_id(910)) ->> 'runId' AS aiq_w1 \gset
+SELECT pg_temp.aiq_claim() \g /dev/null
+SELECT pg_temp.aiq_assert(pg_temp.aiq_queued() = 'sales:' || pg_temp.aiq_id(910), 'a start in progress keeps the request');
+UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = 'start_lost', ended_at = clock_timestamp(),
+  started_at = clock_timestamp() - INTERVAL '95 minutes' WHERE id = :'aiq_w1'::UUID;
+SELECT pg_temp.aiq_claim() AS aiq_w \gset
+SELECT pg_temp.aiq_assert(pg_temp.aiq_refs((:'aiq_w')::JSONB) = 'sales:' || pg_temp.aiq_id(910)
+  AND (:'aiq_w')::JSONB -> 'items' -> 0 ->> 'retry' = '1', 'a request lost before its binding is handed out again');
+SELECT pg_temp.aiq_assert(
+  pg_temp.aiq_reserve('sales', 'website_lead', 'wl:' || pg_temp.aiq_id(910)) ->> 'reason' = 'duplicate'
+  AND pg_temp.aiq_reserve('sales', 'website_lead', 'wl:' || pg_temp.aiq_id(910) || ':r1') ->> 'runId' IS NOT NULL,
+  'the first key is taken, the retry key is free');
+-- The retry is lost the same way, and once more: after three lost starts the request is dropped.
+UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = 'start_lost', ended_at = clock_timestamp(),
+  started_at = clock_timestamp() - INTERVAL '80 minutes' WHERE dedupe_key = 'wl:' || pg_temp.aiq_id(910) || ':r1';
+SELECT pg_temp.aiq_assert(pg_temp.aiq_claim() -> 'items' -> 0 ->> 'retry' = '2', 'the second loss is counted too');
+SELECT pg_temp.aiq_assert(
+  pg_temp.aiq_reserve('sales', 'website_lead', 'wl:' || pg_temp.aiq_id(910) || ':r2') ->> 'runId' IS NOT NULL, 'third try');
+UPDATE platform_private.ai_agent_runs SET status = 'failed', error_code = 'start_lost', ended_at = clock_timestamp(),
+  started_at = clock_timestamp() - INTERVAL '65 minutes' WHERE dedupe_key = 'wl:' || pg_temp.aiq_id(910) || ':r2';
+SELECT pg_temp.aiq_claim() \g /dev/null
+SELECT pg_temp.aiq_assert(pg_temp.aiq_queued() = '', 'after three lost starts the request is dropped');
 
 -- A row that was tried waits from its last try, not behind every newer one.
 DELETE FROM platform_private.ai_agent_event_queue;

@@ -10239,6 +10239,31 @@ SQL
       exit 1
     fi
   fi
+  # Пакеты в ночном режиме, часть 2: доставка частей той же цепочкой. Matched by name. A second apply is refused
+  # (a531_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_part_delivery.sql ]]; then
+    autosend_parts_again_log="$(mktemp -t evo-autosend-parts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_parts_again_log" 2>&1; then
+      echo "the night part delivery migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_parts_again_log"; then
+      echo "a second apply of the night part delivery migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_parts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_parts_again_log"
+    autosend_parts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_parts.sql </dev/null)"
+    printf '%s\n' "$autosend_parts_log"
+    if ! grep -q 'AUTOSEND_PARTS_SUITE_PASSED' <<<"$autosend_parts_log"; then
+      echo "platform_ai_autosend_parts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

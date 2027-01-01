@@ -15,6 +15,7 @@ import {
   type PlatformManualSendDependencies,
   type PlatformManualWhatsAppSendExecutionResult,
 } from "./platform-provider-orchestrator.ts";
+import { resolveQuickReplyFileUrl, type QuickReplyFileUrlResolver } from "./quick-replies-outbound.ts";
 import { parseWazzupTransportRead } from "../platform-wazzup-health.ts";
 import {
   PlatformWahaProviderError,
@@ -31,6 +32,10 @@ import {
  * Отправка ночного автоответа (план ИИ-агента §11, правило 9; ADR 0031; P4):
  *
  *   POST /api/internal/ai-agent/send   {"decisionId": "<uuid>"}
+ *
+ * После отправленного ответа тем же запросом уходят части пакета решения, если он есть (§4.2 п. 5): у каждой своя
+ * авторизация базы, захват, один вызов Wazzup и итог. Что не успело или споткнулось о базу — 503 `parts_pending`,
+ * повтор того же решения досылает только неотправленное.
  *
  * Агент зовёт этот маршрут в `send_at` решения, которое база уже проверила и
  * сохранила (`autosend_commit_v1`, статус `scheduled`). Текста в запросе нет и
@@ -164,6 +169,10 @@ export type AiAutosendSendDependencies = Readonly<{
   createWahaProvider(runtime: PlatformManualSendWahaRuntime): PlatformWahaProvider & PlatformWahaChatPresence;
   /** Только тесты: по умолчанию общий резолвер Wazzup ручной отправки. */
   resolveWazzupProvider?: PlatformManualSendDependencies["resolveWazzupProvider"];
+  /** Только тесты: по умолчанию подписанная ссылка на файл части пакета. */
+  resolvePartFile?: QuickReplyFileUrlResolver;
+  /** Только тесты: по умолчанию адрес портала — для ссылок на большие файлы пакета. */
+  linkOrigin?(): string | Promise<string>;
   sleep(milliseconds: number): Promise<void>;
   now(): number;
 }>;
@@ -274,7 +283,8 @@ export function parseAiAutosendAuthorization(
   if (
     organizationId !== expected.organizationId || !authorizationId || !conversationId || !sourceMessageId || !authorId || !workItemId
     || data.ai_draft_id !== null
-    || typeof finalText !== "string" || finalText !== finalText.trim() || finalText.length < 1 || finalText.length > 1000
+    // База считает символы (char_length), а не единицы UTF-16: эмодзи — один символ.
+    || typeof finalText !== "string" || finalText !== finalText.trim() || finalText.length < 1 || Array.from(finalText).length > 1000
     || typeof finalTextSha256 !== "string" || !SHA256.test(finalTextSha256)
     || createHash("sha256").update(finalText, "utf8").digest("hex") !== finalTextSha256
     || data.state !== "manual_send_authorized"
@@ -381,23 +391,26 @@ export function aiAutosendOutcome(
 const RECORD_RETRY_DELAYS_MS = Object.freeze([250, 1000]);
 
 /**
- * `ai_autosend_record_v1`: итог — один раз на решение и итог (id запроса — от
- * решения, итога и кода). Повтор с тем же вводом возвращает прежнюю квитанцию.
+ * `ai_autosend_record_v1` (для части пакета — `ai_autosend_part_record_v1`):
+ * итог — один раз на решение и итог (id запроса — от решения, части, итога и
+ * кода). Повтор с тем же вводом возвращает прежнюю квитанцию.
  */
 async function record(
   client: PlatformProviderRpcClient,
-  input: Readonly<{ organizationId: string; decisionId: string } & AiAutosendOutcome>,
+  input: Readonly<{ organizationId: string; decisionId: string; part?: number } & AiAutosendOutcome>,
   sleep: (milliseconds: number) => Promise<void>,
 ): Promise<boolean> {
+  const step = `${input.part === undefined ? "" : `part-${input.part}-`}record:${input.outcome}:${input.code ?? "-"}`;
   for (let attempt = 0; attempt <= RECORD_RETRY_DELAYS_MS.length; attempt += 1) {
     if (attempt > 0) await sleep(RECORD_RETRY_DELAYS_MS[attempt - 1]!);
     try {
-      const response = await client.schema("platform").rpc("ai_autosend_record_v1", {
+      const response = await client.schema("platform").rpc(input.part === undefined ? "ai_autosend_record_v1" : "ai_autosend_part_record_v1", {
         p_organization_id: input.organizationId,
         p_decision_id: input.decisionId,
+        ...(input.part === undefined ? {} : { p_part_index: input.part }),
         p_outcome: input.outcome,
         p_code: input.code,
-        p_request_id: aiAutosendStepId(input.decisionId, `record:${input.outcome}:${input.code ?? "-"}`),
+        p_request_id: aiAutosendStepId(input.decisionId, step),
       });
       const error = isRecord(response) ? response.error as { code?: unknown } | null : { code: "shape" };
       if (!error) return true;
@@ -446,6 +459,162 @@ export function aiAutosendReplayStep(
     return { step: "send" };
   }
   return { step: "in_progress", workState: replay.workState };
+}
+
+// ------------------------------------------------------------ package parts
+
+/** Сколько один запрос шлёт части пакета, прежде чем отдать остаток повтору агента. */
+export const AI_AUTOSEND_PARTS_BUDGET_MS = 20_000;
+
+const PART_KINDS = Object.freeze(["text", "file", "link"] as const);
+export type AiAutosendPart = Readonly<{ index: number; kind: (typeof PART_KINDS)[number]; status: string }>;
+
+/** `ai_autosend_parts_v1` → части по порядку; чужая форма — null (ничего не отправлять). */
+export function parseAiAutosendParts(data: unknown): readonly AiAutosendPart[] | null {
+  if (!isRecord(data) || !Array.isArray(data.parts)) return null;
+  const parts: AiAutosendPart[] = [];
+  for (const item of data.parts) {
+    if (!isRecord(item)) return null;
+    const { index, kind, status } = item;
+    if (typeof index !== "number" || !Number.isInteger(index) || index !== parts.length + 1
+      || !(PART_KINDS as readonly unknown[]).includes(kind) || typeof status !== "string" || !REASON.test(status)) return null;
+    parts.push(Object.freeze({ index, kind: kind as AiAutosendPart["kind"], status }));
+  }
+  return parts;
+}
+
+async function platformRpc(
+  client: PlatformProviderRpcClient, name: string, args: Record<string, unknown>,
+): Promise<{ data: unknown } | null> {
+  try {
+    const response = await client.schema("platform").rpc(name, args);
+    return isRecord(response) && response.error === null ? { data: response.data } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Тот же сбор кода ошибки для Wazzup: код идёт в журнал и в сводку вместо общего «не отправлено». */
+function notedWazzup(
+  resolve: NonNullable<PlatformManualSendDependencies["resolveWazzupProvider"]>,
+  note: (failure: AiAutosendProviderFailure) => void,
+): NonNullable<PlatformManualSendDependencies["resolveWazzupProvider"]> {
+  const noted = (error: unknown): never => {
+    if (error instanceof PlatformWazzupProviderError) note({ code: error.code, httpStatus: null });
+    throw error;
+  };
+  return async (serviceClient, organization) => {
+    const wazzup = await resolve(serviceClient, organization).catch(noted);
+    return Object.freeze({
+      sendText: (input) => wazzup.sendText(input).catch(noted),
+      sendFile: (input) => wazzup.sendFile(input).catch(noted),
+    });
+  };
+}
+
+/**
+ * Части пакета после отправленного ответа: у каждой своя авторизация базы, захват, один вызов Wazzup и итог, по порядку.
+ * Всё, что ушло или остановлено, второй раз не шлётся. `retry` — что-то не дошло до конца не по своей вине (база, захват,
+ * время): повтор запроса продолжит с первой неотправленной части. `parts` непустой, только если в этом запросе что-то делали.
+ */
+async function deliverParts(
+  dependencies: AiAutosendSendDependencies,
+  client: PlatformProviderRpcClient,
+  target: Readonly<{ organizationId: string; decisionId: string; providerStatus: string }>,
+): Promise<Readonly<{ retry: boolean; parts: readonly AiAutosendPart[] }>> {
+  const { organizationId, decisionId, providerStatus } = target;
+  const ids = { p_organization_id: organizationId, p_decision_id: decisionId };
+  const read = async () => {
+    const answer = await platformRpc(client, "ai_autosend_parts_v1", ids);
+    return answer ? parseAiAutosendParts(answer.data) : null;
+  };
+  const listed = await read();
+  if (listed === null) return { retry: true, parts: [] };
+  const open = listed.filter((part) => part.status !== "sent");
+  // Части идут по порядку: после неотправленной (ошибка, unknown, остановлена) не шлётся ничего.
+  if (open.length === 0 || (open[0]!.status !== "pending" && open[0]!.status !== "authorized")) return { retry: false, parts: [] };
+
+  // Что уже ушло, помним и сами: если последнее чтение не удастся, ответ не назовёт отправленное ожидающим.
+  const state = listed.map((part) => ({ ...part }));
+  const done = (index: number, status: AiAutosendPart["status"]) => {
+    const part = state.find((candidate) => candidate.index === index);
+    if (part) part.status = status;
+  };
+  const retry = { retry: true, parts: state } as const;
+  const origin = await Promise.resolve(dependencies.linkOrigin
+    ? dependencies.linkOrigin()
+    : import("./student-registration-link.ts").then((module) => module.studentPortalOrigin())).catch(() => null);
+  if (origin === null) return retry;
+  const resolveWazzup = dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider;
+  const resolvePartFile: QuickReplyFileUrlResolver = dependencies.resolvePartFile
+    ?? ((serviceClient, organization, authorization) => resolveQuickReplyFileUrl(serviceClient, organization, authorization,
+      { lookup: "ai_autosend_part_file_v1" }));
+  const startedAt = dependencies.now();
+
+  for (const part of open) {
+    if (part.status !== "pending" && part.status !== "authorized") break;
+    if (dependencies.now() - startedAt > AI_AUTOSEND_PARTS_BUDGET_MS) return retry;
+    const step = (name: string) => aiAutosendStepId(decisionId, `part-${part.index}-${name}`);
+    const answer = await platformRpc(client, "ai_autosend_part_authorize_v1", {
+      ...ids, p_part_index: part.index, p_provider_status: providerStatus, p_link_origin: origin,
+      p_request_id: step("authorize"),
+    });
+    if (!answer) return retry;
+    const authorized = parseAiAutosendAuthorization(answer.data, {
+      organizationId, decisionId, observedAt: new Date(dependencies.now()).toISOString(),
+    });
+    // Эту часть ведёт другой запрос того же решения — дождаться его.
+    if (authorized.kind === "refused" && authorized.reason === "already_claimed") return retry;
+    // База остановила пакет и записала почему.
+    if (authorized.kind === "refused") break;
+    if (authorized.kind !== "authorized") return retry;
+    if (authorized.replay) {
+      const replay = aiAutosendReplayStep(authorized.replay, { now: dependencies.now(), providerStatus });
+      if (replay.step === "in_progress") {
+        // Вызов уже прошёл, а итог части не записался: очередь это знает — записываем и досылаем остаток.
+        if (replay.workState !== "succeeded") return retry;
+        if (!await record(client, { organizationId, decisionId, part: part.index, outcome: "sent", code: null }, dependencies.sleep)) {
+          return retry;
+        }
+        done(part.index, "sent");
+        continue;
+      }
+      if (replay.step === "close") {
+        if (!await record(client, { organizationId, decisionId, part: part.index, ...replay.outcome }, dependencies.sleep)) return retry;
+        break;
+      }
+    }
+    let failure: AiAutosendProviderFailure = null;
+    const note = (value: AiAutosendProviderFailure) => { failure = value; };
+    const resolveQuickReplyFile: QuickReplyFileUrlResolver = (serviceClient, organization, authorization) =>
+      resolvePartFile(serviceClient, organization, authorization).then((url) => {
+        // У части-файла ссылка обязана быть: иначе вместо файла клиенту ушла бы подпись «📎 имя».
+        if (url === null && part.kind === "file") throw new Error("ai_autosend_part_file_missing");
+        return url;
+      }).catch((error: unknown) => {
+        note({ code: "file_unavailable", httpStatus: null });
+        throw error;
+      });
+    let execution: PlatformManualWhatsAppSendExecutionResult;
+    try {
+      execution = await executePlatformManualWhatsAppSend(client, {
+        authorization: authorized.authorization,
+        visibilityTimeoutSeconds: AI_AUTOSEND_VISIBILITY_TIMEOUT_SECONDS,
+        workerRef: AI_AUTOSEND_WORKER_REF,
+        claimRequestId: step("claim"),
+        completionRequestId: step("complete"),
+      }, { resolveWazzupProvider: notedWazzup(resolveWazzup, note), resolveQuickReplyFile }, { quoteSource: false });
+    } catch {
+      return retry;
+    }
+    // Проверка прямо перед захватом тоже могла остановить пакет: повтор это увидит.
+    if (execution.status === "not_claimed") return retry;
+    const outcome = aiAutosendOutcome(execution, failure);
+    if (!await record(client, { organizationId, decisionId, part: part.index, ...outcome }, dependencies.sleep)) return retry;
+    done(part.index, outcome.outcome);
+    if (outcome.outcome !== "sent") break;
+  }
+  return { retry: false, parts: await read() ?? state };
 }
 
 // ------------------------------------------------------------ handler
@@ -518,8 +687,15 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
       // Работу этого решения уже взял другой запрос (276): итог за ним, повтор ничего не берёт и не пишет.
       if (authorized.kind === "refused" && authorized.reason === "already_claimed") return refuse(409, "in_progress", { reason: "already_claimed" });
       if (authorized.kind === "refused") return refuse(409, "refused", { reason: authorized.reason });
-      // Повтор уже записанного решения: итог есть, отправлять и писать нечего.
-      if (authorized.kind === "finished") return refuse(409, "already_finished", { status: authorized.status });
+      // Повтор уже записанного решения: итог есть. Только части пакета отправленного ответа могли не дойти — дослать их.
+      if (authorized.kind === "finished") {
+        if (authorized.status === "sent" && transport === "wazzup") {
+          const delivery = await deliverParts(dependencies, client, { organizationId, decisionId, providerStatus });
+          if (delivery.retry) return refuse(503, "parts_pending");
+          if (delivery.parts.length > 0) return respond(200, { outcome: "sent", code: null, parts: delivery.parts });
+        }
+        return refuse(409, "already_finished", { status: authorized.status });
+      }
       if (authorized.kind === "missing") return refuse(404, "decision_not_found");
       if (authorized.kind === "invalid") return refuse(400, "invalid_request");
       if (authorized.kind !== "authorized") return refuse(503, "unavailable");
@@ -558,20 +734,8 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
           },
         });
       };
-      // Тот же сбор кода ошибки для Wazzup: код идёт в журнал и в сводку вместо общего «не отправлено».
-      const noteWazzupFailure = (error: unknown): never => {
-        if (error instanceof PlatformWazzupProviderError) failure = { code: error.code, httpStatus: null };
-        throw error;
-      };
-      const resolveWazzup: NonNullable<PlatformManualSendDependencies["resolveWazzupProvider"]> =
-        dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider;
-      const resolveWazzupProvider: typeof resolveWazzup = async (serviceClient, organization) => {
-        const wazzup = await resolveWazzup(serviceClient, organization).catch(noteWazzupFailure);
-        return Object.freeze({
-          sendFile: wazzup.sendFile,
-          sendText: (input) => wazzup.sendText(input).catch(noteWazzupFailure),
-        });
-      };
+      const resolveWazzupProvider = notedWazzup(dependencies.resolveWazzupProvider ?? resolvePlatformWazzupProvider,
+        (value) => { failure = value; });
       let execution: PlatformManualWhatsAppSendExecutionResult;
       try {
         execution = await executePlatformManualWhatsAppSend(client, {
@@ -597,7 +761,11 @@ export function createAiAutosendSendHandler(dependencies: AiAutosendSendDependen
       const outcome = aiAutosendOutcome(execution, failure);
       const recorded = await record(client, { organizationId, decisionId, ...outcome }, dependencies.sleep);
       if (!recorded) return refuse(503, "record_unavailable", { outcome: outcome.outcome });
-      return respond(200, outcome);
+      // 7. Части пакета — только после отправленного ответа и только через Wazzup.
+      if (outcome.outcome !== "sent" || transport !== "wazzup") return respond(200, outcome);
+      const delivery = await deliverParts(dependencies, client, { organizationId, decisionId, providerStatus });
+      if (delivery.retry) return refuse(503, "parts_pending");
+      return respond(200, delivery.parts.length > 0 ? { ...outcome, parts: delivery.parts } : outcome);
     } catch {
       return refuse(503, "unavailable");
     }

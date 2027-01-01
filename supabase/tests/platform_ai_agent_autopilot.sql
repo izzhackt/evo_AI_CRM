@@ -226,10 +226,27 @@ SET LOCAL request.jwt.claims TO '';
 UPDATE ap_actors a SET claims = (platform_private.custom_access_token_hook(jsonb_build_object('user_id', pg_temp.ap_id(100 + a.n),
   'claims', jsonb_build_object('sub', pg_temp.ap_id(100 + a.n), 'role', 'authenticated'))) -> 'claims')::TEXT WHERE a.n = 2;
 
+-- Everything a pass could write: an off pass must leave all of it exactly as it was.
+CREATE FUNCTION pg_temp.ap_footprint() RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT jsonb_build_object(
+    'messages', (SELECT count(*) FROM platform.case_chat_messages),
+    'tasks', (SELECT count(*) FROM platform.case_tasks),
+    'task_events', (SELECT count(*) FROM platform.case_task_events),
+    'proposals', (SELECT count(*) FROM platform_private.agent_suggestions),
+    'drafts', (SELECT count(*) FROM platform_private.ai_agent_drafts),
+    'runs', (SELECT count(*) FROM platform_private.ai_agent_runs),
+    'audit', (SELECT count(*) FROM platform.audit_events),
+    'journal', (SELECT count(*) FROM platform_private.ai_agent_autopilot_log),
+    'scope', (SELECT count(*) FROM platform_private.ai_agent_autopilot_scope),
+    'switch', (SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.agent_key), '[]'::JSONB) FROM platform_private.ai_agent_autopilot x))
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 1. Off by default, only the administrator switches it, quiet hours.
 -- ---------------------------------------------------------------------------
+SELECT pg_temp.ap_footprint() AS ap_untouched \gset
 SELECT pg_temp.ap_assert(pg_temp.ap_run('curator-cn', :'ap_now') ->> 'status' = 'off', 'off by default');
+SELECT pg_temp.ap_assert(pg_temp.ap_footprint() = :'ap_untouched'::JSONB, 'never switched on: a pass writes nothing');
 SELECT pg_temp.ap_assert(pg_temp.ap_mode(2, 'on', 901) ->> 'message' = 'ai_agent_forbidden', 'a curator cannot switch it');
 SELECT pg_temp.ap_assert(pg_temp.ap_mode(1, 'maybe', 902) ->> 'message' = 'ai_agent_invalid_patch', 'unknown mode refused');
 SELECT pg_temp.ap_assert(pg_temp.ap_mode(1, 'dry_run', 903) ->> 'mode' = 'dry_run', 'the administrator switches to dry run');
@@ -435,8 +452,10 @@ SELECT pg_temp.ap_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L
 SELECT pg_temp.ap_assert(:'ap_scope_off'::JSONB ->> 'reason' = 'autopilot_off', 'stop closes writing tools: ' || :'ap_scope_off');
 SELECT pg_temp.ap_assert(pg_temp.ap_service(format('SELECT platform.ai_agent_mcp_scope_check_v1(%L, %L, %L, %L)',
   pg_temp.ap_id(1), 'curator-cn', 'get_case', '{}'::JSONB)) ->> 'allowed' = 'true', 'reading stays open');
+SELECT pg_temp.ap_footprint() AS ap_stopped \gset
 SELECT pg_temp.ap_assert(pg_temp.ap_run('curator-cn', :'ap_now'::TIMESTAMPTZ + INTERVAL '1 day') ->> 'status' = 'off',
   'stopped: the job does nothing');
+SELECT pg_temp.ap_assert(pg_temp.ap_footprint() = :'ap_stopped'::JSONB, 'stopped: a pass writes nothing');
 SELECT pg_temp.ap_assert(pg_temp.ap_service(format(
     'SELECT platform.ai_agent_runtime_run_reserve_v1(%L, %L, %L, %L, NULL, NULL, %L, NULL, NULL)',
     pg_temp.ap_id(1), 'curator-cn', 'auto', 'auto:a514-off', 'A514 auto run')) ->> 'reason' = 'autopilot_off',

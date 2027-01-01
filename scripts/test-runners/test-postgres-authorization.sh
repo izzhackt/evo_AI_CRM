@@ -10240,6 +10240,32 @@ SQL
       exit 1
     fi
   fi
+  # «Лиды и конверсия» на «Сегодня» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite
+  # proves the numbers by period, source and owner, amoCRM and telephony calls apart, partners not counted, the department
+  # or own leads by role, and the refusals for curators and anon.
+  if [[ "$(basename "$migration")" == *_platform_sales_conversion_dashboard.sql ]]; then
+    sales_conversion_again_log="$(mktemp -t evo-sales-conversion-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$sales_conversion_again_log" 2>&1; then
+      echo "the sales conversion dashboard migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "sales_conversion_already_applied" "$sales_conversion_again_log"; then
+      echo "a second apply of the sales conversion dashboard migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$sales_conversion_again_log" >&2
+      exit 1
+    fi
+    rm -f "$sales_conversion_again_log"
+    sales_conversion_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_sales_conversion_dashboard.sql </dev/null)"
+    printf '%s\n' "$sales_conversion_log"
+    if ! grep -q 'SALES_CONVERSION_SUITE_PASSED' <<<"$sales_conversion_log"; then
+      echo "platform_sales_conversion_dashboard.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

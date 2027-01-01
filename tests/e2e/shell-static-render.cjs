@@ -280,6 +280,8 @@ async function homeFixture(role) {
   const guards = require(join(ROOT, "src/lib/platform-guards.ts"));
   const today = require(join(ROOT, "src/lib/v3/today-source.ts"));
   guards.requireV3PageActor = async () => actor;
+  // «Лиды и конверсия» читает базу сама; у стенда оболочки базы нет.
+  require(join(ROOT, "src/lib/v3/today-sales-source.ts")).readTodaySales = async () => ({ status: "hidden" });
   const read = today.readTodayQueue.harnessOriginal ?? today.readTodayQueue;
   today.readTodayQueue = Object.assign((who, options) => read(who, { ...options, readers: homeReaders(actor) }), { harnessOriginal: read });
   const { default: MainPart } = require(join(ROOT, "src/app/(staff)/main/page.tsx"));

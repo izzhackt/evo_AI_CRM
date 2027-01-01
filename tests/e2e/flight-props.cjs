@@ -21,6 +21,8 @@ function problems(value, path, seen = new Set()) {
   if (value instanceof Set) return [...value].flatMap((item, index) => problems(item, `${path}[set ${index}]`, seen));
   if (Array.isArray(value)) return value.flatMap((item, index) => problems(item, `${path}[${index}]`, seen));
   if (value.$$typeof) return problems(value.props, `${path}.props`, seen); // элемент React: его свойства
+  // Промис RSC передаёт и отдаёт значение следом; само значение, если оно важно, стенд проверяет отдельно.
+  if (typeof value.then === "function") return [];
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return [`${path}: экземпляр ${proto.constructor?.name ?? "класса"}`];
   return Object.entries(value).flatMap(([key, item]) => problems(item, `${path}.${key}`, seen));

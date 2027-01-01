@@ -584,37 +584,18 @@ async function embedSearchQuery(
 
 /* ----------------------------------------------------- граница запуска по событию */
 
-/** Аргументы, которыми инструмент называет чужой чат, лид, дело, клиента или документ (миграция 420). */
-const SCOPE_ID_KEYS = ["conversation_id", "case_id", "lead_id", "client_id", "document_version_id", "slot_id"] as const;
-
-// У MCP-вызова нет номера запуска: пока открыт запуск по событию или авторежима, ограничен весь агент. Поэтому тексты не
-// называют, из какого запуска пришёл вызов.
+// У MCP-вызова нет номера запуска: пока открыт запуск по событию или авторежима, ограничен весь агент. Поэтому в отказе
+// называют и поручение сотрудника.
 const TRIGGER_SCOPE_MESSAGE =
-  "У этого агента идёт запуск по событию (заявка сайта, сообщение клиента) или авторежим: пока он открыт, можно работать "
-  + "только с чатами, лидами и делами из его поручения. Чужие данные не запрашивайте и никуда не отправляйте; если нужно "
-  + "другое, оставьте задачу сотруднику или повторите позже.";
+  "У этого агента идёт запуск по событию (заявка сайта или сообщение клиента) или авторежим: открыты только чаты, лиды и "
+  + "дела из этого запуска и справочники; списки и поиск по базе закрыты. Не повторяйте запрос: работайте с тем, что есть в "
+  + "досье, а если нужно другое, поставьте задачу сотруднику. Если это поручение сотрудника, напишите ему, что агент занят "
+  + "и поручение нужно повторить через несколько минут.";
 
 const AUTOPILOT_STOPPED_MESSAGE =
   "Авторежим выключен, а его запуск ещё не закрыт: пока писать этим агентом нельзя. Запуск авторежима пусть закончит "
   + "работу; остальное повторите позже.";
 
-/**
- * Без названного дела отдают данные всей организации или направления: списки и отчёты «Директора». Их проверяет база:
- * в запуске по событию и авторежима часть из них закрыта.
- */
-const ORGANIZATION_WIDE_TOOLS: ReadonlySet<string> = new Set([
-  "list_conversations", "list_student_cases", "list_tasks", "search_clients", "payments_summary", "marketing_report",
-  "sales_report", "funnel_stats", "sales_activity", "student_debts", "b2b_report", "admissions_report", "expenses_report",
-]);
-
-/**
- * Инструмент называет чужие данные организации, перечисляет чаты, дела, задачи, клиентов или платежи, считает отчёт по всем
- * или что-то пишет: тогда база сверяет вызов с тем, чем запущен агент (`ai_agent_mcp_scope_check_v1`): запуск по событию,
- * запуск авторежима и его выключение. Остальные вызовы (поиск, справочники, каталог) лишней проверки не ждут.
- */
-function touchesOrganizationData(def: AiAgentToolDefinition, args: Readonly<Record<string, unknown>>): boolean {
-  return def.kind === "write" || ORGANIZATION_WIDE_TOOLS.has(def.name) || SCOPE_ID_KEYS.some((key) => Object.hasOwn(args, key));
-}
 
 /**
  * У агента есть открытый запуск по событию — работать можно только с его чатом, лидом и делом; запуск авторежима после
@@ -671,12 +652,11 @@ export async function executeAiAgentTool(
   if (!checked.ok) return fail("invalid_arguments", keysOnly(rawArguments), { fields: checked.issues });
   const args = checked.value;
 
-  if (touchesOrganizationData(def, args)) {
-    const scope = await checkTriggerScope(runtime, ctx, def, args);
-    if (scope === "unavailable") return fail("unavailable", args);
-    if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
-    if (scope === "stopped") return fail("forbidden", args, { message: AUTOPILOT_STOPPED_MESSAGE });
-  }
+  // Каждый инструмент сначала проверяет границу: что разрешено запуску по событию и авторежиму, решает база.
+  const scope = await checkTriggerScope(runtime, ctx, def, args);
+  if (scope === "unavailable") return fail("unavailable", args);
+  if (scope === "denied") return fail("forbidden", args, { message: TRIGGER_SCOPE_MESSAGE });
+  if (scope === "stopped") return fail("forbidden", args, { message: AUTOPILOT_STOPPED_MESSAGE });
 
   const queryEmbedding = def.name === "search_knowledge" ? await embedSearchQuery(runtime, ctx, args.query) : null;
 

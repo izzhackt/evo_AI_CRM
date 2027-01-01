@@ -153,7 +153,7 @@ export function KnowledgeEditor({ item, onClose, onSaved }: { item: KnowledgeIte
         <p className="min-w-0 flex-1 t-body-compact [overflow-wrap:anywhere]"><span className="t-label">На уточнении: </span>{draft.reviewQuestion}</p>
         {canEditMetadata ? <button type="button" className={QUEUE_SECONDARY} onClick={() => setDraft({ ...draft, reviewQuestion: "" })}>Вопрос решён</button> : null}
       </div> : null}
-      {editable && item.area === "internal" ? <KnowledgeAssistantMark nodeId={item.id} version={saveRevision} /> : null}
+      {editable && item.area === "internal" ? <KnowledgeAssistantMark nodeId={item.id} version={saveRevision} underReview={draft.reviewQuestion.trim() !== ""} /> : null}
       {item.kind === "page" ? <>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Режим" className="flex gap-2">

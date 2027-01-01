@@ -16,6 +16,7 @@ const ORG = "77100000-0000-4000-8000-000000000001";
 const KEY = "k".repeat(43);
 const REQUEST_ID = "11111111-2222-4333-8444-555555555555";
 const RUN = "77777777-7777-4777-8777-777777777777";
+const CHAT = "3b1f6a52-0c4e-4d8a-9a17-5e2c7f9d1a01";
 const WEBHOOK_SECRET = "waha-webhook-secret-material-123456";
 const TARGET = {
   key: "sales", title: "Продажи (Closer)", model: "claude-sonnet-5-5", claudeAgentId: "agent_01HqR2k7vXbZ9mNpL3wYcT8f", agentVersion: 3,
@@ -23,6 +24,19 @@ const TARGET = {
 };
 
 const dbCalls = [];
+// Очередь событий базы: положили или догрузили — взяли.
+const queued = [];
+const queueAnswers = {
+  ai_agent_runtime_event_defer_v1: (body) => {
+    queued.push({ agentKey: body.p_key, kind: body.p_trigger_kind, ref: body.p_ref });
+    return { queued: true };
+  },
+  ai_agent_runtime_event_sweep_v1: () => {
+    queued.push({ agentKey: "sales", kind: "whatsapp_inbound", ref: CHAT });
+    return { queued: 1 };
+  },
+  ai_agent_runtime_event_claim_v1: () => ({ items: queued.splice(0), busy: [] }),
+};
 const server = createServer((request, response) => {
   const chunks = [];
   request.on("data", (chunk) => chunks.push(chunk));
@@ -37,9 +51,11 @@ const server = createServer((request, response) => {
       ai_agent_runtime_daily_spend_v1: { day: "2026-10-22", dayStart: "2026-10-21T18:00:00+00:00", spentCents: 0, open: [] },
       ai_agent_runtime_run_reserve_v1: { reserved: true, runId: RUN },
       ai_agent_runtime_run_update_v1: { ok: true },
+      ai_agent_runtime_run_trigger_v1: { leadId: null },
     };
-    response.writeHead(name in answers ? 200 : 404, { "content-type": "application/json" });
-    response.end(JSON.stringify(answers[name] ?? { message: "unexpected" }));
+    const answer = name in queueAnswers ? queueAnswers[name](body) : answers[name];
+    response.writeHead(answer === undefined ? 404 : 200, { "content-type": "application/json" });
+    response.end(JSON.stringify(answer ?? { message: "unexpected" }));
   });
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -72,6 +88,7 @@ test.after(() => { globalThis.fetch = realFetch; server.close(); });
 
 function reset() {
   dbCalls.length = 0;
+  queued.length = 0;
   claudeCalls.length = 0;
   claudeStatus = 200;
 }
@@ -176,11 +193,12 @@ test("входящее сообщение клиента в WhatsApp запус�
   assert.deepEqual(await response.json(), { ok: true, status: "projected", eventType: "message.any", deduplicated: false });
   assert.ok(await waitFor(() => claudeCalls.some((call) => call.url.endsWith("/v1/sessions"))));
   const session = claudeCalls.find((call) => call.url.endsWith("/v1/sessions")).body;
-  assert.match(session.initial_events[0].content[0].text, /list_conversations/u);
+  assert.ok(session.initial_events[0].content[0].text.includes(CHAT), "догрузка ведёт агента в конкретный чат");
+  assert.doesNotMatch(session.initial_events[0].content[0].text, /list_conversations/u);
   assert.ok(!JSON.stringify(session).includes("Hello EVO"), "текст сообщения клиента агенту в событии не передаётся");
   const reserve = dbCalls.find((call) => call.name === "ai_agent_runtime_run_reserve_v1").body;
   assert.equal(reserve.p_trigger_kind, "whatsapp_inbound");
-  assert.match(reserve.p_dedupe_key, /^wa:\d+$/u);
+  assert.match(reserve.p_dedupe_key, new RegExp(`^wa:${CHAT}:\\d+$`, "u"));
 });
 
 test("свои исходящие и подтверждения доставки агентов не запускают", async () => {

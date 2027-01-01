@@ -498,6 +498,27 @@ async function holdB2bFollowUp(deps: AiAgentsRuntimeDeps, organizationId: string
   return { ok: true as const, undo };
 }
 
+/**
+ * Продолжение идёт мимо резерва, поэтому база под замком агента разрешает его, только пока у агента нет другого открытого
+ * запуска по событию, а продолженный запуск по событию снова держит свою границу. PGRST202 — миграция очереди ещё не
+ * применена: продолжение работает по-прежнему.
+ */
+async function holdEventBoundary(deps: AiAgentsRuntimeDeps, organizationId: string, runId: string) {
+  const client = await deps.serviceClient();
+  const held = await callRpc(client, AI_AGENT_RUNTIME_RPC.runFollowUp, { p_organization_id: organizationId, p_run_id: runId });
+  if (!held.ok && held.code === "PGRST202") return { ok: true as const, undo: async (): Promise<void> => {} };
+  const data = held.ok && isRecord(held.data) ? held.data : null;
+  if (!data) return { ok: false as const, failure: fail("unavailable") };
+  if (data.allowed !== true) {
+    return { ok: false as const, failure: fail("run_in_progress", "У агента идёт запуск по событию. Продолжить разговор можно после него") };
+  }
+  const previous = stringOrNull(data.previousStatus);
+  const undo = async (): Promise<void> => {
+    if (previous && previous !== "running") await updateRunWithRetry(client, organizationId, runId, { status: previous }, deps);
+  };
+  return { ok: true as const, undo };
+}
+
 export async function followUpAiAgentRunImpl(
   ctx: AiAgentsStaffContext,
   input: Readonly<{ runId: string; text: string; requestId: string }>,
@@ -531,6 +552,7 @@ export async function followUpAiAgentRunImpl(
   const startedMs = deps.now();
   let newRules: AnthropicJson | null = null;
   let held: Awaited<ReturnType<typeof holdB2bFollowUp>> | null = null;
+  let boundary: Awaited<ReturnType<typeof holdEventBoundary>> | null = null;
   try {
     const session = await anthropic.sessions.get(run.sessionId);
     if (session.status === "running" || session.status === "rescheduling") return fail("run_in_progress");
@@ -539,14 +561,22 @@ export async function followUpAiAgentRunImpl(
     const rules = await sessionRulesUpdate({ anthropic, deps, organizationId: ctx.actor.organizationId, agentKey: run.agentKey, sessionId: run.sessionId, session });
     if (!rules.ok) return fail("unavailable");
     newRules = rules.event;
+    boundary = await holdEventBoundary(deps, ctx.actor.organizationId, run.id);
+    if (!boundary.ok) return boundary.failure;
     if (run.agentKey === "b2b") {
       held = await holdB2bFollowUp(deps, ctx.actor.organizationId, run.id);
-      if (!held.ok) return held.failure;
+      if (!held.ok) {
+        await boundary.undo();
+        return held.failure;
+      }
     }
     await anthropic.sessions.sendEvents(run.sessionId, newRules ? [userMessageEvent(input.text), newRules] : [userMessageEvent(input.text)]);
   } catch (error) {
     // Тайм-аут или 5xx: Claude мог принять сообщение и тратить — запуск остаётся «работает», его уточнит сверка.
-    if (held?.ok && !isAmbiguousSessionCreateFailure(error)) await held.undo();
+    if (!isAmbiguousSessionCreateFailure(error)) {
+      if (held?.ok) await held.undo();
+      if (boundary?.ok) await boundary.undo();
+    }
     const failure = anthropicFailure(error);
     // Claude не принял новые правила — по старым молча не продолжаем: в новом чате правила уже новые.
     const code = newRules && failure.status === 400 ? "rules_rejected" : failure.code;

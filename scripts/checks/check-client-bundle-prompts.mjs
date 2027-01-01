@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AI_AGENT_PREAMBLE_TEXT, AI_AGENT_PROMPT_SOURCES } from "../../src/content/ai-agents/prompts.generated.ts";
+import { AI_AGENT_PREAMBLE_TEXT, AI_AGENT_PROHIBITIONS_TEXT, AI_AGENT_PROMPT_SOURCES } from "../../src/content/ai-agents/prompts.generated.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const SAFE_LINE = /^[\p{L}\p{N} .,:;()—–-]{24,}$/u;
@@ -24,6 +24,8 @@ export function promptMarkers() {
   const add = (owner, text) => { for (const marker of markersOf(text ?? "")) markers.set(marker, owner); };
   add("общая преамбула", AI_AGENT_PREAMBLE_TEXT);
   markers.set("# Общие правила агентов", "общая преамбула");
+  add("общие запреты", AI_AGENT_PROHIBITIONS_TEXT);
+  markers.set("# Общие запреты EVO", "общие запреты");
   for (const [key, source] of Object.entries(AI_AGENT_PROMPT_SOURCES)) {
     add(`инструкция ${key}`, source.instructions);
     add(`поручение по расписанию ${key}`, source.schedulePrompt);

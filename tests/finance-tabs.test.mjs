@@ -121,10 +121,12 @@ test("on «Финансовый отчёт» each block says its own source: the
   const report = html.indexOf('data-testid="v3-looker-report-finance"');
   const below = html.indexOf('id="debts"');
   const google = html.indexOf("из Google Таблицы финансиста, а не из CRM");
-  assert.ok(report > 0 && below > report, "the report block, then the debts");
-  assert.ok(google > report && google < below, "the Google caption stands inside the report block, not over the whole tab");
+  // С 31.12 сверху дашборд из CRM: долги стоят выше отчёта Google.
+  assert.ok(below > 0 && report > below, "the debts, then the report block");
+  assert.ok(google > report, "the Google caption stands inside the report block, not over the whole tab");
   assert.equal(html.lastIndexOf("а не из CRM"), html.indexOf("а не из CRM"), "said once");
-  assert.ok(html.indexOf("Цифры — из CRM") > below, "the debts block says its figures are from the CRM");
+  const crm = html.indexOf("Цифры — из CRM");
+  assert.ok(crm > below && crm < report, "the debts block says its figures are from the CRM");
   // Долги не прочитались — о цифрах, которых нет, ничего не говорится.
   const failed = await financePage(accountant, "finance", { debts: { status: "unavailable" } });
   assert.doesNotMatch(failed.html, /Цифры — из CRM/u);

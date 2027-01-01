@@ -58,7 +58,12 @@ END $$;
 -- ---------------------------------------------------------------------------
 ALTER TABLE platform_private.ai_settings
   ADD COLUMN whatsapp_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  ADD COLUMN instagram_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+  ADD COLUMN instagram_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Кто и когда последним менял переключатель канала (для экрана); пусто — не меняли.
+  ADD COLUMN whatsapp_changed_at TIMESTAMPTZ,
+  ADD COLUMN whatsapp_changed_by UUID,
+  ADD COLUMN instagram_changed_at TIMESTAMPTZ,
+  ADD COLUMN instagram_changed_by UUID;
 
 CREATE FUNCTION platform_private.ai_channel_enabled(p_organization_id UUID, p_conversation_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -80,6 +85,12 @@ BEGIN
   RETURN jsonb_build_object('whatsapp', COALESCE(v_ai.whatsapp_enabled, TRUE),
     'instagram', COALESCE(v_ai.instagram_enabled, FALSE),
     'wazzupAutosend', COALESCE(v_state.ai_autosend_enabled, FALSE),
+    'whatsappChange', (SELECT jsonb_build_object('at', v_ai.whatsapp_changed_at, 'byName', p.display_name)
+      FROM platform.organization_memberships m JOIN platform.profiles p ON p.id = m.profile_id
+      WHERE m.organization_id = p_organization_id AND m.id = v_ai.whatsapp_changed_by),
+    'instagramChange', (SELECT jsonb_build_object('at', v_ai.instagram_changed_at, 'byName', p.display_name)
+      FROM platform.organization_memberships m JOIN platform.profiles p ON p.id = m.profile_id
+      WHERE m.organization_id = p_organization_id AND m.id = v_ai.instagram_changed_by),
     'canManage', v_actor.is_admin);
 END
 $$;
@@ -101,6 +112,10 @@ BEGIN
     UPDATE platform_private.ai_settings s SET
       whatsapp_enabled = CASE WHEN p_channel = 'whatsapp' THEN p_enabled ELSE s.whatsapp_enabled END,
       instagram_enabled = CASE WHEN p_channel = 'instagram' THEN p_enabled ELSE s.instagram_enabled END,
+      whatsapp_changed_at = CASE WHEN p_channel = 'whatsapp' THEN statement_timestamp() ELSE s.whatsapp_changed_at END,
+      whatsapp_changed_by = CASE WHEN p_channel = 'whatsapp' THEN v_actor.membership_id ELSE s.whatsapp_changed_by END,
+      instagram_changed_at = CASE WHEN p_channel = 'instagram' THEN statement_timestamp() ELSE s.instagram_changed_at END,
+      instagram_changed_by = CASE WHEN p_channel = 'instagram' THEN v_actor.membership_id ELSE s.instagram_changed_by END,
       updated_at = statement_timestamp(), updated_by = v_actor.membership_id
     WHERE s.organization_id = p_organization_id;
     v_label := CASE WHEN p_channel = 'instagram' THEN 'Instagram' ELSE 'WhatsApp' END;

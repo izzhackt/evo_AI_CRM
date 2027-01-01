@@ -66146,7 +66146,7 @@ Reviewer notes: pending independent review on the exact PR head.
   сервера; в базе только письма с адресом партнёра; письма из ящика агенту не видны, пока владелец не решил про правило
   Google об ИИ с 01.02.2027; «Отключить» удаляет загруженные из ящика письма; подключает только администратор, отправляет
   тот, кто по базе отвечает партнёрам.
-- Architecture: миграция 540 `platform_b2b_gmail`, задание `b2b-gmail-sync` по таймеру (установка —
+- Architecture: миграция 542 `platform_b2b_gmail`, задание `b2b-gmail-sync` по таймеру (установка —
   отдельное разрешение), три новые переменные `EVO_B2B_GMAIL_*` (все или ни одной).
 - External: Google Cloud, OAuth client режима Personal, Gmail API; бесплатно, шаги в `deploy/b2b-gmail/README.md`.
 - Validation: поддельный Google и выдуманные письма, SQL-набор `platform_b2b_gmail.sql`; настоящий Google не вызывался.

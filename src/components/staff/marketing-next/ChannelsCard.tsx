@@ -35,7 +35,7 @@ function stageCells(row: Cells) {
 }
 
 /**
- * «Заявки по каналам» — когорта периода: что стало с заявками на сегодня. Полоса состава — только от 10 заявок и скрыта от
+ * «Лиды по каналам» — когорта периода: что стало с лидами на сегодня. Полоса состава — только от 10 лидов и скрыта от
  * читалки (её данные в таблице). Под таблицей три факта: доля неизвестного источника со ссылкой «Указать источник»,
  * повторные обращения, анкеты из Портала. Пояснения про даты, доли и «не новые лиды» — за «?».
  */
@@ -57,8 +57,8 @@ export function ChannelsCard({ overview, unknownHref }: Readonly<{ overview: Mar
   });
   return (
     <WidgetCard
-      title="Заявки по каналам"
-      help="Заявки периода по дате заявки и то, что с ними стало на сегодня. Доли считаются от 10 заявок; повторные обращения — не новые лиды, канал лида они не меняют."
+      title="Лиды по каналам"
+      help="Лиды периода по дате заведения и то, что с ними стало на сегодня. Доли считаются от 10 лидов; повторные обращения — не новые лиды, канал лида они не меняют."
       actions={unknownHref && unknown > 0 ? <Button variant="outline" asChild><a href={unknownHref}>Указать источник</a></Button> : undefined}
       bodyClassName="grid gap-4"
     >
@@ -69,15 +69,15 @@ export function ChannelsCard({ overview, unknownHref }: Readonly<{ overview: Mar
           </div>
         ) : null}
         <ReportTable
-          label="Таблица заявок по каналам"
-          columns={["Откуда узнал", "Заявки", "Квалифицированы", "Переданы", "Договор", "Оплатили"]}
+          label="Таблица лидов по каналам"
+          columns={["Откуда узнал", "Лиды", "Квалифицированы", "Переданы", "Договор", "Оплатили"]}
           rows={rows}
           foot={{ head: "Всего", cells: [count(cohort.totals.leads), ...stageCells({ ...cohort.totals })] }}
-          // На телефоне канал — строка «название · Заявки N» со стрелкой; этапы раскрываются нажатием, а не пять строк на канал.
+          // На телефоне канал — строка «название · Лиды N» со стрелкой; этапы раскрываются нажатием, а не пять строк на канал.
           fold
         />
         <KeyFacts columns={4} facts={[
-          { label: "Заявки с сайта", value: <span data-testid="marketing-website-source" className="tabular-nums">{n(cohort.sourceKeys.website ?? 0)}</span> },
+          { label: "Лиды с сайта", value: <span data-testid="marketing-website-source" className="tabular-nums">{n(cohort.sourceKeys.website ?? 0)}</span> },
           { label: "Источник не известен", value: <span data-testid="marketing-unknown-line" className="tabular-nums">{shareText(unknown, whole)}</span> },
           { label: "Повторные обращения", value: <span data-testid="marketing-repeats" className="tabular-nums">{n(cohort.repeatSubmissions)}</span> },
           { label: "Анкеты в Портале", value: cohort.cabinetForms > 0 ? <span className="tabular-nums">{n(cohort.cabinetForms)}</span> : null },

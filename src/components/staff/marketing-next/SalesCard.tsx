@@ -8,7 +8,7 @@ import { MoneyLines } from "./MoneyLines";
 import { ReportTable } from "@/components/staff/admin-next/ReportTable";
 
 /**
- * «Продажи периода» — по дате договора; считаются отдельно от когорты заявок и сверяются с «Продажами» отчёта. Расхождение
+ * «Договоры за период» — по дате договора; считаются отдельно от лидов периода и сверяются с «Продажами» отчёта. Расхождение
  * остаётся на виду красным словом, совпадение — спокойным.
  */
 export function SalesCard({ overview }: Readonly<{ overview: MarketingOverview }>) {
@@ -16,8 +16,8 @@ export function SalesCard({ overview }: Readonly<{ overview: MarketingOverview }
   const recon = sales.reconciliation;
   return (
     <WidgetCard
-      title="Продажи периода"
-      help="Договоры по дате договора, отдельно от заявок периода. Ниже — сверка с «Продажами» отчёта."
+      title="Договоры за период"
+      help="Все договоры по дате договора, отдельно от лидов периода: часть из них у старых лидов или без лида. Ниже — сверка с «Продажами» отчёта."
       footer={(
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 t-body-compact text-fg" data-testid="marketing-reconciliation" data-matches={recon.matches}>
           <span>По каналам и без привязки — <span className="tabular-nums">{n(recon.byChannelPlusWithoutLead)}</span>; «Продажи» в отчёте — <span className="tabular-nums">{n(recon.reportSales)}</span>.</span>

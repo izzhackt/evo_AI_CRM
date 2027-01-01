@@ -231,9 +231,9 @@ INSERT INTO h_answers(tool, answer) SELECT 'add_partner_contact', pg_temp.h_tool
   'source_url', 'https://testing-uni.invalid/contacts'));
 INSERT INTO h_answers(tool, answer) SELECT 'update_partner', pg_temp.h_tool('update_partner', jsonb_build_object(
   'partner_id', (pg_temp.h_row('Fictional Testing University')).id, 'summary', 'Сводка агента: обсуждали набор.'));
-INSERT INTO h_answers(tool, answer) SELECT 'draft offer', pg_temp.h_tool('draft_partner_message', jsonb_build_object(
+INSERT INTO h_answers(tool, answer) SELECT 'draft_partner_message offer', pg_temp.h_tool('draft_partner_message', jsonb_build_object(
   'partner_id', (pg_temp.h_row('Fictional Testing University')).id, 'channel', 'email', 'kind', 'offer', 'body', 'Черновик'));
-INSERT INTO h_answers(tool, answer) SELECT 'draft reply', pg_temp.h_tool('draft_partner_message', jsonb_build_object(
+INSERT INTO h_answers(tool, answer) SELECT 'draft_partner_message reply', pg_temp.h_tool('draft_partner_message', jsonb_build_object(
   'partner_id', (pg_temp.h_row('Fictional Testing University')).id, 'channel', 'email', 'kind', 'reply', 'body', 'Черновик'));
 INSERT INTO h_answers(tool, answer) SELECT 'add_partner_note', pg_temp.h_tool('add_partner_note', jsonb_build_object(
   'partner_id', (pg_temp.h_row('Fictional Testing University')).id, 'body', 'Заметка агента'));
@@ -253,11 +253,49 @@ SELECT pg_temp.h_assert(answer -> 'partner' ->> 'summary' = 'Университ�
     AND (answer -> 'imported_history' ->> 'last_at')::TIMESTAMPTZ = TIMESTAMPTZ '2026-03-05 09:00:00+06',
   'get_partner gives the agent summary, counts and dates: ' || answer::TEXT) FROM h_answers WHERE tool = 'get_partner';
 SELECT pg_temp.h_assert(answer ->> 'status' = 'draft_created' AND answer ->> 'refusal' = 'offer_exists',
-  'no first offer to somebody we already wrote to: ' || answer::TEXT) FROM h_answers WHERE tool = 'draft offer';
+  'no first offer to somebody we already wrote to: ' || answer::TEXT) FROM h_answers WHERE tool = 'draft_partner_message offer';
 SELECT pg_temp.h_assert(answer ->> 'status' = 'draft_created' AND answer ->> 'refusal' IS NULL,
-  'a reply can be drafted: ' || answer::TEXT) FROM h_answers WHERE tool = 'draft reply';
+  'a reply can be drafted: ' || answer::TEXT) FROM h_answers WHERE tool = 'draft_partner_message reply';
 SELECT pg_temp.h_assert(p.agent_summary = 'Сводка агента: обсуждали набор.' AND p.summary LIKE 'LEAK-SUMMARY%',
   'the agent writes its own summary and leaves the staff one') FROM pg_temp.h_row('Fictional Testing University') AS p;
+
+-- Every other tool b2b has, searches asking for words of the hidden letters, and what resuming a run is told.
+INSERT INTO h_answers(tool, answer) SELECT 'list_partners search ' || q.word,
+  pg_temp.h_tool('list_partners', jsonb_build_object('query', q.word)) FROM unnest(ARRAY['LEAK', 'Весна', 'приезжал']) AS q(word);
+INSERT INTO h_answers(tool, answer) SELECT 'get_my_settings', pg_temp.h_tool('get_my_settings');
+INSERT INTO h_answers(tool, answer) SELECT 'search_knowledge', pg_temp.h_tool('search_knowledge', '{"query":"passport приезжал студент"}');
+INSERT INTO h_answers(tool, answer) SELECT 'search_catalog', pg_temp.h_tool('search_catalog', '{"query":"приезжал студент"}');
+INSERT INTO h_answers(tool, answer) SELECT 'get_company_facts', pg_temp.h_tool('get_company_facts');
+INSERT INTO h_answers(tool, answer) SELECT 'notify_staff', pg_temp.h_tool('notify_staff',
+  '{"title":"Проверка","body":"Посмотрите карточку партнёра"}');
+INSERT INTO platform_private.ai_agent_runs (id, organization_id, agent_key, trigger_kind, status, cost_cents)
+VALUES (pg_temp.h_id(900), pg_temp.h_org(), 'b2b', 'command', 'completed', 1);
+INSERT INTO h_answers(tool, answer) SELECT 'follow-up run', pg_temp.h_svc(format(
+  'SELECT platform.ai_agent_runtime_b2b_follow_up_v1(%L, %L)', pg_temp.h_org(), pg_temp.h_id(900)));
+SELECT pg_temp.h_assert(answer ->> 'error' IS NULL, tool || ' answered: ' || answer::TEXT) FROM h_answers;
+SELECT pg_temp.h_assert(position('LEAK' IN answer::TEXT) = 0, 'nothing imported reaches the agent through ' || tool) FROM h_answers;
+SELECT pg_temp.h_assert((answer ->> 'total')::INT = 0, 'no partner is found by the words of a letter or a staff summary: ' || tool)
+FROM h_answers WHERE tool LIKE 'list_partners search %';
+-- A tool added to b2b later has to be checked here too: the gate says which tools it may call.
+CREATE FUNCTION pg_temp.h_allowed(p_tool TEXT) RETURNS BOOLEAN LANGUAGE plpgsql AS $$
+DECLARE saved TEXT := current_setting('request.jwt.claims', TRUE); v_allowed BOOLEAN := TRUE;
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', TRUE);
+  BEGIN
+    PERFORM platform_private.ai_agent_tool_begin(pg_temp.h_org(), 'b2b', p_tool, '{}'::JSONB);
+  EXCEPTION
+    WHEN insufficient_privilege THEN v_allowed := FALSE;
+    WHEN OTHERS THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claims', COALESCE(saved, ''), TRUE);
+  RETURN v_allowed;
+END
+$$;
+SELECT pg_temp.h_assert(
+  (SELECT array_agg(x.tool::TEXT ORDER BY x.tool::TEXT) FROM platform_private.ai_agent_tool_schemas AS x WHERE pg_temp.h_allowed(x.tool))
+  = (SELECT array_agg(DISTINCT split_part(a.tool, ' ', 1) ORDER BY split_part(a.tool, ' ', 1))
+    FROM h_answers AS a WHERE a.tool <> 'follow-up run'),
+  'the checked tools are all the tools b2b may call');
 
 -- ---------------------------------------------------------------------------
 -- 5. «Ждут вас» and «Ответ не нужен».

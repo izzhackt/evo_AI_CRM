@@ -363,6 +363,10 @@ test("journal and summary: package parts say what went and why not; unknown shap
     items: [item({ sent: 3, total: 4 }), item(null), item({ sent: 5, total: 4 }), { hidden: true, package: { sent: 2, total: 2 } }],
   } });
   assert.deepEqual(summary.items.map((entry) => entry.package), [{ sent: 3, total: 4 }, null, null, { sent: 2, total: 2 }]);
+  const statuses = (value) => normalizeAiAutosendSummary({ summary: { id: ID(40), intervalStart: "2026-10-05T14:00:00Z",
+    intervalEnd: "2026-10-06T03:00:00Z", items: [{ conversationId: ID(1), statuses: value }] } }).summary.items[0].delivery;
+  assert.deepEqual([statuses({ sent: 2, skipped: 1 }), statuses({ unknown: 1, sent: 1 }), statuses({ failed: 1, unknown: 1 }), statuses(undefined)],
+    [null, "unknown", "failed", null], "a failed or unconfirmed answer is named for a person");
 });
 
 test("summary: hidden chats keep only counts and reasons; reason codes in Russian; qualification keys of 275; no summary yet", () => {

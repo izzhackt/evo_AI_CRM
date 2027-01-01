@@ -753,6 +753,8 @@ export type AiAutosendSummaryItem = Readonly<{
   qualification: Readonly<Partial<Record<AiAutosendQualificationKey, string>>>;
   /** Части пакетов к отправленным ответам этого чата за ночь; null — пакета не было. */
   package: Readonly<{ sent: number; total: number }> | null;
+  /** Ответ, о котором должен знать человек: не отправился или неизвестно, дошёл ли. */
+  delivery: "failed" | "unknown" | null;
 }>;
 
 export type AiAutosendSummary = Readonly<{
@@ -802,6 +804,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
         const hidden = item.hidden === true;
         const qualification = !hidden && isObject(item.qualification) ? item.qualification : {};
         const reasons = isObject(item.reasons) ? item.reasons : {};
+        const statuses = isObject(item.statuses) ? item.statuses : {};
         return Object.freeze({
           conversationId: hidden ? null : uuid(item.conversationId) ?? invalid(),
           conversationTitle: null,
@@ -821,6 +824,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
             return answer ? [[key, answer]] : [];
           }))),
           package: summaryPackage(item.package),
+          delivery: count(statuses.failed) > 0 ? "failed" as const : count(statuses.unknown) > 0 ? "unknown" as const : null,
         });
       })),
     }),

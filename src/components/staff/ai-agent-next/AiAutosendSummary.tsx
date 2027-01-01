@@ -16,6 +16,15 @@ import { AiUnavailableNext } from "./AiUnavailableNext";
 
 type Item = AiAutosendSummaryItem & { key: string };
 
+const DELIVERY_PROBLEM = {
+  failed: "Ответ не отправился — проверьте чат",
+  unknown: "Неизвестно, дошёл ли ответ — проверьте чат",
+} as const;
+
+function DeliveryLine({ delivery }: Readonly<{ delivery: AiAutosendSummaryItem["delivery"] }>) {
+  return delivery ? <span className="block t-meta text-danger">{DELIVERY_PROBLEM[delivery]}</span> : null;
+}
+
 /** Пакет ночью ушёл целиком или нет — не ушедшее называется числом и красным. */
 function PackageLine({ pack }: Readonly<{ pack: AiAutosendSummaryItem["package"] }>) {
   if (!pack) return null;
@@ -38,6 +47,7 @@ function columns(shadow: boolean): DataTableColumn<Item>[] {
         <span className="block min-w-0" data-testid="v3-ai-autosend-summary-item" data-hidden={row.original.hidden || undefined}>
           <span className={`block font-medium ${row.original.conversationTitle ? "text-fg" : "text-fg-3"}`}>{row.original.conversationTitle ?? "Чат недоступен"}</span>
           <span className="block t-meta text-fg-3">{countsLine(row.original, shadow)}</span>
+          <DeliveryLine delivery={row.original.delivery} />
           <PackageLine pack={row.original.package} />
         </span>
       ),
@@ -55,6 +65,7 @@ function ItemSheet({ item }: Readonly<{ item: Item }>) {
   const qualification = AI_AUTOSEND_QUALIFICATION.filter(([key]) => item.qualification[key]);
   return (
     <div className="grid gap-4">
+      <DeliveryLine delivery={item.delivery} />
       <PackageLine pack={item.package} />
       {item.hidden ? null : qualification.length > 0
         ? <KeyFacts columns={2} facts={qualification.map(([key, label]) => ({ label, value: item.qualification[key] }))} />

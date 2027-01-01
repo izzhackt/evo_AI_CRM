@@ -202,6 +202,15 @@ test("the screen: four figures, who to talk to with a link to «Деньги», 
   assert.match(empty, /Без срока: 5\s000 USD/u);
   assert.match(empty, /Платежи без срока просроченными не считаются\./u);
 
+  // Много старых долгов: сегодняшний платёж всё равно виден без «Все».
+  const row = (n, due) => ({ ...rawSchedule().talk[0], case_id: `51300000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`, student_name: `Должник ${n}`, due_on: due });
+  const many = [...Array.from({ length: 12 }, (_, i) => row(i + 1, `2026-12-${String(i + 1).padStart(2, "0")}`)),
+    { ...row(13, "2026-12-31"), student_name: "Платёж Сегодняшний" }];
+  const crowded = text(render(financeDashboard({ today: "2026-12-31", received, debts, schedule: available({ talk: many, talk_count: 13, overdue_students: 12 }) })));
+  assert.match(crowded, /Платёж Сегодняшний/u);
+  assert.match(crowded, /Должник 7(?!\d)/u);
+  assert.doesNotMatch(crowded, /Должник 8(?!\d)/u);
+
   const failed = text(render(financeDashboard({ today: "2026-12-31", received: { status: "unavailable" }, debts: { status: "unavailable" }, schedule: { status: "unavailable" } })));
   assert.match(failed, /Не загрузилось/u);
   assert.match(failed, /Не удалось загрузить график платежей/u);

@@ -20,6 +20,14 @@ const Name = ({ row }: Readonly<{ row: TalkRow }>) => <Link href={href(row)} cla
 const Due = ({ row }: Readonly<{ row: TalkRow }>) => <span className={`whitespace-nowrap tabular-nums ${row.days < 0 ? "text-danger" : ""}`}>{date(row.dueOn)} · {due(row)}</span>;
 const curatorName = (row: TalkRow) => row.curator ? shortPersonName(row.curator) : "Без куратора";
 
+/** Свёрнутый список: старые долги не прячут сегодняшние — ближайшим достаётся не меньше половины строк, свободные места отдаются другим. */
+function collapsed(rows: readonly TalkRow[]): TalkRow[] {
+  const late = rows.filter((row) => row.days < 0);
+  const soon = rows.filter((row) => row.days >= 0);
+  const soonShown = Math.min(soon.length, Math.max(ON_SCREEN - late.length, ON_SCREEN / 2));
+  return [...late.slice(0, ON_SCREEN - soonShown), ...soon.slice(0, soonShown)];
+}
+
 const columns: DataTableColumn<TalkRow>[] = [
   { id: "student", header: "Студент", accessorFn: (row) => row.student, meta: { mobile: "title", opensRow: true }, enableHiding: false, enableSorting: false,
     cell: ({ row }) => <span className="block max-w-72"><Name row={row.original} /></span> },
@@ -56,7 +64,7 @@ export function FinanceTalkList({ talk }: Readonly<{ talk: FinanceDashboard["tal
         <p role="alert" className="rounded-card border border-border bg-card p-4 t-body-compact text-danger">Не удалось загрузить график платежей. Обновите страницу.</p>
       ) : (
         <>
-          <DataTable label={`С кем говорить сегодня: ${talk.total}`} data={all ? talk.rows : talk.rows.slice(0, ON_SCREEN)} columns={columns} getRowId={(row) => row.id}
+          <DataTable label={`С кем говорить сегодня: ${talk.total}`} data={all ? talk.rows : collapsed(talk.rows)} columns={columns} getRowId={(row) => row.id}
             searchPlaceholder={null} paginate={false} columnMenu={false} empty={<EmptyState title="Нет платежей на этой неделе" description={emptyText(talk)} />} />
           {all && talk.total > talk.rows.length ? <p className="t-meta text-fg-2">Показаны {talk.rows.length} из {talk.total}.</p> : null}
         </>

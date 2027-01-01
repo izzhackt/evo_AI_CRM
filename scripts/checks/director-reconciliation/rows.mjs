@@ -12,7 +12,8 @@ import { salesExcelSummary } from "../../../src/lib/sales-excel-summary.ts";
 import { countedLeads } from "../../../src/lib/sales-pipeline-steps.ts";
 import { salesReportTotals } from "../../../src/lib/sales-report-totals.ts";
 import { DEFAULT_STAGE_VIEW } from "../../../src/lib/v3/pipeline-stage-ticks.ts";
-import { resolveSalesStage } from "../../../src/lib/v3/sales-stage.ts";
+import { salesBoardFunnel } from "../../../src/lib/v3/sales-board-funnel.ts";
+import { resolveSalesStage, SALES_BOARD_STAGES } from "../../../src/lib/v3/sales-stage.ts";
 import { parseSalesUnsorted } from "../../../src/lib/v3/sales-unsorted.ts";
 
 const ORG = "d1ec0000-0000-4000-8000-000000000001";
@@ -83,7 +84,8 @@ function sheets(data, period) {
 
 /** Суммы итогов экрана («копейки») в том виде, в каком их называет инструмент. */
 const amounts = (list) => Object.fromEntries(list.map((item) => [item.currency, money(item.minor)]));
-/** Договоры, деньги по договорам и «без долга» за месяц — как в сводке над таблицей «Отчёта продаж». */
+/** Деньги по записям месяца тем же расчётом, что у страницы (`salesReportTotals`). Общих сумм по стоимости и долгу
+ *  экран не выводит: в таблице «Отчёта продаж» они по строкам. */
 const monthMoney = (totals, refused) => ({
   sales: totals.sales, cost: amounts(totals.cost), paid: amounts(totals.paid), debt: amounts(totals.debt),
   debt_unknown: { no_cost: totals.noDebt.noCost, paid_unknown: totals.noDebt.paidUnknown, no_rate: totals.noDebt.noRate },
@@ -104,14 +106,14 @@ function salesNumbers(tool, data, period) {
     ["договоры («Маркетинг»)", tool.sales, data.marketing.sales.total],
     ["продажи без даты («Главная»)", tool.undated_records, data.count.undated],
     ["отказы («Отчёт продаж»)", tool.refused, total((page) => page.workspace.withdrawn.count)],
-    ["стоимость договоров («Отчёт продаж»)", tool.cost, across((totals) => totals.cost)],
-    ["оплата по договорам («Отчёт продаж»)", tool.paid, across((totals) => totals.paid)],
-    ["остаток по договорам («Отчёт продаж»)", tool.debt, across((totals) => totals.debt)],
-    ["продажи без остатка («Отчёт продаж»)", tool.debt_unknown,
+    ["стоимость договоров (записи «Отчёта продаж»)", tool.cost, across((totals) => totals.cost)],
+    ["оплата по договорам (записи «Отчёта продаж»)", tool.paid, across((totals) => totals.paid)],
+    ["остаток по договорам (записи «Отчёта продаж»)", tool.debt, across((totals) => totals.debt)],
+    ["продажи без остатка (записи «Отчёта продаж»)", tool.debt_unknown,
       { no_cost: noDebt((item) => item.noCost), paid_unknown: noDebt((item) => item.paidUnknown), no_rate: noDebt((item) => item.noRate) }],
-    ["оплата по курсу EVO («Отчёт продаж»)", tool.paid_converted_by_evo_rate, total((page) => page.totals.byRate)],
-    ["валюты без курса («Отчёт продаж»)", tool.missing_rates, [...new Set(pages.flatMap((page) => page.totals.missingRates))].sort()],
-    ["деньги по месяцам («Отчёт продаж»)",
+    ["оплата по курсу EVO (записи «Отчёта продаж»)", tool.paid_converted_by_evo_rate, total((page) => page.totals.byRate)],
+    ["валюты без курса для остатка (записи «Отчёта продаж»)", tool.missing_rates, [...new Set(pages.flatMap((page) => page.totals.missingRates))].sort()],
+    ["деньги по месяцам (записи «Отчёта продаж»)",
       Object.fromEntries(tool.groups.map((group) => [group.label, {
         sales: group.sales, cost: group.cost, paid: group.paid, debt: group.debt, debt_unknown: group.debt_unknown, refused: group.refused }])),
       Object.fromEntries(pages.filter((page) => page.totals.sales > 0 || page.workspace.withdrawn.count > 0)
@@ -126,6 +128,12 @@ function salesNumbers(tool, data, period) {
     ["поступления по валютам",
       Object.fromEntries(table.received_by_currency.map((line) => [line.currency, line.amount])),
       moneyByCurrency(currencies, (line) => line.minor)],
+    ["поступления по валютам в KGS",
+      Object.fromEntries(table.received_by_currency.map((line) => [line.currency, line.kgs])),
+      Object.fromEntries(Object.keys(moneyByCurrency(currencies, (line) => line.minor)).map((currency) =>
+        [currency, money(sumBy(currencies.filter((line) => line.currency === currency), () => currency, (line) => line.kgsMinor)
+          .get(currency))]))],
+    ["оплата не указана («Отчёт продаж»)", table.paid_unknown, total((page) => page.summary.paidUnknown)],
     ["всего поступлений, KGS", table.received_total_kgs, money(total((page) => page.summary.totalKgsMinor))],
     ["план и факт по месяцам",
       Object.fromEntries(tool.plan.map((line) => [line.month, { sales: line.sales, plan: line.plan }])),
@@ -208,11 +216,13 @@ export const ROWS = [
       tests: { as: "admin", sql: `platform.staff_lead_test_flags_v1('${ORG}', ${BOARD_LEADS})` },
       unsorted: screen("staff_sales_unsorted_v1"),
     }),
-    // Расхождение: в «Неразобранное» инструмент (522) кладёт любого нового лида без ответственного, доска — только того,
-    // у кого есть привязанный чат Wazzup; остальных она показывает в «Лид распределён». Числа записаны точно.
+    // В «Неразобранное» инструмент (522) кладёт любого нового лида без ответственного — как «Сейчас на доске» в
+    // «Динамике по дням» (правило владельца 28.12), а колонка доски — только лидов с привязанным чатом Wazzup: остальных
+    // доска показывает в «Лид распределён». Расхождение с колонкой записано точными числами.
     known: {
       "по этапам доски": {
-        why: "инструмент кладёт в «Неразобранное» всех новых лидов без ответственного, доска — только с привязанным чатом",
+        why: "колонка доски берёт в «Неразобранное» только лидов с привязанным чатом; инструмент и «Динамика по дням» — "
+          + "всех новых лидов без ответственного (правило владельца 28.12)",
         periods: {
           month: [
             { meeting_scheduled: 1, new: 1, no_answer: 1, qualified: 2, unsorted: 2 },
@@ -239,10 +249,16 @@ export const ROWS = [
       const columns = new Map(view.leads.filter((lead) => DEFAULT_STAGE_VIEW.ticks.includes(lead.stageKey))
         .map((lead) => lead.stageKey).map((key) => [key, countedLeads(view.leads.filter((lead) => lead.stageKey === key))]));
       columns.set("unsorted", view.unsorted?.total ?? 0);
+      // «Динамика по дням» «Отчёта продаж» → «Сейчас на доске»: та же функция, что рисует раздел.
+      const funnel = salesBoardFunnel({ leads, truncated: false }, SALES_BOARD_STAGES.map((key) => ({ key, title: key })));
+      const stages = object(sumBy(tool.open_now.by_stage, (line) => line.stage, (line) => line.count));
       return [
         ["открытые лиды на доске «Продажи»", tool.open_now.total, view.count],
         ["без ответственного", tool.open_now.unassigned, count((lead) => lead.workflow.currentOwnerMembershipId === null)],
-        ["по этапам доски", object(sumBy(tool.open_now.by_stage, (line) => line.stage, (line) => line.count)), object(columns)],
+        ["по этапам («Динамика по дням»)", stages,
+          object(new Map(funnel.stages.filter((stage) => stage.key !== "handed_off").map((stage) => [stage.key, stage.value])))],
+        ["в работе («Динамика по дням»)", tool.open_now.total, funnel.working],
+        ["по этапам доски", stages, object(columns)],
         ["шаг просрочен", tool.open_now.overdue_step, count((lead) => due.get(lead.id) !== null && due.get(lead.id) < today)],
         ["шаг на сегодня", tool.open_now.due_today, count((lead) => due.get(lead.id) === today)],
         ["без следующего шага", tool.open_now.no_step, count((lead) => due.get(lead.id) === null)],
@@ -301,6 +317,17 @@ export const ROWS = [
     tool: "admissions_report",
     periods: ["month"], // состояние дел — на сейчас
     args: () => ({ limit: 15, deadline_days: 14 }),
+    known: {
+      // Обе разницы — по смыслу отчёта: он о идущих делах, а не о доске и не о всём списке задач.
+      "дела с просроченными задачами, все («Задачи»)": {
+        why: "«Задачи» показывают и задачи закрытых дел, отчёт ОЗО берёт только идущие дела",
+        periods: { month: [4, 5] },
+      },
+      "дела по кураторам («Поступление», фильтр «Куратор»)": {
+        why: "убранных с доски дел на ней нет, а отчёт считает их у куратора (в итогах — отдельно, hidden_from_board)",
+        periods: { month: [{ "Айгуль Т.": 4, "Данияр П.": 2 }, { "Айгуль Т.": 3, "Данияр П.": 2 }] },
+      },
+    },
     screen: () => ({
       board: screen("staff_admissions_pipeline_board_v1"),
       replies: { as: "admin", sql: "platform.staff_case_chat_threads_v2(NULL, 'needs_reply')" },
@@ -312,10 +339,14 @@ export const ROWS = [
     numbers: (tool, { board, replies, tasks }) => {
       if (replies.truncated || tasks.length > 100) throw new Error("список экрана обрезан — seed.sql держите небольшим");
       const now = new Date();
-      const until = new Date(Date.parse(`${tool.today}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-      // «Задачи»: открытые задачи дел в работе; срок и «просрочено» — тем же правилом, что на экране.
-      const open = tasks.filter((task) => task.case_state === "active" && ["open", "in_progress", "blocked"].includes(task.status));
-      const late = open.filter((task) => dueBucket({ dueOn: task.due_on, dueAt: task.due_at }, now) === "overdue");
+      const until = new Date(Date.parse(`${todayInBishkek()}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+      // «Задачи» показывают открытые задачи и закрытых дел; отчёт ОЗО — только идущие. Срок и «просрочено» — как на экране.
+      const everyOpen = tasks.filter((task) => ["open", "in_progress", "blocked"].includes(task.status));
+      const open = everyOpen.filter((task) => task.case_state === "active");
+      const isLate = (task) => dueBucket({ dueOn: task.due_on, dueAt: task.due_at }, now) === "overdue";
+      const casesOf = (list) => new Set(list.map((task) => task.student_case_id)).size;
+      const curators = tool.curators;
+      const name = (id) => curators.find((curator) => curator.curator_id === id)?.name ?? id;
       return [
         // Убранных с доски дел на ней нет; инструмент считает их в итогах отдельно.
         ["дела на доске", tool.totals.active_cases - (tool.totals.hidden_from_board ?? 0), board.rows.length],
@@ -323,8 +354,15 @@ export const ROWS = [
           object(sumBy(tool.by_stage, (line) => line.stage, (line) => line.cases)),
           object(sumBy(board.rows, boardColumn, () => 1))],
         ["ждут ответа в чате портала («Сообщения»)", tool.totals.waiting_for_staff_reply_in_portal_chat, replies.rows.length],
-        ["дела с просроченными задачами («Задачи»)", tool.totals.with_overdue_tasks,
-          new Set(late.map((task) => task.student_case_id)).size],
+        ["дела с просроченными задачами, идущие («Задачи»)", tool.totals.with_overdue_tasks, casesOf(open.filter(isLate))],
+        ["дела с просроченными задачами, все («Задачи»)", tool.totals.with_overdue_tasks, casesOf(everyOpen.filter(isLate))],
+        ["дела по кураторам («Поступление», фильтр «Куратор»)",
+          object(new Map(curators.map((curator) => [curator.name, curator.cases]))),
+          object(sumBy(board.rows.filter((row) => row.current_curator_membership_id), (row) => name(row.current_curator_membership_id), () => 1))],
+        ["просроченные задачи по кураторам («Задачи», исполнитель)",
+          object(new Map(curators.map((curator) => [curator.name, curator.overdue_tasks]))),
+          object(new Map(curators.map((curator) => [curator.name,
+            everyOpen.filter((task) => task.assignee_membership_id === curator.curator_id && isLate(task)).length])))],
         // Задачи «сторожа сроков» повторяют срок документа, заявки или платежа: отчёт их задачами не называет.
         ["сроки задач: просроченные и на 14 дней («Задачи»)",
           pairs([...tool.deadlines.overdue_items, ...tool.deadlines.upcoming_items]

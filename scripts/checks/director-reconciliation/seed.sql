@@ -69,7 +69,7 @@ UPDATE auth.users SET last_sign_in_at = pg_temp.ago(20) WHERE id = pg_temp.d(107
 
 -- ---------------------------------------------------------------------------
 -- Дела. 701 CN А документы · 702 MY А виза без визового дела · 703 CN Б готово к подаче · 704 Италия Б ждём ответ ·
--- 705 MY А новое, ничего не записано · 706 CN закрыто «Поступил» · 707 ожидает передачи (добавлен напрямую) ·
+-- 705 MY А новое, ничего не записано · 706 CN закрыто «Поступил» (осталась просроченная задача) · 707 ожидает передачи (добавлен напрямую) ·
 -- 708 CN А скрыто с доски (ждёт ответа и есть просроченная задача: «Сообщения» и «Задачи» такие дела показывают) ·
 -- 709 чужая организация · 710 CN «ожидает» без продажи (самостоятельная регистрация).
 -- ---------------------------------------------------------------------------
@@ -212,6 +212,14 @@ INSERT INTO platform.case_tasks (id, organization_id, student_case_id, task_type
   status, priority, due_on, created_at)
 VALUES (pg_temp.d(1906), pg_temp.d(1), pg_temp.d(708), 'manual', 'Отправить справку', pg_temp.d(302), pg_temp.d(302),
   'open', 'normal', pg_temp.today() - 3, pg_temp.ago(6));
+-- Просроченная задача закрытого дела («Задачи» её показывают, отчёт ОЗО берёт только идущие) и задача «заблокирована».
+INSERT INTO platform.case_tasks (id, organization_id, student_case_id, task_type, title, assignee_membership_id, created_by_membership_id,
+  status, priority, due_on, created_at)
+VALUES
+  (pg_temp.d(1907), pg_temp.d(1), pg_temp.d(706), 'manual', 'Отправить копию диплома', pg_temp.d(302), pg_temp.d(302),
+    'open', 'normal', pg_temp.today() - 4, pg_temp.ago(20)),
+  (pg_temp.d(1908), pg_temp.d(1), pg_temp.d(704), 'manual', 'Получить ответ вуза', pg_temp.d(303), pg_temp.d(303),
+    'blocked', 'normal', pg_temp.today() - 1, pg_temp.ago(3));
 INSERT INTO platform.student_profiles (id, organization_id, student_case_id, preferred_display_name, consent_status,
   created_by_membership_id, updated_by_membership_id)
 VALUES (pg_temp.d(2201), pg_temp.d(1), pg_temp.d(705), 'Нурлан', 'not_recorded', pg_temp.d(302), pg_temp.d(302)),
@@ -303,6 +311,9 @@ VALUES (pg_temp.d(2008), pg_temp.d(1), '2026-11-01', 'manual',
     pg_temp.sale_fields('2026-11-16', 'REC Alpha', 'China', '100000', 'USD', '875000') || '{"paid_currency": "KGS"}'::JSONB, FALSE),
   (pg_temp.d(2009), pg_temp.d(1), '2026-11-01', 'manual',
     pg_temp.sale_fields('2026-11-17', 'REC Beta', 'China', '100000', 'EUR', '30000') || '{"paid_currency": "USD"}'::JSONB, FALSE);
+-- 2010: оплата не записана совсем — на экране «Оплата не указана».
+INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
+VALUES (pg_temp.d(2010), pg_temp.d(1), '2026-11-01', 'manual', pg_temp.sale_fields('2026-11-18', 'REC Beta', 'China', '100000', 'USD', NULL), FALSE);
 -- 2006: обычная продажа на той неделе, что сверяется (05–11.10).
 INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, archived)
 VALUES (pg_temp.d(2006), pg_temp.d(1), '2026-10-01', 'manual', pg_temp.sale_fields('2026-10-07', 'REC Beta', 'China', '150000', 'USD', '50000'), FALSE);

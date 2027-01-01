@@ -2540,7 +2540,6 @@ export function agentSuggestionOutcome(value: string): string | null {
  */
 export const agentProposalWords = {
   title: "Предложения агента",
-  description: "Изменения по делу, которые предложил агент. Принимает сотрудник.",
   unread: "Не удалось прочитать предложения агента. Обновите страницу, чтобы повторить.",
   approve: "Принять документ",
   correction: "Вернуть на исправление",

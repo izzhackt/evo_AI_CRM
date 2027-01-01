@@ -11,7 +11,7 @@ import { AgentDecision } from "./AgentDecision";
 
 /**
  * Одно предложение агента: что изменить, почему и решение. «Принять» выполняет обычное действие сотрудника в базе с его
- * правами; итог отдаётся панели (предложение уходит из списка). Неизвестный исход повторяется тем же id.
+ * правами; итог отдаётся списку (предложение из него уходит). Неизвестный исход повторяется тем же id.
  */
 export function AgentProposalRow({ proposal, studentCaseId, today, editable, onDecided }: Readonly<{
   proposal: AgentProposalView;

@@ -15,7 +15,7 @@ import { leadColumns, type LeadChannelSaves } from "./LeadColumns";
 import type { MarketingLeadsBody } from "./marketing-next-types";
 
 /**
- * Таблица заявок: первая страница пришла с сервера, «Показать ещё» читает следующую по курсору `(created_at, id)` — страница ≤ 50,
+ * Таблица лидов: первая страница пришла с сервера, «Показать ещё» читает следующую по курсору `(created_at, id)` — страница ≤ 50,
  * имён и телефонов в адресе и в вызове нет, строки не дублируются. Итог — с первого чтения набора фильтров: после «Указать»
  * страница перечитывается, а строки остаются на месте до перезагрузки, и счётчик не должен с ними расходиться.
  */
@@ -54,22 +54,22 @@ function LeadsTable({ initial, request, body }: Readonly<{
   return (
     <div className="grid min-w-0 gap-3">
       <p className="t-meta text-fg-3" data-testid="marketing-leads-count" data-total={total}>
-        Заявок по фильтрам: <span className="tabular-nums">{total.toLocaleString("ru-RU")}</span>
+        Лидов по фильтрам: <span className="tabular-nums">{total.toLocaleString("ru-RU")}</span>
         {total > 0 ? <> · показано <span className="tabular-nums">{rows.length.toLocaleString("ru-RU")}</span></> : null}
       </p>
       <DataTable
-        label="Таблица заявок"
+        label="Таблица лидов"
         data={rows}
         columns={columns}
         getRowId={(row) => row.leadId}
         getRowLabel={(row) => row.name ?? "Лид без имени"}
         onRowClick={(row) => setOpenId(row.leadId)}
         searchPlaceholder="Найти среди показанных"
-        pageSize={25}
-        partial={cursor !== null}
+        // Все прочитанные строки сразу: со страницами по 25 «Показать ещё» добавляло бы строки, которых не видно.
+        paginate={false}
         columnMenu={false}
         toolbar={<LeadFiltersSheet period={body.period} filters={body.filters} clearHref={body.clearHref} />}
-        empty={<EmptyState title="За этот период заявок по фильтрам нет." />}
+        empty={<EmptyState title="За этот период лидов по фильтрам нет." />}
       />
       {cursor ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -82,7 +82,6 @@ function LeadsTable({ initial, request, body }: Readonly<{
         open={open !== null}
         onOpenChange={(next) => { if (!next) setOpenId(null); }}
         title={open?.name ?? "Лид без имени"}
-        description={open ? "Заявка маркетинга" : undefined}
       >
         {open ? <LeadSheetBody row={open} saved={saved[open.leadId]} onSaved={onSaved} /> : null}
       </DetailSheet>
@@ -90,7 +89,7 @@ function LeadsTable({ initial, request, body }: Readonly<{
   );
 }
 
-/** «Заявки» маркетинга в новом виде. Читает администратор; сбой чтения — слова и «Повторить», а не пустая таблица. */
+/** «Лиды» маркетинга. Читает администратор; сбой чтения — слова и «Повторить», а не пустая таблица. */
 export function LeadsNext({ body }: Readonly<{ body: MarketingLeadsBody }>) {
   const { read } = body;
   return (
@@ -98,7 +97,7 @@ export function LeadsNext({ body }: Readonly<{ body: MarketingLeadsBody }>) {
       {read.status === "denied" ? <p role="alert" className="t-body-compact text-fg-2">Раздел доступен только администратору.</p> : null}
       {read.status === "unavailable" ? (
         <div role="alert" className="rounded-card border border-border bg-surface">
-          <EmptyState tone="danger" title="Не удалось загрузить заявки." action={<Button variant="outline" asChild><a href={body.retryHref}>Повторить</a></Button>} />
+          <EmptyState tone="danger" title="Не удалось загрузить лиды." action={<Button variant="outline" asChild><a href={body.retryHref}>Повторить</a></Button>} />
         </div>
       ) : null}
       {read.status === "available"

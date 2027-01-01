@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { lookerEmbedUrl, lookerOpenUrl } from "@/lib/looker-report-link";
 import { REPORT_TITLE, type ReportKey, type ReportLinkRead } from "@/lib/report-link-contract";
 
-import { LookerFrameNext } from "./LookerFrameNext";
+import { LookerFrameNext, type ReportCanvas } from "./LookerFrameNext";
 
 /** Куда ведёт «Добавить ссылку»: раздел «Настройки → Отчёты». */
 const REPORT_SETTINGS_HREF = "/settings?section=reports";
@@ -19,7 +19,7 @@ const REPORT_SETTINGS_HREF = "/settings?section=reports";
  * постоянная). Адрес окна по-прежнему собирается здесь из идентификаторов (`lookerEmbedUrl`), что бы ни лежало в строке базы.
  * Откуда цифры — строка страницы (`meta` шапки); нет ссылки или чтение не удалось — честное пустое состояние, без нулей.
  */
-export function LookerReportNext({ reportKey, read, canManage, retryHref, adminNote }: Readonly<{
+export function LookerReportNext({ reportKey, read, canManage, retryHref, adminNote, canvas }: Readonly<{
   reportKey: ReportKey;
   read: ReportLinkRead;
   canManage: boolean;
@@ -27,6 +27,8 @@ export function LookerReportNext({ reportKey, read, canManage, retryHref, adminN
   retryHref: string;
   /** Напоминание только администратору: снятие роли в CRM не закрывает отчёт в Google. */
   adminNote?: string;
+  /** Размер холста отчёта, если известен: окно растёт, чтобы низ не обрезался (см. `LookerFrameNext`). */
+  canvas?: ReportCanvas;
 }>) {
   const link = read.status === "available" ? read.link : null;
   const embed = link?.reportId ? lookerEmbedUrl(link.reportId, link.pageId) : null;
@@ -53,7 +55,7 @@ export function LookerReportNext({ reportKey, read, canManage, retryHref, adminN
         ) : undefined}
       >
         {frame ? (
-          <LookerFrameNext src={frame.embed} title={`Отчёт Looker Studio: ${REPORT_TITLE[reportKey]}`} openUrl={frame.open} />
+          <LookerFrameNext src={frame.embed} title={`Отчёт Looker Studio: ${REPORT_TITLE[reportKey]}`} openUrl={frame.open} canvas={canvas} />
         ) : read.status === "available" && !link?.configured ? (
           <EmptyState
             title="Отчёт ещё не подключён."

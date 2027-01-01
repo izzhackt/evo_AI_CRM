@@ -99,13 +99,15 @@ INSERT INTO platform.clients(id, organization_id, display_name, normalized_name,
   FROM (VALUES (1, 'Тест Первый', '+996555521001'), (2, 'Тест Второй', '+996555521002'), (3, 'Тест Третий', '+996555521003')) AS c(n, name, phone);
 INSERT INTO platform.leads(id, organization_id, client_id, current_owner_membership_id, stage_key, source_key, lifecycle_state)
   SELECT pg_temp.id(7000 + n), pg_temp.id(1), pg_temp.id(6000 + n), pg_temp.id(301), 'new', 'office', 'open' FROM generate_series(1, 3) AS n;
+INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
+  SELECT pg_temp.id(4100 + n), pg_temp.id(1), 'student_case', pg_temp.id(4000 + n), 1 FROM generate_series(1, 2) AS n;
 INSERT INTO platform.student_cases(id, organization_id, responsible_sales_membership_id, current_curator_membership_id,
   source_key, student_display_name, target_country, target_degree, program_direction, operational_stage, state, handoff_at,
   current_scope_id, current_scope_version, admissions_direction, pipeline_stage, canonical_client_id, canonical_lead_id,
   created_at, updated_at)
 SELECT pg_temp.id(4000 + n), pg_temp.id(1), pg_temp.id(301), pg_temp.id(301), 'synthetic:a522:' || n,
   CASE n WHEN 1 THEN 'Тест Первый' ELSE 'Тест Второй' END, 'China', 'bachelor', 'CN', 'documents', 'active',
-  statement_timestamp(), pg_temp.id(401), 1, 'CN', 'documents', pg_temp.id(6000 + n), pg_temp.id(7000 + n),
+  statement_timestamp(), pg_temp.id(4100 + n), 1, 'CN', 'documents', pg_temp.id(6000 + n), pg_temp.id(7000 + n),
   statement_timestamp(), statement_timestamp()
 FROM generate_series(1, 2) AS n;
 SET LOCAL session_replication_role = origin;

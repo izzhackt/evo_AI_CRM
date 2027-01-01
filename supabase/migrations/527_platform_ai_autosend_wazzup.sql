@@ -241,7 +241,9 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         AND k.channel IN ('phone', 'whatsapp')
       WHERE w.organization_id = p_organization_id AND w.conversation_id = p_conversation_id
         AND w.normalized_chat_id LIKE '%@c.us'
-        AND k.match_keys && platform_private.person_phone_match_keys('+' || split_part(w.normalized_chat_id, '@', 1)))
+        AND k.match_keys && (platform_private.person_phone_match_keys('+' || split_part(w.normalized_chat_id, '@', 1))
+          || platform_private.person_phone_match_keys(CASE WHEN split_part(w.normalized_chat_id, '@', 1) ~ '^7[0-9]{10}$'
+            THEN '8' || substr(split_part(w.normalized_chat_id, '@', 1), 2) END)))
 $$;
 
 -- Тот же текст в этот чат ещё в пути или с неизвестным итогом: правило `duplicate_of_unresolved` ручного ответа (266).
@@ -303,6 +305,37 @@ BEGIN
   END IF;
   PERFORM platform_private.ai_autosend_cancel_pending(v_row.organization_id, NULL, v_row.id, v_reason);
   RETURN TRUE;
+END
+$$;
+
+-- Захват ночной отправки, брошенный на полпути (CRM перезапустилась, итог не записался): аренда вышла, и работа стоит в
+-- голове очереди этого чата (266: голова своя у каждого чата) — тогда любая следующая отправка в него, в том числе ответ
+-- сотрудника, отказывает («not the next eligible item»). Закрываем так же, как закрыл бы следующий захват именно этой
+-- работы: «неизвестно», ничего не уходит.
+CREATE FUNCTION platform_private.ai_autosend_release_abandoned(p_organization_id UUID)
+RETURNS INTEGER LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE r RECORD; v_released INTEGER := 0;
+BEGIN
+  -- Тот же замок, что берёт захват.
+  PERFORM pg_advisory_xact_lock(hashtextextended('evo:p5b:manual-whatsapp-exact-claim:' || p_organization_id::TEXT, 0));
+  FOR r IN SELECT i.id AS work_item_id, t.id AS attempt_id
+    FROM platform_private.durable_work_items i
+    JOIN platform.manual_send_authorizations a
+      ON a.organization_id = i.organization_id AND a.id = i.manual_send_authorization_id AND a.kind = 'ai_autosend'
+    JOIN platform_private.durable_work_attempts t
+      ON t.organization_id = i.organization_id AND t.work_item_id = i.id AND t.finished_at IS NULL
+    WHERE i.organization_id = p_organization_id AND i.kind = 'manual_whatsapp_send' AND i.state = 'leased'
+      AND t.lease_expires_at <= clock_timestamp()
+    ORDER BY i.queue_message_id LIMIT 20 LOOP
+    BEGIN
+      PERFORM platform_private.p2g_open_unknown_review(r.work_item_id, r.attempt_id, 'worker_lease_expired_before_result',
+        'ai-autosend:lease-expired', platform_private.p3c_request_child_id(r.work_item_id, 'ai-autosend-lease-expired'));
+      v_released := v_released + 1;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'night send could not close an abandoned attempt (%): %', SQLSTATE, SQLERRM;
+    END;
+  END LOOP;
+  RETURN v_released;
 END
 $$;
 
@@ -397,6 +430,19 @@ SELECT pg_temp.a527_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,
       'requested_work_item_id', p_work_item_id);
   END IF;
   -- 325: WhatsApp подключён только на чтение: работа остаётся в очереди нетронутой (ворота отправки).$new$);
+
+-- Брошенный захват освобождается перед выбором головы очереди, и часовой уборкой.
+SELECT pg_temp.a527_replace('platform.claim_manual_whatsapp_send_item(uuid,uuid,integer,text,uuid)',
+  '  -- Find the true per-organization queue head from the durable binding first.',
+  $new$  PERFORM platform_private.ai_autosend_release_abandoned(p_organization_id);
+  -- Find the true per-organization queue head from the durable binding first.$new$);
+SELECT pg_temp.a527_replace('platform_ai_agent.maintenance_v1()',
+  '  -- Первым (до замков строк журнала): авторизованные, но не взятые claim за 2',
+  $new$  -- Захват, брошенный на полпути (до замков строк журнала): не ждём следующей отправки человека.
+  PERFORM platform_private.ai_autosend_release_abandoned(x.organization_id)
+  FROM (SELECT DISTINCT i.organization_id FROM platform_private.durable_work_items i
+    WHERE i.kind = 'manual_whatsapp_send' AND i.state = 'leased' AND i.leased_until <= clock_timestamp()) x;
+  -- Первым (до замков строк журнала): авторизованные, но не взятые claim за 2$new$);
 
 -- 4.4 «Отправлено» и уборка знают подтверждения Wazzup.
 SELECT pg_temp.a527_replace('platform.ai_autosend_record_v1(uuid,uuid,text,text,uuid)',
@@ -521,6 +567,7 @@ REVOKE ALL ON FUNCTION
   platform_private.ai_autosend_unresolved_text(UUID, UUID, UUID, TEXT),
   platform_private.ai_autosend_echo(UUID, UUID),
   platform_private.ai_autosend_claim_blocked(UUID, UUID),
+  platform_private.ai_autosend_release_abandoned(UUID),
   platform_private.ai_autosend_log_channel(),
   platform.ai_agent_channels_v1(UUID),
   platform.ai_agent_channel_set_v1(UUID, TEXT, BOOLEAN),

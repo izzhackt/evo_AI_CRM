@@ -557,6 +557,55 @@ SELECT pg_temp.w_assert(:'m1_on'::JSONB -> 'memory' ->> 'active' = 'true'
   AND :'m1_off'::JSONB -> 'answer' -> 'answer' = 'null'::JSONB AND :'m1_insert'::JSONB ->> 'message' = 'ai_channel_off',
   'channel off hides memory and drafts: ' || :'m1_on' || :'m1_off' || :'m1_insert');
 
+-- 13b. A claim never finished (the CRM restarted) must not block the chat: the seller's next claim in it releases the night
+-- work as «unknown», and the hourly maintenance does the same when nobody sends.
+CREATE FUNCTION pg_temp.w_abandon(p_work UUID) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE platform_private.durable_work_attempts SET claimed_at = clock_timestamp() - INTERVAL '10 minutes',
+    lease_expires_at = clock_timestamp() - INTERVAL '8 minutes' WHERE work_item_id = p_work;
+  UPDATE platform_private.durable_work_items SET leased_until = clock_timestamp() - INTERVAL '8 minutes' WHERE id = p_work;
+  SET LOCAL session_replication_role = origin;
+  UPDATE pgmq.q_platform_work_v1 q SET vt = clock_timestamp() - INTERVAL '1 second' FROM platform_private.durable_work_items i
+    WHERE i.id = p_work AND q.msg_id = i.queue_message_id;
+END
+$$;
+CREATE FUNCTION pg_temp.w_item(p_work UUID) RETURNS TEXT LANGUAGE SQL STABLE AS $$
+  SELECT i.state::TEXT || ':' || COALESCE((SELECT a.outcome::TEXT FROM platform_private.durable_work_attempts a
+    WHERE a.work_item_id = i.id ORDER BY a.attempt_number DESC LIMIT 1), '')
+  FROM platform_private.durable_work_items i WHERE i.id = p_work
+$$;
+SELECT pg_temp.w_inbound('aw-ab1', '996000007054') AS ab1 \gset
+SELECT pg_temp.w_scheduled(:'ab1'::JSONB) AS ab1_d \gset
+SELECT pg_temp.w_authorize(:'ab1_d') AS ab1_auth \gset
+SELECT pg_temp.w_claim((:'ab1_auth'::JSONB ->> 'work_item_id')::UUID) AS ab1_claim \gset
+SELECT pg_temp.w_abandon((:'ab1_auth'::JSONB ->> 'work_item_id')::UUID);
+CREATE FUNCTION pg_temp.w_manual(p_conv UUID, p_text TEXT, p_request UUID) RETURNS JSONB LANGUAGE plpgsql AS $$
+DECLARE v_source UUID := platform_private.ai_latest_inbound(pg_temp.w_id(1), p_conv);
+BEGIN
+  RETURN pg_temp.w_as('admin', format($q$SELECT platform.request_manual_whatsapp_send_with_authorization(%L, %L, %L, NULL,
+    %L, 'staff_chat_reply', %L, %L)$q$, pg_temp.w_id(1), p_conv, v_source, p_text,
+    encode(sha256(convert_to(array_to_json(ARRAY['evo-platform-work-v2', 'manual_whatsapp_send', pg_temp.w_id(1)::TEXT,
+      p_conv::TEXT, v_source::TEXT, 'staff-authored', p_request::TEXT])::TEXT, 'UTF8')), 'hex'), p_request));
+END
+$$;
+SELECT pg_temp.w_manual((:'ab1'::JSONB ->> 'c')::UUID, 'Ассаламу алейкум, отвечает менеджер.', pg_temp.w_id(9101)) AS ab_staff \gset
+SELECT pg_temp.w_claim((:'ab_staff'::JSONB ->> 'work_item_id')::UUID) AS ab_staff_claim \gset
+SELECT pg_temp.w_assert(:'ab1_claim'::JSONB ->> 'claimed' = 'true' AND :'ab_staff_claim'::JSONB ->> 'claimed' = 'true'
+  AND pg_temp.w_item((:'ab1_auth'::JSONB ->> 'work_item_id')::UUID) = 'unknown_manual_review:unknown_result',
+  'an abandoned claim is released by the seller''s own send: ' || :'ab1_claim' || :'ab_staff' || :'ab_staff_claim'
+  || pg_temp.w_item((:'ab1_auth'::JSONB ->> 'work_item_id')::UUID));
+SELECT pg_temp.w_inbound('aw-ab2', '996000007055') AS ab2 \gset
+SELECT pg_temp.w_scheduled(:'ab2'::JSONB) AS ab2_d \gset
+SELECT pg_temp.w_authorize(:'ab2_d') AS ab2_auth \gset
+SELECT pg_temp.w_claim((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID) AS ab2_claim \gset
+SELECT pg_temp.w_assert(:'ab2_claim'::JSONB ->> 'claimed' = 'true', 'the second night claim: ' || :'ab2_claim');
+SELECT pg_temp.w_abandon((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID);
+SELECT pg_temp.w_agent('SELECT platform_ai_agent.maintenance_v1()') AS ab_maintenance \gset
+SELECT pg_temp.w_assert(NOT (:'ab_maintenance'::JSONB ? 'error')
+  AND pg_temp.w_item((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID) = 'unknown_manual_review:unknown_result',
+  'maintenance releases it too: ' || :'ab_maintenance' || pg_temp.w_item((:'ab2_auth'::JSONB ->> 'work_item_id')::UUID));
+
 -- 14. Autosend disabled (the shipped default) refuses «due» altogether.
 SELECT pg_temp.w_inbound('aw-z1', '996000007041') AS z1 \gset
 UPDATE platform_private.ai_autosend_settings SET enabled = FALSE WHERE organization_id = pg_temp.w_id(1);

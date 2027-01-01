@@ -6,7 +6,6 @@ import { isConnectedStudentPortalApi, isPublicStudentRegistrationApi } from "../
 import { EVI_LIMITS } from "../src/lib/portal/evi.ts";
 import { runEviTurn } from "../src/lib/portal/evi-core.ts";
 import { parseProfessionCard } from "../src/lib/portal/professions.ts";
-import { resetEviSlots } from "../src/lib/server/evi/limiter.ts";
 import { readEviApiKey } from "../src/lib/server/evi/messages.ts";
 import { resetEviUniversityCatalog } from "../src/lib/server/evi/universities.ts";
 import { createStudentPortalMobileEviHandler, createStudentPortalMobileEviStatusHandler } from "../src/lib/server/student-portal-mobile-evi-route-handler.ts";
@@ -31,7 +30,10 @@ const GRANTED = { status: "granted", policyVersion: "2026-10-25", decidedAt: "20
 const DECLINED = { ...GRANTED, status: "declined" };
 const OLD_POLICY = { ...GRANTED, policyVersion: "2026-01-01" };
 
-function fakeClient(consent = GRANTED) {
+/** Ответ базы на бронь ответа (`platform.reserve_evi_answer_v1`); сами лимиты проверяет SQL-набор. */
+const RESERVED = () => ({ data: { reserved: true }, error: null });
+
+function fakeClient(consent = GRANTED, reserve = RESERVED) {
   const calls = [];
   return {
     calls,
@@ -40,6 +42,7 @@ function fakeClient(consent = GRANTED) {
         async rpc(name, args) {
           calls.push(name);
           if (name === "portal_ai_consent_get_v1") return { data: consent, error: null };
+          if (name === "reserve_evi_answer_v1") return reserve();
           return { data: null, error: { code: "XX000" } };
         },
       };
@@ -70,8 +73,8 @@ function providerFetch(replyText, log = []) {
 
 const HISTORY = [{ role: "assistant", content: "Привет! Начнём?" }, { role: "user", content: "Начнём!" }];
 
-function harness({ actor = STUDENT, consent = GRANTED, env = ENV, replyText = '{"message":"Что тебе нравится делать?","options":["Рисовать","Считать"],"mood":"talk"}', resolve } = {}) {
-  const state = { resolved: [], clients: [], provider: [], client: fakeClient(consent) };
+function harness({ actor = STUDENT, consent = GRANTED, reserve, env = ENV, replyText = '{"message":"Что тебе нравится делать?","options":["Рисовать","Считать"],"mood":"talk"}', resolve } = {}) {
+  const state = { resolved: [], clients: [], provider: [], client: fakeClient(consent, reserve) };
   const handler = createStudentPortalMobileEviHandler({
     async resolveActor(token) {
       state.resolved.push(token);
@@ -95,7 +98,6 @@ function post(body, headers = { authorization: `Bearer ${TOKEN}` }, contentType 
 }
 
 test.beforeEach(() => {
-  resetEviSlots();
   resetEviUniversityCatalog();
 });
 
@@ -209,7 +211,7 @@ test("happy path: the student's own client is built from the token, the model ge
   });
   assert.deepEqual(state.resolved, [TOKEN]);
   assert.deepEqual(state.clients, [TOKEN], "database reads carry the student's own token");
-  assert.deepEqual(state.client.calls, ["portal_ai_consent_get_v1", "catalog:own-client", "orvis:own-client"], "consent, catalogue and test are read with that one client");
+  assert.deepEqual(state.client.calls, ["portal_ai_consent_get_v1", "reserve_evi_answer_v1", "catalog:own-client", "orvis:own-client"], "consent, slot, catalogue and test go through that one client");
   assert.equal(state.provider.length, 1);
   const [{ url, init }] = state.provider;
   assert.equal(url, "https://api.anthropic.com/v1/messages");
@@ -224,7 +226,7 @@ test("happy path: the student's own client is built from the token, the model ge
 });
 
 test("a tool round: Эви searches the catalogue with the student's own client, and the reply links only what exists", async () => {
-  const client = fakeCatalogClient({ portal_ai_consent_get_v1: () => GRANTED });
+  const client = fakeCatalogClient({ portal_ai_consent_get_v1: () => GRANTED, reserve_evi_answer_v1: () => ({ reserved: true }) });
   const answers = [
     { stop_reason: "tool_use", content: [{ type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "toolu_1", name: "search_universities", input: { country: "MY" } }] },
     {
@@ -277,17 +279,40 @@ test("model failures keep the web's mapping: refusal → invalid, key revoked �
       { env: ENV, sleep: async () => {}, fetch: async () => new Response(JSON.stringify(payload), { status }), ...readers(client) },
     );
     assert.deepEqual(result, { ok: false, reason }, `${status} ${reason}`);
-    resetEviSlots();
   }
 });
 
-test("the rate limit is per student: the 41st answer in ten minutes is «busy», another student is not blocked", async () => {
+test("the database decides the limit: one slot per answer, taken after consent and before the model; a refusal never reaches the model", async () => {
   const first = harness();
-  for (let index = 0; index < 40; index += 1) assert.equal((await (await first.handler(post({ history: HISTORY }))).json()).ok, true, `answer ${index + 1}`);
-  assert.deepEqual(await (await first.handler(post({ history: HISTORY }))).json(), { ok: false, reason: "busy" });
-  assert.equal(first.state.provider.length, 40, "the 41st never reached the model");
-  const other = harness({ actor: { ...STUDENT, authUserId: "b1111111-2222-4333-8444-555555555555" } });
-  assert.equal((await (await other.handler(post({ history: HISTORY }))).json()).ok, true);
+  assert.equal((await (await first.handler(post({ history: HISTORY }))).json()).ok, true);
+  assert.deepEqual(first.state.client.calls.slice(0, 2), ["portal_ai_consent_get_v1", "reserve_evi_answer_v1"]);
+  assert.equal(first.state.client.calls.filter((call) => call === "reserve_evi_answer_v1").length, 1);
+  assert.equal(first.state.provider.length, 1);
+  const refusals = [
+    [() => ({ data: { reserved: false, limit: "window" }, error: null }), { ok: false, reason: "busy" }],
+    // Суточный лимит — то же «busy» с отметкой: выпущенное приложение без неё покажет «подождите», новое — «до завтра».
+    [() => ({ data: { reserved: false, limit: "day" }, error: null }), { ok: false, reason: "busy", untilTomorrow: true }],
+    [() => ({ data: null, error: { code: "42501" } }), { ok: false, reason: "error" }],
+    [() => { throw new Error("network"); }, { ok: false, reason: "error" }],
+    [() => ({ data: { reserved: false, limit: "month" }, error: null }), { ok: false, reason: "error" }],
+    [() => ({ data: "yes", error: null }), { ok: false, reason: "error" }],
+  ];
+  for (const [reserve, expected] of refusals) {
+    const { handler, state } = harness({ reserve });
+    assert.deepEqual(await (await handler(post({ history: HISTORY }))).json(), expected, JSON.stringify(expected));
+    assert.equal(state.provider.length, 0, "no model call without a slot");
+  }
+});
+
+test("no slot is spent when Эви would not answer anyway: broken history, no consent, no key", async () => {
+  for (const options of [{ consent: DECLINED }, { consent: OLD_POLICY }, { env: {} }]) {
+    const { handler, state } = harness(options);
+    assert.equal((await (await handler(post({ history: HISTORY }))).json()).ok, false, JSON.stringify(options));
+    assert.ok(!state.client.calls.includes("reserve_evi_answer_v1"), JSON.stringify(options));
+  }
+  const { handler, state } = harness();
+  assert.equal((await (await handler(post({ history: [{ role: "system", content: "x" }] }))).json()).ok, false);
+  assert.ok(!state.client.calls.includes("reserve_evi_answer_v1"));
 });
 
 test("route contract: a connected Student path for POST (the turn) and GET (the status) only, never public, no look-alikes", () => {
@@ -316,7 +341,7 @@ test("the route file exports exactly POST (the turn) and GET (the status) on the
   assert.match(handler, /resolveStudentPortalBearerActor/u);
   assert.match(handler, /createSupabaseBearerServerClient/u);
   assert.doesNotMatch(handler, /cookies\(|createSupabaseServerClient|console\./u, "no cookie path, no logging");
-  assert.doesNotMatch(handler, /eviSystemPrompt|callEviModel|takeEviSlot/u, "no prompt, model or limiter code of its own");
+  assert.doesNotMatch(handler, /eviSystemPrompt|callEviModel|reserveEviAnswer/u, "no prompt, model or limiter code of its own");
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -413,24 +438,17 @@ test("status: without an injected environment the flag follows the server's proc
   }
 });
 
-test("status: it is read-only - no database client, no model call, no rate slot is spent, and it works for a student who has used up the turn limit", async () => {
+test("status: it is read-only - no database, model or network call, so no answer is spent", async () => {
   const realFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (...args) => { calls.push(args); throw new Error("the status route must not call the network"); };
   try {
-    const first = harness();
-    for (let index = 0; index < 40; index += 1) assert.equal((await (await first.handler(post({ history: HISTORY }))).json()).ok, true);
-    assert.deepEqual(await (await first.handler(post({ history: HISTORY }))).json(), { ok: false, reason: "busy" });
     const { handler } = statusHarness();
     for (let index = 0; index < 5; index += 1) assert.deepEqual(await (await handler(get())).json(), { available: true });
     assert.deepEqual(calls, []);
   } finally {
     globalThis.fetch = realFetch;
   }
-  const handlerSource = read("src/lib/server/student-portal-mobile-evi-route-handler.ts");
-  const status = handlerSource.slice(handlerSource.indexOf("export function createStudentPortalMobileEviStatusHandler"));
-  assert.doesNotMatch(status, /createClient|createSupabase|runTurn|callEviModel|takeEviSlot|cookies\(|console\./u);
-  assert.match(status, /readEviApiKey\(deps\.env \?\? process\.env\) !== null/u);
 });
 
 test("status: the web page and the status route use one key check, so «Эви отвечает» cannot drift between them", () => {

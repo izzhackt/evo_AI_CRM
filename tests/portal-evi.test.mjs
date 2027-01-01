@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   EVI_BEAT,
+  eviFailure,
   EVI_FAILURE_ACTION,
   EVI_LIMITS,
   eviSpeakMs,
@@ -200,7 +201,11 @@ test("a new chat ignores replies that arrive for the old one", () => {
 });
 
 test("every failure has at most one recovery action, and the robot keeps a bounded beat", () => {
-  assert.deepEqual(EVI_FAILURE_ACTION, { error: "retry", busy: "retry", limit: "restart", invalid: "restart", consent: "catalog", unavailable: "catalog" });
+  assert.deepEqual(EVI_FAILURE_ACTION, { error: "retry", busy: "retry", daily: "catalog", limit: "restart", invalid: "restart", consent: "catalog", unavailable: "catalog" });
+  // Суточный лимит сервер присылает как «busy» с отметкой; на экране это отдельный сбой с одним действием «каталог».
+  assert.equal(eviFailure({ ok: false, reason: "busy", untilTomorrow: true }), "daily");
+  assert.equal(eviFailure({ ok: false, reason: "busy" }), "busy");
+  assert.equal(eviFailure({ ok: false, reason: "error" }), "error");
   assert.equal(eviSpeakMs(""), 800);
   assert.equal(eviSpeakMs(Array(10).fill("слово").join(" ")), 1000);
   assert.equal(eviSpeakMs(Array(100).fill("слово").join(" ")), 2400);

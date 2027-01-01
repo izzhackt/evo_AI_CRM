@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Locale } from "../i18n-data.ts";
-import { takeEviSlot } from "../server/evi/limiter.ts";
+import { reserveEviAnswer } from "../server/evi/limiter.ts";
 import { resolveEviLinks } from "../server/evi/links.ts";
 import { callEviModel, eviEffort, EviModelError, eviRequestBody, readEviApiKey, type Env } from "../server/evi/messages.ts";
 import { eviOpening, eviReplySchema, eviSystemPrompt } from "../server/evi/prompt.ts";
@@ -27,14 +27,14 @@ import type { ProfessionCard } from "./professions.ts";
  * согласие, частота и разбор ответа живут только здесь.
  *
  * Порядок проверок — до любого вызова модели: форма и длина истории, согласие на ИИ-помощников (читается заново: страница
- * не проверяет это за действие), ключ Эви в окружении, частота вызовов. В модель уходят только переписка, которую ученик
+ * не проверяет это за действие), ключ Эви в окружении, бронь ответа в базе (лимиты на ученика и на весь Портал). В модель уходят только переписка, которую ученик
  * видит на экране, результат его собственного теста интересов словами (решение владельца 17.11.2026) и то, что Эви сама
  * нашла поиском по опубликованному каталогу вузов (31.12.2026, `server/evi/universities.ts`); дело, документы и профиль —
  * нет. Ничего не сохраняется: разговор живёт, пока открыт кабинет.
  */
 
-/** Только то, что ядру нужно о вошедшем студенте: уровень доступа (согласие, ссылки), идентификатор (частота), организация (каталог). */
-export type EviCoreActor = Readonly<{ accessTier: unknown; authUserId: string; organizationId: string }>;
+/** Только то, что ядру нужно о вошедшем студенте: уровень доступа (согласие, ссылки) и организация (каталог). */
+export type EviCoreActor = Readonly<{ accessTier: unknown; organizationId: string }>;
 
 /**
  * Подмены для проверок: окружение с ключом, сетевой вызов к модели и чтения каталога и теста интересов (они ходят в
@@ -71,7 +71,11 @@ export async function runEviTurn(
 
   const apiKey = readEviApiKey(dependencies.env ?? process.env);
   if (apiKey === null) return { ok: false, reason: "unavailable" };
-  if (!takeEviSlot(actor.authUserId)) return { ok: false, reason: "busy" };
+  // Бронь берётся до вызова модели и не возвращается, если вызов не удался: расход уже мог случиться.
+  const slot = await reserveEviAnswer(client);
+  if (slot === "failed") return { ok: false, reason: "error" };
+  if (slot === "window") return { ok: false, reason: "busy" };
+  if (slot === "day") return { ok: false, reason: "busy", untilTomorrow: true };
 
   try {
     const [cards, orvis] = await Promise.all([

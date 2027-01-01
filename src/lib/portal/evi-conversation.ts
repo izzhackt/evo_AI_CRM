@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { EVI_LIMITS, type EviActionResult, type EviFailure, type EviLink, type EviMood, type EviResult, type EviTurn } from "./evi.ts";
+import { eviFailure, EVI_LIMITS, type EviActionResult, type EviFailure, type EviLink, type EviMood, type EviResult, type EviTurn } from "./evi.ts";
 import type { PortalStrings } from "./i18n.ts";
 import { eviSnapshot, restoredEviFailure, type EviMemory, type EviSnapshot } from "./evi-memory.ts";
 
@@ -75,7 +75,7 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
       const result = await call(turns);
       if (epochRef.current !== mine) return;
       settle();
-      if (!result.ok) { setFailure(result.reason); return; }
+      if (!result.ok) { setFailure(eviFailure(result)); return; }
       const { message, mood, options: next, multi, results, links } = result.answer;
       setMessages((current) => [...current, { role: "assistant", text: message, mood, results, links, fresh: true }]);
       setOptions({ options: next, multi });

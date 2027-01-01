@@ -444,7 +444,7 @@ SELECT pg_temp.k_assert(
     FROM jsonb_array_elements(:'pk_summary'::JSONB -> 'summary' -> 'items') e),
   'summary: ' || :'pk_summary');
 SELECT pg_temp.k_as('admin', format('SELECT platform.ai_agent_autosend_log_v1(%L)', pg_temp.k_id(1))) AS pk_log2 \gset
-SELECT pg_temp.k_assert((SELECT e -> 'parts' -> 2 ->> 'reasonRu' = 'Не отправлено: предыдущая часть не ушла'
+SELECT pg_temp.k_assert((SELECT e -> 'parts' -> 2 ->> 'reasonRu' = 'Предыдущая часть пакета не ушла'
     AND e -> 'parts' -> 0 ->> 'reasonRu' IS NULL
   FROM jsonb_array_elements(:'pk_log2'::JSONB -> 'items') e WHERE e ->> 'id' = :'d1'), 'journal reasons: ' || :'pk_log2');
 

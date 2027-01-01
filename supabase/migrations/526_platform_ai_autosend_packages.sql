@@ -393,7 +393,7 @@ SELECT pg_temp.a526_replace('platform_private.ai_autosend_log_json(platform_priv
 SELECT pg_temp.a526_replace('platform_private.ai_autosend_reason_ru(text)',
   $old$    ELSE 'Пропущено агентом'$old$,
   $new$    WHEN 'package_unavailable' THEN 'Пакет для автоответа недоступен'
-    WHEN 'previous_part' THEN 'Не отправлено: предыдущая часть не ушла'
+    WHEN 'previous_part' THEN 'Предыдущая часть пакета не ушла'
     ELSE 'Пропущено агентом'$new$);
 
 -- Утренняя сводка: сколько частей пакета ушло к отправленным ответам этого чата за ночь. NULL — пакета не было.

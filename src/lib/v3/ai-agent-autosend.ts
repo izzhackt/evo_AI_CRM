@@ -290,6 +290,8 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   channel_down: "Канал Wazzup не в работе",
   instagram_comment: "Комментарий в Instagram, а не личное сообщение",
   duplicate_of_unresolved: "Тот же текст уже отправлялся, а итог неизвестен",
+  package_unavailable: "Пакет для автоответа недоступен",
+  previous_part: "Предыдущая часть пакета не ушла",
   no_consent: "Нет согласия на передачу текстов провайдерам ИИ",
   ai_consent_missing: "Студент не дал согласия на ИИ-помощников",
   paused: "Автоответчик на паузе",

@@ -1074,15 +1074,19 @@ test("the database's board steps are exactly the admissions board files, country
 // Миграция ищется по названию (её номер временный).
 test("the night mode's new skip reasons and the channel-off code are the same in the database and in the interface", () => {
   const directory = new URL("../supabase/migrations/", import.meta.url);
-  const file = readdirSync(directory).find((name) => name.endsWith("_platform_ai_autosend_wazzup.sql"));
-  const source = readFileSync(new URL(file, directory), "utf8");
-  const start = source.search(/SELECT pg_temp\.a\d+_replace\('platform_private\.ai_autosend_reason_ru\(text\)'/u);
-  assert.notEqual(start, -1, "the migration extends the skip reasons");
-  const words = source.slice(start, source.indexOf("ELSE 'Пропущено агентом'$new$"));
-  const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
-  assert.deepEqual(pairs.map(([code]) => code).sort(),
+  const migration = (suffix) => readFileSync(new URL(readdirSync(directory).find((name) => name.endsWith(suffix)), directory), "utf8");
+  const added = (source) => {
+    const start = source.search(/SELECT pg_temp\.a\d+_replace\('platform_private\.ai_autosend_reason_ru\(text\)'/u);
+    assert.notEqual(start, -1, "the migration extends the skip reasons");
+    const words = source.slice(start, source.indexOf("ELSE 'Пропущено агентом'$new$", start));
+    const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
+    for (const [code, text] of pairs) assert.equal(AI_AUTOSEND_REASON_RU[code], text, code);
+    return pairs.map(([code]) => code).sort();
+  };
+  const source = migration("_platform_ai_autosend_wazzup.sql");
+  assert.deepEqual(added(source),
     ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "duplicate_of_unresolved", "instagram_comment"]);
-  for (const [code, text] of pairs) assert.equal(AI_AUTOSEND_REASON_RU[code], text, code);
+  assert.deepEqual(added(migration("_platform_ai_autosend_packages.sql")), ["package_unavailable", "previous_part"]);
   assert.match(source, new RegExp(`RAISE EXCEPTION '${AI_CHANNEL_OFF_CODE}' USING ERRCODE = '42501'`, "u"));
   assert.equal(AI_WINDOW_UNAVAILABLE[AI_CHANNEL_OFF_CODE], AI_AUTOSEND_REASON_RU.channel_off + ".");
 });

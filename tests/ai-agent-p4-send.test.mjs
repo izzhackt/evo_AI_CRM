@@ -625,6 +625,28 @@ test("wazzup: a refused send is recorded with its own code, a timeout stays unkn
   assert.equal(unconfigured.sent.length, 0);
 });
 
+test("wazzup: the agent repeating a decision after an unknown outcome never reaches Wazzup a second time", async () => {
+  // Что ответит база на повтор: итог записан — решение unknown; запись не прошла — решение ещё authorized, работа в ручной проверке.
+  for (const [label, recordFails, row, expected] of [
+    ["recorded", false, replayRow("unknown", "unknown_manual_review"), { error: { code: "already_finished", status: "unknown" } }],
+    ["record failed", true, replayRow("authorized", "unknown_manual_review"),
+      { error: { code: "in_progress", workState: "unknown_manual_review" } }],
+  ]) {
+    const wazzup = fakeWazzup({ sendError: new PlatformWazzupProviderError("provider_timeout", "unknown") });
+    let authorizations = 0;
+    const run = harness({ wazzup, database: wazzupDatabase({
+      ai_autosend_authorize_v1: () => ({ data: ++authorizations === 1 ? authorizedRow() : row, error: null }),
+      ai_autosend_record_v1: () => (recordFails ? { data: null, error: { code: "XX000" } } : { data: { recorded: true }, error: null }),
+    }) });
+    const first = await run.handler(signed());
+    assert.equal(first.status, recordFails ? 503 : 200, label);
+    const again = await run.handler(signed());
+    assert.equal(again.status, 409, label);
+    assert.deepEqual(await again.json(), expected, label);
+    assert.equal(wazzup.sent.length, 1, label);
+  }
+});
+
 test("wazzup: the database refusing authorize or claim means nothing is sent", async () => {
   const refused = fakeWazzup();
   const authorize = harness({ wazzup: refused, database: wazzupDatabase({

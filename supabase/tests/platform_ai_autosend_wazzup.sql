@@ -4,7 +4,9 @@
 -- Proves: both new switches ship off (Instagram channel, Wazzup auto-send permission); with any switch off no send
 -- authorization is claimed and no attempt is made; a switch flipped between authorize and claim cancels the decision;
 -- shadow journals without the permission; the happy path sends once and the echo (even one that arrives first) is not a
--- staff reply; partner chats and Instagram comments get no night answer; the day assistant refuses a switched-off channel.
+-- staff reply; partner chats (also by a partner contact alone) and Instagram comments get no night answer; turning staff
+-- sending off drops the night permission; a fresh unknown result holds the chat, an old one does not; the day assistant,
+-- memory and drafts refuse a switched-off channel.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 \echo AUTOSEND_WAZZUP_SUITE_START
@@ -361,6 +363,22 @@ SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agents_power_set_v1(%L, 
 SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-f6', '996000007016')) AS f6 \gset
 SELECT pg_temp.w_flip_blocks(:'f6', 'SELECT pg_temp.w_message(''aw-staff-1'', ''996000007016'', ''Добрый вечер, это менеджер'', FALSE, TRUE)',
   'staff_active');
+SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-f7', '996000007017')) AS f7 \gset
+SELECT pg_temp.w_flip_blocks(:'f7', format('UPDATE platform_private.ai_autosend_settings SET enabled = FALSE
+  WHERE organization_id = %L', pg_temp.w_id(1)), 'disabled');
+UPDATE platform_private.ai_autosend_settings SET enabled = TRUE WHERE organization_id = pg_temp.w_id(1);
+SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-f8', '996000007018')) AS f8 \gset
+SELECT pg_temp.w_flip_blocks(:'f8', format('UPDATE platform_private.ai_autosend_settings SET shadow_mode = TRUE
+  WHERE organization_id = %L', pg_temp.w_id(1)), 'shadow_mode');
+UPDATE platform_private.ai_autosend_settings SET shadow_mode = FALSE WHERE organization_id = pg_temp.w_id(1);
+SELECT pg_temp.w_inbound('aw-f9', '996000007019') AS f9 \gset
+SELECT pg_temp.w_scheduled(:'f9'::JSONB) AS f9_d \gset
+SELECT pg_temp.w_flip_blocks(:'f9_d', format('INSERT INTO platform_private.ai_autosend_exclusions
+  (conversation_id, organization_id, created_by) VALUES (%L, %L, %L)', :'f9'::JSONB ->> 'c', pg_temp.w_id(1),
+  pg_temp.w_id(301)), 'excluded');
+SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-f10', '996000007020')) AS f10 \gset
+SELECT pg_temp.w_flip_blocks(:'f10', 'SELECT pg_temp.w_message(''aw-client-2'', ''996000007020'', ''Ещё вопрос'')',
+  'not_latest');
 
 -- A switch flipped before authorize: refused there, no work at all.
 SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-g1', '996000007021')) AS g1 \gset
@@ -401,6 +419,21 @@ SELECT pg_temp.w_due(:'p1'::JSONB) AS p1_due \gset
 SELECT pg_temp.w_due(:'p2'::JSONB) AS p2_due \gset
 SELECT pg_temp.w_assert(:'p1_due'::JSONB ->> 'reasonCode' = 'b2b_chat' AND :'p2_due'::JSONB ->> 'reasonCode' = 'b2b_chat',
   'partner chats: ' || :'p1_due' || :'p2_due');
+SELECT pg_temp.w_inbound('aw-p3', '996000007033') AS p3 \gset
+SELECT pg_temp.w_inbound('aw-p4', '996000007034') AS p4 \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.b2b_partners (id, organization_id, name, name_key, kind, source)
+  VALUES (pg_temp.w_id(7778), pg_temp.w_id(1), 'Агентство «Пример»', 'агентство пример', 'agency', 'manual');
+INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys, added_by_agent)
+  VALUES (pg_temp.w_id(1), pg_temp.w_id(7778), 'phone', '+996 000 007 033', ARRAY['+996000007033'], FALSE),
+  (pg_temp.w_id(1), pg_temp.w_id(7778), 'whatsapp', '+996 000 007 034', ARRAY['+996000007034'], TRUE);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_due(:'p3'::JSONB) AS p3_due \gset
+SELECT pg_temp.w_due(:'p4'::JSONB) AS p4_due \gset
+SELECT pg_temp.w_assert((SELECT c.canonical_lead_id IS NOT NULL FROM platform.communication_conversations c
+    WHERE c.id = (:'p3'::JSONB ->> 'c')::UUID)
+  AND :'p3_due'::JSONB ->> 'reasonCode' = 'b2b_chat' AND :'p4_due'::JSONB ->> 'status' = 'considering',
+  'a partner contact without a link; an agent-found contact does not count: ' || :'p3_due' || :'p4_due');
 
 -- 10. Instagram is off after the migration: no answer, no ticket, not polled; the admin switches it on.
 SELECT pg_temp.w_inbound('aw-i1', 'Aidana.Night_01', TRUE) AS i1 \gset
@@ -429,7 +462,66 @@ SELECT pg_temp.w_inbound('aw-c1', 'commenter_aw', TRUE, 'Китай', '{"instPos
 SELECT pg_temp.w_due(:'c1'::JSONB) AS c1_due \gset
 SELECT pg_temp.w_assert(:'c1_due'::JSONB ->> 'reasonCode' = 'instagram_comment', 'comment: ' || :'c1_due');
 
--- 11. Autosend disabled (the shipped default) refuses «due» altogether.
+-- 11. Turning staff sending off drops the night permission; turning it on again does not restore it.
+SELECT pg_temp.w_scheduled(pg_temp.w_inbound('aw-q1', '996000007051')) AS q1 \gset
+SELECT pg_temp.w_send_switch(FALSE);
+SELECT pg_temp.w_send_switch(TRUE);
+SELECT pg_temp.w_authorize(:'q1') AS q1_auth \gset
+SELECT pg_temp.w_assert(:'q1_auth'::JSONB ->> 'reason' = 'auto_send_off' AND (SELECT NOT s.ai_autosend_enabled
+    AND s.send_enabled FROM platform_private.whatsapp_transport_state s WHERE s.organization_id = pg_temp.w_id(1)),
+  'send off drops the night permission: ' || :'q1_auth');
+SELECT pg_temp.w_autosend_switch(TRUE);
+
+-- 12. An unknown Wazzup result holds the chat only while fresh: there is no read-back that could settle it.
+SELECT pg_temp.w_inbound('aw-u1', '996000007052') AS u1 \gset
+SELECT pg_temp.w_scheduled(:'u1'::JSONB) AS u1_d \gset
+SELECT pg_temp.w_authorize(:'u1_d') AS u1_auth \gset
+SELECT pg_temp.w_claim((:'u1_auth'::JSONB ->> 'work_item_id')::UUID) AS u1_claim \gset
+SELECT pg_temp.w_svc(format('SELECT platform.finish_manual_wazzup_send_v1(%L, %L, %L, %L, ''unknown_result'',
+  ''provider_timeout'', NULL, NULL, %L)', pg_temp.w_id(1), :'u1_claim'::JSONB ->> 'work_item_id',
+  :'u1_claim'::JSONB ->> 'attempt_id', :'u1_claim'::JSONB ->> 'manual_send_authorization_id', gen_random_uuid())) AS u1_finish \gset
+SELECT pg_temp.w_svc(format('SELECT platform.ai_autosend_record_v1(%L, %L, ''unknown'', ''provider_timeout'', %L)',
+  pg_temp.w_id(1), :'u1_d', gen_random_uuid())) AS u1_record \gset
+SELECT pg_temp.w_inbound('aw-u2', '996000007052', FALSE, 'А сроки подачи?') AS u2 \gset
+SELECT pg_temp.w_due(:'u2'::JSONB) AS u2_due \gset
+SET LOCAL session_replication_role = replica;
+UPDATE platform.manual_send_authorizations SET authorized_at = clock_timestamp() - INTERVAL '20 minutes'
+  WHERE id = (:'u1_claim'::JSONB ->> 'manual_send_authorization_id')::UUID;
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.w_inbound('aw-u3', '996000007052', FALSE, 'Вы здесь?') AS u3 \gset
+SELECT pg_temp.w_due(:'u3'::JSONB) AS u3_due \gset
+SELECT pg_temp.w_assert(:'u1_record'::JSONB ->> 'status' = 'unknown' AND :'u2_due'::JSONB ->> 'reasonCode' = 'staff_active'
+  AND :'u3_due'::JSONB ->> 'status' = 'considering', 'unknown: ' || :'u1_finish' || :'u2_due' || :'u3_due');
+
+-- 13. A switched-off channel shows no chat memory and no saved draft, and a draft cannot be inserted.
+UPDATE platform_private.ai_settings SET memory_enabled = TRUE WHERE organization_id = pg_temp.w_id(1);
+SELECT pg_temp.w_inbound('aw-m1', '996000007053') AS m1 \gset
+INSERT INTO platform_private.ai_answers (organization_id, conversation_id, source_message_id, intent,
+  knowledge_fingerprint, status, result, model)
+SELECT s.organization_id, (:'m1'::JSONB ->> 'c')::UUID, (:'m1'::JSONB ->> 'm')::UUID, 'reply',
+  platform_private.ai_knowledge_fingerprint(s), 'ready', '{"reply": "Здравствуйте!"}'::JSONB, 'claude-haiku-5-5'
+FROM platform_private.ai_settings s WHERE s.organization_id = pg_temp.w_id(1) RETURNING id AS m1_answer \gset
+CREATE FUNCTION pg_temp.w_window(p_conv TEXT) RETURNS JSONB LANGUAGE SQL AS $$
+  SELECT jsonb_build_object(
+    'memory', pg_temp.w_as('admin', format('SELECT platform.ai_agent_memory_v1(%L, %L)', pg_temp.w_id(1), p_conv)),
+    'answer', pg_temp.w_as('admin', format('SELECT platform.ai_agent_answer_current_v1(%L, %L, NULL)', pg_temp.w_id(1), p_conv)))
+$$;
+SELECT pg_temp.w_window(:'m1'::JSONB ->> 'c') AS m1_on \gset
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', FALSE)', pg_temp.w_id(1)));
+SELECT pg_temp.w_window(:'m1'::JSONB ->> 'c') AS m1_off \gset
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_answer_insert_v1(%L, %L, ''reply'')', pg_temp.w_id(1),
+  :'m1_answer')) AS m1_insert \gset
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_channel_set_v1(%L, ''whatsapp'', TRUE)', pg_temp.w_id(1)));
+SELECT pg_temp.w_as('admin', format('SELECT platform.ai_agent_answer_insert_v1(%L, %L, ''reply'')', pg_temp.w_id(1),
+  :'m1_answer')) AS m1_insert_on \gset
+SELECT pg_temp.w_assert(:'m1_insert_on'::JSONB ->> 'text' = 'Здравствуйте!', 'insert with the channel on: ' || :'m1_insert_on');
+SELECT pg_temp.w_assert(:'m1_on'::JSONB -> 'memory' ->> 'active' = 'true'
+  AND :'m1_on'::JSONB -> 'answer' -> 'answer' ->> 'answerId' = :'m1_answer'
+  AND :'m1_off'::JSONB -> 'memory' ->> 'active' = 'false' AND :'m1_off'::JSONB -> 'memory' ->> 'interestDue' = 'false'
+  AND :'m1_off'::JSONB -> 'answer' -> 'answer' = 'null'::JSONB AND :'m1_insert'::JSONB ->> 'message' = 'ai_channel_off',
+  'channel off hides memory and drafts: ' || :'m1_on' || :'m1_off' || :'m1_insert');
+
+-- 14. Autosend disabled (the shipped default) refuses «due» altogether.
 SELECT pg_temp.w_inbound('aw-z1', '996000007041') AS z1 \gset
 UPDATE platform_private.ai_autosend_settings SET enabled = FALSE WHERE organization_id = pg_temp.w_id(1);
 SELECT pg_temp.w_due(:'z1'::JSONB) AS z1_due \gset

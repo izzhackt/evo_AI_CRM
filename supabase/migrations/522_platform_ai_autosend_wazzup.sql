@@ -29,6 +29,7 @@ BEGIN
     OR to_regprocedure('platform_private.ai_admin_actor(uuid)') IS NULL
     OR to_regprocedure('platform.whatsapp_transport_send_v1(uuid,boolean,uuid)') IS NULL
     OR to_regclass('platform_private.b2b_partner_conversations') IS NULL
+    OR to_regclass('platform_private.b2b_partner_contacts') IS NULL
     OR to_regclass('platform_private.wazzup_send_bindings') IS NULL THEN
     RAISE EXCEPTION 'a522_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
@@ -124,10 +125,14 @@ ALTER TABLE platform_private.wazzup_operator_events ADD CONSTRAINT wazzup_operat
   CHECK (action IN ('transport.configure', 'channel.bind', 'key.provision', 'send.configure', 'instagram.bind',
     'autosend.configure'));
 
--- Смена пути WhatsApp сбрасывает оба разрешения: отправки и автоответов.
+-- Смена пути WhatsApp сбрасывает оба разрешения: отправки и автоответов. Выключение отправки тоже снимает разрешение
+-- автоответов: включить обратно отправку сотрудников не значит снова разрешить ночь.
 SELECT pg_temp.a522_replace('platform.whatsapp_transport_configure_v1(uuid,text,boolean,boolean,uuid)',
   'send_enabled = FALSE, version = s.version + 1',
   'send_enabled = FALSE, ai_autosend_enabled = FALSE, version = s.version + 1');
+SELECT pg_temp.a522_replace('platform.whatsapp_transport_send_v1(uuid,boolean,uuid)',
+  'SET send_enabled = p_enabled, version = s.version + 1',
+  'SET send_enabled = p_enabled, ai_autosend_enabled = s.ai_autosend_enabled AND p_enabled, version = s.version + 1');
 
 CREATE FUNCTION platform.whatsapp_transport_ai_autosend_v1(p_organization_id UUID, p_enabled BOOLEAN, p_request_id UUID)
 RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
@@ -210,7 +215,9 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND COALESCE(jsonb_typeof(e.raw_payload -> 'instPost'), 'null') <> 'null')
 $$;
 
--- Партнёрский чат: единый помощник ночью его не берёт (им занимается B2B-агент). Намеренно осторожно.
+-- Партнёрский чат: единый помощник ночью его не берёт (им занимается B2B-агент). Намеренно осторожно: номер или Instagram
+-- из контактов «Партнёров» партнёрский и без связки — чат с открытой карточкой связка не берёт (514). Контакты, найденные
+-- агентом, как и там, не в счёт.
 CREATE FUNCTION platform_private.ai_autosend_partner_chat(p_organization_id UUID, p_conversation_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations pc
@@ -220,6 +227,18 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         AND (l.id = c.canonical_lead_id OR (l.client_id = c.canonical_client_id AND l.lifecycle_state = 'open'))
       WHERE c.organization_id = p_organization_id AND c.id = p_conversation_id
         AND (l.stage_key = 'partnership' OR platform_private.lead_is_partner(c.organization_id, l.id)))
+    OR EXISTS (SELECT 1 FROM platform_private.wazzup_chat_bindings b
+      JOIN platform_private.b2b_partner_contacts k ON k.organization_id = b.organization_id AND NOT k.added_by_agent
+      WHERE b.organization_id = p_organization_id AND b.conversation_id = p_conversation_id
+        AND CASE WHEN b.chat_digits LIKE 'ig:%' THEN k.channel = 'instagram' AND b.chat_digits = ANY (k.match_keys)
+          ELSE k.channel IN ('phone', 'whatsapp')
+            AND k.match_keys && platform_private.person_phone_match_keys('+' || b.chat_digits) END)
+    OR EXISTS (SELECT 1 FROM platform_private.waha_direct_chat_bindings w
+      JOIN platform_private.b2b_partner_contacts k ON k.organization_id = w.organization_id AND NOT k.added_by_agent
+        AND k.channel IN ('phone', 'whatsapp')
+      WHERE w.organization_id = p_organization_id AND w.conversation_id = p_conversation_id
+        AND w.normalized_chat_id LIKE '%@c.us'
+        AND k.match_keys && platform_private.person_phone_match_keys('+' || split_part(w.normalized_chat_id, '@', 1)))
 $$;
 
 -- Сообщение в чате — это наш же ночной ответ, записанный эхом Wazzup раньше, чем завершилась отправка.
@@ -357,6 +376,13 @@ SELECT pg_temp.a522_replace('platform_private.ai_autosend_staff_signal(uuid,uuid
   $old$            AND a.kind = 'ai_autosend'))$old$,
   $new$            AND a.kind = 'ai_autosend')
         AND NOT platform_private.ai_autosend_echo(m.organization_id, m.id))$new$);
+-- Wazzup не подтверждает неизвестный итог (сверка чтением есть только у WAHA): «unknown» держит чат, только пока свежий.
+SELECT pg_temp.a522_replace('platform_private.ai_autosend_staff_signal(uuid,uuid,timestamp with time zone,uuid)',
+  $old$(s.status = 'unknown' AND NOT s.readback_settled))$old$,
+  $new$(s.status = 'unknown' AND NOT s.readback_settled
+          AND (s.authorized_at > p_since OR NOT EXISTS (SELECT 1 FROM platform.communication_conversations wc
+            WHERE wc.organization_id = p_organization_id AND wc.id = p_conversation_id
+              AND wc.wazzup_channel_id IS NOT NULL))))$new$);
 SELECT pg_temp.a522_replace('platform_private.ai_autosend_message_view(platform.communication_messages)',
   $old$    WHEN p_message.direction = 'inbound' THEN 'client'$old$,
   $new$    WHEN p_message.direction = 'inbound' THEN 'client'
@@ -413,6 +439,24 @@ SELECT pg_temp.a522_replace('platform_ai_agent.memory_context_v1(uuid,text,integ
 SELECT pg_temp.a522_replace('platform_ai_agent.memory_context_v1(uuid,text,integer)',
   '''reason'', ''wazzup_ai_off'');',
   '''reason'', CASE WHEN platform_private.ai_channel_enabled(v_org, p_conversation_id) THEN ''wazzup_ai_off'' ELSE ''ai_channel_off'' END);');
+SELECT pg_temp.a522_replace('platform.ai_agent_memory_v1(uuid,uuid)',
+  $old$v_gate AND v_allowed$old$,
+  $new$v_gate AND v_allowed AND platform_private.ai_channel_enabled(p_organization_id, p_conversation_id)$new$, 3);
+SELECT pg_temp.a522_replace('platform.ai_agent_answer_current_v1(uuid,uuid,text)',
+  '  SELECT * INTO v_answer FROM platform_private.ai_answers a',
+  $new$  -- Ночной режим: помощник выключен для этого канала — старый черновик не показывается.
+  IF NOT platform_private.ai_channel_enabled(p_organization_id, p_conversation_id) THEN
+    RETURN jsonb_build_object('answer', NULL, 'latestInboundMessageId', v_latest, 'lastMessageDirection', v_last_direction,
+      'consentRecorded', v_settings.gemini_consent_at IS NOT NULL, 'studentAiAllowed', TRUE);
+  END IF;
+  SELECT * INTO v_answer FROM platform_private.ai_answers a$new$);
+SELECT pg_temp.a522_replace('platform.ai_agent_answer_insert_v1(uuid,uuid,text)',
+  '  v_settings := platform_private.ai_settings_row(p_organization_id);',
+  $new$  -- Ночной режим: помощник выключен для этого канала — черновик не вставляется.
+  IF NOT platform_private.ai_channel_enabled(p_organization_id, v_answer.conversation_id) THEN
+    RAISE EXCEPTION 'ai_channel_off' USING ERRCODE = '42501';
+  END IF;
+  v_settings := platform_private.ai_settings_row(p_organization_id);$new$);
 SELECT pg_temp.a522_replace('platform_ai_agent.autosend_summary_context_v1(uuid,text,integer)',
   $old$    AND platform_private.ai_agent_conversation_ai_allowed(c.organization_id, c.id)$old$,
   $new$    AND platform_private.ai_assistant_consent_allowed(c.organization_id, c.id)

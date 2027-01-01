@@ -286,7 +286,8 @@ CREATE FUNCTION pg_temp.k_item(p_id TEXT) RETURNS JSONB LANGUAGE SQL AS $$
   SELECT e FROM jsonb_array_elements(pg_temp.k_items() -> 'items') e WHERE e ->> 'id' = p_id
 $$;
 CREATE FUNCTION pg_temp.k_allow(p_who TEXT, p_id TEXT, p_on BOOLEAN) RETURNS JSONB LANGUAGE SQL AS $$
-  SELECT pg_temp.k_as(p_who, format('SELECT platform.ai_agent_auto_package_set_v1(%L, %L, %L)', pg_temp.k_id(1), p_id, p_on))
+  SELECT pg_temp.k_as(p_who, format('SELECT platform.ai_agent_auto_package_set_v1(%L, %L, %L, %L)', pg_temp.k_id(1), p_id,
+    p_on, pg_temp.k_item(p_id) ->> 'version'))
 $$;
 
 -- The operator allows night auto replies through Wazzup for this synthetic organization.
@@ -518,6 +519,51 @@ SELECT pg_temp.k_assert((SELECT s.counts ->> 'packages' = '2' AND s.counts ->> '
     FROM platform_private.ai_autosend_summaries s WHERE s.organization_id = pg_temp.k_id(1)),
   'summary: ' || :'pk_summary' || (SELECT s.counts::TEXT FROM platform_private.ai_autosend_summaries s
     WHERE s.organization_id = pg_temp.k_id(1)));
+
+-- 7b. Whatever is switched off between the answer and the files stops them; the night ending does too.
+CREATE FUNCTION pg_temp.k_part_stops(p_chat TEXT, p_flip TEXT, p_revert TEXT, p_reason TEXT) RETURNS VOID
+LANGUAGE plpgsql AS $$
+DECLARE v_in JSONB; v_decision UUID; a JSONB;
+BEGIN
+  v_in := pg_temp.k_inbound('pk-flip-' || p_chat, p_chat);
+  v_decision := pg_temp.k_answered(v_in, pg_temp.k_pk());
+  EXECUTE replace(p_flip, '{c}', v_in ->> 'c');
+  a := pg_temp.k_part_auth(v_decision, 1);
+  EXECUTE replace(p_revert, '{c}', v_in ->> 'c');
+  PERFORM pg_temp.k_assert(a ->> 'reason' = p_reason, p_reason || ': ' || a || ' ' || pg_temp.k_parts(v_decision));
+END
+$$;
+CREATE TEMP TABLE pk_flip_package AS SELECT :'pk_p1'::TEXT AS id;
+CREATE FUNCTION pg_temp.k_pk() RETURNS TEXT LANGUAGE SQL STABLE AS $$ SELECT id FROM pk_flip_package $$;
+SELECT pg_temp.k_part_stops('996000009101',
+  format('SELECT pg_temp.k_as(''admin'', %L)', format('SELECT platform.ai_agents_power_set_v1(%L, TRUE)', pg_temp.k_id(1))),
+  format('SELECT pg_temp.k_as(''admin'', %L)', format('SELECT platform.ai_agents_power_set_v1(%L, FALSE)', pg_temp.k_id(1))),
+  'agents_off');
+SELECT pg_temp.k_part_stops('996000009102',
+  format('INSERT INTO platform_private.ai_autosend_exclusions (conversation_id, organization_id, created_by)
+    VALUES (''{c}'', %L, %L)', pg_temp.k_id(1), pg_temp.k_id(301)),
+  'DELETE FROM platform_private.ai_autosend_exclusions WHERE conversation_id = ''{c}''', 'excluded');
+SELECT pg_temp.k_part_stops('996000009103',
+  format('UPDATE platform_private.ai_autosend_settings SET shadow_mode = TRUE WHERE organization_id = %L', pg_temp.k_id(1)),
+  format('UPDATE platform_private.ai_autosend_settings SET shadow_mode = FALSE WHERE organization_id = %L', pg_temp.k_id(1)),
+  'shadow_mode');
+SELECT schedule::TEXT AS pk_schedule FROM platform_private.ai_autosend_settings
+  WHERE organization_id = pg_temp.k_id(1) \gset
+SELECT pg_temp.k_part_stops('996000009104',
+  format('UPDATE platform_private.ai_autosend_settings SET schedule = ''{}'' WHERE organization_id = %L', pg_temp.k_id(1)),
+  format('UPDATE platform_private.ai_autosend_settings SET schedule = %L WHERE organization_id = %L', :'pk_schedule',
+    pg_temp.k_id(1)), 'outside_interval');
+-- The package is edited and allowed again before the files go: the old copy does not leave.
+SELECT pg_temp.k_inbound('pk-edit', '996000009105') AS ce \gset
+SELECT pg_temp.k_answered(:'ce'::JSONB, :'pk_p1') AS de \gset
+SELECT k.version AS pk_edit_v FROM platform_private.kb_nodes k WHERE k.id = :'pk_p1' \gset
+SELECT pg_temp.k_save(301, jsonb_build_object('id', :'pk_p1', 'expectedVersion', :pk_edit_v, 'title', 'Китай документы',
+  'body', 'Новый список документов.', 'files', (SELECT jsonb_agg(jsonb_build_object('id', a.id) ORDER BY a.position)
+    FROM platform_private.quick_reply_attachments a WHERE a.node_id = :'pk_p1'))) AS pk_edit \gset
+SELECT pg_temp.k_allow('admin', :'pk_p1', TRUE) AS pk_re \gset
+SELECT pg_temp.k_part_auth(:'de', 1) AS de_a \gset
+SELECT pg_temp.k_assert(pg_temp.k_item(:'pk_p1') ->> 'state' = 'allowed' AND :'de_a'::JSONB ->> 'reason' = 'package_unavailable',
+  'edited and allowed again: ' || :'pk_edit' || :'de_a' || pg_temp.k_parts(:'de'));
 
 -- 8. Only the app server reaches the delivery functions.
 SELECT pg_temp.k_assert(has_function_privilege('service_role', 'platform.ai_autosend_part_authorize_v1(uuid,uuid,integer,text,text,uuid)', 'EXECUTE')

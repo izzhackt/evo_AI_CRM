@@ -81,7 +81,8 @@ CREATE FUNCTION platform_private.ai_autosend_part_check(p_log platform_private.a
   p_part platform_private.ai_autosend_parts, p_exclude_authorization UUID)
 RETURNS TEXT LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_settings platform_private.ai_autosend_settings; v_conv platform.communication_conversations;
-  v_msg platform.communication_messages; v_reason TEXT; v_content JSONB; v_now TIMESTAMPTZ := clock_timestamp();
+  v_msg platform.communication_messages; v_reason TEXT; v_content JSONB; v_window JSONB;
+  v_now TIMESTAMPTZ := clock_timestamp();
 BEGIN
   v_settings := platform_private.ai_autosend_settings_row(p_log.organization_id);
   IF NOT v_settings.enabled OR NOT EXISTS (SELECT 1 FROM platform.organizations o
@@ -141,13 +142,20 @@ BEGIN
     least(v_msg.created_at, v_now - INTERVAL '15 minutes'), p_exclude_authorization) THEN
     RETURN 'staff_active';
   END IF;
+  -- Ночь кончилась — днём ничего не уходит само, в том числе остаток пакета.
+  v_window := platform_private.ai_autosend_window(v_settings, v_now);
+  IF NOT (v_window ->> 'inside')::BOOLEAN
+    OR (v_window ->> 'intervalStart')::TIMESTAMPTZ IS DISTINCT FROM p_log.interval_start THEN
+    RETURN 'outside_interval';
+  END IF;
   IF p_log.finished_at IS NULL OR v_now - p_log.finished_at > INTERVAL '10 minutes' THEN
     RETURN 'send_expired';
   END IF;
   v_content := platform_private.ai_autosend_package_content(p_log.organization_id, p_part.package_id);
   IF NOT EXISTS (SELECT 1 FROM platform_private.ai_autosend_packages a
       WHERE a.organization_id = p_log.organization_id AND a.node_id = p_part.package_id
-        AND a.content_sha256 = platform_private.ai_autosend_content_sha(v_content))
+        AND a.content_sha256 = platform_private.ai_autosend_content_sha(v_content)
+        AND a.content_sha256 = p_part.content_sha256)
     OR (p_part.kind <> 'text' AND NOT EXISTS (SELECT 1 FROM platform_private.kb_blobs b
       WHERE b.organization_id = p_log.organization_id AND b.id = p_part.blob_id AND b.state = 'ready'
         AND b.scan_status = 'clean')) THEN

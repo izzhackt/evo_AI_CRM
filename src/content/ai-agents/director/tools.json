@@ -17,6 +17,7 @@
     "get_company_facts",
     "post_digest",
     "create_task",
-    "notify_staff"
+    "notify_staff",
+    "marketing_report"
   ]
 }

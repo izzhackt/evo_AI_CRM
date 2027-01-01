@@ -575,7 +575,7 @@ test("«Финансы»: a refusal of the database leaves no finance tab, no wi
 });
 
 const PERIOD = { key: "month", from: "2026-10-01", to: "2026-10-31", today: "2026-10-27", title: "Октябрь" };
-async function marketingPage(readResult, query = {}) {
+async function marketingPage(readResult, query = {}, period = PERIOD) {
   const calls = [], spies = [];
   const spy = (name) => async () => { spies.push(name); return { status: "unavailable" }; };
   const load = loader({
@@ -585,7 +585,7 @@ async function marketingPage(readResult, query = {}) {
       requireMarketingAdmin: () => undefined,
     },
     "@/lib/v3/report-links-source": { readReportLink: async (_actor, key) => { spies.push(`report:${key}`); return readResult; } },
-    "@/lib/v3/funnel-source": { PERIODS: [{ key: "month", title: "Месяц" }, { key: "custom", title: "Свой" }], resolvePeriod: () => PERIOD, periodLabel: () => "Октябрь 2026" },
+    "@/lib/v3/funnel-source": { PERIODS: [{ key: "month", title: "Месяц" }, { key: "custom", title: "Свой" }], resolvePeriod: () => period, periodLabel: () => "Октябрь 2026" },
     "@/components/staff/MainHeader": { MainHeader: () => createElement("div", { "data-stub": "period" }) },
   });
   // «Новый вид» — единственный вид (#1327): страница отдаёт ленивому входу данные, экран рисует `MarketingNextPage`.
@@ -595,10 +595,21 @@ async function marketingPage(readResult, query = {}) {
 }
 const tabs = (html) => [...html.matchAll(/<a [^>]*href="(\/marketing[^"]*)"[^>]*>([^<]*)/gu)].map((match) => [match[1], match[2].trim()]);
 
+test("«Свой период» returns to the tab it was opened from: the GET form carries the view", async () => {
+  const custom = { ...PERIOD, key: "custom", from: "2026-10-05", to: "2026-10-12" };
+  const view = async (name) => {
+    const { html } = await marketingPage({ status: "unavailable" }, { view: name, period: "custom", from: custom.from, to: custom.to }, custom);
+    const form = html.match(/<form[^>]*aria-label="Свой период"[\s\S]*?<\/form>/u)?.[0] ?? assert.fail(`${name}: форма дат`);
+    assert.match(form, /name="from"[^>]*value="2026-10-05"/u, name);
+    return form.match(/name="view" value="([^"]*)"/u)?.[1] ?? "overview";
+  };
+  assert.deepEqual([await view("overview"), await view("channels"), await view("leads")], ["overview", "channels", "leads"]);
+});
+
 test("«Маркетинг → Отчёты»: the tab is drawn only when a link is connected; an unconnected or unreadable link draws no tab", async () => {
   const marketingConnected = { status: "available", link: { ...configured.link, reportKey: "marketing" } };
   const withTab = await marketingPage(marketingConnected);
-  assert.deepEqual(tabs(withTab.html).map((tab) => tab[1]).filter((label) => ["Обзор", "Заявки", "Отчёты"].includes(label)), ["Обзор", "Заявки", "Отчёты"]);
+  assert.deepEqual(tabs(withTab.html).map((tab) => tab[1]).filter((label) => ["Обзор", "Каналы", "Лиды", "Отчёты"].includes(label)), ["Обзор", "Каналы", "Лиды", "Отчёты"]);
   assert.ok(tabs(withTab.html).some(([href, label]) => label === "Отчёты" && href === "/marketing?view=reports"));
   for (const read of [{ status: "available", link: { ...notConnected.link, reportKey: "marketing" } }, { status: "unavailable" }, { status: "denied" }]) {
     const without = await marketingPage(read);
@@ -616,7 +627,7 @@ test("«Маркетинг → Отчёты» (`?view=reports`): no overview and
   assert.deepEqual(page.spies, ["report:marketing"], "neither readMarketingOverview, Recent nor Leads is called");
   assert.deepEqual(page.calls, ["/marketing"]);
   assert.doesNotMatch(page.html, /data-stub="overview"|data-stub="leads"|Октябрь 2026/u, "no period and no period label");
-  assert.match(page.html, /Данные Meta Ads и Instagram приходят из Windsor\.ai\. Цена заявки и договора — во вкладке «Обзор»\./u);
+  assert.match(page.html, /Данные Meta Ads и Instagram приходят из Windsor\.ai\. Расход для цены лида записывают вручную в «Обзоре»\./u);
   assert.match(page.html, /<h2[^>]*>Отчёт Looker Studio<\/h2>/u);
   assert.match(page.html, new RegExp(`href="${OPEN(REPORT, PAGE).replaceAll(".", "\\.")}"`, "u"));
   assert.doesNotMatch(page.html, /Снятие роли в CRM/u, "the reminder lives in the settings and on «Финансы», not here");
@@ -636,7 +647,10 @@ test("the marketing address and tabs: the new view is `reports`, it writes neith
   assert.equal(parseMarketingView("leads"), "leads");
   assert.equal(parseMarketingView("unknown"), "overview");
   assert.equal(parseMarketingView(undefined), "overview");
-  assert.deepEqual(MARKETING_VIEWS.map((tab) => [tab.key, tab.title]), [["overview", "Обзор"], ["leads", "Заявки"], ["reports", "Отчёты"], ["chinese", "Китайский"]]);
+  assert.deepEqual(MARKETING_VIEWS.map((tab) => [tab.key, tab.title]), [["overview", "Обзор"], ["channels", "Каналы"], ["leads", "Лиды"], ["reports", "Отчёты"], ["chinese", "Китайский"]]);
+  assert.equal(parseMarketingView("channels"), "channels");
+  assert.equal(marketingHref({ view: "channels", period: { key: "week" } }), "/marketing?view=channels&period=week");
+  assert.equal(marketingHref({ view: "channels", period: { key: "month" } }), "/marketing?view=channels");
   assert.equal(parseMarketingView("chinese"), "chinese");
   assert.equal(marketingHref({ view: "chinese", period: { key: "week" } }), "/marketing?view=chinese");
   assert.equal(marketingHref({ view: "reports", period: { key: "week" }, filters: undefined }), "/marketing?view=reports");

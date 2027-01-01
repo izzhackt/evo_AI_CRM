@@ -115,6 +115,21 @@ test("the Admin and an accountant who reads the register see the three reports (
   }
 });
 
+test("on «Финансовый отчёт» each block says its own source: the Google report is not from the CRM, the debts below are", async () => {
+  const debts = { status: "available", debts: { rows: [], totals: [], rowCount: 0, truncated: false } };
+  const { html } = await financePage(accountant, "finance", { debts });
+  const report = html.indexOf('data-testid="v3-looker-report-finance"');
+  const below = html.indexOf('id="debts"');
+  const google = html.indexOf("из Google Таблицы финансиста, а не из CRM");
+  assert.ok(report > 0 && below > report, "the report block, then the debts");
+  assert.ok(google > report && google < below, "the Google caption stands inside the report block, not over the whole tab");
+  assert.equal(html.lastIndexOf("а не из CRM"), html.indexOf("а не из CRM"), "said once");
+  assert.ok(html.indexOf("Цифры — из CRM") > below, "the debts block says its figures are from the CRM");
+  // Долги не прочитались — о цифрах, которых нет, ничего не говорится.
+  const failed = await financePage(accountant, "finance", { debts: { status: "unavailable" } });
+  assert.doesNotMatch(failed.html, /Цифры — из CRM/u);
+});
+
 test("an accountant with only finance.read.full sees only «Финансовый отчёт» with the debts inside, never on a dead end", async () => {
   for (const tab of [null, "sales", "debts", "unknown"]) {
     const page = await financePage(accountant, tab);

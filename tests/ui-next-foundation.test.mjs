@@ -82,7 +82,8 @@ function renderLayout(who, cookieValue = undefined) {
 test("layout ставит data-ui=next каждому сотруднику (администратор, роль, просмотр роли), оболочка не получает свойства переключателя", async () => {
   for (const [label, who] of [["admin", ADMIN], ["staff", STAFF], ["admin preview", PREVIEW]]) {
     const rendered = await renderLayout(who);
-    assert.match(rendered.html, /^<div class="v3-world" data-surface="staff" data-ui="next">/, label);
+    assert.match(rendered.html, /^<div class="v3-world" data-surface="staff" data-ui="next"><div data-shell=""><main>страница</, label);
+    assert.equal(rendered.seen.props.actor, who, `${label}: оболочка получает самого сотрудника`);
     assert.ok(!("nextUi" in rendered.seen.props), `${label}: свойства nextUi нет`);
     assert.equal(rendered.seen.props.menuCollapsed, false, `${label}: без cookie меню развёрнуто`);
   }

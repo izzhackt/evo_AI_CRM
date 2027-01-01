@@ -12189,27 +12189,6 @@ a.pt-btn.pt-doc-guide-download:hover {
   outline-offset: 2px;
 }
 
-/*
- * Прогресс — полоса по нижней кромке шапки поверх волосяной линии: заливка — доля вопросов, пока модель это присылает.
- * Пока Эви печатает, полоса стоит: бегущую полоску владелец убрал 17.11.2026.
- */
-.pt-evi-line {
-  position: absolute;
-  inset-inline: 0;
-  bottom: -1px;
-  height: 3px;
-  overflow: hidden;
-  background: var(--pt-line);
-}
-
-.pt-evi-line-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--pt-accent);
-  transform-origin: left;
-  transition: transform var(--pt-motion-slow) var(--pt-ease-out);
-}
-
 .pt-evi-log {
   container: pt-evi-log / inline-size;
   position: relative;
@@ -12234,6 +12213,16 @@ a.pt-btn.pt-doc-guide-download:hover {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+}
+
+/* Следующий шаг под репликой: ссылки-чипы по левому краю облачка (слева — место робота и зазор). */
+.pt-evi-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 0 84px;
+  list-style: none;
 }
 
 .pt-evi-slot {
@@ -12870,6 +12859,10 @@ a.pt-btn.pt-doc-guide-download:hover {
     gap: 10px;
   }
 
+  .pt-evi-links {
+    padding-left: 66px;
+  }
+
   .pt-evi-slot,
   .pt-evi-mascot {
     width: 56px;
@@ -12910,6 +12903,12 @@ a.pt-btn.pt-doc-guide-download:hover {
 
   .pt-evi-rail::-webkit-scrollbar {
     display: none;
+  }
+
+  /* На приветствии все входы в разговор видны сразу, без прокрутки вбок. */
+  .pt-evi[data-intro] .pt-evi-rail {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   .pt-evi-chip {

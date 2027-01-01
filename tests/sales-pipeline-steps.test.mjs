@@ -92,7 +92,14 @@ test("drift guard: «Маркетинг» counts as qualified every step from «
   const later = readdirSync(new URL("../supabase/migrations/", import.meta.url))
     .filter((name) => /^\d{3}_/u.test(name) && Number(name.slice(0, 3)) > 485)
     .filter((name) => !name.endsWith("_platform_b2b_partners.sql"))
-    .filter((name) => /marketing_cohort/u.test(read(`supabase/migrations/${name}`)));
+    // Отчёт «Маркетинга» «Директора» только читает выборку (кампании); любое другое упоминание по-прежнему отказ.
+    .filter((name) => {
+      const sql = read(`supabase/migrations/${name}`);
+      const text = name.endsWith("_platform_ai_agent_marketing_report.sql")
+        ? sql.replace(/FROM platform_private\.marketing_cohort\(|to_regprocedure\('platform_private\.marketing_cohort\(uuid,date,date\)'\)/gu, "")
+        : sql;
+      return /marketing_cohort/u.test(text);
+    });
   assert.deepEqual(later, []);
 });
 

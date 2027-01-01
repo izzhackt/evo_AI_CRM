@@ -102,6 +102,7 @@ test("the database answer is read strictly, extra keys are tolerated, nothing to
   assert.deepEqual([status.heldCount, status.held[0].side, status.held[0].records[1].count, status.held[1].otherAmountMinor,
     status.held[2].records[0].amountMinor, status.batches.length, status.batches[1].by], [3, "case", 2, 3500000, null, 2, null]);
   const [held] = rawStatus().held;
+  assert.equal(parseOnecStatus(rawStatus({ held_count: 31, held: Array.from({ length: 31 }, () => held) }), ORG).held.length, 31);
   for (const bad of [{ held: null }, { held_count: -1 }, { held: [{ ...held, reason: "sibling" }] }, { held: [{ ...held, side: "both" }] },
     { held: [{ ...held, a: "x" }] }, { held: [{ ...held, b: "lead:1" }] }, { held: [{ ...held, case_id: "x" }] }, { held: [{ ...held, other_date: "12.12" }] },
     { held: [{ ...held, records: [{ type: "payment", count: 1.5 }] }] }, { batches: [{ batch_id: BATCH }] }]) {
@@ -224,7 +225,8 @@ test("the screen: «выгружено до», one button; dates «с» only the
   const render = (value) => renderToStaticMarkup(createElement(OnecExportCard, { read: value }));
   const first = render({ status: "ok", value: parseOnecStatus(rawStatus({ first_from: null, last: null, pending: null, held: [], held_count: 0, batches: [] }), ORG) });
   assert.match(first, /Ещё не выгружали/u);
-  assert.match(first, /id="onec-from"[^>]*value="2026-12-01"/u);
+  // Начало учёта задаётся насовсем: дату выбирает человек, поле пустое.
+  assert.match(first, /id="onec-from"[^>]*value=""/u);
   assert.match(first, /Скачать для 1С/u);
   assert.doesNotMatch(first, /Прошлые файлы|проверьте связь/u);
   const later = render({ status: "ok", value: parseOnecStatus(rawStatus({ pending: [] }), ORG) });
@@ -244,6 +246,15 @@ test("the screen: «выгружено до», one button; dates «с» only the
   assert.match(seen, /31\.12\.2026 · Тест Б\. · 01\.12\.2026 – 30\.12\.2026 · записей: 12/u);
   assert.match(seen, /15\.12\.2026 · Сотрудник · 01\.12\.2026 – 15\.12\.2026 · записей: 3/u);
   assert.equal((later.match(/Скачать<\/button>/gu) ?? []).length, 2);
+  // Оплату без даты отвечать нечем — у неё кнопки нет; у перепривязанной есть.
+  const other = render({ status: "ok", value: parseOnecStatus(rawStatus({ held_count: 2, held: [
+    { a: `sale:${SALE}`, b: `row:${SALE}`, side: "report", reason: "incomplete", name: "Пример Без Даты", other_name: null, case_id: null,
+      records: [{ type: "payment", currency: "USD", amount_minor: 23000, count: 1 }] },
+    { a: `case:${CASE}`, b: `row:${SALE}`, side: "case", reason: "relinked", name: "Example Case", other_name: "Пример Другой", case_id: CASE,
+      records: [{ type: "contract", currency: "USD", amount_minor: 95000, count: 1 }] },
+  ] }), ORG) });
+  assert.equal((other.match(/Это разное<\/button>/gu) ?? []).length, 1);
+  assert.match(other, /Пример Без Даты/u);
   const broken = render({ status: "unavailable" });
   assert.match(broken, /Не удалось проверить/u);
   assert.doesNotMatch(broken, /Скачать для 1С/u);

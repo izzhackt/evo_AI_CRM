@@ -33,7 +33,7 @@ const Held = ({ item }: Readonly<{ item: OnecHeld }>) => {
   );
 };
 
-/** Что не вошло в файл, пока это может быть теми же деньгами или тем же человеком. Человек говорит «это разное» — и идёт. */
+/** Что не вошло в файл. Сомнение снимает человек («это разное») или правка самой записи; оплату без даты — только правка. */
 export function OnecHeldList({ held, count }: Readonly<{ held: readonly OnecHeld[]; count: number }>) {
   const [all, setAll] = useState(false);
   const [ask, setAsk] = useState<OnecHeld | null>(null);
@@ -54,13 +54,13 @@ export function OnecHeldList({ held, count }: Readonly<{ held: readonly OnecHeld
   return (
     <section aria-labelledby="onec-held-title" className="grid gap-3 border-t border-border pt-3" data-testid="onec-held">
       <h3 id="onec-held-title" className="flex items-center gap-1.5 t-label">Не вошли в файл — проверьте связь: {count}
-        <HelpTip label="Пояснение: проверьте связь">Сомнение в файл не идёт: ждёт то, что может быть теми же деньгами или тем же человеком, а другая сторона идёт. Это одно и то же — ничего делать не нужно. Разное — нажмите «Это разное». Оплата из отчёта и из дела сходится сама, только когда сумма и даты совпадают и кандидат один.</HelpTip>
+        <HelpTip label="Пояснение: проверьте связь">Сомнение в файл не идёт: ждёт то, что может быть теми же деньгами или тем же человеком, а другая сторона идёт. Это одно и то же — ничего делать не нужно. Разное — нажмите «Это разное». То, что ждало при выгрузке, само в файл не перейдёт: нужен ваш ответ или правка самой записи. Оплата из отчёта и из дела сходится сама, только когда сумма и даты совпадают и кандидат один.</HelpTip>
       </h3>
       <ul className="grid gap-3">
         {(all ? held : held.slice(0, ON_SCREEN)).map((item) => (
           <li key={`${item.a}:${item.b}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Held item={item} />
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAsk(item)}>Это разное</Button>
+            {item.reason === "incomplete" ? null : <Button variant="outline" size="sm" disabled={pending} onClick={() => setAsk(item)}>Это разное</Button>}
           </li>
         ))}
       </ul>

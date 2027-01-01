@@ -354,17 +354,17 @@ UPDATE platform_private.sales_register SET created_at = TIMESTAMPTZ '2026-12-10 
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.oe_expect(5002, ARRAY[]::TEXT[], 'the sent case contract stays as it is');
 SELECT pg_temp.oe_assert(pg_temp.oe_status(2) ->> 'held_count' = '0', 'and nothing waits: ' || (pg_temp.oe_status(2) -> 'held')::TEXT);
--- A second row with the fee's price is that same sent contract.
+-- A second row with the fee's price appears: the first row stays the sent contract, the new one waits as a repeat.
 SET LOCAL session_replication_role = replica;
 INSERT INTO platform_private.sales_register(id, organization_id, report_month, source_kind, fields, lead_id, client_id, source_snapshot)
   VALUES (pg_temp.oe_id(980022), pg_temp.oe_id(1), DATE '2026-12-01', 'pipeline',
-    '{"applicant_name":"OE Fee Student","signing_date":"2026-11-25","service_cost_minor":300000,"service_cost_currency":"USD"}',
+    '{"applicant_name":"OE Fee Student","signing_date":"2026-12-02","service_cost_minor":300000,"service_cost_currency":"USD"}',
     pg_temp.oe_id(900021), pg_temp.oe_id(970021), '{}');
 SET LOCAL session_replication_role = origin;
-SELECT pg_temp.oe_expect(5003, ARRAY[]::TEXT[], 'the row with the fee price is the sent contract: nothing twice');
+SELECT pg_temp.oe_expect(5003, ARRAY[]::TEXT[], 'nothing twice');
 SELECT pg_temp.oe_assert((SELECT count(*) = 1 FROM jsonb_array_elements(pg_temp.oe_status(2) -> 'held') x
-    WHERE x ->> 'a' = pg_temp.oe_ref('row', 21) AND x ->> 'reason' = 'repeat' AND x ->> 'b' = pg_temp.oe_ref('row', 22)
-      AND x -> 'records' @> '[{"type":"contract"}]'::JSONB), 'the empty second contract is listed: ' || (pg_temp.oe_status(2) -> 'held')::TEXT);
+    WHERE x ->> 'a' = pg_temp.oe_ref('row', 22) AND x ->> 'reason' = 'repeat' AND x ->> 'b' = pg_temp.oe_ref('row', 21)
+      AND x -> 'records' @> '[{"type":"contract"}]'::JSONB), 'the second contract is listed: ' || (pg_temp.oe_status(2) -> 'held')::TEXT);
 -- One row moves to another student, the other is archived: the sent case records are not rewritten.
 SET LOCAL session_replication_role = replica;
 SELECT pg_temp.oe_case(22, 'OE Moved Student', 22);
@@ -732,27 +732,174 @@ SELECT pg_temp.oe_expect(7012, ARRAY['contract sale:980117 new', 'counterparty l
   'payment sale:980118 new 13000'], 'one contract without a price, both payments');
 SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 118), pg_temp.oe_ref('row', 117), 'repeat'), 'the second empty row is listed');
 
+-- 7.8 What waited at an export keeps waiting, whatever changes next to it. A row that shares its name with two cases stays held
+-- when both cases are renamed; an edit of the row itself asks again.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(120, 'OE Kept Question', 120);
+SELECT pg_temp.oe_obligation(120, 120, 99100, 'USD');
+SELECT pg_temp.oe_case(121, 'OE Kept Question', 121);
+SELECT pg_temp.oe_obligation(121, 121, 99050, 'USD');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7013, ARRAY['contract case:120:USD new 99100', 'contract case:121:USD new 99050', 'counterparty lead:900120 new',
+  'counterparty lead:900121 new'], 'the cases go first');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(120, NULL, '{"applicant_name":"OE Kept Question","signing_date":"2026-12-04","service_cost_minor":98100,"service_cost_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7014, ARRAY[]::TEXT[], 'the row waits by name');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 120), pg_temp.oe_ref('case', 120), 'name'), 'listed by name');
+SET LOCAL session_replication_role = replica;
+UPDATE platform.student_cases SET student_display_name = 'OE Renamed Student' WHERE id = pg_temp.oe_id(120);
+UPDATE platform.student_cases SET student_display_name = 'OE Other Student' WHERE id = pg_temp.oe_id(121);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7015, ARRAY['counterparty lead:900120 changed', 'counterparty lead:900121 changed'],
+  'other records changing do not let the row go');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 120), pg_temp.oe_ref('case', 120), 'name'), 'still listed');
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.sales_register SET fields = fields || '{"service_cost_minor":98200}' WHERE id = pg_temp.oe_id(980120);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7034, ARRAY['contract sale:980120 new 98200', 'counterparty sale:980120 new'], 'the edited row is asked again');
+
+-- 7.9 An unlinked row at the price of a case contract already in 1C waits; the student's own row takes the contract.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(122, 'OE Price Twin', 122);
+SELECT pg_temp.oe_obligation(122, 122, 99700, 'USD');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7016, ARRAY['contract case:122:USD new 99700', 'counterparty lead:900122 new'], 'the case contract');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(122, NULL, '{"applicant_name":"ОЕ Двойник","signing_date":"2026-12-03","service_cost_minor":99700,"service_cost_currency":"USD"}');
+SELECT pg_temp.oe_funnel_sale(123, 122, '{"applicant_name":"OE Price Twin","signing_date":"2026-12-02","service_cost_minor":99700,"service_cost_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7017, ARRAY[]::TEXT[], 'the unlinked twin does not go');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 122), pg_temp.oe_ref('case', 122), 'contract'), 'it waits');
+-- An older row with the same price entered later: the row that already stands for the contract keeps its place.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(124, 122, '{"applicant_name":"OE Price Twin","signing_date":"2026-12-01","service_cost_minor":99700,"service_cost_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7018, ARRAY[]::TEXT[], 'the covered row does not become a second contract');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 124), pg_temp.oe_ref('row', 123), 'repeat'), 'the new one waits');
+
+-- 7.10 «Это разное» answers what was asked: the contract question of a repeated row leaves its money question open.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(126, 'OE Scope', 126);
+SELECT pg_temp.oe_sale(126, 126, '{"applicant_name":"OE Scope","signing_date":"2026-12-10","service_cost_minor":97000,"service_cost_currency":"USD","paid_minor":37000,"paid_currency":"USD"}');
+SELECT pg_temp.oe_funnel_sale(127, 126, '{"applicant_name":"OE Scope","signing_date":"2026-12-10","service_cost_minor":97000,"service_cost_currency":"USD","paid_minor":37000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7019, ARRAY['contract sale:980126 new 97000', 'counterparty lead:900126 new', 'payment sale:980126 new 37000'],
+  'one of the two');
+SELECT pg_temp.oe_assert(pg_temp.oe_release(2, pg_temp.oe_ref('row', 127), pg_temp.oe_ref('row', 126)) ->> 'ok' = 'true', 'contract answered');
+SELECT pg_temp.oe_expect(7020, ARRAY['contract sale:980127 new 97000'], 'only the contract goes');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('sale', 127), pg_temp.oe_ref('sale', 126), 'repeat'), 'the money still waits');
+
+-- 7.11 Two price questions on one case: answering one does not send the other.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(128, 'OE Two Prices', 128);
+SELECT pg_temp.oe_obligation(128, 128, 96000, 'USD');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7021, ARRAY['contract case:128:USD new 96000', 'counterparty lead:900128 new'], 'the case contract');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(128, 128, '{"applicant_name":"OE Two Prices","signing_date":"2026-12-05","service_cost_minor":86000,"service_cost_currency":"USD"}');
+SELECT pg_temp.oe_funnel_sale(129, 128, '{"applicant_name":"OE Two Prices","signing_date":"2026-12-06","service_cost_minor":26000,"service_cost_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7022, ARRAY[]::TEXT[], 'both prices differ: both wait');
+SELECT pg_temp.oe_assert(pg_temp.oe_release(2, pg_temp.oe_ref('row', 129), pg_temp.oe_ref('case', 128)) ->> 'ok' = 'true', 'the course is another contract');
+SELECT pg_temp.oe_expect(7023, ARRAY['contract sale:980129 new 26000'], 'only the answered one goes');
+SELECT pg_temp.oe_expect(7024, ARRAY[]::TEXT[], 'and the other still waits');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('row', 128), pg_temp.oe_ref('case', 128), 'price'), 'listed');
+
+-- 7.12 A sent row linked to another student: the first case's records wait and go after the answer.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(130, 'OE Namesake', 130);
+SELECT pg_temp.oe_obligation(130, 130, 95000, 'USD');
+SELECT pg_temp.oe_sale(130, NULL, '{"applicant_name":"OE Namesake","signing_date":"2026-12-10","service_cost_minor":95000,"service_cost_currency":"USD","paid_minor":35500,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7025, ARRAY['contract sale:980130 new 95000', 'counterparty sale:980130 new', 'payment sale:980130 new 35500'],
+  'linked by name');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(131, 'OE Right Student', 131);
+UPDATE platform_private.sales_register SET linked_lead_id = pg_temp.oe_id(900131), fields = fields || '{"applicant_name":"OE Right Student"}'
+  WHERE id = pg_temp.oe_id(980130);
+SELECT pg_temp.oe_event(130, 130, 130, 35500, 'USD', DATE '2026-12-14');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7026, ARRAY['counterparty sale:980130 changed'], 'the row keeps its records; the first case waits');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('case', 130), pg_temp.oe_ref('row', 130), 'relinked')
+  AND pg_temp.oe_waits(pg_temp.oe_ref('event', 130), pg_temp.oe_ref('sale', 130), 'relinked'), 'both listed');
+SELECT pg_temp.oe_assert(pg_temp.oe_release(2, pg_temp.oe_ref('case', 130), pg_temp.oe_ref('row', 130)) ->> 'ok' = 'true'
+  AND pg_temp.oe_release(2, pg_temp.oe_ref('event', 130), pg_temp.oe_ref('sale', 130)) ->> 'ok' = 'true', 'another student');
+SELECT pg_temp.oe_expect(7027, ARRAY['contract case:130:USD new 95000', 'counterparty lead:900130 new', 'payment event:700130 new 35500'],
+  'the namesake goes');
+
+-- 7.13 A payment without a date is listed, not lost: there is nothing to answer, only to fill in.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_sale(132, NULL, '{"applicant_name":"OE Undated","service_cost_minor":94000,"service_cost_currency":"USD","paid_minor":23000,"paid_currency":"USD"}');
+UPDATE platform_private.sales_register SET created_at = TIMESTAMPTZ '2026-12-15 10:00+06' WHERE id = pg_temp.oe_id(980132);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7028, ARRAY['contract sale:980132 new 94000', 'counterparty sale:980132 new'], 'the contract goes');
+SELECT pg_temp.oe_assert(pg_temp.oe_waits(pg_temp.oe_ref('sale', 132), pg_temp.oe_ref('row', 132), 'incomplete')
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.oe_status(2) -> 'held') x WHERE x ->> 'a' = pg_temp.oe_ref('sale', 132))
+  AND pg_temp.oe_release(2, pg_temp.oe_ref('sale', 132), pg_temp.oe_ref('row', 132)) ->> 'error' = '22023', 'listed, nothing to answer');
+SET LOCAL session_replication_role = replica;
+UPDATE platform_private.sales_register SET paid_date = DATE '2026-12-16' WHERE id = pg_temp.oe_id(980132);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7029, ARRAY['payment sale:980132 new 23000'], 'the date is written: it goes');
+
+-- 7.14 A second fee in another currency does not change the sent contract.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(134, 'OE Two Fees', 134);
+SELECT pg_temp.oe_obligation(134, 134, 93000, 'USD');
+SELECT pg_temp.oe_sale(134, 134, '{"applicant_name":"OE Two Fees","signing_date":"2026-12-10","paid_minor":33000,"paid_currency":"USD"}');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7030, ARRAY['contract sale:980134 new 93000', 'counterparty lead:900134 new', 'payment sale:980134 new 33000'],
+  'the fee is the price');
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_obligation(135, 134, 900000, 'KGS');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7031, ARRAY[]::TEXT[], 'the second fee changes nothing');
+
+-- 7.15 The curator accepting a case later does not change the date of its sent contract.
+SET LOCAL session_replication_role = replica;
+SELECT pg_temp.oe_case(136, 'OE Not Accepted', 136);
+UPDATE platform.student_cases SET state = 'pending', handoff_at = NULL, current_curator_membership_id = NULL,
+  created_at = TIMESTAMPTZ '2026-12-02 10:00+06' WHERE id = pg_temp.oe_id(136);
+SELECT pg_temp.oe_obligation(136, 136, 92000, 'USD');
+SELECT pg_temp.oe_event(136, 136, 136, 32000, 'USD', DATE '2026-12-03');
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7032, ARRAY['contract case:136:USD new 92000', 'counterparty lead:900136 new', 'payment event:700136 new 32000'],
+  'a case not accepted yet');
+SET LOCAL session_replication_role = replica;
+UPDATE platform.student_cases SET state = 'active', handoff_at = TIMESTAMPTZ '2026-12-09 10:00+06', current_curator_membership_id = pg_temp.oe_id(306)
+  WHERE id = pg_temp.oe_id(136);
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.oe_expect(7033, ARRAY[]::TEXT[], 'accepting the case changes nothing in 1C');
+
+
 -- ---------------------------------------------------------------------------
--- 8. Random runs: report rows, case payments (also in halves), money written down later on the other side, duplicate rows,
---    second cases, links, edits of money and price, refusals, removals, releases and repeated exports. Organization 2; every run
---    is rolled back. The generator knows which real payment each record writes down and checks after every export:
+-- 8. Random runs: report rows, case payments (also in halves), money written down later on the other side, duplicate rows (with
+--    and without a price, dated earlier or later), a second service, second cases, cases not accepted yet, links, a row moved to
+--    another student, edits of money and price, a second fee in soms, erased dates, refusals, removals, releases and repeated
+--    exports. Organization 2; every run is rolled back. The generator knows which real payment and which sale each record writes
+--    down and checks after every export:
 --    (1) a real payment is never in 1C more than once and nothing removed stays there; (2) every record is in 1C, covered by
 --    one that is, or listed (or older than the start); (3) «Изменить» and «Отменить» touch only records that were edited or
 --    removed; (4) nothing points at what 1C never got; (5) an export right after an export is empty; (6) a person with a common
---    sign has no more contracts in 1C than sales. Not generated, because no data could tell them apart: two different payments
---    of the same sum within three weeks written on opposite sides only; a copy of a row with no common sign at all (or with no
---    price and no common sign), or whose price or sum was corrected afterwards in one of the two; another currency without the
---    sum by contract in another case; parts of a payment in a case when the report row has no common sign with it.
+--    sign has no more contracts in 1C than sales; (7) a released pair is not asked again; (8) what was listed at an export does
+--    not go into a later file unless it was edited or released; (9) what counts as already sent is the same payment or the same
+--    person. Not generated, because no data could tell them apart: two different payments of the same sum within three weeks
+--    written on opposite sides only; a copy of a row with no common sign at all, or whose price or sum was corrected afterwards
+--    in one of the two; another currency without the sum by contract in another case; parts of a payment in a case when the
+--    report row has no common sign with it.
 --    oe.random_runs and oe.random_seed widen the search (default: 40 runs, one seed).
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE rr_payment(n INTEGER PRIMARY KEY, person INTEGER, usd BIGINT, day DATE, twin BOOLEAN NOT NULL DEFAULT FALSE,
-  sides TEXT NOT NULL, copied BOOLEAN NOT NULL DEFAULT FALSE);
+  sides TEXT NOT NULL, copied BOOLEAN NOT NULL DEFAULT FALSE, service BOOLEAN NOT NULL DEFAULT FALSE);
 CREATE TEMP TABLE rr_record(key TEXT PRIMARY KEY, payment INTEGER NOT NULL, person INTEGER NOT NULL, row_n INTEGER, case_n INTEGER,
   half BOOLEAN NOT NULL DEFAULT FALSE);
 CREATE TEMP TABLE rr_person(n INTEGER PRIMARY KEY, price BIGINT, mode TEXT, own_phone BOOLEAN, cases INTEGER NOT NULL DEFAULT 0,
   main_row INTEGER, main_paid BOOLEAN NOT NULL DEFAULT FALSE, pipeline_used BOOLEAN NOT NULL DEFAULT FALSE,
-  manual_linked BOOLEAN NOT NULL DEFAULT FALSE, som_extra BOOLEAN NOT NULL DEFAULT FALSE, last_case INTEGER);
-CREATE TEMP TABLE rr_row(n INTEGER PRIMARY KEY, person INTEGER, mode TEXT);
+  manual_linked BOOLEAN NOT NULL DEFAULT FALSE, som_extra BOOLEAN NOT NULL DEFAULT FALSE, last_case INTEGER,
+  services INTEGER NOT NULL DEFAULT 1, moved BOOLEAN NOT NULL DEFAULT FALSE);
+CREATE TEMP TABLE rr_row(n INTEGER PRIMARY KEY, person INTEGER, mode TEXT, service INTEGER NOT NULL DEFAULT 1);
+-- What was listed at an export and has not been edited or released since.
+CREATE TEMP TABLE rr_held(record_type TEXT, record_key TEXT, a TEXT, b TEXT, PRIMARY KEY (record_type, record_key));
 CREATE TEMP TABLE rr_case(n INTEGER PRIMARY KEY, person INTEGER);
 CREATE TEMP TABLE rr_touched(key TEXT PRIMARY KEY);
 CREATE TEMP TABLE rr_ids(kind TEXT PRIMARY KEY, n INTEGER NOT NULL);
@@ -769,11 +916,19 @@ CREATE FUNCTION pg_temp.rr_touch(p_what TEXT) RETURNS VOID LANGUAGE SQL AS $$
   INSERT INTO rr_touched VALUES (p_what) ON CONFLICT DO NOTHING
 $$;
 
+-- The records of a report row stop being «listed and unchanged».
+CREATE FUNCTION pg_temp.rr_lift_row(p_row INTEGER) RETURNS VOID LANGUAGE SQL AS $$
+  DELETE FROM rr_held h WHERE h.record_key = 'sale:' || pg_temp.rr_sale(p_row)
+    OR h.record_key IN (SELECT 'extra:' || x.id FROM platform_private.sales_register_extra_payments x WHERE x.record_id = pg_temp.rr_sale(p_row))
+$$;
+
 CREATE FUNCTION pg_temp.rr_new_case(p_person INTEGER) RETURNS INTEGER LANGUAGE plpgsql AS $$
-DECLARE c INTEGER := pg_temp.rr_next('case'); p rr_person%ROWTYPE;
+DECLARE c INTEGER := pg_temp.rr_next('case'); p rr_person%ROWTYPE; v_pending BOOLEAN := pg_temp.rr_int(1, 6) = 1;
 BEGIN
   SELECT * INTO p FROM rr_person WHERE n = p_person;
-  UPDATE platform.student_cases SET state = 'closed', closed_at = TIMESTAMPTZ '2026-12-28 11:00+06'
+  UPDATE platform.student_cases SET state = 'closed', closed_at = TIMESTAMPTZ '2026-12-28 11:00+06',
+      handoff_at = coalesce(handoff_at, TIMESTAMPTZ '2026-12-09 10:00+06'),
+      current_curator_membership_id = coalesce(current_curator_membership_id, pg_temp.oe_id(307))
     WHERE organization_id = pg_temp.oe_id(2) AND canonical_lead_id = pg_temp.oe_id(920000 + p_person) AND state <> 'closed';
   INSERT INTO platform.record_scopes(id, organization_id, scope_kind, scope_key, scope_version)
     VALUES (pg_temp.oe_id(520000 + c), pg_temp.oe_id(2), 'student_case', pg_temp.rr_student(c), 1);
@@ -783,6 +938,11 @@ BEGIN
   VALUES (pg_temp.rr_student(c), pg_temp.oe_id(2), pg_temp.oe_id(307), pg_temp.oe_id(307), 'synthetic:rr:' || c,
     'RR Person ' || p_person, 'CN', 'Bachelor', 'Engineering', 'contract_confirmed', 'active', TIMESTAMPTZ '2026-12-02 11:00+06',
     pg_temp.oe_id(920000 + p_person), pg_temp.oe_id(520000 + c), 1);
+  IF v_pending THEN
+    -- Not accepted by a curator yet.
+    UPDATE platform.student_cases SET state = 'pending', handoff_at = NULL, current_curator_membership_id = NULL,
+      created_at = TIMESTAMPTZ '2026-12-02 10:00+06' WHERE id = pg_temp.rr_student(c);
+  END IF;
   INSERT INTO platform.payment_obligations(id, organization_id, student_case_id, label, category, amount_minor, currency,
     total_paid_minor, total_refunded_minor, created_by_membership_id)
   VALUES (pg_temp.oe_id(620000 + c), pg_temp.oe_id(2), pg_temp.rr_student(c), 'RR service fee', 'evo_service_fee',
@@ -908,7 +1068,7 @@ $$;
 CREATE FUNCTION pg_temp.rr_step(p_persons INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
 DECLARE
   k INTEGER := pg_temp.rr_int(1, p_persons);
-  dice INTEGER := pg_temp.rr_int(1, 100);
+  dice INTEGER := pg_temp.rr_int(1, 128);
   p rr_person%ROWTYPE;
   q rr_payment%ROWTYPE;
   rec rr_record%ROWTYPE;
@@ -938,11 +1098,12 @@ BEGIN
     RETURN format('person %s: payment %s %s %s %s', k, v_n, v_usd, v_day, v_side);
   ELSIF dice <= 43 THEN
     -- The case gets a payment the report already has.
-    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND x.sides = 'report' ORDER BY random() LIMIT 1;
+    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND NOT x.service AND x.sides = 'report' ORDER BY random() LIMIT 1;
     IF NOT FOUND THEN RETURN format('person %s: nothing to record in the case', k); END IF;
     SELECT r.key INTO v_key FROM rr_record r WHERE r.payment = q.n AND r.row_n IS NOT NULL ORDER BY r.key LIMIT 1;
     IF v_key IS NULL THEN RETURN format('person %s: payment %s is gone', k, q.n); END IF;
     SELECT * INTO v_usd, v_day FROM pg_temp.rr_value(v_key);
+    IF v_day IS NULL THEN RETURN format('person %s: payment %s has no date to copy', k, q.n); END IF;
     IF p.cases = 0 THEN PERFORM pg_temp.rr_new_case(k); SELECT * INTO p FROM rr_person WHERE n = k; END IF;
     PERFORM pg_temp.rr_case_money(p.last_case, q.n, v_usd, v_day + pg_temp.rr_int(-3, 3));
     UPDATE rr_payment SET sides = 'both' WHERE n = q.n;
@@ -960,7 +1121,8 @@ BEGIN
     RETURN format('person %s: payment %s written in the report', k, q.n);
   ELSIF dice <= 58 THEN
     -- The same payment entered again as a second row: by the funnel, by name, by phone, or a bare copy.
-    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND NOT x.copied AND x.sides <> 'case' ORDER BY random() LIMIT 1;
+    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND NOT x.copied AND NOT x.service AND x.sides <> 'case'
+      ORDER BY random() LIMIT 1;
     IF NOT FOUND THEN RETURN 'no payment to copy'; END IF;
     SELECT w.mode, r.key, r.row_n INTO v_source, v_key, v_from FROM rr_record r JOIN rr_row w ON w.n = r.row_n
     WHERE r.payment = q.n ORDER BY r.key LIMIT 1;
@@ -974,7 +1136,10 @@ BEGIN
     ELSE RETURN 'nothing to copy with a common sign';
     END IF;
     SELECT * INTO v_usd, v_day FROM pg_temp.rr_value(v_key);
-    v_row := pg_temp.rr_new_row(k, v_mode, v_day + pg_temp.rr_int(0, 1), v_price);
+    IF v_day IS NULL THEN RETURN 'nothing dated to copy'; END IF;
+    -- The copy is sometimes entered without a price, and sometimes dated before the row it copies.
+    IF pg_temp.rr_int(1, 4) = 1 THEN v_price := NULL; END IF;
+    v_row := pg_temp.rr_new_row(k, v_mode, v_day + pg_temp.rr_int(-1, 1), v_price);
     UPDATE rr_person SET pipeline_used = pipeline_used OR v_mode = 'pipeline' WHERE n = k;
     UPDATE rr_payment SET copied = TRUE WHERE n = q.n;
     -- The copy says what the record it copies says now.
@@ -994,11 +1159,12 @@ BEGIN
     -- A second case of the same person, sometimes with a report payment written in it.
     IF p.cases <> 1 OR p.som_extra THEN RETURN 'no second case'; END IF;
     v_case := pg_temp.rr_new_case(k);
-    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND x.sides = 'report' ORDER BY random() LIMIT 1;
+    SELECT x.* INTO q FROM rr_payment x WHERE x.person = k AND NOT x.twin AND NOT x.service AND x.sides = 'report' ORDER BY random() LIMIT 1;
     IF FOUND AND pg_temp.rr_int(1, 2) = 1 THEN
       SELECT r.key INTO v_key FROM rr_record r WHERE r.payment = q.n ORDER BY r.key LIMIT 1;
       IF v_key IS NOT NULL THEN
         SELECT * INTO v_usd, v_day FROM pg_temp.rr_value(v_key);
+        IF v_day IS NULL THEN RETURN format('person %s: second case %s', k, v_case); END IF;
         PERFORM pg_temp.rr_event(v_case, q.n, v_usd, v_day + pg_temp.rr_int(-2, 2), FALSE);
         UPDATE rr_payment SET sides = 'both' WHERE n = q.n;
         RETURN format('person %s: second case %s with a copy of payment %s', k, v_case, q.n);
@@ -1011,6 +1177,8 @@ BEGIN
     UPDATE platform_private.sales_register SET linked_lead_id = pg_temp.oe_id(920000 + k) WHERE id = pg_temp.rr_sale(p.main_row)
       AND source_kind = 'manual';
     UPDATE rr_person SET manual_linked = TRUE, mode = 'lead' WHERE n = k;
+    PERFORM pg_temp.rr_lift_row(p.main_row);
+    DELETE FROM rr_held WHERE record_key = 'sale:' || pg_temp.rr_sale(p.main_row);
     RETURN format('person %s: row %s linked to the lead', k, p.main_row);
   ELSIF dice <= 80 THEN
     -- A record is edited: another sum (one no other payment has) or a day or two later.
@@ -1040,6 +1208,7 @@ BEGIN
         WHERE 'event:' || id = rec.key;
       END IF;
       PERFORM pg_temp.rr_touch('payment ' || rec.key);
+      DELETE FROM rr_held WHERE record_type = 'payment' AND record_key = rec.key;
     END LOOP;
     RETURN format('payment %s edited: %s%s', rec.payment, CASE WHEN v_som THEN v_usd::TEXT ELSE 'date' END, CASE WHEN v_all THEN ' on both sides' ELSE '' END);
   ELSIF dice <= 84 THEN
@@ -1050,6 +1219,7 @@ BEGIN
     UPDATE platform_private.sales_register SET fields = fields || jsonb_build_object('service_cost_minor', v_price,
       'service_cost_currency', 'USD') WHERE id = pg_temp.rr_sale(p.main_row);
     PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(p.main_row));
+    DELETE FROM rr_held WHERE record_type = 'contract' AND record_key = 'sale:' || pg_temp.rr_sale(p.main_row);
     RETURN format('person %s: price of row %s is now %s', k, p.main_row, v_price);
   ELSIF dice <= 87 THEN
     -- The fee of the case is corrected.
@@ -1057,6 +1227,7 @@ BEGIN
     UPDATE platform.payment_obligations SET amount_minor = amount_minor + 100 WHERE id = pg_temp.oe_id(620000 + p.last_case);
     PERFORM pg_temp.rr_touch('contract case:' || pg_temp.rr_student(p.last_case) || ':USD');
     PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(w.n)) FROM rr_row w WHERE w.person = k;
+    DELETE FROM rr_held WHERE record_type = 'contract' AND record_key = 'case:' || pg_temp.rr_student(p.last_case) || ':USD';
     RETURN format('person %s: fee of case %s corrected', k, p.last_case);
   ELSIF dice <= 90 THEN
     -- The student refuses.
@@ -1064,8 +1235,9 @@ BEGIN
     UPDATE platform_private.sales_register SET withdrawal_kind = 'unpaid', withdrawn_at = now(),
       withdrawn_by_membership_id = pg_temp.oe_id(307) WHERE id = pg_temp.rr_sale(p.main_row) AND withdrawal_kind IS NULL;
     PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(p.main_row));
+    DELETE FROM rr_held WHERE record_type = 'contract' AND record_key = 'sale:' || pg_temp.rr_sale(p.main_row);
     RETURN format('person %s: row %s marked as a refusal', k, p.main_row);
-  ELSE
+  ELSIF dice <= 100 THEN
     -- A record is removed (the row with its extras, one extra or one case payment).
     SELECT r.* INTO rec FROM rr_record r JOIN rr_payment x ON x.n = r.payment WHERE r.person = k AND NOT x.twin ORDER BY random() LIMIT 1;
     IF NOT FOUND THEN RETURN 'nothing to remove'; END IF;
@@ -1074,6 +1246,11 @@ BEGIN
         RETURN 'row with twins kept';
       END IF;
       UPDATE platform_private.sales_register SET archived = TRUE WHERE id = pg_temp.rr_sale(rec.row_n);
+      -- A question about something removed is asked again.
+      DELETE FROM rr_held h WHERE right(h.a, 36) = pg_temp.rr_sale(rec.row_n)::TEXT OR right(h.b, 36) = pg_temp.rr_sale(rec.row_n)::TEXT
+        OR h.a IN (SELECT 'extra:' || x.id FROM platform_private.sales_register_extra_payments x WHERE x.record_id = pg_temp.rr_sale(rec.row_n))
+        OR h.b IN (SELECT 'extra:' || x.id FROM platform_private.sales_register_extra_payments x WHERE x.record_id = pg_temp.rr_sale(rec.row_n));
+      PERFORM pg_temp.rr_lift_row(rec.row_n);
       PERFORM pg_temp.rr_touch('payment ' || r.key) FROM rr_record r WHERE r.row_n = rec.row_n;
       PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(rec.row_n));
       DELETE FROM rr_record WHERE row_n = rec.row_n;
@@ -1092,7 +1269,72 @@ BEGIN
     END IF;
     PERFORM pg_temp.rr_touch('payment ' || rec.key);
     DELETE FROM rr_record WHERE key = rec.key;
+    DELETE FROM rr_held h WHERE h.record_key = rec.key OR h.a = rec.key OR h.b = rec.key;
     RETURN format('%s of payment %s removed', split_part(rec.key, ':', 1), rec.payment);
+  ELSIF dice <= 108 THEN
+    -- The same student buys a second service: another row with another price and its own payment.
+    IF p.main_row IS NULL OR p.services > 1 OR p.cases > 1 OR p.moved OR p.mode NOT IN ('lead', 'name') THEN RETURN 'no second service'; END IF;
+    v_mode := CASE WHEN pg_temp.rr_int(1, 2) = 1 AND NOT p.pipeline_used THEN 'pipeline' ELSE 'name' END;
+    v_day := DATE '2026-12-01' + pg_temp.rr_int(0, 20);
+    v_usd := (ARRAY[15000, 25000])[pg_temp.rr_int(1, 2)];
+    v_row := pg_temp.rr_new_row(k, v_mode, v_day, p.price / 4);
+    v_n := pg_temp.rr_next('payment');
+    INSERT INTO rr_payment(n, person, usd, day, sides, service) VALUES (v_n, k, v_usd, v_day, 'report', TRUE);
+    UPDATE platform_private.sales_register SET fields = fields || jsonb_build_object('paid_minor', v_usd, 'paid_currency', 'USD'),
+      paid_date = v_day WHERE id = pg_temp.rr_sale(v_row);
+    INSERT INTO rr_record(key, payment, person, row_n) VALUES ('sale:' || pg_temp.rr_sale(v_row), v_n, k, v_row);
+    UPDATE rr_row SET service = 2 WHERE n = v_row;
+    UPDATE rr_person SET services = 2, pipeline_used = pipeline_used OR v_mode = 'pipeline' WHERE n = k;
+    RETURN format('person %s: second service, row %s', k, v_row);
+  ELSIF dice <= 114 THEN
+    -- The row turns out to be about another student: linked to another lead and renamed.
+    IF p.main_row IS NULL OR p.mode <> 'name' OR p.manual_linked OR p.services > 1
+      OR (SELECT count(*) FROM rr_row w WHERE w.person = k) <> 1
+      OR EXISTS (SELECT 1 FROM rr_record x JOIN rr_record y ON y.payment = x.payment WHERE x.row_n = p.main_row AND y.case_n IS NOT NULL)
+    THEN RETURN 'no row to move'; END IF;
+    v_n := 50 + pg_temp.rr_next('moved');
+    INSERT INTO rr_person(n, price, mode, own_phone, main_row, main_paid, manual_linked, moved)
+      VALUES (v_n, p.price, 'lead', FALSE, p.main_row, p.main_paid, TRUE, TRUE);
+    UPDATE platform_private.sales_register SET linked_lead_id = pg_temp.oe_id(920000 + v_n),
+      fields = fields || jsonb_build_object('applicant_name', 'RR Moved ' || v_n) WHERE id = pg_temp.rr_sale(p.main_row);
+    UPDATE rr_row SET person = v_n, mode = 'lead' WHERE n = p.main_row;
+    UPDATE rr_record SET person = v_n WHERE row_n = p.main_row;
+    UPDATE rr_payment x SET person = v_n WHERE EXISTS (SELECT 1 FROM rr_record r WHERE r.payment = x.n AND r.row_n = p.main_row);
+    UPDATE rr_person SET main_row = NULL, main_paid = FALSE WHERE n = k;
+    PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(p.main_row));
+    PERFORM pg_temp.rr_touch('counterparty sale:' || pg_temp.rr_sale(p.main_row));
+    PERFORM pg_temp.rr_touch('payment ' || r.key) FROM rr_record r WHERE r.row_n = p.main_row;
+    PERFORM pg_temp.rr_lift_row(p.main_row);
+    DELETE FROM rr_held WHERE record_key = 'sale:' || pg_temp.rr_sale(p.main_row);
+    RETURN format('person %s: row %s moved to another student (%s)', k, p.main_row, v_n);
+  ELSIF dice <= 119 THEN
+    -- The date of a report payment is erased.
+    -- (An extra payment cannot lose its date: the table requires it.)
+    SELECT r.* INTO rec FROM rr_record r JOIN rr_payment x ON x.n = r.payment
+      WHERE r.person = k AND r.key LIKE 'sale:%' AND NOT x.twin AND NOT x.copied ORDER BY random() LIMIT 1;
+    IF NOT FOUND THEN RETURN 'no date to erase'; END IF;
+    UPDATE platform_private.sales_register SET paid_date = NULL, fields = fields - 'signing_date' WHERE id = pg_temp.rr_sale(rec.row_n);
+    PERFORM pg_temp.rr_touch('contract sale:' || pg_temp.rr_sale(rec.row_n));
+    DELETE FROM rr_held WHERE record_type = 'contract' AND record_key = 'sale:' || pg_temp.rr_sale(rec.row_n);
+    PERFORM pg_temp.rr_touch('payment ' || rec.key);
+    DELETE FROM rr_held WHERE record_type = 'payment' AND record_key = rec.key;
+    UPDATE rr_payment SET copied = TRUE WHERE n = rec.payment;
+    RETURN format('payment %s: date erased on %s', rec.payment, split_part(rec.key, ':', 1));
+  ELSIF dice <= 124 THEN
+    -- A second fee in soms is added to the case: nothing sent may change.
+    IF p.cases = 0 OR EXISTS (SELECT 1 FROM platform.payment_obligations o WHERE o.id = pg_temp.oe_id(630000 + p.last_case)) THEN
+      RETURN 'no second fee'; END IF;
+    INSERT INTO platform.payment_obligations(id, organization_id, student_case_id, label, category, amount_minor, currency,
+      total_paid_minor, total_refunded_minor, created_by_membership_id)
+    VALUES (pg_temp.oe_id(630000 + p.last_case), pg_temp.oe_id(2), pg_temp.rr_student(p.last_case), 'RR second fee', 'evo_service_fee',
+      900000, 'KGS', 0, 0, pg_temp.oe_id(307));
+    RETURN format('person %s: second fee on case %s', k, p.last_case);
+  ELSE
+    -- The curator accepts a case that was waiting: nothing changes in 1C.
+    UPDATE platform.student_cases SET state = 'active', handoff_at = TIMESTAMPTZ '2026-12-09 10:00+06',
+      current_curator_membership_id = pg_temp.oe_id(307) WHERE organization_id = pg_temp.oe_id(2) AND state = 'pending'
+      AND canonical_lead_id = pg_temp.oe_id(920000 + k);
+    RETURN format('person %s: case accepted', k);
   END IF;
 END
 $$;
@@ -1177,9 +1419,20 @@ BEGIN
       WHERE l.record_type = 'contract') x
     GROUP BY x.person) c
   JOIN rr_person p ON p.n = c.person
-  WHERE c.n > greatest(1, p.cases) AND NOT EXISTS (SELECT 1 FROM rr_row w WHERE w.person = p.n
+  WHERE c.n > greatest(1, p.cases) + p.services - 1 AND NOT EXISTS (SELECT 1 FROM rr_row w WHERE w.person = p.n
     AND (w.mode IN ('parent', 'none') OR (w.mode = 'phone' AND NOT p.own_phone)));
   IF v_wrong IS NOT NULL THEN RETURN '(6) more contracts than sales: ' || v_wrong; END IF;
+  SELECT string_agg((i ->> 'type') || ' ' || right(i ->> 'key', 7), ', ') INTO v_wrong FROM jsonb_array_elements(p_batch -> 'items') i
+    JOIN rr_held h ON h.record_type = i ->> 'type' AND h.record_key = i ->> 'key' WHERE i ->> 'action' = 'new';
+  IF v_wrong IS NOT NULL THEN RETURN '(8) listed, then sent by itself: ' || v_wrong; END IF;
+  SELECT string_agg(split_part(s.record_key, ':', 1) || ':' || right(s.record_key, 7) || ' by ' || split_part(s.covered_by, ':', 1) || ':'
+      || right(s.covered_by, 7), ', ') INTO v_wrong
+  FROM platform_private.onec_export_source(pg_temp.oe_id(2)) s
+  WHERE s.covered_by IS NOT NULL AND CASE WHEN s.record_type = 'payment'
+    THEN (SELECT x.payment FROM rr_record x WHERE x.key = s.record_key) IS DISTINCT FROM (SELECT y.payment FROM rr_record y WHERE y.key = s.covered_by)
+    ELSE (SELECT w.person FROM rr_row w WHERE 'sale:' || pg_temp.rr_sale(w.n) = s.record_key)
+      IS DISTINCT FROM (SELECT k.person FROM rr_case k WHERE 'case:' || pg_temp.rr_student(k.n) || ':USD' = s.covered_by) END;
+  IF v_wrong IS NOT NULL THEN RETURN '(9) counted as sent by a different one: ' || v_wrong; END IF;
   RETURN NULL;
 END
 $$;
@@ -1192,15 +1445,19 @@ BEGIN
     WHERE s.hold IS NOT NULL ORDER BY 1, 2
   LOOP
     IF h.a ~ '^(row|case):' OR h.b ~ '^(row|case):' THEN
-      CONTINUE WHEN (SELECT coalesce(bool_or(x.person = y.person), TRUE) FROM
-          (SELECT person FROM rr_row WHERE 'row:' || pg_temp.rr_sale(n) = h.a UNION ALL SELECT person FROM rr_case WHERE 'case:' || pg_temp.rr_student(n) = h.a
-            UNION ALL SELECT person FROM rr_record WHERE key = h.a) x,
-          (SELECT person FROM rr_row WHERE 'row:' || pg_temp.rr_sale(n) = h.b UNION ALL SELECT person FROM rr_case WHERE 'case:' || pg_temp.rr_student(n) = h.b
-            UNION ALL SELECT person FROM rr_record WHERE key = h.b) y);
+      -- Different people, or two different services of one person (a case stands for the first one).
+      CONTINUE WHEN (SELECT coalesce(bool_or(x.person = y.person AND x.service = y.service), TRUE) FROM
+          (SELECT person, service FROM rr_row WHERE 'row:' || pg_temp.rr_sale(n) = h.a
+            UNION ALL SELECT person, 1 FROM rr_case WHERE 'case:' || pg_temp.rr_student(n) = h.a
+            UNION ALL SELECT person, 1 FROM rr_record WHERE key = h.a) x,
+          (SELECT person, service FROM rr_row WHERE 'row:' || pg_temp.rr_sale(n) = h.b
+            UNION ALL SELECT person, 1 FROM rr_case WHERE 'case:' || pg_temp.rr_student(n) = h.b
+            UNION ALL SELECT person, 1 FROM rr_record WHERE key = h.b) y);
     ELSE
       CONTINUE WHEN (SELECT coalesce(bool_or(x.payment = y.payment), TRUE) FROM rr_record x, rr_record y WHERE x.key = h.a AND y.key = h.b);
     END IF;
     CONTINUE WHEN pg_temp.rr_int(1, 2) = 1;
+    DELETE FROM rr_held WHERE a = h.a AND b = h.b;
     v_result := pg_temp.oe_as(7, format('SELECT platform.onec_export_release_v1(%L, %L, %L)', pg_temp.oe_id(2), h.a, h.b));
     v_step := format('release %s:%s / %s:%s %s', split_part(h.a, ':', 1), right(h.a, 7), split_part(h.b, ':', 1), right(h.b, 7),
       coalesce(v_result ->> 'message', ''));
@@ -1235,7 +1492,7 @@ BEGIN
         v_trace := v_trace || format(' [person %s: price %s, row %s, own phone %s]', k,
           (SELECT price FROM rr_person WHERE n = k), (SELECT mode FROM rr_person WHERE n = k), (SELECT own_phone FROM rr_person WHERE n = k));
       END LOOP;
-      v_steps := pg_temp.rr_int(5, 12);
+      v_steps := pg_temp.rr_int(6, 16);
       v_request := 0;
       FOR v_step IN 1..v_steps + 2 LOOP
         SET LOCAL session_replication_role = replica;
@@ -1245,6 +1502,10 @@ BEGIN
         END IF;
         SET LOCAL session_replication_role = origin;
         IF v_step > v_steps OR pg_temp.rr_int(1, 5) <= 2 THEN
+          INSERT INTO rr_held(record_type, record_key, a, b)
+            SELECT DISTINCT ON (s.record_type, s.record_key) s.record_type, s.record_key, s.hold ->> 'a', s.hold ->> 'b'
+            FROM platform_private.onec_export_source(pg_temp.oe_id(2)) s WHERE s.hold IS NOT NULL
+            ON CONFLICT (record_type, record_key) DO UPDATE SET a = excluded.a, b = excluded.b;
           v_request := v_request + 1;
           v_batch := pg_temp.oe_as(7, format('SELECT platform.onec_export_run_v1(%L, DATE ''2026-12-01'', DATE ''2026-12-31'', %L)',
             pg_temp.oe_id(2), pg_temp.oe_id(40000 + v_request)));

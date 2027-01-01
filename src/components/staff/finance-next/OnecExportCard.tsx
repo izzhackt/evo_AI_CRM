@@ -34,7 +34,8 @@ function save({ filename, base64 }: Readonly<{ filename: string; base64: string 
 /** «Выгрузка в 1С»: статус «выгружено до», даты и одна кнопка; файл скачивается сразу. */
 export function OnecExportCard({ read }: Readonly<{ read: OnecResult<OnecStatus> }>) {
   const status = read.status === "ok" ? read.value : null;
-  const [from, setFrom] = useState(status ? `${status.today.slice(0, 8)}01` : "");
+  // Первая выгрузка задаёт начало учёта насовсем: дату выбирает человек, а не «1-е число этого месяца».
+  const [from, setFrom] = useState("");
   const [to, setTo] = useState(status?.today ?? "");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [note, setNote] = useState<Readonly<{ text: string; alert: boolean }> | null>(null);

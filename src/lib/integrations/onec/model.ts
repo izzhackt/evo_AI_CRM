@@ -19,10 +19,12 @@ export type OnecItem = Readonly<{
 export type OnecBatch = Readonly<{ batchId: string; periodFrom: string; periodTo: string; createdAt: string; items: readonly OnecItem[] }>;
 export type OnecPending = Readonly<{ type: OnecRecordType; action: OnecAction; count: number }>;
 /**
- * Почему запись может быть теми же деньгами или тем же человеком, что и другая: телефон родителя, лид, телефон, имя, та же
- * сумма, та же цена договора, повтор, несколько похожих платежей, не сошедшаяся сумма, цена не как в деле.
+ * Почему запись не вошла в файл: она может быть теми же деньгами или тем же человеком, что и другая (телефон родителя, лид,
+ * телефон, имя, та же сумма, та же цена договора, повтор, несколько похожих платежей, не сошедшаяся сумма, цена не как в деле,
+ * строку связали с другим учеником) — или у оплаты нет даты или валюты.
  */
-export type OnecHeldReason = "parent" | "lead" | "phone" | "name" | "amount" | "contract" | "repeat" | "several" | "money" | "price";
+export type OnecHeldReason = "parent" | "lead" | "phone" | "name" | "amount" | "contract" | "repeat" | "several" | "money" | "price"
+  | "relinked" | "incomplete";
 export type OnecHeld = Readonly<{
   /** Что ждёт и на что это похоже: ссылки базы, ими же отвечают «Это разное». */
   a: string; b: string;
@@ -42,7 +44,7 @@ export type OnecStatus = Readonly<{
   last: Readonly<{ batchId: string; periodTo: string; createdAt: string; by: string | null }> | null;
   /** Что изменилось с прошлой выгрузки; null — ещё не выгружали. */
   pending: readonly OnecPending[] | null;
-  /** Не вошло в файл, пока это может быть тем же; в списке не больше 30 строк, всего — `heldCount`. */
+  /** Не вошло в файл; в списке не больше 500 строк, всего — `heldCount`. */
   held: readonly OnecHeld[];
   heldCount: number;
   /** Прошлые файлы, новые сверху, не больше 12. */
@@ -69,7 +71,8 @@ const ref = (value: unknown): string =>
 const TYPES = ["counterparty", "contract", "payment", "refund"] as const;
 const ACTIONS = ["new", "changed", "cancelled"] as const;
 const SIDES = ["report", "case"] as const;
-const REASONS = ["parent", "lead", "phone", "name", "amount", "contract", "repeat", "several", "money", "price"] as const;
+const REASONS = ["parent", "lead", "phone", "name", "amount", "contract", "repeat", "several", "money", "price", "relinked",
+  "incomplete"] as const;
 /** Больше строк в одном файле не бывает; больше — ответ не тот. */
 const MAX_ITEMS = 50_000;
 
@@ -111,7 +114,7 @@ export function parseOnecStatus(raw: unknown, organizationId: string): OnecStatu
     last: last ? Object.freeze({ batchId: uuid(last.batch_id), periodTo: day(last.period_to), createdAt: stamp(last.created_at), by: optional(last.by) }) : null,
     pending: r.pending === null ? null : Object.freeze(list(r.pending, 100).map((p) => Object.freeze({
       type: oneOf(p.type, TYPES), action: oneOf(p.action, ACTIONS), count: amount(p.count) ?? fail() }))),
-    held: Object.freeze(list(r.held, 30).map((h) => Object.freeze({
+    held: Object.freeze(list(r.held, 500).map((h) => Object.freeze({
       a: ref(h.a), b: ref(h.b), side: oneOf(h.side, SIDES), reason: oneOf(h.reason, REASONS),
       name: optional(h.name), otherName: optional(h.other_name),
       caseId: h.case_id === null || h.case_id === undefined ? null : uuid(h.case_id),

@@ -38,6 +38,8 @@ export function onecHeldReason(held: OnecHeld, money: Money): string {
     several: payment ? `может быть тем же платежом: ${payment} в ${source}` : "может быть тем же платежом, что уже есть",
     money: payment ? `не сходится с платежом в ${source}: ${payment}` : `не сходится с ${source === "отчёте" ? "отчётом" : "делом"}`,
     price: "цена договора не та, что уже ушла в 1С из дела",
+    relinked: held.side === "case" ? `строку ${named ?? "отчёта"} связали с другим учеником` : "строку связали с другим учеником, а в прежнем деле такие же деньги",
+    incomplete: "нет даты или валюты оплаты — впишите в отчёте",
   };
   return REASON[held.reason];
 }

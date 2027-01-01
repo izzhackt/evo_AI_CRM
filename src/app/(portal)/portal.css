@@ -13729,3 +13729,51 @@ a.pt-btn.pt-doc-guide-download:hover {
 .pt-chinese-record-date {
   color: var(--pt-text-2);
 }
+
+/* ---------- «Китайский»: курсы с записью ---------- */
+
+.pt-chinese-courses {
+  margin-top: 32px;
+}
+
+/* Один курс — во всю ширину (как карточка урока), несколько — колонками. */
+.pt-chinese-course-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pt-chinese-course {
+  margin-top: 0;
+}
+
+.pt-chinese-course .pt-card-title {
+  overflow-wrap: anywhere;
+}
+
+.pt-chinese-program {
+  width: 100%;
+}
+
+.pt-chinese-program summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-chinese-program ol {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.pt-chinese-signed-note {
+  margin: 0;
+  font-weight: 600;
+}

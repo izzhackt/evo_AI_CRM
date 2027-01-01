@@ -352,6 +352,22 @@ test("стоимость ниже оплаченного: сначала воп�
   assert.equal(other.field_group, "student");
 });
 
+test("оплата в сомах по договору в долларах спрашивает по курсу EVO; дата продажи в будущем подсказана (№14, №41)", async (t) => {
+  const view = await open(t, { serviceCostMinor: 150000, serviceCostCurrency: "USD", paidMinor: 50000000, paidCurrency: "KGS",
+    paidRaw: "500000.00", evoRates: { USD: 87.5 } });
+  if (!view) return;
+  await view.fields.getByLabel("Сумма", { exact: true }).fill("1600");
+  await view.fields.getByRole("button", { name: "Сохранить", exact: true }).click();
+  assert.match(await view.fields.getByTestId("v3-save-confirm").innerText(), /Переплата 4\s114,29\sUSD/u);
+  assert.equal(await view.page.evaluate(() => window.__sent.length), 0);
+  await view.fields.getByText(/^Ещё поля/u).click();
+  const signed = view.fields.getByLabel("Дата продажи");
+  await signed.fill("2026-01-15");
+  assert.equal(await view.fields.getByText("Дата в будущем").count(), 0, "прошлая дата продажи — норма");
+  await signed.fill("2099-01-15");
+  await view.fields.getByText("Проверьте год").waitFor();
+});
+
 test("возраст: новый ввод вне 5–99 — подсказка без запрета; записанное раньше не трогаем", async (t) => {
   const view = await open(t, { studentAge: "abc" });
   if (!view) return;

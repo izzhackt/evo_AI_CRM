@@ -13,6 +13,7 @@ import {
 import { shiftDay } from "../calendar/types";
 import { formatQueueDay, nextFriday } from "../queue/due-bucket";
 import { QUEUE_CONFIRM, QUEUE_FIELD, QUEUE_SECONDARY } from "../queue/queue-buttons";
+import { DateWarning } from "../blocks/DateWarning";
 import { nextStepChoiceFor, nextStepDirty, nextStepDueFor, nextStepForm, nextStepInputError, oneLineStep, type NextStepEditorRow } from "./next-step-input";
 import type { NextStepDueChoice } from "./students-queue-view";
 
@@ -161,6 +162,7 @@ export function NextStepEditor({
   ];
   const stepErrorId = `${fieldId}-error`;
   const dateErrorId = `${fieldId}-date-error`;
+  const dateWarningId = `${fieldId}-date-warning`;
   const stepError = feedback?.tone === "danger" && feedback.field === "step" ? feedback.text : null;
   const dateError = feedback?.tone === "danger" && feedback.field === "date" ? feedback.text : null;
   const server = feedback && feedback.field === null ? feedback : null;
@@ -222,9 +224,10 @@ export function NextStepEditor({
               value={date}
               onChange={(event) => { setDate(event.target.value); if (feedback?.field === "date") setFeedback(null); }}
               aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? dateErrorId : undefined}
+              aria-describedby={dateError ? `${dateErrorId} ${dateWarningId}` : dateWarningId}
               className={`${QUEUE_FIELD} aria-[invalid=true]:border-danger`}
             />
+            <DateWarning id={dateWarningId} value={date} kind="plan" />
           </label>
         ) : null}
         {dateError ? <p id={dateErrorId} role="alert" className="mt-1 t-body-compact text-danger">{dateError}</p> : null}

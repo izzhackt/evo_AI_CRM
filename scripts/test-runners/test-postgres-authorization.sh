@@ -10012,6 +10012,56 @@ SQL
       exit 1
     fi
   fi
+  # A contact edit made on a lead shows in the «История» of that person's student case (QA 30.12, п. 35). Matched by name.
+  # A second apply refuses (case_history_lead_contacts_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_case_history_lead_contacts.sql ]]; then
+    case_lead_contacts_again_log="$(mktemp -t evo-case-lead-contacts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$case_lead_contacts_again_log" 2>&1; then
+      echo "the case history lead contacts migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "case_history_lead_contacts_already_applied" "$case_lead_contacts_again_log"; then
+      echo "a second apply of the case history lead contacts migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$case_lead_contacts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$case_lead_contacts_again_log"
+    case_lead_contacts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_case_history_lead_contacts.sql </dev/null)"
+    printf '%s\n' "$case_lead_contacts_log"
+    if ! grep -q 'A522_CASE_HISTORY_LEAD_CONTACTS_SUITE_PASSED' <<<"$case_lead_contacts_log"; then
+      echo "platform_case_history_lead_contacts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Долги студентов»: a sale of a lead with two cases is counted once (QA 30.12, п. 74). Matched by name. A second apply
+  # refuses (student_debts_one_case_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_student_debts_one_case_per_sale.sql ]]; then
+    debts_one_case_again_log="$(mktemp -t evo-debts-one-case-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$debts_one_case_again_log" 2>&1; then
+      echo "the student debts one case migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "student_debts_one_case_already_applied" "$debts_one_case_again_log"; then
+      echo "a second apply of the student debts one case migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$debts_one_case_again_log" >&2
+      exit 1
+    fi
+    rm -f "$debts_one_case_again_log"
+    debts_one_case_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_student_debts_one_case.sql </dev/null)"
+    printf '%s\n' "$debts_one_case_log"
+    if ! grep -q 'STUDENT_DEBTS_ONE_CASE_SUITE_PASSED' <<<"$debts_one_case_log"; then
+      echo "platform_student_debts_one_case.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
 done < <(
   cd "$repo_root"
   find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort

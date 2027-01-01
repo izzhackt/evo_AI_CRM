@@ -520,7 +520,10 @@ export type B2bCommandResult = Readonly<{
   refusal: string | null;
   stopped: boolean;
   leadClosed: boolean;
+  /** Лид уже в работе и оставлен намеренно. */
   leadKept: boolean;
+  /** Новый лид, который закрыть не удалось. */
+  leadNotClosed: boolean;
 }>;
 
 export function parseB2bCommandResult(value: unknown): B2bCommandResult | null {
@@ -532,7 +535,7 @@ export function parseB2bCommandResult(value: unknown): B2bCommandResult | null {
   return {
     status, partnerId: parseB2bId(value.partnerId), messageId: parseB2bId(value.messageId),
     refusal: text(value.refusal) ?? text(value.reason), stopped: value.stopped === true,
-    leadClosed: value.leadClosed === true, leadKept: value.leadKept === true,
+    leadClosed: value.leadClosed === true, leadKept: value.leadKept === true, leadNotClosed: value.leadNotClosed === true,
   };
 }
 

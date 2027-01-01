@@ -317,5 +317,65 @@ SELECT pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('name', 
 SELECT pg_temp.f_assert(jsonb_array_length(pg_temp.f_funnel(2) -> 'partners') = 123, '123 partner cards');
 SELECT pg_temp.f_assert(pg_temp.f_numbers() = :'f_before'::JSONB, 'leads, clients and the report are unchanged');
 
+-- ---------------------------------------------------------------------------
+-- 8. «Это партнёр» у Sales Manager: новый лид без ответственного вне охвата «отдел», но команда его закрывает.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.f_early(p_message TEXT, p_digits TEXT, p_name TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.f_ingest(p_message, p_digits, 'Пишем впервые');
+  PERFORM pg_temp.f_assert(pg_temp.f_do('partner.save', jsonb_build_object('name', p_name, 'kind', 'school', 'contacts',
+    jsonb_build_array(jsonb_build_object('channel', 'whatsapp', 'value', '+' || p_digits)))) ->> 'status' = 'created',
+    'partner added after its first message: ' || p_name);
+END
+$$;
+CREATE FUNCTION pg_temp.f_chat_of(p_digits TEXT) RETURNS UUID LANGUAGE SQL STABLE AS $$
+  SELECT b.conversation_id FROM platform_private.wazzup_chat_bindings AS b
+  WHERE b.organization_id = pg_temp.f_org() AND b.chat_digits = p_digits
+$$;
+CREATE FUNCTION pg_temp.f_lead_of(p_digits TEXT) RETURNS platform.leads LANGUAGE SQL STABLE AS $$
+  SELECT l.* FROM platform.communication_conversations AS c JOIN platform.leads AS l ON l.id = c.canonical_lead_id
+  WHERE c.id = pg_temp.f_chat_of(p_digits)
+$$;
+SELECT pg_temp.f_early('b2bf-early', '996000052403', 'Вымышленный колледж «Берег»');
+SELECT pg_temp.f_assert((SELECT l.stage_key = 'new' AND l.current_owner_membership_id IS NULL AND l.lifecycle_state = 'open'
+  FROM pg_temp.f_lead_of('996000052403') AS l), 'fixture: an untouched lead without an owner');
+SELECT pg_temp.f_assert(pg_temp.f_as(2, format('SELECT platform.set_lead_closed_v1(%L, %L, %s, TRUE, ''other'', ''x'', %L)',
+    pg_temp.f_org(), l.id, l.workflow_version, pg_temp.f_rq())) ->> 'error' = '42501',
+  'fixture: the normal close refuses the Sales Manager on an unowned lead') FROM pg_temp.f_lead_of('996000052403') AS l;
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленный колледж «Берег»'),
+    'conversationId', pg_temp.f_chat_of('996000052403')), 2) AS f_claim \gset
+SELECT pg_temp.f_assert(:'f_claim'::JSONB = '{"status":"linked","leadClosed":true,"leadKept":false}'::JSONB,
+  'the Sales Manager closes the untouched lead: ' || :'f_claim');
+SELECT pg_temp.f_assert((SELECT l.lifecycle_state = 'disqualified' AND l.stage_key = 'new'
+    AND platform_private.lead_is_partner(pg_temp.f_org(), l.id)
+    AND EXISTS (SELECT 1 FROM platform.audit_events AS a WHERE a.resource_id = l.id AND a.action = 'lead.lifecycle.change'
+      AND a.actor_membership_id = pg_temp.f_id(302) AND a.after_state ->> 'reason' = 'other')
+  FROM pg_temp.f_lead_of('996000052403') AS l), 'closed, journalled and counted as a partner lead');
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(n, 'SELECT platform.staff_sales_lead_pages_v1(25, 4)') ? 'error'),
+  'the sales board still reads for actor ' || n) FROM unnest(ARRAY[1, 2]) AS n;
+SELECT pg_temp.f_assert(NOT (pg_temp.f_as(1, format(
+    'SELECT platform.staff_requests_queue_v5(%L::UUID, ''all'', ''waiting'', 50, NULL, 0)', pg_temp.f_org())) ? 'error'),
+  'the requests queue still reads');
+
+-- Закрыть не вышло (здесь — сбой записи): чат всё равно отнесён, а итог называет это прямо, а не «уже в работе».
+CREATE FUNCTION pg_temp.f_refuse() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'b2bf_refused';
+END
+$$;
+CREATE TRIGGER f_refuse BEFORE UPDATE ON platform.leads FOR EACH ROW
+  WHEN (NEW.lifecycle_state = 'disqualified') EXECUTE FUNCTION pg_temp.f_refuse();
+SELECT pg_temp.f_early('b2bf-stuck', '996000052404', 'Вымышленный лицей «Маяк»');
+SELECT pg_temp.f_do('chat.claim', jsonb_build_object('partnerId',
+    (SELECT id FROM platform_private.b2b_partners WHERE name = 'Вымышленный лицей «Маяк»'),
+    'conversationId', pg_temp.f_chat_of('996000052404')), 2) AS f_stuck \gset
+SELECT pg_temp.f_assert(:'f_stuck'::JSONB = '{"status":"linked","leadClosed":false,"leadKept":false,"leadNotClosed":true}'::JSONB
+  AND (SELECT l.lifecycle_state = 'open' FROM pg_temp.f_lead_of('996000052404') AS l)
+  AND EXISTS (SELECT 1 FROM platform_private.b2b_partner_conversations AS pc
+    WHERE pc.conversation_id = pg_temp.f_chat_of('996000052404')),
+  'a lead that could not be closed is said so, and the chat is still linked: ' || :'f_stuck');
+DROP TRIGGER f_refuse ON platform.leads;
+
 \echo B2B_FUNNEL_SUITE_PASSED
 ROLLBACK;

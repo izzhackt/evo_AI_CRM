@@ -81,6 +81,8 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
   assert.deepEqual([card.chats, card.log], [[], []]);
   assert.equal(parseB2bCommandResult({ status: "refused", reason: "too_early" }).refusal, "too_early");
   assert.equal(parseB2bCommandResult({ status: "nope" }), null);
+  const linked = (extra) => parseB2bCommandResult({ status: "linked", leadClosed: false, leadKept: false, ...extra });
+  assert.deepEqual([linked({}).leadNotClosed, linked({ leadNotClosed: true }).leadNotClosed], [false, true]);
 });
 
 const funnelRow = (n, extra = {}) => ({ id: id(n), name: `Партнёр ${n}`, kind: "university", country: "Малайзия", stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00Z", ...extra });

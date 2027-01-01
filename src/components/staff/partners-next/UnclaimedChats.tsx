@@ -35,6 +35,7 @@ export function UnclaimedChats({ partnerId, chats, readOnly }: Readonly<{ partne
                 onClick={() => { setDoing(chat.conversationId); run("chat.claim", { partnerId, conversationId: chat.conversationId }, (result) => {
                   if (result.leadKept) setMessage("Чат отнесён. Лид уже в работе: закрыть его решает человек в воронке.");
                   else if (result.leadClosed) setMessage("Чат отнесён. Новый лид продаж с этого чата закрыт и не считается в отчётах.");
+                  else if (result.leadNotClosed) setMessage("Чат отнесён, но новый лид закрыть не удалось: он остаётся в воронке и в отчётах.");
                 }); }}>
                 {busy && doing === chat.conversationId ? "Записываем…" : "Это партнёр"}
               </Button>

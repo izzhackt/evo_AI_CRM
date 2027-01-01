@@ -5,6 +5,8 @@
 -- Кто работает с партнёрами (владелец: «Файзидин и админы»): админ или руководитель продаж — роль с постоянным кодом
 -- workflow_key = 'sales_manager' (208), а не имя и не подпись. Им открыты чтение и команды «Партнёров». Агент
 -- «Партнёры (B2B)» (поручения, настройки, запуски) остаётся только у админа: это решает ai_agent_role_keys (515).
+-- «Это партнёр» (514) теперь закрывает нетронутый лид самой командой: у руководителя продаж охват «отдел», а новый лид с
+-- чата без ответственного в него не входит, поэтому общая команда закрытия ему отказывала (01.01.2027).
 
 BEGIN;
 SET LOCAL search_path = '';
@@ -18,6 +20,7 @@ BEGIN
   IF to_regprocedure('platform_private.b2b_actor(uuid)') IS NULL
     OR to_regprocedure('platform_private.b2b_thread(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.staff_is_sales_manager(uuid,uuid)') IS NULL
+    OR to_regprocedure('platform_private.sales_lead_handoffs(uuid,uuid[])') IS NULL
     OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'platform_private'
       AND table_name = 'b2b_partners' AND column_name = 'answered_through') THEN
     RAISE EXCEPTION 'b2b_funnel_dependency_missing' USING ERRCODE = '55000';
@@ -77,9 +80,80 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
--- 3. Права и самопроверка.
+-- 3. «Это партнёр»: нетронутый лид (этап new) закрывает сама команда — право уже проверил b2b_actor. Делается то же, что
+-- в set_lead_closed_v1 (246) и 308: меняется только lifecycle_state и пишется событие lead.lifecycle.change; этап,
+-- ответственный и версия остаются, поэтому квитанция этапа не нужна. Проданный лид и лид с открытым делом остаются.
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION platform_private.b2b_worker(UUID), platform.b2b_access_v1(UUID), platform.b2b_funnel_v1(UUID)
+CREATE FUNCTION platform_private.b2b_close_new_lead(p_organization_id UUID, p_lead_id UUID, p_profile_id UUID,
+  p_membership_id UUID, p_auth_user_id UUID, p_request_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_lead platform.leads%ROWTYPE;
+  v_changed platform.leads%ROWTYPE;
+BEGIN
+  PERFORM 1 FROM platform.organizations AS o WHERE o.id = p_organization_id FOR KEY SHARE;
+  SELECT l.* INTO v_lead FROM platform.leads AS l
+    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id FOR UPDATE;
+  IF v_lead.id IS NULL OR v_lead.lifecycle_state <> 'open' OR v_lead.stage_key <> 'new'
+    OR EXISTS (SELECT 1 FROM platform_private.sales_lead_handoffs(p_organization_id, ARRAY[p_lead_id]))
+    OR EXISTS (SELECT 1 FROM platform.student_cases AS c
+      WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id) THEN
+    RETURN FALSE;
+  END IF;
+  UPDATE platform.leads AS l SET lifecycle_state = 'disqualified'::platform.lead_lifecycle_state
+    WHERE l.organization_id = p_organization_id AND l.id = p_lead_id
+    RETURNING l.* INTO v_changed;
+  INSERT INTO platform.audit_events (organization_id, actor_kind, actor_profile_id, actor_membership_id, actor_principal,
+    action, resource_type, resource_id, before_state, after_state, reason, request_id)
+  VALUES (p_organization_id, 'user', p_profile_id, p_membership_id, 'auth:' || p_auth_user_id::TEXT,
+    'lead.lifecycle.change', 'lead', p_lead_id,
+    jsonb_build_object('lifecycle', 'open', 'lifecycle_state', v_lead.lifecycle_state::TEXT,
+      'workflow_version', v_lead.workflow_version::TEXT),
+    jsonb_build_object('lifecycle', 'closed', 'lifecycle_state', v_changed.lifecycle_state::TEXT, 'reason', 'other',
+      'note', 'B2B-партнёр, не клиент', 'stage_key', v_changed.stage_key,
+      'workflow_version', v_changed.workflow_version::TEXT),
+    'Lead closed', p_request_id);
+  RETURN TRUE;
+END
+$$;
+
+CREATE FUNCTION pg_temp.b2b_funnel_replace(p_signature TEXT, p_old TEXT, p_new TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE body TEXT;
+BEGIN
+  body := pg_get_functiondef(p_signature::REGPROCEDURE);
+  IF (length(body) - length(replace(body, p_old, ''))) / length(p_old) <> 1 THEN
+    RAISE EXCEPTION 'b2b_funnel_anchor_drift: %', p_signature USING ERRCODE = '55000';
+  END IF;
+  EXECUTE replace(body, p_old, p_new);
+END
+$$;
+
+SELECT pg_temp.b2b_funnel_replace('platform.b2b_command_v1(uuid,text,jsonb,uuid)',
+  $old$        PERFORM platform.set_lead_closed_v1(p_organization_id, v_lead.id, v_lead.workflow_version, TRUE, 'other',
+          'B2B-партнёр, не клиент', platform_private.p3c_request_child_id(p_request_id, 'b2b.lead.close'));
+        v_closed := TRUE;
+        INSERT INTO platform_private.b2b_closed_leads (organization_id, lead_id, partner_id)
+        VALUES (p_organization_id, v_lead.id, partner.id)
+        ON CONFLICT (organization_id, lead_id) DO UPDATE SET partner_id = EXCLUDED.partner_id, closed_at = clock_timestamp();$old$,
+  $new$        v_closed := platform_private.b2b_close_new_lead(p_organization_id, v_lead.id, actor.profile_id, actor.membership_id,
+          actor.auth_user_id, platform_private.p3c_request_child_id(p_request_id, 'b2b.lead.close'));
+        IF v_closed THEN
+          INSERT INTO platform_private.b2b_closed_leads (organization_id, lead_id, partner_id)
+          VALUES (p_organization_id, v_lead.id, partner.id)
+          ON CONFLICT (organization_id, lead_id) DO UPDATE SET partner_id = EXCLUDED.partner_id, closed_at = clock_timestamp();
+        END IF;$new$);
+SELECT pg_temp.b2b_funnel_replace('platform.b2b_command_v1(uuid,text,jsonb,uuid)',
+  $old$'leadKept', v_lead.id IS NOT NULL AND NOT v_closed);$old$,
+  $new$'leadKept', v_lead.id IS NOT NULL AND v_lead.stage_key <> 'new')
+      -- «В работе» — не первый этап; новый лид, который закрыть не удалось, называется отдельно.
+      || CASE WHEN v_lead.id IS NOT NULL AND v_lead.stage_key = 'new' AND NOT v_closed
+        THEN jsonb_build_object('leadNotClosed', TRUE) ELSE '{}'::JSONB END;$new$);
+
+-- ---------------------------------------------------------------------------
+-- 4. Права и самопроверка.
+-- ---------------------------------------------------------------------------
+REVOKE ALL ON FUNCTION platform_private.b2b_worker(UUID), platform.b2b_access_v1(UUID), platform.b2b_funnel_v1(UUID),
+  platform_private.b2b_close_new_lead(UUID, UUID, UUID, UUID, UUID, UUID)
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 GRANT EXECUTE ON FUNCTION platform.b2b_access_v1(UUID), platform.b2b_funnel_v1(UUID) TO authenticated;
 
@@ -89,7 +163,8 @@ BEGIN
   FOR f IN SELECT p.oid, p.proname, p.pronamespace = 'platform'::regnamespace AS exposed, p.prosecdef, p.proconfig, p.proacl
     FROM pg_catalog.pg_proc p
     WHERE p.oid IN ('platform_private.b2b_worker(uuid)'::regprocedure, 'platform_private.b2b_actor(uuid)'::regprocedure,
-      'platform.b2b_access_v1(uuid)'::regprocedure, 'platform.b2b_funnel_v1(uuid)'::regprocedure)
+      'platform.b2b_access_v1(uuid)'::regprocedure, 'platform.b2b_funnel_v1(uuid)'::regprocedure,
+      'platform_private.b2b_close_new_lead(uuid,uuid,uuid,uuid,uuid,uuid)'::regprocedure)
   LOOP
     IF NOT f.prosecdef OR f.proconfig IS DISTINCT FROM ARRAY['search_path=""']::TEXT[]
       OR has_function_privilege('anon', f.oid, 'EXECUTE')

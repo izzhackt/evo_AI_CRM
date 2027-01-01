@@ -57,6 +57,7 @@ function setup({ rows = agentRows(), claudeRoutes = {}, servicePatch = {}, now =
     ai_agent_runtime_runs_open_v1: () => ({ data: [
       { runId: RUN_OPEN, agentKey: "director", sessionId: "sesn_open", status: "running", startedAt: t(0), lastReconciledAt: null },
     ] }),
+    ai_agent_runtime_event_claim_v1: () => ({ data: { items: [], busy: [] } }),
     ...servicePatch,
   });
   const claude = fakeClaude({
@@ -285,6 +286,39 @@ test("база не прочитана (настройки агента или �
     const report = await noOpen.run();
     assert.deepEqual([report.exitCode, report.log.open_runs, report.log.open_checked], [1, "unreadable", 0]);
   } finally { noOpen.cleanup(); }
+});
+
+test("очередь событий: то, что ждало конца запуска, стартует проходом сверки", async () => {
+  resetAiAgentReconcileMemory();
+  const ref = "3b1f6a52-0c4e-4d8a-9a17-5e2c7f9d1a01";
+  const target = { key: "sales", title: "Closer", model: "claude-sonnet-5-5", claudeAgentId: "agent_01", agentVersion: 2,
+    environmentId: "env_01", vaultId: "vlt_01", runBudgetUsd: 5 };
+  const { run, service, claude, cleanup } = setup({
+    servicePatch: {
+      ai_agent_runtime_event_claim_v1: () => ({ data: { items: [{ agentKey: "sales", kind: "whatsapp_inbound", ref }], busy: [] } }),
+      ai_agent_runtime_dispatch_targets_v1: () => ({ data: [target] }),
+      ai_agent_runtime_daily_spend_v1: () => ({ data: { day: "2026-10-22", dayStart: "x", spentCents: 0, open: [] } }),
+      ai_agent_runtime_run_trigger_v1: () => ({ data: { leadId: null } }),
+    },
+    claudeRoutes: { "POST /v1/sessions": () => ({ id: "sesn_queue", status: "running" }) },
+  });
+  try {
+    const report = await run();
+    assert.deepEqual([report.exitCode, report.log.events_queue, report.log.events_started], [0, "ok", 1]);
+    assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
+    assert.equal(service.called("ai_agent_runtime_run_trigger_v1")[0].args.p_ref, ref);
+  } finally { cleanup(); }
+});
+
+test("очередь событий: миграция ещё не применена — не сбой прохода; база не отвечает — сбой", async () => {
+  for (const [code, state, exitCode] of [["PGRST202", "unavailable", 0], ["XX000", "unreadable", 1]]) {
+    resetAiAgentReconcileMemory();
+    const { run, cleanup } = setup({ servicePatch: { ai_agent_runtime_event_claim_v1: () => ({ error: { code, message: "x" } }) } });
+    try {
+      const report = await run();
+      assert.deepEqual([report.exitCode, report.log.events_queue], [exitCode, state]);
+    } finally { cleanup(); }
+  }
 });
 
 /* ---------------------------------------------------- замок и бюджет времени */

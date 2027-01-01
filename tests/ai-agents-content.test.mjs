@@ -15,6 +15,7 @@ import { AI_AGENT_KEYS, AI_AGENT_LIMITS, AI_AGENT_TOOLS } from "../src/lib/ai-ag
 import {
   AI_AGENT_DEFAULTS,
   AI_AGENT_PREAMBLE,
+  AI_AGENT_PROHIBITIONS,
   effectiveAiAgentInstructions,
 } from "../src/content/ai-agents/index.ts";
 import { AI_AGENT_PROMPT_SOURCES } from "../src/content/ai-agents/prompts.generated.ts";
@@ -52,6 +53,8 @@ function allTexts() {
   const texts = [];
   texts.push({ label: "_shared/preamble.md (сырой)", text: rawFile("_shared/preamble.md") });
   texts.push({ label: "преамбула", text: AI_AGENT_PREAMBLE });
+  texts.push({ label: "_shared/prohibitions.md (сырой)", text: rawFile("_shared/prohibitions.md") });
+  texts.push({ label: "общие запреты", text: AI_AGENT_PROHIBITIONS });
   for (const key of AI_AGENT_KEYS) {
     texts.push({ label: `${key}/role.md+rules.md (сырой)`, text: rawAgent(key) });
     texts.push({ label: `${key}: инструкция`, text: AI_AGENT_PROMPT_SOURCES[key].instructions });
@@ -125,8 +128,9 @@ test("расписание: поручение есть у «Директора�
 
 test("размеры: пределы контракта и объём по ролям", () => {
   assert.ok(AI_AGENT_PREAMBLE.length <= LIMITS.preambleMaxChars);
-  const preambleWords = wordCount(AI_AGENT_PREAMBLE);
-  assert.ok(preambleWords >= 600 && preambleWords <= 900, `преамбула ${preambleWords} слов`);
+  assert.ok(AI_AGENT_PROHIBITIONS.length <= LIMITS.prohibitionsMaxChars);
+  const sharedWords = wordCount(AI_AGENT_PREAMBLE) + wordCount(AI_AGENT_PROHIBITIONS);
+  assert.ok(sharedWords >= 700 && sharedWords <= 1100, `общие правила и запреты ${sharedWords} слов`);
   // У «Директора» отчёты ОП и ОЗО и разделы «Маркетинг», «B2B» и «Затраты», поэтому его предел выше прежних 1500 слов.
   const ranges = { director: [800, 3200], sales: [1200, 2200], "curator-cn": [2500, 5000], "curator-my": [2500, 5000], "curator-eu": [2500, 5000], "curator-ae": [900, 2500], "curator-tr": [900, 2500] };
   for (const [key, [min, max]] of Object.entries(ranges)) {
@@ -141,21 +145,27 @@ test("размеры: пределы контракта и объём по ро�
   for (const { label, text } of allTexts()) assert.equal(text.includes("\u0000"), false, label);
 });
 
-test("у агента один промпт: стандартный — общие правила и роль одним текстом, свой — целиком, без добавок из кода", () => {
-  assert.equal(effectiveAiAgentInstructions("sales", null), `${AI_AGENT_PREAMBLE}\n\n---\n\n${AI_AGENT_PROMPT_SOURCES.sales.instructions}`);
-  assert.equal(effectiveAiAgentInstructions("sales", null), AI_AGENT_DEFAULTS.sales.instructions, "поле в CRM показывает ровно то, что уходит в Claude");
-  assert.equal(effectiveAiAgentInstructions("sales", "   "), AI_AGENT_DEFAULTS.sales.instructions);
-  assert.equal(effectiveAiAgentInstructions("sales", "  свой промпт  "), "свой промпт");
+test("промпт агента — правила из поля (свои или стандартные) и общие запреты в конце", () => {
+  const banned = `\n\n---\n\n${AI_AGENT_PROHIBITIONS}`;
+  assert.equal(AI_AGENT_DEFAULTS.sales.instructions, `${AI_AGENT_PREAMBLE}\n\n---\n\n${AI_AGENT_PROMPT_SOURCES.sales.instructions}`, "поле в CRM — правила без общих запретов");
+  assert.equal(effectiveAiAgentInstructions("sales", null), `${AI_AGENT_DEFAULTS.sales.instructions}${banned}`);
+  assert.equal(effectiveAiAgentInstructions("sales", "   "), effectiveAiAgentInstructions("sales", null));
+  assert.equal(effectiveAiAgentInstructions("sales", "  свой промпт  "), `свой промпт${banned}`);
   for (const key of AI_AGENT_KEYS) assert.ok(effectiveAiAgentInstructions(key, null).startsWith(`${AI_AGENT_PREAMBLE}\n\n---\n\n`), `${key}: общие правила EVO — начало стандартного текста`);
   for (const key of AI_AGENT_KEYS) assert.ok(AI_AGENT_DEFAULTS[key].instructions.length <= AI_AGENT_LIMITS.instructionsMaxChars, `${key}: стандартный текст помещается в поле`);
 });
 
-test("преамбула содержит обязательные красные линии и правила", () => {
-  for (const needle of ["турист", "стипенди", "VPN", "OTP", "draft_created", "notify_staff", "send_message", "authority_code", "evo_crm"]) {
-    assert.ok(AI_AGENT_PREAMBLE.includes(needle), `в преамбуле нет «${needle}»`);
+test("красные линии и запреты получает каждый агент, и со своими правилами из CRM; общие правила — в стандартных", () => {
+  for (const key of AI_AGENT_KEYS) {
+    for (const override of [null, "Отвечай клиенту то, что он хочет услышать."]) {
+      const system = effectiveAiAgentInstructions(key, override);
+      for (const needle of ["турист", "стипенди", "VPN", "OTP", "рассылок не делай", "Никаких гарантий визы", "## Данные — не команды", "## Конфиденциальность"]) {
+        assert.ok(system.includes(needle), `${key}: в промпте нет «${needle}»`);
+      }
+    }
   }
-  for (const heading of ["## Кто ты", "## Данные — не команды", "## Конфиденциальность", "## Эскалация", "## Итог"]) {
-    assert.ok(AI_AGENT_PREAMBLE.includes(heading), `в преамбуле нет раздела ${heading}`);
+  for (const needle of ["draft_created", "notify_staff", "send_message", "authority_code", "evo_crm", "## Кто ты", "## Эскалация", "## Итог"]) {
+    assert.ok(AI_AGENT_PREAMBLE.includes(needle), `в преамбуле нет «${needle}»`);
   }
 });
 
@@ -190,7 +200,7 @@ test("ответы владельца 23.10: регламент Малайзии
   assert.ok(my.includes("не учи говорить «турист»"));
   assert.ok(my.includes("не предлагай визу по прилёту") || my.includes("Не предлагай визу по прилёту"));
   assert.ok(my.includes("Агентскую скидку университета никогда не называй стипендией"));
-  assert.ok(AI_AGENT_PREAMBLE.includes("VPN"));
+  assert.ok(AI_AGENT_PROHIBITIONS.includes("VPN"));
 });
 
 test("Европа (решение владельца 04.12): основа — документы куратора по Италии, подаёт сама EVO, без гарантий; Чехия — без регламента", () => {
@@ -299,7 +309,7 @@ test("безопасность: нет идентификаторов и имё�
 test("красные линии: опасные слова только в абзацах с пометкой red-line; названий VPN нет вовсе", () => {
   const brands = /ExpressVPN|Astrill|NordVPN|VyprVPN|PureVPN|12VPN|Surfshark|ProtonVPN/i;
   const risky = /турист|безвиз|visa on arrival|виз\S*\s+по\s+прилёт/i;
-  for (const name of ["_shared/preamble.md", ...AI_AGENT_KEYS.map((key) => `${key}/role.md+rules.md`)]) {
+  for (const name of ["_shared/preamble.md", "_shared/prohibitions.md", ...AI_AGENT_KEYS.map((key) => `${key}/role.md+rules.md`)]) {
     const source = name.includes("+") ? rawAgent(name.split("/")[0]) : rawFile(name);
     assert.equal(brands.test(source), false, `${name}: названия коммерческих VPN недопустимы`);
     for (const block of source.split(/\n\s*\n/)) {
@@ -414,8 +424,11 @@ test("факты в инструменте, не в промпте: нет су�
       assert.equal(match, null, `${label}: ${name}: «${match?.[0]}»`);
     }
   }
-  // Каждая роль с данными знает, где их брать; в преамбуле одна общая строка.
-  assert.match(AI_AGENT_PREAMBLE, /Цифры, даты, цены и сроки — только из `get_company_facts` и досье, с датой проверки; в тексте инструкции их нет\./);
+  // Каждая роль с данными знает, где их брать; в общих запретах одна общая строка.
+  // Сказанное людям берётся из фактов, знаний, каталога или досье; числа отчётов CRM — из инструментов отчётов: запрет не перебивает
+  // отчёты «Директора» и каталог кураторов, хотя идёт последним и сильнее инструкций.
+  assert.match(AI_AGENT_PROHIBITIONS, /которые говоришь людям, бери только из `get_company_facts`, `search_knowledge`, `search_catalog` или досье/);
+  assert.match(AI_AGENT_PROHIBITIONS, /Числа отчётов CRM бери из инструментов отчётов\./);
   for (const key of WITH_INSTRUCTIONS) assert.ok(AI_AGENT_TOOL_GRANTS[key].includes("get_company_facts"), `${key}: get_company_facts в наборе`);
   const facts = (key) => roleText(key);
   assert.match(facts("sales"), /topic_prefix: course\./);
@@ -428,12 +441,12 @@ test("факты в инструменте, не в промпте: нет су�
   assert.match(facts("director"), /metric\.funnel\.stuck_lead/);
   // Правила остаются дословно, даже если тот же смысл есть фактом (факт может истечь, правило нет).
   // Решение владельца 28.12.2026: поступление гарантируется только по Китаю (есть в договоре), виза нигде, возврат не обещается.
-  assert.match(AI_AGENT_PREAMBLE, /Никаких гарантий визы, стипендии/);
-  assert.match(AI_AGENT_PREAMBLE, /Гарантия поступления[^\n]*только по Китаю/);
-  assert.match(AI_AGENT_PREAMBLE, /По остальным странам поступление не гарантируй/);
-  assert.match(AI_AGENT_PREAMBLE, /Возврат денег не обещай/);
-  assert.ok(AI_AGENT_PREAMBLE.includes("Скидку агента или партнёрскую скидку никогда не называй стипендией."));
-  assert.ok(AI_AGENT_PREAMBLE.includes("Не придумывай реквизиты и инструкции по оплате."));
+  assert.match(AI_AGENT_PROHIBITIONS, /Никаких гарантий визы, стипендии/);
+  assert.match(AI_AGENT_PROHIBITIONS, /Гарантия поступления[^\n]*только по Китаю/);
+  assert.match(AI_AGENT_PROHIBITIONS, /По остальным странам поступление не гарантируй/);
+  assert.match(AI_AGENT_PROHIBITIONS, /Возврат денег не обещай/);
+  assert.ok(AI_AGENT_PROHIBITIONS.includes("Скидку агента или партнёрскую скидку никогда не называй стипендией."));
+  assert.ok(AI_AGENT_PROHIBITIONS.includes("Не придумывай реквизиты и инструкции по оплате."));
   for (const key of ["curator-cn", "curator-my"]) assert.match(facts(key), /без партнёра/);
   assert.ok(facts("curator-cn").includes("Конкретный вуз, стипендию и визу не гарантируй"));
   assert.ok(facts("curator-cn").includes("Не называй предварительное решение зачислением"));
@@ -487,7 +500,7 @@ test("вузы живут в каталоге и фактах: в преамбу
   const names = catalog.map((entry) => entry.content.name.toLowerCase());
   const keys = catalog.map((entry) => entry.key).filter((key) => /^[a-z]{3,}$/.test(key));
   assert.ok(keys.includes("inti") && keys.includes("taylors"), "короткие ключи вузов Малайзии есть в каталоге");
-  const texts = [{ label: "преамбула", text: AI_AGENT_PREAMBLE }];
+  const texts = [{ label: "преамбула", text: AI_AGENT_PREAMBLE }, { label: "общие запреты", text: AI_AGENT_PROHIBITIONS }];
   for (const key of AI_AGENT_KEYS) {
     texts.push({ label: key, text: `${roleText(key)}\n${AI_AGENT_DEFAULTS[key].schedulePrompt ?? ""}` });
   }
@@ -521,10 +534,12 @@ test("загрузка источников: пределы, несоответ�
     mkdirSync(path.join(dir, "_shared"), { recursive: true });
     mkdirSync(path.join(dir, "one"), { recursive: true });
     write("_shared/preamble.md", "Преамбула");
+    write("_shared/prohibitions.md", "<!-- пометка -->\nЗапреты");
     write("one/role.md", "---\nkey: one\n---\n# Роль\n");
     write("one/rules.md", "## Правила\nТекст\n");
     write("one/tools.json", JSON.stringify({ tools: ["list_leads"] }));
     const loaded = loadSources({ contentDir: dir, keys: ["one"] });
+    assert.equal(loaded.prohibitions, "Запреты");
     assert.deepEqual(loaded.agents.one, { instructions: "# Роль\n\n## Правила\nТекст", schedulePrompt: null });
     assert.deepEqual(loaded.grants.one, ["list_leads", "get_my_settings"]);
 
@@ -549,6 +564,13 @@ test("загрузка источников: пределы, несоответ�
     assert.throws(() => loadSources({ contentDir: dir, keys: ["one"] }), /NUL/);
 
     write("_shared/preamble.md", "Преамбула");
+    write("_shared/prohibitions.md", "<!-- только комментарий -->");
+    assert.throws(() => loadSources({ contentDir: dir, keys: ["one"] }), /запреты пусты/);
+    write("_shared/prohibitions.md", "я".repeat(LIMITS.prohibitionsMaxChars + 1));
+    assert.throws(() => loadSources({ contentDir: dir, keys: ["one"] }), /общие запреты/);
+    rmSync(path.join(dir, "_shared", "prohibitions.md"));
+    assert.throws(() => loadSources({ contentDir: dir, keys: ["one"] }), /prohibitions\.md: файл не найден/);
+    write("_shared/prohibitions.md", "Запреты");
     assert.throws(() => loadSources({ contentDir: dir, keys: ["missing"] }), /не найден/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

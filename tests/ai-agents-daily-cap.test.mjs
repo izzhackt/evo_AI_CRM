@@ -27,7 +27,7 @@ import {
 } from "../src/lib/ai-agents/daily-cap.ts";
 import { dispatchAiAgentEvent } from "../src/lib/server/ai-agents/dispatch.ts";
 import { gateWhatsappDailyCap, readWhatsappDailyCapState, recordWhatsappDailyCapReached } from "../src/lib/server/ai-agents/daily-cap.ts";
-import { fakeClaude, fakeRpc, runtimeDeps, NOW, ORG } from "./ai-agents-fakes.mjs";
+import { eventQueue, fakeClaude, fakeRpc, runtimeDeps, NOW, ORG } from "./ai-agents-fakes.mjs";
 
 const RUN = "77777777-7777-4777-8777-777777777777";
 const RUN_OLD = "66666666-6666-4666-8666-666666666666";
@@ -324,6 +324,7 @@ test("запись «лимит исчерпан»: идёт другой зап
 
 function setup({ spend, targets = [TARGET], env, now, reserve, update, runsOpen, claudeRoutes = {} } = {}) {
   const service = fakeRpc({
+    ...eventQueue().handlers,
     ai_agent_runtime_dispatch_targets_v1: () => ({ data: targets }),
     [RPC]: spend ?? (() => ({ data: { day: "2026-10-22", dayStart: "x", spentCents: 0, open: [] } })),
     ai_agent_runtime_run_reserve_v1: reserve ?? (() => ({ data: { reserved: true, runId: RUN } })),
@@ -335,7 +336,8 @@ function setup({ spend, targets = [TARGET], env, now, reserve, update, runsOpen,
   return { service, claude, deps, logs };
 }
 const spent = (cents, open = []) => () => ({ data: { day: "2026-10-22", dayStart: "x", spentCents: cents, open: open.map(openRun) } });
-const WA = { kind: "whatsapp_inbound", ref: null };
+const CHAT = "3b1f6a52-0c4e-4d8a-9a17-5e2c7f9d1a01";
+const WA = { kind: "whatsapp_inbound", ref: CHAT };
 
 test("WhatsApp: расход ниже лимита — запуск идёт как раньше; перед резервом читается расход этого агента по часам приложения", async () => {
   const { service, claude, deps } = setup({ spend: spent(999) });
@@ -348,7 +350,7 @@ test("WhatsApp: расход ниже лимита — запуск идёт к�
   assert.ok(order.indexOf(RPC) < order.indexOf("ai_agent_runtime_run_reserve_v1"), "расход читается ДО резерва запуска");
   const reserve = service.called("ai_agent_runtime_run_reserve_v1");
   assert.equal(reserve.length, 1);
-  assert.match(reserve[0].args.p_dedupe_key, /^wa:\d+$/u, "обычный ключ 5-минутного окна, а не ключ суток");
+  assert.match(reserve[0].args.p_dedupe_key, new RegExp(`^wa:${CHAT}:\\d+$`, "u"), "обычный ключ 5-минутного окна, а не ключ суток");
 });
 
 test("WhatsApp: расход ровно $10,00 — запуск не стартует, в «Запусках» одна строка «Остановлен по лимиту» с кодом и словами; журнал — счётчики", async () => {
@@ -441,7 +443,7 @@ test("WhatsApp: прошлый запуск уже кончился в Claude, �
   assert.deepEqual(updates[0], [RUN_OLD, "completed"], "старый запуск закрыт по сессии, его расход записан");
   const reserve = service.called("ai_agent_runtime_run_reserve_v1");
   assert.equal(reserve.length, 1);
-  assert.match(reserve[0].args.p_dedupe_key, /^wa:\d+$/u, "обычный запуск, а не строка лимита");
+  assert.match(reserve[0].args.p_dedupe_key, new RegExp(`^wa:${CHAT}:\\d+$`, "u"), "обычный запуск, а не строка лимита");
   assert.equal(claude.callsFor("POST", "/v1/sessions").length, 1);
   assert.equal(logs.some((line) => line.op === "dispatch_cap"), false, "остановки не было");
   assert.deepEqual([logs.at(-1).started, logs.at(-1).capped], [1, 0]);

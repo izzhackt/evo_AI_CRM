@@ -9359,6 +9359,32 @@ SQL
       exit 1
     fi
   fi
+  # «ИИ-агенты»: запуск по событию видит только свой чат, пропущенные события ждут в очереди. Matched by name, not number.
+  # Right after the migration: a second apply refuses (event_queue_already_applied), then the suite, insisting on its marker:
+  # one open event run per agent, the scope of that run, the queue (claim, covered, answered, disabled, aged) and the sweep.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_event_queue.sql ]]; then
+    event_queue_again_log="$(mktemp -t evo-event-queue-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$event_queue_again_log" 2>&1; then
+      echo "the event queue migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "event_queue_already_applied" "$event_queue_again_log"; then
+      echo "a second apply of the event queue migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$event_queue_again_log" >&2
+      exit 1
+    fi
+    rm -f "$event_queue_again_log"
+    event_queue_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_event_queue.sql </dev/null)"
+    printf '%s\n' "$event_queue_log"
+    if ! grep -q 'AIQ_AI_AGENT_EVENT_QUEUE_SUITE_PASSED' <<<"$event_queue_log"; then
+      echo "platform_ai_agent_event_queue.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.
@@ -9663,6 +9689,30 @@ SQL
     printf '%s\n' "$assistant_kb_log"
     if ! grep -q 'ASSISTANT_LIVE_KNOWLEDGE_SUITE_PASSED' <<<"$assistant_kb_log"; then
       echo "platform_assistant_live_knowledge.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Похоже на сотрудничество» в окне помощника: показывать ли метку и «Это не сотрудничество».
+  if [[ "$(basename "$migration")" == *_platform_ai_partnership_hint.sql ]]; then
+    partnership_hint_again_log="$(mktemp -t evo-partnership-hint-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$partnership_hint_again_log" 2>&1; then
+      echo "the partnership-hint migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "partnership_hint_already_applied" "$partnership_hint_again_log"; then
+      echo "a second apply of the partnership-hint migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$partnership_hint_again_log" >&2
+      exit 1
+    fi
+    rm -f "$partnership_hint_again_log"
+    partnership_hint_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_partnership_hint.sql </dev/null)"
+    printf '%s\n' "$partnership_hint_log"
+    if ! grep -q 'APH_PARTNERSHIP_HINT_SUITE_PASSED' <<<"$partnership_hint_log"; then
+      echo "platform_ai_partnership_hint.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi
@@ -10417,6 +10467,81 @@ SQL
     printf '%s\n' "$expenses_report_log"
     if ! grep -q 'AI_AGENT_EXPENSES_REPORT_SUITE_PASSED' <<<"$expenses_report_log"; then
       echo "platform_ai_agent_expenses_report.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Closer и входящее: в запуске по сообщению клиента он не пишет ответ (помощник в чате). Matched by name, not number.
+  # A second apply refuses (closer_no_reply_already_applied), then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_ai_agent_closer_no_reply.sql ]]; then
+    closer_again_log="$(mktemp -t evo-closer-no-reply-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$closer_again_log" 2>&1; then
+      echo "the Closer no-reply migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "closer_no_reply_already_applied" "$closer_again_log"; then
+      echo "a second apply of the Closer no-reply migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$closer_again_log" >&2
+      exit 1
+    fi
+    rm -f "$closer_again_log"
+    closer_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_agent_closer_no_reply.sql </dev/null)"
+    printf '%s\n' "$closer_log"
+    if ! grep -q 'CNR_CLOSER_NO_REPLY_SUITE_PASSED' <<<"$closer_log"; then
+      echo "platform_ai_agent_closer_no_reply.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «Кто отвечает на входящее»: one place for student support, partner or sales, WhatsApp and Instagram alike.
+  # Matched by name. A second apply is refused, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_inbound_route.sql ]]; then
+    inbound_route_again_log="$(mktemp -t evo-inbound-route-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$inbound_route_again_log" 2>&1; then
+      echo "the inbound route migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "inbound_route_already_applied" "$inbound_route_again_log"; then
+      echo "a second apply of the inbound route migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$inbound_route_again_log" >&2
+      exit 1
+    fi
+    rm -f "$inbound_route_again_log"
+    inbound_route_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbound_route.sql </dev/null)"
+    printf '%s\n' "$inbound_route_log"
+    if ! grep -q 'RTE_INBOUND_ROUTE_SUITE_PASSED' <<<"$inbound_route_log"; then
+      echo "platform_inbound_route.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «На уточнении» не отдаётся поиском ИИ (план владельца 01.01.2027). Matched by name, not number. Right after the
+  # migration: a second apply refuses, then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_ai_knowledge_review_filter.sql ]]; then
+    knowledge_review_again_log="$(mktemp -t evo-knowledge-review-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$knowledge_review_again_log" 2>&1; then
+      echo "the knowledge-review-filter migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "knowledge_review_filter_already_applied" "$knowledge_review_again_log"; then
+      echo "a second apply of the knowledge-review-filter migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$knowledge_review_again_log" >&2
+      exit 1
+    fi
+    rm -f "$knowledge_review_again_log"
+    knowledge_review_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_knowledge_review_filter.sql </dev/null)"
+    printf '%s\n' "$knowledge_review_log"
+    if ! grep -q 'AKR_KNOWLEDGE_REVIEW_FILTER_SUITE_PASSED' <<<"$knowledge_review_log"; then
+      echo "platform_ai_knowledge_review_filter.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

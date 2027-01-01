@@ -71,6 +71,9 @@ const SOURCE_322 = readFileSync(new URL("../supabase/migrations/322_platform_ai_
 // 420 adds the run trigger function (runtime) and the scope check (MCP) and replaces nothing but the reserve guard.
 const SOURCE_420 = readFileSync(new URL("../supabase/migrations/420_platform_ai_agent_trigger_scope.sql", import.meta.url), "utf8");
 const SOURCE_385 = readFileSync(new URL("../supabase/migrations/385_platform_leads_is_test.sql", import.meta.url), "utf8");
+// Очередь отложенных событий и «один запуск по событию»: файл ищется по имени, а не номеру.
+const EVENT_QUEUE_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_event_queue.sql"));
+const SOURCE_EVENT_QUEUE = readFileSync(new URL(`../supabase/migrations/${EVENT_QUEUE_FILE[0]}`, import.meta.url), "utf8");
 // Автосинхронизация (03.12.2026): файл ищется по имени, а не номеру — номер берётся свободный на момент слияния.
 const AUTO_SYNC_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agents_auto_sync.sql"));
 const SOURCE_AUTO_SYNC = readFileSync(new URL(`../supabase/migrations/${AUTO_SYNC_FILE[0]}`, import.meta.url), "utf8");
@@ -188,6 +191,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
   const created385 = new Set([...SOURCE_385.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   const created420 = new Set([...SOURCE_420.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...created420].sort(), [AI_AGENT_RUNTIME_RPC.runTrigger, AI_AGENT_RUNTIME_RPC.wahaMessageConversation, AI_AGENT_MCP_RPC.scopeCheck].sort(), "420 adds exactly the three functions");
+  assert.equal(EVENT_QUEUE_FILE.length, 1, "one event queue migration");
+  const createdEventQueue = new Set([...SOURCE_EVENT_QUEUE.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdEventQueue].sort(),
+    [AI_AGENT_RUNTIME_RPC.eventClaim, AI_AGENT_RUNTIME_RPC.eventDefer, AI_AGENT_RUNTIME_RPC.eventSweep, AI_AGENT_RUNTIME_RPC.runFollowUp].sort(),
+    "the event queue migration adds exactly the three queue functions and the follow-up check");
   // The auto-sync migration adds exactly the three runtime functions: states, lock claim and lock release.
   assert.equal(AUTO_SYNC_FILE.length, 1, "one auto-sync migration");
   const createdAutoSync = new Set([...SOURCE_AUTO_SYNC.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
@@ -225,10 +233,11 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...AI_AGENT_TOOLS.map((tool) => tool.rpc).filter((name) => !createdAdmissions.has(name)),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
-      || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
-      || createdCurator.has(name) || createdReports.has(name) || createdB2bReport.has(name) || createdMarketing.has(name) || createdExpenses.has(name),
-      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the auto-sync, approve-and-send, B2B, curator tools, `
-      + "the sales reports, the B2B report, the marketing report or the expenses report migration");
+      || created420.has(name) || createdEventQueue.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name)
+      || createdB2b.has(name) || createdCurator.has(name) || createdReports.has(name) || createdB2bReport.has(name)
+      || createdMarketing.has(name) || createdExpenses.has(name),
+      `platform.${name} is created by 317, 318, 381, 382, 383, 385, 420, the event queue, the auto-sync, approve-and-send, `
+      + "B2B, curator tools, the sales reports, the B2B report, the marketing report or the expenses report migration");
   }
   // Nothing extra in the public schema: 9 + 14 + 3 + 24 functions in 317, the two environment-lease functions in 318.
   assert.equal(created.size, 9 + 14 + 3 + 24);
@@ -1022,8 +1031,11 @@ test("381 seeds every organization once from the agent instructions, without per
     "src/content/ai-agents/curator-cn/rules.md#Календарь набора на сентябрь 2027",
     "src/content/ai-agents/curator-my/rules.md#Базовый пакет документов (для всех университетов)",
   ]);
+  // 01.01.2027: разделы запретов переехали из преамбулы в общие запреты; посев не переписывается.
+  const movedToProhibitions = new Set(["Нельзя обещать и выдумывать", "Красные линии"]);
   for (const row of seed) {
-    const [file, heading] = row.source_ref.split("#");
+    const [cited, heading] = row.source_ref.split("#");
+    const file = cited.endsWith("_shared/preamble.md") && movedToProhibitions.has(heading) ? cited.replace("preamble.md", "prohibitions.md") : cited;
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const present = text.split("\n").some((line) => /^#{1,4} /u.test(line) && line.replace(/^#+ /u, "").trim() === heading);
     assert.ok(present || movedToFacts.has(row.source_ref), `${row.topic}: «${heading}» is a heading of ${file}`);

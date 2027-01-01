@@ -6,7 +6,7 @@ import { HelpTip } from "@/components/kit/HelpTip";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
-  ASSISTANT_AUDIENCES, ASSISTANT_AUDIENCE_LABEL, ASSISTANT_SYNC_LABEL,
+  ASSISTANT_AUDIENCES, ASSISTANT_AUDIENCE_LABEL, ASSISTANT_SYNC_LABEL, ASSISTANT_UNDER_REVIEW_LABEL,
   type AssistantAudience, type AssistantPage,
 } from "@/lib/v3/assistant-knowledge";
 
@@ -21,9 +21,10 @@ const POLL_LIMIT = 20;
 
 /**
  * «Помощник в чате» на странице «Базы знаний»: кому помощник может пересказать этот текст. Правка страницы доходит до него сама.
- * «Можно говорить клиенту» — только после подтверждения: эти слова могут оказаться в ответе клиенту.
+ * «Можно говорить клиенту» — только после подтверждения: эти слова могут оказаться в ответе клиенту. `underReview` — на странице
+ * открыт вопрос «На уточнении»: отметка остаётся, но помощник страницу пока не берёт.
  */
-export function KnowledgeAssistantMark({ nodeId, version }: Readonly<{ nodeId: string; version: number }>) {
+export function KnowledgeAssistantMark({ nodeId, version, underReview }: Readonly<{ nodeId: string; version: number; underReview: boolean }>) {
   const id = useId();
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +90,7 @@ export function KnowledgeAssistantMark({ nodeId, version }: Readonly<{ nodeId: s
   }
   const { page } = loaded;
   if (page === null) return null;
-  const sync = ASSISTANT_SYNC_LABEL[page.sync];
+  const sync = underReview && page.audience !== "none" ? ASSISTANT_UNDER_REVIEW_LABEL : ASSISTANT_SYNC_LABEL[page.sync];
   return (
     <div className="mt-3 grid gap-2" data-testid="knowledge-assistant" data-audience={page.audience}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

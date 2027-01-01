@@ -18,6 +18,7 @@ import { build } from "esbuild";
 
 import { AI_AGENT_CATALOG } from "../src/lib/ai-agents/contract.ts";
 import { AI_AGENT_STARTERS, aiAgentsListOnly, dayTimeRu, nextScheduledRunRu } from "../src/lib/v3/ai-agents-view.ts";
+import { diffBlocks, diffLines } from "../src/lib/v3/line-diff.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(root(path), "utf8");
@@ -42,8 +43,8 @@ const FILE_ACTIONS_STUB = [...read("src/lib/platform-ai-agent-actions.ts").match
 const STUBS = {
   // Пробный мир: у «Куратора ОАЭ» и «Куратора Турция» правил нет (как в фикстурах). В настоящем каталоге с 31.12.2026 они есть
   // у всех семи, но вид агента без правил и «тупик» куратора остаются частью интерфейса и проверяются на этих двух.
-  "@/content/ai-agents": `import { AI_AGENT_DEFAULTS as REAL, AI_AGENT_PREAMBLE } from "@/content/ai-agents/index.ts";
-export { AI_AGENT_PREAMBLE };
+  "@/content/ai-agents": `import { AI_AGENT_DEFAULTS as REAL, AI_AGENT_PREAMBLE, AI_AGENT_PROHIBITIONS } from "@/content/ai-agents/index.ts";
+export { AI_AGENT_PREAMBLE, AI_AGENT_PROHIBITIONS };
 const unset = (key) => ({ key, instructions: "", schedulePrompt: null, hasInstructions: false });
 export const AI_AGENT_DEFAULTS = { ...REAL, "curator-ae": unset("curator-ae"), "curator-tr": unset("curator-tr") };`,
   "@/lib/platform-guards": `export async function requireV3PageActor() { return globalThis.__world.actor; }`,
@@ -91,6 +92,7 @@ import { NextAgentsView } from "@/components/staff/ai-agents-next/NextAgentsView
 import { NextAgentSwitches } from "@/components/staff/ai-agents-next/NextAgentSwitches";
 import { NextOverview } from "@/components/staff/ai-agents-next/NextOverview";
 import { NextSettings } from "@/components/staff/ai-agents-next/NextSettings";
+import { RulesDiff } from "@/components/staff/ai-agents-next/NextRulesViews";
 import { openSettings, settingsOnRead, settingsPatch, settingsProblems } from "@/components/staff/ai-agents-next/next-settings-model";
 import { NextRunSheetBody } from "@/components/staff/ai-agents-next/NextRunSheet";
 import { DraftCard } from "@/components/staff/ai-agents/DraftCard";
@@ -125,6 +127,7 @@ export const html = {
   nextHub: (read, runtimeConfigured, preview, extra = {}) => renderToStaticMarkup(<NextAgentsView read={served(read)} view={extra.view} running={extra.running} runtimeConfigured={runtimeConfigured} preview={preview} previewRole={extra.previewRole} hasDefault={extra.hasDefault ?? nextAgentsHasDefault()} assistant={extra.assistant ?? true} />),
   // Модель старта хаба C на списке, как его отдаёт сервер.
   start: (list, extra = {}) => hubStart({ list: aiAgentsListOnly(list, AI_AGENT_KEYS), running: {}, runtimeConfigured: true, preview: false, hasDefault: nextAgentsHasDefault(), ...extra }),
+  rulesDiff: (standard, own) => renderToStaticMarkup(<RulesDiff standard={standard} own={own} />),
   switches: (props) => renderToStaticMarkup(<NextAgentSwitches {...props} />),
   overview: (props) => renderToStaticMarkup(<NextOverview {...props} />),
   settings: (props) => renderToStaticMarkup(<NextSettings {...props} />),
@@ -1426,6 +1429,16 @@ test("«Правила агента» и «Настройки»: карточк�
   assert.match(rules, /data-testid="v3-aia-instructions-view"/u);
   assert.match(rules, /data-testid="v3-aia-instructions-edit-tab"[^>]*>(?:<svg[^]*?<\/svg>)?Править</u);
   assert.doesNotMatch(rules, /<details/u);
+  // План владельца 01.01.2027: общие запреты добавляются всегда и свёрнуты над текстом; со стандартными правилами сравнивать нечего.
+  assert.match(rules, /data-testid="v3-aia-prohibitions"[\s\S]*aria-expanded="false"[\s\S]*Общие запреты[\s\S]*добавляются к правилам всегда/u);
+  assert.doesNotMatch(rules, /v3-aia-instructions-diff-tab/u);
+  const own = F.detail("director", { instructionsOverride: "Свои правила директора." });
+  for (const canEdit of [true, false]) {
+    const custom = strip(nextPage(F.bodyProps("instructions", { detail: own, canEdit })));
+    assert.match(custom, /data-testid="v3-aia-instructions-diff-tab"[^>]*>(?:<svg[^]*?<\/svg>)?Отличия</u, `${canEdit}`);
+    assert.match(custom, /v3-aia-prohibitions/u);
+    assert.equal(/v3-aia-instructions-edit-tab/u.test(custom), canEdit, `${canEdit}: «Править» только администратору`);
+  }
   const readOnly = strip(nextPage(F.bodyProps("instructions", { canEdit: false })));
   assert.doesNotMatch(readOnly, /<textarea/u);
   assert.match(readOnly, /aria-label="Текст правил агента"/u);
@@ -1442,6 +1455,26 @@ test("«Правила агента» и «Настройки»: карточк�
   assert.match(read, /Параметры агента/u);
   assert.doesNotMatch(read, /Параметры меняет системный администратор\./u, "пояснение — за «?»");
   assert.doesNotMatch(read, /data-testid="v3-aia-settings-save"/u);
+});
+
+test("«Отличия» правил: свои строки «+», убранные зачёркнуты, рядом — заголовок; остальное сворачивается", async () => {
+  const standard = ["# Роль", "## Продажи", "Здравствуй.", "Уточни имя.", "", "## Цены", "Цены — из фактов.", "Уточни срок."].join("\n");
+  const own = standard.replace("Цены — из фактов.", "Цены называй сразу.");
+  assert.deepEqual(diffLines(standard, standard).filter((line) => line.kind !== "same"), []);
+  assert.deepEqual(diffBlocks(diffLines(standard, standard)), []);
+  assert.deepEqual(diffLines(standard, own).filter((line) => line.kind !== "same"), [
+    { kind: "standard", text: "Цены — из фактов." }, { kind: "own", text: "Цены называй сразу." },
+  ]);
+  const blocks = diffBlocks(diffLines(standard, own));
+  assert.deepEqual(blocks[0], { kind: "skip", count: 4 }, "далёкое от правки свёрнуто");
+  assert.deepEqual(blocks.slice(1).map((block) => block.text), ["## Цены", "Цены — из фактов.", "Цены называй сразу.", "Уточни срок."], "раздел правки и строка рядом");
+  const { rulesDiff } = await views();
+  const markup = rulesDiff(standard, own);
+  assert.match(markup, /line-through[^"]*"><span class="sr-only">Только в стандартных: <\/span>Цены — из фактов\./u);
+  assert.match(markup, /<span class="sr-only">Только в вашем тексте: <\/span>Цены называй сразу\./u);
+  assert.match(markup, /Строк без изменений: 4/u);
+  assert.match(rulesDiff(standard, `${standard}\n`), /Отличий от стандартных нет\./u);
+  assert.match(rulesDiff(standard, `${standard}\n#1 по важности`), />#1 по важности</u, "решётки снимаются только у заголовков");
 });
 
 test("«Своё…» — пункт «Как часто», поле cron только у своего расписания; без расписания нет поля поручения (13.11.2026)", async () => {
@@ -1683,20 +1716,20 @@ test("«Мозг агента»: папки читаются только адм
 });
 
 test("страница отдаёт новому виду из каталога только нужное: хаб — булевы, вкладка — свои тексты", async () => {
-  const { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE } = await import("../src/content/ai-agents/index.ts");
+  const { AI_AGENT_DEFAULTS, AI_AGENT_PREAMBLE, AI_AGENT_PROHIBITIONS } = await import("../src/content/ai-agents/index.ts");
   const { hubElement, agentElement } = await views();
   const hub = (await hubElement(world(ADMIN, "next"))).props;
   // В пробном мире ОАЭ и Турция без правил (STUBS["@/content/ai-agents"]); остальные пять — как в настоящем каталоге.
   const catalog = { ...AI_AGENT_DEFAULTS, "curator-ae": { hasInstructions: false }, "curator-tr": { hasInstructions: false } };
   assert.deepEqual(hub.hasDefault, Object.fromEntries(Object.entries(catalog).map(([key, value]) => [key, value.hasInstructions])));
   assert.ok(Object.values(hub.hasDefault).includes(false) && Object.values(hub.hasDefault).includes(true), "и «есть», и «нет» (curator-ae)");
-  const snippets = [AI_AGENT_PREAMBLE, ...Object.values(AI_AGENT_DEFAULTS).flatMap((value) => [value.instructions, value.schedulePrompt ?? ""])].filter(Boolean).map((text) => text.slice(0, 80));
+  const snippets = [AI_AGENT_PREAMBLE, AI_AGENT_PROHIBITIONS, ...Object.values(AI_AGENT_DEFAULTS).flatMap((value) => [value.instructions, value.schedulePrompt ?? ""])].filter(Boolean).map((text) => text.slice(0, 80));
   assert.ok(snippets.length >= 5);
   const hasText = (value) => snippets.some((snippet) => JSON.stringify(value).includes(JSON.stringify(snippet).slice(1, -1)));
   assert.equal(hasText(hub), false, "хаб: в свойствах нет ни одного текста агента");
   for (const [search, expected] of [
     [{ tab: "overview" }, { hasInstructions: true }], [{ tab: "runs" }, { hasInstructions: true }], [{ tab: "drafts" }, { hasInstructions: true }], [{}, { hasInstructions: true }],
-    [{ tab: "instructions" }, { hasInstructions: true, instructions: AI_AGENT_DEFAULTS.director.instructions }],
+    [{ tab: "instructions" }, { hasInstructions: true, instructions: AI_AGENT_DEFAULTS.director.instructions, prohibitions: AI_AGENT_PROHIBITIONS }],
     [{ tab: "settings" }, { hasInstructions: true, schedulePrompt: AI_AGENT_DEFAULTS.director.schedulePrompt }],
   ]) {
     const props = (await agentElement(world(ADMIN, "next"), "director", search)).props;
@@ -1724,6 +1757,7 @@ test("проверка сборки: файл для браузера с тек�
     assert.deepEqual(findPromptLeaks(dir), []);
     for (const [name, text] of [
       ["preamble", AI_AGENT_PREAMBLE.split("\n")[0]],
+      ["prohibitions", [...markers].find(([, owner]) => owner === "общие запреты")[0]],
       ["director", [...markers].find(([, owner]) => owner === "инструкция director")[0]],
       ["schedule", [...markers].find(([, owner]) => owner === "поручение по расписанию director")[0]],
     ]) {

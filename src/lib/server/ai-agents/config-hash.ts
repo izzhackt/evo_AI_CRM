@@ -67,7 +67,7 @@ function canonicalJson(value: unknown): string {
   return `{${Object.keys(record).sort().map((name) => `${JSON.stringify(name)}:${canonicalJson(record[name])}`).join(",")}}`;
 }
 
-/** SHA-256 hex от канонического JSON «что отправляется в Claude»: имя, модель, system (преамбула + инструкция), mcp-адрес, версия набора инструментов и выключенные или настроенные встроенные инструменты (`aiAgentBuiltinToolConfigs`), расписание и поручение расписания, включён ли агент. */
+/** SHA-256 hex от канонического JSON «что отправляется в Claude»: имя, модель, system (правила агента и общие запреты), mcp-адрес, версия набора инструментов и выключенные или настроенные встроенные инструменты (`aiAgentBuiltinToolConfigs`), расписание и поручение расписания, включён ли агент. */
 export function computeAiAgentConfigHash(input: AiAgentEffectiveConfigInput): string {
   const cron = input.scheduleCron?.trim() || null;
   const schedule = input.enabled && cron

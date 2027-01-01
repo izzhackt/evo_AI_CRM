@@ -66026,3 +66026,14 @@ Reviewer notes: pending independent review on the exact PR head.
   напоминаний — задача; «Выключен» останавливает.
 - Validation: SQL-набор `platform_ai_agent_autopilot.sql`, node-тесты, настоящее приложение на синтетической базе по всем пяти
   направлениям. Боевая база не менялась.
+
+## 2027-01-02 - Shared agent prohibitions are always added; saved rules show their differences
+
+Date: 2027-01-02, workspace timezone.
+Author: Claude (session closer-common).
+Change type: architecture and acceptance criteria.
+Affected plan section: AI agents prompt assembly, the 27.12.2026 decision that the code adds nothing to a saved text.
+Reason: owner's fix plan of 01.01.2027: keep the shared prohibitions in one place that is always added to every agent, and show how a saved text differs from the repository standard.
+Decision: the prohibitions move from `_shared/preamble.md` to `_shared/prohibitions.md`; `effectiveAiAgentInstructions` appends them to the saved or standard rules. The CRM field holds the rules only. «Правила агента» shows «Общие запреты» (collapsed) and, for a saved text, a tab «Отличия».
+Validation impact: agent content, runtime, MCP, UI and database contract tests; the client bundle check also looks for the prohibitions.
+Reviewer notes: after release the enabled agents receive the new prompt through automatic sync and open chats with their next message; disabled agents show that they need a sync. A saved text copied from the old standard keeps its copy of the moved sections, so they are sent twice until the text is reset or edited.

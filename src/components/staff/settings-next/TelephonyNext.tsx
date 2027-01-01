@@ -36,8 +36,7 @@ export function TelephonyNext({ read, readOnly, nowIso }: Readonly<{ read: Telep
       <TelephonyStatus lines={telephonyStatusLines(server, overview, new Date(nowIso))} />
       <WidgetCard><TelephonyExtensions extensions={overview.extensions} staff={overview.staff} readOnly={readOnly} /></WidgetCard>
       <WidgetCard title="Настройки" headingLevel={3}>
-        {/* Ключ — версия: после сохранения страница читает новые настройки, и форма начинается заново. */}
-        <TelephonySettingsForm key={overview.settings.version} overview={overview} server={server} readOnly={readOnly} />
+        <TelephonySettingsForm overview={overview} server={server} readOnly={readOnly} />
       </WidgetCard>
       <TelephonyGuide server={server} inboundUrl={inboundUrl} />
     </div>

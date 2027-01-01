@@ -22,6 +22,21 @@ type StaffLoginLabels = Readonly<{
   rememberDeviceHint: string;
 }>;
 
+/**
+ * После отказа остаются почта и галочка «Это моё устройство»: сброс формы снова ставил бы галочку, которую человек снял.
+ * Пароль очищаем: его набирают заново. Функция постоянная — см. keep-form-values.ts.
+ */
+function keepSignInChoice(form: HTMLFormElement | null) {
+  if (!form) return undefined;
+  const keep = (event: Event) => {
+    event.preventDefault();
+    const password = form.elements.namedItem("password");
+    if (password instanceof HTMLInputElement) password.value = "";
+  };
+  form.addEventListener("reset", keep);
+  return () => form.removeEventListener("reset", keep);
+}
+
 export function LoginForm({
   labels,
   initialError = null,
@@ -42,6 +57,7 @@ export function LoginForm({
 
   return (
     <form
+      ref={keepSignInChoice}
       action={action}
       aria-labelledby="login-title"
       aria-busy={pending}

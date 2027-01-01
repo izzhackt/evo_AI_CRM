@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { RoleArchive, RoleEditor, RolePublication } from "@/components/staff/settings/StaffRolesSection";
 import type { StaffEditableRole, StaffRoleWorkspace } from "@/lib/v3/staff-roles-contract";
 
+import { RoleMembers } from "./RoleMembers";
+
 export const roleState = (role: StaffEditableRole) => (role.status === "archived" ? "В архиве" : role.bundleId ? "Опубликована" : "Черновик");
 
 /**
@@ -42,6 +44,7 @@ export function RoleSheetBody({ role, workspace }: Readonly<{ role: StaffEditabl
         {role.status === "active" && unpublished ? <Button variant="outline" aria-expanded={publishing} onClick={() => setPublishing(!publishing)}>{role.bundleId ? "Опубликовать изменения" : "Опубликовать"}</Button> : null}
       </div>
       {publishing ? <RolePublication key={role.id} role={role} workspace={workspace} /> : null}
+      <RoleMembers roleId={role.id} members={workspace.members} />
       <section className="grid gap-2" aria-label="Действующие разрешения">
         <h3 className="t-item text-fg">Действующие разрешения</h3>
         {role.permissionKeys.length

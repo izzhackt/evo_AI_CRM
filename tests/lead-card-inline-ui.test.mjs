@@ -15,10 +15,13 @@ const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
 const ENTRY = `
 import { createRoot } from "react-dom/client";
+import { LeadNoteComposer } from "./src/components/staff/profile/LeadNoteComposer.tsx";
 import { LeadFields } from "./src/components/staff/profile/card/LeadFields.tsx";
 import { LeadOwnerField } from "./src/components/staff/profile/card/LeadOwnerField.tsx";
 import { LeadStageSelect } from "./src/components/staff/profile/card/LeadStageSelect.tsx";
 import { LeadStepField } from "./src/components/staff/profile/card/LeadStepField.tsx";
+import { mayLeave } from "./src/components/staff/ai-agents/useDirtyGuard.ts";
+window.__mayLeave = mayLeave;
 const { conditions, lead, stages, owners, readOnly } = window.__SETUP;
 createRoot(document.getElementById("root")).render(<>
   <LeadStageSelect lead={lead} stages={stages} stageTitle="Лид распределён" />
@@ -26,6 +29,9 @@ createRoot(document.getElementById("root")).render(<>
   <LeadOwnerField lead={lead} options={owners} />
   <LeadFields conditions={conditions} readOnly={readOnly === true} today="2026-12-26" contractHref="/contract"
     before={null} middle={null} moreExtra={null} actions={null} />
+  <LeadNoteComposer subject={{ leadId: "synthetic-lead", studentCaseId: null }} requestId="synthetic-note" guardLeave />
+  <a href="/pipeline">Воронка продаж</a>
+  <a href="tel:+996000000001">Позвонить</a>
 </>);
 document.documentElement.dataset.ready = "true";`;
 
@@ -42,6 +48,9 @@ export async function saveLeadSaleConditionsGroupAction(previous, form) {
 }
 export async function updatePlatformSalesWorkflowAction(previous, form) {
   return answer(form, (fields) => ({ requestId: "request-" + window.__sent.length, version: String(Number(fields.expected_version) + 1), changedAt: String(window.__sent.length) }));
+}
+export async function createCaseNoteAction(previous, form) {
+  return answer(form, () => ({ requestId: "request-" + window.__sent.length, caseNoteId: "note-" + window.__sent.length, createdAt: "2026-12-26T00:00:00Z" }));
 }`;
 const LINK_STUB = `import { createElement } from "react";
 export default function Link({ prefetch, ...props }) { return createElement("a", props); }`;
@@ -96,7 +105,7 @@ function browserKit() {
             b.onLoad({ filter: /.*/, namespace: "link" }, () => ({ contents: LINK_STUB, resolveDir: root(""), loader: "js" }));
             b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-navigation", namespace: "navigation" }));
             b.onLoad({ filter: /.*/, namespace: "navigation" }, () => ({ contents: NAVIGATION_STUB, loader: "js" }));
-            b.onLoad({ filter: /platform-sales-actions\.ts$/ }, () => ({ contents: ACTIONS_STUB, loader: "js" }));
+            b.onLoad({ filter: /platform-(sales|case-note)-actions\.ts$/ }, () => ({ contents: ACTIONS_STUB, loader: "js" }));
           },
         }],
       });
@@ -242,7 +251,7 @@ test("без права правки — только заполненное т�
   if (!view) return;
   assert.equal(await view.fields.locator("input, select, textarea").count(), 0);
   assert.deepEqual(await view.fields.locator("dt").allTextContents(), ["Услуга", "Сумма", "HSK"], "пустые строки скрыты");
-  assert.deepEqual(await view.fields.locator("dd").allTextContents(), ["Тестовый пакет", "1500.00 USD", "HSK4/HSK5"]);
+  assert.deepEqual(await view.fields.locator("dd").allTextContents(), ["Тестовый пакет", "1 500 USD", "HSK4/HSK5"]);
   assert.equal(await view.owner.count(), 0);
   assert.equal(await view.page.getByText("Санжар Эскизов", { exact: true }).isVisible(), true);
 });
@@ -288,4 +297,175 @@ test("следующий шаг правится на месте; снять е�
   const cleared = await view.sends(() => step.getByRole("button", { name: "Сохранить" }).click());
   assert.deepEqual([cleared.next_action_text, cleared.next_action_due_date, cleared.clear_next_action, cleared.reason],
     ["", "", "true", "Клиент сам перезвонит"]);
+});
+
+test("неверная сумма: причина под полем и на сервер ничего не уходит; «1 500» с валютой принимается", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const amount = view.fields.getByLabel("Сумма", { exact: true });
+  const save = view.fields.getByRole("button", { name: "Сохранить" });
+  await view.fields.getByLabel("Валюта: Сумма").selectOption("USD");
+  for (const wrong of ["-5", "1500.555", "1500 $"]) {
+    await amount.fill(wrong);
+    await save.click();
+    await view.page.getByRole("alert").filter({ hasText: "Сумма — число без минуса, не больше двух знаков после запятой." }).waitFor();
+    assert.equal(await amount.getAttribute("aria-invalid"), "true", wrong);
+  }
+  await amount.fill("100");
+  await view.fields.getByLabel("Валюта: Сумма").selectOption("");
+  await save.click();
+  await view.page.getByRole("alert").filter({ hasText: "Сумма: выберите валюту." }).waitFor();
+  assert.equal(await view.page.evaluate(() => window.__sent.length), 0, "с замечанием ничего не отправляется");
+  await view.fields.getByLabel("Валюта: Сумма").selectOption("USD");
+  await amount.fill("1 500");
+  assert.equal(await view.page.getByRole("alert").count(), 0, "после правки замечание уходит");
+  const sent = await view.sends(() => save.click());
+  assert.deepEqual([sent.service_cost_minor, sent.service_cost_currency], ["150000", "USD"]);
+});
+
+test("стоимость ниже оплаченного: сначала вопрос, на сервер уходит только после «Да, сохранить»", async (t) => {
+  const view = await open(t, { serviceCostMinor: 150000, serviceCostCurrency: "USD", paidMinor: 60000, paidCurrency: "USD" });
+  if (!view) return;
+  const amount = view.fields.getByLabel("Сумма", { exact: true });
+  const save = view.fields.getByRole("button", { name: "Сохранить", exact: true });
+  const question = view.fields.getByTestId("v3-save-confirm");
+  const sent = () => view.page.evaluate(() => window.__sent.length);
+  await amount.fill("500");
+  await save.click();
+  assert.match(await question.innerText(), /Оплата больше договора, верно\? Переплата 100\sUSD\./u);
+  // Enter в поле — это «Сохранить», а не «Да».
+  await amount.press("Enter");
+  assert.equal(await sent(), 0);
+  await question.getByRole("button", { name: "Исправить" }).click();
+  assert.equal(await question.count(), 0);
+  await save.click();
+  await amount.fill("400");
+  assert.equal(await question.count(), 0, "правка суммы снимает прежний вопрос");
+  await save.click();
+  const form = await view.sends(() => question.getByRole("button", { name: "Да, сохранить" }).click());
+  assert.deepEqual([form.field_group, form.service_cost_minor, form.paid_minor], ["sale", "40000", "60000"]);
+  assert.equal(await sent(), 1);
+  assert.equal(await question.count(), 0);
+  // Другая группа полей продажу не отправляет — и спрашивать не о чем.
+  await view.fields.getByLabel("Имя ученика").fill("Тестовый Ученик");
+  const other = await view.sends(() => save.click());
+  assert.equal(other.field_group, "student");
+});
+
+test("возраст: новый ввод вне 5–99 — подсказка без запрета; записанное раньше не трогаем", async (t) => {
+  const view = await open(t, { studentAge: "abc" });
+  if (!view) return;
+  const age = view.fields.getByLabel("Возраст");
+  const hint = view.fields.getByText("Проверьте возраст: обычно это число от 5 до 99.");
+  assert.equal(await hint.count(), 0, "старое значение без подсказки");
+  await age.fill("999");
+  await hint.waitFor();
+  const sent = await view.sends(() => view.fields.getByRole("button", { name: "Сохранить" }).click());
+  assert.equal(sent.student_age, "999", "подсказка не мешает сохранить");
+  await age.fill("17");
+  assert.equal(await hint.count(), 0);
+});
+
+test("уход с несохранённым полем или шагом спрашивает; без правок и после сохранения — нет", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const asked = [];
+  view.page.on("dialog", (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+  const away = view.page.getByRole("link", { name: "Воронка продаж" });
+  await view.fields.getByLabel("Имя ученика").fill("Айбек Тестовый");
+  await view.page.getByRole("link", { name: "Позвонить" }).click();
+  assert.deepEqual(asked, [], "звонок с набранным не уводит со страницы — не спрашиваем");
+  await away.click();
+  assert.deepEqual(asked, ["Есть несохранённые изменения. Уйти?"]);
+  assert.equal(view.page.url(), "http://localhost:4173/", "«Отмена» оставляет на карточке");
+  assert.equal(await view.fields.getByLabel("Имя ученика").inputValue(), "Айбек Тестовый");
+  await view.sends(() => view.fields.getByRole("button", { name: "Сохранить" }).click());
+  await view.fields.getByTestId("v3-lead-contract").waitFor();
+  const step = view.page.getByTestId("v3-lead-next-step");
+  await step.getByRole("button", { name: "Изменить" }).click();
+  await step.getByLabel("Что сделать").fill("Отправить договор");
+  await away.click();
+  assert.equal(asked.length, 2, "набранный шаг тоже держит");
+  await step.getByRole("button", { name: "Отмена" }).click();
+  await view.page.route("http://localhost:4173/pipeline", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>ок" }));
+  await away.click();
+  await view.page.waitForURL("http://localhost:4173/pipeline");
+  assert.equal(asked.length, 2, "без правок уходим без вопроса");
+});
+
+test("«Назад» браузера и переход из кода с набранным спрашивают; отказ оставляет на карточке", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const asked = [];
+  let answer = "dismiss";
+  view.page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer === "accept" ? dialog.accept() : dialog.dismiss()); });
+  // Предыдущая запись истории — «/», карточка — «/lead». Слушатель вместо Next считает, дошёл ли до него возврат.
+  await view.page.evaluate(() => {
+    window.history.pushState({ card: true }, "", "/lead");
+    window.__popped = 0;
+    window.addEventListener("popstate", () => { window.__popped += 1; });
+  });
+  assert.equal(await view.page.evaluate(() => window.__mayLeave()), true);
+  assert.deepEqual(asked, [], "без правок переход из кода не спрашивает");
+  const name = view.fields.getByLabel("Имя ученика");
+  await name.fill("Айбек Тестовый");
+  assert.equal(await view.page.evaluate(() => window.__mayLeave()), false);
+  const back = async () => {
+    const dialog = view.page.waitForEvent("dialog");
+    await view.page.evaluate(() => window.history.back());
+    await dialog;
+  };
+  await back();
+  await view.page.waitForFunction(() => window.location.pathname === "/lead");
+  assert.equal(await name.inputValue(), "Айбек Тестовый");
+  assert.equal(await view.page.evaluate(() => window.__popped), 0, "отменённый возврат не доходит до Next");
+  answer = "accept";
+  // Второй раз браузер даёт отменить только после нового щелчка.
+  await name.click();
+  await back();
+  await view.page.waitForFunction(() => window.location.pathname === "/" && window.__popped === 1);
+  assert.deepEqual(asked, Array(3).fill("Есть несохранённые изменения. Уйти?"));
+});
+
+test("дата шага в прошлом или далёкий год — предупреждение под полем, сохранить можно", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const step = view.page.getByTestId("v3-lead-next-step");
+  await step.getByRole("button", { name: "Изменить" }).click();
+  const due = step.getByLabel("Срок");
+  await due.fill("2020-01-01");
+  await step.getByText("Дата в прошлом").waitFor();
+  await due.fill("2999-12-31");
+  await step.getByText("Проверьте год").waitFor();
+  const sent = await view.sends(() => step.getByRole("button", { name: "Сохранить" }).click());
+  assert.equal(sent.next_action_due_date, "2999-12-31", "предупреждение не запрещает");
+});
+
+test("набранная заметка и причина передачи тоже держат на карточке; отправленная заметка — нет", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  const asked = [];
+  view.page.on("dialog", (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+  const away = view.page.getByRole("link", { name: "Воронка продаж" });
+  const note = view.page.getByLabel("Новая заметка");
+  await note.fill("Перезвонить вечером");
+  await away.click();
+  assert.deepEqual(asked, ["Есть несохранённые изменения. Уйти?"]);
+  const add = view.page.getByRole("button", { name: "Добавить заметку" });
+  await view.page.evaluate(() => { window.__NEXT = "unavailable"; });
+  await view.sends(() => add.click());
+  await view.page.getByText("Заметки временно недоступны.").waitFor();
+  assert.equal(await note.inputValue(), "Перезвонить вечером", "при отказе набранное остаётся в поле");
+  await view.sends(() => add.click());
+  await view.page.getByText("Заметка сохранена.").waitFor();
+  assert.equal(await note.inputValue(), "", "сохранённая заметка уходит из поля");
+  await view.owner.selectOption("member-2");
+  await view.page.getByLabel("Причина передачи").fill("Уходит в отпуск");
+  await away.click();
+  assert.equal(asked.length, 2, "набранная причина передачи");
+  await view.page.getByTestId("v3-lead-owner").getByRole("button", { name: "Отмена" }).click();
+  await view.page.route("http://localhost:4173/pipeline", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>ок" }));
+  await away.click();
+  await view.page.waitForURL("http://localhost:4173/pipeline");
+  assert.equal(asked.length, 2, "сохранённая заметка и отменённая передача не спрашивают");
 });

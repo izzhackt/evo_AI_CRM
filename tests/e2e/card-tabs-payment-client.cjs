@@ -51,7 +51,9 @@ function scenarios(fx) {
     payments: [{ ...many[0], obligationId: fx.uuid("71717171", 1), amountMinor: "40000" }], paidMinor: "40000", remainingMinor: "110000", trancheSumMinor: "90000" };
   // Договор в рублях и старый платёж с кодом `SOM`, который когда-то набрали руками.
   const oldCode = { ...open2, costCurrency: "RUB", currencyMismatch: true, tranches: [{ ...open2.tranches[0], currency: "SOM" }, open2.tranches[1]] };
-  return { oldcode: view({ agreement: oldCode }), part: view({ agreement: part, costEditable: true }), same: view(), kgs: view({ costEditable: true, rates: { USD: 87.5, EUR: 100 } }), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
+  // График больше договора: 1 000 USD помещаются во второй платёж (1 200 USD), но выше стоимости договора на 100 USD.
+  const overplan = { ...same, tranches: [same.tranches[0], { ...same.tranches[1], amountMinor: "120000", outstandingMinor: "120000" }], trancheSumMinor: "180000" };
+  return { overplan: view({ agreement: overplan }), oldcode: view({ agreement: oldCode }), part: view({ agreement: part, costEditable: true }), same: view(), kgs: view({ costEditable: true, rates: { USD: 87.5, EUR: 100 } }), open2: view({ agreement: open2 }), long: view({ agreement: { ...same, payments: [...same.payments, ...many] } }),
     removed: view({ removals: removals(fx) }),
     receipts: view({ studentReceipts: [receipt], pendingReceipts: pending }), longnames: view({ agreement: longNames, studentReceipts: [receipt], pendingReceipts: pending }) };
 }
@@ -148,6 +150,43 @@ async function runPayment({ browser, report, css, outDir, fx, join, pathToFileUR
       await page.getByRole("button", { name: "Отметить оплату" }).click();
       const fromRow = await remaining();
       report(`${label}: «Осталось: X» is shown for the chosen payment (default, fully paid, and from a row)`, byDefault === "900 USD" && paidUp === "0 USD" && fromRow === "900 USD", { byDefault, paidUp, fromRow });
+      await context.close();
+    }
+
+    // Сумма больше остатка платежа: сервер её не примет, поэтому вопроса нет — уходит сразу и виден отказ.
+    {
+      const { context, page, errors } = await open("same", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      await slot.locator("input[name=amount]").fill("100000");
+      await page.evaluate(() => { window.__mode = "over_balance"; });
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await waitCalls(page, 1);
+      await slot.getByRole("alert").waitFor();
+      const [call] = await calls(page);
+      const shown = (await slot.getByRole("alert").innerText()).trim();
+      const asked = await slot.getByTestId("v3-save-confirm").count();
+      report(`${label}: a payment above the balance is sent at once and shows the refusal, with no question`, asked === 0 && shown === "Сумма больше остатка по платежу."
+        && call.action === "recordCasePaymentAction" && field(call, "amount") === "100000" && errors.length === 0, { asked, shown, call, errors });
+      await context.close();
+    }
+
+    // Оплата больше договора (проверка 30.12.2026, №14): сначала вопрос, в действие уходит только после «Да, сохранить».
+    {
+      const { context, page, errors } = await open("overplan", key);
+      await page.getByTestId("v3-case-payment-add").click();
+      const slot = page.getByTestId("v3-case-agreement-payment");
+      await slot.locator("input[name=amount]").fill("1000");
+      await page.evaluate(() => { window.__mode = "saved"; });
+      await slot.getByRole("button", { name: "Сохранить", exact: true }).click();
+      const question = slot.getByTestId("v3-save-confirm");
+      const asked = (await question.innerText()).replace(/\s+/gu, " ");
+      const held = (await calls(page)).length;
+      await question.getByRole("button", { name: "Да, сохранить" }).click();
+      await waitCalls(page, 1);
+      const [call] = await calls(page);
+      report(`${label}: a payment above the contract is asked about before it is sent`, /Оплата больше договора, верно\? Переплата 100 USD\./u.test(asked)
+        && held === 0 && call.action === "recordCasePaymentAction" && field(call, "amount") === "1000" && errors.length === 0, { asked, held, call, errors });
       await context.close();
     }
 

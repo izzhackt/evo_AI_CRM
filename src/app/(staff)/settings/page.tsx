@@ -37,6 +37,7 @@ export default async function SettingsPart({
     view?: string;
     member?: string;
     role?: string;
+    department?: string;
     object?: string;
     snapshot?: string;
     snapshotId?: string;
@@ -144,6 +145,7 @@ export default async function SettingsPart({
         staffOrganizationId: actor.organizationId,
         selectedStaffMemberId: params.member,
         selectedStaffRoleId: params.role,
+        selectedStaffDepartmentId: params.department,
         telephony,
         telephonyReadOnly: isStaffPreview(actor),
         reports,

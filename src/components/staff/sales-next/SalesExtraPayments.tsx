@@ -1,9 +1,11 @@
 "use client";
 
 import { btnGhostCls, fieldLabelCls, inputCls } from "@/components/ui";
+import { AmountInput } from "@/components/staff/blocks/AmountInput";
 import { SALES_CURRENCIES } from "@/lib/platform-sales-register-contract";
 import { bishkekDay } from "@/lib/platform-organization-time";
 
+import { DateWarning } from "../blocks/DateWarning";
 import { extraDrafts, type ExtraDraft } from "./sales-payment-draft";
 
 /**
@@ -22,9 +24,10 @@ export function SalesExtraPayments({ value, onChange, currency }: Readonly<{ val
         <div key={row.id} className="grid grid-cols-2 gap-3 rounded-card border border-border p-3">
           <label className="min-w-0"><span className={fieldLabelCls}>Дата</span>
             <input type="date" min="2000-01-01" max={row.amount.trim() ? bishkekDay() : undefined} required={Boolean(row.amount.trim())} value={row.paid_on}
-              onChange={(event) => change(index, "paid_on", event.target.value)} className={control} /></label>
+              aria-describedby={`extra-${row.id}-warning`} onChange={(event) => change(index, "paid_on", event.target.value)} className={control} />
+            <DateWarning id={`extra-${row.id}-warning`} value={row.paid_on} kind="received" /></label>
           <label className="min-w-0"><span className={fieldLabelCls}>Сумма</span>
-            <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={row.amount}
+            <AmountInput value={row.amount}
               onChange={(event) => change(index, "amount", event.target.value)} className={control} /></label>
           <label className="min-w-0"><span className={fieldLabelCls}>Валюта</span>
             <select value={row.currency} onChange={(event) => change(index, "currency", event.target.value)} className={control}>

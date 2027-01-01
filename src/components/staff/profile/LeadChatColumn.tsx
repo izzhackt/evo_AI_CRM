@@ -29,7 +29,8 @@ export function LeadChatColumn({ data, storageScope, conversationId, person, ext
           key={conversationId}
           conversationId={conversationId}
           person={person}
-          chat={data.chat}
+          // Заметка, набранная на карточке, пропадает при уходе — спрашиваем (п. 43).
+          chat={data.chat.noteComposer ? { ...data.chat, noteComposer: { ...data.chat.noteComposer, guardLeave: true } } : data.chat}
           listPulse={null}
           searchQuery={null}
           sort="newest"

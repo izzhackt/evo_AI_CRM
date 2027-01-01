@@ -3,6 +3,7 @@
 import { createContext, startTransition, useActionState, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { btnCls, btnGhostCls, Card, cn, inputCls, fieldLabelCls } from "@/components/ui";
+import { AmountInput } from "@/components/staff/blocks/AmountInput";
 import {
   saveLeadSaleConditionsGroupAction,
   type SaveLeadSaleConditionsActionState,
@@ -304,9 +305,7 @@ export function LeadConditionsCard({
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
               <label>
                 <span className={fieldLabelCls}>Бюджет</span>
-                <input
-                  inputMode="decimal"
-                  pattern="[0-9]+([.,][0-9]{1,2})?"
+                <AmountInput
                   value={budgetAmount}
                   disabled={locked}
                   onChange={(event) => setBudgetAmount(event.target.value)}

@@ -28,24 +28,26 @@ export function curatorCoverageSubject(coverage: StudentsCoverage, fallbackName:
 }
 
 /** Нагрузка выбранного куратора одной строкой — строка контекста шапки панели. */
-export function CuratorCoverageFacts({ selected, today }: Readonly<{ selected: Curator; today: string }>) {
+export function CuratorCoverageFacts({ selected, today, nowIso }: Readonly<{ selected: Curator; today: string; nowIso: string }>) {
   return (
     <dl className="flex flex-wrap gap-x-5 gap-y-1">
       <div><dt className="inline">Активных дел: </dt><dd className="inline tabular-nums text-fg">{selected.active_case_count}</dd></div>
-      <div><dt className="inline">Открытых задач: </dt><dd className="inline tabular-nums text-fg">{selected.open_task_count}</dd></div>
-      <div><dt className="inline">Ближайший срок: </dt><dd className="inline text-fg"><CoverageDueTime value={selected.nearest_due} today={today} /></dd></div>
+      <div><dt className="inline">Задач по студентам: </dt><dd className="inline tabular-nums text-fg">{selected.open_task_count}</dd></div>
+      <div><dt className="inline">Ближайший срок: </dt><dd className="inline text-fg"><CoverageDueTime value={selected.nearest_due} today={today} nowIso={nowIso} markPast /></dd></div>
       {!selected.active ? <div><dt className="sr-only">Назначение: </dt><dd className="inline">недоступен для нового назначения</dd></div> : null}
     </dl>
   );
 }
 
-export function CuratorCoveragePanel({ coverage, fallbackName, requestId, today }: Readonly<{
+export function CuratorCoveragePanel({ coverage, fallbackName, requestId, today, nowIso }: Readonly<{
   coverage: StudentsCoverage;
   /** Имя из списка кураторов, если чтение нагрузки недоступно. */
   fallbackName: string | null;
   requestId: string;
   /** Сегодня в Бишкеке, YYYY-MM-DD: год в дате только если он другой. */
   today: string;
+  /** Часы сервера: какой срок задачи уже прошёл. */
+  nowIso: string;
 }>) {
   if (coverage.kind === "hidden") return null;
   if (coverage.kind === "invalid") {
@@ -102,7 +104,7 @@ export function CuratorCoveragePanel({ coverage, fallbackName, requestId, today 
               <Link href={href(workspace.preview.owner_id, workspace.preview.id)} className={`${btnGhostCls} min-h-11`}>Открыть актуальное назначение</Link>
             </div> : null}
           </> : null}
-          {caseId ? <CuratorCoverageForm key={caseId} preview={workspace?.preview ?? null} curators={workspace?.curators ?? []} requestId={requestId} today={today} /> : null}
+          {caseId ? <CuratorCoverageForm key={caseId} preview={workspace?.preview ?? null} curators={workspace?.curators ?? []} requestId={requestId} today={today} nowIso={nowIso} /> : null}
         </div>
       </details> : null}
     </section>

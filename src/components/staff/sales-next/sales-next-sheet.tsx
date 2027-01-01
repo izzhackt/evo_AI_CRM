@@ -36,7 +36,7 @@ export function buildSalesSheet(page: SalesRegisterPage, query: SalesReportQuery
         {editing ? (
           <SalesRegisterForm key={query.record} record={selected} recordId={query.record ?? null} reportMonth={reportMonth} ownerOptions={workspace.ownerOptions}
             canChooseOwner={canManage} requestId={randomUUID()} archiveRequestId={randomUUID()} backHref={recordHref} readUnavailable={false}
-            ownMembershipId={actor.membershipId} ownLabel={actor.displayName} panelHeadingId={PANEL_HEADING} />
+            ownMembershipId={actor.membershipId} ownLabel={actor.displayName} panelHeadingId={PANEL_HEADING} rates={rates} />
         ) : (
           <SalesRecordPreview record={selected} backHref={backHref} panelHeadingId={PANEL_HEADING} managerName={selected ? helpers.managerName(selected) : null} year={year} rates={rates ?? undefined}
             editHref={canManage && selected ? href({ record: selected.id, edit: "true" }) : null}

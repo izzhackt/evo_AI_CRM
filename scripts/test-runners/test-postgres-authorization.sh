@@ -7929,6 +7929,31 @@ SQL
       exit 1
     fi
   fi
+  # «Причина передачи лида в ленте» (migration 518, проверка CRM 31.12.2026, п. 16). Matched by name: a second apply refuses
+  # (a518_already_applied), then the suite hands a lead over with the real command and reads the reason back from the timeline.
+  if [[ "$(basename "$migration")" == *_platform_lead_timeline_owner_reason.sql ]]; then
+    t518_again_log="$(mktemp -t evo-t518-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$t518_again_log" 2>&1; then
+      echo "migration 518 applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a518_already_applied" "$t518_again_log"; then
+      echo "a second apply of migration 518 failed for the wrong reason" >&2
+      sed -n '1,60p' "$t518_again_log" >&2
+      exit 1
+    fi
+    rm -f "$t518_again_log"
+    lead_owner_reason_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_lead_timeline_owner_reason.sql </dev/null)"
+    printf '%s\n' "$lead_owner_reason_log"
+    if ! grep -q 'A518_LEAD_TIMELINE_OWNER_REASON_SUITE_PASSED' <<<"$lead_owner_reason_log"; then
+      echo "platform_lead_timeline_owner_reason.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Вложения WhatsApp продаж из Wazzup» (migration 423, владелец 10.12.2026). Matched by name, not number. Right after it a
   # second apply refuses (a423_already_applied), then the suite, insisting on its marker. The suite proves: the posture of the
   # claim / finish functions and the closed enqueue helper; the queue (only projected Wazzup media with a file link and inside two
@@ -9223,6 +9248,84 @@ SQL
       exit 1
     fi
   fi
+  # «B2B-партнёры» (31.12.2026). Matched by name, not number. Right after the migration: a second apply refuses
+  # (b2b_already_applied), then the suite, insisting on its marker: admin only, limits and stop phrases, a partner's chat
+  # or call never becomes a sales lead.
+  if [[ "$(basename "$migration")" == *_platform_b2b_partners.sql ]]; then
+    b2b_again_log="$(mktemp -t evo-b2b-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_again_log" 2>&1; then
+      echo "the B2B partners migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_already_applied" "$b2b_again_log"; then
+      echo "a second apply of the B2B partners migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_again_log"
+    b2b_partners_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_partners.sql </dev/null)"
+    printf '%s\n' "$b2b_partners_log"
+    if ! grep -q 'B2B_PARTNERS_SUITE_PASSED' <<<"$b2b_partners_log"; then
+      echo "platform_b2b_partners.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Агент «Партнёры (B2B)» (31.12.2026). Matched by name, not number. Right after the migration: a second apply refuses
+  # (a514_already_applied), then the suite, insisting on its marker: admin only, partner tools for b2b only, stop, the
+  # daily limits of new contacts and of spend, its own Claude environment.
+  if [[ "$(basename "$migration")" == *_platform_b2b_agent.sql ]]; then
+    b2b_agent_again_log="$(mktemp -t evo-b2b-agent-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_agent_again_log" 2>&1; then
+      echo "the B2B agent migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "a514_already_applied" "$b2b_agent_again_log"; then
+      echo "a second apply of the B2B agent migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_agent_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_agent_again_log"
+    b2b_agent_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_agent.sql </dev/null)"
+    printf '%s\n' "$b2b_agent_log"
+    if ! grep -q 'B2B_AGENT_SUITE_PASSED' <<<"$b2b_agent_log"; then
+      echo "platform_b2b_agent.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # История деловой почты в «Партнёрах» (01.01.2027). Matched by name, not number. Right after the migration: a second
+  # apply refuses (b2b_history_already_applied), then the suite, insisting on its marker: the import is the owner's only,
+  # strict and repeatable; the agent never receives an imported letter, subject, file name or the staff summary.
+  if [[ "$(basename "$migration")" == *_platform_b2b_history.sql ]]; then
+    b2b_history_again_log="$(mktemp -t evo-b2b-history-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_history_again_log" 2>&1; then
+      echo "the B2B history migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_history_already_applied" "$b2b_history_again_log"; then
+      echo "a second apply of the B2B history migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_history_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_history_again_log"
+    b2b_history_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_history.sql </dev/null)"
+    printf '%s\n' "$b2b_history_log"
+    if ! grep -q 'B2B_HISTORY_SUITE_PASSED' <<<"$b2b_history_log"; then
+      echo "platform_b2b_history.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.
@@ -9804,6 +9907,108 @@ SQL
     printf '%s\n' "$china_entry_stage_log"
     if ! grep -q 'CHINA_ENTRY_STAGE_SUITE_PASSED' <<<"$china_entry_stage_log"; then
       echo "platform_china_entry_stage.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # «История» дела and search (QA 30.12): a second apply refuses (qa_history_search_already_applied), then the suite, insisting
+  # on its marker.
+  if [[ "$(basename "$migration")" == *_platform_qa_history_search.sql ]]; then
+    qa_history_again_log="$(mktemp -t evo-qa-history-search-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$qa_history_again_log" 2>&1; then
+      echo "the QA history and search migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "qa_history_search_already_applied" "$qa_history_again_log"; then
+      echo "a second apply of the QA history and search migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$qa_history_again_log" >&2
+      exit 1
+    fi
+    rm -f "$qa_history_again_log"
+    qa_history_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_qa_history_search.sql </dev/null)"
+    printf '%s\n' "$qa_history_log"
+    if ! grep -q 'QA_HISTORY_SEARCH_SUITE_PASSED' <<<"$qa_history_log"; then
+      echo "platform_qa_history_search.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Task findings of the QA run of 30.12.2026, matched by name: the step task is authored by the person who saved the
+  # step (nobody is told about their own step), a returned step task is the step again or an ordinary task, and a
+  # completed student task's result is read only by who may open it. A second apply refuses (qa_tasks_already_applied),
+  # then the suite, insisting on its marker.
+  if [[ "$(basename "$migration")" == *_platform_qa_tasks.sql ]]; then
+    qa_tasks_again_log="$(mktemp -t evo-qa-tasks-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$qa_tasks_again_log" 2>&1; then
+      echo "the QA tasks migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "qa_tasks_already_applied" "$qa_tasks_again_log"; then
+      echo "a second apply of the QA tasks migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$qa_tasks_again_log" >&2
+      exit 1
+    fi
+    rm -f "$qa_tasks_again_log"
+    qa_tasks_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_qa_tasks.sql </dev/null)"
+    printf '%s\n' "$qa_tasks_log"
+    if ! grep -q 'QA_TASKS_SUITE_PASSED' <<<"$qa_tasks_log"; then
+      echo "platform_qa_tasks.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # QA fixes of 30.12 on the boards and «WhatsApp»: a test lead is not counted in «Неразобранное», and the chat asks the
+  # database whether the lead card opens. Matched by name. A second apply is refused, then the suite, with its marker.
+  if [[ "$(basename "$migration")" == *_platform_qa_boards.sql ]]; then
+    qa_boards_again_log="$(mktemp -t evo-qa-boards-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$qa_boards_again_log" 2>&1; then
+      echo "the QA boards migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "qa_boards_already_applied" "$qa_boards_again_log"; then
+      echo "a second apply of the QA boards migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$qa_boards_again_log" >&2
+      exit 1
+    fi
+    rm -f "$qa_boards_again_log"
+    qa_boards_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_qa_boards.sql </dev/null)"
+    printf '%s\n' "$qa_boards_log"
+    if ! grep -q 'QA_BOARDS_SUITE_PASSED' <<<"$qa_boards_log"; then
+      echo "platform_qa_boards.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # The catalogue's «today» by Bishkek (QA №73): with current_date behind Bishkek today is accepted, with it ahead tomorrow
+  # is still refused; stamps and ageDays use the Bishkek day. Matched by name. A second apply is refused, then the suite.
+  if [[ "$(basename "$migration")" == *_platform_catalog_bishkek_dates.sql ]]; then
+    bishkek_dates_again_log="$(mktemp -t evo-bishkek-dates-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$bishkek_dates_again_log" 2>&1; then
+      echo "the catalogue Bishkek dates migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "catalog_bishkek_dates_already_applied" "$bishkek_dates_again_log"; then
+      echo "a second apply of the catalogue Bishkek dates migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$bishkek_dates_again_log" >&2
+      exit 1
+    fi
+    rm -f "$bishkek_dates_again_log"
+    bishkek_dates_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_catalog_bishkek_dates.sql </dev/null)"
+    printf '%s\n' "$bishkek_dates_log"
+    if ! grep -q 'A520_CATALOG_BISHKEK_DATES_SUITE_PASSED' <<<"$bishkek_dates_log"; then
+      echo "platform_catalog_bishkek_dates.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

@@ -25,12 +25,12 @@ export function HiddenPackages({ hidden }: Readonly<{ hidden: QuickReplyPackages
     router.refresh();
   }
   return (
-    <details className="rounded-card border border-border bg-surface px-4 py-2">
+    <details className="min-w-0 rounded-card border border-border bg-surface px-4 py-2">
       <summary className="min-h-11 cursor-pointer content-center t-label text-fg-2">Убранные: {hidden.length}</summary>
       <ul className="divide-y divide-border">
         {hidden.map((pack) => (
           <li key={pack.id} className="flex min-h-12 items-center gap-3">
-            <span className="min-w-0 flex-1 truncate t-body text-fg">{pack.title}</span>
+            <span className="min-w-0 flex-1 truncate t-body text-fg" title={pack.title}>{pack.title}</span>
             <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void restore(pack.id, pack.version)}>Вернуть</Button>
           </li>
         ))}

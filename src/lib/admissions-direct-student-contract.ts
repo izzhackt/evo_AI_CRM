@@ -11,7 +11,10 @@
  */
 import { admissionsPipelineDirectionOfCountry, entryStage, isStageOnBoard } from "./admissions-pipeline-steps.ts";
 import { ADMISSIONS_PIPELINE_STAGES, type AdmissionsPipelineStage } from "./platform-admissions-pipeline-contract.ts";
+import { moneyInputProblem, moneyInputWords } from "./money-input.ts";
+import { formatFullPhone } from "./phone-display.ts";
 import { bishkekDay } from "./platform-organization-time.ts";
+import { isStudentAge, STUDENT_AGE } from "./student-age.ts";
 import {
   PLATFORM_APPLICATION_COUNTRIES,
   PLATFORM_APPLICATION_DEGREES,
@@ -219,6 +222,10 @@ const MAX_MINOR = 1_000_000_000_000;
 
 const AMOUNT_ERROR = "Сумма: число от 0, до двух знаков после запятой.";
 
+/** Отказ неверной суммы: непомерно большая — словами остальных денежных форм (проверка 30.12.2026, №53), прочее — формат. */
+const amountError = (value: string): string =>
+  moneyInputProblem(value.replace(/\s/gu, "")) === "tooLarge" ? `${moneyInputWords.tooLarge}.` : AMOUNT_ERROR;
+
 /** Сумма из поля в минимальных единицах: «1 500», «1500,50», «0». "" — пусто, null — неверно. Ноль допустим. */
 export function amountToMinor(value: string): number | "" | null {
   const normalized = value.replace(/[\s  ]/gu, "").replace(",", ".");
@@ -255,6 +262,19 @@ export function admissionsDirectPhone(value: string): string | null {
   if (/^\+9960\d{9}$/u.test(canonical)) canonical = `+996${canonical.slice(5)}`;
   if (canonical.startsWith("+996")) return /^\+996\d{9}$/u.test(canonical) ? canonical : null;
   return /^\+[1-9]\d{6,14}$/u.test(canonical) ? canonical : null;
+}
+
+/**
+ * Записанный у клиента номер для показа: «+996 700 12 46 64». Форма лида и сайт принимают номер Кыргызстана и без кода
+ * страны («0700…», «700…»): прочитанный как международный он стал бы чужим, поэтому код дописывает то же правило, каким
+ * база узнаёт клиента по звонку (`person_phone_match_keys`, 281). Номер другой страны без «+» неоднозначен, как и запись
+ * со словами («… доб. 2»): он стоит так, как записан. null — номера нет.
+ */
+export function storedPhoneText(stored: string | null | undefined): string | null {
+  const typed = stored?.trim() ?? "";
+  const bare = /^(?:9960)?(\d{9})$/u.exec(typed.replace(/[\s().-]/gu, ""));
+  const full = admissionsDirectPhone(bare ? `+996${bare[1]}` : typed);
+  return formatFullPhone(full) ?? (typed || null);
 }
 
 const PHONE_ERROR = "Телефон с кодом страны, например +996 555 123 456. Номер Кыргызстана можно и так: 0555 123 456.";
@@ -330,7 +350,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   const ageText = draft.age.trim();
   const age = ageText === "" ? undefined : Number(ageText);
   // Возраст нужен только без даты рождения: с датой поле выключено и не отправляется.
-  if (!birthDate && age !== undefined && (!/^\d{1,2}$/u.test(ageText) || age < 5 || age > 99)) errors.age = "Возраст: целое число от 5 до 99.";
+  if (!birthDate && age !== undefined && !isStudentAge(ageText)) errors.age = `Возраст: целое число от ${STUDENT_AGE.min} до ${STUDENT_AGE.max}.`;
 
   const parentFirstName = text("parentFirstName");
   const parentLastName = text("parentLastName");
@@ -358,7 +378,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   }
 
   const costMinor = amountToMinor(draft.costAmount);
-  if (costMinor === null) errors.costAmount = AMOUNT_ERROR;
+  if (costMinor === null) errors.costAmount = amountError(draft.costAmount);
   if (costMinor !== "" && costMinor !== null && !isCurrency(draft.costCurrency)) errors.costCurrency = "Выберите валюту.";
   const signedOn = draft.signedOn.trim();
   // Договор студента, который пришёл с деньгами, уже подписан: дата не позже сегодня, как в 281.
@@ -371,7 +391,7 @@ export function buildAdmissionsDirectPayload(draft: AdmissionsDirectDraft, today
   // Полученные деньги оплачены сегодня или раньше (день в Бишкеке), как в 281.
   const paymentErrors = draft.payments.map((payment): string | null => {
     const minor = amountToMinor(payment.amount);
-    if (minor === "" || minor === null) return AMOUNT_ERROR;
+    if (minor === "" || minor === null) return amountError(payment.amount);
     // Оплата 0 — «ничего не получено»: строка не записывается (решение владельца 17.11.2026).
     if (minor === 0) return null;
     if (!isCurrency(payment.currency)) return "Выберите валюту.";
@@ -460,7 +480,7 @@ export function parseAdmissionsDirectPayload(input: unknown): AdmissionsDirectPa
     || typeof student.name !== "string" || !optionalText(student.name, 200)
     || !optionalText(student.firstName, 60) || !optionalText(student.lastName, 60) || !optionalText(student.phone, 40)
     || !optionalText(student.email, 120) || !(student.birthDate === undefined || (typeof student.birthDate === "string" && isCalendarDate(student.birthDate)))
-    || !(student.age === undefined || (Number.isInteger(student.age) && (student.age as number) >= 5 && (student.age as number) <= 99))) return null;
+    || !(student.age === undefined || (Number.isInteger(student.age) && (student.age as number) >= STUDENT_AGE.min && (student.age as number) <= STUDENT_AGE.max))) return null;
   if (parent !== undefined && (!isRecord(parent) || !exactKeys(parent, ["relation", "firstName", "lastName", "phone"])
     || (parent.relation !== "mother" && parent.relation !== "father")
     || !optionalText(parent.firstName, 60) || !optionalText(parent.lastName, 60) || !optionalText(parent.phone, 40))) return null;
@@ -534,7 +554,7 @@ export function admissionsDirectMessage(result: AdmissionsDirectResult): string 
       ? "Получено больше стоимости договора в той же валюте. Проверьте суммы."
       : result.field === "curator" ? "Этого сотрудника нельзя назначить куратором. Выберите другого."
       : result.field === null ? "Проверьте поля формы и повторите." : "Проверьте отмеченные поля.";
-    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите Admin проверить вашу роль.";
+    case "forbidden": return "Нет права добавлять студентов. Если оно должно быть, попросите администратора проверить вашу роль.";
     case "curator_forbidden": return "Этого куратора вы назначить не можете. Выберите куратора своего отдела или оставьте «Без куратора».";
     case "case_exists": return "У человека с этим телефоном или почтой уже есть открытое дело. Найдите его в «Студентах».";
     case "lead_exists": return "Этот человек уже есть в продажах как открытый лид, например после звонка. Дело появится, когда продажи передадут его в поступление.";

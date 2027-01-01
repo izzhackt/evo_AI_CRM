@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 
 import { btnCls, btnGhostCls, cn, inputCls, fieldLabelCls } from "@/components/ui";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import {
   assignCaseCuratorAction,
   type AssignCaseCuratorActionState,
@@ -62,7 +63,7 @@ export function AssignCaseCuratorForm({
   }
 
   return (
-    <form action={action} className="flex flex-col gap-2" aria-busy={pending} data-testid="v3-assign-case-curator-form">
+    <form ref={keepFormValues} action={action} className="flex flex-col gap-2" aria-busy={pending} data-testid="v3-assign-case-curator-form">
       <input type="hidden" name="student_case_id" value={studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <label className={fieldLabelCls}>

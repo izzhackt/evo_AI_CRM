@@ -26,6 +26,8 @@ const PLATFORM_STAFF_PAGE_ALLOWLIST = new Set([
   "/settings",
   "/knowledge",
   "/marketing",
+  // «Партнёры» (B2B): карточка — `?partner=`.
+  "/partners",
   "/finance",
   // Набор виджетов «Нового вида» (27.10.2026): страница владельца, права — как у «Финансов».
   "/ui-kit",
@@ -95,8 +97,8 @@ const STUDENT_AUTH_PAGE_ALLOWLIST = new Set([
 ]);
 
 const STAFF_UNIVERSITY_DETAIL_PATH = /^\/universities\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// «ИИ-агенты»: страница агента — только семь ключей каталога (contract.ts); вкладки — `?tab=`.
-const STAFF_AI_AGENT_PAGE_PATH = /^\/ai-agents\/(?:director|sales|curator-cn|curator-my|curator-eu|curator-ae|curator-tr)$/;
+// «ИИ-агенты»: страница агента — только восемь ключей каталога (contract.ts); вкладки — `?tab=`.
+const STAFF_AI_AGENT_PAGE_PATH = /^\/ai-agents\/(?:director|sales|b2b|curator-cn|curator-my|curator-eu|curator-ae|curator-tr)$/;
 // «Университеты» по странам (08.11.2026): /universities/country, страна (две заглавные латинские буквы, как в
 // parseGeoCountryCode) и город. Город: ключ справочника, «~» (вузы без города) или «~подпись» для города без
 // карточки; подпись приходит закодированной (pathname хранит %XX), поэтому разрешены только символы pchar и %XX.

@@ -41,6 +41,10 @@ test("the sign-in date decides «Не входил» and «Входил»; a dat
   assert.deepEqual(read.lines, ["Последний вход: 21.09 15:30.", "Логин: aidai.chynarova"], "the day and time are the organization's (Bishkek), not UTC");
   const never = card({ cabinet: open({ lastSignInAt: null }) });
   assert.deepEqual(never.lines, ["Портал открыт, студент ни разу не входил.", "Логин: aidai.chynarova"]);
+  // Строку с логином карточка знает отдельно: пока логин показан рядом с временным паролем, она прячется.
+  assert.equal(never.signIn, never.lines[1]);
+  assert.equal(read.signIn, read.lines[1]);
+  assert.equal(card({ cabinet: none() }).signIn, null, "no login before the portal is open");
   // База ответила без даты (ещё без 388 или значение испорчено): это не «не входил» и не «входил», дата не выдумывается.
   const unread = card({ cabinet: open() });
   assert.equal(unread.state, "open");

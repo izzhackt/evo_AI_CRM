@@ -26,6 +26,7 @@ const ROUTE_LABELS: Record<FixedRoleRoute, string> = {
   "/universities": "Университеты",
   "/knowledge": "База знаний",
   "/marketing": "Маркетинг",
+  "/partners": "Партнёры",
   "/finance": "Отчёты",
   "/ui-kit": "Набор виджетов",
   "/ai-agent": "Помощник в чате ОП",
@@ -74,7 +75,7 @@ export default async function AccessDeniedPage({
           Нет доступа к разделу
         </h1>
         <p className="mt-3 max-w-2xl t-body-compact text-fg-2">
-          Раздел «{requestedLabel}» пока не открыт для вашей учётной записи.
+          Раздел «{requestedLabel}» пока не открыт для вас.
         </p>
         <p className="mt-4 t-body-compact text-fg-2" data-testid="access-denied-access">
           Ваш доступ: <span className="t-item text-fg">{accessLabel}</span>

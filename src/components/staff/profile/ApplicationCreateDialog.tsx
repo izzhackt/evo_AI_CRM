@@ -19,6 +19,7 @@ import {
   useCanonicalRefresh,
 } from "./ProfileAdmissionsWorkspace";
 import type { ProfileAdmissionsWorkspace } from "./types";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 /**
  * OTH-4 («Куратор открывает дело → «Вузы и программы» → «Добавить вуз».
@@ -51,7 +52,7 @@ function ApplicationCreateForm({
   }, [state.status, onSaved]);
 
   return (
-    <form action={action} className="space-y-3" aria-busy={pending} data-testid="v3-application-create">
+    <form ref={keepFormValues} action={action} className="space-y-3" aria-busy={pending} data-testid="v3-application-create">
       <input type="hidden" name="student_case_id" value={workspace.studentCaseId} />
       <input type="hidden" name="request_id" value={state.requestId} />
       <input type="hidden" name="expected_version" value="0" />
@@ -85,7 +86,7 @@ function ApplicationCreateForm({
             <ApplicationCountryField />
             <ApplicationDegreeField />
             <label>
-              <span className={fieldLabelCls}>Ссылка на подтверждение</span>
+              <span className={fieldLabelCls}>Ссылка или номер подтверждения</span>
               <input name="evidence_reference" maxLength={1000} className={inputCls} />
             </label>
             <label>

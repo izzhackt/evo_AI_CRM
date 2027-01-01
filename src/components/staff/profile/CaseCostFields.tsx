@@ -16,7 +16,9 @@ export function CaseCostFields({ cost, focus }: Readonly<{ cost: CaseServiceCost
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3" data-testid="v3-case-cost-fields">
       <Label className="flex-col items-stretch gap-1.5">{words.amount}
-        <Input name="cost" inputMode="decimal" defaultValue={values.amount} autoComplete="off" ref={focus ? focusOnMount : undefined} />
+        <Input name="cost" inputMode="decimal" defaultValue={values.amount} autoComplete="off" aria-describedby="v3-case-cost-hint"
+          ref={focus ? focusOnMount : undefined} />
+        <span id="v3-case-cost-hint" aria-hidden="true" className="t-meta font-normal text-fg-2">{words.amountHint}</span>
       </Label>
       <Label className="flex-col items-stretch gap-1.5">{words.currency}
         <NativeSelect name="cost_currency" defaultValue={values.currency}>

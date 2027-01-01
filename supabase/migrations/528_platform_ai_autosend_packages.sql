@@ -13,10 +13,10 @@
 
 BEGIN;
 
-DO $a526_guard$
+DO $a528_guard$
 BEGIN
   IF to_regclass('platform_private.ai_autosend_parts') IS NOT NULL THEN
-    RAISE EXCEPTION 'a526_already_applied' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a528_already_applied' USING ERRCODE = '55000';
   END IF;
   IF to_regprocedure('platform_private.ai_channel_enabled(uuid,uuid)') IS NULL
     OR to_regprocedure('platform_private.quick_reply_package_files(uuid,uuid)') IS NULL
@@ -24,20 +24,20 @@ BEGIN
     OR to_regprocedure('platform_private.ai_autosend_text_reason(text)') IS NULL
     OR to_regprocedure('platform_ai_agent.autosend_commit_v1(uuid,text,text,text,text,bigint[],text,jsonb,text)') IS NULL
     OR to_regprocedure('platform_private.ai_assistant_actor(uuid,text)') IS NULL THEN
-    RAISE EXCEPTION 'a526_prerequisite_missing' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a528_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
 END
-$a526_guard$;
+$a528_guard$;
 
 -- Подстановка в живое определение: ровно p_count совпадений, иначе откат всей миграции.
-CREATE FUNCTION pg_temp.a526_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
+CREATE FUNCTION pg_temp.a528_replace(p_signature TEXT, p_old TEXT, p_new TEXT, p_count INTEGER DEFAULT 1)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE body TEXT; matches INTEGER;
 BEGIN
   body := pg_get_functiondef(to_regprocedure(p_signature));
   matches := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
   IF body IS NULL OR matches IS DISTINCT FROM p_count THEN
-    RAISE EXCEPTION 'a526_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
+    RAISE EXCEPTION 'a528_replace_drift: % expected %, found %', p_signature, p_count, matches USING ERRCODE = '55000';
   END IF;
   EXECUTE replace(body, p_old, p_new);
 END $$;
@@ -384,13 +384,13 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   FROM platform_private.ai_autosend_parts p WHERE p.decision_id = p_decision_id
 $$;
 
-SELECT pg_temp.a526_replace('platform_private.ai_autosend_log_json(platform_private.ai_autosend_log,boolean)',
+SELECT pg_temp.a528_replace('platform_private.ai_autosend_log_json(platform_private.ai_autosend_log,boolean)',
   $old$'qualification', CASE WHEN p_with_text THEN p_log.qualification END)$old$,
   $new$'qualification', CASE WHEN p_with_text THEN p_log.qualification END, 'channel', p_log.channel,
     'model', p_log.model, 'promptVersion', p_log.prompt_version,
     'parts', platform_private.ai_autosend_parts_json(p_log.id, p_with_text))$new$);
 
-SELECT pg_temp.a526_replace('platform_private.ai_autosend_reason_ru(text)',
+SELECT pg_temp.a528_replace('platform_private.ai_autosend_reason_ru(text)',
   $old$    ELSE 'Пропущено агентом'$old$,
   $new$    WHEN 'package_unavailable' THEN 'Пакет для автоответа недоступен'
     WHEN 'previous_part' THEN 'Предыдущая часть пакета не ушла'
@@ -408,12 +408,12 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     AND l.interval_start = p_interval_start AND l.status = 'sent'
 $$;
 
-SELECT pg_temp.a526_replace('platform_ai_agent.autosend_summary_due_v1()',
+SELECT pg_temp.a528_replace('platform_ai_agent.autosend_summary_due_v1()',
   $old$'taskId', NULL, 'taskSkipped', FALSE)$old$,
   $new$'taskId', NULL, 'taskSkipped', FALSE, 'package', platform_private.ai_autosend_summary_package(
           v_interval.organization_id, c.conversation_id, v_interval.interval_start))$new$);
 
-SELECT pg_temp.a526_replace('platform.ai_agent_autosend_summary_v1(uuid,uuid)',
+SELECT pg_temp.a528_replace('platform.ai_agent_autosend_summary_v1(uuid,uuid)',
   $old$'statuses', e -> 'statuses', 'reasons', e -> 'reasons')$old$,
   $new$'statuses', e -> 'statuses', 'reasons', e -> 'reasons', 'package', e -> 'package')$new$);
 
@@ -443,12 +443,12 @@ GRANT EXECUTE ON FUNCTION platform_ai_agent.autosend_packages_v1(UUID, TEXT),
 COMMENT ON FUNCTION platform_ai_agent.autosend_commit_v2(UUID, TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, JSONB, TEXT, JSONB) IS
   'autosend_commit_v1 plus an approved shared quick-reply package (stored as ordered parts) and the prompt version. Sends nothing.';
 
-DO $a526_verify$
+DO $a528_verify$
 BEGIN
   IF EXISTS (SELECT 1 FROM platform_private.ai_autosend_packages) THEN
-    RAISE EXCEPTION 'a526_package_allowed';
+    RAISE EXCEPTION 'a528_package_allowed';
   END IF;
 END
-$a526_verify$;
+$a528_verify$;
 
 COMMIT;

@@ -6,7 +6,9 @@ import { DetailSheet } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SaveConfirm, useSaveConfirm } from "@/components/staff/blocks/SaveConfirm";
 import { sheetEscape } from "@/components/staff/panel/sheet-escape";
+import { salesRateDoubt } from "./sales-rate-check";
 import { saveSalesEvoRateAction, type SalesEvoRateActionState } from "@/lib/platform-sales-register-actions";
 import { SALES_RATE_CURRENCIES, type SalesEvoRates, type SalesRateCurrency } from "@/lib/sales-evo-rate";
 
@@ -22,8 +24,10 @@ function RateRow({ currency, rate }: Readonly<{ currency: SalesRateCurrency; rat
   const [value, setValue] = useState(rate === undefined ? "" : String(rate).replace(".", ","));
   const [state, action, pending] = useActionState(saveSalesEvoRateAction, { status: "idle", currency } as SalesEvoRateActionState);
   const id = `sales-rate-${currency}`;
+  // Курс, сильно не похожий на прежний или обычный, — сначала вопрос.
+  const confirm = useSaveConfirm((form) => salesRateDoubt(currency, String(form.get("rate") ?? ""), rate));
   return (
-    <form action={action} aria-busy={pending} className="grid gap-2">
+    <form action={action} onSubmit={confirm.guard} onChange={confirm.cancel} aria-busy={pending} className="grid gap-2">
       <input type="hidden" name="currency" value={currency} />
       <Label htmlFor={id}>1 {currency} в сомах</Label>
       <div className="flex items-center gap-2">
@@ -32,7 +36,8 @@ function RateRow({ currency, rate }: Readonly<{ currency: SalesRateCurrency; rat
         <span className="t-body-compact text-fg-2">KGS</span>
         <Button type="submit" variant="outline" disabled={pending} className="ms-auto">{pending ? "Сохраняем…" : "Сохранить"}</Button>
       </div>
-      {state.status !== "idle" ? <p role={state.status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{MESSAGE[state.status]}</p> : null}
+      <SaveConfirm asked={confirm.asked} yesRef={confirm.yes} onCancel={confirm.cancel} disabled={pending} />
+      {state.status !== "idle" && confirm.asked === null ? <p role={state.status === "saved" ? "status" : "alert"} className="t-body-compact text-fg-2">{MESSAGE[state.status]}</p> : null}
     </form>
   );
 }

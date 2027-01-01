@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import type { CaseNextActionReceipt, StudentCaseQueueRow } from "@/lib/platform-student-case-queue-contract";
 import type { QueueTask } from "@/lib/v3/task-queue";
 
+import { ClampedText } from "../blocks/ClampedText";
 import { DueWord } from "../blocks/DueWord";
 import { AgentNextStep } from "./AgentNextStep";
 import { dueWordOf, queueDue } from "../queue/due-bucket";
@@ -101,8 +102,8 @@ export function CaseNextStep({
   return (
     <>
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-body-compact text-fg" data-testid="v3-case-next-step">
-        {step ? <span className="min-w-0 break-words">{step}</span> : openTask ? (
-          <span className="min-w-0 break-words" data-testid="v3-case-next-task">
+        {step ? <ClampedText text={step} /> : openTask ? (
+          <span className="min-w-0 [overflow-wrap:anywhere]" data-testid="v3-case-next-task">
             <Link href={`/tasks?task=${encodeURIComponent(openTask.id)}&kind=case&case=${encodeURIComponent(openTask.studentCaseId ?? "")}`}
               className="-my-3 inline-flex min-h-11 items-center text-fg underline underline-offset-4 hover:text-fg-2">{openTask.title}</Link>
             <span className="text-fg-2"> · открытая задача{openTasks.length > 1 ? ` и ещё ${openTasks.length - 1}` : ""}</span>

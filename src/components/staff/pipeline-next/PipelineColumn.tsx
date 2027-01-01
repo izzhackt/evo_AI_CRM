@@ -12,6 +12,7 @@ import { PipelineColumnHead } from "@/components/staff/pipeline-next/PipelineCol
 import { PipelineStageList } from "@/components/staff/pipeline-next/PipelineStageList";
 import { COLUMN_STEP, HANDED_VISIBLE_LIMIT, leadDueWord, leadLabel, type StageColumn } from "@/components/staff/pipeline-next/pipeline-next-model";
 import type { PipelineLead } from "@/components/staff/pipeline-next/types";
+import { countedLeads } from "@/lib/sales-pipeline-steps";
 import { cn } from "@/lib/utils";
 
 const MORE_LINK = "flex min-h-11 items-center px-1.5 t-item text-fg-2 underline underline-offset-4 hover:text-fg";
@@ -42,6 +43,8 @@ export function PipelineColumn({ column, taking, spread, selectedId, showOwner, 
   stageHref: string;
 }>) {
   const { stage, inStage, visible } = column;
+  // Числа колонки — без тестовых лидов; их карточки стоят здесь же, с меткой «Тест» (№46).
+  const total = countedLeads(inStage);
   const drag = useLeadDrag();
   const more = stage.terminal && visible.length < inStage.length;
   const less = stage.terminal && handedExpanded && inStage.length > HANDED_VISIBLE_LIMIT;
@@ -69,22 +72,22 @@ export function PipelineColumn({ column, taking, spread, selectedId, showOwner, 
             </li>
           ))}
           {inStage.length === 0 && taking.length === 0 ? <li className="t-meta px-1.5 py-1 text-fg-3">{BOARD_EMPTY.leads}</li> : null}
-          {more ? <li className="col-span-full"><Link href={handedHref(true)} prefetch={false} scroll={false} className={MORE_LINK}>Показать все {inStage.length}</Link></li> : null}
+          {more ? <li className="col-span-full"><Link href={handedHref(true)} prefetch={false} scroll={false} className={MORE_LINK}>Показать все {total}</Link></li> : null}
           {less ? <li className="col-span-full"><Link href={handedHref(false)} prefetch={false} scroll={false} className={MORE_LINK}>Показать последние {HANDED_VISIBLE_LIMIT}</Link></li> : null}
           {hidden > 0 ? (
             <li className="col-span-full grid gap-0.5 pt-1" data-testid="v3-pipeline-column-more">
               <button type="button" onClick={onMore} className={cn(MORE_LINK, "w-full rounded-ctl border border-border bg-surface justify-center no-underline hover:bg-surface-2")}>
                 Показать ещё {Math.min(COLUMN_STEP, hidden)}<span className="sr-only"> — {stage.title}</span>
               </button>
-              <Link href={stageHref} prefetch={false} scroll={false} className={cn(MORE_LINK, "justify-center")}>Весь этап · {inStage.length}</Link>
+              <Link href={stageHref} prefetch={false} scroll={false} className={cn(MORE_LINK, "justify-center")}>Весь этап · {total}</Link>
             </li>
           ) : null}
         </ul>
   );
   return (
     <DropColumn stage={stage} className={cn("min-w-0", rows)}>
-      {spread ? <BoardColumnCard title={stage.title} count={inStage.length}><BroadcastStageRow title={stage.title} leads={inStage} />{list}</BoardColumnCard>
-        : <><PipelineColumnHead title={stage.title} count={inStage.length} leads={inStage} />{list}</>}
+      {spread ? <BoardColumnCard title={stage.title} count={total}><BroadcastStageRow title={stage.title} leads={inStage} />{list}</BoardColumnCard>
+        : <><PipelineColumnHead title={stage.title} count={total} leads={inStage} />{list}</>}
     </DropColumn>
   );
 }

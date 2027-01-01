@@ -37,7 +37,7 @@ export type StaffParticipant = Readonly<{
   role: "admin" | "sales" | "admissions" | null;
 }>;
 export type StaffTaskActionState = Readonly<{
-  status: "idle" | "saved" | "invalid" | "forbidden" | "stale" | "request_conflict" | "unavailable";
+  status: "idle" | "saved" | "invalid" | "forbidden" | "view_only" | "stale" | "request_conflict" | "unavailable";
   requestId: string;
   taskId: string | null;
   version: string | null;

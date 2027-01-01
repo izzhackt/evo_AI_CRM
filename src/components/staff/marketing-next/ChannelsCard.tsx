@@ -37,7 +37,7 @@ function stageCells(row: Cells) {
 /**
  * «Заявки по каналам» — когорта периода: что стало с заявками на сегодня. Полоса состава — только от 10 заявок и скрыта от
  * читалки (её данные в таблице). Под таблицей три факта: доля неизвестного источника со ссылкой «Указать источник»,
- * повторные обращения, анкеты платформы. Пояснения про даты, доли и «не новые лиды» — за «?».
+ * повторные обращения, анкеты из Портала. Пояснения про даты, доли и «не новые лиды» — за «?».
  */
 export function ChannelsCard({ overview, unknownHref }: Readonly<{ overview: MarketingOverview; unknownHref?: string }>) {
   const { cohort } = overview;
@@ -45,7 +45,7 @@ export function ChannelsCard({ overview, unknownHref }: Readonly<{ overview: Mar
   const bar = [
     ...cohort.channels.filter((row) => row.channel !== "unknown").map((row) => ({ key: row.channel as ChannelKey, title: LEAD_CHANNELS[row.channel], leads: row.leads })),
     { key: "unknown" as ChannelKey, title: LEAD_CHANNELS.unknown, leads: unknown },
-    { key: "cabinet" as ChannelKey, title: "Анкеты на платформе", leads: cohort.cabinetForms },
+    { key: "cabinet" as ChannelKey, title: "Анкеты в Портале", leads: cohort.cabinetForms },
   ].filter((part) => part.leads > 0);
   const rows: ReportTableRow[] = cohort.channels.map((row) => {
     const basis = channelBasisLine(row, cohort.cabinetForms);
@@ -80,7 +80,7 @@ export function ChannelsCard({ overview, unknownHref }: Readonly<{ overview: Mar
           { label: "Заявки с сайта", value: <span data-testid="marketing-website-source" className="tabular-nums">{n(cohort.sourceKeys.website ?? 0)}</span> },
           { label: "Источник не известен", value: <span data-testid="marketing-unknown-line" className="tabular-nums">{shareText(unknown, whole)}</span> },
           { label: "Повторные обращения", value: <span data-testid="marketing-repeats" className="tabular-nums">{n(cohort.repeatSubmissions)}</span> },
-          { label: "Анкеты на платформе", value: cohort.cabinetForms > 0 ? <span className="tabular-nums">{n(cohort.cabinetForms)}</span> : null },
+          { label: "Анкеты в Портале", value: cohort.cabinetForms > 0 ? <span className="tabular-nums">{n(cohort.cabinetForms)}</span> : null },
         ]} />
       </div>
     </WidgetCard>

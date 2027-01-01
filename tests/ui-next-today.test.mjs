@@ -175,13 +175,14 @@ test("«Заявки»: звонки — исход последнего зво�
 test("«Сегодня» сотрудника: свой список, вкладок с людьми нет", () => {
   const view = viewOf("employee");
   assert.deepEqual(view.tabs, []);
-  assert.deepEqual(valuesOf(view), { overdue: "1", today: "1", calls: "3", waiting: "34", no_step: "1", upcoming: "0" });
+  // Шаг лида с прошедшим сроком стоит в «Сегодня»: «просрочено» бывает только у задачи (16.12).
+  assert.deepEqual(valuesOf(view), { overdue: "0", today: "2", calls: "3", waiting: "34", no_step: "1", upcoming: "0" });
   // Своё и ничьи заявки; строк руководителя и второго продажника нет.
   const foreign = [1, 2, 3, 4, 35].map((n) => `lead:${leadNo(n)}`);
   const mine = today.get("employee").props.board;
   assert.deepEqual(mine.departments, []);
   assert.equal(mine.own.rows.some((row) => foreign.includes(row.key)), false);
-  assert.deepEqual(view.rows[0].cells, { Клиент: "Сезим Условнова", "Что сделать": "Позвонить после вебинара", Этап: "Лид квалифицирован", Срок: "прошёл 1 дн" });
+  assert.deepEqual(view.rows[0].cells, { Клиент: "Сезим Условнова", "Что сделать": "Позвонить после вебинара", Этап: "Лид квалифицирован", Срок: "25.09" });
 });
 
 test("«Сегодня» руководителя продаж: один ряд вкладок — люди отдела, за ними ничьи заявки и свой список", () => {
@@ -269,8 +270,8 @@ test("число — ровно столько строк у группы; на�
 });
 
 test("открытая группа остаётся в адресах вкладок, а у имён стоит её число: видно, у кого сколько", () => {
-  const { overdue } = today.get("head-sales").groups;
-  assert.deepEqual(tabsOf(overdue), [["Весь отдел", 3], ["Динара О.", 0], ["Марат П.", 1], ["Эсен Н.", 0], ["Без ответственного", 0], ["Мой список", 2]]);
+  const { overdue, today: due } = today.get("head-sales").groups;
+  assert.deepEqual(tabsOf(due), [["Весь отдел", 5], ["Динара О.", 0], ["Марат П.", 2], ["Эсен Н.", 0], ["Без ответственного", 0], ["Мой список", 3]]);
   const groupsIn = (view) => new Set(view.tabs[0].tabs.map(({ href }) => new URLSearchParams(new URL(href, "https://crm.test").hash.slice(1)).get("group")));
   assert.deepEqual(groupsIn(overdue), new Set(["overdue"]));
   // У Марата в «Ждут» никого: открыты все его строки, а выбранная группа помнится — у следующего она откроется снова.
@@ -284,7 +285,7 @@ test("ноль — не кнопка; красное — только непус
     assert.deepEqual(bandsWhere(view, (number) => !number.button), bandsWhere(view, (number) => number.value === "0"), `${name}: не нажимается только ноль`);
     assert.deepEqual(bandsWhere(view, (number) => number.red), /^[1-9]/u.test(view.numbers.overdue.value) ? ["overdue"] : [], `${name}: красное`);
   }
-  assert.equal(viewOf("employee").numbers.overdue.red, true);
+  assert.equal(viewOf("curator").numbers.overdue.red, true);
   assert.equal(viewOf("empty").numbers.overdue.red, false);
 });
 
@@ -296,7 +297,8 @@ test("неполное чтение: «—» вместо числа у зави
   assert.ok(partial.rows.length > 0, "прочитанное видно");
   // Руководителю доска отдана не целиком: чисел нет ни над списком, ни у имён, и смотреть всё зовут на всю доску, а не на свои лиды.
   const head = today.get("head-partial");
-  assert.ok(Object.values(valuesOf(head.view)).every((value) => value === "—"));
+  // «Просрочено» — только задачи: их прочитано всё, поэтому это число известно.
+  assert.deepEqual(valuesOf(head.view), { overdue: "1", today: "—", calls: "—", waiting: "—", no_step: "—", upcoming: "—" });
   assert.ok(tabsOf(head.view).every(([, number]) => number === null));
   assert.match(head.html, /href="\/pipeline\?assignment=all"/u);
 });

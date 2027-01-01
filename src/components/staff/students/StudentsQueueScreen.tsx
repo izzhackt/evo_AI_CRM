@@ -35,6 +35,8 @@ export type StudentsQueueScreenInput = Readonly<{
   coverage: StudentsCoverage | null;
   /** Сегодня в Бишкеке (часы приложения) — для дат нагрузки кураторов. */
   today: string;
+  /** Те же часы моментом: прошёл ли сегодняшний срок задачи со временем. */
+  nowIso: string;
   curatorNames: readonly CuratorName[];
   editor: NextStepAccessInput;
   recordScopes: readonly string[];
@@ -108,7 +110,7 @@ export function buildStudentsQueueScreen(input: StudentsQueueScreenInput): Reado
   if (curators) {
     return {
       count: null,
-      content: <CuratorWorkloadView head={head} coverage={input.coverage ?? { kind: "hidden" }} today={input.today} requestId={input.requestIds.coverage} />,
+      content: <CuratorWorkloadView head={head} coverage={input.coverage ?? { kind: "hidden" }} today={input.today} nowIso={input.nowIso} requestId={input.requestIds.coverage} />,
     };
   }
   if (read.page === null) {

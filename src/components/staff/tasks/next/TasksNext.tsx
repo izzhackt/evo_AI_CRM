@@ -35,6 +35,8 @@ export type TasksNextProps = Readonly<{
   permissions: TaskRowPermissions;
   sheet: TaskSheetData | null;
   moveOpen: boolean;
+  /** Адрес назвал задачу, которой нет или которую этому человеку не открыть. */
+  taskUnavailable?: boolean;
   sourceMessage: ComponentProps<typeof TaskMessageCard>["message"] | null;
   sourceLead: TaskLeadCardData | null;
   leadTasks: ComponentProps<typeof TaskLeadCards>["links"];

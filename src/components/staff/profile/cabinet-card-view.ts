@@ -42,6 +42,8 @@ export type CabinetCardView = Readonly<{
   action: CabinetCardAction;
   /** Подпись кнопки нового пароля («Выдать новый пароль» тому, кто не входил, «Сбросить пароль» — входившему). */
   resetLabel: string | null;
+  /** Строка из `lines` с логином или почтой студента: карточка прячет её, пока их показывает блок временного пароля. */
+  signIn: string | null;
 }>;
 
 /** «01.12» — день последнего входа по времени организации (год показывается, если он не текущий). */
@@ -73,9 +75,10 @@ function view(
   lines: readonly (string | null)[],
   action: CabinetCardAction,
   resetLabel: string | null = null,
+  signIn: string | null = null,
 ): CabinetCardView {
   return Object.freeze({
-    state, word, tone, lines: Object.freeze(lines.filter((line): line is string => line !== null)), action, resetLabel,
+    state, word, tone, lines: Object.freeze(lines.filter((line): line is string => line !== null)), action, resetLabel, signIn,
   });
 }
 
@@ -139,21 +142,22 @@ export function cabinetCardView(input: CabinetCardInput): CabinetCardView | null
 
   // Кабинет открыт: входил ли студент, говорит только дата входа из базы.
   const signedInAt = signInOf(cabinet);
+  const signIn = signInLine(cabinet);
   // Студента база не читает (заблокирован, членство не активно): ни «Не входил», ни пароля, который она откажется выдать.
   if (typeof signedInAt !== "string" && cabinet.login === null && cabinet.email === null) {
     return view("open", cabinetWords.state.open, "warn", [cabinetWords.lines.openUnreadable, rejected], null);
   }
   if (typeof signedInAt === "string") {
     return view("signedIn", cabinetWords.signedIn(cabinetSignInDay(signedInAt, input.today)), "ok", [
-      cabinetWords.lines.signedIn(caseMomentLabel(signedInAt, input.today)), signInLine(cabinet), rejected,
-    ], "reset", cabinetWords.reset.forSignedIn);
+      cabinetWords.lines.signedIn(caseMomentLabel(signedInAt, input.today)), signIn, rejected,
+    ], "reset", cabinetWords.reset.forSignedIn, signIn);
   }
   if (signedInAt === null) {
     return view("never", cabinetWords.state.never, "warn", [
-      cabinetWords.lines.never, signInLine(cabinet), rejected,
-    ], "reset", cabinetWords.reset.forNeverSignedIn);
+      cabinetWords.lines.never, signIn, rejected,
+    ], "reset", cabinetWords.reset.forNeverSignedIn, signIn);
   }
   return view("open", cabinetWords.state.open, "neutral", [
-    cabinetWords.lines.open, signInLine(cabinet), rejected,
-  ], "reset", cabinetWords.reset.forSignedIn);
+    cabinetWords.lines.open, signIn, rejected,
+  ], "reset", cabinetWords.reset.forSignedIn, signIn);
 }

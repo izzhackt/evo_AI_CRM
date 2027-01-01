@@ -61,7 +61,8 @@ export type PlatformAdmissionsActionStatus =
   | "unavailable";
 
 export type PlatformAdmissionsTaskActionState = Readonly<{
-  status: PlatformAdmissionsActionStatus;
+  /** `view_only` — «Смотреть как»: ничего не записано и не должно. */
+  status: PlatformAdmissionsActionStatus | "view_only";
   requestId: string;
   caseTaskId: string | null;
   version: string | null;
@@ -161,7 +162,7 @@ function errorStatus(error: unknown): Exclude<
 
 function failureState(
   form: FormData,
-  status: Exclude<PlatformAdmissionsActionStatus, "idle" | "saved">,
+  status: Exclude<PlatformAdmissionsTaskActionState["status"], "idle" | "saved">,
   caseTaskId: string | null = null,
   verifiedRequestId?: string | null,
 ): PlatformAdmissionsTaskActionState {
@@ -188,6 +189,7 @@ export async function createPlatformAdmissionsTaskAction(
   form: FormData,
 ): Promise<PlatformAdmissionsTaskActionState> {
   const actor = await requirePlatformStaffActor();
+  if (actor.viewOnly) return failureState(form, "view_only");
   if (isStaffPreview(actor) || !staffHasPermission(actor, "task.create")) {
     return failureState(form, "forbidden");
   }
@@ -287,6 +289,7 @@ export async function changePlatformAdmissionsTaskAction(
   form: FormData,
 ): Promise<PlatformAdmissionsTaskActionState> {
   const actor = await requirePlatformStaffActor();
+  if (actor.viewOnly) return failureState(form, "view_only");
   if (isStaffPreview(actor) || !staffHasPermission(actor, "task.manage")) {
     return failureState(form, "forbidden");
   }

@@ -210,6 +210,8 @@ function leadScenarios() {
   const history = leads.leadBuild("potential", {});
   history.profile = { ...history.profile, student: true, timeline: fx.TIMELINE, timelineForbidden: false,
     timelineOlderHref: `/profile?id=${LEAD_ID}&tab=history&activity_before_at=2026-08-28T09%3A00%3A00.000Z&activity_before_id=x`, timelineLatestHref: null };
+  // Журнал дела виден только тому, кто само дело читает (п. 42 проверки 31.12): такой сотрудник открывает лид с `admissions`.
+  history.draft = { ...history.draft, admissions: fx.SCENARIOS.admin.draft.admissions };
   return [leadScenario("lead-money-gate", gate, "money", gate.profile.person), leadScenario("lead-anketa", anketa, "anketa", anketa.profile.person),
     leadScenario("lead-history", history, "history", history.profile.person)];
 }

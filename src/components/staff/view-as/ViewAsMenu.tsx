@@ -3,6 +3,7 @@
 import { useTransition, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { mayLeave } from "@/components/staff/ai-agents/useDirtyGuard";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,10 @@ export type ViewAsProps = Readonly<{
 /** Имя внизу меню и есть переключатель: щёлкнул — список сотрудников. Во время просмотра имя на тёмном фоне. */
 export function ViewAsMenu({ people, viewing, pickAction, exitAction, rail, children }: ViewAsProps & Readonly<{ rail: boolean; children: ReactNode }>) {
   const [pending, startTransition] = useTransition();
+  // Смена вида уводит со страницы без ссылки: сначала спросить о несохранённых полях.
+  function switchView(action: () => void | Promise<void>) {
+    if (mayLeave()) startTransition(() => action());
+  }
 
   return (
     <DropdownMenu>
@@ -36,16 +41,16 @@ export function ViewAsMenu({ people, viewing, pickAction, exitAction, rail, chil
           <Icon name="eye" size={18} className="shrink-0" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" className="min-w-56">
+      <DropdownMenuContent side="top" className="min-w-56 max-w-80">
         {viewing === null ? <DropdownMenuLabel>Смотреть как</DropdownMenuLabel> : (
           <>
-            <DropdownMenuItem onSelect={() => startTransition(() => exitAction())}>Вернуться к себе</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => switchView(exitAction)}>Вернуться к себе</DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
         {people.map((person) => (
-          <DropdownMenuItem key={person.id} title={person.name} onSelect={() => startTransition(() => pickAction(person.id))}>
-            {shortPersonName(person.name)}
+          <DropdownMenuItem key={person.id} title={person.name} onSelect={() => switchView(() => pickAction(person.id))}>
+            <span className="min-w-0 truncate">{shortPersonName(person.name)}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

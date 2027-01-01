@@ -1,9 +1,8 @@
 import "server-only";
 
-import { admissionsDirectPhone } from "../admissions-direct-student-contract.ts";
+import { storedPhoneText } from "../admissions-direct-student-contract.ts";
 import type { ActivePlatformActor } from "../platform-auth.ts";
 import { readStaffTaskLeadContext, readStaffTaskLeadRefs, STAFF_TASK_LEAD_REFS_LIMIT, type StaffTaskCallClient, type StaffTaskLeadRef } from "../server/platform-staff-task-repository.ts";
-import { formatFullPhone } from "../phone-display.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import { callerDisplayName } from "./wording.ts";
 import type { QueueTask } from "./task-queue.ts";
@@ -126,20 +125,8 @@ export async function readTodayTaskLeads(
 /** Клиент задачи в «Задачах»: ещё и номер — его видно в обзвоне, когда звонят со своего телефона. null — номера нет или он уже стоит именем. */
 export type QueueTaskLead = TaskLeadRef & Readonly<{ phone: string | null }>;
 
-/**
- * Номер, по которому звонить. Форма лида и сайт принимают номер Кыргызстана и без кода страны («0700…», «700…»): прочитанный как
- * международный он стал бы чужим. Код дописывает то же правило, каким база узнаёт клиента по звонку (`person_phone_match_keys`, 281).
- * Номер другой страны без «+» неоднозначен: он стоит так, как записан.
- */
-function numberToCall(stored: string | null): string | null {
-  const typed = stored?.trim() ?? "";
-  const bare = /^(?:9960)?(\d{9})$/u.exec(typed.replace(/[\s().-]/gu, ""));
-  const full = admissionsDirectPhone(bare ? `+996${bare[1]}` : typed);
-  return formatFullPhone(full) ?? (typed || null);
-}
-
 function clientOfRef(ref: ClientRef): QueueTaskLead {
-  const phone = numberToCall(ref.clientPhone);
+  const phone = storedPhoneText(ref.clientPhone);
   const lead = leadOfRef({ ...ref, clientPhone: phone });
   return Object.freeze({ ...lead, phone: phone && lead.name.includes(phone) ? null : phone });
 }

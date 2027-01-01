@@ -33,7 +33,8 @@ export function QuickRepliesScreen({ data, readOnly }: Readonly<{ data: QuickRep
       {data && data.packages.length === 0 ? <EmptyState title="Пока нет пакетов" /> : null}
       {data && data.packages.length > 0 && shown.length === 0 ? <EmptyState title="Ничего не нашлось" /> : null}
       {shown.length > 0 ? (
-        <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+        // Элемент сетки по умолчанию не уже своего текста: без `min-w-0` длинная строка растягивала список на всю свою длину.
+        <ul className="min-w-0 divide-y divide-border rounded-card border border-border bg-surface">
           {shown.map((pack) => <PackageRow key={pack.id} pack={pack} disabled={!canEdit} onOpen={() => setOpen({ pack })} />)}
         </ul>
       ) : null}

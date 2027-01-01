@@ -77,6 +77,7 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<AiAgentRunErrorCode, string>> =
   create_unconfirmed: "Claude не подтвердил создание сессии — она могла запуститься. Проверьте раздел «Запуски» и повторите позже",
   not_run_owner: "Остановить или продолжить поручение могут только его автор и администратор",
   rules_rejected: "Правила изменились, а этот чат их не принимает. Начните новый чат",
+  daily_limit: "Суточный лимит агента на сегодня исчерпан. Поручите завтра",
 });
 
 const fail = (code: AiAgentRunErrorCode, message?: string): { ok: false; code: AiAgentRunErrorCode; message: string } =>
@@ -227,6 +228,7 @@ export function authorizeFailure(outcome: Extract<RpcOutcome, { ok: false }>): {
   if (failureHas(outcome, "agent_disabled")) return fail("agent_disabled");
   if (failureHas(outcome, "agent_not_synced")) return fail("agent_not_synced");
   if (failureHas(outcome, "run_in_progress")) return fail("run_in_progress");
+  if (failureHas(outcome, "daily_limit")) return fail("daily_limit");
   return fail("unavailable");
 }
 
@@ -429,10 +431,13 @@ export async function startAiAgentRunImpl(
   if (reservation.reserved !== true) {
     const existing = stringOrNull(reservation.existingRunId);
     if (reservation.reason === "duplicate" && existing) return { ok: true, runId: existing };
+    if (reservation.reason === "daily_limit") return fail("daily_limit");
     return reservation.reason === "run_in_progress" ? fail("run_in_progress") : fail("unavailable");
   }
   const runId = stringOrNull(reservation.runId);
   if (!runId) return fail("unavailable");
+  // «Партнёры»: резерв под замком возвращает бюджет из остатка суток (514) — он может быть меньше, чем дала проверка права.
+  const budgetUsd = Math.min(auth.runBudgetUsd, numberOr(reservation.budgetUsd, auth.runBudgetUsd));
 
   // 4. Сессия Claude с первым сообщением.
   let sessionId: string;
@@ -444,7 +449,7 @@ export async function startAiAgentRunImpl(
       vaultId: auth.vaultId,
       title: plainTitle(auth.title, input.text),
       text: authorityCode ? withAuthorityNote(input.text, authorityCode) : input.text,
-      budgetUsd: auth.runBudgetUsd,
+      budgetUsd,
       runId,
       agentKey: input.key,
     });
@@ -470,6 +475,28 @@ export async function startAiAgentRunImpl(
 }
 
 /* ------------------------------------------------------------- продолжение и стоп */
+
+/**
+ * «Партнёры» (514): продолжение тоже тратит из суточного лимита. База под замком агента разрешает его и сразу помечает
+ * запуск работающим; сообщение не ушло — прежнее состояние возвращается.
+ */
+async function holdB2bFollowUp(deps: AiAgentsRuntimeDeps, organizationId: string, runId: string) {
+  const client = await deps.serviceClient();
+  const held = await callRpc(client, AI_AGENT_RUNTIME_RPC.b2bFollowUp, { p_organization_id: organizationId, p_run_id: runId });
+  const data = held.ok && isRecord(held.data) ? held.data : null;
+  if (!data) return { ok: false as const, failure: fail("unavailable") };
+  if (data.reserved !== true) {
+    return {
+      ok: false as const,
+      failure: fail("daily_limit", "Суточный лимит не покрывает продолжение этого разговора. Начните новое поручение"),
+    };
+  }
+  const previous = stringOrNull(data.previousStatus);
+  const undo = async (): Promise<void> => {
+    if (previous && previous !== "running") await updateRunWithRetry(client, organizationId, runId, { status: previous }, deps);
+  };
+  return { ok: true as const, undo };
+}
 
 export async function followUpAiAgentRunImpl(
   ctx: AiAgentsStaffContext,
@@ -503,6 +530,7 @@ export async function followUpAiAgentRunImpl(
 
   const startedMs = deps.now();
   let newRules: AnthropicJson | null = null;
+  let held: Awaited<ReturnType<typeof holdB2bFollowUp>> | null = null;
   try {
     const session = await anthropic.sessions.get(run.sessionId);
     if (session.status === "running" || session.status === "rescheduling") return fail("run_in_progress");
@@ -511,8 +539,14 @@ export async function followUpAiAgentRunImpl(
     const rules = await sessionRulesUpdate({ anthropic, deps, organizationId: ctx.actor.organizationId, agentKey: run.agentKey, sessionId: run.sessionId, session });
     if (!rules.ok) return fail("unavailable");
     newRules = rules.event;
+    if (run.agentKey === "b2b") {
+      held = await holdB2bFollowUp(deps, ctx.actor.organizationId, run.id);
+      if (!held.ok) return held.failure;
+    }
     await anthropic.sessions.sendEvents(run.sessionId, newRules ? [userMessageEvent(input.text), newRules] : [userMessageEvent(input.text)]);
   } catch (error) {
+    // Тайм-аут или 5xx: Claude мог принять сообщение и тратить — запуск остаётся «работает», его уточнит сверка.
+    if (held?.ok && !isAmbiguousSessionCreateFailure(error)) await held.undo();
     const failure = anthropicFailure(error);
     // Claude не принял новые правила — по старым молча не продолжаем: в новом чате правила уже новые.
     const code = newRules && failure.status === 400 ? "rules_rejected" : failure.code;

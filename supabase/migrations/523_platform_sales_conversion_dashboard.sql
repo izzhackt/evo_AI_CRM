@@ -1,17 +1,12 @@
 -- «Сегодня» отдела продаж: дашборд лидов и конверсии (слова владельца 31.12.2026: «ОП: это в сегодня — дешборд с конверсии по
 -- воронкам/конверсия овералл/лиды»). Только чтение.
 --
--- Определения «квалифицирован» и «передан» не заводятся заново: берутся из когорты «Маркетинга»
--- (platform_private.marketing_cohort, миграция 485). Здесь только то, чего у неё нет: встречи, источники для разбивки,
+-- Что считается лидом и что значат «квалифицирован», «встреча», «передан», здесь не решается: это общая с отчётом
+-- «Директора» когорта platform_private.sales_cohort_facts_v1 (миграция перед этой). Здесь только источники для разбивки,
 -- сравнение с прошлым периодом и права дашборда.
 --
---  * Когорта — лиды, созданные за период по Бишкеку, без «admissions_direct» и «sales_report», как в «Маркетинге».
---  * «Назначена встреча» — стоит на шаге встречи («Назначена», «Проведена», «Не пришёл») или записан переход в такой шаг
---    или из него («из» нужно перенесённым: на каком этапе карточка пришла, перенос не записывал).
---    «Встреча проведена» — то же для «Встреча проведена». Передача без отметки встречи встречей не считается.
---  * Перенесён из amoCRM — карточку создал перенос (дата карточки равна дате сделки в amoCRM); сделка, дописанная в уже
---    существующую карточку, сюда не относится. Это обращения своего периода, в общий итог они входят. Лид телефонии —
---    карточку завёл звонок с незнакомого номера: отдельная группа вне итога.
+--  * Перенесённые из amoCRM — обращения своего периода, в общий итог они входят, отдельной группой источника. Карточки,
+--    заведённые телефонией с незнакомых номеров, — отдельная группа вне итога.
 --  * Прошлый период сравнивается, только если он начинается не раньше дня переноса из amoCRM: из сделок, закрытых до
 --    переноса, в CRM есть не все, и сравнение с тем временем показывало бы рост, которого не было.
 --  * Права: системный админ и тот, кому «назначать ответственных» выдано на всю организацию (руководитель продаж), видят весь
@@ -24,7 +19,8 @@ BEGIN
   IF to_regprocedure('platform.staff_sales_conversion_v1(uuid)') IS NOT NULL THEN
     RAISE EXCEPTION 'sales_conversion_already_applied' USING ERRCODE = '55000';
   END IF;
-  IF to_regprocedure('platform_private.marketing_cohort(uuid,date,date)') IS NULL
+  IF to_regprocedure('platform_private.sales_cohort_facts_v1(uuid,date,date)') IS NULL
+     OR to_regprocedure('platform_private.sales_transfer_day_v1(uuid)') IS NULL
      OR to_regprocedure('platform_private.staff_works_sales(uuid,uuid)') IS NULL THEN
     RAISE EXCEPTION 'sales_conversion_prerequisite_missing' USING ERRCODE = '55000';
   END IF;
@@ -64,64 +60,21 @@ BEGIN
 END
 $$;
 
--- День переноса из amoCRM — первый, когда перенос сам завёл карточку (дата карточки равна дате сделки); NULL — переноса
--- не было. Одно определение на дашборд и отчёт «Директора».
-CREATE OR REPLACE FUNCTION platform_private.sales_transfer_day_v1(p_organization_id UUID)
-RETURNS DATE LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT (min(e.imported_at) AT TIME ZONE 'Asia/Bishkek')::DATE
-  FROM platform.external_identifiers AS e
-  JOIN platform.leads AS l ON l.organization_id = e.organization_id AND l.id = e.lead_id AND l.created_at = e.observed_at
-  WHERE e.organization_id = p_organization_id AND e.source_system = 'amocrm' AND e.external_object_type = 'lead'
-$$;
-REVOKE ALL ON FUNCTION platform_private.sales_transfer_day_v1(UUID)
-  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
-
--- Один лид когорты — одна строка: кто ответственный, откуда карточка и до чего дошёл. Без проверки прав: решают функции ниже.
+-- Лиды когорты и их источник для разбивки дашборда.
 CREATE FUNCTION platform_private.sales_conversion_facts(p_organization_id UUID, p_from DATE, p_to DATE)
 RETURNS TABLE (lead_id UUID, created_at TIMESTAMPTZ, day DATE, owner_membership_id UUID, client_name TEXT, client_phone TEXT,
   source_key TEXT, stage TEXT, source_group TEXT, qualified BOOLEAN, meeting BOOLEAN, met BOOLEAN, handed_off BOOLEAN)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  WITH cohort AS MATERIALIZED (
-    SELECT c.lead_id, c.created_at, c.owner_membership_id, c.client_name, c.client_phone, c.stage, c.source_key, c.qualified,
-      c.handed_off
-    FROM platform_private.marketing_cohort(p_organization_id, p_from, p_to) AS c
-  ), marks AS MATERIALIZED (
-    SELECT e.lead_id,
-      bool_or(e.source_system = 'amocrm' AND e.external_object_type = 'lead' AND e.observed_at = c.created_at) AS imported,
-      bool_or(e.source_system = 'beeline_pbx' AND e.external_object_type = 'call_lead') AS auto_call
-    FROM cohort AS c
-    JOIN platform.external_identifiers AS e ON e.organization_id = p_organization_id AND e.lead_id = c.lead_id
-    GROUP BY e.lead_id
-  ), meetings AS MATERIALIZED (
-    -- Записанные переходы в шаги встречи и из них: та же проверка «этап действительно сменился», что у квалификации в 485.
-    SELECT r.lead_id,
-      bool_or(r.desired_stage_key = 'meeting_completed' OR ae.before_state->>'stage_key' = 'meeting_completed') AS completed
-    FROM platform_private.sales_lead_workflow_receipts AS r
-    JOIN platform.audit_events AS ae ON ae.request_id = r.request_id AND ae.action = 'lead.sales.workflow.changed'
-      AND ae.resource_id = r.lead_id
-    WHERE r.organization_id = p_organization_id AND r.lead_id IN (SELECT cc.lead_id FROM cohort AS cc)
-      AND (r.desired_stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show')
-        OR ae.before_state->>'stage_key' IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'))
-      AND ae.before_state->>'stage_key' IS DISTINCT FROM ae.after_state->>'stage_key'
-    GROUP BY r.lead_id
-  )
-  SELECT c.lead_id, c.created_at, (c.created_at AT TIME ZONE 'Asia/Bishkek')::DATE, c.owner_membership_id, c.client_name,
-    c.client_phone, c.source_key, c.stage,
+  SELECT f.lead_id, f.created_at, f.day, f.owner_membership_id, f.client_name, f.client_phone, f.source_key, f.stage,
     CASE
-      WHEN coalesce(m.imported, FALSE) THEN 'amocrm'
-      WHEN c.source_key = 'phone_call' AND coalesce(m.auto_call, FALSE) THEN 'calls'
-      WHEN c.source_key IN ('whatsapp', 'whatsapp_manual') THEN 'whatsapp'
-      WHEN c.source_key IN ('instagram', 'website') THEN c.source_key
+      WHEN f.imported THEN 'amocrm'
+      WHEN f.from_calls THEN 'calls'
+      WHEN f.source_key IN ('whatsapp', 'whatsapp_manual') THEN 'whatsapp'
+      WHEN f.source_key IN ('instagram', 'website') THEN f.source_key
       ELSE 'other'
     END,
-    c.qualified,
-    coalesce(l.stage_key IN ('meeting_scheduled', 'meeting_completed', 'meeting_no_show'), FALSE) OR mt.lead_id IS NOT NULL,
-    coalesce(l.stage_key = 'meeting_completed', FALSE) OR coalesce(mt.completed, FALSE),
-    c.handed_off
-  FROM cohort AS c
-  JOIN platform.leads AS l ON l.organization_id = p_organization_id AND l.id = c.lead_id
-  LEFT JOIN marks AS m ON m.lead_id = c.lead_id
-  LEFT JOIN meetings AS mt ON mt.lead_id = c.lead_id
+    f.qualified, f.meeting, f.met, f.handed_off
+  FROM platform_private.sales_cohort_facts_v1(p_organization_id, p_from, p_to) AS f
 $$;
 
 -- Цифры трёх периодов разом (сегодня, 7 дней, 30 дней) по ответственным и источникам: переключение периода и вкладки

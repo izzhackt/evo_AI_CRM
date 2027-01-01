@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  COUNTRY_DOCUMENT_CHECKLISTS, DOCUMENT_GROUPS, DOCUMENT_KIND_CATALOG, countryDocumentChecklist, documentChecklistKey, documentGroupForLabel,
+  COUNTRY_DOCUMENT_CHECKLISTS, DOCUMENT_GROUPS, DOCUMENT_KIND_CATALOG, countryDocumentChecklist, documentChecklistKey, caseDocumentChecklistKey, documentGroupForLabel,
   documentGroupLabel, documentKindForLabel, documentKindHint, documentKindOf, isDocumentGroupCode, isDocumentKindCode,
 } from "../src/lib/portal/document-catalog.ts";
 import { DOCUMENT_KINDS, IMPORT_UNSORTED_GROUP_LABEL, classifiedGroupCode } from "../src/lib/document-classification.ts";
@@ -58,6 +58,15 @@ test("an accepted import file goes to the group of its kind; a custom name goes 
   assert.equal(classifiedGroupCode("medical"), "admission");
   assert.equal(classifiedGroupCode("payment_receipt"), "contracts_payments");
   assert.equal(classifiedGroupCode(null), "other");
+});
+
+test("a case without a direction takes it from the target country code, as the database does when it sets the list", () => {
+  assert.equal(caseDocumentChecklistKey(null, "CN"), "CN");
+  assert.equal(caseDocumentChecklistKey(undefined, " it "), "IT");
+  assert.equal(caseDocumentChecklistKey("MY", null), "MY");
+  assert.equal(caseDocumentChecklistKey("EUROPE", "CZ"), "CZ");
+  assert.equal(caseDocumentChecklistKey("AE", "CN"), null, "the direction of the case wins over the country");
+  for (const country of ["DE", "AE", "Китай", "", null]) assert.equal(caseDocumentChecklistKey(null, country), null, String(country));
 });
 
 test("lists: China and Malaysia by direction, Europe by target country (Italy, Czechia, Poland); others get none", () => {

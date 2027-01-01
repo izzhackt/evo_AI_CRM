@@ -407,6 +407,16 @@ async function main() {
       report(`${name}: ${key === "m390" ? "one stage and the «Этап» select" : `${DEFAULT_STEPS.length} stage columns in one row, 208 px or wider, no select`}`,
         key === "m390" ? columns.visible === 1 && columns.select
           : columns.visible === DEFAULT_STEPS.length && columns.rows === 1 && columns.widths.every((width) => width >= 208) && !columns.select, columns);
+      if (key === "d1440") {
+        // Три и больше названия стран — короткое общее в шапке, все — в подсказке (№8): не четыре строки в колонке.
+        const headers = await page.evaluate(() => ["confirmed", "predeparture"].map((stage) => {
+          const heading = document.querySelector(`[data-testid="v3-admissions-pipeline-column"][data-stage="${stage}"] h2`);
+          return { text: heading.textContent.trim(), title: heading.title.split(" / ").length,
+            lines: Math.round(heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)) };
+        }));
+        report(`${name}: stages with three or more country names have a short header and all names in its tooltip`,
+          headers[0].text === "Поступление подтверждено" && headers[1].text === "Подготовка к выезду" && headers.every((h) => h.title >= 3 && h.lines <= 2), headers);
+      }
       if (key !== "m390") {
         // Колонок больше, чем влезает: доска листается вбок, и стрелки из карточки доводят до последней.
         await page.locator('[data-testid="v3-admissions-pipeline-card"] a').filter({ visible: true }).first().focus();
@@ -508,7 +518,7 @@ async function main() {
       const trigger = page.locator(`[data-student-case-id="${caseOf(2)}"] button[popovertarget]`);
       await trigger.click();
       await page.waitForSelector('[data-testid="v3-admissions-pipeline-move"]:popover-open');
-      const item = page.locator('[data-testid="v3-admissions-pipeline-move"]:popover-open').getByRole("button", { name: "Документы", exact: true });
+      const item = page.locator('[data-testid="v3-admissions-pipeline-move"]:popover-open').getByRole("button", { name: "Сбор документов / Документы", exact: true });
       await item.hover();
       const box = await item.boundingBox();
       await page.mouse.down();

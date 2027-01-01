@@ -107,7 +107,8 @@ export function TodaySalesLeads({ query, title, description, today, back }: Read
       {/* Одна кнопка на «ещё» и «повторить»: она не пропадает на время чтения и после сбоя. */}
       {loaded.failed || more ? (
         <div className="flex flex-wrap items-center gap-3">
-          {loaded.failed && !loading ? <p role="alert" className="t-body-compact text-danger">Список не прочитался.</p> : null}
+          {/* Во время повтора текст скрыт, но держит место: кнопка не прыгает. */}
+          {loaded.failed ? <p role="alert" className={`t-body-compact text-danger${loading ? " invisible" : ""}`}>Список не прочитался.</p> : null}
           <Button variant="outline" className={BUSY} aria-disabled={loading || undefined} onClick={press}>
             {loading ? "Загружаем…" : loaded.failed ? "Повторить" : "Показать ещё"}
           </Button>

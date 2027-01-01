@@ -657,8 +657,15 @@ async function main() {
     await list.getByRole("alert").waitFor();
     report("d1440: a repeated failure keeps «Повторить» focused", (await pressed()).text === "Повторить", await pressed());
     await page.evaluate(() => { window.__failLeads = false; window.__holdLeads = true; });
+    const place = () => list.locator("button").boundingBox();
+    const [asks, before] = [await page.evaluate(() => window.__salesLeads.length), await place()];
+    await page.keyboard.press("Enter");
+    // Второе нажатие занятой кнопки не читает заново.
     await page.keyboard.press("Enter");
     report("d1440: «Повторить» stays focused and busy while loading", busy(await pressed()) && (await list.getByRole("alert").count()) === 0, await pressed());
+    report("d1440: a busy «Повторить» does not read twice", (await page.evaluate(() => window.__salesLeads.length)) === asks + 1, await page.evaluate(() => window.__salesLeads.length));
+    const during = await place();
+    report("d1440: «Повторить» does not move while loading", during.x === before.x && during.y === before.y, { before, during });
     await page.evaluate(() => { window.__holdLeads = false; window.__releaseLeads(); });
     await list.getByRole("link", { name: "Лид 2" }).waitFor();
     report("d1440: after a successful retry the same button offers the rest", (await pressed()).text === "Показать ещё", await pressed());
@@ -681,17 +688,23 @@ async function main() {
     report("d1440: console clean (sales)", errors.length === 0, errors);
     await context.close();
   }
-  // «Повторить» после сбоя: кнопка занята, пока не приедет новый ответ, а потом на её месте карточка.
+  // «Повторить» после сбоя: кнопка на месте, с фокусом и занята, пока не приедет ответ; после успеха клавиатура — на карточке.
   {
     const { context, page, errors } = await open(todayPages["sales-conversion-failed"], "d1440", "");
     const retry = page.getByRole("button", { name: "Повторить" });
+    const focused = () => page.evaluate(() => { const at = document.activeElement; return { id: at?.id, text: at?.textContent, busy: at?.getAttribute("aria-disabled") }; });
     await page.evaluate(() => { window.__refreshHook = window.__refreshSales; });
     await retry.click();
     await page.locator("[data-today-tabs] a", { hasText: "(новое)" }).first().waitFor({ timeout: 5000 });
-    report("d1440: «Повторить» stays busy until the numbers arrive", await retry.isDisabled(), null);
+    const waiting = await focused();
+    report("d1440: the card's «Повторить» keeps focus and is busy until the numbers arrive", waiting.text === "Загружаем…" && waiting.busy === "true", waiting);
+    await page.evaluate(() => window.__resolveSales({ status: "unavailable" }));
+    await retry.waitFor({ timeout: 5000 });
+    report("d1440: after another failure the card's «Повторить» still has focus", (await focused()).text === "Повторить", await focused());
+    await page.keyboard.press("Enter");
     await page.evaluate((value) => window.__resolveSales(value), today["sales-conversion-head"].sales);
-    const returned = await page.locator("[data-today-sales=team]").waitFor({ timeout: 5000 }).then(() => true, () => false);
-    report("d1440: a successful retry brings the card back", returned, null);
+    const returned = await page.waitForFunction(() => document.activeElement?.id === "today-sales", null, { timeout: 5000 }).then(() => true, () => false);
+    report("d1440: a successful retry brings the card back and focuses it", returned && (await page.locator("[data-today-sales=team]").isVisible()), await focused());
     report("d1440: console clean (sales retry)", errors.length === 0, errors);
     await context.close();
   }

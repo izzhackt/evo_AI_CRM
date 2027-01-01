@@ -12,6 +12,7 @@ export const AI_AGENT_TOOL_GRANTS: Readonly<Record<AiAgentKey, readonly AiAgentT
     "list_leads",
     "list_student_cases",
     "get_case",
+    "admissions_report",
     "list_conversations",
     "sales_report",
     "payments_summary",

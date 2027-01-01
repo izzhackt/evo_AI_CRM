@@ -12,7 +12,8 @@ export function BoardColumnCard({ title, titleHint, count, marker, headerClassNa
   title: string;
   /** Подсказка названия, когда полное длиннее, чем помещается в колонку. */
   titleHint?: string;
-  count: number;
+  /** Число колонки; в «Сотрудничестве» воронки продаж — слова «39 лидов, 120 партнёров». */
+  count: React.ReactNode;
   marker?: React.ReactNode;
   headerClassName?: string;
   titleClassName?: string;

@@ -105,6 +105,10 @@ const B2B_HISTORY_FILE = readdirSync(new URL("../supabase/migrations/", import.m
 const SOURCE_B2B_HISTORY = readFileSync(new URL(`../supabase/migrations/${B2B_HISTORY_FILE[0]}`, import.meta.url), "utf8");
 const SCHEMA_UPDATES = new Map([...schemaUpdates(SOURCE_336), ...schemaUpdates(SOURCE_B2B_HISTORY), ...schemaUpdates(SOURCE_SALES_REPORTS)]);
 const TEST_SCRIPT = readFileSync(new URL("../scripts/test-runners/test-postgres-authorization.sh", import.meta.url), "utf8");
+// Сводный отчёт по делам для «Отчёта ОЗО»: один инструмент чтения, только для агента director. Файл ищется по имени.
+const ADMISSIONS_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_ai_agent_admissions_report.sql"));
+const SOURCE_ADMISSIONS = readFileSync(new URL(`../supabase/migrations/${ADMISSIONS_FILE[0]}`, import.meta.url), "utf8");
+const SUITE_ADMISSIONS = readFileSync(new URL("../supabase/tests/platform_ai_agent_admissions_report.sql", import.meta.url), "utf8");
 // «Партнёры (B2B)»: восьмой агент и восемь инструментов партнёров. Файл ищется по имени — номер временный до слияния.
 const B2B_AGENT_FILE = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((name) => name.endsWith("_platform_b2b_agent.sql"));
 const SOURCE_B2B = readFileSync(new URL(`../supabase/migrations/${B2B_AGENT_FILE[0]}`, import.meta.url), "utf8");
@@ -151,6 +155,11 @@ test("the tool schema table is the contract's registry, row for row", () => {
   assert.equal(rows317.length, 24, "317 seeds 24 tools");
   assert.deepEqual(rows382.map((row) => row.name).sort(), DOSSIER_TOOLS, "382 seeds exactly the two dossier tools");
   for (const row of rows382) assert.deepEqual([row.kind, row.audit], ["read", "read"], `${row.name}: a sensitive read, audited`);
+  // Отчёт ОЗО добавляет свой ряд отдельно.
+  assert.equal(ADMISSIONS_FILE.length, 1, "one admissions report migration");
+  const rowsAdmissions = seedRows(SOURCE_ADMISSIONS);
+  assert.deepEqual(rowsAdmissions.map((row) => [row.name, row.kind, row.audit]), [["admissions_report", "read", "none"]], "it seeds one read tool");
+  rows.push(...rowsAdmissions);
   assert.equal(rows.length, AI_AGENT_TOOLS.length);
   for (const tool of AI_AGENT_TOOLS) {
     const row = rows.find((candidate) => candidate.name === tool.name);
@@ -181,6 +190,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
     [AI_AGENT_RUNTIME_RPC.syncStates, AI_AGENT_RUNTIME_RPC.syncClaim, AI_AGENT_RUNTIME_RPC.syncRelease].sort());
   assert.deepEqual([...created382].sort(), DOSSIER_TOOLS.map((name) => `ai_agent_tool_${name}_v1`), "382 adds exactly the two dossier functions");
   for (const name of created382) assert.ok(!created.has(name) && !created318.has(name), `${name} is new in 382`);
+  const createdAdmissions = new Set([...SOURCE_ADMISSIONS.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
+  assert.deepEqual([...createdAdmissions], ["ai_agent_tool_admissions_report_v1"], "the report migration adds exactly its tool to the API schema");
   assert.equal(CURATOR_FILE.length, 1, "one curator tools migration");
   const createdCurator = new Set([...SOURCE_CURATOR.matchAll(/CREATE FUNCTION platform\.([a-z0-9_]+)\(/gu)].map(([, name]) => name));
   assert.deepEqual([...createdCurator].sort(),
@@ -203,7 +214,8 @@ test("every RPC the contract names exists in the migration, in the right schema"
     ...Object.values(AI_AGENT_STAFF_RPC),
     ...Object.values(AI_AGENT_RUNTIME_RPC),
     ...Object.values(AI_AGENT_MCP_RPC),
-    ...AI_AGENT_TOOLS.map((tool) => tool.rpc),
+    // Функция отчёта ОЗО создана своей миграцией и проверена выше.
+    ...AI_AGENT_TOOLS.map((tool) => tool.rpc).filter((name) => !createdAdmissions.has(name)),
   ]) {
     assert.ok(created.has(name) || created318.has(name) || created381.has(name) || created382.has(name) || created383.has(name) || created385.has(name)
       || created420.has(name) || createdAutoSync.has(name) || createdApproveSend.has(name) || createdB2b.has(name)
@@ -1022,6 +1034,23 @@ test("381 suite: marker, rollback, no secret, no address, no real person; hooked
   assert.match(TEST_SCRIPT, /platform_company_facts\.sql[\s\S]*A381_COMPANY_FACTS_SUITE_PASSED/u);
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") > TEST_SCRIPT.indexOf("A322_AI_AGENTS_DAILY_SPEND_SUITE_PASSED"));
   assert.ok(TEST_SCRIPT.indexOf("*_platform_company_facts.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+});
+
+// Кто может вызвать отчёт и какие числа он даёт, проверяет сам SQL-набор; здесь только то, что цепочка его запускает.
+test("admissions report suite: marker, rollback, no secret, no address; hooked into the Postgres chain right after its migration", () => {
+  assert.match(SOURCE_ADMISSIONS, /admissions_report_already_applied/u);
+  assert.match(SUITE_ADMISSIONS, /ADMISSIONS_REPORT_SUITE_PASSED/u);
+  assert.match(SUITE_ADMISSIONS, /ROLLBACK;\s*$/u, "the suite leaves nothing behind");
+  for (const source of [SOURCE_ADMISSIONS, SUITE_ADMISSIONS]) {
+    assert.doesNotMatch(source, /sk-ant-|Bearer [A-Za-z0-9]|@gmail\.|@mail\./u);
+  }
+  assert.match(TEST_SCRIPT, /\*_platform_ai_agent_admissions_report\.sql/u);
+  assert.match(TEST_SCRIPT, /admissions_report_already_applied/u);
+  assert.match(TEST_SCRIPT, /platform_ai_agent_admissions_report\.sql[\s\S]*ADMISSIONS_REPORT_SUITE_PASSED/u);
+  assert.ok(TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") < TEST_SCRIPT.indexOf('done < <(\n  cd "$repo_root"\n  find supabase/migrations'));
+  // Блок стоит после обычного применения миграции: раньше него «повторное» применение было бы первым и цепочка падала.
+  const apply = TEST_SCRIPT.indexOf('\n    -f "/workspace/$migration"\n');
+  assert.ok(apply > 0 && TEST_SCRIPT.indexOf("*_platform_ai_agent_admissions_report.sql") > apply);
 });
 
 const SUITE_CURATOR = readFileSync(new URL("../supabase/tests/platform_ai_agent_curator_tools.sql", import.meta.url), "utf8");

@@ -8,6 +8,8 @@ import { ManualLeadDisclosure, ManualLeadForm, ManualLeadTrigger } from "@/compo
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
+import { b2bFunnelColumn } from "@/lib/v3/b2b";
+import { readB2bFunnel } from "@/lib/v3/b2b-source";
 import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@/lib/platform-closure";
 import { readTestLeadIds } from "@/lib/platform-lead-test";
 import { closureWords } from "@/lib/v3/wording";
@@ -72,10 +74,12 @@ export default async function PipelinePart({
     assignment: query.assignment,
     ownerMembershipId: query.owner,
   });
-  const [{ board, ownerOptions, canCreateLead }, unsortedRead, unsortedByPhone] = await Promise.all([
+  const [{ board, ownerOptions, canCreateLead }, unsortedRead, unsortedByPhone, partnerRead] = await Promise.all([
     readPipelineWorkspace(actor, filters),
     readSalesUnsorted(),
     readSalesUnsortedPhoneMatches(query.q),
+    // Партнёры «Сотрудничества» — только администратору и руководителю отдела продаж; сбой их чтения доску не ломает.
+    readB2bFunnel(actor),
   ]);
   // Что нашла база по этому запросу (лиды доски и номера колонки): такой лид «Неразобранного» остаётся в своей колонке.
   const unsorted = unsortedForBoard(unsortedRead, { due: query.due, assignment: query.assignment, owner: query.owner, query: query.q },
@@ -116,6 +120,7 @@ export default async function PipelinePart({
         today={dayInOrganizationTimezone(new Date())}
         unsorted={unsorted && { ...unsorted, rows: unsortedRows, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
         hasUnsorted={unsortedRead !== null}
+        partners={b2bFunnelColumn(partnerRead, query)}
       />
     </ManualLeadDisclosure>
   );

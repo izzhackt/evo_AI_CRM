@@ -36,6 +36,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-auto-packages-source.ts",
     "ai-auto-packages.ts",
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
+    "assistant-knowledge.ts", // разбор ответа и подписи отметки, без Supabase
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "b2b.ts", // «Партнёры»: разбор ответов, коды и слова, без Supabase
     "board-layout.ts", // #1053 (25.09.2026)
@@ -202,6 +204,9 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026): RPC сотрудника от его имени
     "today-inbox.ts", // «Сегодня»: разбор ответа 485, без Supabase
     "today-queue.ts", // #1067 (26.09.2026)
+    "today-sales-actions.ts", // «Лиды и конверсия» на «Сегодня» (31.12.2026): список лидов за числом
+    "today-sales-source.ts", // «Лиды и конверсия» (31.12.2026): RPC сотрудника от его имени
+    "today-sales.ts", // «Лиды и конверсия» (31.12.2026): периоды, источники и счёт по строкам базы, без Supabase
     "today-source.ts", // #1067 (26.09.2026)
     "today-team.ts", // «Сегодня» по людям (27.12.2026): чистый разбор прочитанных строк по сотрудникам, без Supabase
     "today-view.ts", // «Сегодня» по людям (27.12.2026): чистая логика вкладок, чисел и слов строки, без Supabase
@@ -231,6 +236,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-auto-packages-source.ts", // пакеты ночного автоответа (01.01.2027): RPC сотрудника от его имени
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "calendar-source.ts",
     "case-agreement-source.ts",
@@ -313,6 +319,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "telephony-task-leads-source.ts", // задача «Перезвонить клиенту» (18.10.2026)
     "timeline-videos-source.ts", // «Настройки → Видео» (390, 03.12.2026)
     "today-inbox-source.ts", // «Сегодня»: все чаты без ответа (485, 28.12.2026)
+    "today-sales-source.ts", // «Лиды и конверсия» (31.12.2026)
     "today-source.ts", // #1067 (26.09.2026)
     "university-form-source.ts",
     "university-geo-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned

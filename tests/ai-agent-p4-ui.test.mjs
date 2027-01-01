@@ -332,6 +332,9 @@ test("journal: 277 rows with text only for readable chats, outcome codes in word
   assert.equal(journal.items[2].callDate, "2026-10-07");
   // Почему вместо ответа — финальная фраза (277 `finalReasonCode`); у ответа причины финальной фразы нет.
   assert.equal(aiAutosendJournalFinalReason(journal.items[2]), "Вместо ответа: клиент хочет оплатить");
+  for (const code of ["intent_complaint", "intent_partnership", "plan_failed"]) {
+    assert.doesNotMatch(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: code }), /[a-z]/i, `код ${code} показан словами`);
+  }
   assert.equal(aiAutosendJournalFinalReason(journal.items[3]), "Вместо ответа: нужен человек", "незнакомый код не показывается");
   assert.equal(journal.items[4].finalReasonCode, null);
   assert.equal(aiAutosendJournalFinalReason(journal.items[4]), null);

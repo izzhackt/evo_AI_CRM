@@ -481,6 +481,7 @@ export function AppShell({
   initialNotifications,
   deletionRequests = null,
   financeSection,
+  partnersSection,
   menuCollapsed = false,
   initialChatUnread = 0,
   viewAs,
@@ -495,6 +496,8 @@ export function AppShell({
    * отчётов §6.2), её считает layout. Без значения пункт только у настоящего администратора.
    */
   financeSection?: boolean;
+  /** «Партнёры» в меню и палитре: ответ базы (`readB2bAccess`, layout); без значения — только у настоящего администратора. */
+  partnersSection?: boolean;
   /** Меню свёрнуто в рейку выбором сотрудника (cookie `evo-menu=rail`, читает layout). */
   menuCollapsed?: boolean;
   /** Непрочитанные сообщения студентов у «Переписки» до первого опроса колокольчика. */
@@ -505,7 +508,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const query = useSearchParams();
-  const navigation = buildV3Navigation(actor, pathname, query, { financeSection });
+  const navigation = buildV3Navigation(actor, pathname, query, { financeSection, partnersSection });
   const tabs = shellTabs(navigation);
   const previewing = isStaffPreview(actor);
   const canCreateTask = !previewing && !viewAs?.viewing && staffHasPermission(actor, "staff.task.create");

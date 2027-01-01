@@ -340,6 +340,7 @@ test("инструменты в промптах существуют в рее�
     "of_them_from_previous_crm", "from_calls", "with_calls", "incomplete_history", "by_source", "by_owner", "qualified_entries", "meetings_done",
     "stage_entries", "bulk", "firstCall", "without_recorded_movement", "minutes_are",
     "undated_records", "debt_unknown", "missing_rates", "summary_table", "by_manager", "follow_up", "without_staff", "no_step",
+    "answered_within", "within_1h", "missed_without_callback", "missed_without_callback_total",
   ]) known.add(extra);
   const unknown = new Set();
   for (const { text } of allTexts()) {

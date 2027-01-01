@@ -93,8 +93,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE cardinality(platform_private.b2b_contact_keys(x.channel, x.value)) > 0
 $$;
 
--- Номер или почта лида записаны у клиента без его карточки: родители и экстренный контакт в анкете дела, покупатель и
--- родитель в отчёте продаж. Поля свободные: сверяются последние 9 цифр номера и почта отдельным словом.
+-- Номер или почта лида записаны у клиента без его карточки: анкета дела (ученик, родители, экстренный контакт), отчёт
+-- продаж (покупатель, «Родители», телефон родителя), «Родители» и «Доп. телефоны» в карточке лида клиента. Поля
+-- свободные: сверяются последние 9 цифр номера и почта как часть текста.
 CREATE FUNCTION platform_private.b2b_recorded_client(p_organization_id UUID, p_lead_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WITH x AS MATERIALIZED (
@@ -107,30 +108,35 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       SELECT f.value FROM platform.student_profile_fields AS f
       WHERE f.organization_id = p_organization_id AND f.field_key IN ('father_mobile_phone', 'mother_mobile_phone',
         'emergency_contact_phone_email', 'father_personal_email', 'father_work_email', 'mother_personal_email',
-        'mother_work_email')
+        'mother_work_email', 'mobile_phone', 'whatsapp_telegram', 'student_email')
       UNION ALL
       SELECT w.value FROM platform_private.sales_register AS r
-      CROSS JOIN LATERAL (VALUES (r.fields ->> 'phone'), (r.parent_phone)) AS w(value)
+      CROSS JOIN LATERAL (VALUES (r.fields ->> 'phone'), (r.parent_phone), (r.parent_name)) AS w(value)
       WHERE r.organization_id = p_organization_id AND NOT r.archived
+      UNION ALL
+      SELECT w.value FROM platform_private.lead_sale_conditions AS sc
+      JOIN platform.leads AS g ON g.organization_id = sc.organization_id AND g.id = sc.lead_id
+      CROSS JOIN LATERAL (VALUES (sc.fields ->> 'student_parents'), (sc.fields ->> 'student_phones')) AS w(value)
+      WHERE sc.organization_id = p_organization_id AND w.value <> ''
+        AND (g.lifecycle_state = 'converted' OR EXISTS (SELECT 1 FROM platform.student_cases AS s
+          WHERE s.organization_id = g.organization_id AND s.canonical_client_id = g.client_id AND s.state <> 'closed'))
     ) AS v WHERE v.value <> ''
   )
   SELECT EXISTS (SELECT 1 FROM x JOIN kin ON CASE x.family
-    WHEN 'email' THEN x.needle = ANY (regexp_split_to_array(kin.words, '[\s,;<>()]+'))
+    WHEN 'email' THEN position(x.needle IN kin.words) > 0
     ELSE position(x.needle IN kin.digits) > 0 END)
 $$;
 
 -- Лид человека, который уже ученик или клиент с продажей, или его семьи: клиентский чат этого лида; сам клиент лида;
 -- клиент с любым номером или почтой, которые лид отдал бы карточке (номер чата, телефон, почта), — номера во всех
--- написаниях и по номерам чатов клиента (пишет он не всегда с номера из карточки); номер или почта из анкеты и отчёта
--- продаж (b2b_recorded_client); строка отчёта, связанная с этим лидом. Такому партнёр из воронки не открывает ни чатов,
--- ни номера, ни почты.
+-- написаниях и по номерам чатов клиента (пишет он не всегда с номера из карточки); человек со строкой в отчёте продаж,
+-- в том числе связанной с другим его лидом; номер или почта из анкеты, отчёта и карточки клиента (b2b_recorded_client).
+-- Такому партнёр из воронки не открывает ни чатов, ни номера, ни почты.
 CREATE FUNCTION platform_private.b2b_client_lead(p_organization_id UUID, p_lead_id UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM platform.communication_conversations AS c
       WHERE c.organization_id = p_organization_id AND c.canonical_lead_id = p_lead_id
         AND platform_private.b2b_client_chat(c.organization_id, c.id))
-    OR EXISTS (SELECT 1 FROM platform_private.sales_register AS r
-      WHERE r.organization_id = p_organization_id AND r.linked_lead_id = p_lead_id AND NOT r.archived)
     OR platform_private.b2b_recorded_client(p_organization_id, p_lead_id)
     OR EXISTS (WITH x AS MATERIALIZED (SELECT * FROM platform_private.b2b_lead_contacts(p_organization_id, p_lead_id))
       SELECT 1 FROM (
@@ -155,7 +161,10 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       WHERE EXISTS (SELECT 1 FROM platform.student_cases AS s WHERE s.organization_id = p_organization_id
           AND s.canonical_client_id = person.id AND s.state <> 'closed')
         OR EXISTS (SELECT 1 FROM platform.leads AS w WHERE w.organization_id = p_organization_id
-          AND w.client_id = person.id AND w.lifecycle_state = 'converted'))
+          AND w.client_id = person.id AND w.lifecycle_state = 'converted')
+        OR EXISTS (SELECT 1 FROM platform_private.sales_register AS r
+          LEFT JOIN platform.leads AS g ON g.organization_id = r.organization_id AND g.id = r.linked_lead_id
+          WHERE r.organization_id = p_organization_id AND NOT r.archived AND person.id IN (r.client_id, g.client_id)))
 $$;
 
 -- Что закрыто агенту: скрытая карточка и карточка из воронки, чей человек уже клиент или его семья, — пока человек не

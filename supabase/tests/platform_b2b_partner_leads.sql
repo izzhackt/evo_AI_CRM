@@ -587,7 +587,15 @@ INSERT INTO platform.student_profile_fields(organization_id, student_case_id, st
   (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'father_personal_email', 'papa@b2bl.example.invalid',
     'extracted', 1),
   (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'emergency_contact_phone_email', 'Тётя, 0000 053-063',
-    'extracted', 1);
+    'extracted', 1),
+  (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(601), 'mobile_phone', '+996000053068', 'extracted', 1),
+  (pg_temp.f_org(), pg_temp.f_id(509), pg_temp.f_id(602), 'emergency_contact_phone_email',
+    'Тётя: aunt@b2bl.example.invalid.', 'extracted', 1);
+INSERT INTO platform_private.sales_register(organization_id, report_month, fields, parent_name)
+  VALUES (pg_temp.f_org(), DATE '2027-01-01', '{}'::JSONB, 'Мама +996 000 05-30-69');
+INSERT INTO platform_private.lead_sale_conditions(lead_id, organization_id, fields, updated_by_membership_id)
+  SELECT s.canonical_lead_id, s.organization_id, jsonb_build_object('student_phones', '+996 000 05-30-71'), pg_temp.f_id(302)
+  FROM platform.student_cases AS s WHERE s.id = pg_temp.f_id(509);
 INSERT INTO platform_private.sales_register(organization_id, report_month, fields, parent_phone)
   VALUES (pg_temp.f_org(), DATE '2027-01-01', jsonb_build_object('phone', '+996 000 05-30-65'),
     '0000053064, +996000053066');
@@ -608,6 +616,24 @@ INSERT INTO platform_private.sales_register(organization_id, report_month, field
   VALUES (pg_temp.f_org(), DATE '2027-01-01', '{}'::JSONB, :'f_kin6');
 SET LOCAL session_replication_role = origin;
 SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin6', 'Связанный Вымышленный'), 'a lead linked to a sales report row');
+SELECT pg_temp.f_new_lead('Ученик Из Анкеты', '+996000053068') AS f_kin7 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin7', 'Ученик Из Анкеты'), 'the student''s own phone from the anketa');
+SELECT pg_temp.f_new_lead('Тётя По Почте', NULL, 'aunt@b2bl.example.invalid') AS f_kin8 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin8', 'Тётя По Почте'), 'an e-mail inside free text');
+SELECT pg_temp.f_new_lead('Мама Из Родителей', '+996000053069') AS f_kin9 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin9', 'Мама Из Родителей'), 'a phone written into «Родители»');
+SELECT pg_temp.f_new_lead('Папа Из Карточки', '+996000053071') AS f_kin10 \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin10', 'Папа Из Карточки'), '«Доп. телефоны» of a client''s lead card');
+-- Строка отчёта связана с одним лидом, а переводят другого лида того же человека.
+SELECT pg_temp.f_new_lead('Покупатель Повторный', '+996000053072') AS f_kin11 \gset
+SET LOCAL session_replication_role = replica;
+INSERT INTO platform_private.sales_register(organization_id, report_month, fields, linked_lead_id)
+  VALUES (pg_temp.f_org(), DATE '2027-01-01', '{}'::JSONB, :'f_kin11');
+SET LOCAL session_replication_role = origin;
+SELECT platform_private.create_or_link_lead(pg_temp.f_org(), l.client_id, pg_temp.f_id(303), 'new', 'whatsapp', 'wazzup',
+    'direct_chat_lead', 'b2bl:kin12', 'webhook_verified', statement_timestamp(), NULL, 'b2bl:kin12') AS f_kin12
+  FROM platform.leads AS l WHERE l.id = :'f_kin11' \gset
+SELECT pg_temp.f_assert(NOT pg_temp.f_carded(:'f_kin12', 'Покупатель Повторный'), 'another lead of a buyer in the report');
 
 SELECT pg_temp.f_as(1, format($q$SELECT platform.create_manual_sales_lead(%L, %L, 'Вымышленный директор колледжа',
     '+996000053009', NULL, 'office', %L)$q$, pg_temp.f_org(), pg_temp.f_rq(), pg_temp.f_id(303))) AS f_manual \gset

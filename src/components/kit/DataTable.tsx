@@ -46,6 +46,7 @@ export function DataTable<T extends RowData>({
   columnMenu = true,
   onVisibleIdsChange,
   partial = false,
+  keepPage = false,
   className,
 }: Readonly<{
   label: string;
@@ -71,10 +72,13 @@ export function DataTable<T extends RowData>({
   onVisibleIdsChange?: (ids: readonly string[]) => void;
   /** Данные — неполная выборка: «1–25» без «из N», чтобы не выдать неполное число за итог. */
   partial?: boolean;
+  /** Страница не сбрасывается, когда пришли новые данные (действие из строки). Другой отбор — новый `key` у таблицы. */
+  keepPage?: boolean;
   className?: string;
 }>) {
   const table = useTable(
-    { features: dataTableFeatures, columns, data: data as T[], getRowId, initialState: { pagination: { pageIndex: 0, pageSize } }, manualPagination: !paginate, globalFilterFn: "includesString" },
+    { features: dataTableFeatures, columns, data: data as T[], getRowId, initialState: { pagination: { pageIndex: 0, pageSize } }, manualPagination: !paginate, globalFilterFn: "includesString",
+      ...(keepPage ? { autoResetPageIndex: false } : {}) },
     (state) => state,
   );
   const { watchBlock, columns: menuColumns } = useColumnMenu(table.getAllLeafColumns());

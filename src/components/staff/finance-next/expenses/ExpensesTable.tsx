@@ -1,7 +1,7 @@
 "use client";
 
 import { MoreHorizontalIcon } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 
 import { DataTable, type DataTableColumn } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -89,8 +89,11 @@ export function ExpensesTable({ entries, categories, canManage, onRepeat, onCanc
   entries: readonly ExpenseEntry[]; categories: readonly ExpenseCategory[]; canManage: boolean;
   onRepeat: ExpenseRowAction; onCancel: ExpenseRowAction;
 }>) {
-  const labels = new Map(categories.map((category) => [category.id, category.label]));
-  const rows = entries.map((entry) => ({ ...entry, categoryLabel: labels.get(entry.categoryId) ?? "—", onRepeat, onCancel }));
+  // Новые строки на каждый рендер таблица считает новыми данными и уходит на первую страницу (открыли окно — потеряли место).
+  const rows = useMemo(() => {
+    const labels = new Map(categories.map((category) => [category.id, category.label]));
+    return entries.map((entry) => ({ ...entry, categoryLabel: labels.get(entry.categoryId) ?? "—", onRepeat, onCancel }));
+  }, [entries, categories, onRepeat, onCancel]);
   return <DataTable label="Записи расходов" data={rows} columns={canManage ? WITH_ACTIONS : COLUMNS} getRowId={(row) => row.id}
-    searchable={false} columnMenu={false} pageSize={25} />;
+    searchable={false} columnMenu={false} pageSize={25} keepPage />;
 }

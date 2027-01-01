@@ -1,11 +1,9 @@
 -- Дашборд «Финансового отчёта» (владелец 31.12.2026: «получено, ждём по графику, просрочено, долги по валютам, что по
 -- направлениям и с кем говорить сегодня за 10 секунд»). Валюты нигде не складываются; курс EVO считает приложение.
 --
--- 1. Долг и «Получено за месяц» не считаются дважды у студента с двумя делами одного лида. Правило долгов то же, что в
---    миграции про пункт 74 проверки CRM (одна продажа лида — одно дело: где записаны взносы по договору, затем открытое,
---    затем последнее; при нескольких продажах лида соединение прежнее), с одним добавлением: дело, закрытое ещё до
---    подписания продажи, берётся в последнюю очередь, иначе долг нового договора садится на старое оплаченное дело и
---    пропадает. «Получено» по этому же правилу находит дело продажи (platform_private.sales_register_case_links).
+-- 1. «Получено за месяц» не считает дважды деньги студента с двумя делами одного лида: дело продажи находится по правилу
+--    «одна продажа лида — одно дело» (platform_private.sales_register_case_links). Долги так не меняются: их отбор строк
+--    задаёт 523 (пункт 74 проверки CRM — «долг прятать нельзя»), и эта миграция его не трогает.
 -- 2. student_debts_v2 получает ключ country_totals, reports_month_received_v1 — by_country (прежние ключи и числа долгов те же).
 --    Долги, «Получено» и график читают старый код «SOM» и «KGS» как одни сомы: оплата, записанная в деле одним кодом, а в
 --    продаже другим, считалась в «Получено» дважды, а в долгах не вычиталась.
@@ -50,7 +48,7 @@ $$;
 REVOKE ALL ON FUNCTION platform_private.kgs_code(TEXT) FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin, evo_ai_agent;
 
 -- ---------------------------------------------------------------------------
--- 1. Какому делу принадлежит строка «Отчёта продаж» (для «Получено за месяц»; долги берут то же правило ниже)
+-- 1. Какому делу принадлежит строка «Отчёта продаж» (только для «Получено за месяц»)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION platform_private.sales_register_case_links(p_organization_id UUID)
 RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -95,10 +93,10 @@ RETURNS TABLE(sale_id UUID, case_id UUID) LANGUAGE sql STABLE SECURITY DEFINER S
   FROM sales s
 $$;
 COMMENT ON FUNCTION platform_private.sales_register_case_links(UUID) IS
-  'Each working (not archived) sales report row and its student case: by lead (a lead with one working sale takes one case: not closed before the sale was signed, then the one holding the contract fees, then the open one, then the latest; with several sales only when the lead has one case), else by a unique last-9-digit questionnaire phone, else by a unique full name; NULL when none. Private helper of reports_month_received_v1; student_debts_v2 joins cases by the same rule.';
+  'Each working (not archived) sales report row and its student case: by lead (a lead with one working sale takes one case: not closed before the sale was signed, then the one holding the contract fees, then the open one, then the latest; with several sales only when the lead has one case), else by a unique last-9-digit questionnaire phone, else by a unique full name; NULL when none. Private helper of reports_month_received_v1.';
 
 -- ---------------------------------------------------------------------------
--- 2а. «Долги студентов»: правило «одна продажа — одно дело», сомы под любым кодом, итоги по странам
+-- 2а. «Долги студентов»: сомы под любым кодом и итоги по странам (какие строки считаются долгом — по-прежнему из 523)
 -- ---------------------------------------------------------------------------
 DO $finance_dashboard_debts$
 DECLARE
@@ -106,30 +104,6 @@ DECLARE
     'platform.student_debts_v2(uuid)'::REGPROCEDURE);
   definition TEXT := pg_catalog.pg_get_functiondef(target);
 BEGIN
-  -- Если соединение ещё прежнее (продажа на каждое дело лида), оно становится соединением из пункта 74.
-  IF pg_catalog.strpos(definition, 'lead_case.canonical_lead_id') = 0 THEN
-    definition := pg_temp.fd_once(definition, $was$    LEFT JOIN platform.student_cases sc ON sc.organization_id = r.organization_id
-      AND sc.canonical_lead_id = coalesce(r.linked_lead_id, r.lead_id)$was$,
-    $new$    -- Одна продажа лида считается в одном его деле: где записаны деньги, затем открытое, затем последнее.
-    -- Когда у лида несколько продаж, какая из них чьё дело, по данным не определить — соединение прежнее, ничего не прячем.
-    LEFT JOIN LATERAL (
-      SELECT lead_case.id, row_number() OVER (ORDER BY EXISTS (SELECT 1 FROM fee f WHERE f.student_case_id = lead_case.id) DESC,
-          (lead_case.state <> 'closed') DESC, lead_case.created_at DESC, lead_case.id) AS place
-      FROM platform.student_cases lead_case
-      WHERE lead_case.organization_id = r.organization_id
-        AND lead_case.canonical_lead_id = coalesce(r.linked_lead_id, r.lead_id)
-    ) sc ON sc.place = 1 OR EXISTS (
-      SELECT 1 FROM platform_private.sales_register other
-      WHERE other.organization_id = r.organization_id AND other.id <> r.id AND NOT other.archived AND other.withdrawal_kind IS NULL
-        AND coalesce(other.linked_lead_id, other.lead_id) = coalesce(r.linked_lead_id, r.lead_id))$new$, 'debts.join');
-  END IF;
-  -- Дело, закрытое до подписания продажи, берётся последним.
-  IF pg_catalog.strpos(definition, 'lead_case.closed_at') = 0 THEN
-    definition := pg_temp.fd_once(definition, $was$SELECT lead_case.id, row_number() OVER (ORDER BY EXISTS (SELECT 1 FROM fee f WHERE f.student_case_id = lead_case.id) DESC,$was$,
-    $new$SELECT lead_case.id, row_number() OVER (ORDER BY coalesce(to_char(lead_case.closed_at AT TIME ZONE 'Asia/Bishkek', 'YYYY-MM-DD')
-            < CASE WHEN r.fields->>'signing_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN r.fields->>'signing_date' END, FALSE),
-          EXISTS (SELECT 1 FROM fee f WHERE f.student_case_id = lead_case.id) DESC,$new$, 'debts.order');
-  END IF;
   definition := pg_temp.fd_once(definition, $was$SELECT o.id, o.student_case_id, o.currency, o.amount_minor FROM platform.payment_obligations o$was$,
     $new$SELECT o.id, o.student_case_id, platform_private.kgs_code(o.currency) AS currency, o.amount_minor FROM platform.payment_obligations o$new$, 'debts.fee');
   definition := pg_temp.fd_once(definition, $was$SELECT DISTINCT sc.id AS case_id, lsc.fields->>'service_cost_currency' AS currency$was$,

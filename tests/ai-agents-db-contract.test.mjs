@@ -950,8 +950,9 @@ test("the night mode's new skip reasons and the channel-off code are the same in
   const directory = new URL("../supabase/migrations/", import.meta.url);
   const file = readdirSync(directory).find((name) => name.endsWith("_platform_ai_autosend_wazzup.sql"));
   const source = readFileSync(new URL(file, directory), "utf8");
-  const words = source.slice(source.indexOf("SELECT pg_temp.a522_replace('platform_private.ai_autosend_reason_ru(text)'"),
-    source.indexOf("ELSE 'Пропущено агентом'$new$"));
+  const start = source.search(/SELECT pg_temp\.a\d+_replace\('platform_private\.ai_autosend_reason_ru\(text\)'/u);
+  assert.notEqual(start, -1, "the migration extends the skip reasons");
+  const words = source.slice(start, source.indexOf("ELSE 'Пропущено агентом'$new$"));
   const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
   assert.deepEqual(pairs.map(([code]) => code).sort(),
     ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "instagram_comment"]);

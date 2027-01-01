@@ -10089,7 +10089,7 @@ SQL
   fi
   # Ночной режим «Помощника» через Wazzup: оба новых выключателя выключены, выключенное не отправляет, защита перед
   # самой отправкой, эхо своего ответа, Instagram и партнёрские чаты. Matched by name. A second apply is refused
-  # (a524_already_applied), then the suite.
+  # (a525_already_applied), then the suite.
   if [[ "$(basename "$migration")" == *_platform_ai_autosend_wazzup.sql ]]; then
     autosend_wazzup_again_log="$(mktemp -t evo-autosend-wazzup-again.XXXXXX)"
     if docker exec "$container_name" \

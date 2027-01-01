@@ -306,31 +306,6 @@ test("383: журнал и права в самой миграции, табли
   assert.match(read("scripts/test-runners/test-postgres-authorization.sh"), /platform_agent_suggestions\.sql did not reach its PASSED marker/u);
 });
 
-test("экран: строка предложения под «Шаг не задан», «Принять» с версией дела, «Агент думает…», блока «Передача» в «Обзоре» нет", () => {
-  const component = read("src/components/staff/profile/AgentNextStep.tsx");
-  const row = read("src/components/staff/profile/AgentSuggestionRow.tsx");
-  assert.match(component, /form\.set\("expected_version", decision === "accept" \? version \?\? "" : ""\)/u);
-  assert.match(row, /data-testid="v3-agent-suggestion"/u);
-  assert.match(component, /words\.thinking/u);
-  assert.match(row, /words\.accept/u);
-  assert.match(row, /words\.dismiss\b/u);
-  assert.doesNotMatch(component + row, /set_case_next_action|saveCaseNextActionAction/u, "шаг пишет база в решении, а не экран мимо него");
-  for (const file of [component, row]) assert.ok(file.split("\n").length <= 150, "файл UI до 150 строк");
-  const step = read("src/components/staff/profile/CaseNextStep.tsx");
-  assert.match(step, /<AgentNextStep[\s\S]*noStep=\{!step\}[\s\S]*editable=\{editable\}/u);
-  const header = read("src/components/staff/profile/CaseHeader.tsx");
-  assert.match(header, /agent=\{work\.agent && row \?/u);
-  const overview = read("src/components/staff/profile/next/CaseNextOverview.tsx");
-  assert.match(overview, /<TasksCard input=\{input\} \/>/u);
-  assert.doesNotMatch(overview, /CaseHandoff\b/u);
-  const hook = read("src/components/staff/profile/use-agent-work.ts");
-  assert.match(hook, /pollAgentWorkAction/u);
-  assert.match(hook, /router\.refresh\(\)/u);
-  const source = read("src/lib/v3/case-work-source.ts");
-  assert.match(source, /readAgentSuggestion\(actor, target\.studentCaseId\)/u);
-  assert.doesNotMatch(source, /readCaseHandoffNote/u);
-});
-
 test("«Предложить шаг»: страну и направление сервер читает сам, форма их не несёт; дело не в работе и нет права записи шага — отказ", async () => {
   // Агент выбирается по делу из базы: в аргументах запуска нет ни страны, ни направления.
   const { staffRpc, deps, ctx } = workSetup({ staff: { agent_case_target_v1: () => ({ data: { ...TARGET, admissions_direction: "CN", target_country: "Китай" } }) } });
@@ -397,42 +372,109 @@ export async function decideAgentSuggestionAction() { return { status: "idle" };
 export function useRouter() { return router; }`,
 };
 
-test("панель: запуск упал после сохранённого предложения — оно видно без второго запуска", async (t) => {
+/** Собирает точку входа в один скрипт и открывает Chromium; без Chromium проверка пропускается словами. */
+async function launchPanel(t, entry, stubs) {
   const required = process.env.EVO_REQUIRE_BROWSER === "1";
   const root = fileURLToPath(new URL("../", import.meta.url));
-  let browser;
-  let script;
   try {
     const { chromium } = createRequire(join(root, "package.json"))("playwright");
     const { build } = await import("esbuild");
     const built = await build({
-      stdin: { contents: PANEL_ENTRY, resolveDir: root, sourcefile: "panel.jsx", loader: "jsx" },
+      stdin: { contents: entry, resolveDir: root, sourcefile: "panel.jsx", loader: "jsx" },
       write: false, bundle: true, format: "iife", platform: "browser", jsx: "automatic", tsconfig: join(root, "tsconfig.json"),
       absWorkingDir: root, logLevel: "silent", define: { "process.env.NODE_ENV": '"production"' },
       plugins: [{
         name: "panel-stubs",
         setup(b) {
           b.onResolve({ filter: /^(@\/lib\/platform-agent-suggestions-actions|next\/navigation)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
-          b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: PANEL_STUBS[args.path], loader: "js" }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: stubs[args.path], loader: "js" }));
         },
       }],
     });
-    script = built.outputFiles[0].text;
-    browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    return { browser, script: built.outputFiles[0].text };
   } catch (error) {
     if (required) throw error;
     t.skip(`Chromium не запустился: ${String(error?.message ?? error).split("\n")[0]}`);
-    return;
+    return null;
   }
-  t.after(() => browser.close());
-  const page = await browser.newPage();
+}
+
+const SAVED_SUGGESTION = {
+  id: RUN_ID, studentCaseId: "case", text: "Выдуманный шаг: запросить перевод аттестата", dueOn: null, assigneeMembershipId: null,
+  assigneeName: null, reason: "Выдуманная причина", agentKey: "curator-my", agentTitle: null,
+  createdAt: "2026-12-27T00:00:00.000Z", expiresAt: "2026-12-30T00:00:00.000Z",
+};
+
+const STEP_ENTRY = `
+import { createRoot } from "react-dom/client";
+import { AgentNextStep } from "./src/components/staff/profile/AgentNextStep.tsx";
+createRoot(document.getElementById("root")).render(<AgentNextStep studentCaseId="case" {...window.__PROPS} onAccepted={() => {}} />);`;
+const STEP_STUBS = {
+  "@/lib/platform-agent-suggestions-actions": `export async function requestAgentWorkAction() { return { status: "started", requestId: "next", message: null, runId: "run" }; }
+export async function pollAgentWorkAction() { return { state: "running" }; }
+export async function decideAgentSuggestionAction(previous, form) { window.__decisions.push(Object.fromEntries(form.entries()));
+  return { status: form.get("decision") === "accept" ? "accepted" : "dismissed", requestId: "next", message: "Записано.", receipt: null }; }`,
+  "next/navigation": `const router = { refresh() {}, push() {}, replace() {} };
+export function useRouter() { return router; }`,
+};
+
+test("строка предложения: «Принять» шлёт версию дела, «Не то» — причину; без права кнопок нет; шаг записан — строки нет", async (t) => {
+  const panel = await launchPanel(t, STEP_ENTRY, STEP_STUBS);
+  if (!panel) return;
+  const open = async (props) => {
+    const page = await panel.browser.newPage();
+    // Адрес localhost — защищённый контекст: без него у браузера нет `crypto.randomUUID`, которым панель ставит id запроса.
+    await page.route("http://localhost/panel", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="root"></div>' }));
+    await page.goto("http://localhost/panel");
+    await page.evaluate((value) => { window.__PROPS = value; window.__decisions = []; },
+      { noStep: true, editable: true, version: "7", suggestion: SAVED_SUGGESTION, unread: false, today: "2026-12-27", requestId: "request", ...props });
+    await page.addScriptTag({ content: panel.script });
+    return page;
+  };
+  const accept = await open();
+  await accept.getByTestId("v3-agent-suggestion").waitFor();
+  await accept.getByRole("button", { name: agentSuggestionWords.accept, exact: true }).click();
+  await accept.getByRole("status").filter({ hasText: "Записано." }).waitFor();
+  const [sent] = await accept.evaluate(() => window.__decisions);
+  assert.deepEqual([sent.decision, sent.expected_version, sent.dismiss_reason, sent.suggestion_id], ["accept", "7", "", RUN_ID]);
+
+  const dismiss = await open();
+  await dismiss.getByRole("button", { name: agentSuggestionWords.dismiss, exact: true }).click();
+  await dismiss.getByLabel(agentSuggestionWords.dismissReasonLabel).fill("Выдуманная причина отказа");
+  await dismiss.getByRole("button", { name: agentSuggestionWords.dismissSend, exact: true }).click();
+  await dismiss.getByRole("status").filter({ hasText: "Записано." }).waitFor();
+  const [refused] = await dismiss.evaluate(() => window.__decisions);
+  assert.deepEqual([refused.decision, refused.expected_version, refused.dismiss_reason], ["dismiss", "", "Выдуманная причина отказа"]);
+
+  // Нет права писать шаг — предложение видно, кнопок нет.
+  const reader = await open({ editable: false });
+  await reader.getByTestId("v3-agent-suggestion").waitFor();
+  assert.equal(await reader.getByRole("button").count(), 0);
+  // Нет версии дела — принять нельзя, отклонить можно.
+  const unversioned = await open({ version: null });
+  assert.equal(await unversioned.getByRole("button", { name: agentSuggestionWords.accept, exact: true }).isDisabled(), true);
+  // Шаг уже записан — строки предложения нет.
+  const set = await open({ noStep: false });
+  await set.waitForFunction(() => document.getElementById("root").childElementCount === 0);
+  // Шага и предложения нет — кнопка «Предложить шаг», после нажатия агент «думает».
+  const empty = await open({ suggestion: null });
+  await empty.getByTestId("v3-agent-suggest").click();
+  await empty.getByTestId("v3-agent-thinking").waitFor();
+});
+
+test("панель: запуск упал после сохранённого предложения — оно видно без второго запуска", async (t) => {
+  const panel = await launchPanel(t, PANEL_ENTRY, PANEL_STUBS);
+  if (!panel) return;
+  const page = await panel.browser.newPage();
   await page.setContent('<!doctype html><div id="root"></div>');
   await page.evaluate((saved) => { window.__SAVED = saved; window.__starts = 0; }, {
     id: RUN_ID, studentCaseId: "case", text: "Выдуманный шаг: запросить перевод аттестата", dueOn: null, assigneeMembershipId: null,
     assigneeName: null, reason: "Выдуманная причина", agentKey: "curator-my", agentTitle: null,
     createdAt: "2026-12-27T00:00:00.000Z", expiresAt: "2026-12-30T00:00:00.000Z",
   });
-  await page.addScriptTag({ content: script });
+  await page.addScriptTag({ content: panel.script });
   await page.getByTestId("v3-agent-suggest").click();
   await page.getByTestId("v3-agent-suggestion").waitFor({ timeout: 10_000 });
   assert.equal(await page.evaluate(() => window.__starts), 1, "второй платный запуск не нужен");

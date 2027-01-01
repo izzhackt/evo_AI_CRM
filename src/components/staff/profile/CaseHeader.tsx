@@ -11,6 +11,7 @@ import { StageTrack } from "../blocks/StageTrack";
 import { Pill, type PillTone } from "../Pill";
 import { ClosedLine } from "../closure/Closure";
 import type { NextStepAccess } from "../students/students-queue-view";
+import { AgentProposals } from "./AgentProposals";
 import { AssignCaseCuratorForm } from "./AssignCaseCuratorForm";
 import { CaseNextStep } from "./CaseNextStep";
 import { CASE_HEADER_ID, type CaseWorkRead } from "./case-work-view";
@@ -111,6 +112,10 @@ export function CaseHeader(input: CaseHeaderInput) {
           </Fact>
         ) : null}
       </dl>
+      {work.agent && work.agent.proposalsRead !== "forbidden" ? (
+        <AgentProposals studentCaseId={input.studentCaseId} proposals={work.agent.proposals} unread={work.agent.proposalsRead === "unavailable"}
+          today={work.today} editable={work.agent.proposalsEditable} />
+      ) : null}
       {input.financeStop || work.deletionRequested || consent ? (
         <p className="flex flex-wrap items-center gap-2">
           {input.financeStop ? <Pill tone="danger">финансовый стоп</Pill> : null}

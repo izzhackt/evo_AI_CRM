@@ -98,19 +98,22 @@ describe("«Подбор с Эви»", () => {
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/professions/[cardId]", params: { cardId: "card-2" } });
   });
 
-  it("следующий шаг под репликой: вуз и куратор открывают свои экраны", async () => {
+  it("следующий шаг под репликой: вуз, куратор и консультация открывают свои экраны", async () => {
     const id = "22222222-2222-4222-8222-222222222222";
-    await open(jest.fn(async () => answer({ links: [{ kind: "university", id, label: "Demo University" }, { kind: "curator" }] })));
+    await open(jest.fn(async () => answer({ links: [{ kind: "university", id, label: "Demo University" }, { kind: "curator" }, { kind: "consultation" }] })));
     await fireEvent.press(screen.getByTestId("evi-option-Пока не знаю, кем быть"));
     await waitFor(() => expect(screen.getByTestId("evi-link-university")).toBeTruthy());
     expect(screen.getByText("Demo University")).toBeTruthy();
     expect(screen.getByText("Спросить куратора")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("evi-link-university"));
     await fireEvent.press(screen.getByTestId("evi-link-curator"));
+    await fireEvent.press(screen.getByTestId("evi-link-consultation"));
     const opened = mockNavigate.mock.calls.map(([target]) => (typeof target === "string" ? target : (target as { pathname: string }).pathname));
-    expect(opened).toHaveLength(2);
+    expect(opened).toHaveLength(3);
     expect(opened[0]).toContain(id);
     expect(opened[1]).toBe("/messages/chat");
+    // «Профиль» по этой ссылке прокрутит к карточке консультации; метка `at` делает повторное нажатие новым
+    expect(opened[2]).toMatch(/^\/profile\?to=consultation&at=\d+$/u);
   });
 
   it("сбои как на вебе: busy и error - «Повторить» шлёт тот же вопрос; limit и invalid - только «Новый чат»; consent - «Открыть каталог»", async () => {

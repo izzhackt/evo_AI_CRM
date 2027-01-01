@@ -15,8 +15,8 @@ import { Text } from "@/ui/Text";
 
 type Strings = PortalStrings<"professions">;
 
-/** Где просят консультацию клиенты без сопровождения: карточка на «Профиле» (на экранах вузов - своя). */
-const CONSULTATION_ROUTE = "/profile";
+/** Где просят консультацию клиенты без сопровождения: карточка на «Профиле» (на экранах вузов - своя); экран прокручивает к ней. */
+const CONSULTATION_ROUTE = "/profile?to=consultation";
 
 export function eviLinkRoute(link: EviLink): string {
   if (link.kind === "university") return universityRoute(link.id);
@@ -39,7 +39,8 @@ export function EviLinks({ links, strings, onOpen }: Readonly<{ links: readonly 
           <Pressable
             key={route}
             accessibilityRole="link"
-            onPress={() => onOpen(route)}
+            // Метка `at`: повторное нажатие снова приведёт к карточке консультации.
+            onPress={() => onOpen(link.kind === "consultation" ? `${route}&at=${Date.now()}` : route)}
             testID={`evi-link-${link.kind}`}
             style={({ pressed }) => ({ minHeight: MIN_TARGET, maxWidth: "100%", paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: tokens.radiusChip, borderWidth: 1, borderColor: tokens.controlEdge, backgroundColor: tokens.surface, opacity: pressed ? 0.7 : 1 })}
           >

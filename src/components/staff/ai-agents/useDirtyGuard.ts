@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 
-const CONFIRM_TEXT = "Есть несохранённые изменения. Перейти без сохранения?";
+/** Тот же вопрос задают переходы, которые делает код, а не ссылка. */
+export const LEAVE_CONFIRM = "Есть несохранённые изменения. Перейти без сохранения?";
 
 /**
  * Щелчки и возвраты «Назад», на которые уже ответили «Перейти»: при нескольких правленых черновиках охранников
@@ -26,11 +27,11 @@ export function mayLeave(): boolean {
  * Охрана несохранённых правок (инструкция, настройки, текст черновика): закрытие
  * вкладки браузера, переход по ссылке на другую страницу и «Назад»/«Вперёд» спрашивают подтверждение,
  * пока `dirty`. Набранное лежит только в памяти — ни в `localStorage`, ни в
- * сессии. Ссылка на тот же адрес, новая вкладка, якорь, `tel:`/`mailto:` и
- * ссылка, открывающая окно на этой же странице (`data-opens-here`), не
- * прерываются. Им же пользуется карточка лида, со своим вопросом (`question`).
+ * сессии. Не прерываются ссылка на тот же адрес, новая вкладка, якорь, ссылка в другую программу (`mailto:`, `tel:`),
+ * ссылка, открывающая окно на этой же странице (`data-opens-here`), и ссылка с `data-keeps-input`: переход внутри
+ * экрана, на котором поле остаётся. Им же пользуется карточка лида, со своим вопросом (`question`).
  */
-export function useDirtyGuard(dirty: boolean, question: string = CONFIRM_TEXT): void {
+export function useDirtyGuard(dirty: boolean, question: string = LEAVE_CONFIRM): void {
   useEffect(() => {
     if (!dirty) return undefined;
     const guard = { question };
@@ -46,13 +47,15 @@ export function useDirtyGuard(dirty: boolean, question: string = CONFIRM_TEXT): 
     const leave = (event: MouseEvent) => {
       if (confirmed.has(event) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!link || link.hasAttribute("download") || link.hasAttribute("data-opens-here") || (link.target && link.target !== "_self")) return;
+      if (!link || link.hasAttribute("download") || link.hasAttribute("data-keeps-input") || link.hasAttribute("data-opens-here")
+        || (link.target && link.target !== "_self")) return;
       if (/^(?:tel|mailto):$/u.test(link.protocol)) {
         external = true;
         window.setTimeout(() => { external = false; }, 0);
         return;
       }
       if (link.getAttribute("href")?.startsWith("#")) return;
+      if (!/^https?:$/.test(link.protocol)) return;
       if (link.href.split("#")[0] === window.location.href.split("#")[0]) return;
       if (window.confirm(question)) {
         confirmed.add(event);

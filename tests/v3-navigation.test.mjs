@@ -52,7 +52,7 @@ function links(model) {
 // their own (id `marketing`/`finance`, `model.sections`) right after
 // «Поступление» and before «Общее»; real Admin only, never a role preview.
 const expectedRoleLinks = {
-  admin: ["home", "requests", "pipeline", "inbox", "quick-replies", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
+  admin: ["home", "requests", "pipeline", "inbox", "quick-replies", "admissions-pipeline", "messages", "admissions-worklist", "universities", "marketing", "partners", "finance", "tasks", "team-chat", "calendar", "knowledge", "ai-agents", "settings"],
   sales: ["home", "pipeline", "inbox", "quick-replies", "sales-dynamics", "admissions-worklist", "universities", "tasks", "team-chat", "ai-agents"],
   admissions: ["home", "admissions-pipeline", "messages", "inbox", "admissions-worklist", "universities", "tasks", "team-chat", "calendar", "documents", "ai-agents"],
 };
@@ -471,6 +471,7 @@ test("each sidebar destination opens under a heading with the same words", () =>
     ["documents", `${V3}/documents/page.tsx`, true],
     ["knowledge", `${V3}/knowledge/page.tsx`, true],
     ["marketing", `${V3}/marketing/page.tsx`, true],
+    ["partners", `${V3}/partners/page.tsx`, true], ["partners", `${V3}/partners/loading.tsx`, true],
     ["finance", `${V3}/finance/page.tsx`, true],
     ["ai-agents", `${V3}/ai-agents/page.tsx`, true],
     ["settings", `${V3}/settings/page.tsx`, true],
@@ -524,12 +525,12 @@ test("«Маркетинг» and «Финансы» stand as top-level sections 
   const admin = { systemRole: "admin", presentationRole: null, platformAccessVersion: 1, assignments: [], permissionKeys: [] };
   const full = model(admin);
   // Before: «Маркетинг» was the last item of «Общее»; now both are sections, in this order, and «Общее» holds neither.
-  assert.deepEqual(full.sections.map((link) => [link.id, link.label, link.href]), [["marketing", "Маркетинг", "/marketing"], ["finance", "Отчёты", "/finance"]]);
-  assert.equal(full.common.some((link) => link.id === "marketing" || link.id === "finance"), false);
+  assert.deepEqual(full.sections.map((link) => [link.id, link.label, link.href]), [["marketing", "Маркетинг", "/marketing"], ["partners", "Партнёры", "/partners"], ["finance", "Отчёты", "/finance"]]);
+  assert.equal(full.common.some((link) => link.id === "marketing" || link.id === "partners" || link.id === "finance"), false);
   // Menu order: Сегодня · Продажи · Поступление · Маркетинг · Финансы · Общее · Настройки.
   const order = ids(admin);
-  assert.ok(order.indexOf("universities") < order.indexOf("marketing") && order.indexOf("marketing") + 1 === order.indexOf("finance") && order.indexOf("finance") + 1 === order.indexOf("tasks"));
-  for (const id of ["marketing", "finance"]) {
+  assert.ok(order.indexOf("universities") < order.indexOf("marketing") && order.indexOf("marketing") + 1 === order.indexOf("partners") && order.indexOf("partners") + 1 === order.indexOf("finance") && order.indexOf("finance") + 1 === order.indexOf("tasks"));
+  for (const id of ["marketing", "partners", "finance"]) {
     assert.ok(order.includes(id));
     for (const presentationRole of ["admin", "sales", "admissions"]) {
       assert.equal(ids({ ...admin, presentationRole }).includes(id), false, `preview ${presentationRole}: ${id}`);

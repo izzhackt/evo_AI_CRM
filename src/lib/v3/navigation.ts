@@ -19,6 +19,7 @@ export type V3NavigationLinkId =
   | "documents"
   | "knowledge"
   | "marketing"
+  | "partners"
   | "finance"
   | "ai-agents"
   | "settings";
@@ -138,6 +139,8 @@ const COMMON: readonly V3NavigationLink[] = [
 // только у настоящего администратора (закрыто по умолчанию).
 const SECTIONS: readonly V3NavigationLink[] = [
   { id: "marketing", href: "/marketing", route: "/marketing", label: "Маркетинг" },
+  // «Партнёры» (владелец 31.12.2026): B2B отдельно от воронки продаж; только настоящий администратор.
+  { id: "partners", href: "/partners", route: "/partners", label: "Партнёры" },
   { id: "finance", href: "/finance", route: "/finance", label: "Отчёты" },
 ];
 

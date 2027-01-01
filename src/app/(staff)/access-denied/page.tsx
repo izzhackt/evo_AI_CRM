@@ -26,6 +26,7 @@ const ROUTE_LABELS: Record<FixedRoleRoute, string> = {
   "/universities": "Университеты",
   "/knowledge": "База знаний",
   "/marketing": "Маркетинг",
+  "/partners": "Партнёры",
   "/finance": "Отчёты",
   "/ui-kit": "Набор виджетов",
   "/ai-agent": "Помощник в чате ОП",

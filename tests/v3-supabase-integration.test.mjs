@@ -30,6 +30,8 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
+    "b2b.ts", // «Партнёры»: разбор ответов, коды и слова, без Supabase
     "board-layout.ts", // #1053 (25.09.2026)
     "cabinet-wording.ts", // «Кабинет студента»: слова карточки дела (03.12.2026), чистый словарь без Supabase
     "calendar-contract.ts",
@@ -221,6 +223,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agent-source.ts", // «ИИ-агент» P1 (06.10.2026)
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "calendar-source.ts",
     "case-agreement-source.ts",
     "case-chat-message-search-source.ts", // «Переписка»: поиск по тексту сообщения (443, 11.12.2026)

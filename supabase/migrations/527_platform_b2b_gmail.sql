@@ -548,8 +548,9 @@ BEGIN
       FROM unnest(v_addresses, v_owners) AS x(address, partner_id) WHERE x.address = ANY (v_people)
       GROUP BY x.partner_id ORDER BY x.partner_id
     LOOP
-      -- Уже записано: тот же id Gmail.
-      PERFORM 1 FROM platform_private.b2b_messages AS m
+      -- Уже записано: тот же id Gmail. У письма, отправленного из CRM, Message-ID знает только ящик: дописываем,
+      -- иначе следующее письмо уйдёт без In-Reply-To и ляжет партнёру отдельной перепиской.
+      UPDATE platform_private.b2b_messages AS m SET mail_message_id = COALESCE(m.mail_message_id, v_rfc)
       WHERE m.partner_id = v_partner.partner_id AND m.gmail_message_id = v_gmail;
       IF FOUND THEN v_skipped := v_skipped + 1; CONTINUE; END IF;
       -- То же письмо без id Gmail: по Message-ID, отпечатку или времени и теме (архив записан без id).

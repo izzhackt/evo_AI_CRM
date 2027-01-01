@@ -27,8 +27,9 @@ export type B2bGmailView = Readonly<{
 const text = (value: unknown): string | null => typeof value === "string" && value ? value : null;
 
 /** Только свой ключ словаря: «constructor» из адреса или базы на экран не превращается. */
-export const b2bGmailText = <T>(labels: Readonly<Record<string, T>>, code: string | null | undefined): T | undefined =>
-  code && Object.hasOwn(labels, code) ? labels[code] : undefined;
+export function b2bGmailText<T>(labels: Readonly<Record<string, T>>, code: string | null | undefined): T | undefined {
+  return code && Object.hasOwn(labels, code) ? labels[code] : undefined;
+}
 
 export function parseB2bGmailStatus(value: unknown): B2bGmailStatus | null {
   if (typeof value !== "object" || value === null) return null;

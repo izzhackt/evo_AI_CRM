@@ -12,8 +12,15 @@ import {
   B2B_GMAIL_ERROR_LABELS, B2B_GMAIL_MAILBOX, B2B_GMAIL_NOTICES, b2bGmailText, type B2bGmailView,
 } from "@/lib/v3/b2b-gmail";
 
+/** В базе есть ящик (токен и письма), даже если сейчас он не работает. */
+const linkedTo = (status: B2bGmailView["status"]) => status !== null && status.state !== "none";
+
 function headline({ configured, status }: B2bGmailView) {
-  if (!configured) return [CircleIcon, "text-fg-3", "Почта не подключена"] as const;
+  if (!configured) {
+    return linkedTo(status)
+      ? [AlertTriangleIcon, "text-warn", "Ящик не работает"] as const
+      : [CircleIcon, "text-fg-3", "Почта не подключена"] as const;
+  }
   if (!status) return [AlertTriangleIcon, "text-warn", "Не удалось прочитать состояние"] as const;
   if (status.state === "none") return [CircleIcon, "text-fg-3", "Почта не подключена"] as const;
   if (status.state === "reconnect") return [AlertTriangleIcon, "text-danger", "Нужно подключить заново"] as const;
@@ -28,12 +35,14 @@ function Submit({ children }: Readonly<{ children: string }>) {
   return <Button type="submit" variant="outline" disabled={pending}>{pending ? "Подождите…" : children}</Button>;
 }
 
-function Actions({ state, letters }: Readonly<{ state: "none" | "connected" | "reconnect"; letters: number }>) {
+function Actions({ state, letters, signIn }: Readonly<{ state: "none" | "connected" | "reconnect"; letters: number; signIn: boolean }>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <form action={startB2bGmailSignInAction}>
-        <Submit>{state === "none" ? "Подключить" : "Переподключить"}</Submit>
-      </form>
+      {signIn ? (
+        <form action={startB2bGmailSignInAction}>
+          <Submit>{state === "none" ? "Подключить" : "Переподключить"}</Submit>
+        </form>
+      ) : null}
       {state === "none" ? null : <B2bGmailDisconnect letters={letters} />}
     </div>
   );
@@ -47,7 +56,7 @@ export function B2bGmailNext({ view, notice }: Readonly<{ view: B2bGmailView; no
   const { configured, status, readOnly } = view;
   const [Icon, tone, word] = headline(view);
   const answer = b2bGmailText(B2B_GMAIL_NOTICES, notice);
-  const linked = status && status.state !== "none";
+  const linked = linkedTo(status);
   return (
     <WidgetCard headingLevel={3} title="Gmail для B2B" bodyClassName="grid gap-4"
       help={`Подключается только ${B2B_GMAIL_MAILBOX}. CRM сохраняет письма, где есть адрес партнёра, остальную почту не сохраняет. Отправляет письма только человек. «Отключить» удаляет загруженные из ящика письма.`}>
@@ -57,15 +66,20 @@ export function B2bGmailNext({ view, notice }: Readonly<{ view: B2bGmailView; no
         {status?.errorCode ? (
           <p className="t-body-compact text-fg-2">{b2bGmailText(B2B_GMAIL_ERROR_LABELS, status.errorCode) ?? "Повторим сами."}</p>
         ) : null}
-        {linked ? (
+        {status && linked ? (
           <KeyFacts columns={3} facts={[
             { label: "Ящик", value: B2B_GMAIL_MAILBOX },
             { label: "Синхронизация", value: status.loading ? "Загружаем письма…" : status.syncedAt ? formatBishkekMoment(status.syncedAt) : "Ещё не было" },
             { label: "Адресов партнёров", value: String(status.addresses) },
           ]} />
         ) : null}
-        {!configured ? <p className="t-body-compact text-fg-2">Сначала нужно добавить ключи Google на сервере.</p> : null}
-        {configured && status && !readOnly ? <Actions state={status.state} letters={status.letters} /> : null}
+        {!configured ? (
+          <p className="t-body-compact text-fg-2">
+            {linked ? "На сервере нет ключей Google: синхронизация и отправка стоят." : "Сначала нужно добавить ключи Google на сервере."}
+          </p>
+        ) : null}
+        {/* Без ключей подключать нечем, но отключить (удалить токен и письма) можно всегда. */}
+        {status && !readOnly && (configured || linked) ? <Actions state={status.state} letters={status.letters} signIn={configured} /> : null}
       </div>
     </WidgetCard>
   );

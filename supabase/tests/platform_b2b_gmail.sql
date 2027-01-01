@@ -366,6 +366,32 @@ SELECT pg_temp.m_assert(pg_temp.m_store(pg_temp.m_letter('e1', to_char(now() AT 
   'evoadmissions@gmail.com', 'second@a.invalid', 'Re: Offer', 'Здравствуйте! Вот условия.'))
   = '{"stored":0,"linked":0,"skipped":1,"refused":0}', 'the sync does not double the sent letter');
 
+-- Message-ID письма из CRM знает только ящик: синхронизация дописывает его, и напоминание уходит ответом на это письмо.
+SAVEPOINT reminder;
+INSERT INTO platform_private.b2b_partners (id, organization_id, name, name_key, kind, source, stage)
+VALUES (pg_temp.m_id(505), pg_temp.m_org(), 'Partner E', platform_private.b2b_name_key('Partner E'), 'other', 'manual', 'found');
+INSERT INTO platform_private.b2b_partner_contacts (organization_id, partner_id, channel, value, match_keys, added_by_agent)
+VALUES (pg_temp.m_org(), pg_temp.m_id(505), 'email', 'desk@e.invalid',
+  platform_private.b2b_contact_keys('email', 'desk@e.invalid'), FALSE);
+CREATE TEMP TABLE m_first(id UUID, first JSONB);
+GRANT SELECT ON m_first TO authenticated;
+INSERT INTO m_first(id) SELECT pg_temp.m_draft(505, 'offer', 'Programs of EVO', 'Здравствуйте! Предлагаем сотрудничество.');
+UPDATE m_first SET first = pg_temp.m_begin(id, 'desk@e.invalid', 'Programs of EVO', 'Здравствуйте! Предлагаем сотрудничество.');
+SELECT pg_temp.m_assert(pg_temp.m_end((SELECT id FROM m_first), (SELECT first ->> 'attempt' FROM m_first), 'sent', 'c505')
+  ->> 'status' = 'sent', 'the first letter went out');
+SELECT pg_temp.m_assert(pg_temp.m_store(pg_temp.m_letter('c505', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+  'evoadmissions@gmail.com', 'desk@e.invalid', 'Programs of EVO', 'Здравствуйте! Предлагаем сотрудничество.',
+  '{"messageId":"<first@mail.gmail.invalid>"}')) ->> 'skipped' = '1', 'the sync sees the letter it already knows');
+UPDATE platform_private.b2b_messages SET sent_at = now() - INTERVAL '5 days', decided_at = now() - INTERVAL '5 days',
+  created_at = now() - INTERVAL '5 days' WHERE partner_id = pg_temp.m_id(505);
+CREATE TEMP TABLE m_next(id UUID, first JSONB);
+GRANT SELECT ON m_next TO authenticated;
+INSERT INTO m_next(id) SELECT pg_temp.m_draft(505, 'reminder', 'Re: Programs of EVO', 'Напоминаем о нашем письме.');
+UPDATE m_next SET first = pg_temp.m_begin(id, 'desk@e.invalid', 'Re: Programs of EVO', 'Напоминаем о нашем письме.');
+SELECT pg_temp.m_assert((SELECT first ->> 'status' = 'ok' AND first ->> 'threadId' = 'c505'
+  AND first ->> 'inReplyTo' = '<first@mail.gmail.invalid>' FROM m_next), 'the reminder answers the first letter');
+ROLLBACK TO SAVEPOINT reminder;
+
 -- ---------------------------------------------------------------------------
 -- 11. Unknown outcome: never resent by itself; the mailbox tells the truth.
 -- ---------------------------------------------------------------------------

@@ -35,6 +35,15 @@ test("each state offers only what makes sense there", () => {
     assert.deepEqual(buttons(show(view)), [], JSON.stringify(view));
   }
   assert.match(show({ configured: false, status: null }), /Почта не подключена[\s\S]*ключи Google на сервере/u);
+  assert.deepEqual(buttons(show({ configured: false, status: status({ state: "none" }) })), []);
+  // Ключи убрали или испортили у подключённого ящика: токен и письма в CRM остались, поэтому «Отключить» на месте.
+  for (const state of ["connected", "reconnect"]) {
+    const lost = show({ configured: false, status: status({ state }) });
+    assert.deepEqual(buttons(lost), ["Отключить"], state);
+    assert.ok(!lost.includes("Почта не подключена"), state);
+    assert.match(lost, /нет ключей Google/u, state);
+    assert.deepEqual(buttons(show({ configured: false, readOnly: true, status: status({ state }) })), [], state);
+  }
   assert.match(show({ status: status({ state: "none" }) }), /Почта не подключена/u);
   // Неизвестный ключ из базы на экран не попадает.
   const odd = show({ status: status({ errorCode: "some_new_code" }) });

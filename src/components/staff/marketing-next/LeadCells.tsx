@@ -7,15 +7,8 @@ import { LeadChannelCorrection } from "@/components/staff/profile/LeadChannelCor
 import { LEAD_CHANNEL_AI_NOTE, LEAD_CHANNEL_BASES, LEAD_CHANNELS, type LeadChannelRead } from "@/lib/lead-channel-contract";
 import type { MarketingLeadRow } from "@/lib/marketing-contract";
 import { formatIsoDay, formatMinor } from "@/lib/marketing-view";
-import { source as sourceWord } from "@/lib/v3/wording";
 
 export const PAID_SOURCE = { case: "по платежам дела", gate: "подтверждено вручную", report: "по записи отчёта" } as const;
-
-/** Канал связи: ручной и автоматический WhatsApp — одна строка «WhatsApp» (план «Маркетинга» §3.1). */
-export function connectionWord(sourceKey: string): string {
-  const word = sourceKey === "whatsapp_manual" ? "WhatsApp" : sourceWord(sourceKey) ?? sourceKey;
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
 
 /**
  * «Откуда узнал»: слово канала, чем подтверждён, и у «Не известно» тихое «Указать» (то же `staff_correction`, что «Исправить»
@@ -45,7 +38,7 @@ export function DealCell({ row }: Readonly<{ row: MarketingLeadRow }>) {
   const { paid } = row;
   return (
     <span className="block min-w-0 tabular-nums">
-      <span className="block">{row.contractSignedOn ? `Договор ${formatIsoDay(row.contractSignedOn)}` : <span className="text-fg-3">Договора нет</span>}</span>
+      <span className="block">{row.contractSignedOn ? `Договор ${formatIsoDay(row.contractSignedOn)}` : <span className="text-fg-3"><span aria-hidden="true">—</span><span className="sr-only">договора нет</span></span>}</span>
       {row.contractLinkedManually ? <span className="block t-meta text-fg-3">связано вручную</span> : null}
       {paid ? (
         <span className="mt-0.5 flex items-center gap-1.5">

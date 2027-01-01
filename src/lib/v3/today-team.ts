@@ -13,7 +13,7 @@ import type { CaseChatThreadRow } from "../platform-case-chat-contract.ts";
 import type { StaffParticipant, StaffTask } from "../platform-staff-task-contract.ts";
 import type { StudentCaseQueueRow } from "../platform-student-case-queue-contract.ts";
 import { dayInOrganizationTimezone } from "../platform-task-deadline.ts";
-import { admissionsStageTitle, salesStageTitle } from "./stages.ts";
+import { caseStageTitle, salesStageTitle } from "./stages.ts";
 import { taskIsOpen } from "./task-queue.ts";
 import { isCallbackTaskTitle } from "./telephony-dial.ts";
 import type { WaitingChat } from "./today-inbox.ts";
@@ -101,7 +101,7 @@ export function todayStages(rows: readonly TodayRows[]): ReadonlyMap<string, str
     if (read.source === "leads" || read.source === "requests") {
       for (const { id, stageKey, workflow } of read.leads) if (stageKey !== "new" || workflow.currentOwnerMembershipId) add(id, salesStageTitle(stageKey));
     } else if (read.source === "students" || read.source === "handoffs") {
-      for (const row of read.students) add(row.studentCaseId, admissionsStageTitle(row.pipelineStage, row.admissionsDirection));
+      for (const row of read.students) add(row.studentCaseId, caseStageTitle(row));
     }
   }
   return stages;

@@ -48,6 +48,7 @@ const sharedLoad = loader({});
 const { salesExcelSummary, salesManagerKey } = sharedLoad("src/lib/sales-excel-summary.ts");
 const { salesSheetData } = sharedLoad("src/components/staff/sales-next/sales-next-excel.ts");
 const { parseSalesEvoRates, parseSalesEvoRatesUpdatedAt, parseSalesRateInput, salesConvertMinor, salesRateText } = sharedLoad("src/lib/sales-evo-rate.ts");
+const { salesRateDoubt } = sharedLoad("src/components/staff/sales-next/sales-rate-check.ts");
 const { salesRowData } = sharedLoad("src/components/staff/sales-next/sales-next-rows.ts");
 
 const ORG = "10000000-0000-4000-8000-000000000332";
@@ -247,6 +248,7 @@ test("the sales table carries the owner's columns as stored, the debt is cost - 
   assert.deepEqual([row.country, row.university, row.program, row.intake, row.status, row.manager], ["Китай", "Тестовый университет", "Тестовая программа", "Осень 2026", "Оплачено частично", "Тестовый Менеджер А"]);
   assert.equal(row.debtMinor, 60000);
   assert.match(row.remainder, /600 USD/u);
+  assert.match(salesRowData(saleRow({ serviceCostMinor: 190050 }), ctx).remainder.replace(/\u00a0/gu, " "), /1 500,50 USD/u, "копейки — двумя знаками, как на карточке (п. 50)");
   const noCost = salesRowData(saleRow({ serviceCostMinor: null, serviceCostCurrency: null }), ctx);
   assert.equal(noCost.debtMinor, null, "no cost - no debt number");
   const other = salesRowData(saleRow({ paidCurrency: "KGS", paidMinor: 4375000 }), ctx);
@@ -375,6 +377,20 @@ test("«Курс EVO» (11.12.2026): the form reads «87,5», the server answer 
   assert.equal(parseSalesEvoRatesUpdatedAt(null), null);
   assert.equal(salesRateText({}, false), null, "no rate and no foreign payment - no line");
   assert.match(salesRateText(null, true), /не прочитан/u);
+});
+
+test("«Курс EVO»: a rate far from the previous or the usual one is asked about before it is saved", () => {
+  // Проверка 30.12.2026, №52: 1 RUB = 0,0001 сом сохранялось молча.
+  assert.equal(salesRateDoubt("USD", "88", 87.5), null);
+  assert.equal(salesRateDoubt("USD", "87,5", 87.5), null);
+  assert.equal(salesRateDoubt("USD", "8,75", 87.5), "Прежний курс 1 USD = 87,5 сом. Сохранить 8,75?");
+  assert.equal(salesRateDoubt("EUR", "130", 100), "Прежний курс 1 EUR = 100 сом. Сохранить 130?");
+  assert.equal(salesRateDoubt("RUB", "0,0001", undefined), "Обычно 1 RUB — от 0,5 до 2,5 сом. Сохранить 0,0001?");
+  assert.equal(salesRateDoubt("RUB", "1,1", undefined), null);
+  assert.equal(salesRateDoubt("KZT", "0,17", undefined), null);
+  assert.equal(salesRateDoubt("CNY", "12,2", 12), null);
+  // Неразборчивый ввод не спрашивается: его отклонит сохранение.
+  assert.equal(salesRateDoubt("USD", "восемьдесят", 87.5), null);
 });
 
 test("admissions staff with only lead.read never get «Финансы»; their «Динамика по дням» stays under «Сегодня» with its own links", () => {

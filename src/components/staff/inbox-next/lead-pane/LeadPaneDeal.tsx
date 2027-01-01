@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { saleConditionsOverpayment } from "@/components/staff/blocks/overpayment";
 import { StageChip } from "@/components/staff/blocks/StatusChip";
 import { LEAD_SALE_CONDITION_GROUP_KEYS, type LeadSaleConditions } from "@/lib/lead-sale-conditions-contract";
 import { saveLeadSaleConditionsGroupAction } from "@/lib/platform-sales-actions";
@@ -24,14 +25,27 @@ export function LeadPaneDeal({ leadId, conditions, rows, stage, profileHref, onS
   profileHref: string | null;
   onSaved: (conditions: LeadSaleConditions) => void;
 }>) {
+  /** Поля группы, как их отправляет запись. null — правка неверна. */
+  function groupBody(edit: ConditionsEdit): FormData | null {
+    const values = conditions && conditionsFormValues(conditions, edit);
+    if (!values) return null;
+    const body = new FormData();
+    for (const key of LEAD_SALE_CONDITION_GROUP_KEYS[edit.group]) body.set(key, values[key]);
+    return body;
+  }
+
+  // Стоимость ниже оплаченного — тот же вопрос, что на карточке лида (проверка 30.12.2026, №14), по тем же полям.
+  function overpayment(form: FormData): string | null {
+    const body = groupBody(editFromForm("sale", form));
+    return body && saleConditionsOverpayment(body);
+  }
+
   async function save(edit: ConditionsEdit, requestId: string): Promise<string | null> {
     if (!conditions) return CONDITIONS_REFUSALS.unavailable;
-    const values = conditionsFormValues(conditions, edit);
-    if (!values) return CONDITIONS_REFUSALS.invalid;
-    const body = new FormData();
+    const body = groupBody(edit);
+    if (!body) return CONDITIONS_REFUSALS.invalid;
     body.set("lead_id", leadId); body.set("expected_revision", String(conditions.revision));
     body.set("request_id", requestId); body.set("field_group", edit.group);
-    for (const key of LEAD_SALE_CONDITION_GROUP_KEYS[edit.group]) body.set(key, values[key]);
     const result = await saveLeadSaleConditionsGroupAction({ status: "idle", requestId, leadId: null, revision: null }, body);
     if (result.status === "saved" && result.revision !== null) { onSaved(applyConditionsEdit(conditions, edit, Number(result.revision))); return null; }
     return result.status === "idle" || result.status === "saved" ? CONDITIONS_REFUSALS.unavailable : CONDITIONS_REFUSALS[result.status];
@@ -55,6 +69,7 @@ export function LeadPaneDeal({ leadId, conditions, rows, stage, profileHref, onS
         return (
           <LeadPaneInlineEdit key={row.key} label={row.label} value={row.value} editable={row.editable} testId={`v3-lead-pane-${row.key}`}
             fields={group === "sale" ? <ServiceFields conditions={conditions} /> : group === "conditions" ? <BudgetFields conditions={conditions} /> : <WishesFields conditions={conditions} />}
+            question={group === "sale" ? overpayment : undefined}
             submit={(form, requestId) => save(editFromForm(group, form), requestId)} />
         );
       })}

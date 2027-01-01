@@ -164,6 +164,8 @@ test("existing command hook keeps the original request payload after an unknown 
     if (id === "@/lib/v3/staff-roles-contract") return { STAFF_ROLES_INITIAL_STATE: { status: "idle", message: "" } };
     // Сообщение панели «Нового вида» о незавершённом запросе: на странице (как здесь) контекста нет, хук ничего не делает.
     if (id === "./staff-sheet-lock") return { useStaffSheetLock: () => undefined };
+    // Сброс формы проверяется в браузере (tests/staff-qa-screens-ui.test.mjs); здесь только хук.
+    if (id === "@/components/staff/blocks/keep-form-values") return { keepFormValues: () => undefined };
     if (id === "@/lib/staff-roles-actions") return { staffRolesAction: async (_, form) => {
       attempts.push([...form.entries()]);
       return attempts.length === 1 ? { status: "error", outcome: "unknown" } : saved(8);
@@ -188,7 +190,6 @@ const textOf = (node) => node === null || node === undefined || typeof node === 
 test("a saved assignment command shows the server readback, never its reset draft or version jargon", () => {
   const harness = editorHarness();
   let form = formOf(harness.render(props()));
-  assert.equal(form.keepDraftOnReset, true, "a failed command keeps the reviewed selects instead of the form's reset defaults");
   assert.equal(form.children(true, saved(8)), null, "no draft rows (and no empty «Выберите роль») beside the saved message");
   assert.notEqual(form.children(true, { status: "error", outcome: "unknown" }), null, "an unknown outcome keeps the original command visible");
 
@@ -220,14 +221,6 @@ test("a saved assignment command shows the server readback, never its reset draf
   }
   const editorSource = readFileSync(componentPath, "utf8");
   assert.doesNotMatch(editorSource, /подтверждения версии|Ожидаем актуальные данные/u);
-});
-
-test("the reset guard is opt-in and only cancels the form's own reset", () => {
-  const source = readFileSync(new URL("../src/components/staff/settings/StaffRoleForms.tsx", import.meta.url), "utf8");
-  assert.match(source, /keepDraftOnReset = false/u);
-  assert.match(source, /if \(!keepDraftOnReset \|\| !form\) return;/u);
-  assert.match(source, /form\.addEventListener\("reset", preserveDraft\)/u);
-  assert.match(source, /return \(\) => form\.removeEventListener\("reset", preserveDraft\)/u);
 });
 
 // StaffSection with its import boundaries replaced; element tree only.

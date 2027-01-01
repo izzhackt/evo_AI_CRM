@@ -29,7 +29,7 @@ async function load(entries, { stubFileManager = false } = {}) {
 }
 
 // Модель таблицы тянет клиентский `FileManager` (React): ей нужны от него только корень и вложенность — подставляем заглушку.
-const { filesModel } = (await load(["src/components/staff/knowledge/next/files-model.ts"], { stubFileManager: true })).m0;
+const { filesModel, folderAddress, folderFromAddress } = (await load(["src/components/staff/knowledge/next/files-model.ts"], { stubFileManager: true })).m0;
 const { readKnowledgeCaseDocuments } = (await load(["src/lib/v3/knowledge-source.ts"])).m0;
 
 const CASE_ID = "30000000-0000-4000-8000-000000000003";
@@ -47,8 +47,8 @@ function version(id, over = {}) {
   };
 }
 
-function slot(id, currentVersionId, versions) {
-  return { documentSlotId: id, currentVersionId, versions };
+function slot(id, currentVersionId, versions, requirementLabel = `Пункт ${id}`) {
+  return { documentSlotId: id, requirementLabel, currentVersionId, versions };
 }
 
 test("student folder reads current finalized versions of one case, not the whole queue", async () => {
@@ -58,7 +58,7 @@ test("student folder reads current finalized versions of one case, not the whole
     return {
       slots: [
         // Текущая версия — вторая; старая версия в список не попадает.
-        slot("s1", "v2", [version("v1"), version("v2")]),
+        slot("s1", "v2", [version("v1"), version("v2")], "Паспорт"),
         slot("s2", null, []),
         slot("s3", "v3", [version("v3", { storageFinalized: false })]),
         slot("s4", "v4", [version("v4", { downloadReady: false })]),
@@ -68,6 +68,8 @@ test("student folder reads current finalized versions of one case, not the whole
   });
   assert.deepEqual(asked, [CASE_ID]);
   assert.deepEqual(documents.map((item) => item.versionId), ["v2", "v4"]);
+  // Имя файла само по себе не говорит, что это: рядом пункт чек-листа.
+  assert.deepEqual(documents.map((item) => item.name), ["Паспорт · v2.pdf", "Пункт s4 · v4.pdf"]);
   assert.equal(documents[0].caseId, CASE_ID);
   assert.equal(documents[0].size, "2 КБ");
   assert.equal(documents[0].downloadReady, true);
@@ -96,4 +98,16 @@ test("search finds a student folder by name and files of loaded folders", () => 
   assert.deepEqual(byFolder.entries.map((entry) => entry.name), ["Бекзат"]);
   const byFile = filesModel(folders, [file], null, "Паспорт");
   assert.deepEqual(byFile.entries.map((entry) => entry.name), ["Паспорт.pdf"]);
+});
+
+test("the open folder is kept in the address, by id only, beside the other parameters", () => {
+  const folders = [{ id: "company" }, { id: `student-${CASE_ID}` }];
+  const page = { pathname: "/knowledge", search: "?section=documents" };
+  const address = folderAddress(page, `student-${CASE_ID}`);
+  assert.equal(address, `/knowledge?section=documents&documentFolder=student-${CASE_ID}`);
+  assert.equal(folderFromAddress(folders, new URLSearchParams(address.split("?")[1])), `student-${CASE_ID}`, "a reload opens the same folder");
+  assert.equal(folderAddress({ pathname: "/documents", search: "?documentFolder=company" }, null), "/documents", "the root has no parameter");
+  assert.equal(folderAddress({ ...page, search: "?documentFolder=company" }, `student-${CASE_ID}`), `/knowledge?documentFolder=student-${CASE_ID}`);
+  assert.equal(folderFromAddress(folders, new URLSearchParams("documentFolder=student-unknown")), null, "an unknown or closed folder opens the root");
+  assert.equal(folderFromAddress(folders, new URLSearchParams("section=documents")), null);
 });

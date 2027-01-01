@@ -34,6 +34,8 @@ export const LINK_ICONS = {
   documents: "file-text",
   knowledge: "book-open",
   marketing: "megaphone",
+  // «Партнёры» (B2B): письма организациям.
+  partners: "send",
   // «Финансы» (26.10.2026): банкнота — свой знак; кошелёк занят отделом «Продажи».
   finance: "banknote",
   "ai-agents": "sparkles",

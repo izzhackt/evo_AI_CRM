@@ -72,7 +72,8 @@ export async function SalesRegisterNextView({ actor, query, dynamics = null, tab
         planMonth: month && !hasFilters ? reportMonth : null, filtered: hasFilters, undatedHref: page.saleSliceHref("undated"), rateEditable: page.canTarget, managerName }) : null}
       summaryActions={workspace && !archiveView ? { planForm, importHref, rates: page.canTarget ? rates : null, unavailable: page.managementUnavailable } : null}
       saved={savedRow ? { name: savedRow.applicantName, facts: `${dateLabel(savedRow.signingDate)} · ${salesMoney(savedRow.serviceCostMinor, savedRow.serviceCostCurrency) ?? "Не уточнено"}`,
-        caseCreated: page.savedCaseId !== null, openHref: page.canOpenSavedCase && page.savedCaseId ? `/profile?case=${encodeURIComponent(page.savedCaseId)}` : savedRow.leadId ? `/profile?id=${encodeURIComponent(savedRow.leadId)}` : null } : null}
+        caseCreated: page.savedCaseId !== null, open: page.canOpenSavedCase && page.savedCaseId ? { href: `/profile?case=${encodeURIComponent(page.savedCaseId)}`, label: "Открыть дело" }
+          : savedRow.leadId ? { href: `/profile?id=${encodeURIComponent(savedRow.leadId)}`, label: "Открыть лида" } : null } : null}
       failure={workspace ? null : { text: searchQuery === null ? "Введите поисковый запрос до 200 символов без переносов строк." : valid ? "Не удалось загрузить отчёт. Проверьте подключение и повторите загрузку." : "Проверьте год, месяц и номер страницы.",
         link: { href: SALES_REPORT_HREF, label: "Открыть текущий месяц" } }}
       archive={workspace && archiveView ? salesArchiveText(workspace.totalCount, yearOnly, Boolean(searchQuery || query.manager || query.direction || query.review)) : null}

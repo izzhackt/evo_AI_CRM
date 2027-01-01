@@ -8,6 +8,7 @@ import { SALES_WITHDRAWAL_KINDS } from "@/lib/platform-sales-register-contract";
 import type { SalesWithdrawalActionState } from "@/lib/sales-withdrawal-contract";
 import { salesWithdrawalChoice, salesWithdrawalMessage, salesWithdrawalSaved } from "@/lib/v3/wording";
 import { useAnchoredPopover } from "./queue/useAnchoredPopover";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 /**
  * «Убрать» / «Вернуть» (слова владельца 18.10, миграция 307). Действие — кнопка, не ссылка.
@@ -70,7 +71,7 @@ export function SalesWithdrawalControl({ record, name, withdrawn, requestId, ali
       </button>
       <div id={menu.popoverId} popover="auto" style={menu.popoverStyle} role="dialog" aria-label={`Убрать из продаж: ${label}`}
         className={`v3-anchored ${align === "end" ? "v3-anchored-end " : ""}w-72 max-w-[calc(100vw-1rem)] rounded-ctl border border-border bg-surface p-3 text-left text-fg shadow-evo-lg`}>
-        <form action={dispatch} className="space-y-3">
+        <form ref={keepFormValues} action={dispatch} className="space-y-3">
           {identity(false)}
           <fieldset className="space-y-0.5">
             <legend className="mb-1 t-item text-fg">Убрать из продаж</legend>

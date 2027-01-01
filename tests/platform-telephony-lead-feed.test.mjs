@@ -531,7 +531,8 @@ test("wiring: the route file, the source, the page and the migration agree", () 
   assert.match(page, /leadSales && tab === "overview" && view && view\.details\.routeTarget\.leadId/u);
   assert.match(page, /readLeadCalls\(actor, view\.details\.routeTarget\.leadId, leadCallsWindow\(view\.notes\.page, noteCursor\)\)/u);
   assert.match(page, /calls: leadCalls,/u);
-  assert.match(parts, /leadFeed\(input\.notes\.rows, events, firstNotesPage, callRows\)/u);
+  // Пятым идут события CRM того же окна (этап, ответственный, задачи) — их проверяет tests/lead-card-feed-journal.test.mjs.
+  assert.match(parts, /leadFeed\(input\.notes\.rows, events, firstNotesPage, callRows, journal\)/u);
   assert.match(parts, /!preview && item\.call\.resultEditable/u, "a role preview writes nothing");
   // The client control talks to the one route with a same-origin POST.
   assert.match(control, /fetch\(`\/api\/v3\/telephony\/calls\/\$\{callId\}\/result`, \{\s*method: "POST"/u);

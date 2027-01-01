@@ -83,7 +83,12 @@ test("Lead 360 (Э8.4): «Договор и оплата» exists for whoever ha
   assert.equal(resolveTab("money", false, profileTabAccess(none, { financeConfirm: false, gateForms: false }), false), "overview");
   // «История» — журнал дела: у лида без дела её нет (события лида — «Лента» на «Обзоре»); «Анкета» — только с содержимым.
   assert.ok(!keys(false, profileTabAccess(none, { financeConfirm: false, gateForms: false })).includes("history"));
-  assert.ok(keys(true, profileTabAccess({ ...none, studentProfile: true }, { financeConfirm: false, gateForms: false })).includes("history"));
+  // У читающего без права на дело (продажи у переданного лида, п. 42 проверки 31.12) вкладки тоже нет: журнал ему не
+  // отвечает, а «Событий нет» было бы неправдой. Тот, кто дело читает, видит «Историю».
+  const studentAccess = profileTabAccess({ ...none, studentProfile: true }, { financeConfirm: false, gateForms: false });
+  assert.ok(tabsFor(true, studentAccess, true).some((tab) => tab.key === "history"));
+  assert.ok(!keys(true, studentAccess).includes("history"));
+  assert.equal(resolveTab("history", true, studentAccess, false), "overview", "an old ?tab=history address opens the overview");
   assert.ok(!tabsFor(false, none, false, false).some((tab) => tab.key === "anketa"));
   assert.ok(tabsFor(false, none, false, true).some((tab) => tab.key === "anketa"));
   // Переданный лид (есть дело): без прав на финансы и договор вкладки нет, пока нет форм подтверждения.
@@ -275,11 +280,11 @@ test("the report after «Оформить продажу»: the saved sale says 
   const banner = text(saved.slice(saved.indexOf('id="saved-sale-title"') - 80, saved.indexOf('id="saved-sale-title"') + 700));
   assert.match(banner, /Продажа добавлена Дело студента создано и передано куратору\. Айжан Примерова/u);
   assert.match(saved, /<a [^>]*href="\/profile\?case=15151515-5555-4555-8555-000000000001"[^>]*>Открыть дело<\/a>/u);
-  // Роль без права читать дела (Sales): «Дело создано» остаётся, но «Открыть дело» ведёт в лид — карточка дела ей «не найдена».
+  // Роль без права читать дела (Sales): «Дело создано» остаётся, но кнопка ведёт в лид и так и называется — карточка дела ей «не найдена».
   const sales = pages.get("report-saved-case-sales");
   assert.match(text(sales), /Продажа добавлена Дело студента создано и передано куратору\./u);
   assert.doesNotMatch(sales, /href="\/profile\?case=/u);
-  assert.match(sales, /<a [^>]*href="\/profile\?id=[0-9a-f-]+"[^>]*>Открыть дело<\/a>/u);
+  assert.match(sales, /<a [^>]*href="\/profile\?id=[0-9a-f-]+"[^>]*>Открыть лида<\/a>/u);
   // Адрес без дела (прежняя ссылка) о деле ничего не обещает.
   assert.doesNotMatch(text(pages.get("report-saved")), /Дело студента создано/u);
   // Форма кладёт дело в адрес после сохранения и предупреждает о нём до него.
@@ -367,7 +372,7 @@ test("rendered Lead 360 (Э8.4): feed and groups in the work column, only facts 
   assert.match(text(page), /Лента Новая заметка Добавить заметку Встреча прошла.*? Санжар Эскизов · 23\.09 16:15 Назначили встречу.*? Квалифицирован:.*? Лид создан · сайт 05\.09 11:00/u);
   // Порядок чтения (и телефона), как у дела: «Сведения», «Передача», лента, группы правки.
   // Дата появления — «05.09» (этот год), без «.2026».
-  assert.match(text(page), /Сведения Ответственный Санжар Эскизов Источник сайт · 05\.09 Контакты \+996 000 000 002 lead@example\.invalid Последний контакт 23\.09 16:15 · заметка Передача договор и первый платёж не подтверждены Подтвердить договор и оплату Лента .*? Лид создан · сайт 05\.09 11:00 Данные лида/u);
+  assert.match(text(page), /Сведения Ответственный Санжар Эскизов Источник сайт · 05\.09 Контакты \+996 000 00 00 02 lead@example\.invalid Последний контакт 23\.09 16:15 · заметка Передача договор и первый платёж не подтверждены Подтвердить договор и оплату Лента .*? Лид создан · сайт 05\.09 11:00 Данные лида/u);
   assert.doesNotMatch(page, /05\.09\.2026/u);
   assert.match(page, /<a href="tel:\+996000000002" class="flex min-h-11/u);
   // До первого доказательства «Передача» — одна строка, не пять прочерков; первый факт — полоса.
@@ -796,9 +801,7 @@ test("failure and vocabulary copy after review: nothing claims an outcome the co
   const agreement = read("src/components/staff/profile/CaseAgreementBlock.tsx");
   assert.match(agreement, /"Разбить на транши"/u);
   assert.doesNotMatch(agreement, /Разбить на части/u);
-  // «Источник» / «Откуда узнал» в форме те же, что в «Сведениях» Lead 360 и в «Маркетинге».
-  const manual = read("src/components/staff/ManualLeadForm.tsx");
-  assert.match(manual, /<span className=\{fieldLabelCls\}>Источник<\/span>/u);
-  assert.match(manual, /<span className=\{fieldLabelCls\}>Откуда узнал<\/span>/u);
+  // «Источник» / «Откуда узнал» в форме те же, что в «Сведениях» Lead 360 и в «Маркетинге»: подписи формы проверяет
+  // отрисовка в tests/v3-e8-critical-fixes.test.mjs.
   assert.match(read("src/lib/v3/requests-view.ts"), /all: "Включая разобранные"/u);
 });

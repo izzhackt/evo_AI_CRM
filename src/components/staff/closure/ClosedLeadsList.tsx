@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { ClosedLeadsPage } from "@/lib/platform-closure-contract";
 import { closureWords, leadStage } from "@/lib/v3/wording";
 
@@ -21,6 +22,7 @@ export function ClosedLeadsList({
   nextHref,
   paged,
   leadHref,
+  testIds,
 }: Readonly<{
   page: ClosedLeadsPage | null;
   /** Просмотр роли: строки без «Вернуть в работу». */
@@ -31,6 +33,8 @@ export function ClosedLeadsList({
   /** Это не первая страница. */
   paged: boolean;
   leadHref: (leadId: string) => string;
+  /** Тестовые лиды этой страницы: у них метка «Тест», в число над списком они не входят (№46). */
+  testIds?: ReadonlySet<string> | null;
 }>) {
   if (page === null) {
     return (
@@ -56,6 +60,7 @@ export function ClosedLeadsList({
                 <Link href={leadHref(row.leadId)} className="t-item inline-flex min-h-11 items-center break-words text-fg underline-offset-4 hover:underline">
                   {row.name ?? "Лид без имени"}
                 </Link>
+                {testIds?.has(row.leadId) ? <LeadTestBadge className="ml-1.5" /> : null}
                 {/* Заголовок уже говорит «Закрытые»: сразу причина и дата, ниже — факты, затем возврат. */}
                 <ClosedLine
                   kind="lead"

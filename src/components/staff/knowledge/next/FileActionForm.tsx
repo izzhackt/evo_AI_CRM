@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { QUEUE_CONFIRM } from "@/components/staff/queue/queue-buttons";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 import type { PlatformCompanyFileActionState } from "@/lib/platform-company-file-actions";
 
 import { ACTION_MESSAGE, initialActionState, useRefreshAfterMutation } from "../../FileManager";
@@ -41,7 +42,7 @@ export function FileActionForm({ action, requestId, itemKind, itemId, hidden, su
   const { asking, questionId, trigger, confirm: confirmButton, ask } = useConfirmStep();
   const locked = pending || state.status === "saved";
   return (
-    <form action={run} className="grid gap-3" aria-busy={pending} data-testid={testId}>
+    <form ref={keepFormValues} action={run} className="grid gap-3" aria-busy={pending} data-testid={testId}>
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <input type="hidden" name="request_id" value={state.requestId} />
       <fieldset disabled={locked} className="grid min-w-0 gap-3 border-0 p-0">{children}</fieldset>

@@ -12,6 +12,7 @@ import { UniversityEditor, UniversityReviewForm } from "@/components/staff/unive
 import { UniversityBatchReview } from "@/components/staff/universities/UniversityBatchReview";
 import { universityBatchRows } from "@/lib/server/university-catalog-batch";
 import { requireV3PageActor } from "@/lib/platform-guards";
+import { bishkekDay } from "@/lib/platform-organization-time";
 import type { UniversityContent } from "@/lib/platform-university-catalog";
 import { readStaffUniversities, readUniversityDrafts, readUniversityManageDraftPage, readUniversityBatchSnapshot, reviewedUniversityTemplates } from "@/lib/v3/university-source";
 import { parseManageRoute, parseManageListContext, manageListHref, manageListContext, manageEditorHref } from "@/lib/university-manage-contract";
@@ -33,7 +34,7 @@ export default async function UniversityManagePage({ searchParams }: { searchPar
   const listIndex = parseManageListContext(listContext) ?? { q: "", cursor: null };
   const draftId = mode === "draft" ? value : null;
   const editId = mode === "edit" ? value : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = bishkekDay();
   const back = <Link className={BACK} href={manageListHref(listIndex)}><Icon name="arrow-left" size={16} />Управление каталогом</Link>;
   if (draftId) {
     let drafts;

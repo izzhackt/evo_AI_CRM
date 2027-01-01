@@ -12,6 +12,7 @@ import {
   type PlatformLeadAdmissionsGateAction,
   type PlatformLeadAdmissionsGateMutationInput,
 } from "./platform-student-handoff";
+import { SALES_CURRENCIES } from "./platform-sales-register-contract";
 import { exactActionStringFields } from "./server/action-form-fields";
 
 const REQUEST_UUID_PATTERN =
@@ -103,14 +104,16 @@ function optionalText(
 
 function amount(value: string): number | null | undefined {
   if (value.length === 0) return null;
+  // Копейки — через точку или запятую, как во всех денежных формах.
+  const typed = value.replace(",", ".");
   if (
-    !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(value) ||
-    Number(value) <= 0 ||
-    Number(value) > 999999999999.99
+    !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(typed) ||
+    Number(typed) <= 0 ||
+    Number(typed) > 999999999999.99
   ) {
     return undefined;
   }
-  return Number(value);
+  return Number(typed);
 }
 
 function gateAction(value: string): PlatformLeadAdmissionsGateAction | null {
@@ -134,8 +137,8 @@ function parseGateInput(
   const rawCurrency = field(fields, "currency");
   const currency = rawCurrency.length === 0
     ? null
-    : /^[A-Za-z]{3}$/.test(rawCurrency)
-      ? rawCurrency.toUpperCase()
+    : (SALES_CURRENCIES as readonly string[]).includes(rawCurrency)
+      ? rawCurrency
       : undefined;
   const dueDate = optionalDate(field(fields, "due_date"));
   const receivedDate = optionalDate(field(fields, "received_date"));

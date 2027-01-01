@@ -267,6 +267,12 @@ const replies = [
 ];
 export async function loadQuickRepliesAction() { window.__harness.actions.push("quick-replies"); return replies; }
 export async function loadCaseChatQuickRepliesAction() { window.__harness.actions.push("case-quick-replies"); return replies; }`;
+  // Правка условий в панели лида: запись только запоминается, новая версия — следующая.
+  const salesStub = `
+export async function saveLeadSaleConditionsGroupAction(previous, form) {
+  (window.__harness.conditionSaves ??= []).push(Object.fromEntries(form));
+  return { status: "saved", requestId: previous.requestId, leadId: form.get("lead_id"), revision: String(Number(form.get("expected_revision")) + 1) };
+}`;
   const plugin = {
     name: "chats-next-harness",
     setup(build) {
@@ -285,7 +291,11 @@ export async function loadCaseChatQuickRepliesAction() { window.__harness.action
         if (args.path.endsWith("platform-provider-actions.ts")) return { contents: whatsappStub, loader: "ts", resolveDir: ROOT };
         if (args.path.endsWith("inbox-quick-replies-actions.ts")) return { contents: quickRepliesStub, loader: "ts", resolveDir: ROOT };
         const names = [...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+([A-Za-z0-9_$]+)/gu)].map((match) => match[1]);
-        return { contents: names.map((name) => `export async function ${name}() { window.__harness.errors.push("server action ${name}"); throw new Error("chats-next harness: server action ${name} is not available"); }`).join("\n"), loader: "ts" };
+        const refused = (list) => list.map((name) => `export async function ${name}() { window.__harness.errors.push("server action ${name}"); throw new Error("chats-next harness: server action ${name} is not available"); }`).join("\n");
+        if (args.path.endsWith("platform-sales-actions.ts")) {
+          return { contents: `${salesStub}\n${refused(names.filter((name) => name !== "saveLeadSaleConditionsGroupAction"))}`, loader: "ts", resolveDir: ROOT };
+        }
+        return { contents: refused(names), loader: "ts" };
       });
     },
   };

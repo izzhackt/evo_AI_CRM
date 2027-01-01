@@ -209,3 +209,20 @@ test("записанное показано как есть; готовым ус
   assert.equal(await sold.next.count(), 0);
   assert.equal(await sold.todayButton.count(), 0);
 });
+
+test("«Оплачено» больше стоимости записывается только после «Да, сохранить»", async (t) => {
+  const view = await open(t);
+  if (!view) return;
+  await view.cost.fill("1000");
+  await view.currency.selectOption("USD");
+  await view.paid.fill("1500");
+  await view.paidCurrency.selectOption("USD");
+  await view.sale.getByRole("button", { name: "Сохранить условия" }).click();
+  const question = view.sale.getByTestId("v3-save-confirm");
+  assert.match(await question.innerText(), /Переплата 500\sUSD/u);
+  assert.equal(await view.sent(), 0);
+  await question.getByRole("button", { name: "Да, сохранить" }).click();
+  await view.page.waitForFunction(() => window.__sent.length === 1);
+  assert.equal((await view.page.evaluate(() => window.__sent[0])).paid_minor, "150000");
+  assert.equal(await question.count(), 0);
+});

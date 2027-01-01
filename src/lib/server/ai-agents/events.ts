@@ -4,6 +4,7 @@ import {
   type AiAgentRunStatus,
   type AiAgentUiEvent,
 } from "../../ai-agents/contract.ts";
+import { stripAiAgentPartner } from "../../ai-agents/partner-context.ts";
 
 /*
  * События сессии Claude → хроника для интерфейса (контракт §C.2.3). Чистые
@@ -117,7 +118,7 @@ export function convertSessionEvent(
 
   switch (type) {
     case "user.message":
-      return { id, at, kind: "user", text: stripAiAgentAuthorityNote(eventText(event.content)) };
+      return { id, at, kind: "user", text: stripAiAgentPartner(stripAiAgentAuthorityNote(eventText(event.content))) };
     case "agent.message": {
       const text = eventText(event.content);
       return text.trim() ? { id, at, kind: "agent", text } : null;

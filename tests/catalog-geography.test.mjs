@@ -249,7 +249,7 @@ test("refusals: only known 283 names become reasons, and words follow the operat
   assert.match(geographyMessage("city_upsert", "invalid", "photo_missing"), /Ничего не сохранено/u);
   assert.match(geographyMessage("city_publish", "invalid", "city_incomplete"), /для публикации нужны фото/u);
   assert.match(geographyMessage("cost_upsert", "forbidden", "admin_required"), /Вид источника у строки агентства/u);
-  assert.match(geographyMessage("cost_publish", "rejected", null), /после подтверждения системного Admin/u);
+  assert.match(geographyMessage("cost_publish", "rejected", null), /после подтверждения администратора/u);
   assert.match(geographyMessage("city_upsert", "rejected", null), /карточка должна остаться полной/u);
   assert.doesNotMatch(geographyMessage("city_upsert", "rejected", null), /агентства/u);
   assert.match(geographyMessage("fx_rate_set", "invalid", null), /Курс не сохранён/u);

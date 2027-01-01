@@ -11,6 +11,7 @@ import { universityTemplateSourceUrl } from "@/lib/university-template-upload-cl
 import { parseUniversityTemplateSourcePreview, type UniversityTemplateSourcePreview, type UniversityTemplatePreviewSlot } from "@/lib/university-template-preview";
 import { universityFormActionMessage, universityFormSourceLabel, universityFormManagement as words, universityFormWorkspace as shared } from "@/lib/v3/wording";
 import { FORM_PRIMARY, FORM_SECONDARY } from "./form-buttons";
+import { keepFormValues } from "@/components/staff/blocks/keep-form-values";
 
 const control = "min-h-11 w-full rounded-ctl border border-control-edge bg-surface px-3 py-2 text-base text-fg";
 const dates = new Set(["date_of_birth", "passport_expiry_date", "desired_start_date"]);
@@ -92,7 +93,7 @@ export function UniversityFormMappingEditor({ catalogId, templateId, revision, v
     <div className="max-w-2xl space-y-2"><h3 id={`${id}-title`} className="t-section text-fg">{readOnly ? words.savedMapping : words.edit}</h3>
       <p className="text-sm leading-6 text-fg-2">{readOnly ? words.reviewExplanation : words.editExplanation}</p>
       <p className="text-sm leading-6 text-fg-2">{words.excerptExplanation}</p></div>
-    <form action={readOnly ? undefined : submit} aria-busy={pending} className="space-y-5">
+    <form ref={keepFormValues} action={readOnly ? undefined : submit} aria-busy={pending} className="space-y-5">
       {!readOnly ? Object.entries({ operation: "save_mapping", template_id: templateId, request_id: requestId, expected_revision: String(revision),
         reason: words.mappingReason, mapping_id: mappingId, template_version_id: version.id, template_sha256: version.sha256,
         mime_type: version.mime_type, mappings: JSON.stringify(mappings) }).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />) : null}

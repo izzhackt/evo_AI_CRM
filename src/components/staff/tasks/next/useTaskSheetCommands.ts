@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { changePlatformAdmissionsTaskAction } from "@/lib/platform-admissions-task-actions";
 import { mutateStaffTaskAction } from "@/lib/platform-staff-task-actions";
 
-import { CASE_ERROR_COPY, STAFF_ERROR_COPY, caseChangeForm, staffEditForm, staffStatusForm, type DeadlineFieldValues } from "../task-commands";
+import { CASE_ERROR_COPY, REOPEN_REASON, STAFF_ERROR_COPY, caseChangeForm, staffEditForm, staffStatusForm, type DeadlineFieldValues } from "../task-commands";
 import type { TaskSheetData } from "./task-sheet-data";
 
 function deadlineFields(form: FormData): DeadlineFieldValues {
@@ -20,8 +20,8 @@ function deadlineFields(form: FormData): DeadlineFieldValues {
 
 /**
  * Команды панели задачи — те же, что у `TaskDetailPanel` прежнего вида: завершение (рабочая — с необязательным
- * результатом, по студенту — с обязательным) и «Перенести или передать» (исполнитель и срок; у задачи по студенту
- * ещё причина). Каждая — существующее серверное действие со своим ключом запроса и версией задачи; права проверяет
+ * результатом, по студенту — с обязательным), «Вернуть» выполненной задачи по студенту и «Перенести или передать»
+ * (исполнитель и срок; у задачи по студенту ещё причина). Каждая — существующее серверное действие со своим ключом запроса и версией задачи; права проверяет
  * сервер, здесь только состояние формы и слова отказа.
  */
 export function useTaskSheetCommands(data: TaskSheetData) {
@@ -63,6 +63,12 @@ export function useTaskSheetCommands(data: TaskSheetData) {
       CASE_ERROR_COPY, "Задача завершена.", () => setCompleteReason(""));
   }
 
+  async function reopen() {
+    if (pending || !caseTask) return;
+    await run(() => changePlatformAdmissionsTaskAction(caseIdle(), caseChangeForm(caseTask, { status: "open", reason: REOPEN_REASON })),
+      CASE_ERROR_COPY, "Задача снова в работе.");
+  }
+
   async function saveAssigneeDue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -77,7 +83,7 @@ export function useTaskSheetCommands(data: TaskSheetData) {
   }
 
   return {
-    error, notice, pending, complete, saveAssigneeDue,
+    error, notice, pending, complete, reopen, saveAssigneeDue,
     completionNote, setCompletionNote, completeReason, setCompleteReason, editReason, setEditReason, assignee, setAssignee,
   };
 }

@@ -56,6 +56,27 @@ test("search narrows the column by name or message", () => {
   assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, query: "нет такого" }).total, 0);
 });
 
+test("search keeps the leads the database found, and knows the column and channel words", () => {
+  const unsorted = parseSalesUnsorted(answer([row(1), row(2, { name: "Семён", channel: "instagram", last_text: null })]));
+  const found = (query, ids) => unsortedForBoard(unsorted, { ...WHOLE_BOARD, query }, ids).rows.map((item) => item.leadId);
+  // Номер знает только база: без её ответа по «0…» колонка ничего не находит.
+  assert.deepEqual(found("0701000111"), []);
+  assert.deepEqual(found("0701000111", new Set([ID(2)])), [ID(2)]);
+  assert.deepEqual(found("семен"), [ID(2)], "«е» и «ё» — одно");
+  assert.deepEqual(found("Instagram"), [ID(2)]);
+  assert.deepEqual(found("неразобр"), [ID(1), ID(2)]);
+  assert.deepEqual(found("раз"), [], "название колонки находится только от начала слова");
+});
+
+test("a test lead keeps its card in the column but is not in its number (№46)", () => {
+  const unsorted = parseSalesUnsorted(answer([row(1, { is_test: false }), row(2, { name: "Тестовая проверка", is_test: true })], { total: 1 }));
+  assert.deepEqual([unsorted.total, unsorted.rows.map((one) => one.isTest === true)], [1, [false, true]]);
+  // Поиск считает так же: найденный тестовый лид показан, а в числе его нет.
+  const found = unsortedForBoard(unsorted, { ...WHOLE_BOARD, query: "тестовая" });
+  assert.deepEqual([found.total, found.rows.length], [0, 1]);
+  assert.equal(unsortedForBoard(unsorted, { ...WHOLE_BOARD, query: "малайзия" }).total, 1);
+});
+
 test("a first-stage lead that nobody has is «Неразобранное», never «Лид распределён»", () => {
   assert.equal(isSalesUnsorted("new", null), true);
   assert.equal(isSalesUnsorted("new", ID(1)), false);

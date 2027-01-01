@@ -45,9 +45,12 @@ export async function Documents({
   actor,
   nextUi = false,
   documentListKey = null,
+  portalOpen = null,
 }: Readonly<{
   /** Ключ списка документов дела (`documentChecklistKey`) для «Новый документ». */
   documentListKey?: string | null;
+  /** Открыт ли Портал студента; null — не прочитано. */
+  portalOpen?: boolean | null;
   groups: readonly DocumentGroup[];
   uploadAccess: DocumentUploadAccess;
   studentCaseId: string | null;
@@ -125,5 +128,6 @@ export async function Documents({
     baselineChecklistRequestId,
     nextUi,
     documentListKey,
+    portalOpen,
   });
 }

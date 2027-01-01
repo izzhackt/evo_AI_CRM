@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
+  CATALOG_PREPARATION_COUNTRIES,
   catalogPreparationFailure,
   catalogPreparationRpcArgs,
   parseCatalogPreparationIntent,
@@ -94,4 +96,15 @@ test("refusals of the programme command map to the same closed list", () => {
   assert.equal(catalogPreparationFailure({ code: "22023", message: "catalog_preparation_request_conflict" }), "request_conflict");
   assert.equal(catalogPreparationFailure({ code: "42501", message: "catalog_preparation_unavailable" }), "forbidden");
   assert.equal(catalogPreparationFailure({ code: "XX000", message: "boom" }), "unavailable");
+});
+
+test("the screen offers a preparation only for the countries the database command accepts", () => {
+  const folder = new URL("../supabase/migrations/", import.meta.url);
+  const defining = readdirSync(folder).filter((name) => name.endsWith(".sql")
+    && readFileSync(new URL(name, folder), "utf8").includes("platform_private.select_catalog_program("));
+  // Функцию задаёт только 392. Появилась миграция с её именем — сверьте CATALOG_PREPARATION_COUNTRIES с новым списком.
+  assert.deepEqual(defining, ["392_platform_catalog_program_selection.sql"]);
+  const list = readFileSync(new URL(defining[0], folder), "utf8")
+    .match(/NOT IN \(([^)]*)\)\s+THEN RAISE EXCEPTION 'catalog_preparation_unsupported_country'/u)?.[1];
+  assert.deepEqual(list?.split(",").map((item) => item.trim().replaceAll("'", "")), [...CATALOG_PREPARATION_COUNTRIES]);
 });

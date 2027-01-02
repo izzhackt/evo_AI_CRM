@@ -255,6 +255,16 @@ test("the screen: «выгружено до», one button; dates «с» only the
   ] }), ORG) });
   assert.equal((other.match(/Это разное<\/button>/gu) ?? []).length, 1);
   assert.match(other, /Пример Без Даты/u);
+  // Каждую причину, что шлёт база, приложение принимает и называет словами: незнакомая ломала бы весь разбор статуса.
+  const [sample] = rawStatus().held;
+  for (const reason of ["parent", "lead", "phone", "name", "amount", "contract", "repeat", "several", "money", "price", "relinked",
+    "counted", "incomplete"]) {
+    for (const side of ["report", "case"]) {
+      const one = render({ status: "ok", value: parseOnecStatus(rawStatus({ held_count: 1, held: [{ ...sample, reason, side }] }), ORG) });
+      assert.doesNotMatch(one, /undefined|null/u, `${reason} ${side}`);
+      assert.match(one, /Example Case/u);
+    }
+  }
   const broken = render({ status: "unavailable" });
   assert.match(broken, /Не удалось проверить/u);
   assert.doesNotMatch(broken, /Скачать для 1С/u);

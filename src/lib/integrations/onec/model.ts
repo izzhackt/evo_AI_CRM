@@ -24,7 +24,7 @@ export type OnecPending = Readonly<{ type: OnecRecordType; action: OnecAction; c
  * строку связали с другим учеником) — или у оплаты нет даты или валюты.
  */
 export type OnecHeldReason = "parent" | "lead" | "phone" | "name" | "amount" | "contract" | "repeat" | "several" | "money" | "price"
-  | "relinked" | "incomplete";
+  | "relinked" | "counted" | "incomplete";
 export type OnecHeld = Readonly<{
   /** Что ждёт и на что это похоже: ссылки базы, ими же отвечают «Это разное». */
   a: string; b: string;
@@ -72,7 +72,7 @@ const TYPES = ["counterparty", "contract", "payment", "refund"] as const;
 const ACTIONS = ["new", "changed", "cancelled"] as const;
 const SIDES = ["report", "case"] as const;
 const REASONS = ["parent", "lead", "phone", "name", "amount", "contract", "repeat", "several", "money", "price", "relinked",
-  "incomplete"] as const;
+  "counted", "incomplete"] as const;
 /** Больше строк в одном файле не бывает; больше — ответ не тот. */
 const MAX_ITEMS = 50_000;
 

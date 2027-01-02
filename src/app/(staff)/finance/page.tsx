@@ -11,6 +11,7 @@ import type { ReportLinkRead } from "@/lib/report-link-contract";
 import { financeDashboard } from "@/lib/v3/finance-dashboard";
 import { readFinanceSchedule } from "@/lib/v3/finance-dashboard-source";
 import { readMonthReceived } from "@/lib/v3/month-received-source";
+import { readOnecStatus } from "@/lib/v3/onec-export-source";
 import { readReportLink } from "@/lib/v3/report-links-source";
 import { readStudentDebts } from "@/lib/v3/student-debts-source";
 
@@ -59,14 +60,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   // Дашборд (31.12.2026): долги, «Получено за месяц» и график читаются вместе; без права на все три его нет.
   const today = dayInOrganizationTimezone(new Date());
   const reads = current === "finance"
-    ? await Promise.all([readStudentDebts(actor), readMonthReceived(actor, Number(today.slice(0, 4)), Number(today.slice(5, 7))), readFinanceSchedule(actor)])
+    ? await Promise.all([readStudentDebts(actor), readMonthReceived(actor, Number(today.slice(0, 4)), Number(today.slice(5, 7))), readFinanceSchedule(actor),
+      readOnecStatus(actor)])
     : null;
-  const [debts, received, schedule] = reads ?? [null, null, null];
+  const [debts, received, schedule, onec] = reads ?? [null, null, null, null];
   const dashboard = debts && received && schedule && [debts, received, schedule].some((read) => read.status !== "denied")
     ? financeDashboard({ today, debts, received, schedule }) : null;
   // «Новый вид» (единственный вид, #1327): отчёт в карточке набора; право на чтение решает база, «Нет доступа» рисует сам экран.
   return (
     <FinanceNextLazy tabs={tabs} current={current === "finance" ? current : null} finance={current === "finance" ? finance : null}
-      dashboard={dashboard} debts={debts} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
+      dashboard={dashboard} debts={debts} onec={onec && onec.status !== "denied" ? onec : null} isAdmin={isAdmin} source={source} adminNote={isAdmin ? adminNote : null} />
   );
 }

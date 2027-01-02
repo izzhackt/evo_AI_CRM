@@ -69,6 +69,11 @@ describe("исходы", () => {
     }
   });
 
+  it("суточный лимит: busy с отметкой «до завтра» доходит до экрана", async () => {
+    const { api } = harness(() => json(200, { ok: false, reason: "busy", untilTomorrow: true }));
+    await expect(api.ask(HISTORY, "ru")).resolves.toEqual({ ok: false, reason: "busy", untilTomorrow: true });
+  });
+
   it("обрыв сети и не-JSON: «error», без исключения", async () => {
     const offline = createEviApi({ baseUrl: "https://portal.example.test", getToken: async () => "t", fetch: async () => { throw new TypeError("network"); } });
     await expect(offline.ask(HISTORY, "ru")).resolves.toEqual({ ok: false, reason: "error" });

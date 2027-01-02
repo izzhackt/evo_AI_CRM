@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { EVI_LIMITS, type EviActionResult, type EviFailure, type EviLink, type EviMood, type EviResult, type EviTurn } from "./evi.ts";
+import { bishkekDay } from "../platform-organization-time.ts";
+import { eviFailure, EVI_LIMITS, type EviActionResult, type EviFailure, type EviLink, type EviMood, type EviResult, type EviTurn } from "./evi.ts";
 import type { PortalStrings } from "./i18n.ts";
 import { eviSnapshot, restoredEviFailure, type EviMemory, type EviSnapshot } from "./evi-memory.ts";
 
@@ -65,6 +66,14 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
     memory?.save(eviSnapshot(messages, options, failure));
   }, [memory, messages, options, failure]);
 
+  // «На сегодня всё» — до конца дня по Бишкеку, даже если чат не закрывали: с новым днём вопрос можно повторить.
+  useEffect(() => {
+    if (failure !== "daily") return;
+    const day = bishkekDay();
+    const timer = setInterval(() => { if (bishkekDay() !== day) setFailure("error"); }, 60_000);
+    return () => clearInterval(timer);
+  }, [failure]);
+
   function settle() {
     busyRef.current = null;
     setBusy(null);
@@ -75,7 +84,7 @@ export function useEviConversation({ strings, ask, memory, initialMessages, init
       const result = await call(turns);
       if (epochRef.current !== mine) return;
       settle();
-      if (!result.ok) { setFailure(result.reason); return; }
+      if (!result.ok) { setFailure(eviFailure(result)); return; }
       const { message, mood, options: next, multi, results, links } = result.answer;
       setMessages((current) => [...current, { role: "assistant", text: message, mood, results, links, fresh: true }]);
       setOptions({ options: next, multi });

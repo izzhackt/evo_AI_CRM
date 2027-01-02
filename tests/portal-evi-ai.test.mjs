@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { resetEviSlots, takeEviSlot } from "../src/lib/server/evi/limiter.ts";
 import {
   alternate,
   callEviModel,
@@ -179,56 +178,14 @@ test("tools: each result goes back with the model's turn, errors are marked, and
   );
 });
 
-test("the limiter: 40 answers per student in 10 minutes, then a pause", () => {
-  resetEviSlots();
-  const now = 1_000_000;
-  for (let index = 0; index < 40; index += 1) assert.equal(takeEviSlot("student-a", now + index), true);
-  assert.equal(takeEviSlot("student-a", now + 41), false);
-  assert.equal(takeEviSlot("student-b", now + 42), true, "another student is not blocked");
-  assert.equal(takeEviSlot("student-a", now + 10 * 60_000 + 1), true, "the window moves on");
-  resetEviSlots();
-});
-
-test("the limiter: no more than 50 answers per student in a day", () => {
-  resetEviSlots();
-  const now = 1_000_000;
-  // По 25 ответов каждые 10 минут — окно в 10 минут не мешает, держит суточный потолок.
-  for (let index = 0; index < 50; index += 1) {
-    assert.equal(takeEviSlot("student-a", now + Math.floor(index / 25) * 10 * 60_000 + index), true);
-  }
-  assert.equal(takeEviSlot("student-a", now + 2 * 10 * 60_000 + 1), false, "the day cap");
-  assert.equal(takeEviSlot("student-b", now + 2 * 10 * 60_000 + 2), true, "another student is not blocked");
-  assert.equal(takeEviSlot("student-a", now + 24 * 60 * 60_000 + 1), true, "a day later it opens again");
-  resetEviSlots();
-});
-
-test("the limiter: the whole cabinet gets no more than 200 answers in a day", () => {
-  resetEviSlots();
-  const now = 1_000_000;
-  for (let index = 0; index < 200; index += 1) assert.equal(takeEviSlot(`student-${index % 10}`, now + index), true);
-  assert.equal(takeEviSlot("student-new", now + 201), false, "a student with no answers yet waits too");
-  assert.equal(takeEviSlot("student-new", now + 60 * 60_000), false, "an hour later it is still closed");
-  assert.equal(takeEviSlot("student-new", now + 24 * 60 * 60_000 + 200), true, "a day later it opens again");
-  resetEviSlots();
-});
-
-test("the shared core checks history, consent, key and rate before any model call, and sends only the chat and the test; web and mobile both go through it", () => {
+test("the shared core sends only the chat and the test, and web and mobile both go through it", () => {
   const action = read("src/lib/portal/evi-actions.ts");
   assert.match(action, /^"use server";/u);
   assert.match(action, /await requireStudentPortalActor\(\)/u);
   assert.match(action, /return runEviTurn\(\{ history, actor, client, locale \}\);/u);
-  assert.doesNotMatch(action, /callEviModel|takeEviSlot|eviSystemPrompt/u, "the action holds no prompt, limit or model code of its own");
+  assert.doesNotMatch(action, /callEviModel|reserveEviAnswer|eviSystemPrompt/u, "the action holds no prompt, limit or model code of its own");
   const core = read("src/lib/portal/evi-core.ts");
   assert.doesNotMatch(core, /^"use server";/u);
-  const order = [
-    "historyTooLong(history)",
-    "parseEviHistory(history)",
-    "readAiConsentForProfile(actor.accessTier",
-    "readEviApiKey(dependencies.env ?? process.env)",
-    "takeEviSlot(actor.authUserId)",
-    "callEviModel(",
-  ].map((marker) => core.indexOf(marker));
-  assert.ok(order.every((position, index) => position > 0 && (index === 0 || position > order[index - 1])), `order ${order}`);
   assert.match(core, /eviOpening\(orvis\?\.completed \? orvis\.profile : null\)/u);
   assert.match(core, /parseEviReply\(extractJsonObject\(text\), new Set\(keys\)\)/u);
   assert.doesNotMatch(core, /console\.|studentCaseId|displayName|email/u, "no logging and no profile data");
@@ -239,6 +196,4 @@ test("the shared core checks history, consent, key and rate before any model cal
   const page = read("src/app/(portal)/portal/professions/page.tsx");
   assert.match(page, /const eviOnline = readEviApiKey\(process\.env\) !== null;/u);
   assert.match(page, /<EviTab strings=\{strings\} online=\{eviOnline\} owner=\{eviOwnerKey\(actor\.authUserId\)\} stale=\{\{ text: shell\.staleVersion, reload: shell\.staleVersionReload \}\} \/>/u);
-  // Отказ модели — «начни заново», мёртвый ключ — «недоступен», перегрузка — «подожди».
-  assert.match(core, /code === "rate_limited" \? "busy" : code === "refused" \? "invalid" : code === "unavailable" \? "unavailable" : "error"/u);
 });

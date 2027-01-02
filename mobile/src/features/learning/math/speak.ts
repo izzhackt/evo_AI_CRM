@@ -16,6 +16,10 @@ const WORDS: Readonly<Record<string, string>> = {
   alpha: "alpha", beta: "beta", theta: "theta", mu: "mu", sigma: "sigma",
   omega: "omega", varphi: "phi", circ: "degrees", quad: ",",
   sin: "sine", cos: "cosine", tan: "tangent", ln: "natural log of", lim: "limit",
+  // Физика (31.12.2026). Химия пишется обычным Юникодом вне TeX (H₂SO₄, Fe³⁺).
+  lambda: "lambda", rho: "rho", nu: "nu", tau: "tau", eta: "eta", gamma: "gamma",
+  varepsilon: "epsilon", epsilon: "epsilon", phi: "phi", Phi: "capital phi", Omega: "ohm", Sigma: "sum of",
+  propto: "is proportional to", angle: "angle", rightarrow: "yields",
 };
 const BLACKBOARD: Readonly<Record<string, string>> = { R: "the real numbers", N: "the natural numbers", Z: "the integers", Q: "the rational numbers" };
 const SYMBOLS: Readonly<Record<string, string>> = {
@@ -132,6 +136,9 @@ class Speech {
             return ["log of"];
           }
           case "mathbb": { const inner = this.argument().join(""); return [BLACKBOARD[inner] ?? inner]; }
+          case "mathrm": return this.argument();
+          case "vec": return ["vector", ...this.argument()];
+          case "bar": return [...this.argument(), "bar"];
           case "left":
           case "right": return [];
           default: return [WORDS[token.v] ?? token.v];
@@ -142,11 +149,11 @@ class Speech {
 }
 
 /**
- * Команды, для которых у диктора есть слова: таблица `WORDS` плюс разобранные отдельно (`frac`, `sqrt`, `log`, `mathbb`, `left`,
- * `right`). Команда вне списка читалась бы голым именем («backslash varphi»); тест выпуска контента сверяет по этому списку каждую
+ * Команды, для которых у диктора есть слова: таблица `WORDS` плюс разобранные отдельно (`frac`, `sqrt`, `log`, `mathbb`,
+ * `mathrm`, `vec`, `bar`, `left`, `right`). Команда вне списка читалась бы голым именем («backslash varphi»); тест выпуска контента сверяет по этому списку каждую
  * команду каждой формулы, так что новая команда в контенте без слов для диктора ломает тест, а не озвучку у студента.
  */
-export const SPEECH_COMMANDS: ReadonlySet<string> = new Set([...Object.keys(WORDS), "frac", "sqrt", "log", "mathbb", "left", "right"]);
+export const SPEECH_COMMANDS: ReadonlySet<string> = new Set([...Object.keys(WORDS), "frac", "sqrt", "log", "mathbb", "mathrm", "vec", "bar", "left", "right"]);
 
 /** Формула простыми английскими словами для экранного диктора. */
 export function speakTex(tex: string): string {

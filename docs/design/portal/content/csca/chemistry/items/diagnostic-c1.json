@@ -1,0 +1,201 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-matter-011",
+   "topic_key": "m1-matter",
+   "syllabus_point": "1.1",
+   "skill": "pure-or-mixture",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "Which of the following is a pure substance?",
+   "options": [
+    {"id": "a", "label": "Sea water", "explain_ru": "Неверно: в морской воде растворены соли, это раствор, то есть смесь.", "explain_ky": "Туура эмес: деңиз суусунда туздар эриген, бул эритме, башкача айтканда аралашма."},
+    {"id": "b", "label": "Clean dry air", "explain_ru": "Неверно: воздух состоит из азота, кислорода, аргона и других газов, это смесь.", "explain_ky": "Туура эмес: аба азоттун, кычкылтектин, аргондун жана башка газдардын аралашмасы."},
+    {"id": "c", "label": "Liquid nitrogen", "explain_ru": "Верно: в жидком азоте только молекулы N₂, это простое вещество.", "explain_ky": "Туура: суюк азотто N₂ молекулалары гана бар, бул жөнөкөй зат."},
+    {"id": "d", "label": "Brass", "explain_ru": "Неверно: латунь представляет собой сплав меди и цинка, то есть смесь.", "explain_ky": "Туура эмес: латунь жез менен цинктин куймасы, башкача айтканда аралашма."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Чистое вещество состоит из частиц только одного вида.",
+    "Морская вода, воздух и латунь являются смесями, а жидкий азот состоит только из молекул N₂."
+   ],
+   "solution_ky": [
+    "Таза зат бир гана түрдөгү бөлүкчөлөрдөн турат.",
+    "Деңиз суусу, аба жана латунь аралашмалар, ал эми суюк азот N₂ молекулаларынан гана турат."
+   ],
+   "terms": [
+    {"en": "pure substance", "ru": "чистое вещество", "ky": "таза зат"},
+    {"en": "mixture", "ru": "смесь", "ky": "аралашма"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68667"]}
+  },
+  {
+   "item_key": "csca-chemistry-equations-011",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "ionic-formula",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "What is the formula of magnesium nitride?",
+   "options": [
+    {"id": "a", "label": "MgN", "explain_ru": "Неверно: при отношении 1:1 заряды Mg²⁺ и N³⁻ не дают в сумме ноль.", "explain_ky": "Туура эмес: 1:1 катышында Mg²⁺ жана N³⁻ заряддарынын суммасы нөл болбойт."},
+    {"id": "b", "label": "MgN₂", "explain_ru": "Неверно: при отношении 1:2 сумма зарядов равна −4, а не нулю.", "explain_ky": "Туура эмес: 1:2 катышында заряддардын суммасы нөл эмес, −4 болот."},
+    {"id": "c", "label": "Mg₂N₃", "explain_ru": "Неверно: индексы переставлены местами.", "explain_ky": "Туура эмес: индекстердин орду алмашып калган."},
+    {"id": "d", "label": "Mg₃N₂", "explain_ru": "Верно: 3 × (+2) и 2 × (−3) в сумме дают ноль.", "explain_ky": "Туура: 3 × (+2) жана 2 × (−3) суммасы нөлгө барабар."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Магний образует ион Mg²⁺, а азот в нитридах образует ион N³⁻.",
+    "Наименьшее общее кратное зарядов равно 6: нужно 3 иона Mg²⁺ и 2 иона N³⁻, формула Mg₃N₂."
+   ],
+   "solution_ky": [
+    "Магний Mg²⁺ ионун, ал эми нитриддерде азот N³⁻ ионун пайда кылат.",
+    "Заряддардын эң кичине жалпы эселүүсү 6: 3 Mg²⁺ жана 2 N³⁻ ионы керек, формуласы Mg₃N₂."
+   ],
+   "terms": [
+    {"en": "nitride", "ru": "нитрид", "ky": "нитрид"},
+    {"en": "ionic charge", "ru": "заряд иона", "ky": "иондун заряды"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68698"]}
+  },
+  {
+   "item_key": "csca-chemistry-mole-011",
+   "topic_key": "m1-mole",
+   "syllabus_point": "1.3",
+   "skill": "molar-mass",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "What is the molar mass of calcium hydroxide, Ca(OH)₂? (Ca = 40, O = 16, H = 1)",
+   "options": [
+    {"id": "a", "label": "74 g/mol", "explain_ru": "Верно: 40 + 2 × (16 + 1) = 74 г/моль.", "explain_ky": "Туура: 40 + 2 × (16 + 1) = 74 г/моль."},
+    {"id": "b", "label": "57 g/mol", "explain_ru": "Неверно: индекс 2 не учли и взяли только одну группу OH.", "explain_ky": "Туура эмес: 2 индекси эсепке алынбай, бир гана OH тобу алынган."},
+    {"id": "c", "label": "58 g/mol", "explain_ru": "Неверно: индекс 2 отнесли только к водороду, а он относится ко всей группе OH.", "explain_ky": "Туура эмес: 2 индекси суутекке гана колдонулган, ал эми ал бүт OH тобуна тиешелүү."},
+    {"id": "d", "label": "73 g/mol", "explain_ru": "Неверно: индекс 2 отнесли только к кислороду.", "explain_ky": "Туура эмес: 2 индекси кычкылтекке гана колдонулган."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Индекс 2 относится ко всей группе OH: в формуле 2 атома O и 2 атома H.",
+    "M = 40 + 32 + 2 = 74 г/моль."
+   ],
+   "solution_ky": [
+    "2 индекси бүт OH тобуна тиешелүү: формулада 2 O жана 2 H атому бар.",
+    "M = 40 + 32 + 2 = 74 г/моль."
+   ],
+   "terms": [
+    {"en": "molar mass", "ru": "молярная масса", "ky": "молярдык масса"},
+    {"en": "calcium hydroxide", "ru": "гидроксид кальция", "ky": "кальций гидроксиди"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68700"]}
+  },
+  {
+   "item_key": "csca-chemistry-gas-law-011",
+   "topic_key": "m1-gas-law",
+   "syllabus_point": "1.4",
+   "skill": "pressure-temperature",
+   "difficulty": 2,
+   "pool": "diagnostic",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A gas is sealed in a rigid container at 27 °C and 100 kPa. It is heated to 327 °C. What is the new pressure?",
+   "options": [
+    {"id": "a", "label": "50 kPa", "explain_ru": "Неверно: отношение температур перевёрнуто, а при нагревании давление растёт.", "explain_ky": "Туура эмес: температуралардын катышы тескери алынган, ал эми ысыганда басым өсөт."},
+    {"id": "b", "label": "100 kPa", "explain_ru": "Неверно: в жёстком сосуде постоянен объём, а давление меняется с температурой.", "explain_ky": "Туура эмес: катуу идиште көлөм туруктуу, ал эми басым температурага жараша өзгөрөт."},
+    {"id": "c", "label": "200 kPa", "explain_ru": "Верно: температура выросла с 300 до 600 K, давление удвоилось.", "explain_ky": "Туура: температура 300 K маанисинен 600 K маанисине өстү, басым эки эсе жогорулады."},
+    {"id": "d", "label": "1210 kPa", "explain_ru": "Неверно: вместо кельвинов взяли градусы Цельсия: 100 × 327/27.", "explain_ky": "Туура эмес: кельвиндин ордуна Цельсий градусу алынган: 100 × 327/27."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Объём постоянен, поэтому $p_1/T_1=p_2/T_2$.",
+    "T₁ = 300 K, T₂ = 600 K.",
+    "p₂ = 100 × 600/300 = 200 кПа."
+   ],
+   "solution_ky": [
+    "Көлөм туруктуу, ошондуктан $p_1/T_1=p_2/T_2$.",
+    "T₁ = 300 K, T₂ = 600 K.",
+    "p₂ = 100 × 600/300 = 200 кПа."
+   ],
+   "terms": [
+    {"en": "Gay-Lussac's law (p/T = const)", "ru": "закон Шарля", "ky": "Шарль мыйзамы"},
+    {"en": "rigid container", "ru": "жёсткий сосуд", "ky": "көлөмү өзгөрбөгөн идиш"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68751"]}
+  },
+  {
+   "item_key": "csca-chemistry-concentration-011",
+   "topic_key": "m1-concentration",
+   "syllabus_point": "1.5",
+   "skill": "solute-mass",
+   "difficulty": 2,
+   "pool": "diagnostic",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "What mass of glucose (M = 180 g/mol) is needed to make 250 mL of a 0.40 mol/L solution?",
+   "options": [
+    {"id": "a", "label": "1.8 g", "explain_ru": "Неверно: ошибка в разряде: 0.10 × 180 равно 18.", "explain_ky": "Туура эмес: разрядда ката бар: 0.10 × 180 = 18."},
+    {"id": "b", "label": "18 g", "explain_ru": "Верно: n = 0.40 × 0.25 = 0.10 моль, m = 0.10 × 180 = 18 г.", "explain_ky": "Туура: n = 0.40 × 0.25 = 0.10 моль, m = 0.10 × 180 = 18 г."},
+    {"id": "c", "label": "45 g", "explain_ru": "Неверно: молярную массу умножили только на объём и не учли концентрацию.", "explain_ky": "Туура эмес: молярдык масса көлөмгө гана көбөйтүлүп, концентрация эсепке алынган эмес."},
+    {"id": "d", "label": "72 g", "explain_ru": "Неверно: это масса на 1 л раствора, объём не учли.", "explain_ky": "Туура эмес: бул 1 л эритмеге керектүү масса, көлөм эсепке алынган эмес."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "V = 250 мл = 0.25 л.",
+    "n = 0.40 × 0.25 = 0.10 моль.",
+    "m = 0.10 × 180 = 18 г."
+   ],
+   "solution_ky": [
+    "V = 250 мл = 0.25 л.",
+    "n = 0.40 × 0.25 = 0.10 моль.",
+    "m = 0.10 × 180 = 18 г."
+   ],
+   "terms": [
+    {"en": "molarity", "ru": "молярная концентрация", "ky": "молярдык концентрация"},
+    {"en": "glucose", "ru": "глюкоза", "ky": "глюкоза"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68703"]}
+  },
+  {
+   "item_key": "csca-chemistry-ph-011",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "acidic-or-basic",
+   "difficulty": 2,
+   "pool": "diagnostic",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Which of these solutions is basic at 25 °C?",
+   "options": [
+    {"id": "a", "label": "[H⁺] = 1.0×10⁻³ mol/L", "explain_ru": "Неверно: это кислый раствор, pH = 3.", "explain_ky": "Туура эмес: бул кычкыл эритме, pH = 3."},
+    {"id": "b", "label": "[H⁺] = 1.0×10⁻⁷ mol/L", "explain_ru": "Неверно: это нейтральный раствор, pH = 7.", "explain_ky": "Туура эмес: бул нейтралдуу эритме, pH = 7."},
+    {"id": "c", "label": "[OH⁻] = 1.0×10⁻¹¹ mol/L", "explain_ru": "Неверно: здесь дана концентрация OH⁻, а не H⁺: pH = 3, раствор кислый.", "explain_ky": "Туура эмес: бул жерде H⁺ эмес, OH⁻ концентрациясы берилген: pH = 3, эритме кычкыл."},
+    {"id": "d", "label": "[H⁺] = 1.0×10⁻⁹ mol/L", "explain_ru": "Верно: [H⁺] меньше 1.0×10⁻⁷ моль/л, pH = 9.", "explain_ky": "Туура: [H⁺] 1.0×10⁻⁷ моль/л маанисинен кичине, pH = 9."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "В щелочном растворе [H⁺] меньше 1.0×10⁻⁷ моль/л, то есть pH больше 7.",
+    "Это условие выполняется только для [H⁺] = 1.0×10⁻⁹ моль/л."
+   ],
+   "solution_ky": [
+    "Щёлочтуу эритмеде [H⁺] 1.0×10⁻⁷ моль/л маанисинен аз, башкача айтканда pH 7ден жогору.",
+    "Бул шарт [H⁺] = 1.0×10⁻⁹ моль/л үчүн гана аткарылат."
+   ],
+   "terms": [
+    {"en": "basic solution", "ru": "щелочной раствор", "ky": "щёлочтуу эритме"},
+    {"en": "hydrogen ion", "ru": "ион водорода", "ky": "суутек иону"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68804"]}
+  }
+ ]
+}

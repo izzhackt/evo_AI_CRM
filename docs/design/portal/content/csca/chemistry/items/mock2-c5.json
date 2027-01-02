@@ -1,0 +1,462 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-lab-safety-031",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "spill-handling",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "A mercury thermometer breaks and mercury spills on the bench. What is the right way to deal with it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sprinkle sulfur powder on it, then collect the mixture",
+          "explain_ru": "Верно: сера реагирует с ртутью и превращает её в нелетучий и менее опасный HgS.",
+          "explain_ky": "Туура: күкүрт сымап менен реакцияга кирип, аны учпаган жана коркунучу азыраак HgS кылат."
+        },
+        {
+          "id": "b",
+          "label": "Wash it into the sink with plenty of water",
+          "explain_ru": "Неверно: ртуть тяжёлая, она застрянет в трубах и будет испаряться.",
+          "explain_ky": "Туура эмес: сымап оор, ал түтүктөрдө калып бууланып турат."
+        },
+        {
+          "id": "c",
+          "label": "Heat the area so that the mercury evaporates",
+          "explain_ru": "Неверно: пары ртути ядовиты: нагревание делает разлив гораздо опаснее.",
+          "explain_ky": "Туура эмес: сымаптын буусу уулуу: ысытуу төгүлгөндү ого бетер коркунучтуу кылат."
+        },
+        {
+          "id": "d",
+          "label": "Sprinkle sodium chloride on it",
+          "explain_ru": "Неверно: поваренная соль с ртутью не реагирует.",
+          "explain_ky": "Туура эмес: аш тузу сымап менен реакцияга кирбейт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Ртуть при комнатной температуре испаряется, а пары ядовиты.",
+        "Порошок серы связывает её: Hg + S → HgS. Комнату проветривают."
+      ],
+      "solution_ky": [
+        "Сымап бөлмө температурасында бууланат, буусу уулуу.",
+        "Күкүрт порошогу аны байлап алат: Hg + S → HgS. Бөлмөнү желдетишет."
+      ],
+      "terms": [
+        {
+          "en": "mercury",
+          "ru": "ртуть",
+          "ky": "сымап"
+        },
+        {
+          "en": "sulfur",
+          "ru": "сера",
+          "ky": "күкүрт"
+        },
+        {
+          "en": "spill",
+          "ru": "разлив",
+          "ky": "төгүлүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-031",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "hydrogen-purity",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Hydrogen is about to be burned at the end of a delivery tube. What must be done first?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Dry the gas with concentrated sulfuric acid",
+          "explain_ru": "Неверно: сушка не убирает воздух и опасность взрыва.",
+          "explain_ky": "Туура эмес: кургатуу абаны да, жарылуу коркунучун да кетирбейт."
+        },
+        {
+          "id": "b",
+          "label": "Cool the delivery tube with cold water",
+          "explain_ru": "Неверно: это не меняет состав газовой смеси.",
+          "explain_ky": "Туура эмес: бул газ аралашмасынын курамын өзгөртпөйт."
+        },
+        {
+          "id": "c",
+          "label": "Light it at once so that no hydrogen escapes",
+          "explain_ru": "Неверно: смесь водорода с воздухом может взорваться.",
+          "explain_ky": "Туура эмес: суутек менен абанын аралашмасы жарылышы мүмкүн."
+        },
+        {
+          "id": "d",
+          "label": "Collect a sample in a test tube and ignite it to check purity",
+          "explain_ru": "Верно: тихий хлопок означает чистый водород, а резкий свист говорит о примеси воздуха.",
+          "explain_ky": "Туура: акырын «пах» таза суутекти, курч ышкырык абанын кошулмасын билдирет."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Смесь H₂ с воздухом взрывоопасна.",
+        "Поэтому сначала поджигают пробу в пробирке: если звук тихий, водород можно поджигать."
+      ],
+      "solution_ky": [
+        "H₂ менен абанын аралашмасы жарылуучу.",
+        "Ошондуктан адегенде пробиркадагы үлгү текшерилет: үн акырын болсо, суутекти күйгүзсө болот."
+      ],
+      "terms": [
+        {
+          "en": "purity test",
+          "ru": "проверка чистоты",
+          "ky": "тазалыкты текшерүү"
+        },
+        {
+          "en": "hydrogen",
+          "ru": "водород",
+          "ky": "суутек"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-032",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "nitric-oxide",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A colorless gas turns reddish-brown as soon as it meets air. Which gas is it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "NO",
+          "explain_ru": "Верно: NO окисляется кислородом воздуха до бурого NO₂: 2NO + O₂ → 2NO₂.",
+          "explain_ky": "Туура: NO абадагы кычкылтек менен күрөң NO₂ге чейин кычкылданат: 2NO + O₂ → 2NO₂."
+        },
+        {
+          "id": "b",
+          "label": "NO₂",
+          "explain_ru": "Неверно: NO₂ уже бурый, а газ был бесцветным.",
+          "explain_ky": "Туура эмес: NO₂ мурунтан эле күрөң, ал эми газ түссүз болчу."
+        },
+        {
+          "id": "c",
+          "label": "CO₂",
+          "explain_ru": "Неверно: CO₂ на воздухе не меняется.",
+          "explain_ky": "Туура эмес: CO₂ абада өзгөрбөйт."
+        },
+        {
+          "id": "d",
+          "label": "N₂",
+          "explain_ru": "Неверно: азот с кислородом воздуха в обычных условиях не реагирует.",
+          "explain_ky": "Туура эмес: азот кадимки шартта абадагы кычкылтек менен реакцияга кирбейт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Бурый цвет на воздухе даёт диоксид азота.",
+        "Он образуется из бесцветного NO: 2NO + O₂ → 2NO₂."
+      ],
+      "solution_ky": [
+        "Абада күрөң түстү азот диоксиди берет.",
+        "Ал түссүз NO газынан пайда болот: 2NO + O₂ → 2NO₂."
+      ],
+      "terms": [
+        {
+          "en": "nitric oxide",
+          "ru": "оксид азота(II)",
+          "ky": "азот(II) оксиди"
+        },
+        {
+          "en": "reddish-brown",
+          "ru": "красно-бурый",
+          "ky": "кызгылт күрөң"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-separation-031",
+      "topic_key": "m4-separation",
+      "syllabus_point": "4.3",
+      "skill": "salt-purification",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 80,
+      "figure_key": null,
+      "stem_en": "A crude salt solution contains Ca²⁺, Mg²⁺ and SO₄²⁻ ions. With each reagent added in slight excess, which order of steps removes all three and gives pure NaCl?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Na₂CO₃, NaOH, BaCl₂, filter, then HCl",
+          "explain_ru": "Неверно: после BaCl₂ нечем осадить лишние ионы Ba²⁺.",
+          "explain_ky": "Туура эмес: BaCl₂ кошкондон кийин ашыкча Ba²⁺ иондорун чөктүрө турган реагент калбайт."
+        },
+        {
+          "id": "b",
+          "label": "BaCl₂, NaOH, Na₂CO₃, filter, then HCl",
+          "explain_ru": "Верно: BaCl₂ убирает SO₄²⁻, NaOH убирает Mg²⁺, Na₂CO₃ убирает Ca²⁺ и лишний Ba²⁺, HCl убирает лишние ионы после фильтрования.",
+          "explain_ky": "Туура: BaCl₂ SO₄²⁻ ионун, NaOH Mg²⁺ ионун, Na₂CO₃ болсо Ca²⁺ жана ашыкча Ba²⁺ иондорун кетирет, HCl чыпкалоодон кийинки ашыкча иондорду жок кылат."
+        },
+        {
+          "id": "c",
+          "label": "BaCl₂, NaOH, Na₂CO₃, HCl, then filter",
+          "explain_ru": "Неверно: кислота до фильтрования растворит карбонаты и Mg(OH)₂ обратно.",
+          "explain_ky": "Туура эмес: чыпкалоодон мурунку кислота карбонаттарды жана Mg(OH)₂ кайра эритет."
+        },
+        {
+          "id": "d",
+          "label": "BaCl₂, Na₂CO₃, filter, NaOH, then HCl",
+          "explain_ru": "Неверно: Mg(OH)₂ осядет уже после фильтрования и растворится в HCl, магний останется.",
+          "explain_ky": "Туура эмес: Mg(OH)₂ чыпкалоодон кийин чөгүп, HCl эритмесинде эрийт, магний калат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "BaCl₂ убирает SO₄²⁻, NaOH убирает Mg²⁺.",
+        "Na₂CO₃ после BaCl₂ убирает Ca²⁺ и лишние ионы Ba²⁺.",
+        "Осадки отфильтровывают, лишние OH⁻ и CO₃²⁻ убирают кислотой HCl и выпаривают воду."
+      ],
+      "solution_ky": [
+        "BaCl₂ SO₄²⁻ ионун, NaOH Mg²⁺ ионун кетирет.",
+        "BaCl₂ эритмесинен кийин кошулган Na₂CO₃ Ca²⁺ жана ашыкча Ba²⁺ иондорун чөктүрөт.",
+        "Чөкмөлөр чыпкаланат, ашыкча OH⁻ жана CO₃²⁻ HCl менен кетирилип, суу буулантылат."
+      ],
+      "terms": [
+        {
+          "en": "crude salt",
+          "ru": "неочищенная соль",
+          "ky": "тазаланбаган туз"
+        },
+        {
+          "en": "excess reagent",
+          "ru": "избыток реактива",
+          "ky": "ашыкча реагент"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-separation-032",
+      "topic_key": "m4-separation",
+      "syllabus_point": "4.3",
+      "skill": "chromatography-setup",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "In paper chromatography, why must the start line with the sample be above the level of the solvent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "So that the solvent moves up faster",
+          "explain_ru": "Неверно: высота линии старта на скорость растворителя не влияет.",
+          "explain_ky": "Туура эмес: старт сызыгынын бийиктиги эриткичтин ылдамдыгына таасир этпейт."
+        },
+        {
+          "id": "b",
+          "label": "So that the spots do not evaporate",
+          "explain_ru": "Неверно: испарение тут ни при чём.",
+          "explain_ky": "Туура эмес: буулануунун буга тиешеси жок."
+        },
+        {
+          "id": "c",
+          "label": "So that the sample does not wash into the solvent below",
+          "explain_ru": "Верно: иначе вещества растворятся в стакане, а не поднимутся по бумаге пятнами.",
+          "explain_ky": "Туура: антпесе заттар стакандагы эриткичке эрип, кагаз боюнча так болуп көтөрүлбөйт."
+        },
+        {
+          "id": "d",
+          "label": "So that the pencil line does not dissolve",
+          "explain_ru": "Неверно: графит карандаша в растворителе не растворяется.",
+          "explain_ky": "Туура эмес: карандаштын графити эриткичте эрибейт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Растворитель должен подниматься по бумаге и тянуть вещества за собой.",
+        "Если пятно в растворителе, вещество уйдёт в стакан."
+      ],
+      "solution_ky": [
+        "Эриткич кагаз боюнча көтөрүлүп, заттарды өзү менен алып чыгышы керек.",
+        "Эгер так эриткичтин ичинде болсо, зат стаканга өтүп кетет."
+      ],
+      "terms": [
+        {
+          "en": "start line",
+          "ru": "линия старта",
+          "ky": "старт сызыгы"
+        },
+        {
+          "en": "solvent level",
+          "ru": "уровень растворителя",
+          "ky": "эриткичтин деңгээли"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-industry-031",
+      "topic_key": "m4-industry",
+      "syllabus_point": "4.4",
+      "skill": "steel-making",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "How does steel differ from pig iron?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It contains less carbon and fewer impurities",
+          "explain_ru": "Верно: из чугуна выжигают лишний углерод и примеси.",
+          "explain_ky": "Туура: чоюндан ашыкча көмүртек жана кошулмалар күйгүзүлүп чыгарылат."
+        },
+        {
+          "id": "b",
+          "label": "It contains much more carbon",
+          "explain_ru": "Неверно: больше углерода как раз в чугуне, из-за этого он хрупкий.",
+          "explain_ky": "Туура эмес: көмүртек чоюнда көбүрөөк, ошондуктан ал морт."
+        },
+        {
+          "id": "c",
+          "label": "It is chemically pure iron",
+          "explain_ru": "Неверно: в стали всегда есть немного углерода и часто другие элементы.",
+          "explain_ky": "Туура эмес: болоттун курамында дайыма бир аз көмүртек, көбүнчө башка элементтер да бар."
+        },
+        {
+          "id": "d",
+          "label": "It is made by melting pig iron with extra coke",
+          "explain_ru": "Неверно: кокс добавил бы углерод; его, наоборот, выжигают кислородом.",
+          "explain_ky": "Туура эмес: кокс көмүртекти көбөйтмөк; тескерисинче, аны кычкылтек менен күйгүзүшөт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Чугун содержит около 4% углерода и примеси, из-за которых он хрупкий.",
+        "Продувая кислород, лишний углерод окисляют: сталь прочнее и пластичнее."
+      ],
+      "solution_ky": [
+        "Чоюнда болжол менен 4% көмүртек жана кошулмалар бар, ошондуктан ал морт.",
+        "Кычкылтек үйлөп, ашыкча көмүртекти кычкылдандырышат: болот бекемирээк жана ийилчээгирээк болот."
+      ],
+      "terms": [
+        {
+          "en": "pig iron",
+          "ru": "чугун",
+          "ky": "чоюн"
+        },
+        {
+          "en": "steel",
+          "ru": "сталь",
+          "ky": "болот"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68842"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-industry-032",
+      "topic_key": "m4-industry",
+      "syllabus_point": "4.4",
+      "skill": "contact-pressure",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Why is the SO₂ oxidation step of the contact process usually run at about normal pressure?",
+      "options": [
+        {
+          "id": "a",
+          "label": "High pressure would shift the equilibrium toward SO₂",
+          "explain_ru": "Неверно: давление смещает равновесие к SO₃, где газа меньше.",
+          "explain_ky": "Туура эмес: басым тең салмактуулукту газы азыраак SO₃ тарапка жылдырат."
+        },
+        {
+          "id": "b",
+          "label": "The V₂O₅ catalyst works only at normal pressure",
+          "explain_ru": "Неверно: катализатор работает и при повышенном давлении.",
+          "explain_ky": "Туура эмес: катализатор жогорку басымда да иштейт."
+        },
+        {
+          "id": "c",
+          "label": "Conversion is already very high, so high pressure is not worth its cost",
+          "explain_ru": "Верно: превращается подавляющая часть SO₂ даже без сжатия, а компрессоры дороги.",
+          "explain_ky": "Туура: SO₂ кысуусуз эле дээрлик толук айланат, компрессорлор болсо кымбат."
+        },
+        {
+          "id": "d",
+          "label": "Pressure has no effect on this equilibrium",
+          "explain_ru": "Неверно: влияет: слева 3 моль газа, справа 2 моль.",
+          "explain_ky": "Туура эмес: таасир этет: сол жакта 3 моль газ, оң жакта 2 моль."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Реакция 2SO₂ + O₂ ⇌ 2SO₃ уменьшает число молей газа, так что давление в принципе помогает.",
+        "Но выход и без того высок, поэтому расходы на сжатие не окупаются."
+      ],
+      "solution_ky": [
+        "2SO₂ + O₂ ⇌ 2SO₃ реакциясында газдын моль саны азаят, демек басым негизинен жардам берет.",
+        "Бирок чыгыш ансыз да жогору, ошондуктан кысууга кеткен чыгым акталбайт."
+      ],
+      "terms": [
+        {
+          "en": "equilibrium",
+          "ru": "равновесие",
+          "ky": "тең салмактуулук"
+        },
+        {
+          "en": "conversion",
+          "ru": "степень превращения",
+          "ky": "айлануу даражасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

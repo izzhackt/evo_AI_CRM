@@ -1,0 +1,331 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-bonding-011",
+   "topic_key": "m3-bonding",
+   "syllabus_point": "3.2",
+   "skill": "bond-polarity",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Which of these bonds is the most polar?",
+   "options": [
+    {
+     "id": "a",
+     "label": "H-F",
+     "explain_ru": "Верно: разница электроотрицательностей между H и F самая большая из перечисленных.",
+     "explain_ky": "Туура: H менен F ортосундагы электр терстүүлүк айырмасы берилгендердин ичинде эң чоң."
+    },
+    {
+     "id": "b",
+     "label": "F-F",
+     "explain_ru": "Неверно: атомы одинаковые, разница равна нулю, хотя сам фтор очень электроотрицателен.",
+     "explain_ky": "Туура эмес: атомдор бирдей, айырма нөлгө барабар, фтордун өзү абдан электр терс болсо да."
+    },
+    {
+     "id": "c",
+     "label": "H-O",
+     "explain_ru": "Неверно: связь сильно полярна, но кислород менее электроотрицателен, чем фтор.",
+     "explain_ky": "Туура эмес: байланыш абдан уюлдуу, бирок кычкылтектин электр терстүүлүгү фторунукунан аз."
+    },
+    {
+     "id": "d",
+     "label": "H-N",
+     "explain_ru": "Неверно: у азота электроотрицательность ещё меньше, поэтому связь менее полярна.",
+     "explain_ky": "Туура эмес: азоттун электр терстүүлүгү андан да аз, ошондуктан байланыш анча уюлдуу эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Полярность связи растёт с разницей электроотрицательностей атомов.",
+    "Электроотрицательность растёт в ряду H, N, O, F, поэтому самая полярная связь H-F."
+   ],
+   "solution_ky": [
+    "Байланыштын уюлдуулугу атомдордун электр терстүүлүк айырмасы менен өсөт.",
+    "Электр терстүүлүк H, N, O, F катарында өсөт, ошондуктан эң уюлдуу байланыш H-F."
+   ],
+   "terms": [
+    {
+     "en": "electronegativity",
+     "ru": "электроотрицательность",
+     "ky": "электр терстүүлүк"
+    },
+    {
+     "en": "polar bond",
+     "ru": "полярная связь",
+     "ky": "уюлдуу байланыш"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68738"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-bonding-012",
+   "topic_key": "m3-bonding",
+   "syllabus_point": "3.2",
+   "skill": "metallic-bond",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Why does a metal conduct electricity in the solid state?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Its atoms share electron pairs in fixed directions",
+     "explain_ru": "Неверно: направленные общие пары характерны для ковалентных кристаллов, там электроны не переносят ток.",
+     "explain_ky": "Туура эмес: багытталган орток жуптар коваленттик кристаллдарга мүнөздүү, анда электрондор ток ташыбайт."
+    },
+    {
+     "id": "b",
+     "label": "Its positive ions move freely through the crystal",
+     "explain_ru": "Неверно: в твёрдом металле катионы только колеблются около узлов решётки.",
+     "explain_ky": "Туура эмес: катуу металлда катиондор тор түйүндөрүнүн тегерегинде гана термелет."
+    },
+    {
+     "id": "c",
+     "label": "Its molecules are held only by weak intermolecular forces",
+     "explain_ru": "Неверно: металл не состоит из молекул, а слабые силы ток не переносят.",
+     "explain_ky": "Туура эмес: металл молекулалардан турбайт, алсыз күчтөр болсо ток ташыбайт."
+    },
+    {
+     "id": "d",
+     "label": "Its valence electrons are delocalized and free to move",
+     "explain_ru": "Верно: общие электроны всей решётки свободно перемещаются под действием напряжения.",
+     "explain_ky": "Туура: бүт тордун орток электрондору чыңалуунун таасири астында эркин жылат."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "В металле катионы погружены в общий электронный газ.",
+    "Эти электроны свободно движутся, поэтому металл проводит ток и тепло."
+   ],
+   "solution_ky": [
+    "Металлда катиондор орток электрондук газдын ичинде турат.",
+    "Бул электрондор эркин кыймылдайт, ошондуктан металл ток жана жылуулук өткөрөт."
+   ],
+   "terms": [
+    {
+     "en": "metallic bond",
+     "ru": "металлическая связь",
+     "ky": "металлдык байланыш"
+    },
+    {
+     "en": "delocalized electrons",
+     "ru": "делокализованные электроны",
+     "ky": "делокализацияланган электрондор"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68770"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-011",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "rate-factors",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Zinc reacts with excess dilute hydrochloric acid. Which change does NOT increase the initial rate of hydrogen formation?",
+   "options": [
+    {
+     "id": "a",
+     "label": "using zinc powder instead of one large piece",
+     "explain_ru": "Неверно: порошок имеет большую поверхность, скорость растёт.",
+     "explain_ky": "Туура эмес: порошоктун бети чоң, ылдамдык өсөт."
+    },
+    {
+     "id": "b",
+     "label": "warming the acid",
+     "explain_ru": "Неверно: при нагревании скорость реакции растёт.",
+     "explain_ky": "Туура эмес: ысытканда реакциянын ылдамдыгы өсөт."
+    },
+    {
+     "id": "c",
+     "label": "using a larger volume of the same acid",
+     "explain_ru": "Верно: концентрация кислоты та же, поэтому начальная скорость не меняется.",
+     "explain_ky": "Туура: кислотанын концентрациясы ошол эле, ошондуктан баштапкы ылдамдык өзгөрбөйт."
+    },
+    {
+     "id": "d",
+     "label": "using a more concentrated acid",
+     "explain_ru": "Неверно: чем выше концентрация H⁺, тем чаще соударения с цинком.",
+     "explain_ky": "Туура эмес: H⁺ концентрациясы канча жогору болсо, цинк менен кагылышуу ошончо жыш."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Скорость зависит от концентрации и поверхности, а не от общего объёма раствора.",
+    "Больше той же кислоты: концентрация не изменилась, поэтому и начальная скорость прежняя."
+   ],
+   "solution_ky": [
+    "Ылдамдык эритменин жалпы көлөмүнө эмес, концентрацияга жана беттин аянтына көз каранды.",
+    "Ошол эле кислотадан көбүрөөк алуу концентрацияны өзгөртпөйт, ошондуктан баштапкы ылдамдык да ошол эле."
+   ],
+   "terms": [
+    {
+     "en": "initial rate",
+     "ru": "начальная скорость",
+     "ky": "баштапкы ылдамдык"
+    },
+    {
+     "en": "surface area",
+     "ru": "площадь поверхности",
+     "ky": "беттик аянт"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68787"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-011",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "concentration-shift",
+   "difficulty": 1,
+   "pool": "diagnostic",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "In Fe³⁺ + SCN⁻ ⇌ FeSCN²⁺ the product is blood red. Which addition makes the red colour deeper?",
+   "options": [
+    {
+     "id": "a",
+     "label": "a few drops of NaOH solution",
+     "explain_ru": "Неверно: ионы OH⁻ осаждают Fe³⁺ в виде Fe(OH)₃, равновесие смещается влево, цвет бледнеет.",
+     "explain_ky": "Туура эмес: OH⁻ иондору Fe³⁺ ионун Fe(OH)₃ чөкмөсүнө айлантат, тең салмактуулук солго жылып, түс агарат."
+    },
+    {
+     "id": "b",
+     "label": "some pure water",
+     "explain_ru": "Неверно: разбавление уменьшает концентрацию окрашенных ионов, цвет слабеет.",
+     "explain_ky": "Туура эмес: суюлтуу боёлгон иондордун концентрациясын азайтат, түс алсырайт."
+    },
+    {
+     "id": "c",
+     "label": "a little solid KCl",
+     "explain_ru": "Неверно: KCl не добавляет ни Fe³⁺, ни SCN⁻: цвет не станет глубже.",
+     "explain_ky": "Туура эмес: KCl Fe³⁺ же SCN⁻ кошпойт: түс күчөбөйт."
+    },
+    {
+     "id": "d",
+     "label": "a little solid KSCN",
+     "explain_ru": "Верно: растёт концентрация SCN⁻, равновесие смещается к окрашенным ионам FeSCN²⁺.",
+     "explain_ky": "Туура: SCN⁻ концентрациясы өсөт, тең салмактуулук боёлгон FeSCN²⁺ ионуна жылат."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Добавление реагента смещает равновесие к продуктам.",
+    "KSCN даёт ионы SCN⁻, поэтому окрашенного FeSCN²⁺ становится больше."
+   ],
+   "solution_ky": [
+    "Реагент кошуу тең салмактуулукту продуктуларга карай жылдырат.",
+    "KSCN SCN⁻ иондорун берет, ошондуктан боёлгон FeSCN²⁺ көбөйөт."
+   ],
+   "terms": [
+    {
+     "en": "equilibrium shift",
+     "ru": "смещение равновесия",
+     "ky": "тең салмактуулуктун жылышы"
+    },
+    {
+     "en": "concentration",
+     "ru": "концентрация",
+     "ky": "концентрация"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-011",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "equal-ph-acids",
+   "difficulty": 2,
+   "pool": "diagnostic",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "Equal volumes of hydrochloric acid and CH₃COOH solution, both of pH 3.0, are neutralised by the same NaOH solution. Which statement is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Both need the same volume, because their pH values are equal",
+     "explain_ru": "Неверно: pH показывает только [H⁺], а не всё количество кислоты.",
+     "explain_ky": "Туура эмес: pH [H⁺] концентрациясын гана көрсөтөт, кислотанын жалпы санын эмес."
+    },
+    {
+     "id": "b",
+     "label": "HCl needs more, because it is a strong acid",
+     "explain_ru": "Неверно: на щёлочь расходуется всё количество кислоты, сила тут не главное.",
+     "explain_ky": "Туура эмес: щелоч кислотанын бүт санына сарпталат, мында күчү башкы нерсе эмес."
+    },
+    {
+     "id": "c",
+     "label": "CH₃COOH needs more, because its total concentration is much higher",
+     "explain_ru": "Верно: при том же pH слабой кислоты растворено гораздо больше, и вся она реагирует.",
+     "explain_ky": "Туура: pH бирдей болгондо алсыз кислота алда канча көп эриген жана анын баары реакцияга кирет."
+    },
+    {
+     "id": "d",
+     "label": "CH₃COOH needs less, because most of it is not ionised",
+     "explain_ru": "Неверно: неионизированные молекулы тоже реагируют: равновесие смещается по мере расхода H⁺.",
+     "explain_ky": "Туура эмес: иондошпогон молекулалар да реакцияга кирет: H⁺ сарпталган сайын тең салмактуулук жылат."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "При pH 3.0 у обеих кислот [H⁺] = 1.0×10⁻³ моль/л, но CH₃COOH ионизирована лишь частично.",
+    "Значит, общая концентрация CH₃COOH намного больше, и на неё нужно больше NaOH."
+   ],
+   "solution_ky": [
+    "pH 3.0 болгондо эки кислотада тең [H⁺] = 1.0×10⁻³ моль/л, бирок CH₃COOH жарым-жартылай гана иондошкон.",
+    "Демек CH₃COOH нын жалпы концентрациясы алда канча чоң жана ага көбүрөөк NaOH керек."
+   ],
+   "terms": [
+    {
+     "en": "neutralisation",
+     "ru": "нейтрализация",
+     "ky": "нейтралдашуу"
+    },
+    {
+     "en": "strong and weak acids",
+     "ru": "сильные и слабые кислоты",
+     "ky": "күчтүү жана алсыз кислоталар"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

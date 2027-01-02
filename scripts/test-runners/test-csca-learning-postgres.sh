@@ -116,4 +116,9 @@ while IFS= read -r sessions_migration; do
   }
 done <<< "$sessions_migrations"
 echo 'CSCA_SESSIONS_REFRESH_RERUN_REFUSED'
+# Closed subjects (31.12.2026): the release gate on top of the whole chain.
+releases_log="$(psql_run -At -f /workspace/supabase/tests/platform_csca_subject_releases.sql 2>&1)" || {
+  printf '%s\n' "$releases_log" | grep -v '^$' | tail -20 >&2; exit 1;
+}
+printf '%s\n' "$releases_log" | grep -F 'CSCA_SUBJECT_RELEASES_SUITE_PASSED'
 echo 'CSCA_LEARNING_POSTGRES_VERIFIED'

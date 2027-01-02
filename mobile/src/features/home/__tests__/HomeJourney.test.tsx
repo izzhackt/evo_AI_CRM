@@ -16,7 +16,12 @@ import { renderPortal, testApi } from "@/test-fixtures/render";
 import { fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
-jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
+jest.mock("expo-router", () => ({
+  router: { navigate: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+  // Кнопка карточки CSCA открывает шаг с начала стека раздела (`useEnterSection`).
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
+}));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());
 jest.mock("expo-status-bar", () => ({ setStatusBarStyle: jest.fn(), StatusBar: () => null }));
 

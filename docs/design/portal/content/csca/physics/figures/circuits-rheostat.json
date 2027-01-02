@@ -1,0 +1,7 @@
+{
+ "figure_key": "circuits-rheostat",
+ "view_box": "0 0 400 262",
+ "alt_ru": "Схема: источник с ЭДС ε и внутренним сопротивлением r, амперметр и реостат R соединены последовательно; вольтметр подключён параллельно внешней цепи, между амперметром и реостатом.",
+ "alt_ky": "Чынжыр: ЭККсы ε, ички каршылыгы r болгон булак, амперметр жана R реостаты удаалаш туташкан; вольтметр амперметр менен реостаттын ортосунда тышкы чынжырга параллель туташкан.",
+ "alt_en": "Circuit: a source with emf ε and internal resistance r, an ammeter and a rheostat R in series; a voltmeter is connected across the outer circuit between the ammeter and the rheostat."
+}

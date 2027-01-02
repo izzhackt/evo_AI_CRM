@@ -1,0 +1,625 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-gravitation-001",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "inverse-square",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "Two point masses attract each other with a gravitational force F. The distance between them is tripled. What is the new force?",
+   "options": [
+    {
+     "id": "a",
+     "label": "3F",
+     "explain_ru": "Неверно: с увеличением расстояния сила убывает, а не растёт.",
+     "explain_ky": "Туура эмес: аралык чоңойгондо күч өспөйт, азаят."
+    },
+    {
+     "id": "b",
+     "label": "F/3",
+     "explain_ru": "Неверно: сила обратно пропорциональна квадрату расстояния, а не самому расстоянию.",
+     "explain_ky": "Туура эмес: күч аралыктын өзүнө эмес, квадратына тескери пропорциялуу."
+    },
+    {
+     "id": "c",
+     "label": "F/9",
+     "explain_ru": "Верно: $F \\propto \\frac{1}{r^2}$, расстояние втрое больше, значит сила в 9 раз меньше.",
+     "explain_ky": "Туура: $F \\propto \\frac{1}{r^2}$, аралык үч эсе чоң, демек күч 9 эсе кичине."
+    },
+    {
+     "id": "d",
+     "label": "9F",
+     "explain_ru": "Неверно: закон обратных квадратов применён в обратную сторону.",
+     "explain_ky": "Туура эмес: тескери квадрат мыйзамы тескерисинче колдонулган."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "$F = G\\frac{m_1 m_2}{r^2}$.",
+    "При $r' = 3r$ знаменатель растёт в $9$ раз.",
+    "Новая сила $\\frac{F}{9}$."
+   ],
+   "solution_ky": [
+    "$F = G\\frac{m_1 m_2}{r^2}$.",
+    "$r' = 3r$ болгондо бөлүм $9$ эсе өсөт.",
+    "Жаңы күч $\\frac{F}{9}$."
+   ],
+   "terms": [
+    {
+     "en": "point mass",
+     "ru": "материальная точка",
+     "ky": "материалдык чекит"
+    },
+    {
+     "en": "gravitational force",
+     "ru": "сила тяготения",
+     "ky": "тартылуу күчү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42143"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-002",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "higher-orbit",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 50,
+   "figure_key": null,
+   "stem_en": "A satellite is moved from a low circular orbit around the Earth to a higher circular orbit. How do its orbital speed and its period change?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Speed decreases and period increases",
+     "explain_ru": "Верно: $v = \\sqrt{\\frac{GM}{r}}$ уменьшается, а $T \\propto r^{3/2}$ растёт.",
+     "explain_ky": "Туура: $v = \\sqrt{\\frac{GM}{r}}$ азаят, ал эми $T \\propto r^{3/2}$ өсөт."
+    },
+    {
+     "id": "b",
+     "label": "Speed increases and period decreases",
+     "explain_ru": "Неверно: всё наоборот: вдали тяготение слабее, поэтому нужная скорость меньше.",
+     "explain_ky": "Туура эмес: тескерисинче: алыста тартылуу алсыз, ошондуктан керектүү ылдамдык аз."
+    },
+    {
+     "id": "c",
+     "label": "Speed increases and period increases",
+     "explain_ru": "Неверно: на более высокой орбите скорость меньше, а не больше.",
+     "explain_ky": "Туура эмес: бийигирээк орбитада ылдамдык чоң эмес, кичине."
+    },
+    {
+     "id": "d",
+     "label": "Speed decreases and period decreases",
+     "explain_ru": "Неверно: путь длиннее, а скорость меньше, поэтому период растёт.",
+     "explain_ky": "Туура эмес: жол узун, ылдамдык аз, ошондуктан мезгил өсөт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Орбита выше, значит радиус $r$ больше.",
+    "$v = \\sqrt{\\frac{GM}{r}}$ убывает с ростом $r$.",
+    "$T = 2\\pi\\sqrt{\\frac{r^3}{GM}}$ растёт."
+   ],
+   "solution_ky": [
+    "Орбита бийигирээк, демек $r$ радиусу чоң.",
+    "$v = \\sqrt{\\frac{GM}{r}}$ $r$ өскөн сайын азаят.",
+    "$T = 2\\pi\\sqrt{\\frac{r^3}{GM}}$ өсөт."
+   ],
+   "terms": [
+    {
+     "en": "orbital speed",
+     "ru": "орбитальная скорость",
+     "ky": "орбиталык ылдамдык"
+    },
+    {
+     "en": "period",
+     "ru": "период",
+     "ky": "мезгил"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-003",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "surface-gravity",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A planet has twice the mass and twice the radius of the Earth. If g is the gravitational acceleration at the surface of the Earth, what is it at the surface of this planet?",
+   "options": [
+    {
+     "id": "a",
+     "label": "g",
+     "explain_ru": "Неверно: масса и радиус увеличены одинаково, но радиус входит в квадрате.",
+     "explain_ky": "Туура эмес: масса менен радиус бирдей эсе чоңойгон, бирок радиус квадратта кирет."
+    },
+    {
+     "id": "b",
+     "label": "2g",
+     "explain_ru": "Неверно: учтена только масса, а радиус не учтён.",
+     "explain_ky": "Туура эмес: масса гана эске алынган, радиус эске алынган эмес."
+    },
+    {
+     "id": "c",
+     "label": "g/4",
+     "explain_ru": "Неверно: учтён только радиус, а двойная масса не учтена.",
+     "explain_ky": "Туура эмес: радиус гана эске алынган, эки эсе масса эске алынган эмес."
+    },
+    {
+     "id": "d",
+     "label": "g/2",
+     "explain_ru": "Верно: $g' = \\frac{G\\cdot 2M}{(2R)^2} = \\frac{g}{2}$.",
+     "explain_ky": "Туура: $g' = \\frac{G\\cdot 2M}{(2R)^2} = \\frac{g}{2}$."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "$g = \\frac{GM}{R^2}$.",
+    "Для планеты: $g' = \\frac{2GM}{4R^2}$.",
+    "$g' = \\frac{g}{2}$."
+   ],
+   "solution_ky": [
+    "$g = \\frac{GM}{R^2}$.",
+    "Планета үчүн: $g' = \\frac{2GM}{4R^2}$.",
+    "$g' = \\frac{g}{2}$."
+   ],
+   "terms": [
+    {
+     "en": "surface",
+     "ru": "поверхность",
+     "ky": "бет"
+    },
+    {
+     "en": "gravitational acceleration",
+     "ru": "ускорение свободного падения",
+     "ky": "эркин түшүү ылдамдануусу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42143"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-004",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "gravity-at-height",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The gravitational acceleration at the surface of a planet is 10 m/s². What is its value at a height above the surface equal to the radius of the planet?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0 m/s²",
+     "explain_ru": "Неверно: на высоте тяготение слабее, но не исчезает.",
+     "explain_ky": "Туура эмес: бийиктикте тартылуу алсырайт, бирок жок болуп кетпейт."
+    },
+    {
+     "id": "b",
+     "label": "2.5 m/s²",
+     "explain_ru": "Верно: расстояние до центра стало вдвое больше, поэтому $g$ вчетверо меньше.",
+     "explain_ky": "Туура: борборго чейинки аралык эки эсе чоңойду, ошондуктан $g$ төрт эсе кичине."
+    },
+    {
+     "id": "c",
+     "label": "5.0 m/s²",
+     "explain_ru": "Неверно: $g$ обратно пропорционально квадрату расстояния, а не самому расстоянию.",
+     "explain_ky": "Туура эмес: $g$ аралыктын өзүнө эмес, квадратына тескери пропорциялуу."
+    },
+    {
+     "id": "d",
+     "label": "10 m/s²",
+     "explain_ru": "Неверно: на высоте, равной радиусу, значение у поверхности уже не годится.",
+     "explain_ky": "Туура эмес: радиуска барабар бийиктикте беттеги маани жарабайт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Расстояние до центра: $R + R = 2R$.",
+    "$g_h = \\frac{GM}{(2R)^2} = \\frac{g}{4}$.",
+    "$g_h = 2.5$ м/с²."
+   ],
+   "solution_ky": [
+    "Борборго чейинки аралык: $R + R = 2R$.",
+    "$g_h = \\frac{GM}{(2R)^2} = \\frac{g}{4}$.",
+    "$g_h = 2.5$ м/с²."
+   ],
+   "terms": [
+    {
+     "en": "height",
+     "ru": "высота",
+     "ky": "бийиктик"
+    },
+    {
+     "en": "radius",
+     "ru": "радиус",
+     "ky": "радиус"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42143"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-005",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "orbit-speed-ratio",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Satellite A moves with speed v in a circular orbit of radius r around a planet. Satellite B moves around the same planet in a circular orbit of radius 4r. What is the speed of B?",
+   "options": [
+    {
+     "id": "a",
+     "label": "v/16",
+     "explain_ru": "Неверно: так убывает сила тяготения, а не скорость.",
+     "explain_ky": "Туура эмес: тартылуу күчү ушинтип азаят, ылдамдык эмес."
+    },
+    {
+     "id": "b",
+     "label": "v/4",
+     "explain_ru": "Неверно: скорость обратно пропорциональна квадратному корню из радиуса.",
+     "explain_ky": "Туура эмес: ылдамдык радиустун квадраттык тамырына тескери пропорциялуу."
+    },
+    {
+     "id": "c",
+     "label": "2v",
+     "explain_ru": "Неверно: на более далёкой орбите скорость меньше.",
+     "explain_ky": "Туура эмес: алысыраак орбитада ылдамдык аз."
+    },
+    {
+     "id": "d",
+     "label": "v/2",
+     "explain_ru": "Верно: $v = \\sqrt{\\frac{GM}{r}}$, радиус в 4 раза больше, значит скорость в 2 раза меньше.",
+     "explain_ky": "Туура: $v = \\sqrt{\\frac{GM}{r}}$, радиус 4 эсе чоң, демек ылдамдык 2 эсе кичине."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "$v = \\sqrt{\\frac{GM}{r}}$.",
+    "$v_B = \\sqrt{\\frac{GM}{4r}} = \\frac{v}{2}$."
+   ],
+   "solution_ky": [
+    "$v = \\sqrt{\\frac{GM}{r}}$.",
+    "$v_B = \\sqrt{\\frac{GM}{4r}} = \\frac{v}{2}$."
+   ],
+   "terms": [
+    {
+     "en": "circular orbit",
+     "ru": "круговая орбита",
+     "ky": "тегерек орбита"
+    },
+    {
+     "en": "satellite",
+     "ru": "спутник",
+     "ky": "спутник"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-006",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "kepler-third-law",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A planet orbits the same star as the Earth in a circular orbit whose radius is four times the radius of the Earth's orbit. How long is its year?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4 years",
+     "explain_ru": "Неверно: период не пропорционален радиусу орбиты.",
+     "explain_ky": "Туура эмес: мезгил орбитанын радиусуна пропорциялуу эмес."
+    },
+    {
+     "id": "b",
+     "label": "16 years",
+     "explain_ru": "Неверно: период не пропорционален квадрату радиуса.",
+     "explain_ky": "Туура эмес: мезгил радиустун квадратына пропорциялуу эмес."
+    },
+    {
+     "id": "c",
+     "label": "8 years",
+     "explain_ru": "Верно: $T^2 \\propto r^3$, поэтому $T = 4^{3/2} = 8$ лет.",
+     "explain_ky": "Туура: $T^2 \\propto r^3$, ошондуктан $T = 4^{3/2} = 8$ жыл."
+    },
+    {
+     "id": "d",
+     "label": "64 years",
+     "explain_ru": "Неверно: $4^3 = 64$ это квадрат периода, нужно извлечь корень.",
+     "explain_ky": "Туура эмес: $4^3 = 64$ бул мезгилдин квадраты, тамыр чыгаруу керек."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Третий закон Кеплера: $\\frac{T^2}{r^3}$ одинаково для всех планет одной звезды.",
+    "Если $T$ измерять в годах, то $T^2 = 4^3 = 64$.",
+    "$T = 8$ лет."
+   ],
+   "solution_ky": [
+    "Кеплердин үчүнчү мыйзамы: $\\frac{T^2}{r^3}$ бир жылдыздын бардык планеталары үчүн бирдей.",
+    "$T$ жыл менен өлчөнсө, $T^2 = 4^3 = 64$.",
+    "$T = 8$ жыл."
+   ],
+   "terms": [
+    {
+     "en": "orbit",
+     "ru": "орбита",
+     "ky": "орбита"
+    },
+    {
+     "en": "star",
+     "ru": "звезда",
+     "ky": "жылдыз"
+    },
+    {
+     "en": "year",
+     "ru": "год",
+     "ky": "жыл"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-007",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "kepler-second-law",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "A comet moves around the Sun in a very elongated elliptical orbit. Where is its speed the greatest?",
+   "options": [
+    {
+     "id": "a",
+     "label": "At the point farthest from the Sun",
+     "explain_ru": "Неверно: в самой дальней точке скорость наименьшая.",
+     "explain_ky": "Туура эмес: эң алыскы чекитте ылдамдык эң кичине."
+    },
+    {
+     "id": "b",
+     "label": "At the point closest to the Sun",
+     "explain_ru": "Верно: по второму закону Кеплера вблизи Солнца комета проходит за то же время более длинную дугу.",
+     "explain_ky": "Туура: Кеплердин экинчи мыйзамы боюнча Күнгө жакын жерде комета бирдей убакытта узунураак жаа басат."
+    },
+    {
+     "id": "c",
+     "label": "Midway between the closest and farthest points",
+     "explain_ru": "Неверно: там скорость промежуточная: у Солнца она ещё больше.",
+     "explain_ky": "Туура эмес: ал жерде ылдамдык орточо: Күнгө жакын жерде андан да чоң."
+    },
+    {
+     "id": "d",
+     "label": "It is the same at every point of the orbit",
+     "explain_ru": "Неверно: на вытянутой орбите расстояние меняется, а с ним и скорость.",
+     "explain_ky": "Туура эмес: сунулган орбитада аралык өзгөрөт, аны менен кошо ылдамдык да өзгөрөт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Отрезок Солнце-комета за равные времена описывает равные площади.",
+    "Когда отрезок короткий, дуга за это время должна быть длиннее.",
+    "Значит, скорость наибольшая в ближайшей к Солнцу точке."
+   ],
+   "solution_ky": [
+    "Күн менен кометаны туташтыруучу кесинди бирдей убакытта бирдей аянттарды басат.",
+    "Кесинди кыска болгондо, ошол убакытта басылган жаа узунураак болушу керек.",
+    "Демек, ылдамдык Күнгө эң жакын чекитте эң чоң."
+   ],
+   "terms": [
+    {
+     "en": "comet",
+     "ru": "комета",
+     "ky": "комета"
+    },
+    {
+     "en": "elliptical orbit",
+     "ru": "эллиптическая орбита",
+     "ky": "эллипс орбитасы"
+    },
+    {
+     "en": "the Sun",
+     "ru": "Солнце",
+     "ky": "Күн"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-008",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "weightlessness",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "Astronauts inside a space station orbiting the Earth feel weightless. Why?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The astronauts and the station are in free fall together",
+     "explain_ru": "Верно: станция и люди ускоряются одинаково, поэтому опора на них не давит.",
+     "explain_ky": "Туура: станция менен адамдар бирдей ылдамданат, ошондуктан таяныч аларды баспайт."
+    },
+    {
+     "id": "b",
+     "label": "There is no gravity at the height of the station",
+     "explain_ru": "Неверно: на высоте низкой орбиты тяготение лишь немного слабее, чем у поверхности.",
+     "explain_ky": "Туура эмес: төмөнкү орбита бийиктигинде тартылуу жердегиден бир аз гана алсыз."
+    },
+    {
+     "id": "c",
+     "label": "The station is outside the Earth's gravitational field",
+     "explain_ru": "Неверно: поле тяготения не имеет резкой границы: именно оно удерживает станцию на орбите.",
+     "explain_ky": "Туура эмес: тартылуу талаасынын кескин чеги жок: станцияны орбитада дал ошол кармап турат."
+    },
+    {
+     "id": "d",
+     "label": "There is no air in space, so objects have no weight",
+     "explain_ru": "Неверно: вес создаётся тяготением и опорой, а не воздухом.",
+     "explain_ky": "Туура эмес: салмакты аба эмес, тартылуу жана таяныч жаратат."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "На орбите станцию и всё в ней ускоряет одна и та же тяжесть.",
+    "Все тела падают с одинаковым ускорением, и взаимного давления на опору нет.",
+    "Это состояние свободного падения, поэтому ощущается невесомость."
+   ],
+   "solution_ky": [
+    "Орбитада станцияны жана андагы нерселерди бир эле тартылуу ылдамдатат.",
+    "Бардык нерселер бирдей ылдамдануу менен түшөт, таянычка басым болбойт.",
+    "Бул эркин түшүү абалы, ошондуктан салмаксыздык сезилет."
+   ],
+   "terms": [
+    {
+     "en": "free fall",
+     "ru": "свободное падение",
+     "ky": "эркин түшүү"
+    },
+    {
+     "en": "weightlessness",
+     "ru": "невесомость",
+     "ky": "салмаксыздык"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-gravitation-009",
+   "topic_key": "m1-gravitation",
+   "syllabus_point": "1.5",
+   "skill": "planet-mass",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A satellite moves around a planet in a circular orbit of radius r with period T. Which expression gives the mass of the planet?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4π²r²/(GT²)",
+     "explain_ru": "Неверно: потерян один множитель $r$: центростремительное ускорение равно $\\omega^2 r$.",
+     "explain_ky": "Туура эмес: бир $r$ көбөйтүүчүсү жоголгон: борборго умтулуучу ылдамдануу $\\omega^2 r$."
+    },
+    {
+     "id": "b",
+     "label": "GT²/(4π²r³)",
+     "explain_ru": "Неверно: выражение перевёрнуто, получается величина, обратная массе.",
+     "explain_ky": "Туура эмес: туюнтма тескери жазылган, массага тескери чоңдук чыгат."
+    },
+    {
+     "id": "c",
+     "label": "4π²r³/(GT²)",
+     "explain_ru": "Верно: из $\\frac{GM}{r^2} = \\omega^2 r$ и $\\omega = \\frac{2\\pi}{T}$ получается эта формула.",
+     "explain_ky": "Туура: $\\frac{GM}{r^2} = \\omega^2 r$ жана $\\omega = \\frac{2\\pi}{T}$ туюнтмаларынан ушул формула чыгат."
+    },
+    {
+     "id": "d",
+     "label": "2πr³/(GT)",
+     "explain_ru": "Неверно: угловую скорость не возвели в квадрат.",
+     "explain_ky": "Туура эмес: бурчтук ылдамдык квадратка көтөрүлгөн эмес."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Тяготение даёт ускорение: $\\frac{GM}{r^2} = \\omega^2 r$.",
+    "$\\omega = \\frac{2\\pi}{T}$, поэтому $\\omega^2 = \\frac{4\\pi^2}{T^2}$.",
+    "$M = \\frac{4\\pi^2 r^3}{GT^2}$."
+   ],
+   "solution_ky": [
+    "Тартылуу ылдамдануу берет: $\\frac{GM}{r^2} = \\omega^2 r$.",
+    "$\\omega = \\frac{2\\pi}{T}$, ошондуктан $\\omega^2 = \\frac{4\\pi^2}{T^2}$.",
+    "$M = \\frac{4\\pi^2 r^3}{GT^2}$."
+   ],
+   "terms": [
+    {
+     "en": "mass of the planet",
+     "ru": "масса планеты",
+     "ky": "планетанын массасы"
+    },
+    {
+     "en": "period",
+     "ru": "период",
+     "ky": "мезгил"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42144"
+    ]
+   }
+  }
+ ]
+}

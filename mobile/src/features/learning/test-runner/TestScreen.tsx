@@ -13,7 +13,7 @@ import { Flag } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AppState, Modal, Pressable, StyleSheet, View } from "react-native";
 
-import { formatClock, type CscaTestAttempt } from "@web/lib/portal/csca";
+import { formatClock, type CscaSubject, type CscaTestAttempt } from "@web/lib/portal/csca";
 import type { PortalStrings } from "@web/lib/portal/i18n";
 
 import { usePortalApi } from "@/api/PortalApi";
@@ -22,7 +22,7 @@ import { StatusChip } from "@/features/hub/controls";
 import { HubCard, SectionHeading, font } from "@/features/hub/parts";
 import { cscaDayLabelSafe } from "@/features/learning/csca/format";
 import { ItemCard } from "@/features/learning/csca/ItemCard";
-import { CSCA_TOPICS_FALLBACK, openCscaTopics } from "@/features/learning/csca/routes";
+import { cscaTopicsFallback, openCscaTopics, subjectParams } from "@/features/learning/csca/routes";
 import { tint } from "@/features/learning/csca/tint";
 import { useWarmMath } from "@/features/learning/math/useWarmMath";
 import { usePageScroll, useRevealBlock, type PageScroll } from "@/features/learning/page-reveal";
@@ -36,6 +36,10 @@ import { StackPage, SubHeader, useBack } from "@/features/learning/ui";
 import { useLang } from "@/i18n/LangProvider";
 import type { MobileStringKey } from "@/i18n";
 import { useAbandonOnSignOut } from "@/session/sign-out-signal";
+import { useIsFocused } from "@/lib/focus";
+import { holdSection } from "@/shell/held-sections";
+import { switchToSection } from "@/shell/open-section";
+import { sansFont } from "@/theme/fonts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { announce } from "@/ui/a11y";
 import { Button } from "@/ui/Button";
@@ -58,11 +62,11 @@ function Loading({ lines = 4, testID }: { lines?: number; testID?: string }) {
   );
 }
 
-export function TestScreen({ formId, attemptId }: { formId: string; attemptId: string | null }) {
+export function TestScreen({ formId, attemptId, subject = "math" }: { formId: string; attemptId: string | null; subject?: CscaSubject }) {
   const { m, t } = useLang();
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
   const c = t("csca");
-  const home = useCscaHome(true);
+  const home = useCscaHome(true, subject);
   const shown = useCscaTestResult(attemptId);
   const form = home.data?.tests.find((x) => x.formId === formId) ?? null;
   const titleFor = (lang: "ru" | "ky") => (form ? (lang === "ky" ? form.metadata.title_ky : form.metadata.title_ru) : c.testTitle);
@@ -70,31 +74,31 @@ export function TestScreen({ formId, attemptId }: { formId: string; attemptId: s
 
   if (attemptId !== null && shown.data === undefined) {
     return (
-      <StackPage header={<SubHeader title={titleFor(lang)} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
+      <StackPage header={<SubHeader title={titleFor(lang)} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
         {shown.status === "error" ? <InlineAlert message={m(loadErrorKey(shown.error))} retryLabel={m("gate.retry")} onRetry={() => void shown.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
   }
   if (attemptId === null && !form) {
     return (
-      <StackPage header={<SubHeader title={c.testTitle} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
+      <StackPage header={<SubHeader title={c.testTitle} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" />} testID="test-screen">
         {home.status === "error" ? <InlineAlert message={m(loadErrorKey(home.error))} retryLabel={m("gate.retry")} onRetry={() => void home.refetch()} testID="test-load-error" /> : <Loading />}
       </StackPage>
     );
   }
-  return <TestFlow key={`${formId}:${attemptId ?? ""}`} formId={formId} knownDraft={form?.draft?.attemptId ?? null} initialResult={shown.data ?? null} form={form} />;
+  return <TestFlow key={`${formId}:${attemptId ?? ""}`} formId={formId} subject={subject} knownDraft={form?.draft?.attemptId ?? null} initialResult={shown.data ?? null} form={form} />;
 }
 
 type Form = NonNullable<ReturnType<typeof useCscaHome>["data"]>["tests"][number];
 
-function TestFlow({ formId, knownDraft, initialResult, form }: { formId: string; knownDraft: string | null; initialResult: CscaTestAttempt | null; form: Form | null }) {
+function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId: string; subject: CscaSubject; knownDraft: string | null; initialResult: CscaTestAttempt | null; form: Form | null }) {
   const { transport } = usePortalApi();
   const [session] = useState(() => new CscaTestSession(defaultEnv(transport), formId, knownDraft, initialResult));
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const invalidate = useInvalidateCsca();
   const { lang, m, t, format } = useLang();
   const c = t("csca");
-  const back = useBack(CSCA_TOPICS_FALLBACK);
+  const back = useBack(cscaTopicsFallback(subject));
 
   useWarmMath();
   useEffect(() => () => session.dispose(), [session]);
@@ -154,7 +158,17 @@ function TestFlow({ formId, knownDraft, initialResult, form }: { formId: string;
     page.toTop();
   }, [stage, page]);
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  usePreventRemove(running && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), m));
+  // Пока сервер не подтвердил ответы, раздел удерживается: с «Учёбы» и «Главной» он откроется на этом тесте, а не с начала
+  // (закрытый тест досылает ответы только один раз, без связи они пропали бы).
+  const unconfirmed = state.saveStatus === "pending" || state.saveStatus === "saving" || state.saveStatus === "retrying";
+  useEffect(
+    () => (running && unconfirmed ? holdSection("csca", () => switchToSection(navigation, "csca")) : undefined),
+    [running, unconfirmed, navigation],
+  );
+  // Спрашиваем только когда ученик уходит с самого экрана теста: вопрос с другой вкладки всплывал бы поверх чужого экрана.
+  const focused = useIsFocused();
+  const unsent = state.saveStatus === "retrying";
+  usePreventRemove(running && focused && leaving === null, ({ data }) => confirmLeave(session, () => setLeaving(data.action), unsent, m));
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !running });
   }, [navigation, running]);
@@ -164,21 +178,21 @@ function TestFlow({ formId, knownDraft, initialResult, form }: { formId: string;
 
   return (
     <StackPage
-      header={<SubHeader title={title} onBack={back} backLabel={c.backToHome} testID="test-title" right={running && state.remaining !== null ? <Clock state={state} /> : undefined} />}
+      header={<SubHeader title={title} subtitle={c[`subjectName.${subject}`]} onBack={back} backLabel={c.backToHome} testID="test-title" right={running && state.remaining !== null ? <Clock state={state} /> : undefined} />}
       testID="test-screen"
       scrollRef={scroller}
       onScrollY={page.onScrollY}
     >
-      {phase === "intro" || phase === "starting" ? <Intro form={form} state={state} onStart={() => void session.start()} /> : null}
+      {phase === "intro" || phase === "starting" ? <Intro form={form} subject={subject} state={state} onStart={() => void session.start()} /> : null}
       {phase === "running" || phase === "finishing" ? <Runner session={session} state={state} page={page} /> : null}
-      {phase === "result" && state.attempt ? <Result attempt={state.attempt} onRestart={() => session.restart()} /> : null}
+      {phase === "result" && state.attempt ? <Result attempt={state.attempt} subject={subject} onRestart={() => session.restart()} /> : null}
     </StackPage>
   );
 }
 
-/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. */
-function confirmLeave(session: CscaTestSession, back: () => void, m: (key: MobileStringKey) => string) {
-  Alert.alert(m("learn.testExitTitle"), m("learn.testExitBody"), [
+/** Выход из прохода по стрелке: ответы сохраняются, таймер сервера продолжает идти. Без связи вопрос честно говорит, что не всё ушло. */
+function confirmLeave(session: CscaTestSession, back: () => void, unsent: boolean, m: (key: MobileStringKey) => string) {
+  Alert.alert(m("learn.testExitTitle"), m(unsent ? "learn.testExitUnsent" : "learn.testExitBody"), [
     { text: m("learn.testExitStay"), style: "cancel" },
     {
       text: m("learn.testExitLeave"),
@@ -213,7 +227,7 @@ function Clock({ state }: { state: TestUiState }) {
   );
 }
 
-function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState; onStart: () => void }) {
+function Intro({ form, subject, state, onStart }: { form: Form | null; subject: CscaSubject; state: TestUiState; onStart: () => void }) {
   const { m, t, format } = useLang();
   const c = t("csca");
   if (!form) return null;
@@ -244,7 +258,7 @@ function Intro({ form, state, onStart }: { form: Form | null; state: TestUiState
       </View>
       {state.error ? <InlineAlert message={errorText(state.error, c, m)} testID="test-start-error" /> : null}
       <Button label={state.phase === "starting" ? c.testStarting : form.draft ? c.testResume : c.testBegin} busy={state.phase === "starting"} onPress={onStart} style={BUTTON_SHAPE} testID="test-begin" />
-      <LinkButton label={c.backToTopics} onPress={openCscaTopics} disabled={state.phase === "starting"} testID="test-intro-topics" />
+      <LinkButton label={c.backToTopics} onPress={() => openCscaTopics(subject)} disabled={state.phase === "starting"} testID="test-intro-topics" />
     </View>
   );
 }
@@ -314,7 +328,7 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
             {format(c.answeredCount, { answered: String(answeredCount), total: String(attempt.items.length) })}
           </Text>
           {/* Состояние сохранения читается живой областью; слова завершения читает `announce` (в `TestFlow`), иначе Android скажет их дважды. */}
-          <Text variant="secondary" tone="text2" style={font.sub} accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
+          <Text variant="secondary" tone="text2" style={[font.sub, state.saveStatus === "retrying" && !finishing ? { color: tokens.warn, fontFamily: sansFont("semibold") } : null]} accessibilityLiveRegion={finishing ? "none" : "polite"} testID="test-save-status">
             {barStatus}
           </Text>
         </View>
@@ -359,7 +373,8 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
         }
       />
       {attempt.allowEarlyFinish ? (
-        <Button label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} style={BUTTON_SHAPE} testID="test-finish" />
+        // Как на вебе: сдать досрочно не главное действие во время теста (красная кнопка тянула к ней).
+        <Button variant="ghost" label={c.finish} onPress={() => setConfirming(true)} disabled={finishing} style={BUTTON_SHAPE} testID="test-finish" />
       ) : (
         <Text variant="secondary" tone="text2" style={[font.sub, { paddingHorizontal: 4 }]} testID="test-mock-note">
           {c.mockNoFinish}
@@ -384,10 +399,10 @@ function Runner({ session, state, page }: { session: CscaTestSession; state: Tes
 
 // ---- итог и разбор ---------------------------------------------------------------------------
 
-function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: () => void }) {
+function Result({ attempt, subject, onRestart }: { attempt: CscaTestAttempt; subject: CscaSubject; onRestart: () => void }) {
   const { lang, m, t, format } = useLang();
   const c = t("csca");
-  const home = useCscaHome(true);
+  const home = useCscaHome(true, subject);
   const [reporting, setReporting] = useState<string | null>(null);
   const result = attempt.result;
   const review = attempt.review;
@@ -396,8 +411,8 @@ function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: (
   const actions = resultActions(attempt, home.data, lang, c);
   const byItem = Object.fromEntries(attempt.items.map((it) => [it.itemKey, it]));
   const run = (action: (typeof actions)[number]) => {
-    if (action.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: action.lessonId } });
-    else if (action.kind === "topics") openCscaTopics();
+    if (action.kind === "lesson") router.navigate({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: action.lessonId, ...subjectParams(subject) } });
+    else if (action.kind === "topics") openCscaTopics(subject);
     else onRestart();
   };
   return (
@@ -428,7 +443,8 @@ function Result({ attempt, onRestart }: { attempt: CscaTestAttempt; onRestart: (
               variant={action.primary ? "primary" : "ghost"}
               label={action.label}
               onPress={() => run(action)}
-              style={BUTTON_SHAPE}
+              // Название темы в кнопке идёт в две-три строки: без полей сверху и снизу текст упирался в края.
+              style={[BUTTON_SHAPE, { paddingVertical: 10 }]}
               testID={action.kind === "lesson" ? "result-next" : action.kind === "topics" ? "result-topics" : "result-restart"}
             />
           ))}

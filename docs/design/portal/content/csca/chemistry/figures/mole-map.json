@@ -1,0 +1,7 @@
+{
+ "figure_key": "mole-map",
+ "view_box": "0 0 400 180",
+ "alt_ru": "Схема пересчётов: из массы в моли делят на молярную массу, из молей в число частиц умножают на постоянную Авогадро, обратно наоборот.",
+ "alt_ky": "Кайра эсептөө схемасы: массадан мольго молярдык массага бөлүнөт, молдон бөлүкчөлөрдүн санына Авогадро турактуулугуна көбөйтүлөт, кайтарымында тескерисинче.",
+ "alt_en": "Conversion map: divide mass by molar mass to get moles, multiply moles by the Avogadro constant to get particles, and reverse to go back."
+}

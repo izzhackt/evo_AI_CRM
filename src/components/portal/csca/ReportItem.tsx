@@ -77,6 +77,8 @@ export function ReportItem({ itemKey, strings }: { itemKey: string; strings: Str
   return (
     <form
       className="cs-report cs-report-open"
+      // Отправка остаётся на странице: защита выхода из теста её не останавливает.
+      data-stays-on-page=""
       onSubmit={(event) => {
         event.preventDefault();
         void send();

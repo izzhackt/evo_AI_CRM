@@ -1,0 +1,7 @@
+{
+ "figure_key": "shm-velocity-points",
+ "view_box": "0 0 400 260",
+ "alt_ru": "График смещения от времени: кривая начинается в минимуме, растёт через точку P на оси времени к максимуму Q, убывает через точку R на оси к минимуму S и снова растёт.",
+ "alt_ky": "Жылышуунун убакытка көз карандылык графиги: ийри минимумдан башталып, убакыт огундагы P чекити аркылуу Q максимумуна чейин өсөт, огундагы R чекити аркылуу S минимумуна чейин азаят жана кайра өсөт.",
+ "alt_en": "Displacement against time: the curve starts at a minimum, rises through point P on the time axis to the maximum Q, falls through point R on the axis to the minimum S and rises again."
+}

@@ -384,8 +384,8 @@ describe("порядок блоков под шапкой: тот же, что �
     [false, true].flatMap((hasJourney) => [false, true].flatMap((hasCsca) => (tier === "assisted" ? [false, true] : [false]).map((hasEvoTask) => ({ tier, hasJourney, hasCsca, hasEvoTask })))),
   );
 
-  it("правила порядка в CSS веба на месте (case 1, list 3, dates 4, news 5, csca 6)", () => {
-    expect(cssSlotOrder()).toEqual({ case: 1, list: 3, dates: 4, news: 5, csca: 6 });
+  it("правила порядка в CSS веба на месте (case 1, csca 2, list 3, dates 4, news 5)", () => {
+    expect(cssSlotOrder()).toEqual({ case: 1, csca: 2, list: 3, dates: 4, news: 5 });
   });
 
   // Расхождение намеренное: в приложении блока «Что нового» на «Главной» нет (Айвар 01.12.2026) - ту же ленту открывает

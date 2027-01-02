@@ -18,6 +18,13 @@ import type { StudentApplication } from "./student-application-contract.ts";
 /** Источники лидов очереди (`platform.leads.source_key`), в порядке вкладок. */
 export const REQUEST_LEAD_SOURCES = ["website", "whatsapp", "instagram", "phone_call", "chinese_lesson"] as const;
 export type RequestLeadSource = typeof REQUEST_LEAD_SOURCES[number];
+/** Лид по записи на курс китайского (`chinese_course`) стоит во вкладке «Китайский» рядом с записью на урок. */
+export type RequestRowLeadSource = RequestLeadSource | "chinese_course";
+/** Вкладка лида по его источнику; `null` — не источник очереди. */
+export function requestLeadTab(source: unknown): RequestLeadSource | null {
+  if (source === "chinese_course") return "chinese_lesson";
+  return REQUEST_LEAD_SOURCES.includes(source as RequestLeadSource) ? (source as RequestLeadSource) : null;
+}
 export const REQUEST_SOURCE_FILTERS = ["all", ...REQUEST_LEAD_SOURCES, "platform_application", "portal_consultation"] as const;
 export type RequestSourceFilter = typeof REQUEST_SOURCE_FILTERS[number];
 export const REQUEST_STATUS_FILTERS = ["waiting", "all"] as const;
@@ -71,7 +78,7 @@ export type RequestLeadTake = Readonly<{
 }>;
 type RowBase = Readonly<{ id: string; occurredAt: string; personName: string }>;
 export type RequestLeadRow = RowBase & Readonly<{
-  kind: "lead"; source: RequestLeadSource; email: string | null; phone: string | null; leadId: string;
+  kind: "lead"; source: RequestRowLeadSource; email: string | null; phone: string | null; leadId: string;
   owner: RequestLeadOwner | null; handedOff: boolean; take: RequestLeadTake | null;
 }>;
 export type RequestApplicationRow = RowBase & Readonly<{
@@ -116,8 +123,8 @@ function date(value: unknown): value is string {
 function sameFilters(value: Record<string, unknown>, filters: RequestFilters): boolean {
   return value.source === filters.source && value.status === filters.status && value.limit === filters.limit;
 }
-export function isLeadSource(source: string | null): source is RequestLeadSource {
-  return REQUEST_LEAD_SOURCES.includes(source as RequestLeadSource);
+export function isLeadSource(source: string | null): source is RequestRowLeadSource {
+  return requestLeadTab(source) !== null;
 }
 export function requestKindOfSource(source: Exclude<RequestSourceFilter, "all">): RequestKind {
   return isLeadSource(source) ? "lead" : source === "platform_application" ? "application" : "consultation";
@@ -229,7 +236,7 @@ function compare(a: Position, b: Position): number {
 function position(row: RequestRow): Position { return { timestamp: row.occurredAt, kind: row.kind, id: row.id }; }
 /** Вкладка строки: у лида — его источник, у анкеты и консультации — их вид. */
 export function requestRowTab(row: Pick<RequestRow, "kind" | "source">): RequestTab {
-  return isLeadSource(row.source) ? row.source : row.kind === "application" ? "application" : "consultation";
+  return requestLeadTab(row.source) ?? (row.kind === "application" ? "application" : "consultation");
 }
 function selectedTabs(source: RequestSourceFilter): readonly RequestTab[] {
   return source === "all" ? REQUEST_TABS : REQUEST_TABS.filter((tab) => REQUEST_TAB_SOURCE[tab] === source);
@@ -285,7 +292,7 @@ export function parseRequestsQueue(
     // Пустое имя (клиент назвал себя пробелами) не прячет всю очередь: экран назовёт такого клиента номером.
     if (!record(raw) || !uuid(raw.id) || !timestamp(raw.occurredAt) || !text(raw.personName, 500)
       || !REQUEST_KINDS.includes(raw.kind as RequestKind) || states[raw.kind as RequestKind] !== "ready"
-      || (selection.source !== "all" && raw.source !== selection.source)
+      || (selection.source !== "all" && (requestLeadTab(raw.source) ?? raw.source) !== selection.source)
       || latestAt === null || raw.occurredAt > latestAt) return invalid();
     const base = { id: raw.id, occurredAt: raw.occurredAt, personName: raw.personName };
     if (raw.kind === "lead") {
@@ -298,7 +305,7 @@ export function parseRequestsQueue(
       // Взять можно только лид без ответственного и не переданный; «Ждут разбора» — только такие.
       if ((take && (owner || raw.handedOff)) || (selection.status === "waiting" && (owner || raw.handedOff))) return invalid();
       return {
-        ...base, kind: "lead", source: raw.source as RequestLeadSource, leadId: raw.id, email: raw.email as string | null, phone: raw.phone as string | null,
+        ...base, kind: "lead", source: raw.source as RequestRowLeadSource, leadId: raw.id, email: raw.email as string | null, phone: raw.phone as string | null,
         owner, handedOff: raw.handedOff, take,
       };
     }

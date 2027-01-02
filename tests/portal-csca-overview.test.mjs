@@ -16,6 +16,7 @@ import {
   parseCscaOverviewPhotos,
 } from "../src/lib/portal/csca-overview.ts";
 import { cscaTopicNextLessons, cscaWeakTopicLesson, parseCscaHome } from "../src/lib/portal/csca.ts";
+import { cscaTabFromParam } from "../src/lib/portal/csca-path.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
 import { closesInLabel, sessionLabels, sessionRegistration } from "../src/components/portal/csca/session-labels.ts";
 
@@ -180,23 +181,18 @@ test("photo files match the manifest, stay under 600 KB and are bundled by stati
   for (const path of bundled) assert.match(imports, new RegExp(`from "\\.\\./\\.\\./\\.\\./content/csca/${path.replace(".", "\\.")}"`, "u"));
 });
 
-test("the CSCA page is two link tabs: the exam overview first and by default, lessons on ?view=lessons", () => {
-  // 03.11.2026: the collapsible overview and its cookie are gone; «Об экзамене» is its own tab.
-  const page = read("src/app/(portal)/portal/csca/page.tsx");
-  assert.match(page, /const view = params\.view === "lessons" \? "lessons" : "about";/u);
-  assert.match(page, /href="\/portal\/csca" aria-current=\{view === "about" \? "true" : undefined\}/u);
-  assert.match(page, /href="\/portal\/csca\?view=lessons" aria-current=\{view === "lessons" \? "true" : undefined\}/u);
-  assert.ok(page.indexOf('strings["tab.about"]') < page.indexOf('strings["tab.lessons"]'), "the overview tab comes first");
-  assert.ok(page.indexOf("<h1") < page.indexOf("<nav"), "one page title above the tabs");
-  assert.doesNotMatch(page, /csca_overview|cookies\(\)/u);
+// 31.12.2026: раздел открывается на «Занятиях»; обзор экзамена — вторая вкладка. Ссылка с ?view=lessons жива.
+test("the section opens on lessons; only ?view=about is the exam overview", () => {
+  assert.equal(cscaTabFromParam(undefined), "lessons");
+  assert.equal(cscaTabFromParam("lessons"), "lessons");
+  assert.equal(cscaTabFromParam("about"), "about");
+  assert.equal(cscaTabFromParam(["about"]), "lessons", "a repeated parameter is not a choice");
+});
+
+test("the overview has no own title and the sessions calendar sits in it, under the intro", () => {
   const overview = read("src/components/portal/csca/Overview.tsx");
   assert.doesNotMatch(overview, /OverviewSheet|<h1/u);
-  // The sessions calendar sits in the overview tab, the FAQ answer about dates links to it.
   assert.match(overview, /\{sessions\}/u);
-  assert.match(page, /<SessionPicker/u);
-  const lessons = read("src/components/portal/csca/LessonsView.tsx");
-  assert.ok(lessons.indexOf("<NextStep") < lessons.indexOf("<Program"), "the next step comes before the program");
-  assert.match(lessons, /<details key=\{section\.section\} className="cs-mod" open=\{index === openIndex\}>/u);
 });
 
 test("narrow screens show a group's shared facts once, subjects keep only what differs", () => {
@@ -292,9 +288,8 @@ test("new CSCA strings exist in RU and KY and follow the section rules", () => {
     assert.ok(strings.ru[key] && strings.ky[key], key);
     assert.notEqual(strings.ru[key], strings.ky[key], key);
   }
-  for (const key of ["subjectsLabel", "subject.math", "subjectLater", "subjectTopics"]) {
-    assert.equal(key in strings.ru, false, `${key}: the subject strip is gone (critique F4)`);
-  }
+  // Ленты «предметы позже» больше нет (critique F4): выбор показывает только открытые предметы (31.12.2026).
+  for (const key of ["subjectLater", "subjectTopics"]) assert.equal(key in strings.ru, false, key);
   assert.match(strings.ru["nextStep.testWhy"], /темах, где уже есть уроки/u);
   assert.match(strings.ru.sectionWeight, /экзамена по математике/u);
   assert.doesNotMatch(strings.ru.ownWork, /здесь это/u);

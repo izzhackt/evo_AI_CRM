@@ -4260,6 +4260,15 @@ SQL
       -f /workspace/supabase/tests/platform_csca_learning.sql
   fi
 
+  # CSCA physics and chemistry stay closed until the owner's release row (31.12.2026):
+  # the lists are empty and lesson/test reads and writes by id answer 42501. Matched by
+  # name, not number, so a renumbering at merge keeps the hook.
+  if [[ "$(basename "$migration")" == *_platform_csca_subject_releases.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_csca_subject_releases.sql
+  fi
+
   # «Дописать и закрыть дела прямого импорта» (поручение владельца 17.10.2026):
   # matched by name, not number, so a renumbering at merge keeps the hook.
   # Members are modelled like production (coarse role NULL, the 244 bundles)
@@ -10570,6 +10579,31 @@ SQL
     printf '%s\n' "$knowledge_review_log"
     if ! grep -q 'AKR_KNOWLEDGE_REVIEW_FILTER_SUITE_PASSED' <<<"$knowledge_review_log"; then
       echo "platform_ai_knowledge_review_filter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Курсы китайского с записью: a second apply is refused (chinese_courses_already_applied), then the suite, insisting
+  # on its marker.
+  if [[ "$(basename "$migration")" == *_platform_chinese_courses.sql ]]; then
+    chinese_courses_again_log="$(mktemp -t evo-chinese-courses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$chinese_courses_again_log" 2>&1; then
+      echo "the Chinese courses migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "chinese_courses_already_applied" "$chinese_courses_again_log"; then
+      echo "a second apply of the Chinese courses migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$chinese_courses_again_log" >&2
+      exit 1
+    fi
+    rm -f "$chinese_courses_again_log"
+    chinese_courses_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_chinese_courses.sql </dev/null)"
+    printf '%s\n' "$chinese_courses_log"
+    if ! grep -q 'PCC_CHINESE_COURSES_SUITE_PASSED' <<<"$chinese_courses_log"; then
+      echo "platform_chinese_courses.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

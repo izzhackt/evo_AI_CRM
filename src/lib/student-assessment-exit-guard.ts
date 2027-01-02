@@ -1,23 +1,29 @@
-type GuardOptions = { blocked: () => boolean; notify: () => void };
+/** `destination`: адрес ссылки, переход по которой остановлен; у «назад», отправки формы и закрытия вкладки его нет. */
+type GuardOptions = { blocked: () => boolean; notify: (destination?: string) => void };
 type NavigationEvent = Event & { navigationType: string };
 
 /** Keep unsaved private input in memory; never persist answers in browser storage. */
 export function installAssessmentExitGuard({ blocked, notify }: GuardOptions): () => void {
   const guardedUrl = window.location.href;
   const guardedState = window.history.state;
-  const stop = (event: Event) => {
+  const stop = (event: Event, destination?: string) => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    notify();
+    notify(destination);
   };
   const click = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
     if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
     if (link.href.split("#")[0] === window.location.href.split("#")[0]) return;
+    if (blocked()) stop(event, link.href);
+  };
+  const submit = (event: SubmitEvent) => {
+    // A form that never leaves the page (an item report) is not an exit.
+    const form = event.target as Element | null;
+    if (form?.hasAttribute?.("data-stays-on-page")) return;
     if (blocked()) stop(event);
   };
-  const submit = (event: SubmitEvent) => { if (blocked()) stop(event); };
   const unload = (event: BeforeUnloadEvent) => {
     if (!blocked()) return;
     event.preventDefault();

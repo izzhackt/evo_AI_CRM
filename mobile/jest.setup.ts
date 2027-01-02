@@ -14,6 +14,7 @@ jest.mock("expo-crypto", () => ({
 // Экран в тесте без навигатора: эффект фокуса срабатывает при монтировании.
 jest.mock("@/lib/focus", () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect]),
+  useIsFocused: () => true,
 }));
 jest.mock("@/lib/status-bar-option", () => ({ useCabinetStatusBarOption: () => () => undefined }));
 // Экран раздела без навигатора: он вход в раздел, открытый из оглавления (строка «‹ Ещё» есть). Настоящий хук читает состояние

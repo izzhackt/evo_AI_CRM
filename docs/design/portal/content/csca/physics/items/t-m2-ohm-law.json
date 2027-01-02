@@ -1,0 +1,640 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-ohm-law-001",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "charge-from-current",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A current of 0.50 A flows through a lamp for 2.0 minutes. How much charge passes through the lamp in this time?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1.0 C",
+          "explain_ru": "Неверно: минуты не переведены в секунды.",
+          "explain_ky": "Туура эмес: мүнөттөр секундга которулган эмес."
+        },
+        {
+          "id": "b",
+          "label": "240 C",
+          "explain_ru": "Неверно: время разделено на силу тока, а нужно умножить: $q = It$.",
+          "explain_ky": "Туура эмес: убакыт ток күчүнө бөлүнгөн, ал эми көбөйтүү керек: $q = It$."
+        },
+        {
+          "id": "c",
+          "label": "60 C",
+          "explain_ru": "Верно: $q = It = 0.50 \\cdot 120 = 60$ Кл.",
+          "explain_ky": "Туура: $q = It = 0.50 \\cdot 120 = 60$ Кл."
+        },
+        {
+          "id": "d",
+          "label": "4.2×10⁻³ C",
+          "explain_ru": "Неверно: ток разделён на время; из $I = \\frac{q}{t}$ следует $q = It$.",
+          "explain_ky": "Туура эмес: ток убакытка бөлүнгөн; $I = \\frac{q}{t}$ формуласынан $q = It$ чыгат."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Переводим время: $t = 2.0 \\cdot 60 = 120$ с.",
+        "$q = It = 0.50 \\cdot 120 = 60$ Кл."
+      ],
+      "solution_ky": [
+        "Убакытты которобуз: $t = 2.0 \\cdot 60 = 120$ с.",
+        "$q = It = 0.50 \\cdot 120 = 60$ Кл."
+      ],
+      "terms": [
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        },
+        {
+          "en": "electric current",
+          "ru": "электрический ток",
+          "ky": "электр тогу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42341"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-002",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "ohms-law",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "A resistor draws a current of 40 mA when the voltage across it is 12 V. What is its resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "300 Ω",
+          "explain_ru": "Верно: $R = \\frac{U}{I} = \\frac{12}{0.040} = 300$ Ом.",
+          "explain_ky": "Туура: $R = \\frac{U}{I} = \\frac{12}{0.040} = 300$ Ом."
+        },
+        {
+          "id": "b",
+          "label": "0.30 Ω",
+          "explain_ru": "Неверно: миллиамперы не переведены в амперы.",
+          "explain_ky": "Туура эмес: миллиампер амперге которулган эмес."
+        },
+        {
+          "id": "c",
+          "label": "480 Ω",
+          "explain_ru": "Неверно: напряжение умножено на ток, а нужно разделить.",
+          "explain_ky": "Туура эмес: чыңалуу токко көбөйтүлгөн, ал эми бөлүү керек."
+        },
+        {
+          "id": "d",
+          "label": "0.48 Ω",
+          "explain_ru": "Неверно: это произведение $UI$, то есть мощность, а не сопротивление.",
+          "explain_ky": "Туура эмес: бул $UI$ көбөйтүндүсү, башкача айтканда кубаттуулук, каршылык эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "По закону Ома $R = \\frac{U}{I}$.",
+        "$I = 40$ мА $= 0.040$ А, $R = \\frac{12}{0.040} = 300$ Ом."
+      ],
+      "solution_ky": [
+        "Омдун мыйзамы боюнча $R = \\frac{U}{I}$.",
+        "$I = 40$ мА $= 0.040$ А, $R = \\frac{12}{0.040} = 300$ Ом."
+      ],
+      "terms": [
+        {
+          "en": "Ohm's law",
+          "ru": "закон Ома",
+          "ky": "Омдун мыйзамы"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "voltage",
+          "ru": "напряжение",
+          "ky": "чыңалуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42344"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-003",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "wire-dimensions",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A wire has resistance R. Another wire of the same material is twice as long and has twice the diameter. What is its resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "R/4",
+          "explain_ru": "Неверно: учтён только диаметр, а удвоение длины ещё умножает сопротивление на 2.",
+          "explain_ky": "Туура эмес: диаметр гана эске алынган, ал эми узундуктун эки эселениши каршылыкты дагы 2 эсе чоңойтот."
+        },
+        {
+          "id": "b",
+          "label": "R",
+          "explain_ru": "Неверно: площадь сечения принята вдвое больше, а она растёт как квадрат диаметра, в 4 раза.",
+          "explain_ky": "Туура эмес: кесилиш аянты эки эсе чоң деп алынган, ал эми ал диаметрдин квадратындай, 4 эсе өсөт."
+        },
+        {
+          "id": "c",
+          "label": "2R",
+          "explain_ru": "Неверно: учтена только длина, а изменение диаметра пропущено.",
+          "explain_ky": "Туура эмес: узундук гана эске алынган, диаметрдин өзгөрүшү калып калган."
+        },
+        {
+          "id": "d",
+          "label": "R/2",
+          "explain_ru": "Верно: длина вдвое больше, площадь в 4 раза больше: $R \\cdot \\frac{2}{4} = \\frac{R}{2}$.",
+          "explain_ky": "Туура: узундук эки эсе чоң, аянт 4 эсе чоң: $R \\cdot \\frac{2}{4} = \\frac{R}{2}$."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "$R = \\rho \\frac{L}{S}$, а $S$ пропорциональна $d^2$.",
+        "Новая длина $2L$, новая площадь $4S$, поэтому $R_1 = \\rho \\frac{2L}{4S} = \\frac{R}{2}$."
+      ],
+      "solution_ky": [
+        "$R = \\rho \\frac{L}{S}$, ал эми $S$ $d^2$ ка пропорциялаш.",
+        "Жаңы узундук $2L$, жаңы аянт $4S$, ошондуктан $R_1 = \\rho \\frac{2L}{4S} = \\frac{R}{2}$."
+      ],
+      "terms": [
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "resistivity",
+          "ru": "удельное сопротивление",
+          "ky": "салыштырма каршылык"
+        },
+        {
+          "en": "cross-section",
+          "ru": "поперечное сечение",
+          "ky": "туурасынан кесилиш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42346"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-004",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "drift-speed",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 70,
+      "figure_key": null,
+      "stem_en": "Two copper wires are connected in series, so they carry the same current. The cross-sectional area of the first wire is one third of that of the second. What is the ratio of the electron drift speed in the first wire to that in the second?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1 : 1",
+          "explain_ru": "Неверно: одинаковый ток не значит одинаковую скорость: $I = neSv$ зависит и от площади.",
+          "explain_ky": "Туура эмес: бирдей ток бирдей ылдамдыкты билдирбейт: $I = neSv$ аянттан да көз каранды."
+        },
+        {
+          "id": "b",
+          "label": "3 : 1",
+          "explain_ru": "Верно: $v = \\frac{I}{neS}$: при одинаковых $I$ и $n$ скорость обратно пропорциональна площади.",
+          "explain_ky": "Туура: $v = \\frac{I}{neS}$: $I$ менен $n$ бирдей болгондо ылдамдык аянтка тескери пропорциялаш."
+        },
+        {
+          "id": "c",
+          "label": "1 : 3",
+          "explain_ru": "Неверно: отношение перевёрнуто: в тонком проводе электроны движутся быстрее.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: ичке зымда электрондор тезирээк кыймылдайт."
+        },
+        {
+          "id": "d",
+          "label": "9 : 1",
+          "explain_ru": "Неверно: отношение площадей возведено в квадрат, будто дано отношение диаметров.",
+          "explain_ky": "Туура эмес: аянттардын катышы диаметрлердин катышы сыяктуу квадратка көтөрүлгөн."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Ток одинаков, материал одинаков: $I = n e S v$.",
+        "Значит $v_1 S_1 = v_2 S_2$ и $\\frac{v_1}{v_2} = \\frac{S_2}{S_1} = 3$."
+      ],
+      "solution_ky": [
+        "Ток жана материал бирдей: $I = n e S v$.",
+        "Демек $v_1 S_1 = v_2 S_2$ жана $\\frac{v_1}{v_2} = \\frac{S_2}{S_1} = 3$."
+      ],
+      "terms": [
+        {
+          "en": "drift speed",
+          "ru": "скорость дрейфа",
+          "ky": "дрейф ылдамдыгы"
+        },
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        },
+        {
+          "en": "cross-section",
+          "ru": "поперечное сечение",
+          "ky": "туурасынан кесилиш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42341"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-005",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "stretched-wire",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A wire of resistance 4.0 Ω is drawn out uniformly to twice its original length. Its volume does not change. What is its new resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4.0 Ω",
+          "explain_ru": "Неверно: при вытягивании меняются и длина, и площадь сечения.",
+          "explain_ky": "Туура эмес: сунганда узундук да, кесилиш аянты да өзгөрөт."
+        },
+        {
+          "id": "b",
+          "label": "8.0 Ω",
+          "explain_ru": "Неверно: учтена только длина, а площадь сечения тоже уменьшилась вдвое.",
+          "explain_ky": "Туура эмес: узундук гана эске алынган, ал эми кесилиш аянты да эки эсе азайган."
+        },
+        {
+          "id": "c",
+          "label": "16 Ω",
+          "explain_ru": "Верно: длина $2L$, площадь $\\frac{S}{2}$, поэтому сопротивление растёт в 4 раза.",
+          "explain_ky": "Туура: узундук $2L$, аянт $\\frac{S}{2}$, ошондуктан каршылык 4 эсе өсөт."
+        },
+        {
+          "id": "d",
+          "label": "2.0 Ω",
+          "explain_ru": "Неверно: сопротивление растёт, а не падает: провод стал длиннее и тоньше.",
+          "explain_ky": "Туура эмес: каршылык азайбайт, чоңоёт: зым узунураак жана ичкерээк болду."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Объём $V = SL$ постоянен: при длине $2L$ площадь $\\frac{S}{2}$.",
+        "$R_1 = \\rho \\frac{2L}{S / 2} = 4 \\rho \\frac{L}{S} = 4R$.",
+        "$R_1 = 4 \\cdot 4.0 = 16$ Ом."
+      ],
+      "solution_ky": [
+        "$V = SL$ көлөмү туруктуу: узундук $2L$ болгондо аянт $\\frac{S}{2}$.",
+        "$R_1 = \\rho \\frac{2L}{S / 2} = 4 \\rho \\frac{L}{S} = 4R$.",
+        "$R_1 = 4 \\cdot 4.0 = 16$ Ом."
+      ],
+      "terms": [
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "resistivity",
+          "ru": "удельное сопротивление",
+          "ky": "салыштырма каршылык"
+        },
+        {
+          "en": "cross-section",
+          "ru": "поперечное сечение",
+          "ky": "туурасынан кесилиш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42346"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-006",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "current-voltage-graph",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": "ohm-law-iv",
+      "stem_en": "The graph shows the current I through resistors X and Y as a function of the voltage U. Which resistor has the larger resistance, and what is it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "X, 10 Ω",
+          "explain_ru": "Неверно: 10 Ом у X это меньшее сопротивление: чем круче прямая, тем меньше $R$.",
+          "explain_ky": "Туура эмес: X тин 10 Ому кичине каршылык: сызык канчалык тик болсо, $R$ ошончолук кичине."
+        },
+        {
+          "id": "b",
+          "label": "X, 0.10 Ω",
+          "explain_ru": "Неверно: взят наклон $\\frac{I}{U}$, а сопротивление равно $\\frac{U}{I}$.",
+          "explain_ky": "Туура эмес: $\\frac{I}{U}$ эңкейиши алынган, ал эми каршылык $\\frac{U}{I}$ ге барабар."
+        },
+        {
+          "id": "c",
+          "label": "Y, 0.05 Ω",
+          "explain_ru": "Неверно: резистор выбран верно, но взят наклон $\\frac{I}{U}$ вместо обратной величины.",
+          "explain_ky": "Туура эмес: резистор туура тандалган, бирок тескери чоңдуктун ордуна $\\frac{I}{U}$ эңкейиши алынган."
+        },
+        {
+          "id": "d",
+          "label": "Y, 20 Ω",
+          "explain_ru": "Верно: при 6 В через Y идёт 0.3 А, значит $R = \\frac{6}{0.3} = 20$ Ом, у X всего 10 Ом.",
+          "explain_ky": "Туура: 6 В чыңалууда Y аркылуу 0.3 А өтөт, демек $R = \\frac{6}{0.3} = 20$ Ом, X теги болгону 10 Ом."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Для X при 6 В ток 0.6 А: $R_X = 10$ Ом.",
+        "Для Y при 6 В ток 0.3 А: $R_Y = 20$ Ом.",
+        "Больше сопротивление у Y."
+      ],
+      "solution_ky": [
+        "X үчүн 6 В чыңалууда ток 0.6 А: $R_X = 10$ Ом.",
+        "Y үчүн 6 В чыңалууда ток 0.3 А: $R_Y = 20$ Ом.",
+        "Y тин каршылыгы чоңураак."
+      ],
+      "terms": [
+        {
+          "en": "current-voltage characteristic",
+          "ru": "вольт-амперная характеристика",
+          "ky": "вольт-амперлик мүнөздөмө"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "Ohm's law",
+          "ru": "закон Ома",
+          "ky": "Омдун мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42344"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-007",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "resistivity-calculation",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A nichrome wire is 2.0 m long and has a cross-sectional area of 0.50 mm². The resistivity of nichrome is 1.1×10⁻⁶ Ω·m. What is the resistance of the wire?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4.4 Ω",
+          "explain_ru": "Верно: $R = \\rho \\frac{L}{S} = \\frac{1.1 \\times 10^{-6} \\cdot 2.0}{0.50 \\times 10^{-6}} = 4.4$ Ом.",
+          "explain_ky": "Туура: $R = \\rho \\frac{L}{S} = \\frac{1.1 \\times 10^{-6} \\cdot 2.0}{0.50 \\times 10^{-6}} = 4.4$ Ом."
+        },
+        {
+          "id": "b",
+          "label": "2.2 Ω",
+          "explain_ru": "Неверно: пропущена длина провода.",
+          "explain_ky": "Туура эмес: зымдын узундугу эске алынган эмес."
+        },
+        {
+          "id": "c",
+          "label": "4.4×10⁻³ Ω",
+          "explain_ru": "Неверно: квадратные миллиметры переведены как $10^{-3}$ м², а нужно $10^{-6}$ м².",
+          "explain_ky": "Туура эмес: квадрат миллиметр $10^{-3}$ м² деп которулган, ал эми $10^{-6}$ м² керек."
+        },
+        {
+          "id": "d",
+          "label": "4.4×10⁻⁶ Ω",
+          "explain_ru": "Неверно: площадь не переведена из мм² в м².",
+          "explain_ky": "Туура эмес: аянт мм² тан м² ка которулган эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "$S = 0.50 \\times 10^{-6}$ м².",
+        "$R = \\rho \\frac{L}{S} = \\frac{1.1 \\times 10^{-6} \\cdot 2.0}{0.50 \\times 10^{-6}} = 4.4$ Ом."
+      ],
+      "solution_ky": [
+        "$S = 0.50 \\times 10^{-6}$ м².",
+        "$R = \\rho \\frac{L}{S} = \\frac{1.1 \\times 10^{-6} \\cdot 2.0}{0.50 \\times 10^{-6}} = 4.4$ Ом."
+      ],
+      "terms": [
+        {
+          "en": "resistivity",
+          "ru": "удельное сопротивление",
+          "ky": "салыштырма каршылык"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "cross-section",
+          "ru": "поперечное сечение",
+          "ky": "туурасынан кесилиш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42346"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-008",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "temperature-dependence",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A copper coil has a resistance of 50 Ω at 0 °C. The temperature coefficient of resistance of copper is 4.0×10⁻³ per degree Celsius. What is the resistance of the coil at 50 °C?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 Ω",
+          "explain_ru": "Неверно: найдено только изменение сопротивления, без исходных 50 Ом.",
+          "explain_ky": "Туура эмес: каршылыктын өзгөрүшү гана табылган, баштапкы 50 Ом кошулган эмес."
+        },
+        {
+          "id": "b",
+          "label": "40 Ω",
+          "explain_ru": "Неверно: сопротивление металла при нагревании растёт, а не уменьшается.",
+          "explain_ky": "Туура эмес: металлды ысытканда каршылыгы азайбайт, чоңоёт."
+        },
+        {
+          "id": "c",
+          "label": "50.2 Ω",
+          "explain_ru": "Неверно: изменение посчитано без умножения на начальное сопротивление.",
+          "explain_ky": "Туура эмес: өзгөрүш баштапкы каршылыкка көбөйтүлбөй эсептелген."
+        },
+        {
+          "id": "d",
+          "label": "60 Ω",
+          "explain_ru": "Верно: $R = R_0 (1 + \\alpha t) = 50 (1 + 0.20) = 60$ Ом.",
+          "explain_ky": "Туура: $R = R_0 (1 + \\alpha t) = 50 (1 + 0.20) = 60$ Ом."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "$R = R_0 (1 + \\alpha t)$, где $t = 50$ °C.",
+        "$\\alpha t = 4.0 \\times 10^{-3} \\cdot 50 = 0.20$.",
+        "$R = 50 \\cdot 1.20 = 60$ Ом."
+      ],
+      "solution_ky": [
+        "$R = R_0 (1 + \\alpha t)$, мында $t = 50$ °C.",
+        "$\\alpha t = 4.0 \\times 10^{-3} \\cdot 50 = 0.20$.",
+        "$R = 50 \\cdot 1.20 = 60$ Ом."
+      ],
+      "terms": [
+        {
+          "en": "temperature coefficient",
+          "ru": "температурный коэффициент сопротивления",
+          "ky": "каршылыктын температуралык коэффициенти"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42346"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-009",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "ohmic-conductor",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "The voltage across a metal resistor is tripled while its temperature is kept constant. What happens to the current and to the resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The current triples and the resistance stays the same",
+          "explain_ru": "Верно: по закону Ома ток пропорционален напряжению, а $R$ это свойство проводника.",
+          "explain_ky": "Туура: Омдун мыйзамы боюнча ток чыңалууга пропорциялаш, ал эми $R$ өткөргүчтүн касиети."
+        },
+        {
+          "id": "b",
+          "label": "The current triples and the resistance triples",
+          "explain_ru": "Неверно: сопротивление это свойство проводника, оно не растёт вместе с напряжением.",
+          "explain_ky": "Туура эмес: каршылык өткөргүчтүн касиети, ал чыңалуу менен кошо өспөйт."
+        },
+        {
+          "id": "c",
+          "label": "The current stays the same and the resistance triples",
+          "explain_ru": "Неверно: при постоянном сопротивлении ток растёт вместе с напряжением.",
+          "explain_ky": "Туура эмес: каршылык туруктуу болгондо ток чыңалуу менен бирге өсөт."
+        },
+        {
+          "id": "d",
+          "label": "The current becomes one third and the resistance stays the same",
+          "explain_ru": "Неверно: ток прямо, а не обратно пропорционален напряжению.",
+          "explain_ky": "Туура эмес: ток чыңалууга тескери эмес, түз пропорциялаш."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "При постоянной температуре $R$ не меняется.",
+        "$I = \\frac{U}{R}$, поэтому утроение $U$ утраивает ток."
+      ],
+      "solution_ky": [
+        "Температура туруктуу болгондо $R$ өзгөрбөйт.",
+        "$I = \\frac{U}{R}$, ошондуктан $U$ үч эселенсе, ток да үч эселенет."
+      ],
+      "terms": [
+        {
+          "en": "Ohm's law",
+          "ru": "закон Ома",
+          "ky": "Омдун мыйзамы"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "voltage",
+          "ru": "напряжение",
+          "ky": "чыңалуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42344"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,646 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-circuits-001",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "series-circuit",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Resistors of 2.0 Ω, 3.0 Ω and 5.0 Ω are connected in series to a 20 V source of negligible internal resistance. What is the current in the circuit?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 A",
+          "explain_ru": "Неверно: учтён только резистор 2 Ом, а нужна сумма всех трёх.",
+          "explain_ky": "Туура эмес: 2 Ом резистор гана эске алынган, ал эми үчөөнүн суммасы керек."
+        },
+        {
+          "id": "b",
+          "label": "2.0 A",
+          "explain_ru": "Верно: $R = 2 + 3 + 5 = 10$ Ом, $I = \\frac{20}{10} = 2.0$ А.",
+          "explain_ky": "Туура: $R = 2 + 3 + 5 = 10$ Ом, $I = \\frac{20}{10} = 2.0$ А."
+        },
+        {
+          "id": "c",
+          "label": "4.0 A",
+          "explain_ru": "Неверно: учтён только резистор 5 Ом, а нужна сумма всех трёх.",
+          "explain_ky": "Туура эмес: 5 Ом резистор гана эске алынган, ал эми үчөөнүн суммасы керек."
+        },
+        {
+          "id": "d",
+          "label": "0.50 A",
+          "explain_ru": "Неверно: отношение перевёрнуто: $I = \\frac{U}{R}$.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: $I = \\frac{U}{R}$."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "При последовательном соединении $R = R_1 + R_2 + R_3 = 10$ Ом.",
+        "$I = \\frac{20}{10} = 2.0$ А."
+      ],
+      "solution_ky": [
+        "Удаалаш туташтырууда $R = R_1 + R_2 + R_3 = 10$ Ом.",
+        "$I = \\frac{20}{10} = 2.0$ А."
+      ],
+      "terms": [
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        },
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42356"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-002",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "parallel-resistance",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Resistors of 6.0 Ω and 3.0 Ω are connected in parallel. What is their equivalent resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "9.0 Ω",
+          "explain_ru": "Неверно: сопротивления сложены, а это правило для последовательного соединения.",
+          "explain_ky": "Туура эмес: каршылыктар кошулган, ал эми бул удаалаш туташтыруунун эрежеси."
+        },
+        {
+          "id": "b",
+          "label": "0.50 Ω",
+          "explain_ru": "Неверно: найдена сумма обратных величин, но её не перевернули.",
+          "explain_ky": "Туура эмес: тескери чоңдуктардын суммасы табылган, бирок ал кайра оодарылган эмес."
+        },
+        {
+          "id": "c",
+          "label": "2.0 Ω",
+          "explain_ru": "Верно: $R = \\frac{6 \\cdot 3}{6 + 3} = 2.0$ Ом.",
+          "explain_ky": "Туура: $R = \\frac{6 \\cdot 3}{6 + 3} = 2.0$ Ом."
+        },
+        {
+          "id": "d",
+          "label": "4.5 Ω",
+          "explain_ru": "Неверно: взято среднее значение, а нужно складывать обратные величины.",
+          "explain_ky": "Туура эмес: орточо маани алынган, ал эми тескери чоңдуктарды кошуу керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "$\\frac{1}{R} = \\frac{1}{6} + \\frac{1}{3} = \\frac{1}{2}$.",
+        "$R = 2.0$ Ом, это меньше каждого из двух."
+      ],
+      "solution_ky": [
+        "$\\frac{1}{R} = \\frac{1}{6} + \\frac{1}{3} = \\frac{1}{2}$.",
+        "$R = 2.0$ Ом, бул экөөнүн ар биринен кичине."
+      ],
+      "terms": [
+        {
+          "en": "parallel connection",
+          "ru": "параллельное соединение",
+          "ky": "параллель туташтыруу"
+        },
+        {
+          "en": "equivalent resistance",
+          "ru": "эквивалентное сопротивление",
+          "ky": "эквиваленттүү каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42356"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-003",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "power-current",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "An electric kettle marked 220 V, 1.1 kW works at its rated voltage. What current does it draw?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.20 A",
+          "explain_ru": "Неверно: напряжение разделено на мощность: $I = \\frac{P}{U}$.",
+          "explain_ky": "Туура эмес: чыңалуу кубаттуулукка бөлүнгөн: $I = \\frac{P}{U}$."
+        },
+        {
+          "id": "b",
+          "label": "5.0×10⁻³ A",
+          "explain_ru": "Неверно: киловатты не переведены в ватты.",
+          "explain_ky": "Туура эмес: киловатт ваттка которулган эмес."
+        },
+        {
+          "id": "c",
+          "label": "44 A",
+          "explain_ru": "Неверно: это сопротивление $\\frac{U^2}{P}$ в омах, а не ток.",
+          "explain_ky": "Туура эмес: бул ом менен алынган $\\frac{U^2}{P}$ каршылыгы, ток эмес."
+        },
+        {
+          "id": "d",
+          "label": "5.0 A",
+          "explain_ru": "Верно: $I = \\frac{P}{U} = \\frac{1100}{220} = 5.0$ А.",
+          "explain_ky": "Туура: $I = \\frac{P}{U} = \\frac{1100}{220} = 5.0$ А."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "$P = UI$, $P = 1100$ Вт.",
+        "$I = \\frac{1100}{220} = 5.0$ А."
+      ],
+      "solution_ky": [
+        "$P = UI$, $P = 1100$ Вт.",
+        "$I = \\frac{1100}{220} = 5.0$ А."
+      ],
+      "terms": [
+        {
+          "en": "electric power",
+          "ru": "мощность тока",
+          "ky": "токтун кубаттуулугу"
+        },
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42714"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-004",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "mixed-circuit",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 80,
+      "figure_key": "circuits-mixed",
+      "stem_en": "In the circuit shown, the source has negligible internal resistance. What is the current through the 6 Ω resistor?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1.0 A",
+          "explain_ru": "Верно: $R = 4 + 4 = 8$ Ом, $I = 1.5$ А, на паре $U = 6$ В, значит через 6 Ом идёт 1.0 А.",
+          "explain_ky": "Туура: $R = 4 + 4 = 8$ Ом, $I = 1.5$ А, жупта $U = 6$ В, демек 6 Ом аркылуу 1.0 А өтөт."
+        },
+        {
+          "id": "b",
+          "label": "1.5 A",
+          "explain_ru": "Неверно: это ток всей цепи, а в узле он делится между двумя ветвями.",
+          "explain_ky": "Туура эмес: бул бүт чынжырдын тогу, ал түйүндө эки бутакка бөлүнөт."
+        },
+        {
+          "id": "c",
+          "label": "0.50 A",
+          "explain_ru": "Неверно: это ток через резистор 12 Ом: в нём ток меньше.",
+          "explain_ky": "Туура эмес: бул 12 Ом резистор аркылуу өткөн ток: анда ток кичине."
+        },
+        {
+          "id": "d",
+          "label": "2.0 A",
+          "explain_ru": "Неверно: принято, что всё напряжение источника приложено к 6 Ом, а часть его падает на резисторе 4 Ом.",
+          "explain_ky": "Туура эмес: булактын бүт чыңалуусу 6 Омго берилген деп алынган, ал эми бир бөлүгү 4 Ом резистордо түшөт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Параллельная пара: $\\frac{12 \\cdot 6}{12 + 6} = 4$ Ом, вместе с резистором 4 Ом всего 8 Ом.",
+        "Общий ток $I = \\frac{12}{8} = 1.5$ А, напряжение на паре $1.5 \\cdot 4 = 6$ В.",
+        "Через 6 Ом: $\\frac{6}{6} = 1.0$ А."
+      ],
+      "solution_ky": [
+        "Параллель жуп: $\\frac{12 \\cdot 6}{12 + 6} = 4$ Ом, 4 Ом резистор менен бирге баары 8 Ом.",
+        "Жалпы ток $I = \\frac{12}{8} = 1.5$ А, жуптагы чыңалуу $1.5 \\cdot 4 = 6$ В.",
+        "6 Ом аркылуу: $\\frac{6}{6} = 1.0$ А."
+      ],
+      "terms": [
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        },
+        {
+          "en": "parallel connection",
+          "ru": "параллельное соединение",
+          "ky": "параллель туташтыруу"
+        },
+        {
+          "en": "equivalent resistance",
+          "ru": "эквивалентное сопротивление",
+          "ky": "эквиваленттүү каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42356"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-005",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "terminal-voltage",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A battery with emf 12 V and internal resistance 2.0 Ω is connected to a 4.0 Ω resistor. What is the voltage across the battery terminals?",
+      "options": [
+        {
+          "id": "a",
+          "label": "12 V",
+          "explain_ru": "Неверно: не учтено внутреннее сопротивление: под нагрузкой часть напряжения теряется на нём.",
+          "explain_ky": "Туура эмес: ички каршылык эске алынган эмес: жүктөм астында чыңалуунун бир бөлүгү анда жоголот."
+        },
+        {
+          "id": "b",
+          "label": "8.0 V",
+          "explain_ru": "Верно: $I = \\frac{12}{6} = 2.0$ А, $U = 12 - 2.0 \\cdot 2.0 = 8.0$ В.",
+          "explain_ky": "Туура: $I = \\frac{12}{6} = 2.0$ А, $U = 12 - 2.0 \\cdot 2.0 = 8.0$ В."
+        },
+        {
+          "id": "c",
+          "label": "4.0 V",
+          "explain_ru": "Неверно: это падение напряжения внутри источника, а не на клеммах.",
+          "explain_ky": "Туура эмес: бул булактын ичиндеги чыңалуунун түшүшү, клеммалардагы эмес."
+        },
+        {
+          "id": "d",
+          "label": "6.0 V",
+          "explain_ru": "Неверно: ЭДС разделена пополам, а делится она пропорционально сопротивлениям.",
+          "explain_ky": "Туура эмес: ЭКК экиге бөлүнгөн, ал эми ал каршылыктарга пропорциялаш бөлүнөт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "$I = \\frac{\\varepsilon}{R + r} = \\frac{12}{4.0 + 2.0} = 2.0$ А.",
+        "$U = IR = 2.0 \\cdot 4.0 = 8.0$ В."
+      ],
+      "solution_ky": [
+        "$I = \\frac{\\varepsilon}{R + r} = \\frac{12}{4.0 + 2.0} = 2.0$ А.",
+        "$U = IR = 2.0 \\cdot 4.0 = 8.0$ В."
+      ],
+      "terms": [
+        {
+          "en": "electromotive force",
+          "ru": "электродвижущая сила (ЭДС)",
+          "ky": "электр кыймылдаткыч күч (ЭКК)"
+        },
+        {
+          "en": "internal resistance",
+          "ru": "внутреннее сопротивление",
+          "ky": "ички каршылык"
+        },
+        {
+          "en": "terminal voltage",
+          "ru": "напряжение на клеммах",
+          "ky": "клеммалардагы чыңалуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42357"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-006",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "rheostat-readings",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": "circuits-rheostat",
+      "stem_en": "In the circuit shown, the source has internal resistance r and the meters are ideal. The rheostat resistance R is increased. What happens to the readings of the ammeter and of the voltmeter?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Both readings increase",
+          "explain_ru": "Неверно: при росте $R$ ток в цепи уменьшается, а не растёт.",
+          "explain_ky": "Туура эмес: $R$ чоңойгондо чынжырдагы ток өспөйт, азаят."
+        },
+        {
+          "id": "b",
+          "label": "Both readings decrease",
+          "explain_ru": "Неверно: напряжение на клеммах растёт, так как уменьшаются потери $Ir$.",
+          "explain_ky": "Туура эмес: клеммалардагы чыңалуу өсөт, анткени $Ir$ жоготуусу азаят."
+        },
+        {
+          "id": "c",
+          "label": "Ammeter reading decreases, voltmeter reading increases",
+          "explain_ru": "Верно: $I = \\frac{\\varepsilon}{R + r}$ убывает, а $U = \\varepsilon - Ir$ растёт.",
+          "explain_ky": "Туура: $I = \\frac{\\varepsilon}{R + r}$ азаят, ал эми $U = \\varepsilon - Ir$ өсөт."
+        },
+        {
+          "id": "d",
+          "label": "Ammeter reading increases, voltmeter reading decreases",
+          "explain_ru": "Неверно: так было бы при уменьшении сопротивления реостата.",
+          "explain_ky": "Туура эмес: реостаттын каршылыгы азайганда ушундай болмок."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Ток во всей цепи $I = \\frac{\\varepsilon}{R + r}$, при увеличении $R$ он уменьшается.",
+        "Вольтметр показывает напряжение на клеммах $U = \\varepsilon - Ir$.",
+        "Так как $I$ уменьшился, $U$ увеличилось."
+      ],
+      "solution_ky": [
+        "Бүт чынжырдагы ток $I = \\frac{\\varepsilon}{R + r}$, $R$ чоңойгондо ал азаят.",
+        "Вольтметр клеммалардагы $U = \\varepsilon - Ir$ чыңалуусун көрсөтөт.",
+        "$I$ азайгандыктан, $U$ чоңоёт."
+      ],
+      "terms": [
+        {
+          "en": "rheostat",
+          "ru": "реостат",
+          "ky": "реостат"
+        },
+        {
+          "en": "ammeter",
+          "ru": "амперметр",
+          "ky": "амперметр"
+        },
+        {
+          "en": "voltmeter",
+          "ru": "вольтметр",
+          "ky": "вольтметр"
+        },
+        {
+          "en": "internal resistance",
+          "ru": "внутреннее сопротивление",
+          "ky": "ички каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42357"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-007",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "capacitor-in-circuit",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 70,
+      "figure_key": "circuits-capacitor",
+      "stem_en": "In the circuit shown, the source has negligible internal resistance and the currents are steady. What is the charge on the 3 μF capacitor?",
+      "options": [
+        {
+          "id": "a",
+          "label": "36 μC",
+          "explain_ru": "Неверно: взято всё напряжение источника 12 В, а на конденсаторе только напряжение на резисторе 4 Ом.",
+          "explain_ky": "Туура эмес: булактын бүт 12 В чыңалуусу алынган, ал эми конденсатордо 4 Ом резистордун гана чыңалуусу бар."
+        },
+        {
+          "id": "b",
+          "label": "12 μC",
+          "explain_ru": "Неверно: взято напряжение на резисторе 2 Ом, а конденсатор подключён к резистору 4 Ом.",
+          "explain_ky": "Туура эмес: 2 Ом резистордун чыңалуусу алынган, ал эми конденсатор 4 Ом резисторго туташтырылган."
+        },
+        {
+          "id": "c",
+          "label": "6.0 μC",
+          "explain_ru": "Неверно: ёмкость умножена на ток, а не на напряжение.",
+          "explain_ky": "Туура эмес: сыйымдуулук чыңалууга эмес, токко көбөйтүлгөн."
+        },
+        {
+          "id": "d",
+          "label": "24 μC",
+          "explain_ru": "Верно: $I = 2.0$ А, $U = 2.0 \\cdot 4 = 8.0$ В, $q = CU = 24$ мкКл.",
+          "explain_ky": "Туура: $I = 2.0$ А, $U = 2.0 \\cdot 4 = 8.0$ В, $q = CU = 24$ мкКл."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Через конденсатор ток не идёт, значит $I = \\frac{12}{2 + 4} = 2.0$ А.",
+        "Напряжение на конденсаторе равно напряжению на 4 Ом: $U = 8.0$ В.",
+        "$q = CU = 3 \\cdot 8.0 = 24$ мкКл."
+      ],
+      "solution_ky": [
+        "Конденсатор аркылуу ток өтпөйт, демек $I = \\frac{12}{2 + 4} = 2.0$ А.",
+        "Конденсатордогу чыңалуу 4 Ом резистордогу чыңалууга барабар: $U = 8.0$ В.",
+        "$q = CU = 3 \\cdot 8.0 = 24$ мкКл."
+      ],
+      "terms": [
+        {
+          "en": "capacitor",
+          "ru": "конденсатор",
+          "ky": "конденсатор"
+        },
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42356",
+          "m42359"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-008",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "voltmeter-range",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A galvanometer with a resistance of 100 Ω gives full-scale deflection at a current of 1.0 mA. What resistor turns it into a voltmeter with a full-scale reading of 5.0 V?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4900 Ω in series",
+          "explain_ru": "Верно: общее сопротивление $\\frac{5.0}{0.0010} = 5000$ Ом, из них 100 Ом уже в приборе.",
+          "explain_ky": "Туура: жалпы каршылык $\\frac{5.0}{0.0010} = 5000$ Ом, анын 100 Ому гальванометрдин өзүндө бар."
+        },
+        {
+          "id": "b",
+          "label": "5000 Ω in series",
+          "explain_ru": "Неверно: не вычтено сопротивление самого гальванометра.",
+          "explain_ky": "Туура эмес: гальванометрдин өзүнүн каршылыгы кемитилген эмес."
+        },
+        {
+          "id": "c",
+          "label": "4900 Ω in parallel",
+          "explain_ru": "Неверно: резистор вольтметра включают последовательно, иначе ток пойдёт мимо гальванометра.",
+          "explain_ky": "Туура эмес: вольтметрдин резистору удаалаш туташтырылат, болбосо ток гальванометрден айланып өтөт."
+        },
+        {
+          "id": "d",
+          "label": "0.02 Ω in parallel",
+          "explain_ru": "Неверно: это шунт для амперметра на 5 А, а не добавочное сопротивление вольтметра.",
+          "explain_ky": "Туура эмес: бул 5 А амперметр үчүн шунт, вольтметрдин кошумча каршылыгы эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "При пределе 5.0 В через прибор должен идти ток 1.0 мА.",
+        "Полное сопротивление $R = \\frac{5.0}{1.0 \\times 10^{-3}} = 5000$ Ом.",
+        "Добавочное сопротивление $5000 - 100 = 4900$ Ом включают последовательно."
+      ],
+      "solution_ky": [
+        "5.0 В чегинде гальванометр аркылуу 1.0 мА ток өтүшү керек.",
+        "Толук каршылык $R = \\frac{5.0}{1.0 \\times 10^{-3}} = 5000$ Ом.",
+        "Кошумча $5000 - 100 = 4900$ Ом каршылыгы удаалаш туташтырылат."
+      ],
+      "terms": [
+        {
+          "en": "galvanometer",
+          "ru": "гальванометр",
+          "ky": "гальванометр"
+        },
+        {
+          "en": "voltmeter",
+          "ru": "вольтметр",
+          "ky": "вольтметр"
+        },
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42360"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-009",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "lamps-in-series",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Two lamps marked 220 V, 40 W and 220 V, 100 W are connected in series to a 220 V supply. Assume their resistances do not change. Which statement is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The 100 W lamp is brighter because it has the larger power rating",
+          "explain_ru": "Неверно: паспортная мощность верна только при 220 В на лампе, а здесь напряжение делится.",
+          "explain_ky": "Туура эмес: номиналдык кубаттуулук лампада 220 В болгондо гана туура, ал эми бул жерде чыңалуу бөлүнөт."
+        },
+        {
+          "id": "b",
+          "label": "The 40 W lamp is brighter because it has the larger resistance",
+          "explain_ru": "Верно: ток общий, $P = I^2 R$, а $R = \\frac{U^2}{P}$ у 40-ваттной лампы больше.",
+          "explain_ky": "Туура: ток жалпы, $P = I^2 R$, ал эми $R = \\frac{U^2}{P}$ 40 Вт лампада чоң."
+        },
+        {
+          "id": "c",
+          "label": "Both lamps are equally bright because the current is the same",
+          "explain_ru": "Неверно: при равных токах мощность зависит от сопротивления.",
+          "explain_ky": "Туура эмес: токтор бирдей болгондо кубаттуулук каршылыкка жараша болот."
+        },
+        {
+          "id": "d",
+          "label": "The 100 W lamp is brighter because it has the larger resistance",
+          "explain_ru": "Неверно: у лампы большей паспортной мощности сопротивление меньше, а не больше.",
+          "explain_ky": "Туура эмес: номиналдык кубаттуулугу чоң лампанын каршылыгы чоң эмес, кичине."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Сопротивления: $R = \\frac{U^2}{P}$, у 40 Вт это 1210 Ом, у 100 Вт это 484 Ом.",
+        "Последовательно ток одинаков, поэтому $P = I^2 R$ больше у лампы с большим $R$.",
+        "Ярче горит лампа 40 Вт."
+      ],
+      "solution_ky": [
+        "Каршылыктар: $R = \\frac{U^2}{P}$, 40 Вт лампада 1210 Ом, 100 Вт лампада 484 Ом.",
+        "Удаалаш туташтырууда ток бирдей, ошондуктан $P = I^2 R$ каршылыгы чоң лампада көп.",
+        "40 Вт лампа жарыгыраак күйөт."
+      ],
+      "terms": [
+        {
+          "en": "electric power",
+          "ru": "мощность тока",
+          "ky": "токтун кубаттуулугу"
+        },
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42714",
+          "m42356"
+        ]
+      }
+    }
+  ]
+}

@@ -352,7 +352,7 @@ test("команды и поля форм те же, что в прежних ф
   }
   // «Маркетинг»: прежних файлов больше нет (#1328) — набор серверных действий закреплён списком: запись расхода и «Показать ещё».
   const marketingActions = actionsIn(joined(sourcesIn(NEW_DIRS[2]))).filter((action) => !/^set[A-Z]|^use[A-Z]|^toggle[A-Z]/u.test(action) && !["onAction", "refreshAction"].includes(action));
-  assert.deepEqual([...new Set(marketingActions)].sort(), ["addChineseRecordingAction", "addMarketingSpendAction", "clearChineseLessonAction", "loadMoreMarketingLeadsAction", "removeChineseRecordingAction"], "«Маркетинг»: запись расхода, «Показать ещё», снятие урока китайского и записи уроков (422)");
+  assert.deepEqual([...new Set(marketingActions)].sort(), ["addChineseRecordingAction", "addMarketingSpendAction", "clearChineseLessonAction", "loadMoreMarketingLeadsAction", "removeChineseRecordingAction", "saveChineseCourseAction"], "«Маркетинг»: запись расхода, «Показать ещё», урок, записи и курсы китайского");
   // Новый вид «Настроек» берёт действия только у прежних клиентских форм: сам ни одного действия не вызывает напрямую.
   assert.deepEqual(actionsIn(joinedSource(NEW_DIRS[3])).filter((action) => /^(?:staff|save|remove|process|record|select)/u.test(action)), ["selectStaffRolePreviewAction"], "одно действие — просмотр роли (то же)");
 });

@@ -1,0 +1,801 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-magnetic-force-021",
+   "topic_key": "m2-magnetic-force",
+   "syllabus_point": "2.3",
+   "skill": "proportionality",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A straight wire segment in a uniform magnetic field carries a current and is perpendicular to the field. Which of the following doubles the magnetic force on the segment?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Doubling both the current and the field strength",
+     "explain_ru": "Неверно: тогда сила вырастет в 4 раза, а не в 2.",
+     "explain_ky": "Туура эмес: анда күч 2 эмес, 4 эсе чоңоёт."
+    },
+    {
+     "id": "b",
+     "label": "Doubling the current and halving the length inside the field",
+     "explain_ru": "Неверно: рост тока и уменьшение длины компенсируют друг друга: сила не изменится.",
+     "explain_ky": "Туура эмес: токтун өсүшү менен узундуктун кыскарышы бирин бири толуктайт: күч өзгөрбөйт."
+    },
+    {
+     "id": "c",
+     "label": "Turning the wire until it makes 30° with the field",
+     "explain_ru": "Неверно: сила станет вдвое меньше: $\\sin 30^\\circ = 0.5$.",
+     "explain_ky": "Туура эмес: күч эки эсе азаят: $\\sin 30^\\circ = 0.5$."
+    },
+    {
+     "id": "d",
+     "label": "Doubling the length of the segment inside the field",
+     "explain_ru": "Верно: сила $F = BIl$ пропорциональна длине участка в поле.",
+     "explain_ky": "Туура: $F = BIl$ күчү талаанын ичиндеги бөлүктүн узундугуна пропорционалдуу."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "$F = BIl\\sin\\theta$: сила прямо пропорциональна $B$, $I$, $l$ и $\\sin\\theta$.",
+    "Вдвое она растёт только тогда, когда произведение этих величин растёт вдвое: это удвоение длины участка в поле."
+   ],
+   "solution_ky": [
+    "$F = BIl\\sin\\theta$: күч $B$, $I$, $l$ жана $\\sin\\theta$ чоңдуктарына түз пропорционалдуу.",
+    "Ал эки эсе чоңоюшу үчүн бул чоңдуктардын көбөйтүндүсү эки эсе өсүшү керек: бул талаадагы узундукту эки эселөө."
+   ],
+   "terms": [
+    {
+     "en": "magnetic force on a current",
+     "ru": "сила Ампера",
+     "ky": "Ампер күчү"
+    },
+    {
+     "en": "directly proportional",
+     "ru": "прямо пропорционален",
+     "ky": "түз пропорционалдуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42398"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-magnetic-force-022",
+   "topic_key": "m2-magnetic-force",
+   "syllabus_point": "2.3",
+   "skill": "superposition-of-fields",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "Two long parallel wires 20 cm apart carry currents of 6.0 A each in opposite directions. What is the magnitude of the magnetic field at the point midway between the wires? μ0 = 4π×10⁻⁷ T·m/A.",
+   "options": [
+    {
+     "id": "a",
+     "label": "0 T",
+     "explain_ru": "Неверно: поля сокращались бы при токах одного направления, а здесь токи противоположны.",
+     "explain_ky": "Туура эмес: талаалар токтор бир багытта болгондо гана жоюшат, бул жерде токтор карама-каршы."
+    },
+    {
+     "id": "b",
+     "label": "2.4×10⁻⁵ T",
+     "explain_ru": "Верно: в середине поля двух токов направлены одинаково и складываются.",
+     "explain_ky": "Туура: ортосунда эки токтун талаасы бир багытта болуп, кошулат."
+    },
+    {
+     "id": "c",
+     "label": "1.2×10⁻⁵ T",
+     "explain_ru": "Неверно: учтено поле только одного провода.",
+     "explain_ky": "Туура эмес: бир гана өткөргүчтүн талаасы эсептелген."
+    },
+    {
+     "id": "d",
+     "label": "6.0×10⁻⁶ T",
+     "explain_ru": "Неверно: взято всё расстояние 20 см вместо расстояния до середины, и учтён только один провод.",
+     "explain_ky": "Туура эмес: ортосуна чейинки 10 см ордуна 20 см алынган жана бир гана өткөргүч эсептелген."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Поле прямого тока на расстоянии $r = 0.10$ м: $B_1 = \\frac{\\mu_0 I}{2\\pi r} = 1.2 \\times 10^{-5}$ Тл.",
+    "При противоположных токах поля в середине направлены в одну сторону.",
+    "$B = 2B_1 = 2.4 \\times 10^{-5}$ Тл."
+   ],
+   "solution_ky": [
+    "Түз токтун $r = 0.10$ м аралыктагы талаасы: $B_1 = \\frac{\\mu_0 I}{2\\pi r} = 1.2 \\times 10^{-5}$ Тл.",
+    "Токтор карама-каршы болгондо ортосунда талаалар бир жакка багытталат.",
+    "$B = 2B_1 = 2.4 \\times 10^{-5}$ Тл."
+   ],
+   "terms": [
+    {
+     "en": "superposition",
+     "ru": "принцип суперпозиции",
+     "ky": "суперпозиция принциби"
+    },
+    {
+     "en": "midway point",
+     "ru": "середина между проводами",
+     "ky": "өткөргүчтөрдүн ортосу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-lorentz-force-021",
+   "topic_key": "m2-lorentz-force",
+   "syllabus_point": "2.3",
+   "skill": "charge-to-mass-comparison",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A proton (mass m, charge +e) and an alpha particle (mass 4m, charge +2e) move with the same speed perpendicular to the same uniform magnetic field. What is the ratio of the radius of the alpha particle's path to that of the proton's path?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2 : 1",
+     "explain_ru": "Верно: $r = \\frac{mv}{qB}$: у альфа-частицы $\\frac{4m}{2e} = 2\\frac{m}{e}$, радиус вдвое больше.",
+     "explain_ky": "Туура: $r = \\frac{mv}{qB}$: альфа-бөлүкчөдө $\\frac{4m}{2e} = 2\\frac{m}{e}$, радиус эки эсе чоң."
+    },
+    {
+     "id": "b",
+     "label": "1 : 2",
+     "explain_ru": "Неверно: отношение перевёрнуто.",
+     "explain_ky": "Туура эмес: катыш тескери алынган."
+    },
+    {
+     "id": "c",
+     "label": "4 : 1",
+     "explain_ru": "Неверно: учтена только масса, заряд забыт.",
+     "explain_ky": "Туура эмес: масса гана эске алынган, заряд унутулган."
+    },
+    {
+     "id": "d",
+     "label": "1 : 1",
+     "explain_ru": "Неверно: при равной скорости радиус зависит от отношения $m/q$, а оно у частиц разное.",
+     "explain_ky": "Туура эмес: ылдамдыктар бирдей болгондо радиус $m/q$ катышына көз каранды, ал эки бөлүкчөдө ар башка."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$r = \\frac{mv}{qB}$, при одинаковых $v$ и $B$ радиус пропорционален $\\frac{m}{q}$.",
+    "Для протона это $\\frac{m}{e}$, для альфа-частицы $\\frac{4m}{2e} = \\frac{2m}{e}$.",
+    "Отношение радиусов 2 : 1."
+   ],
+   "solution_ky": [
+    "$r = \\frac{mv}{qB}$, $v$ менен $B$ бирдей болгондо радиус $\\frac{m}{q}$ катышына пропорционалдуу.",
+    "Протондо бул $\\frac{m}{e}$, альфа-бөлүкчөдө $\\frac{4m}{2e} = \\frac{2m}{e}$.",
+    "Радиустардын катышы 2 : 1."
+   ],
+   "terms": [
+    {
+     "en": "alpha particle",
+     "ru": "альфа-частица",
+     "ky": "альфа-бөлүкчө"
+    },
+    {
+     "en": "radius of the path",
+     "ru": "радиус траектории",
+     "ky": "траекториянын радиусу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42375"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-lorentz-force-022",
+   "topic_key": "m2-lorentz-force",
+   "syllabus_point": "2.3",
+   "skill": "selector-deflection",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "Positive ions move to the right through a velocity selector. The electric field points toward the bottom of the page and the magnetic field is directed into the page. What happens to an ion that moves faster than E/B?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It is deflected toward the bottom of the page",
+     "explain_ru": "Неверно: так ведут себя медленные ионы, у которых $v < E/B$.",
+     "explain_ky": "Туура эмес: $v < E/B$ болгон жай иондор ушундай жүрөт."
+    },
+    {
+     "id": "b",
+     "label": "It continues in a straight line",
+     "explain_ru": "Неверно: по прямой идут только ионы со скоростью ровно $E/B$.",
+     "explain_ky": "Туура эмес: түз сызык боюнча ылдамдыгы так $E/B$ болгон иондор гана кетет."
+    },
+    {
+     "id": "c",
+     "label": "It is deflected into the page",
+     "explain_ru": "Неверно: обе силы лежат в плоскости страницы: ни электрическая, ни магнитная не направлены вдоль $B$.",
+     "explain_ky": "Туура эмес: эки күч тең барактын тегиздигинде жатат: электр күчү да, магнит күчү да $B$ боюнча багытталбайт."
+    },
+    {
+     "id": "d",
+     "label": "It is deflected toward the top of the page",
+     "explain_ru": "Верно: магнитная сила $qvB$ направлена вверх и при $v > E/B$ больше электрической $qE$, направленной вниз.",
+     "explain_ky": "Туура: магнит күчү $qvB$ жогору багытталат жана $v > E/B$ болгондо ылдый багытталган электр күчү $qE$ден чоң."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Электрическая сила направлена вдоль поля: вниз. Магнитная сила по левой руке направлена вверх.",
+    "Силы равны при $v = E/B$. У более быстрого иона $qvB > qE$, и он отклоняется вверх."
+   ],
+   "solution_ky": [
+    "Электр күчү талаа боюнча ылдый багытталат. Магнит күчү сол кол эрежеси боюнча жогору багытталат.",
+    "Күчтөр $v = E/B$ болгондо барабар. Тезирээк ионда $qvB > qE$, ошондуктан ал жогору бурулат."
+   ],
+   "terms": [
+    {
+     "en": "velocity selector",
+     "ru": "селектор скоростей",
+     "ky": "ылдамдык селектору"
+    },
+    {
+     "en": "deflection",
+     "ru": "отклонение",
+     "ky": "четтөө"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42375"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-induction-021",
+   "topic_key": "m2-induction",
+   "syllabus_point": "2.4",
+   "skill": "lenz-decreasing-field",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A circular loop lies in the plane of the page in a uniform magnetic field directed into the page. The field strength is decreasing. What is the direction of the induced current in the loop?",
+   "options": [
+    {
+     "id": "a",
+     "label": "There is no current",
+     "explain_ru": "Неверно: поток меняется из-за убывания поля, значит ЭДС есть.",
+     "explain_ky": "Туура эмес: талаа азайгандыктан агым өзгөрөт, демек ЭКК бар."
+    },
+    {
+     "id": "b",
+     "label": "Counterclockwise",
+     "explain_ru": "Неверно: такой ток создаёт поле из страницы и ускорял бы убывание потока.",
+     "explain_ky": "Туура эмес: мындай ток барактан сыртка талаа жаратып, агымдын азайышын тездетмек."
+    },
+    {
+     "id": "c",
+     "label": "Clockwise",
+     "explain_ru": "Верно: поток внутрь страницы убывает, поле тока должно его поддержать: ток по часовой стрелке.",
+     "explain_ky": "Туура: барактын ичине багытталган агым азаят, токтун талаасы аны колдошу керек: ток саат жебеси боюнча."
+    },
+    {
+     "id": "d",
+     "label": "The current keeps changing direction",
+     "explain_ru": "Неверно: поле всё время только убывает, поэтому направление тока не меняется.",
+     "explain_ky": "Туура эмес: талаа дайыма гана азаят, ошондуктан токтун багыты өзгөрбөйт."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Поток направлен в страницу и убывает.",
+    "По правилу Ленца ток создаёт поле в ту же сторону: в страницу.",
+    "По правой руке такое поле даёт ток по часовой стрелке."
+   ],
+   "solution_ky": [
+    "Агым барактын ичине багытталган жана азайып жатат.",
+    "Ленцтин эрежеси боюнча ток ошол эле жакка, барактын ичине талаа жаратат.",
+    "Оң кол боюнча мындай талааны саат жебеси боюнча аккан ток берет."
+   ],
+   "terms": [
+    {
+     "en": "Lenz's law",
+     "ru": "правило Ленца",
+     "ky": "Ленцтин эрежеси"
+    },
+    {
+     "en": "clockwise",
+     "ru": "по часовой стрелке",
+     "ky": "саат жебеси боюнча"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42392"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-induction-022",
+   "topic_key": "m2-induction",
+   "syllabus_point": "2.4",
+   "skill": "transformer-voltage",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "An ideal transformer has 1000 turns in its primary coil and 50 turns in its secondary coil. The primary is connected to a 220 V alternating supply. What is the secondary voltage?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4400 V",
+     "explain_ru": "Неверно: отношение чисел витков перевёрнуто.",
+     "explain_ky": "Туура эмес: ором сандарынын катышы тескери алынган."
+    },
+    {
+     "id": "b",
+     "label": "220 V",
+     "explain_ru": "Неверно: напряжения равны только при равном числе витков.",
+     "explain_ky": "Туура эмес: чыңалуулар орому бирдей болгондо гана барабар."
+    },
+    {
+     "id": "c",
+     "label": "11 V",
+     "explain_ru": "Верно: $U_2 = U_1\\frac{N_2}{N_1} = 220\\cdot\\frac{50}{1000} = 11$ В.",
+     "explain_ky": "Туура: $U_2 = U_1\\frac{N_2}{N_1} = 220\\cdot\\frac{50}{1000} = 11$ В."
+    },
+    {
+     "id": "d",
+     "label": "0 V",
+     "explain_ru": "Неверно: от постоянного тока трансформатор не работает, а здесь источник переменный.",
+     "explain_ky": "Туура эмес: трансформатор туруктуу токто иштебейт, ал эми бул жерде булак өзгөрмө."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "В трансформаторе $\\frac{U_2}{U_1} = \\frac{N_2}{N_1}$.",
+    "$U_2 = 220\\cdot\\frac{50}{1000} = 11$ В."
+   ],
+   "solution_ky": [
+    "Трансформатордо $\\frac{U_2}{U_1} = \\frac{N_2}{N_1}$.",
+    "$U_2 = 220\\cdot\\frac{50}{1000} = 11$ В."
+   ],
+   "terms": [
+    {
+     "en": "transformer",
+     "ru": "трансформатор",
+     "ky": "трансформатор"
+    },
+    {
+     "en": "secondary coil",
+     "ru": "вторичная катушка",
+     "ky": "экинчилик катушка"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42414"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-021",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "speed-distribution-curves",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": "kinetic-theory-speed-distribution",
+   "stem_en": "The figure shows the speed distributions of the molecules in the same amount of one gas at two different temperatures. Which statement is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Curve 1 corresponds to the higher temperature, because its peak is higher.",
+     "explain_ru": "Неверно: высота максимума не показывает температуру: узкая высокая кривая соответствует холодному газу.",
+     "explain_ky": "Туура эмес: максимумдун бийиктиги температураны көрсөтпөйт: ичке бийик ийри муздак газга туура келет."
+    },
+    {
+     "id": "b",
+     "label": "Curve 2 corresponds to the higher temperature.",
+     "explain_ru": "Верно: при большей температуре максимум смещён к большим скоростям, а кривая ниже и шире.",
+     "explain_ky": "Туура: жогорку температурада максимум чоң ылдамдыктарга жылып, ийри жапызыраак жана кеңирээк болот."
+    },
+    {
+     "id": "c",
+     "label": "Curve 2 describes more molecules, because it is wider.",
+     "explain_ru": "Неверно: газ и его количество одинаковы: площади под кривыми равны.",
+     "explain_ky": "Туура эмес: газ жана анын саны бирдей: ийрилердин алдындагы аянттар барабар."
+    },
+    {
+     "id": "d",
+     "label": "Every molecule of gas 1 is slower than every molecule of gas 2.",
+     "explain_ru": "Неверно: распределения перекрываются: быстрые и медленные молекулы есть при обеих температурах.",
+     "explain_ky": "Туура эмес: бөлүштүрүүлөр бири-бирин жаап турат: эки температурада тең тез жана жай молекулалар бар."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Площадь под каждой кривой это общее число молекул, она одинакова.",
+    "У кривой 2 максимум при большей скорости, значит средняя скорость больше и температура выше."
+   ],
+   "solution_ky": [
+    "Ар бир ийринин алдындагы аянт молекулалардын жалпы санын билдирет, ал бирдей.",
+    "2-ийринин максимуму чоңураак ылдамдыкта, демек орточо ылдамдык чоң жана температура жогору."
+   ],
+   "terms": [
+    {
+     "en": "speed distribution",
+     "ru": "распределение по скоростям",
+     "ky": "ылдамдык боюнча бөлүштүрүү"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42217"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-022",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "brownian-motion-conditions",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Particles from pollen grains suspended in water show Brownian motion. Which conditions make the motion most noticeable?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Small particles in warm water",
+     "explain_ru": "Верно: у маленькой частицы удары хуже уравновешиваются, а в тёплой воде молекулы быстрее.",
+     "explain_ky": "Туура: кичине бөлүкчөдө урунуулар начарыраак теңдешет, жылуу сууда болсо молекулалар тезирээк."
+    },
+    {
+     "id": "b",
+     "label": "Large particles in warm water",
+     "explain_ru": "Неверно: на большую частицу со всех сторон приходит очень много ударов, и они почти уравновешиваются.",
+     "explain_ky": "Туура эмес: чоң бөлүкчөгө ар тараптан өтө көп урунуу тийет жана алар дээрлик теңдешет."
+    },
+    {
+     "id": "c",
+     "label": "Small particles in cold water",
+     "explain_ru": "Неверно: в холодной воде молекулы медленнее, толчки слабее.",
+     "explain_ky": "Туура эмес: муздак сууда молекулалар жайыраак, түртүүлөр алсызыраак."
+    },
+    {
+     "id": "d",
+     "label": "Large particles in cold water",
+     "explain_ru": "Неверно: и большая частица, и низкая температура ослабляют движение.",
+     "explain_ky": "Туура эмес: чоң бөлүкчө да, төмөнкү температура да кыймылды алсыратат."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Чем меньше частица, тем заметнее неравенство ударов с разных сторон.",
+    "Чем выше температура, тем быстрее молекулы и сильнее толчки."
+   ],
+   "solution_ky": [
+    "Бөлүкчө канча кичине болсо, ар тараптагы урунуулардын теңсиздиги ошончо байкалат.",
+    "Температура канча жогору болсо, молекулалар ошончо тез, түртүүлөр ошончо күчтүү."
+   ],
+   "terms": [
+    {
+     "en": "Brownian motion",
+     "ru": "броуновское движение",
+     "ky": "Броун кыймылы"
+    },
+    {
+     "en": "molecule",
+     "ru": "молекула",
+     "ky": "молекула"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-021",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "number-density-from-state",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "An ideal gas is at a pressure of 1.38×10⁵ Pa and a temperature of 200 K. How many molecules are there in one cubic metre? Take k = 1.38×10⁻²³ J/K.",
+   "options": [
+    {
+     "id": "a",
+     "label": "5.0×10²⁵",
+     "explain_ru": "Верно: $n = \\frac{p}{kT} = \\frac{1.38\\times10^5}{1.38\\times10^{-23}\\cdot 200} = 5.0\\times10^{25}$ м⁻³.",
+     "explain_ky": "Туура: $n = \\frac{p}{kT} = \\frac{1.38\\times10^5}{1.38\\times10^{-23}\\cdot 200} = 5.0\\times10^{25}$ м⁻³."
+    },
+    {
+     "id": "b",
+     "label": "1.0×10²⁸",
+     "explain_ru": "Неверно: забыто деление на температуру.",
+     "explain_ky": "Туура эмес: температурага бөлүү унутулган."
+    },
+    {
+     "id": "c",
+     "label": "2.0×10⁻²⁶",
+     "explain_ru": "Неверно: дробь перевёрнута: это $kT/p$.",
+     "explain_ky": "Туура эмес: бөлчөк тескери: бул $kT/p$."
+    },
+    {
+     "id": "d",
+     "label": "6.0×10²³",
+     "explain_ru": "Неверно: это число Авогадро, то есть число молекул в одном моле, а не в кубометре.",
+     "explain_ky": "Туура эмес: бул Авогадро саны, башкача айтканда бир молдогу молекулалардын саны, куб метрдеги эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$pV = NkT$, для одного кубометра $n = \\frac{N}{V} = \\frac{p}{kT}$.",
+    "$n = \\frac{1.38\\times10^5}{1.38\\times10^{-23}\\cdot 200} = 5.0\\times10^{25}$ м⁻³."
+   ],
+   "solution_ky": [
+    "$pV = NkT$, бир куб метр үчүн $n = \\frac{N}{V} = \\frac{p}{kT}$.",
+    "$n = \\frac{1.38\\times10^5}{1.38\\times10^{-23}\\cdot 200} = 5.0\\times10^{25}$ м⁻³."
+   ],
+   "terms": [
+    {
+     "en": "ideal gas",
+     "ru": "идеальный газ",
+     "ky": "идеалдуу газ"
+    },
+    {
+     "en": "Boltzmann constant",
+     "ru": "постоянная Больцмана",
+     "ky": "Больцман туруктуусу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-022",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "rising-bubble",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "An air bubble rises from the bottom of a lake 20 m deep to the surface, and its temperature stays constant. Take the water density as 1000 kg/m³, g = 10 m/s² and atmospheric pressure as 1.0×10⁵ Pa. By what factor does the volume of the bubble increase?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2",
+     "explain_ru": "Неверно: забыто атмосферное давление: взято только $\\rho gh$.",
+     "explain_ky": "Туура эмес: атмосфералык басым унутулган: $\\rho gh$ гана алынган."
+    },
+    {
+     "id": "b",
+     "label": "3",
+     "explain_ru": "Верно: давление внизу $p_0 + \\rho gh = 3.0\\times10^5$ Па, наверху $1.0\\times10^5$ Па, объём растёт втрое.",
+     "explain_ky": "Туура: түбүндө басым $p_0 + \\rho gh = 3.0\\times10^5$ Па, үстүндө $1.0\\times10^5$ Па, көлөм үч эсе өсөт."
+    },
+    {
+     "id": "c",
+     "label": "1.5",
+     "explain_ru": "Неверно: отношение составлено неверно: общее давление разделено на $\\rho gh$.",
+     "explain_ky": "Туура эмес: катыш туура эмес түзүлгөн: жалпы басым $\\rho gh$ка бөлүнгөн."
+    },
+    {
+     "id": "d",
+     "label": "1/3",
+     "explain_ru": "Неверно: отношение перевёрнуто: при подъёме давление падает и пузырь растёт.",
+     "explain_ky": "Туура эмес: катыш тескери: көтөрүлгөндө басым төмөндөп, көбүк чоңоёт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Внизу $p_1 = p_0 + \\rho gh = 1.0\\times10^5 + 1000\\cdot 10\\cdot 20 = 3.0\\times10^5$ Па.",
+    "Температура постоянна: $p_1V_1 = p_0V_2$.",
+    "$\\frac{V_2}{V_1} = 3$."
+   ],
+   "solution_ky": [
+    "Түбүндө $p_1 = p_0 + \\rho gh = 1.0\\times10^5 + 1000\\cdot 10\\cdot 20 = 3.0\\times10^5$ Па.",
+    "Температура туруктуу: $p_1V_1 = p_0V_2$.",
+    "$\\frac{V_2}{V_1} = 3$."
+   ],
+   "terms": [
+    {
+     "en": "isothermal process",
+     "ru": "изотермический процесс",
+     "ky": "изотермалык процесс"
+    },
+    {
+     "en": "hydrostatic pressure",
+     "ru": "гидростатическое давление",
+     "ky": "гидростатикалык басым"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-021",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "work-fraction-isobaric",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "A monatomic ideal gas is heated at constant pressure. What fraction of the heat supplied to it is used to do work?",
+   "options": [
+    {
+     "id": "a",
+     "label": "40%",
+     "explain_ru": "Верно: работа газа $p\\Delta V = nR\\Delta T$, а $Q = \\frac{5}{2}nR\\Delta T$: их отношение $\\frac{2}{5}$.",
+     "explain_ky": "Туура: газдын жумушу $p\\Delta V = nR\\Delta T$, ал эми $Q = \\frac{5}{2}nR\\Delta T$: алардын катышы $\\frac{2}{5}$."
+    },
+    {
+     "id": "b",
+     "label": "60%",
+     "explain_ru": "Неверно: это доля тепла, идущая на рост внутренней энергии.",
+     "explain_ky": "Туура эмес: бул ички энергиянын өсүшүнө кеткен жылуулуктун үлүшү."
+    },
+    {
+     "id": "c",
+     "label": "67%",
+     "explain_ru": "Неверно: это отношение работы к изменению энергии, а не к теплоте.",
+     "explain_ky": "Туура эмес: бул жумуштун энергиянын өзгөрүшүнө катышы, жылуулукка эмес."
+    },
+    {
+     "id": "d",
+     "label": "100%",
+     "explain_ru": "Неверно: так бывает при изотермическом расширении, а здесь газ ещё и нагревается.",
+     "explain_ky": "Туура эмес: мындай изотермалык кеңейүүдө болот, бул жерде газ ысып да жатат."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Работа газа $p\\Delta V = nR\\Delta T$, значит $W = -nR\\Delta T$.",
+    "$\\Delta U = \\frac{3}{2}nR\\Delta T$, значит $Q = \\Delta U - W = \\frac{5}{2}nR\\Delta T$.",
+    "Доля тепла на работу газа: $\\frac{-W}{Q} = \\frac{2}{5}$, то есть 40%."
+   ],
+   "solution_ky": [
+    "Газдын жумушу $p\\Delta V = nR\\Delta T$, демек $W = -nR\\Delta T$.",
+    "$\\Delta U = \\frac{3}{2}nR\\Delta T$, демек $Q = \\Delta U - W = \\frac{5}{2}nR\\Delta T$.",
+    "Газдын жумушуна кеткен жылуулуктун үлүшү: $\\frac{-W}{Q} = \\frac{2}{5}$, башкача айтканда 40%."
+   ],
+   "terms": [
+    {
+     "en": "monatomic gas",
+     "ru": "одноатомный газ",
+     "ky": "бир атомдуу газ"
+    },
+    {
+     "en": "first law of thermodynamics",
+     "ru": "первый закон термодинамики",
+     "ky": "термодинамиканын биринчи мыйзамы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-022",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "path-independent-energy",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A gas goes from state A to state B along two different paths. Along path 1 it absorbs 500 J of heat and does 200 J of work. Along path 2 it does 80 J of work. How much heat does it absorb along path 2?",
+   "options": [
+    {
+     "id": "a",
+     "label": "420 J",
+     "explain_ru": "Неверно: из тепла первого пути вычтена работа второго, без учёта изменения энергии.",
+     "explain_ky": "Туура эмес: биринчи жолдун жылуулугунан экинчи жолдун жумушу кемитилип, энергиянын өзгөрүшү эске алынган эмес."
+    },
+    {
+     "id": "b",
+     "label": "380 J",
+     "explain_ru": "Верно: на обоих путях $\\Delta U = Q + W = 500 - 200 = 300$ Дж, а $Q_2 = \\Delta U - W_2 = 300 + 80 = 380$ Дж.",
+     "explain_ky": "Туура: эки жолдо тең $\\Delta U = Q + W = 500 - 200 = 300$ Дж, ал эми $Q_2 = \\Delta U - W_2 = 300 + 80 = 380$ Дж."
+    },
+    {
+     "id": "c",
+     "label": "620 J",
+     "explain_ru": "Неверно: перепутан знак работы: в $\\Delta U = Q + W$ подставили работу самого газа ($+200$ и $+80$ Дж) вместо $-200$ и $-80$ Дж.",
+     "explain_ky": "Туура эмес: жумуштун белгиси чаташтырылган: $\\Delta U = Q + W$ формуласына $-200$ жана $-80$ Дж ордуна газдын өз жумушу ($+200$ жана $+80$ Дж) коюлган."
+    },
+    {
+     "id": "d",
+     "label": "500 J",
+     "explain_ru": "Неверно: теплота зависит от пути, одинаково только изменение внутренней энергии.",
+     "explain_ky": "Туура эмес: жылуулук жолго көз каранды, ички энергиянын өзгөрүшү гана бирдей."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Изменение внутренней энергии не зависит от пути.",
+    "По пути 1: $W_1 = -200$ Дж, $\\Delta U = Q_1 + W_1 = 500 - 200 = 300$ Дж.",
+    "По пути 2: $W_2 = -80$ Дж, $Q_2 = \\Delta U - W_2 = 300 + 80 = 380$ Дж."
+   ],
+   "solution_ky": [
+    "Ички энергиянын өзгөрүшү жолго көз каранды эмес.",
+    "1-жол боюнча: $W_1 = -200$ Дж, $\\Delta U = Q_1 + W_1 = 500 - 200 = 300$ Дж.",
+    "2-жол боюнча: $W_2 = -80$ Дж, $Q_2 = \\Delta U - W_2 = 300 + 80 = 380$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    },
+    {
+     "en": "state function",
+     "ru": "функция состояния",
+     "ky": "абал функциясы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42233"
+    ]
+   }
+  }
+ ]
+}

@@ -6,7 +6,7 @@
 import { parseStudentCountryChoice, type StudentCountryChoice } from "@web/lib/portal/country-choice";
 import { parseCatalogPreparations, type CatalogPreparation } from "@web/lib/portal/catalog-preparations";
 import { parsePaymentCenter, type PaymentCenter } from "@web/lib/portal/payment-center";
-import { CSCA_TRACK, parseCscaHome, type CscaHome } from "@web/lib/portal/csca";
+import { cscaTrack, parseCscaHome, parseCscaSubjects, type CscaHome, type CscaSubject } from "@web/lib/portal/csca";
 import { chunkInstitutionIds, parseUniversityFavorites } from "@web/lib/portal/university-favorites";
 import { parseUniversityPage, type PublishedUniversity } from "@web/lib/platform-university-catalog";
 import { publishedTimelineVideoKeys } from "@web/lib/timeline-video-player";
@@ -105,9 +105,19 @@ export async function readFavorites(transport: RpcTransport, limit: number): Pro
   return { total: saved.length, items };
 }
 
-export async function readCscaHome(transport: RpcTransport): Promise<CscaHome> {
+/** Открытые предметы CSCA. Сбой не кэшируется как ответ: экран пока показывает одну математику. */
+export async function readCscaSubjects(transport: RpcTransport): Promise<CscaSubject[]> {
   try {
-    return parseCscaHome(await rpcRead(transport, "learning_track_home_v1", { p_track: CSCA_TRACK }));
+    return parseCscaSubjects(await rpcRead(transport, "learning_csca_tracks_v1", {}));
+  } catch (error) {
+    if (error instanceof RpcError) throw error;
+    throw new PortalDecodeError();
+  }
+}
+
+export async function readCscaHome(transport: RpcTransport, subject: CscaSubject = "math"): Promise<CscaHome> {
+  try {
+    return parseCscaHome(await rpcRead(transport, "learning_track_home_v1", { p_track: cscaTrack(subject) }));
   } catch (error) {
     // parseCscaHome бросает свои ошибки формы; наружу отдаём одну.
     if (error instanceof RpcError) throw error;

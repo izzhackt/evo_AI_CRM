@@ -191,7 +191,7 @@ test("completion dates are Bishkek dates, the day fields stay as they are", () =
   assert.equal(cscaMomentDayLabel("2026-10-16T17:59:59+00:00", "ru"), "16 октября");
   assert.equal(cscaMomentDayLabel("2026-10-16T18:00:00+00:00", "ru"), "17 октября");
   assert.equal(cscaDayLabel("2026-10-17", "ru"), "17 октября");
-  for (const page of ["src/app/(portal)/portal/csca/page.tsx", "src/app/(portal)/portal/csca/math/progress/page.tsx"]) {
+  for (const page of ["src/app/(portal)/portal/csca/page.tsx", "src/app/(portal)/portal/csca/[subject]/progress/page.tsx"]) {
     assert.doesNotMatch(source(page), /cscaDayLabel\([^)]*completedAt/u, page);
   }
 });
@@ -270,11 +270,13 @@ test("CSCA sits next to «Английский» and its routes are connected ex
 
   const { isConnectedStudentPortalPage } = await import("../src/lib/platform-route-contract.ts");
   const id = "6a568c67-44e7-56dd-8ba5-c1b77305daba";
-  for (const path of ["/portal/csca", "/portal/csca/math/review", "/portal/csca/math/progress",
-    `/portal/csca/math/lesson/${id}`, `/portal/csca/math/test/${id}`]) {
+  for (const path of ["/portal/csca", "/portal/csca/licenses", "/portal/csca/math/review", "/portal/csca/math/progress",
+    `/portal/csca/math/lesson/${id}`, `/portal/csca/math/test/${id}`,
+    "/portal/csca/physics/review", "/portal/csca/chemistry/progress", `/portal/csca/physics/lesson/${id}`,
+    `/portal/csca/chemistry/test/${id}`]) {
     assert.equal(isConnectedStudentPortalPage(path), true, path);
   }
-  for (const path of ["/portal/csca/", "/portal/csca/math", "/portal/csca/physics/lesson/" + id,
+  for (const path of ["/portal/csca/", "/portal/csca/math", "/portal/csca/physics", `/portal/csca/biology/lesson/${id}`,
     "/portal/csca/math/lesson/not-an-id", `/portal/csca/math/test/${id}/child`]) {
     assert.equal(isConnectedStudentPortalPage(path), false, path);
   }
@@ -306,8 +308,8 @@ test("every CSCA page redirects a non-China student before it reads anything", (
   assert.match(access, /if \(!\(await cscaAccessForCurrentStudent\(\)\)\) redirect\("\/portal"\);/u);
   assert.match(access, /cscaAvailableFor\(await readStudentCountryChoice\(\)\.catch\(\(\): null => null\)\)/u);
   const pages = [
-    "page.tsx", "math/progress/page.tsx", "math/review/page.tsx",
-    "math/test/[formId]/page.tsx", "math/lesson/[lessonId]/page.tsx",
+    "page.tsx", "[subject]/progress/page.tsx", "[subject]/review/page.tsx",
+    "[subject]/test/[formId]/page.tsx", "[subject]/lesson/[lessonId]/page.tsx", "licenses/page.tsx",
   ];
   for (const page of pages) {
     const text = source(`src/app/(portal)/portal/csca/${page}`);
@@ -315,7 +317,7 @@ test("every CSCA page redirects a non-China student before it reads anything", (
     const guard = text.indexOf("await requireCscaStudentPortalActor();");
     assert.ok(guard > 0, page);
     assert.ok(guard < text.indexOf("Promise.all("), `${page}: guard first`);
-    for (const read of ["readCscaHome(", "readCscaProgress(", "readCscaReview(", "readCscaLesson(", "readCscaTestAttempt(", "readCscaModuleLessons("]) {
+    for (const read of ["requireCscaSubject(", "readCscaSubjects(", "readCscaHome(", "readCscaProgress(", "readCscaReview(", "readCscaLesson(", "readCscaTestAttempt(", "readCscaModuleLessons("]) {
       const at = text.indexOf(read, text.indexOf("export default"));
       assert.ok(at === -1 || at > guard, `${page}: ${read} after the guard`);
     }

@@ -5,7 +5,7 @@
 // английским голосом, объяснения языком устройства. Таблица шире экрана прокручивается вбок, как на вебе.
 // Новый вид (01.12.2026, как «Учёба»): серые блоки внутри карточки радиусом 14, заголовки блоков начертаниями «Учёбы».
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import type { CscaCell, CscaFigure, CscaTheoryBlock } from "@web/lib/portal/csca";
@@ -54,7 +54,8 @@ function TableView({ block, testID }: { block: TableBlock; testID: string }) {
   const { lang } = useLang();
   const { tokens } = useTheme();
   const [available, setAvailable] = useState(0);
-  const layout = tableLayout(block, lang, available);
+  const { fontScale } = useWindowDimensions();
+  const layout = tableLayout(block, lang, available, fontScale);
   const caption = lang === "ky" ? block.caption_ky : block.caption_ru;
   const grid = (
     <View>
@@ -77,7 +78,18 @@ function TableView({ block, testID }: { block: TableBlock; testID: string }) {
         onLayout={(event) => setAvailable(Math.max(0, Math.floor(event.nativeEvent.layout.width) - 2))}
         style={{ borderWidth: 1, borderColor: tokens.line, borderRadius: INNER_RADIUS, overflow: "hidden", backgroundColor: tokens.surface }}
       >
-        {layout.scroll ? (
+        {layout.cards ? (
+          block.rows.map((row, r) => (
+            <View key={r} style={{ padding: CELL_PADDING, gap: 8, borderTopWidth: r === 0 ? 0 : 1, borderTopColor: tokens.line }} testID={`${testID}-card-${r}`}>
+              {row.map((cell, k) => (
+                <View key={k} style={{ gap: 1 }}>
+                  <MathText source={cellText(block.header[k], lang)} variant="caption" tone="text2" />
+                  <MathText source={cellText(cell, lang)} variant="secondary" style={k === 0 ? { fontFamily: sansFont("semibold") } : undefined} />
+                </View>
+              ))}
+            </View>
+          ))
+        ) : layout.scroll ? (
           <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel={caption} testID={`${testID}-scroll`}>
             {grid}
           </ScrollView>

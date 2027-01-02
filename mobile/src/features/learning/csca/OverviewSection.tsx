@@ -11,6 +11,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import {
   CSCA_OVERVIEW,
+  cscaEvoStatus,
   cscaGroupFacts,
   type CscaEvoStatus,
   type CscaOverviewGroup,
@@ -64,10 +65,11 @@ function FactGrid({ facts, testID }: { facts: readonly { key: string; label: str
   );
 }
 
-function SubjectRow({ subject, own, group }: { subject: CscaOverviewSubject; own: readonly { key: string; label: string; value: string }[]; group: CscaOverviewGroup }) {
+function SubjectRow({ subject, own, group, open }: { subject: CscaOverviewSubject; own: readonly { key: string; label: string; value: string }[]; group: CscaOverviewGroup; open: readonly string[] }) {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
-  const evo = `${o.subjects.columns.evo[lang]}: ${o.subjects.evoStatus[subject.evo][lang]}`;
+  const status = cscaEvoStatus(subject, open);
+  const evo = `${o.subjects.columns.evo[lang]}: ${o.subjects.evoStatus[status][lang]}`;
   const local = subject.name ? subject.name[lang] : null;
   return (
     <View
@@ -79,14 +81,14 @@ function SubjectRow({ subject, own, group }: { subject: CscaOverviewSubject; own
       <Names en={subject.nameEn} local={local} />
       {own.length > 0 ? <FactGrid facts={own} /> : null}
       <View style={{ flexDirection: "row" }}>
-        <StatusChip tone={EVO_TONE[subject.evo]} label={evo} />
+        <StatusChip tone={EVO_TONE[status]} label={evo} />
       </View>
     </View>
   );
 }
 
 /** Группа предметов: общие факты один раз сеткой «подпись над значением», ниже предметы строками. */
-function GroupCard({ group }: { group: CscaOverviewGroup }) {
+function GroupCard({ group, open }: { group: CscaOverviewGroup; open: readonly string[] }) {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   const facts = cscaGroupFacts(o, group, lang);
@@ -101,7 +103,7 @@ function GroupCard({ group }: { group: CscaOverviewGroup }) {
       {group.subjects.map((subject) => (
         <Fragment key={subject.key}>
           <Divider />
-          <SubjectRow subject={subject} own={facts.bySubject[subject.key] ?? []} group={group} />
+          <SubjectRow subject={subject} own={facts.bySubject[subject.key] ?? []} group={group} open={open} />
         </Fragment>
       ))}
     </HubCard>
@@ -161,14 +163,14 @@ function Audience() {
   );
 }
 
-function Subjects() {
+function Subjects({ open }: { open: readonly string[] }) {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   return (
     <View style={{ gap: 10 }}>
       <SectionHeading title={o.subjects.title[lang]} />
       {o.subjects.groups.map((group) => (
-        <GroupCard key={group.key} group={group} />
+        <GroupCard key={group.key} group={group} open={open} />
       ))}
     </View>
   );
@@ -260,7 +262,7 @@ function FaqLink({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-export function OverviewSection({ sessionsShown, sessions, onOpenSessions }: { sessionsShown: boolean; sessions: ReactNode; onOpenSessions: () => void }) {
+export function OverviewSection({ sessionsShown, sessions, openSubjects, onOpenSessions }: { sessionsShown: boolean; sessions: ReactNode; openSubjects: readonly string[]; onOpenSessions: () => void }) {
   const { lang } = useLang();
   const o = CSCA_OVERVIEW;
   return (
@@ -278,7 +280,7 @@ export function OverviewSection({ sessionsShown, sessions, onOpenSessions }: { s
       </HubCard>
       {sessions}
       <Audience />
-      <Subjects />
+      <Subjects open={openSubjects} />
       <Fees />
       <Faq sessionsShown={sessionsShown} onOpenSessions={onOpenSessions} />
     </View>

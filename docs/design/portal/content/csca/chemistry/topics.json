@@ -1,0 +1,474 @@
+{
+ "schema": "evo.csca.topics/0.1",
+ "subject": "chemistry",
+ "syllabus": {
+  "edition": "2025",
+  "url": "https://csca.cn/about/testprep",
+  "note_ru": "Пункты и темы названы словами EVO по открытой программе экзамена."
+ },
+ "exam_format": {
+  "items": 48,
+  "minutes": 60,
+  "type": "single_choice_4",
+  "languages": [
+   "en",
+   "zh"
+  ],
+  "calculator": false
+ },
+ "blueprint_note_ru": "Доли модулей в пробном тесте: оценка EVO, официальных долей нет.",
+ "blueprint_note_ky": "Сынамык тесттеги модулдардын үлүшү EVO баалоосу, расмий үлүш жок.",
+ "modules": [
+  {
+   "module": 1,
+   "title_ru": "Основные понятия и расчёты",
+   "title_ky": "Негизги түшүнүктөр жана эсептөөлөр",
+   "title_en": "Basic concepts and calculations",
+   "mock_items_estimate": 12
+  },
+  {
+   "module": 2,
+   "title_ru": "Свойства и реакции веществ",
+   "title_ky": "Заттардын касиеттери жана реакциялары",
+   "title_en": "Properties and reactions of substances",
+   "mock_items_estimate": 15
+  },
+  {
+   "module": 3,
+   "title_ru": "Химические теории и законы",
+   "title_ky": "Химиялык теориялар жана мыйзамдар",
+   "title_en": "Chemical theories and laws",
+   "mock_items_estimate": 14
+  },
+  {
+   "module": 4,
+   "title_ru": "Эксперименты и применение",
+   "title_ky": "Эксперименттер жана колдонуу",
+   "title_en": "Experiments and applications",
+   "mock_items_estimate": 7
+  }
+ ],
+ "syllabus_points": [
+  {
+   "point": "1.1",
+   "module": 1,
+   "label_ru": "Классификация веществ и агрегатные переходы",
+   "label_ky": "Заттардын классификациясы жана агрегаттык өтүүлөр",
+   "label_en": "Classification and state changes of matter"
+  },
+  {
+   "point": "1.2",
+   "module": 1,
+   "label_ru": "Химический язык и уравнения реакций",
+   "label_ky": "Химиялык тил жана реакция теңдемелери",
+   "label_en": "Chemical notation and equations"
+  },
+  {
+   "point": "1.3",
+   "module": 1,
+   "label_ru": "Расчёты по количеству вещества",
+   "label_ky": "Заттын саны боюнча эсептөөлөр",
+   "label_en": "Amount-of-substance calculations"
+  },
+  {
+   "point": "1.4",
+   "module": 1,
+   "label_ru": "Закон идеального газа",
+   "label_ky": "Идеалдуу газдын мыйзамы",
+   "label_en": "Ideal gas law"
+  },
+  {
+   "point": "1.5",
+   "module": 1,
+   "label_ru": "Растворы: концентрация и pH",
+   "label_ky": "Эритмелер: концентрация жана pH",
+   "label_en": "Solution concentration and pH"
+  },
+  {
+   "point": "2.1",
+   "module": 2,
+   "label_ru": "Неорганические вещества",
+   "label_ky": "Органикалык эмес заттар",
+   "label_en": "Common inorganic substances"
+  },
+  {
+   "point": "2.2",
+   "module": 2,
+   "label_ru": "Основы органической химии",
+   "label_ky": "Органикалык химиянын негиздери",
+   "label_en": "Basic organic compounds"
+  },
+  {
+   "point": "2.3",
+   "module": 2,
+   "label_ru": "Окислительно-восстановительные реакции",
+   "label_ky": "Кычкылдануу-калыбына келүү реакциялары",
+   "label_en": "Redox reactions"
+  },
+  {
+   "point": "2.4",
+   "module": 2,
+   "label_ru": "Ионные реакции и качественный анализ",
+   "label_ky": "Иондук реакциялар жана сапаттык анализ",
+   "label_en": "Ionic reactions and tests"
+  },
+  {
+   "point": "3.1",
+   "module": 3,
+   "label_ru": "Строение атома и периодический закон",
+   "label_ky": "Атомдун түзүлүшү жана мезгилдик мыйзам",
+   "label_en": "Atomic structure and the periodic law"
+  },
+  {
+   "point": "3.2",
+   "module": 3,
+   "label_ru": "Химические связи и межмолекулярные силы",
+   "label_ky": "Химиялык байланыштар жана молекулалар аралык күчтөр",
+   "label_en": "Chemical bonds and intermolecular forces"
+  },
+  {
+   "point": "3.3",
+   "module": 3,
+   "label_ru": "Скорость реакций и равновесие",
+   "label_ky": "Реакциянын ылдамдыгы жана тең салмактуулук",
+   "label_en": "Reaction rate and chemical equilibrium"
+  },
+  {
+   "point": "3.4",
+   "module": 3,
+   "label_ru": "Растворы электролитов",
+   "label_ky": "Электролит эритмелери",
+   "label_en": "Electrolyte solutions"
+  },
+  {
+   "point": "4.1",
+   "module": 4,
+   "label_ru": "Безопасность и лабораторная посуда",
+   "label_ky": "Коопсуздук жана лабораториялык идиштер",
+   "label_en": "Laboratory safety and apparatus"
+  },
+  {
+   "point": "4.2",
+   "module": 4,
+   "label_ru": "Получение и распознавание газов",
+   "label_ky": "Газдарды алуу жана аныктоо",
+   "label_en": "Preparing and identifying common gases"
+  },
+  {
+   "point": "4.3",
+   "module": 4,
+   "label_ru": "Разделение и очистка веществ",
+   "label_ky": "Заттарды бөлүү жана тазалоо",
+   "label_en": "Separating and purifying substances"
+  },
+  {
+   "point": "4.4",
+   "module": 4,
+   "label_ru": "Промышленные процессы",
+   "label_ky": "Өнөр жай процесстери",
+   "label_en": "Industrial chemical processes"
+  }
+ ],
+ "topics": [
+  {
+   "topic_key": "m1-matter",
+   "order": 1,
+   "module": 1,
+   "syllabus_point": "1.1",
+   "title_ru": "Вещества, смеси и агрегатные состояния",
+   "title_ky": "Заттар, аралашмалар жана агрегаттык абалдар",
+   "title_en": "Matter, mixtures and changes of state",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 1,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m1-equations",
+   "order": 2,
+   "module": 1,
+   "syllabus_point": "1.2",
+   "title_ru": "Формулы, валентность и уравнения реакций",
+   "title_ky": "Формулалар, валенттүүлүк жана реакция теңдемелери",
+   "title_en": "Formulas, valency and equations",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m1-mole",
+   "order": 3,
+   "module": 1,
+   "syllabus_point": "1.3",
+   "title_ru": "Моль и расчёты по уравнениям",
+   "title_ky": "Моль жана теңдемелер боюнча эсептөөлөр",
+   "title_en": "The mole and stoichiometry",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 3,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m1-gas-law",
+   "order": 4,
+   "module": 1,
+   "syllabus_point": "1.4",
+   "title_ru": "Идеальный газ и молярный объём",
+   "title_ky": "Идеалдуу газ жана молярдык көлөм",
+   "title_en": "Ideal gas law and molar volume",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m1-concentration",
+   "order": 5,
+   "module": 1,
+   "syllabus_point": "1.5",
+   "title_ru": "Концентрация растворов и разбавление",
+   "title_ky": "Эритмелердин концентрациясы жана суюлтуу",
+   "title_en": "Concentration and dilution",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m1-ph",
+   "order": 6,
+   "module": 1,
+   "syllabus_point": "1.5",
+   "title_ru": "pH растворов",
+   "title_ky": "Эритмелердин pH көрсөткүчү",
+   "title_en": "pH of solutions",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-metals",
+   "order": 7,
+   "module": 2,
+   "syllabus_point": "2.1",
+   "title_ru": "Металлы и их соединения",
+   "title_ky": "Металлдар жана алардын бирикмелери",
+   "title_en": "Metals and their compounds",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-nonmetals",
+   "order": 8,
+   "module": 2,
+   "syllabus_point": "2.1",
+   "title_ru": "Неметаллы и их соединения",
+   "title_ky": "Металл эместер жана алардын бирикмелери",
+   "title_en": "Non-metals and their compounds",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 3,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-acids-bases-salts",
+   "order": 9,
+   "module": 2,
+   "syllabus_point": "2.1",
+   "title_ru": "Оксиды, кислоты, основания и соли",
+   "title_ky": "Оксиддер, кислоталар, негиздер жана туздар",
+   "title_en": "Oxides, acids, bases and salts",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-hydrocarbons",
+   "order": 10,
+   "module": 2,
+   "syllabus_point": "2.2",
+   "title_ru": "Углеводороды",
+   "title_ky": "Углеводороддор",
+   "title_en": "Hydrocarbons",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-derivatives",
+   "order": 11,
+   "module": 2,
+   "syllabus_point": "2.2",
+   "title_ru": "Спирты, альдегиды, кислоты и эфиры",
+   "title_ky": "Спирттер, альдегиддер, кислоталар жана эфирлер",
+   "title_en": "Alcohols, aldehydes, acids and esters",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-redox",
+   "order": 12,
+   "module": 2,
+   "syllabus_point": "2.3",
+   "title_ru": "Окисление и восстановление",
+   "title_ky": "Кычкылдануу жана калыбына келүү",
+   "title_en": "Oxidation and reduction",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m2-ionic",
+   "order": 13,
+   "module": 2,
+   "syllabus_point": "2.4",
+   "title_ru": "Ионные уравнения и качественные реакции",
+   "title_ky": "Иондук теңдемелер жана сапаттык реакциялар",
+   "title_en": "Ionic equations and tests for ions",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-atomic-structure",
+   "order": 14,
+   "module": 3,
+   "syllabus_point": "3.1",
+   "title_ru": "Строение атома и электронные оболочки",
+   "title_ky": "Атомдун түзүлүшү жана электрондук катмарлар",
+   "title_en": "Atomic structure and electron shells",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-periodic-law",
+   "order": 15,
+   "module": 3,
+   "syllabus_point": "3.1",
+   "title_ru": "Периодический закон и свойства элементов",
+   "title_ky": "Мезгилдик мыйзам жана элементтердин касиеттери",
+   "title_en": "The periodic table and trends",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-bonding",
+   "order": 16,
+   "module": 3,
+   "syllabus_point": "3.2",
+   "title_ru": "Химические связи и силы между молекулами",
+   "title_ky": "Химиялык байланыштар жана молекулалар аралык күчтөр",
+   "title_en": "Chemical bonds and intermolecular forces",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 3,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-reaction-rate",
+   "order": 17,
+   "module": 3,
+   "syllabus_point": "3.3",
+   "title_ru": "Скорость реакции",
+   "title_ky": "Реакциянын ылдамдыгы",
+   "title_en": "Reaction rate",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-equilibrium",
+   "order": 18,
+   "module": 3,
+   "syllabus_point": "3.3",
+   "title_ru": "Химическое равновесие",
+   "title_ky": "Химиялык тең салмактуулук",
+   "title_en": "Chemical equilibrium",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 3,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m3-electrolytes",
+   "order": 19,
+   "module": 3,
+   "syllabus_point": "3.4",
+   "title_ru": "Слабые электролиты, гидролиз и осадки",
+   "title_ky": "Алсыз электролиттер, гидролиз жана чөкмөлөр",
+   "title_en": "Weak electrolytes, hydrolysis and precipitation",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m4-lab-safety",
+   "order": 20,
+   "module": 4,
+   "syllabus_point": "4.1",
+   "title_ru": "Безопасность и лабораторная посуда",
+   "title_ky": "Коопсуздук жана лабораториялык идиштер",
+   "title_en": "Laboratory safety and apparatus",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 1,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m4-gases",
+   "order": 21,
+   "module": 4,
+   "syllabus_point": "4.2",
+   "title_ru": "Получение и распознавание газов",
+   "title_ky": "Газдарды алуу жана аныктоо",
+   "title_en": "Preparing and identifying gases",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m4-separation",
+   "order": 22,
+   "module": 4,
+   "syllabus_point": "4.3",
+   "title_ru": "Разделение и очистка смесей",
+   "title_ky": "Аралашмаларды бөлүү жана тазалоо",
+   "title_en": "Separating and purifying mixtures",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  },
+  {
+   "topic_key": "m4-industry",
+   "order": 23,
+   "module": 4,
+   "syllabus_point": "4.4",
+   "title_ru": "Аммиак, серная кислота и другие производства",
+   "title_ky": "Аммиак, күкүрт кислотасы жана башка өндүрүштөр",
+   "title_en": "Industrial chemical processes",
+   "syllabus_fit": "explicit",
+   "lessons_planned": 1,
+   "mock_items_estimate": 2,
+   "likely_gap_kg_kz": false
+  }
+ ],
+ "ky_review": "pending"
+}

@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n-data";
 import { cscaDayLabel } from "@/lib/portal/csca";
 import {
   CSCA_OVERVIEW,
+  cscaEvoStatus,
   cscaGroupFacts,
   cscaMinutesLabel,
   cscaOverviewPhoto,
@@ -100,7 +101,7 @@ function FactGrid({ facts, className }: { facts: readonly CscaSubjectFact[]; cla
  * остаётся у предмета. Видна одна из двух версий (контейнерный запрос),
  * скрытая убрана из дерева доступности.
  */
-function SubjectsTable({ locale, groups }: { locale: Locale; groups: readonly CscaOverviewGroup[] }) {
+function SubjectsTable({ locale, groups, open }: { locale: Locale; groups: readonly CscaOverviewGroup[]; open: readonly string[] }) {
   const o = CSCA_OVERVIEW;
   const lang = locale === "ky" ? "ky" : "ru";
   const t = (text: L10n) => text[lang];
@@ -134,7 +135,7 @@ function SubjectsTable({ locale, groups }: { locale: Locale; groups: readonly Cs
                   <td className="cs-ov-num">{cscaMinutesLabel(o, subject.minutes, lang)}</td>
                   <td className="cs-ov-num">{subject.questions}</td>
                   <td className="cs-ov-score">{cscaScoreRangeLabel(o, subject, lang)}</td>
-                  <td><EvoMark status={subject.evo} label={t(o.subjects.evoStatus[subject.evo])} /></td>
+                  <td><EvoMark status={cscaEvoStatus(subject, open)} label={t(o.subjects.evoStatus[cscaEvoStatus(subject, open)])} /></td>
                 </tr>
               ))}
             </tbody>
@@ -159,7 +160,7 @@ function SubjectsTable({ locale, groups }: { locale: Locale; groups: readonly Cs
                       <p className="cs-ov-card-name">
                         <SubjectName subject={subject} locale={locale} />
                       </p>
-                      <EvoMark status={subject.evo} label={`${t(columns.evo)}: ${t(o.subjects.evoStatus[subject.evo])}`} />
+                      <EvoMark status={cscaEvoStatus(subject, open)} label={`${t(columns.evo)}: ${t(o.subjects.evoStatus[cscaEvoStatus(subject, open)])}`} />
                       {own.length > 0 ? <FactGrid facts={own} className="cs-ov-card-facts" /> : null}
                     </li>
                   );
@@ -198,6 +199,7 @@ export function CscaOverview({
   locale,
   sessionsShown,
   sessions,
+  openSubjects = [],
   strings,
 }: {
   locale: Locale;
@@ -205,6 +207,8 @@ export function CscaOverview({
   sessionsShown: boolean;
   /** Календарь сессий csca.cn (SessionPicker) под вводной частью. */
   sessions: ReactNode;
+  /** Открытые ученику предметы (`learning_csca_tracks_v1`): их «Подготовка в EVO» уже есть. */
+  openSubjects?: readonly string[];
   strings: Strings;
 }) {
   const o = CSCA_OVERVIEW;
@@ -249,7 +253,7 @@ export function CscaOverview({
 
       <section className="cs-ov-band cs-ov-subjects" aria-labelledby="cs-ov-subjects-title">
         <h2 id="cs-ov-subjects-title" className="cs-ov-h2">{t(o.subjects.title)}</h2>
-        <SubjectsTable locale={locale} groups={o.subjects.groups} />
+        <SubjectsTable locale={locale} groups={o.subjects.groups} open={openSubjects} />
       </section>
 
       <div className="cs-ov-band cs-ov-split">

@@ -7,6 +7,9 @@ import { UserRoundIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openConversationLeadAction } from "@/lib/platform-conversation-lead-actions";
 
+/** Кнопка не только открывает: сервер свяжет чат с лидом или заведёт нового — об этом сказано до нажатия. */
+const HINT = "Если лида ещё нет, он будет создан";
+
 /**
  * Чат без лида (26.12.2026): имя и «Карточка лида» в шапке открывают карточку — сервер находит лида по номеру или заводит
  * нового. Отказ — строкой под кнопкой.
@@ -24,7 +27,7 @@ export function OpenLeadButton({ conversationId, name }: Readonly<{ conversation
   });
   if (name !== undefined) {
     return (
-      <button type="button" onClick={open} disabled={pending} title={`Карточка лида: ${name}`} data-testid="v3-inbox-lead-name"
+      <button type="button" onClick={open} disabled={pending} title={`Карточка лида: ${name}. ${HINT}`} data-testid="v3-inbox-lead-name"
         className="max-w-full truncate align-bottom underline underline-offset-4 disabled:text-fg-2">
         {name}
       </button>
@@ -32,7 +35,7 @@ export function OpenLeadButton({ conversationId, name }: Readonly<{ conversation
   }
   return (
     <span className="flex min-w-0 flex-col items-end">
-      <Button type="button" variant="ghost" size="icon" onClick={open} disabled={pending} title="Карточка лида" data-testid="v3-inbox-open-lead">
+      <Button type="button" variant="ghost" size="icon" onClick={open} disabled={pending} title={`Карточка лида. ${HINT}`} data-testid="v3-inbox-open-lead">
         <UserRoundIcon aria-hidden="true" />
         <span className="sr-only">{pending ? "Открываем…" : "Карточка лида"}</span>
       </Button>

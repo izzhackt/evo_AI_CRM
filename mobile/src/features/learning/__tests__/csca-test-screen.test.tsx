@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AccessibilityInfo, ScrollView, StyleSheet } from "react-native";
 
@@ -15,7 +15,7 @@ import { TestScreen } from "@/features/learning/test-runner/TestScreen";
 import { announceSignOut, flushBeforeSignOut, SIGN_OUT_FLUSH_MS } from "@/session/sign-out-signal";
 import type { RpcTransport, RpcTransportResult } from "@/lib/rpc";
 import { TAB_BAR_CLEARANCE } from "@/shell/useTabBarClearance";
-import { renderPortal, testApi } from "@/test-fixtures/render";
+import { PortalShell, renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 import { lightTokens } from "@/theme/tokens.generated";
 
@@ -923,6 +923,42 @@ describe("итог теста", () => {
   it("на кыргызском: подписи фактов и кнопок на кыргызском", async () => {
     await openResult(() => undefined, fx("csca_home_after"), "ky");
     expect(within(screen.getByTestId("result-actions")).getByTestId("result-topics")).toHaveTextContent("Темаларга");
+  });
+});
+
+/** Тот же экран снова с прежним кэшем чтений: ученик вернулся. */
+const comeBack = (api: ReturnType<typeof testApi>, client: Awaited<ReturnType<typeof renderPortal>>["client"]) =>
+  render(
+    <PortalShell api={api} client={client}>
+      <TestScreen formId={DIAGNOSTIC} attemptId={null} />
+    </PortalShell>,
+  );
+
+describe("главная CSCA после старта: «Продолжить тест» не ждёт, пока кэш устареет", () => {
+  const homeReads = (calls: readonly { name: string }[]) => calls.filter((call) => call.name === "learning_track_home_v1").length;
+
+  it("тест начался: главная читается заново сразу", async () => {
+    const { calls } = await openRunning();
+    await waitFor(() => expect(homeReads(calls)).toBe(2));
+  });
+
+  it("ученик ушёл, пока шёл старт: ответ приходит после ухода, и при возвращении главная читается заново, а не из кэша", async () => {
+    const start = started(240);
+    const { transport: server, calls } = fakeTransport({ learning_track_home_v1: fx("csca_home_after"), start_learning_test_v1: start });
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const transport: RpcTransport = async (name, args, options) => {
+      if (name === "start_learning_test_v1") await held;
+      return server(name, args, options);
+    };
+    const api = testApi(transport);
+    const { client } = await renderPortal(<TestScreen formId={DIAGNOSTIC} attemptId={null} />, api);
+    await fireEvent.press(await screen.findByTestId("test-begin"));
+    await screen.unmount();
+    await act(async () => answer());
+
+    await comeBack(api, client);
+    await waitFor(() => expect(homeReads(calls)).toBe(2));
   });
 });
 

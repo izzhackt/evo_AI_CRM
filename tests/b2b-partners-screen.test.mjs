@@ -670,3 +670,31 @@ test("what the database sends is what the screen reads", () => {
   assert.deepEqual([parsed.partner.country, parsed.feedTotal, parsed.awaitingSince], ["Китай", 40, NOW]);
   assert.deepEqual([parsed.feed[0].sender, parsed.feed[0].recipients, parsed.feed[0].attachments], ["s@north.invalid", "t@north.invalid", ["a.pdf"]]);
 });
+
+test("a long history scrolls inside the thread: the page itself stays one window high", async (t) => {
+  let browser;
+  try { browser = await require("playwright").chromium.launch({ headless: true }); } catch (error) {
+    if (process.env.EVO_REQUIRE_BROWSER === "1") throw error;
+    return t.skip("Chromium не запустился");
+  }
+  try {
+    const from = new URL("../src/app/globals.css", import.meta.url).pathname;
+    const { css } = await require("postcss")([require("@tailwindcss/postcss")()]).process(read("src/app/globals.css"), { from });
+    const feed = Array.from({ length: 40 }, (_, n) => ({ ...letter(6, { direction: n % 2 ? "out" : "in", body: "Строка письма.\n".repeat(6) }), id: `60000000-0000-4000-8000-${String(n).padStart(12, "0")}` }));
+    const contacts = Array.from({ length: 40 }, (_, n) => ({ id: `50000000-0000-4000-8000-${String(n).padStart(12, "0")}`, channel: "email", value: `info${n}@example.com`, personName: null, roleTitle: null, sourceUrl: null }));
+    const long = card({ feed, feedTotal: feed.length, contacts });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
+    for (const [about, region] of [[false, "Лента переписки"], [true, "Карточка партнёра"]]) {
+      // Вокруг экрана — то же, что даёт оболочка: колонка высотой в окно.
+      await page.setContent(`<!doctype html><style>${css}</style><body class="min-h-full"><div class="v3-world flex min-h-dvh flex-row">
+        <div class="@container flex h-dvh min-w-0 flex-1 flex-col"><div class="flex min-h-0 flex-1 flex-col overflow-y-auto">${render({ card: long, about })}</div></div></div>`);
+      const size = await page.evaluate((name) => {
+        const box = document.querySelector(`[aria-label="${name}"]`);
+        return { page: document.scrollingElement.scrollHeight, window: innerHeight, inside: box.scrollHeight > box.clientHeight };
+      }, region);
+      assert.deepEqual(size, { page: 800, window: 800, inside: true }, region);
+    }
+  } finally {
+    await browser.close();
+  }
+});

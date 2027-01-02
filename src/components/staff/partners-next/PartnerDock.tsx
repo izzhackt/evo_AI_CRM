@@ -73,7 +73,7 @@ export function PartnerDock({ partner, contacts, pending, chats, channel, kind, 
   if (readOnly && !pending) return null;
   return (
     <div ref={dock} role="group" aria-label="Ответ партнёру" tabIndex={-1} data-testid="v3-partner-dock"
-      className={cn("flex min-h-0 flex-col overflow-y-auto border-t border-border bg-surface outline-none", tall ? "max-h-full" : "max-h-[70%]")}>
+      className={cn("relative flex min-h-0 flex-col overflow-y-auto border-t border-border bg-surface outline-none", tall ? "max-h-full" : "max-h-[70%]")}>
       <p role="status" className="sr-only">{said}</p>
       {mode === "write" ? (
         <WriteForm partnerId={partner.id} channel={channel} kind={kind} draft={pending} onClose={close}

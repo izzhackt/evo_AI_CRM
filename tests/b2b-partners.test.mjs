@@ -13,7 +13,7 @@ import { build } from "esbuild";
 import {
   B2B_CONTACT_CHANNELS, B2B_KINDS, B2B_LOG_LABELS, B2B_MESSAGE_CHANNELS, B2B_MESSAGE_KINDS, B2B_OPERATIONS, B2B_PRIORITIES,
   B2B_REFUSAL_LABELS, B2B_STAGES, b2bHref, b2bMailto, b2bMailtoAddress, b2bSafeUrl, parseB2bBoard, parseB2bCard,
-  parseB2bCommandResult, parseB2bFunnel, parseB2bKind, parseB2bLetters, b2bFunnelColumn,
+  parseB2bCommandResult, parseB2bFunnel, parseB2bKind, parseB2bLetters, b2bFunnelColumn, b2bCooperation, b2bLeadPartners,
 } from "../src/lib/v3/b2b.ts";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -21,6 +21,7 @@ const migrations = root("supabase/migrations");
 const migration = (suffix) => readFileSync(join(migrations, readdirSync(migrations).find((name) => name.endsWith(suffix))), "utf8");
 const sql = migration("_platform_b2b_partners.sql");
 const history = migration("_platform_b2b_history.sql");
+const partnerLeads = migration("_platform_b2b_partner_leads.sql");
 const id = (n) => `${n}0000000-0000-4000-8000-000000000001`;
 
 /** Значения `CHECK (<column> IN (...))` у колонки таблицы раздела: последнее определение по порядку миграций. */
@@ -45,12 +46,15 @@ test("stages, kinds, priorities and channels match the database checks", () => {
 test("every refusal the database can give and every journaled operation has words", () => {
   const refusal = /FUNCTION platform_private\.b2b_refusal\([\s\S]*?\n\$\$;/u.exec(sql)?.[0];
   assert.ok(refusal);
-  const codes = [...refusal.matchAll(/RETURN '([a-z_]+)'/gu)].map((match) => match[1]);
-  assert.ok(codes.length >= 12, codes.join());
+  const codes = [...`${refusal}\n${partnerLeads}`.matchAll(/RETURN '([a-z_]+)'/gu)].map((match) => match[1]);
+  assert.ok(codes.length >= 13, codes.join());
   for (const code of codes) assert.ok(B2B_REFUSAL_LABELS[code], code);
   // В названии действия журнала подчёркиваний не бывает (ограничение audit_events).
   for (const operation of B2B_OPERATIONS) assert.ok(B2B_LOG_LABELS[`b2b.${operation.replaceAll("_", ".")}`], operation);
   assert.ok(B2B_LOG_LABELS["b2b.import"]);
+  const moved = [...partnerLeads.matchAll(/'(b2b\.lead\.[a-z]+)'/gu)].map((match) => match[1]);
+  assert.deepEqual([...new Set(moved)].sort(), ["b2b.lead.add", "b2b.lead.link", "b2b.lead.remove", "b2b.lead.stop"]);
+  for (const action of moved) assert.ok(B2B_LOG_LABELS[action], action);
 });
 
 test("the board and the card: unknown keys are ignored, broken rows are dropped", () => {
@@ -71,6 +75,8 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
     contacts: [{ id: id(2), channel: "email", value: "info@example.com" }, { id: id(3), channel: "fax", value: "1" }],
     feed: [{ id: id(4), at: "2026-12-30T10:00:00Z", channel: "whatsapp", direction: "in", body: "" }, { id: id(5), at: "x", channel: "email", direction: "up", body: "" }],
     pending: { id: id(6), channel: "email", kind: "offer", status: "sent", body: "Текст" },
+    chats: [{ conversationId: id(7), channel: "whatsapp", linked: true, excluded: true, leftPartnership: true },
+      { conversationId: id(8), channel: "whatsapp", linked: true }],
   });
   assert.equal(card.partner.source, "manual");
   assert.deepEqual(card.contacts.map((item) => item.id), [id(2)]);
@@ -78,7 +84,8 @@ test("the board and the card: unknown keys are ignored, broken rows are dropped"
   assert.deepEqual(card.feed.map((item) => [item.sender, item.recipients, item.attachments]), [[null, null, []]]);
   assert.deepEqual([card.feedTotal, card.awaitingSince, card.partner.country], [1, null, null], "a card without paging fields still reads");
   assert.equal(card.pending, null, "a sent message is not waiting for anyone");
-  assert.deepEqual([card.chats, card.log], [[], []]);
+  assert.deepEqual(card.chats.map((chat) => [chat.excluded, chat.leftPartnership]), [[true, true], [false, false]]);
+  assert.deepEqual(card.log, []);
   assert.equal(parseB2bCommandResult({ status: "refused", reason: "too_early" }).refusal, "too_early");
   assert.equal(parseB2bCommandResult({ status: "nope" }), null);
   const linked = (extra) => parseB2bCommandResult({ status: "linked", leadClosed: false, leadKept: false, ...extra });
@@ -89,7 +96,7 @@ const funnelRow = (n, extra = {}) => ({ id: id(n), name: `Партнёр ${n}`, 
 
 test("the funnel read: unknown keys are ignored, broken rows are dropped", () => {
   assert.deepEqual(parseB2bFunnel({ partners: [funnelRow(1, { extra: 1, country: "" }), funnelRow(2, { kind: "bank" }), null, { id: "x" }] }),
-    [{ id: id(1), name: "Партнёр 1", kind: "university", country: null, stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00Z" }]);
+    [{ id: id(1), name: "Партнёр 1", kind: "university", country: null, stage: "replied", waiting: false, lastAt: "2026-12-20T06:00:00Z", leadIds: [] }]);
   assert.equal(parseB2bFunnel({ partners: "no" }), null);
   assert.equal(parseB2bFunnel(null), null);
 });
@@ -113,6 +120,22 @@ test("the «Сотрудничество» column: waiting first, then the lates
   assert.equal(column({ status: "missing" }), "failed");
   assert.equal(column({ status: "denied" }), null);
   assert.equal(column(null), null, "not allowed to see partners at all");
+});
+
+test("a lead and its partner are one card: the partner is not drawn twice, and a waiting one's lead goes first", () => {
+  const value = parseB2bFunnel({ partners: [
+    funnelRow(1, { waiting: true, leadIds: [id(5), "not-an-id"] }), funnelRow(2, { leadIds: [id(6)] }), funnelRow(3),
+  ] });
+  assert.deepEqual(value.map((partner) => partner.leadIds), [[id(5)], [id(6)], []]);
+  const links = b2bLeadPartners({ status: "ready", value });
+  assert.deepEqual(links, { [id(5)]: { partnerId: id(1), waiting: true }, [id(6)]: { partnerId: id(2), waiting: false } });
+  assert.deepEqual([b2bLeadPartners({ status: "denied" }), b2bLeadPartners(null)], [{}, {}]);
+  const leads = [{ id: id(6), stageKey: "partnership" }, { id: id(7), stageKey: "new" }, { id: id(5), stageKey: "partnership" }];
+  const both = b2bCooperation(value, links, leads);
+  assert.deepEqual(both.column.map((partner) => partner.id), [id(3)]);
+  assert.deepEqual(both.leads.map((lead) => lead.id), [id(5), id(6), id(7)]);
+  assert.equal(b2bCooperation(value, links, [leads[1]]).column.length, 3, "a lead not on the board keeps its partner's card");
+  assert.deepEqual([b2bCooperation("failed", {}, leads).column, b2bCooperation(null, {}, leads).column], ["failed", null]);
 });
 
 test("the address carries the filter, the card and how many messages are shown; junk is ignored", () => {

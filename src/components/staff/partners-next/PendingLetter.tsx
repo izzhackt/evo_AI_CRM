@@ -19,7 +19,8 @@ function chatWay(pending: B2bPending, chats: readonly B2bChat[]) {
   const same = chats.filter((item) => item.channel === pending.channel);
   if (same.some((item) => !item.linked)) return { text: "Нажмите «Это партнёр» у чата выше.", edit: false };
   if (pending.status !== "draft") return { text: "Чата нет: если письмо не ушло, отмените его в «Ещё».", edit: false };
-  const why = same.some((item) => item.excluded) ? "Чат стал клиентским" : `Партнёр не писал в ${B2B_CHANNEL_LABELS[pending.channel]}`;
+  const why = same.some((item) => item.leftPartnership) ? "Лид не в «Сотрудничестве»"
+    : same.some((item) => item.excluded) ? "Чат стал клиентским" : `Партнёр не писал в ${B2B_CHANNEL_LABELS[pending.channel]}`;
   return { text: `${why}: выберите почту в «Изменить».`, edit: true };
 }
 
@@ -41,7 +42,7 @@ export function PendingLetter({ partnerId, pending, chats, contacts, thread, gma
   onFail: (text: string | null) => void; more: DockMore;
 }>) {
   const chat = useChatSend(partnerId, pending, chats, () => onDone("Отправлено"), onFail);
-  const email = contacts.find((contact) => contact.channel === "email") ?? null;
+  const email = contacts.find((contact) => contact.channel === "email" && !contact.closed) ?? null;
   const mail = pending.channel === "email";
   // Исход прошлой отправки неизвестен: предупреждаем и не предлагаем отправить ещё раз, даже если ящик уже отключён.
   const unknown = mail && gmail?.attempt === "unknown";

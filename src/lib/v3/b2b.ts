@@ -88,6 +88,7 @@ export const B2B_REFUSAL_LABELS: Readonly<Record<string, string>> = {
   they_replied: "Партнёр уже ответил — нужен ответ, а не напоминание.",
   too_early: "Напоминание — не раньше чем через 4 дня.",
   reminders_done: "Два напоминания уже были.",
+  access_closed: "Лид ушёл из «Сотрудничества» или человек уже клиент: черновик агента не отправляется.",
   daily_limit: "Лимит новых контактов на сегодня исчерпан: отправьте или отмените уже одобренные или подождите до завтра.",
   not_draft: "Письмо уже изменилось. Прочитайте его ещё раз.",
   not_approved: "Письмо уже изменилось. Прочитайте его ещё раз.",
@@ -117,6 +118,10 @@ export const B2B_LOG_LABELS: Readonly<Record<string, string>> = {
   "b2b.stop.clear": "Пометка «Не писать» снята",
   "b2b.chat.claim": "Чат отнесён к партнёру",
   "b2b.chat.link": "Чат привязан по номеру",
+  "b2b.lead.add": "Добавлен из воронки «Сотрудничество»",
+  "b2b.lead.link": "Связан с лидом воронки",
+  "b2b.lead.stop": "Просил не писать в чате лида",
+  "b2b.lead.remove": "Удалён вместе с уходом лида из «Сотрудничества»",
   "b2b.agent.partner.add": "Нашёл организацию",
   "b2b.agent.partner.save": "Карточка обновлена",
   "b2b.agent.contact.add": "Добавил контакт",
@@ -158,6 +163,8 @@ export type B2bContact = Readonly<{
   personName: string | null;
   roleTitle: string | null;
   sourceUrl: string | null;
+  /** Контакт взят у лида, который уже не в «Сотрудничестве»: письмо на него не адресуется. */
+  closed: boolean;
 }>;
 
 export type B2bFeedItem = Readonly<{
@@ -198,8 +205,10 @@ export type B2bChat = Readonly<{
   linked: boolean;
   /** У чата есть открытый лид продаж: его стадия. */
   leadStage: string | null;
-  /** Привязан, но стал клиентским: его сообщений в ленте партнёра нет. */
+  /** Привязан, но сейчас закрыт (стал клиентским или лид ушёл из «Сотрудничества»): его сообщений в ленте партнёра нет. */
   excluded: boolean;
+  /** Закрыт именно потому, что лид ушёл из «Сотрудничества» или закрыт. */
+  leftPartnership: boolean;
   lastInboundMessageId: string | null;
 }>;
 
@@ -406,6 +415,8 @@ export type B2bFunnelPartner = Readonly<{
   /** Партнёр написал последним, ему можно писать и это ещё не отвечено. */
   waiting: boolean;
   lastAt: string | null;
+  /** Лиды этого партнёра, стоящие сейчас на этапе «Сотрудничество». */
+  leadIds: readonly string[];
 }>;
 
 export function parseB2bFunnel(value: unknown): readonly B2bFunnelPartner[] | null {
@@ -416,7 +427,8 @@ export function parseB2bFunnel(value: unknown): readonly B2bFunnelPartner[] | nu
     const kind = member(row.kind, B2B_KINDS);
     const stage = member(row.stage, B2B_STAGES);
     return id && name && kind && stage
-      ? { id, name, kind, stage, country: text(row.country), waiting: row.waiting === true, lastAt: text(row.lastAt) }
+      ? { id, name, kind, stage, country: text(row.country), waiting: row.waiting === true, lastAt: text(row.lastAt),
+          leadIds: (Array.isArray(row.leadIds) ? row.leadIds : []).map(parseB2bId).filter((lead): lead is string => lead !== null) }
       : null;
   });
 }
@@ -443,12 +455,40 @@ export function b2bFunnelColumn(
     .sort((a, b) => Number(b.waiting) - Number(a.waiting) || at(b) - at(a));
 }
 
+/** Лид — уже партнёр: какой и ждёт ли тот ответа. Ключ — id лида. */
+export type B2bLeadPartners = Readonly<Record<string, Readonly<{ partnerId: string; waiting: boolean }>>>;
+
+/** Лиды партнёров из чтения воронки: не зависит от поиска и фильтров доски — ссылка на партнёра принадлежит карточке лида. */
+export function b2bLeadPartners(
+  read: Readonly<{ status: "ready"; value: readonly B2bFunnelPartner[] }> | Readonly<{ status: "denied" | "missing" | "unavailable" }> | null,
+): B2bLeadPartners {
+  if (read?.status !== "ready") return {};
+  return Object.fromEntries(read.value.flatMap((partner) =>
+    partner.leadIds.map((lead) => [lead, { partnerId: partner.id, waiting: partner.waiting }] as const)));
+}
+
+/**
+ * «Сотрудничество»: лид и его партнёр — одна карточка, карточка лида. Партнёр, чей лид стоит в колонке, отдельно не рисуется; лиды,
+ * чей партнёр ждёт ответа, — первыми в своей колонке (как ждущие партнёры).
+ */
+export function b2bCooperation<Lead extends Readonly<{ id: string; stageKey: string }>>(
+  column: B2bFunnelColumn, links: B2bLeadPartners, leads: readonly Lead[],
+): Readonly<{ column: B2bFunnelColumn; leads: readonly Lead[] }> {
+  const shown = new Set(leads.filter((lead) => lead.stageKey === "partnership").map((lead) => lead.id));
+  const waits = (lead: Lead) => lead.stageKey === "partnership" && links[lead.id]?.waiting === true;
+  return {
+    column: column === null || column === "failed" ? column : column.filter((partner) => !partner.leadIds.some((lead) => shown.has(lead))),
+    leads: [...leads].sort((a, b) => Number(waits(b)) - Number(waits(a))),
+  };
+}
+
 function parseContact(row: Row): B2bContact | null {
   const id = parseB2bId(row.id);
   const channel = member(row.channel, B2B_CONTACT_CHANNELS);
   const value = text(row.value);
   return id && channel && value
-    ? { id, channel, value, personName: text(row.personName), roleTitle: text(row.roleTitle), sourceUrl: text(row.sourceUrl) }
+    ? { id, channel, value, personName: text(row.personName), roleTitle: text(row.roleTitle), sourceUrl: text(row.sourceUrl),
+      closed: row.closed === true }
     : null;
 }
 
@@ -485,7 +525,8 @@ function parseChat(row: Row): B2bChat | null {
   const channel = member(row.channel, ["whatsapp", "instagram"] as const);
   return conversationId && channel
     ? { conversationId, channel, label: text(row.label), linked: row.linked === true, leadStage: text(row.leadStage),
-        excluded: row.excluded === true, lastInboundMessageId: parseB2bId(row.lastInboundMessageId) }
+        excluded: row.excluded === true, leftPartnership: row.leftPartnership === true,
+        lastInboundMessageId: parseB2bId(row.lastInboundMessageId) }
     : null;
 }
 

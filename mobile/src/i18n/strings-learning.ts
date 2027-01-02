@@ -5,6 +5,7 @@ export const LEARN_RU = {
   "learn.back": "Назад",
   "learn.testExitTitle": "Выйти из теста?",
   "learn.testExitBody": "Таймер продолжит идти, ответы сохранены. Вернуться можно с экрана CSCA.",
+  "learn.testExitUnsent": "Нет связи: последние ответы ещё не отправлены. Если выйти сейчас, они могут потеряться.",
   "learn.testExitStay": "Остаться",
   "learn.testExitLeave": "Выйти",
   // Тексты теста на время без слов веба «в другой вкладке» и «Обновите страницу» (в приложении вкладок и страниц нет).
@@ -21,7 +22,6 @@ export const LEARN_RU = {
   "learn.licensesTitle": "Лицензии и источники",
   "learn.licensesOpen": "Лицензии и источники",
   "learn.licenseMathjax": "MathJax, Apache-2.0: набор формул в уроках и заданиях.",
-  "learn.licenseTasks": "Все задания и тексты уроков написаны EVO.",
   "learn.licensePhotos": "Фото кампусов: Pexels, лицензия Pexels.",
   "learn.licenseFonts": "Шрифты Golos Text и JetBrains Mono: SIL OFL 1.1.",
   "learn.licenseOnet": "Карточки профессий: O*NET, CC BY 4.0.",
@@ -68,6 +68,7 @@ export const LEARN_KY: Readonly<Record<LearnStringKey, string>> = {
   "learn.back": "Артка",
   "learn.testExitTitle": "Тесттен чыгасызбы?",
   "learn.testExitBody": "Таймер иштей берет, жооптор сакталган. CSCA экранынан кайра кире аласыз.",
+  "learn.testExitUnsent": "Байланыш жок: акыркы жооптор жөнөтүлө элек. Азыр чыксаңыз, алар жоголушу мүмкүн.", // KY: needs native proofreading
   "learn.testExitStay": "Калуу",
   "learn.testExitLeave": "Чыгуу",
   "learn.testConflict": "Аракет башка түзмөктө өзгөрдү. Сакталган жооптор көрсөтүлдү.", // KY: needs native proofreading
@@ -81,7 +82,6 @@ export const LEARN_KY: Readonly<Record<LearnStringKey, string>> = {
   "learn.licensesTitle": "Лицензиялар жана булактар",
   "learn.licensesOpen": "Лицензиялар жана булактар",
   "learn.licenseMathjax": "MathJax, Apache-2.0: сабактардагы жана тапшырмалардагы формулалар.",
-  "learn.licenseTasks": "Бардык тапшырмаларды жана сабак тексттерин EVO жазган.",
   "learn.licensePhotos": "Кампус сүрөттөрү: Pexels, Pexels лицензиясы.",
   "learn.licenseFonts": "Golos Text жана JetBrains Mono шрифттери: SIL OFL 1.1.",
   "learn.licenseOnet": "Кесип карталары: O*NET, CC BY 4.0.",

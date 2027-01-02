@@ -9,7 +9,12 @@ import cscaHome from "@/test-fixtures/csca-home-fresh.json";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 jest.mock("@/config", () => ({ getConfig: () => ({ supabaseUrl: "http://localhost:46421", supabasePublishableKey: "k", portalBaseUrl: "http://localhost:46430" }) }));
-jest.mock("expo-router", () => ({ router: { navigate: jest.fn() }, useLocalSearchParams: jest.fn(() => ({})) }));
+jest.mock("expo-router", () => ({
+  router: { navigate: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+  // Кнопка карточки CSCA открывает шаг с начала стека раздела (`useEnterSection`).
+  useNavigation: () => ({ getState: () => undefined, getParent: () => undefined, dispatch: jest.fn() }),
+}));
 jest.mock("expo-file-system", () => jest.requireActual("@/test-fixtures/memory-file-system").memoryFileSystem());
 
 const navigate = router.navigate as jest.Mock;
@@ -95,20 +100,23 @@ describe("Главная: assisted", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("Китай: карточка CSCA с ближайшей сессией, без второй строки про регистрацию; список выше дат", async () => {
+  it("Китай: карточка CSCA ведёт на следующий шаг, ближайшая сессия без второй строки про регистрацию; список выше дат", async () => {
     const { transport } = fakeTransport(assistedHandlers("CN"));
     await renderPortal(<HomeScreen />, testApi(transport));
     expect(await screen.findByTestId("csca-open")).toBeTruthy();
     const order = screen.getAllByTestId(/^slot-/).map((node) => node.props.testID);
-    expect(order).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-csca"]);
+    expect(order).toEqual(["slot-evo", "slot-case", "slot-csca", "slot-list", "slot-dates"]);
     expect(screen.getByTestId("csca-session")).toBeTruthy();
     expect(screen.getByText(/Ближайшая сессия: 14 и 15 ноября 2026/)).toBeTruthy();
     // абзаца обзора на «Главной» нет (замечание владельца 01.12.2026): он в разделе CSCA
     expect(screen.queryByText(/Нужен для бакалавриата/)).toBeNull();
     // срок регистрации стоит строкой в «Ближайших датах», в карточке его нет (веб, 19.11.2026)
     expect(within(screen.getByTestId("csca-session")).queryByText(/Регистрация/)).toBeNull();
+    // Новый ученик: что дальше, сколько тем пройдено, и кнопка прямо на диагностику (не на описание экзамена).
+    expect(screen.getByTestId("csca-next")).toHaveTextContent("Сначала: Диагностика");
+    expect(screen.getByTestId("csca-progress")).toHaveTextContent("Пройдено тем: 0 из 28");
     await fireEvent.press(screen.getByTestId("csca-open"));
-    expect(navigate).toHaveBeenCalledWith("/csca");
+    expect(navigate).toHaveBeenCalledWith({ pathname: "/csca/test/[formId]", params: { formId: cscaHome.nextStep.formId } }, { withAnchor: true });
   });
 
   it("Китай: пока карточка CSCA не прочиталась, пустого места под ней нет; прочиталась - блок встаёт на место", async () => {
@@ -123,7 +131,7 @@ describe("Главная: assisted", () => {
     expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates"]);
     await act(async () => release?.());
     expect(await screen.findByTestId("csca-open")).toBeTruthy();
-    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-list", "slot-dates", "slot-csca"]);
+    expect(screen.getAllByTestId(/^slot-/).map((node) => node.props.testID)).toEqual(["slot-evo", "slot-case", "slot-csca", "slot-list", "slot-dates"]);
   });
 
   it("Китай: чтение CSCA не удалось - пустого блока нет, остальное на месте", async () => {

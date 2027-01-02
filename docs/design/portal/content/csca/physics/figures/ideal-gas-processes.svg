@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="280" fill="#ffffff"/>
+<line x1="50" y1="240" x2="375.4" y2="240.0" stroke="#191714" stroke-width="2"/>
+<polygon points="385,240 373.0,246.0 373.0,234.0" fill="#191714"/>
+<line x1="50" y1="240" x2="50.0" y2="31.6" stroke="#191714" stroke-width="2"/>
+<polygon points="50,22 56.0,34.0 44.0,34.0" fill="#191714"/>
+<path d="M 127.0 40.0 L 132.5 53.3 L 138.0 65.0 L 143.5 75.3 L 149.0 84.4 L 154.5 92.6 L 160.0 100.0 L 165.5 106.7 L 171.0 112.7 L 176.5 118.3 L 182.0 123.3 L 187.5 128.0 L 193.0 132.3 L 198.5 136.3 L 204.0 140.0 L 209.5 143.4 L 215.0 146.7 L 220.5 149.7 L 226.0 152.5 L 231.5 155.2 L 237.0 157.6 L 242.5 160.0 L 248.0 162.2 L 253.5 164.3 L 259.0 166.3 L 264.5 168.2 L 270.0 170.0 L 275.5 171.7 L 281.0 173.3 L 286.5 174.9 L 292.0 176.4 L 297.5 177.8 L 303.0 179.1 L 308.5 180.4 L 314.0 181.7 L 319.5 182.9 L 325.0 184.0" stroke="#191714" stroke-width="3" fill="none"/>
+<line x1="160" y1="100" x2="325" y2="100" stroke="#d70217" stroke-width="3"/>
+<line x1="160" y1="100" x2="160" y2="212.0" stroke="#177245" stroke-width="3"/>
+<circle cx="160" cy="100" r="5" stroke="#191714" stroke-width="2" fill="#191714"/>
+<text x="30" y="36" font-size="20" fill="#191714" text-anchor="start" font-style="italic">p</text>
+<text x="378" y="265" font-size="20" fill="#191714" text-anchor="start" font-style="italic">V</text>
+<text x="140" y="114" font-size="19" fill="#191714" text-anchor="start">A</text>
+<text x="336" y="105" font-size="17" fill="#d70217" text-anchor="start">isobar</text>
+<text x="170" y="208.0" font-size="17" fill="#177245" text-anchor="start">isochore</text>
+<text x="292" y="164" font-size="17" fill="#191714" text-anchor="start">isotherm</text>
+</svg>

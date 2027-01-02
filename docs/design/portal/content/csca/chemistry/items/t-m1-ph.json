@@ -1,0 +1,305 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-ph-001",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "ph-from-concentration",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "What is the pH of a solution in which [H⁺] = 1.0×10⁻³ mol/L? (25 °C)",
+   "options": [
+    {"id": "a", "label": "−3", "explain_ru": "Неверно: в определении pH стоит знак минус, и он убирает минус показателя.", "explain_ky": "Туура эмес: pH аныктамасында минус белгиси бар, ал даража көрсөткүчүнүн минусун жоёт."},
+    {"id": "b", "label": "3", "explain_ru": "Верно: pH = −log(1.0×10⁻³) = 3.", "explain_ky": "Туура: pH = −log(1.0×10⁻³) = 3."},
+    {"id": "c", "label": "7", "explain_ru": "Неверно: pH = 7 у нейтрального раствора, а этот кислый.", "explain_ky": "Туура эмес: pH = 7 нейтралдуу эритмеде болот, ал эми бул эритме кычкыл."},
+    {"id": "d", "label": "11", "explain_ru": "Неверно: это pOH = 14 − 3, а нужен pH.", "explain_ky": "Туура эмес: бул pOH = 14 − 3 мааниси, ал эми pH керек."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "pH = −log[H⁺].",
+    "pH = −log(1.0×10⁻³) = 3."
+   ],
+   "solution_ky": [
+    "pH = −log[H⁺].",
+    "pH = −log(1.0×10⁻³) = 3."
+   ],
+   "terms": [
+    {"en": "pH", "ru": "водородный показатель", "ky": "суутектик көрсөткүч"},
+    {"en": "hydrogen ion", "ru": "ион водорода", "ky": "суутек иону"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68804"]}
+  },
+  {
+   "item_key": "csca-chemistry-ph-002",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "ph-of-alkali",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "What is the pH of a 0.01 mol/L NaOH solution at 25 °C?",
+   "options": [
+    {"id": "a", "label": "2", "explain_ru": "Неверно: это pOH, а не pH.", "explain_ky": "Туура эмес: бул pH эмес, pOH мааниси."},
+    {"id": "b", "label": "7", "explain_ru": "Неверно: раствор щёлочи не нейтрален.", "explain_ky": "Туура эмес: щёлочтун эритмеси нейтралдуу эмес."},
+    {"id": "c", "label": "13", "explain_ru": "Неверно: так получается для 0.1 моль/л.", "explain_ky": "Туура эмес: мындай маани 0.1 моль/л эритме үчүн чыгат."},
+    {"id": "d", "label": "12", "explain_ru": "Верно: [OH⁻] = 0.01 моль/л, pOH = 2, pH = 14 − 2 = 12.", "explain_ky": "Туура: [OH⁻] = 0.01 моль/л, pOH = 2, pH = 14 − 2 = 12."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "NaOH диссоциирует полностью: [OH⁻] = 1.0×10⁻² моль/л.",
+    "pOH = 2.",
+    "pH = 14 − 2 = 12."
+   ],
+   "solution_ky": [
+    "NaOH толук диссоциацияланат: [OH⁻] = 1.0×10⁻² моль/л.",
+    "pOH = 2.",
+    "pH = 14 − 2 = 12."
+   ],
+   "terms": [
+    {"en": "alkali", "ru": "щёлочь", "ky": "щёлоч"},
+    {"en": "pOH", "ru": "гидроксильный показатель", "ky": "гидроксилдик көрсөткүч"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68804"]}
+  },
+  {
+   "item_key": "csca-chemistry-ph-003",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "strong-vs-weak",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Compare 0.10 mol/L solutions of acetic acid (CH₃COOH) and hydrochloric acid (HCl). Which statement is correct?",
+   "options": [
+    {"id": "a", "label": "Acetic acid has a higher pH: it ionizes only partly", "explain_ru": "Верно: в слабой кислоте ионов H⁺ меньше, поэтому pH выше.", "explain_ky": "Туура: алсыз кислотада H⁺ иондору азыраак, ошондуктан pH жогору."},
+    {"id": "b", "label": "Both have the same pH: the concentrations are equal", "explain_ru": "Неверно: концентрации равны, но уксусная кислота даёт меньше ионов H⁺.", "explain_ky": "Туура эмес: концентрациялар барабар, бирок уксус кислотасы H⁺ иондорун азыраак берет."},
+    {"id": "c", "label": "Acetic acid has a lower pH: it has more H atoms", "explain_ru": "Неверно: pH зависит от числа ионов H⁺ в растворе, а не атомов H в молекуле.", "explain_ky": "Туура эмес: pH молекуладагы H атомдоруна эмес, эритмедеги H⁺ иондорунун санына жараша болот."},
+    {"id": "d", "label": "HCl has a higher pH because it is a strong acid", "explain_ru": "Неверно: у сильной кислоты ионов H⁺ больше, значит pH меньше.", "explain_ky": "Туура эмес: күчтүү кислотада H⁺ иондору көбүрөөк, демек pH азыраак."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Кислота HCl сильная: [H⁺] = 0.10 моль/л, pH = 1.",
+    "Кислота CH₃COOH слабая: ионизирована малая часть молекул, поэтому [H⁺] меньше 0.10 моль/л.",
+    "Значит, pH уксусной кислоты больше 1."
+   ],
+   "solution_ky": [
+    "HCl күчтүү кислота: [H⁺] = 0.10 моль/л, pH = 1.",
+    "CH₃COOH алсыз кислота: молекулалардын аз гана бөлүгү иондошот, ошондуктан [H⁺] 0.10 моль/л концентрациядан аз.",
+    "Демек, уксус кислотасынын pH мааниси 1ден чоң."
+   ],
+   "terms": [
+    {"en": "weak acid", "ru": "слабая кислота", "ky": "алсыз кислота"},
+    {"en": "ionization", "ru": "ионизация", "ky": "иондошуу"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68805"]}
+  },
+  {
+   "item_key": "csca-chemistry-ph-004",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "dilution-ph",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A hydrochloric acid solution with pH 2 is diluted with water to 100 times its volume. What is the new pH? (25 °C)",
+   "options": [
+    {"id": "a", "label": "0", "explain_ru": "Неверно: при разбавлении pH кислоты растёт, а не падает.", "explain_ky": "Туура эмес: суюлтканда кислотанын pH мааниси азайбайт, жогорулайт."},
+    {"id": "b", "label": "2", "explain_ru": "Неверно: разбавление уменьшает [H⁺], поэтому pH меняется.", "explain_ky": "Туура эмес: суюлтуу [H⁺] концентрациясын азайтат, ошондуктан pH өзгөрөт."},
+    {"id": "c", "label": "4", "explain_ru": "Верно: [H⁺] уменьшается в 100 раз, pH растёт на 2.", "explain_ky": "Туура: [H⁺] 100 эсе азаят, pH 2ге жогорулайт."},
+    {"id": "d", "label": "7", "explain_ru": "Неверно: такое разбавление не делает раствор нейтральным.", "explain_ky": "Туура эмес: мындай суюлтуу эритмени нейтралдуу кылбайт."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Исходно [H⁺] = 1.0×10⁻² моль/л.",
+    "После разбавления [H⁺] = 1.0×10⁻⁴ моль/л.",
+    "pH = 4."
+   ],
+   "solution_ky": [
+    "Алгач [H⁺] = 1.0×10⁻² моль/л.",
+    "Суюлтулгандан кийин [H⁺] = 1.0×10⁻⁴ моль/л.",
+    "pH = 4."
+   ],
+   "terms": [
+    {"en": "dilution", "ru": "разбавление", "ky": "суюлтуу"},
+    {"en": "hydrochloric acid", "ru": "соляная кислота", "ky": "туз кислотасы"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-ph-005",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "extreme-dilution",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A hydrochloric acid solution with pH 6 is diluted with water to 1000 times its volume. What is the pH after dilution? (25 °C)",
+   "options": [
+    {"id": "a", "label": "Slightly less than 7", "explain_ru": "Верно: вода сама даёт около 1.0×10⁻⁷ моль/л ионов H⁺, раствор остаётся чуть кислым.", "explain_ky": "Туура: суунун өзү болжол менен 1.0×10⁻⁷ моль/л H⁺ ионун берет, эритме бир аз кычкыл бойдон калат."},
+    {"id": "b", "label": "Exactly 9", "explain_ru": "Неверно: кислота не может стать щёлочью из-за разбавления.", "explain_ky": "Туура эмес: кислота суюлтуудан щёлочко айлана албайт."},
+    {"id": "c", "label": "Still 6", "explain_ru": "Неверно: разбавление уменьшает [H⁺] и повышает pH.", "explain_ky": "Туура эмес: суюлтуу [H⁺] концентрациясын азайтып, pH маанисин жогорулатат."},
+    {"id": "d", "label": "Exactly 3", "explain_ru": "Неверно: из pH вычли 3, хотя при разбавлении кислоты pH растёт.", "explain_ky": "Туура эмес: pH маанисинен 3 кемитилген, ал эми кислотаны суюлтканда pH жогорулайт."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Из кислоты после разбавления [H⁺] = 1.0×10⁻⁹ моль/л.",
+    "Это намного меньше, чем даёт сама вода (около 1.0×10⁻⁷ моль/л).",
+    "Значит, pH чуть меньше 7: раствор не может стать щелочным."
+   ],
+   "solution_ky": [
+    "Суюлтулгандан кийин кислотадан [H⁺] = 1.0×10⁻⁹ моль/л гана болот.",
+    "Бул суунун өзү берген концентрациядан (болжол менен 1.0×10⁻⁷ моль/л) алда канча аз.",
+    "Демек, pH 7ден бир аз кичине: эритме щёлочтуу боло албайт."
+   ],
+   "terms": [
+    {"en": "neutral solution", "ru": "нейтральный раствор", "ky": "нейтралдуу эритме"},
+    {"en": "dilution", "ru": "разбавление", "ky": "суюлтуу"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-ph-006",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "barium-hydroxide",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "What is the pH of a 5.0×10⁻³ mol/L Ba(OH)₂ solution at 25 °C?",
+   "options": [
+    {"id": "a", "label": "2", "explain_ru": "Неверно: это pOH, а не pH.", "explain_ky": "Туура эмес: бул pH эмес, pOH мааниси."},
+    {"id": "b", "label": "3", "explain_ru": "Неверно: показатель степени приняли за pH, как будто это кислота.", "explain_ky": "Туура эмес: эритме кислотадай кабыл алынып, даража көрсөткүчү pH деп алынган."},
+    {"id": "c", "label": "11.7", "explain_ru": "Неверно: не учли, что одна формульная единица даёт два иона OH⁻.", "explain_ky": "Туура эмес: бир формулалык бирдик эки OH⁻ ионун берери эске алынган эмес."},
+    {"id": "d", "label": "12", "explain_ru": "Верно: [OH⁻] = 2 × 5.0×10⁻³ = 1.0×10⁻² моль/л, pOH = 2.", "explain_ky": "Туура: [OH⁻] = 2 × 5.0×10⁻³ = 1.0×10⁻² моль/л, pOH = 2."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Ba(OH)₂ → Ba²⁺ + 2OH⁻.",
+    "[OH⁻] = 1.0×10⁻² моль/л, pOH = 2.",
+    "pH = 14 − 2 = 12."
+   ],
+   "solution_ky": [
+    "Ba(OH)₂ → Ba²⁺ + 2OH⁻.",
+    "[OH⁻] = 1.0×10⁻² моль/л, pOH = 2.",
+    "pH = 14 − 2 = 12."
+   ],
+   "terms": [
+    {"en": "barium hydroxide", "ru": "гидроксид бария", "ky": "барий гидроксиди"},
+    {"en": "hydroxide ion", "ru": "гидроксид-ион", "ky": "гидроксид-ион"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-ph-007",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "mixing-acid-base",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "50 mL of 0.30 mol/L HCl is mixed with 50 mL of 0.10 mol/L NaOH. What is the pH of the mixture at 25 °C? (Volumes add.)",
+   "options": [
+    {"id": "a", "label": "0.70", "explain_ru": "Неверно: из концентраций вычли 0.30 − 0.10, не учтя, что объём удвоился.", "explain_ky": "Туура эмес: көлөм эки эсе өскөнү эске алынбай, 0.30 − 0.10 айырмасы эсептелген."},
+    {"id": "b", "label": "1", "explain_ru": "Верно: в избытке 10 ммоль H⁺ в 100 мл, [H⁺] = 0.10 моль/л.", "explain_ky": "Туура: 100 мл эритмеде 10 ммоль H⁺ ашып калат, [H⁺] = 0.10 моль/л."},
+    {"id": "c", "label": "7", "explain_ru": "Неверно: щёлочи меньше, чем кислоты, поэтому среда не нейтральная.", "explain_ky": "Туура эмес: щёлоч кислотадан аз, ошондуктан чөйрө нейтралдуу эмес."},
+    {"id": "d", "label": "13", "explain_ru": "Неверно: в избытке кислота, а не щёлочь.", "explain_ky": "Туура эмес: щёлоч эмес, кислота ашып калат."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "n(H⁺) = 50 × 0.30 = 15 ммоль, n(OH⁻) = 50 × 0.10 = 5 ммоль.",
+    "Избыток H⁺: 10 ммоль в 100 мл, то есть 0.10 моль/л.",
+    "pH = 1."
+   ],
+   "solution_ky": [
+    "n(H⁺) = 50 × 0.30 = 15 ммоль, n(OH⁻) = 50 × 0.10 = 5 ммоль.",
+    "H⁺ ашыгы: 100 мл эритмеде 10 ммоль, башкача айтканда 0.10 моль/л.",
+    "pH = 1."
+   ],
+   "terms": [
+    {"en": "neutralization", "ru": "нейтрализация", "ky": "нейтралдашуу"},
+    {"en": "excess reactant", "ru": "реагент в избытке", "ky": "ашыкча алынган реагент"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-ph-008",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "indicator-color",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "Phenolphthalein turns pink in a certain solution. Which value could be the pH of this solution?",
+   "options": [
+    {"id": "a", "label": "2", "explain_ru": "Неверно: в кислой среде фенолфталеин бесцветный.", "explain_ky": "Туура эмес: кычкыл чөйрөдө фенолфталеин түссүз."},
+    {"id": "b", "label": "5", "explain_ru": "Неверно: в слабокислой среде он тоже бесцветный.", "explain_ky": "Туура эмес: бир аз кычкыл чөйрөдө да ал түссүз."},
+    {"id": "c", "label": "10", "explain_ru": "Верно: малиновую окраску фенолфталеин даёт в щелочной среде, примерно выше pH 8.2.", "explain_ky": "Туура: фенолфталеин щёлочтуу чөйрөдө, болжол менен pH 8.2ден жогору болгондо кызгылт түскө боёлот."},
+    {"id": "d", "label": "7", "explain_ru": "Неверно: в нейтральной среде фенолфталеин бесцветный.", "explain_ky": "Туура эмес: нейтралдуу чөйрөдө фенолфталеин түссүз."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Фенолфталеин становится малиновым только в щелочной среде.",
+    "Из данных значений щелочной является только pH = 10."
+   ],
+   "solution_ky": [
+    "Фенолфталеин щёлочтуу чөйрөдө гана кызгылт түскө боёлот.",
+    "Берилген маанилердин ичинен pH = 10 гана щёлочтуу."
+   ],
+   "terms": [
+    {"en": "indicator", "ru": "индикатор", "ky": "индикатор"},
+    {"en": "phenolphthalein", "ru": "фенолфталеин", "ky": "фенолфталеин"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-ph-009",
+   "topic_key": "m1-ph",
+   "syllabus_point": "1.5",
+   "skill": "ph-ratio",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Solution A has pH 2 and solution B has pH 5. How many times greater is the H⁺ concentration in A than in B?",
+   "options": [
+    {"id": "a", "label": "3", "explain_ru": "Неверно: число 3 равно разности значений pH, а не отношению концентраций.", "explain_ky": "Туура эмес: 3 бул pH маанилеринин айырмасы, концентрациялардын катышы эмес."},
+    {"id": "b", "label": "1000", "explain_ru": "Верно: 10⁻²/10⁻⁵ = 10³ = 1000.", "explain_ky": "Туура: 10⁻²/10⁻⁵ = 10³ = 1000."},
+    {"id": "c", "label": "2.5", "explain_ru": "Неверно: значения pH разделили 5/2.", "explain_ky": "Туура эмес: pH маанилери 5/2 деп бөлүнгөн."},
+    {"id": "d", "label": "1/1000", "explain_ru": "Неверно: отношение перевёрнуто: у раствора A ионов H⁺ больше.", "explain_ky": "Туура эмес: катыш тескери алынган: A эритмесинде H⁺ иондору көбүрөөк."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "[H⁺] в A: 10⁻² моль/л, в B: 10⁻⁵ моль/л.",
+    "Отношение: 10⁻²/10⁻⁵ = 1000."
+   ],
+   "solution_ky": [
+    "A эритмесинде [H⁺] 10⁻² моль/л, B эритмесинде 10⁻⁵ моль/л.",
+    "Катышы: 10⁻²/10⁻⁵ = 1000."
+   ],
+   "terms": [
+    {"en": "pH scale", "ru": "шкала pH", "ky": "pH шкаласы"},
+    {"en": "concentration", "ru": "концентрация", "ky": "концентрация"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  }
+ ]
+}

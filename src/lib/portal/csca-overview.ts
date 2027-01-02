@@ -502,6 +502,11 @@ export function cscaPhotoSrcSet(files: readonly CscaPhotoFile[], url: (path: str
 const fill = (text: string, slots: Readonly<Record<string, string>>) =>
   text.replace(/\{([a-z]+)\}/gu, (match, name: string) => (Object.hasOwn(slots, name) ? slots[name] : match));
 
+/** «Подготовка в EVO»: открытый ученикам предмет готовим уже сейчас, даже если в overview.json он стоит «Позже». */
+export function cscaEvoStatus(entry: Readonly<{ key: string; evo: CscaEvoStatus }>, open: readonly string[]): CscaEvoStatus {
+  return open.includes(entry.key) ? "available" : entry.evo;
+}
+
 export function cscaMinutesLabel(overview: CscaOverview, minutes: number, locale: CscaOverviewLocale): string {
   return fill(overview.subjects.formats.minutes[locale], { n: String(minutes) });
 }

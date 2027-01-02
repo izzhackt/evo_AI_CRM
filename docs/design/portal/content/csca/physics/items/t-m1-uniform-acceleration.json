@@ -1,0 +1,595 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-uniform-acceleration-001",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "distance-from-rest",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A body starts from rest and moves along a straight line with a constant acceleration of 2 m/s². How far does it travel in 6 s?",
+      "options": [
+        {
+          "id": "a",
+          "label": "12 m",
+          "explain_ru": "Неверно: это скорость через 6 с (at = 12 м/с), а не пройденный путь.",
+          "explain_ky": "Туура эмес: бул 6 с өткөндөгү ылдамдык (at = 12 м/с), жол эмес."
+        },
+        {
+          "id": "b",
+          "label": "72 m",
+          "explain_ru": "Неверно: в формуле пути есть множитель 1/2: x = at²/2, а не at².",
+          "explain_ky": "Туура эмес: жол формуласында 1/2 көбөйтүүчүсү бар: at²/2, at² эмес."
+        },
+        {
+          "id": "c",
+          "label": "36 m",
+          "explain_ru": "Верно: из покоя x = at²/2 = 2·36/2 = 36 м.",
+          "explain_ky": "Туура: тынч абалдан x = at²/2 = 2·36/2 = 36 м."
+        },
+        {
+          "id": "d",
+          "label": "6 m",
+          "explain_ru": "Неверно: время не возведено в квадрат: at/2 = 6 не даёт путь.",
+          "explain_ky": "Туура эмес: убакыт квадратка көтөрүлгөн эмес: at/2 = 6 жолду бербейт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Начальная скорость равна нулю, поэтому $x=\\frac{at^2}{2}$.",
+        "$x=\\frac{2\\cdot6^2}{2}=36$ м."
+      ],
+      "solution_ky": [
+        "Баштапкы ылдамдык нөл, ошондуктан $x=\\frac{at^2}{2}$.",
+        "$x=\\frac{2\\cdot6^2}{2}=36$ м."
+      ],
+      "terms": [
+        {
+          "en": "uniform acceleration",
+          "ru": "равноускоренное движение",
+          "ky": "бир калыпта ылдамдатылган кыймыл"
+        },
+        {
+          "en": "distance",
+          "ru": "путь",
+          "ky": "жол"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-002",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "braking-distance",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A car moving at 30 m/s brakes with a constant deceleration of 5 m/s². How far does it travel before it stops?",
+      "options": [
+        {
+          "id": "a",
+          "label": "90 m",
+          "explain_ru": "Верно: из v² = 2ax получаем x = 30²/(2·5) = 90 м.",
+          "explain_ky": "Туура: v² = 2ax формуласынан x = 30²/(2·5) = 90 м чыгат."
+        },
+        {
+          "id": "b",
+          "label": "180 m",
+          "explain_ru": "Неверно: в знаменателе должно быть 2a, а не a.",
+          "explain_ky": "Туура эмес: бөлүүчүдө a эмес, 2a болушу керек."
+        },
+        {
+          "id": "c",
+          "label": "6 m",
+          "explain_ru": "Неверно: 6 это время торможения в секундах, а не путь.",
+          "explain_ky": "Туура эмес: 6 бул тормоздоо убактысы секунд менен, жол эмес."
+        },
+        {
+          "id": "d",
+          "label": "150 m",
+          "explain_ru": "Неверно: 30 умножено на 5, то есть число ускорения принято за время торможения.",
+          "explain_ky": "Туура эмес: 30 саны 5-ке көбөйтүлгөн, б.а. ылдамдануунун мааниси тормоздоо убактысы катары алынган."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Конечная скорость равна нулю: $0=v_0^2-2ax$.",
+        "$x=\\frac{v_0^2}{2a}=\\frac{900}{10}=90$ м."
+      ],
+      "solution_ky": [
+        "Акыркы ылдамдык нөл: $0=v_0^2-2ax$.",
+        "$x=\\frac{v_0^2}{2a}=\\frac{900}{10}=90$ м."
+      ],
+      "terms": [
+        {
+          "en": "braking distance",
+          "ru": "тормозной путь",
+          "ky": "тормоздоо жолу"
+        },
+        {
+          "en": "deceleration",
+          "ru": "замедление",
+          "ky": "жайлоо"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42099"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-003",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "top-of-flight",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A ball is thrown straight up. Ignore air resistance and take g = 10 m/s². What are its velocity and acceleration at the highest point of its path?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Velocity 0, acceleration 0",
+          "explain_ru": "Неверно: скорость равна нулю, но сила тяжести действует всё время, значит, ускорение не нуль.",
+          "explain_ky": "Туура эмес: ылдамдык нөл, бирок оордук күчү дайыма аракет кылат, демек ылдамдануу нөл эмес."
+        },
+        {
+          "id": "b",
+          "label": "Velocity 10 m/s downward, acceleration 10 m/s² downward",
+          "explain_ru": "Неверно: в самой высокой точке скорость равна нулю, а вниз мяч начинает двигаться уже после неё.",
+          "explain_ky": "Туура эмес: эң жогорку чекитте ылдамдык нөл, ал эми топ ылдый кыймылдай баштаганы андан кийин."
+        },
+        {
+          "id": "c",
+          "label": "Velocity 0, acceleration 10 m/s² upward",
+          "explain_ru": "Неверно: ускорение свободного падения всегда направлено вниз.",
+          "explain_ky": "Туура эмес: эркин түшүү ылдамдануусу дайыма ылдый багытталат."
+        },
+        {
+          "id": "d",
+          "label": "Velocity 0, acceleration 10 m/s² downward",
+          "explain_ru": "Верно: в верхней точке мяч на миг останавливается, а ускорение остаётся g и направлено вниз.",
+          "explain_ky": "Туура: эң жогорку чекитте топ көз ирмемге токтойт, ылдамдануу болсо g бойдон калып, ылдый багытталат."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Пока мяч летит, на него действует только сила тяжести, поэтому ускорение равно g и направлено вниз.",
+        "В высшей точке мяч меняет направление движения, и его скорость в этот миг равна нулю."
+      ],
+      "solution_ky": [
+        "Топ учуп жатканда ага оордук күчү гана аракет кылат, ошондуктан ылдамдануу g жана ылдый багытталган.",
+        "Эң жогорку чекитте топ кыймыл багытын өзгөртөт жана ошол учурда ылдамдыгы нөл болот."
+      ],
+      "terms": [
+        {
+          "en": "free fall",
+          "ru": "свободное падение",
+          "ky": "эркин түшүү"
+        },
+        {
+          "en": "maximum height",
+          "ru": "наибольшая высота подъёма",
+          "ky": "эң чоң көтөрүлүү бийиктиги"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42102"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-004",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "free-fall-time",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A stone is dropped from rest from a height of 45 m. Ignore air resistance and take g = 10 m/s². How long does it take to reach the ground?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4.5 s",
+          "explain_ru": "Неверно: 45/10 это не время: в формуле $h=\\frac{gt^2}{2}$ время стоит в квадрате.",
+          "explain_ky": "Туура эмес: 45/10 убакыт эмес: $h=\\frac{gt^2}{2}$ формуласында убакыт квадратта турат."
+        },
+        {
+          "id": "b",
+          "label": "3.0 s",
+          "explain_ru": "Верно: $t=\\sqrt{\\frac{2h}{g}}=\\sqrt{9}=3$ с.",
+          "explain_ky": "Туура: $t=\\sqrt{\\frac{2h}{g}}=\\sqrt{9}=3$ с."
+        },
+        {
+          "id": "c",
+          "label": "9.0 s",
+          "explain_ru": "Неверно: это t², осталось извлечь корень.",
+          "explain_ky": "Туура эмес: бул t², дагы квадрат тамыр чыгаруу керек."
+        },
+        {
+          "id": "d",
+          "label": "2.1 s",
+          "explain_ru": "Неверно: потерян множитель 2: взят корень из h/g вместо 2h/g.",
+          "explain_ky": "Туура эмес: 2 көбөйтүүчүсү жоголгон: 2h/g ордуна h/g тамыр астында турат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Из покоя $h=\\frac{gt^2}{2}$, значит $t=\\sqrt{\\frac{2h}{g}}$.",
+        "$t=\\sqrt{\\frac{2\\cdot45}{10}}=3$ с."
+      ],
+      "solution_ky": [
+        "Тынч абалдан $h=\\frac{gt^2}{2}$, демек $t=\\sqrt{\\frac{2h}{g}}$.",
+        "$t=\\sqrt{\\frac{2\\cdot45}{10}}=3$ с."
+      ],
+      "terms": [
+        {
+          "en": "free fall",
+          "ru": "свободное падение",
+          "ky": "эркин түшүү"
+        },
+        {
+          "en": "height",
+          "ru": "высота",
+          "ky": "бийиктик"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-005",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "successive-seconds-ratio",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A body starts from rest and moves with constant acceleration. What is the ratio of the distances it covers during the first, second and third seconds of its motion?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1 : 2 : 3",
+          "explain_ru": "Неверно: так относятся скорости в конце 1, 2 и 3 с, а не пути за отдельные секунды.",
+          "explain_ky": "Туура эмес: 1, 2 жана 3 секунддун аягындагы ылдамдыктар ушундай катышта, ар бир секунддагы жолдор эмес."
+        },
+        {
+          "id": "b",
+          "label": "1 : 4 : 9",
+          "explain_ru": "Неверно: так относятся пути от начала за 1, 2 и 3 с, а не за каждую секунду отдельно.",
+          "explain_ky": "Туура эмес: бул баштан берки 1, 2 жана 3 с ичиндеги жолдордун катышы, ар бир секунддуку эмес."
+        },
+        {
+          "id": "c",
+          "label": "1 : 3 : 5",
+          "explain_ru": "Верно: пути от начала относятся как 1 : 4 : 9, а их разности дают 1, 3 и 5.",
+          "explain_ky": "Туура: баштан берки жолдор 1 : 4 : 9 катышында, алардын айырмалары 1, 3 жана 5."
+        },
+        {
+          "id": "d",
+          "label": "1 : 1 : 1",
+          "explain_ru": "Неверно: равные пути за равные промежутки бывают только при постоянной скорости.",
+          "explain_ky": "Туура эмес: бирдей убакытта бирдей жол турактуу ылдамдыкта гана болот."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Путь за n секунд из покоя: $s_n=\\frac{an^2}{2}$, то есть пропорционален 1, 4, 9.",
+        "Путь за каждую секунду равен разности: 1, 4 − 1 = 3, 9 − 4 = 5.",
+        "Отношение 1 : 3 : 5."
+      ],
+      "solution_ky": [
+        "Тынч абалдан n секундда жол: $s_n=\\frac{an^2}{2}$, б.а. 1, 4, 9 сандарына пропорционал.",
+        "Ар бир секунддагы жол айырмага барабар: 1, 4 − 1 = 3, 9 − 4 = 5.",
+        "Катыш 1 : 3 : 5."
+      ],
+      "terms": [
+        {
+          "en": "uniform acceleration",
+          "ru": "равноускоренное движение",
+          "ky": "бир калыпта ылдамдатылган кыймыл"
+        },
+        {
+          "en": "ratio",
+          "ru": "отношение",
+          "ky": "катыш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-006",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "braking-distance-scaling",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A car moving at speed v needs a distance d to stop with a constant braking deceleration. With the same deceleration, what distance does it need to stop from a speed of 2v?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4d",
+          "explain_ru": "Верно: путь торможения $\\frac{v^2}{2a}$ пропорционален квадрату скорости.",
+          "explain_ky": "Туура: тормоздоо жолу $\\frac{v^2}{2a}$ ылдамдыктын квадратына пропорционал."
+        },
+        {
+          "id": "b",
+          "label": "2d",
+          "explain_ru": "Неверно: путь торможения пропорционален не скорости, а её квадрату.",
+          "explain_ky": "Туура эмес: тормоздоо жолу ылдамдыкка эмес, анын квадратына пропорционал."
+        },
+        {
+          "id": "c",
+          "label": "d",
+          "explain_ru": "Неверно: при большей скорости на остановку нужно больше пути.",
+          "explain_ky": "Туура эмес: ылдамдык чоң болсо, токтоо үчүн көбүрөөк жол керек."
+        },
+        {
+          "id": "d",
+          "label": "8d",
+          "explain_ru": "Неверно: зависимость квадратичная, а не кубическая: при удвоении скорости путь растёт в 4 раза.",
+          "explain_ky": "Туура эмес: көз карандылык квадраттык, кубдук эмес: ылдамдык эки эселенсе, жол 4 эсе өсөт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "При постоянном замедлении $d=\\frac{v^2}{2a}$.",
+        "Для скорости 2v: $\\frac{(2v)^2}{2a}=4\\cdot\\frac{v^2}{2a}=4d$."
+      ],
+      "solution_ky": [
+        "Турактуу жайлоодо $d=\\frac{v^2}{2a}$.",
+        "2v ылдамдыгы үчүн: $\\frac{(2v)^2}{2a}=4\\cdot\\frac{v^2}{2a}=4d$."
+      ],
+      "terms": [
+        {
+          "en": "braking distance",
+          "ru": "тормозной путь",
+          "ky": "тормоздоо жолу"
+        },
+        {
+          "en": "speed",
+          "ru": "модуль скорости",
+          "ky": "ылдамдыктын модулу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-007",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "vertical-throw-height",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A ball is thrown vertically upward from the ground at 20 m/s. Ignore air resistance and take g = 10 m/s². How high above the ground is it 3 s after the throw?",
+      "options": [
+        {
+          "id": "a",
+          "label": "60 m",
+          "explain_ru": "Неверно: не учтена сила тяжести: 20·3 это путь при постоянной скорости.",
+          "explain_ky": "Туура эмес: оордук күчү эске алынган эмес: 20·3 турактуу ылдамдыктагы жол."
+        },
+        {
+          "id": "b",
+          "label": "105 m",
+          "explain_ru": "Неверно: перед $\\frac{gt^2}{2}$ должен стоять минус: тяжесть замедляет подъём.",
+          "explain_ky": "Туура эмес: $\\frac{gt^2}{2}$ алдында минус болушу керек: оордук күчү көтөрүлүүнү жайлатат."
+        },
+        {
+          "id": "c",
+          "label": "45 m",
+          "explain_ru": "Неверно: это только слагаемое $\\frac{gt^2}{2}$, начальную скорость пропустили.",
+          "explain_ky": "Туура эмес: бул $\\frac{gt^2}{2}$ мүчөсү гана, баштапкы ылдамдык эске алынган эмес."
+        },
+        {
+          "id": "d",
+          "label": "15 m",
+          "explain_ru": "Верно: $h=v_0t-\\frac{gt^2}{2}=60-45=15$ м.",
+          "explain_ky": "Туура: $h=v_0t-\\frac{gt^2}{2}=60-45=15$ м."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Высота: $h=v_0t-\\frac{gt^2}{2}$.",
+        "$h=20\\cdot3-\\frac{10\\cdot3^2}{2}=60-45=15$ м.",
+        "Высшая точка (20 м) достигается через 2 с, поэтому в момент 3 с мяч уже летит вниз."
+      ],
+      "solution_ky": [
+        "Бийиктик: $h=v_0t-\\frac{gt^2}{2}$.",
+        "$h=20\\cdot3-\\frac{10\\cdot3^2}{2}=60-45=15$ м.",
+        "Эң жогорку чекитке (20 м) 2 с ичинде жетет, ошондуктан 3 с учурунда топ ылдый учуп жатат."
+      ],
+      "terms": [
+        {
+          "en": "free fall",
+          "ru": "свободное падение",
+          "ky": "эркин түшүү"
+        },
+        {
+          "en": "initial velocity",
+          "ru": "начальная скорость",
+          "ky": "баштапкы ылдамдык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42102"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-008",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "horizontal-projectile-range",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A ball rolls off a horizontal table 0.8 m high at 3 m/s. How far from the foot of the table does it hit the floor? Take g = 10 m/s² and ignore air resistance.",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.48 m",
+          "explain_ru": "Неверно: временем падения взято 0.16 с: это t², нужно извлечь корень.",
+          "explain_ky": "Туура эмес: кулоо убактысы катары 0.16 с алынган: бул t², тамыр чыгаруу керек."
+        },
+        {
+          "id": "b",
+          "label": "1.2 m",
+          "explain_ru": "Верно: падение длится $t=\\sqrt{\\frac{2h}{g}}=0.4$ с, за это время 3·0.4 = 1.2 м.",
+          "explain_ky": "Туура: кулоо $t=\\sqrt{\\frac{2h}{g}}=0.4$ с созулат, ошол убакытта 3·0.4 = 1.2 м."
+        },
+        {
+          "id": "c",
+          "label": "0.80 m",
+          "explain_ru": "Неверно: дальность не равна высоте стола: она зависит от скорости и времени падения.",
+          "explain_ky": "Туура эмес: учуу алыстыгы столдун бийиктигине барабар эмес: ал ылдамдыкка жана кулоо убактысына көз каранды."
+        },
+        {
+          "id": "d",
+          "label": "2.4 m",
+          "explain_ru": "Неверно: высоту нельзя умножать на скорость: сначала нужно найти время падения.",
+          "explain_ky": "Туура эмес: бийиктикти ылдамдыкка көбөйтүүгө болбойт: адегенде кулоо убактысын табуу керек."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "По вертикали мяч падает из покоя: $t=\\sqrt{\\frac{2h}{g}}=\\sqrt{\\frac{2\\cdot0.8}{10}}=0.4$ с.",
+        "По горизонтали скорость постоянна: $x=v_0t=3\\cdot0.4=1.2$ м."
+      ],
+      "solution_ky": [
+        "Вертикаль боюнча топ тынч абалдан кулайт: $t=\\sqrt{\\frac{2h}{g}}=\\sqrt{\\frac{2\\cdot0.8}{10}}=0.4$ с.",
+        "Горизонталь боюнча ылдамдык турактуу: $x=v_0t=3\\cdot0.4=1.2$ м."
+      ],
+      "terms": [
+        {
+          "en": "horizontal projectile",
+          "ru": "тело, брошенное горизонтально",
+          "ky": "горизонталдуу ыргытылган тело"
+        },
+        {
+          "en": "range",
+          "ru": "дальность полёта",
+          "ky": "учуу алыстыгы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42042"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-uniform-acceleration-009",
+      "topic_key": "m1-uniform-acceleration",
+      "syllabus_point": "1.1",
+      "skill": "two-stage-distance",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A body starts from rest, accelerates at 2 m/s² for 5 s, and then keeps the velocity it has reached for another 10 s. What total distance does it travel?",
+      "options": [
+        {
+          "id": "a",
+          "label": "150 m",
+          "explain_ru": "Неверно: 10 м/с умножено на все 15 с, а первые 5 с тело только разгонялось.",
+          "explain_ky": "Туура эмес: 10 м/с бүт 15 секундга көбөйтүлгөн, ал эми алгачкы 5 с тело ылдамдап гана жаткан."
+        },
+        {
+          "id": "b",
+          "label": "225 m",
+          "explain_ru": "Неверно: формула $\\frac{at^2}{2}$ верна, только пока есть ускорение, а последние 10 с его нет.",
+          "explain_ky": "Туура эмес: $\\frac{at^2}{2}$ формуласы ылдамдануу бар кезде гана туура, ал эми акыркы 10 с ылдамдануу жок."
+        },
+        {
+          "id": "c",
+          "label": "125 m",
+          "explain_ru": "Верно: 25 м на разгоне и 10·10 = 100 м равномерно, всего 125 м.",
+          "explain_ky": "Туура: ылдамдоодо 25 м жана бир калыпта 10·10 = 100 м, бардыгы 125 м."
+        },
+        {
+          "id": "d",
+          "label": "75 m",
+          "explain_ru": "Неверно: всё движение посчитано как треугольник на графике v(t), а после 5 с это прямоугольник.",
+          "explain_ky": "Туура эмес: бүт кыймыл v(t) графигиндеги үч бурчтук катары эсептелген, ал эми 5 с кийин фигура тик бурчтук."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Разгон: $s_1=\\frac{2\\cdot5^2}{2}=25$ м, в конце $v=2\\cdot5=10$ м/с.",
+        "Равномерное движение: $s_2=10\\cdot10=100$ м.",
+        "Всего: 25 + 100 = 125 м."
+      ],
+      "solution_ky": [
+        "Ылдамдоо: $s_1=\\frac{2\\cdot5^2}{2}=25$ м, аягында $v=2\\cdot5=10$ м/с.",
+        "Бир калыптагы кыймыл: $s_2=10\\cdot10=100$ м.",
+        "Бардыгы: 25 + 100 = 125 м."
+      ],
+      "terms": [
+        {
+          "en": "uniform acceleration",
+          "ru": "равноускоренное движение",
+          "ky": "бир калыпта ылдамдатылган кыймыл"
+        },
+        {
+          "en": "uniform motion",
+          "ru": "равномерное движение",
+          "ky": "бир калыптагы кыймыл"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

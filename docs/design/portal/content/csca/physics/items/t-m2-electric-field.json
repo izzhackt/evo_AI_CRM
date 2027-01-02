@@ -1,0 +1,616 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-electric-field-001",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "coulomb-scaling",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Two point charges attract each other with a force F. One of the charges is doubled and the distance between them is also doubled. What is the force now?",
+      "options": [
+        {
+          "id": "a",
+          "label": "F/4",
+          "explain_ru": "Неверно: учтено только расстояние: удвоение $r$ делит силу на 4, но удвоенный заряд ещё умножает её на 2.",
+          "explain_ky": "Туура эмес: аралык гана эске алынган: $r$ эки эселенсе күч 4 эсе азаят, бирок эки эселенген заряд аны кайра 2 эсе чоңойтот."
+        },
+        {
+          "id": "b",
+          "label": "F/2",
+          "explain_ru": "Верно: заряд удвоен (сила вдвое больше), расстояние удвоено (сила в 4 раза меньше), итого $\\frac{2}{4} F$.",
+          "explain_ky": "Туура: заряд эки эселенди (күч эки эсе чоң), аралык эки эселенди (күч 4 эсе кичине), жыйынтыгында $\\frac{2}{4} F$."
+        },
+        {
+          "id": "c",
+          "label": "F",
+          "explain_ru": "Неверно: принято, что сила обратно пропорциональна $r$, а не $r^2$.",
+          "explain_ky": "Туура эмес: күч $r^2$ ка эмес, $r$ ге тескери пропорциялаш деп алынган."
+        },
+        {
+          "id": "d",
+          "label": "2F",
+          "explain_ru": "Неверно: учтён только заряд, а увеличение расстояния пропущено.",
+          "explain_ky": "Туура эмес: заряд гана эске алынып, аралыктын чоңойгону эсепке алынган эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "По закону Кулона $F = k \\frac{q_1 q_2}{r^2}$.",
+        "Новая сила $F_1 = k \\frac{(2 q_1) q_2}{(2r)^2} = \\frac{2}{4} F = \\frac{F}{2}$."
+      ],
+      "solution_ky": [
+        "Кулондун мыйзамы боюнча $F = k \\frac{q_1 q_2}{r^2}$.",
+        "Жаңы күч $F_1 = k \\frac{(2 q_1) q_2}{(2r)^2} = \\frac{2}{4} F = \\frac{F}{2}$."
+      ],
+      "terms": [
+        {
+          "en": "Coulomb's law",
+          "ru": "закон Кулона",
+          "ky": "Кулондун мыйзамы"
+        },
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42308"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-002",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "field-definition",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "A test charge q placed at point P feels a force F in an electric field of strength E. The test charge is replaced by a charge 2q. What are the force on it and the field strength at P now?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Force 2F, field strength E",
+          "explain_ru": "Верно: поле создано другими зарядами и не зависит от пробного, а сила $F = qE$ растёт вместе с зарядом.",
+          "explain_ky": "Туура: талааны башка заряддар түзөт, ал сыноочу заряддан көз каранды эмес, ал эми $F = qE$ күчү заряд менен өсөт."
+        },
+        {
+          "id": "b",
+          "label": "Force 2F, field strength 2E",
+          "explain_ru": "Неверно: напряжённость не растёт с пробным зарядом: её задаёт источник поля.",
+          "explain_ky": "Туура эмес: чыңалыш сыноочу заряд менен өспөйт: аны талаанын булагы аныктайт."
+        },
+        {
+          "id": "c",
+          "label": "Force F, field strength E/2",
+          "explain_ru": "Неверно: принято, что сила осталась прежней, и напряжённость посчитана как $\\frac{F}{2q}$.",
+          "explain_ky": "Туура эмес: күч өзгөрбөйт деп алынып, чыңалыш $\\frac{F}{2q}$ деп эсептелген."
+        },
+        {
+          "id": "d",
+          "label": "Force F, field strength 2E",
+          "explain_ru": "Неверно: перепутано, что меняется: растёт сила, а не поле.",
+          "explain_ky": "Туура эмес: эмне өзгөрөрү чаташтырылган: талаа эмес, күч чоңоёт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Напряжённость $E = \\frac{F}{q}$ определяется только источником поля и положением точки.",
+        "На новый заряд действует сила $2qE = 2F$, напряжённость остаётся $E$."
+      ],
+      "solution_ky": [
+        "Чыңалыш $E = \\frac{F}{q}$ талаанын булагы жана чекиттин орду менен гана аныкталат.",
+        "Жаңы зарядга $2qE = 2F$ күчү таасир этет, чыңалыш $E$ бойдон калат."
+      ],
+      "terms": [
+        {
+          "en": "test charge",
+          "ru": "пробный заряд",
+          "ky": "сыноочу заряд"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42310"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-003",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "force-on-charge",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A charge of −2.0 μC is in a uniform electric field of 5.0×10⁴ N/C directed to the east. What is the force on the charge?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.10 N, to the east",
+          "explain_ru": "Неверно: модуль верен, но на отрицательный заряд сила действует против поля, на запад.",
+          "explain_ky": "Туура эмес: чоңдугу туура, бирок терс зарядга күч талаага каршы, батышка таасир этет."
+        },
+        {
+          "id": "b",
+          "label": "0.10 N, to the west",
+          "explain_ru": "Верно: $F = |q|E = 2 \\times 10^{-6} \\cdot 5 \\times 10^{4} = 0.10$ Н, направление противоположно полю.",
+          "explain_ky": "Туура: $F = |q|E = 2 \\times 10^{-6} \\cdot 5 \\times 10^{4} = 0.10$ Н, багыты талаага карама-каршы."
+        },
+        {
+          "id": "c",
+          "label": "2.5×10¹⁰ N, to the west",
+          "explain_ru": "Неверно: напряжённость разделена на заряд, а нужно умножить: $F = |q|E$.",
+          "explain_ky": "Туура эмес: чыңалыш зарядга бөлүнгөн, ал эми көбөйтүү керек: $F = |q|E$."
+        },
+        {
+          "id": "d",
+          "label": "1.0×10⁵ N, to the west",
+          "explain_ru": "Неверно: микрокулоны не переведены в кулоны: 1 мкКл равен $10^{-6}$ Кл.",
+          "explain_ky": "Туура эмес: микрокулон кулонго которулган эмес: 1 мкКл $10^{-6}$ Клга барабар."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Модуль силы $F = |q|E = 2 \\times 10^{-6} \\cdot 5 \\times 10^{4} = 0.10$ Н.",
+        "Заряд отрицательный, поэтому сила направлена против поля, на запад."
+      ],
+      "solution_ky": [
+        "Күчтүн чоңдугу $F = |q|E = 2 \\times 10^{-6} \\cdot 5 \\times 10^{4} = 0.10$ Н.",
+        "Заряд терс, ошондуктан күч талаага каршы, батышка багытталган."
+      ],
+      "terms": [
+        {
+          "en": "electric field",
+          "ru": "электрическое поле",
+          "ky": "электр талаасы"
+        },
+        {
+          "en": "uniform field",
+          "ru": "однородное поле",
+          "ky": "бир тектүү талаа"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42310"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-004",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "charge-quantization",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "A plastic rod rubbed with fur gains a charge of −4.8×10⁻⁹ C. How many electrons have moved onto the rod? The elementary charge is e = 1.6×10⁻¹⁹ C.",
+      "options": [
+        {
+          "id": "a",
+          "label": "7.7×10⁻²⁸",
+          "explain_ru": "Неверно: заряды перемножены, а нужно разделить заряд палочки на заряд одного электрона.",
+          "explain_ky": "Туура эмес: заряддар көбөйтүлгөн, ал эми таякчанын зарядын бир электрондун зарядына бөлүү керек."
+        },
+        {
+          "id": "b",
+          "label": "3.3×10⁻¹¹",
+          "explain_ru": "Неверно: деление перевёрнуто: число электронов не может быть меньше единицы.",
+          "explain_ky": "Туура эмес: бөлүү тескери жасалган: электрондордун саны бирден кичине боло албайт."
+        },
+        {
+          "id": "c",
+          "label": "3.0×10¹⁰",
+          "explain_ru": "Верно: $n = \\frac{|q|}{e} = \\frac{4.8 \\times 10^{-9}}{1.6 \\times 10^{-19}} = 3.0 \\times 10^{10}$.",
+          "explain_ky": "Туура: $n = \\frac{|q|}{e} = \\frac{4.8 \\times 10^{-9}}{1.6 \\times 10^{-19}} = 3.0 \\times 10^{10}$."
+        },
+        {
+          "id": "d",
+          "label": "3.0×10⁹",
+          "explain_ru": "Неверно: ошибка в степенях: $10^{-9}$, делённое на $10^{-19}$, даёт $10^{10}$.",
+          "explain_ky": "Туура эмес: даражаларда ката: $10^{-9}$ санын $10^{-19}$ санына бөлсө $10^{10}$ чыгат."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Заряд кратен элементарному: $|q| = ne$.",
+        "$n = \\frac{4.8 \\times 10^{-9}}{1.6 \\times 10^{-19}} = 3.0 \\times 10^{10}$ электронов."
+      ],
+      "solution_ky": [
+        "Заряд элементардык зарядга эселүү: $|q| = ne$.",
+        "$n = \\frac{4.8 \\times 10^{-9}}{1.6 \\times 10^{-19}} = 3.0 \\times 10^{10}$ электрон."
+      ],
+      "terms": [
+        {
+          "en": "elementary charge",
+          "ru": "элементарный заряд",
+          "ky": "элементардык заряд"
+        },
+        {
+          "en": "electron",
+          "ru": "электрон",
+          "ky": "электрон"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42300"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-005",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "coulomb-law",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 70,
+      "figure_key": null,
+      "stem_en": "Two small balls with charges +2.0 μC and +3.0 μC are 0.30 m apart in air. Take k = 9.0×10⁹ N·m²/C². What is the force between them?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.60 N, repulsion",
+          "explain_ru": "Верно: $F = k \\frac{q_1 q_2}{r^2} = \\frac{9 \\times 10^{9} \\cdot 6 \\times 10^{-12}}{0.09} = 0.60$ Н, одноимённые заряды отталкиваются.",
+          "explain_ky": "Туура: $F = k \\frac{q_1 q_2}{r^2} = \\frac{9 \\times 10^{9} \\cdot 6 \\times 10^{-12}}{0.09} = 0.60$ Н, бир аттуу заряддар түртүлүшөт."
+        },
+        {
+          "id": "b",
+          "label": "0.60 N, attraction",
+          "explain_ru": "Неверно: величина верна, но одноимённые заряды отталкиваются, а не притягиваются.",
+          "explain_ky": "Туура эмес: чоңдугу туура, бирок бир аттуу заряддар тартылышпайт, түртүлүшөт."
+        },
+        {
+          "id": "c",
+          "label": "0.18 N, repulsion",
+          "explain_ru": "Неверно: расстояние не возведено в квадрат: деление на 0.30 вместо 0.09.",
+          "explain_ky": "Туура эмес: аралык квадратка көтөрүлгөн эмес: 0.09 дун ордуна 0.30 га бөлүнгөн."
+        },
+        {
+          "id": "d",
+          "label": "6.0×10¹¹ N, repulsion",
+          "explain_ru": "Неверно: микрокулоны не переведены в кулоны.",
+          "explain_ky": "Туура эмес: микрокулондор кулонго которулган эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Переводим заряды: $2 \\times 10^{-6}$ Кл и $3 \\times 10^{-6}$ Кл.",
+        "$F = \\frac{9 \\times 10^{9} \\cdot 6 \\times 10^{-12}}{0.30^2} = \\frac{0.054}{0.09} = 0.60$ Н.",
+        "Оба заряда положительные, значит это отталкивание."
+      ],
+      "solution_ky": [
+        "Заряддарды которобуз: $2 \\times 10^{-6}$ Кл жана $3 \\times 10^{-6}$ Кл.",
+        "$F = \\frac{9 \\times 10^{9} \\cdot 6 \\times 10^{-12}}{0.30^2} = \\frac{0.054}{0.09} = 0.60$ Н.",
+        "Эки заряд тең оң, демек бул түртүлүшүү."
+      ],
+      "terms": [
+        {
+          "en": "Coulomb's law",
+          "ru": "закон Кулона",
+          "ky": "Кулондун мыйзамы"
+        },
+        {
+          "en": "repulsion",
+          "ru": "отталкивание",
+          "ky": "түртүлүшүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42308"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-006",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "point-charge-field",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "What is the electric field strength at a distance of 0.20 m from a point charge of +4.0 nC? Take k = 9.0×10⁹ N·m²/C².",
+      "options": [
+        {
+          "id": "a",
+          "label": "1.44 N/C",
+          "explain_ru": "Неверно: умножено на $r^2$, а нужно разделить.",
+          "explain_ky": "Туура эмес: $r^2$ ка көбөйтүлгөн, ал эми бөлүү керек."
+        },
+        {
+          "id": "b",
+          "label": "180 N/C",
+          "explain_ru": "Неверно: расстояние не возведено в квадрат: так считают потенциал, а не напряжённость.",
+          "explain_ky": "Туура эмес: аралык квадратка көтөрүлгөн эмес: мындай жол менен чыңалыш эмес, потенциал эсептелет."
+        },
+        {
+          "id": "c",
+          "label": "900 N/C",
+          "explain_ru": "Верно: $E = k \\frac{Q}{r^2} = \\frac{9 \\times 10^{9} \\cdot 4 \\times 10^{-9}}{0.04} = 900$ Н/Кл.",
+          "explain_ky": "Туура: $E = k \\frac{Q}{r^2} = \\frac{9 \\times 10^{9} \\cdot 4 \\times 10^{-9}}{0.04} = 900$ Н/Кл."
+        },
+        {
+          "id": "d",
+          "label": "9.0×10⁵ N/C",
+          "explain_ru": "Неверно: нанокулоны приняты за микрокулоны: 1 нКл равен $10^{-9}$ Кл.",
+          "explain_ky": "Туура эмес: нанокулондор микрокулон катары алынган: 1 нКл $10^{-9}$ Клга барабар."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "$E = k \\frac{Q}{r^2} = \\frac{9 \\times 10^{9} \\cdot 4 \\times 10^{-9}}{0.20^2}$.",
+        "$E = \\frac{36}{0.04} = 900$ Н/Кл, поле направлено от заряда."
+      ],
+      "solution_ky": [
+        "$E = k \\frac{Q}{r^2} = \\frac{9 \\times 10^{9} \\cdot 4 \\times 10^{-9}}{0.20^2}$.",
+        "$E = \\frac{36}{0.04} = 900$ Н/Кл, талаа заряддан ары багытталган."
+      ],
+      "terms": [
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42310"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-007",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "zero-field-point",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "Point charges of +9q and +q are fixed 40 cm apart. At what distance from the +9q charge, on the line joining them, is the electric field zero?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 cm",
+          "explain_ru": "Неверно: это расстояние от заряда +q, а спрашивают расстояние от +9q.",
+          "explain_ky": "Туура эмес: бул +q зарядынан аралык, ал эми +9q зарядынан аралык суралууда."
+        },
+        {
+          "id": "b",
+          "label": "20 cm",
+          "explain_ru": "Неверно: в середине поле большего заряда в 9 раз сильнее, поля не гасятся.",
+          "explain_ky": "Туура эмес: ортосунда чоң заряддын талаасы 9 эсе күчтүү, талаалар бирин бири жойбойт."
+        },
+        {
+          "id": "c",
+          "label": "30 cm",
+          "explain_ru": "Верно: $\\frac{9q}{x^2} = \\frac{q}{(40 - x)^2}$ даёт $3(40 - x) = x$, то есть $x = 30$ см.",
+          "explain_ky": "Туура: $\\frac{9q}{x^2} = \\frac{q}{(40 - x)^2}$ теңдемесинен $3(40 - x) = x$, башкача айтканда $x = 30$ см."
+        },
+        {
+          "id": "d",
+          "label": "36 cm",
+          "explain_ru": "Неверно: расстояния взяты как 9 к 1, а из-за $r^2$ они относятся как корни из зарядов, 3 к 1.",
+          "explain_ky": "Туура эмес: аралыктар 9 дун 1 ге катышындай алынган, бирок $r^2$ үчүн алар заряддардын тамырларындай, 3 төн 1 ге катышта."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Между одноимёнными зарядами их поля направлены навстречу; нуль там, где они равны по модулю.",
+        "$k \\frac{9q}{x^2} = k \\frac{q}{(40 - x)^2} \\Rightarrow \\frac{x}{40 - x} = 3$.",
+        "Отсюда $x = 30$ см."
+      ],
+      "solution_ky": [
+        "Бир аттуу заряддардын ортосунда талаалар бири-бирине каршы; алар чоңдугу боюнча барабар болгон жерде жыйынды талаа нөл.",
+        "$k \\frac{9q}{x^2} = k \\frac{q}{(40 - x)^2} \\Rightarrow \\frac{x}{40 - x} = 3$.",
+        "Мындан $x = 30$ см."
+      ],
+      "terms": [
+        {
+          "en": "electric field",
+          "ru": "электрическое поле",
+          "ky": "электр талаасы"
+        },
+        {
+          "en": "superposition",
+          "ru": "принцип суперпозиции",
+          "ky": "суперпозиция принциби"
+        },
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42308",
+          "m42312"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-008",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "charging-by-induction",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 65,
+      "figure_key": null,
+      "stem_en": "A negatively charged rod is held near a neutral metal sphere on an insulating stand, without touching it. The sphere is briefly connected to the ground, the ground wire is then removed, and after that the rod is taken away. What charge is left on the sphere?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A negative charge",
+          "explain_ru": "Неверно: заряд палочки на шар не переходит, ведь она его не касалась; электроны уходят из шара.",
+          "explain_ky": "Туура эмес: таякчанын заряды шарга өтпөйт, анткени ал тийген эмес; электрондор шардан кетет."
+        },
+        {
+          "id": "b",
+          "label": "No charge",
+          "explain_ru": "Неверно: при заземлении рядом с палочкой часть электронов уходит в землю и назад не возвращается.",
+          "explain_ky": "Туура эмес: таякча жанында турганда жерге туташтырылса, электрондордун бир бөлүгү жерге кетип, кайра кайтпайт."
+        },
+        {
+          "id": "c",
+          "label": "Positive on one side and negative on the other side",
+          "explain_ru": "Неверно: так заряды распределены лишь пока палочка рядом и шар не заземлён; в конце остаётся один знак.",
+          "explain_ky": "Туура эмес: заряддар таякча жанында туруп, шар жерге туташтырылбаганда гана ушундай жайгашат; аягында бир белги калат."
+        },
+        {
+          "id": "d",
+          "label": "A positive charge",
+          "explain_ru": "Верно: палочка отталкивает электроны, часть уходит в землю, и после этого шару не хватает электронов.",
+          "explain_ky": "Туура: таякча электрондорду түртөт, алардын бир бөлүгү жерге кетет, андан кийин шарда электрон жетишпейт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Отрицательная палочка отталкивает электроны шара на дальнюю сторону.",
+        "Через провод часть этих электронов уходит в землю.",
+        "После отключения провода и удаления палочки шар заряжен положительно, заряд равномерно покрывает поверхность."
+      ],
+      "solution_ky": [
+        "Терс заряддуу таякча шардагы электрондорду алыскы тарапка түртөт.",
+        "Зым аркылуу бул электрондордун бир бөлүгү жерге кетет.",
+        "Зым ажыратылып, таякча алынгандан кийин шар оң заряддалган болот, заряд бетке бирдей жайылат."
+      ],
+      "terms": [
+        {
+          "en": "induction",
+          "ru": "электростатическая индукция",
+          "ky": "электростатикалык индукция"
+        },
+        {
+          "en": "conductor",
+          "ru": "проводник",
+          "ky": "өткөргүч"
+        },
+        {
+          "en": "electron",
+          "ru": "электрон",
+          "ky": "электрон"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42306"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-009",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "field-lines",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": "electric-field-lines-xy",
+      "stem_en": "The figure shows the electric field lines near two point charges X and Y. Which statement about the charges is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "X is negative, Y is positive, and X has the larger magnitude",
+          "explain_ru": "Неверно: линии выходят из положительного заряда, а здесь стрелки идут от X.",
+          "explain_ky": "Туура эмес: сызыктар оң заряддан чыгат, ал эми бул жерде жебелер X тен ары багытталган."
+        },
+        {
+          "id": "b",
+          "label": "X is positive, Y is negative, and X has the larger magnitude",
+          "explain_ru": "Верно: стрелки выходят из X и входят в Y; у X восемь линий, у Y четыре, значит заряд X по модулю вдвое больше.",
+          "explain_ky": "Туура: жебелер X тен чыгып, Y ке кирет; X те сегиз, Y те төрт сызык, демек X заряды чоңдугу боюнча эки эсе чоң."
+        },
+        {
+          "id": "c",
+          "label": "X is positive, Y is negative, and Y has the larger magnitude",
+          "explain_ru": "Неверно: знаки верны, но у X линий вдвое больше, значит по модулю больше заряд X.",
+          "explain_ky": "Туура эмес: белгилери туура, бирок X те сызыктар эки эсе көп, демек X заряды чоң."
+        },
+        {
+          "id": "d",
+          "label": "X and Y are both positive",
+          "explain_ru": "Неверно: тогда линии не входили бы ни в один из зарядов.",
+          "explain_ky": "Туура эмес: анда сызыктар эч бир зарядга кирмек эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Линии выходят из положительного заряда и входят в отрицательный (или уходят в бесконечность): X положительный, Y отрицательный.",
+        "Число линий пропорционально модулю заряда: 8 у X и 4 у Y, значит $|q_X| = 2 |q_Y|$."
+      ],
+      "solution_ky": [
+        "Сызыктар оң заряддан чыгып, терс зарядга кирет (же чексиздикке кетет): X оң, Y терс.",
+        "Сызыктардын саны заряддын чоңдугуна пропорциялаш: X те 8, Y те 4, демек $|q_X| = 2 |q_Y|$."
+      ],
+      "terms": [
+        {
+          "en": "field lines",
+          "ru": "силовые линии",
+          "ky": "күч сызыктары"
+        },
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42312"
+        ]
+      }
+    }
+  ]
+}

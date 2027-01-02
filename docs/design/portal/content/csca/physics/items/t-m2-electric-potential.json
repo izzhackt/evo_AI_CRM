@@ -1,0 +1,618 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-electric-potential-001",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "field-work",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "The potential at point A is 50 V and at point B it is 20 V. How much work does the electric field do on a charge of −2.0 μC that moves from A to B?",
+      "options": [
+        {
+          "id": "a",
+          "label": "+6.0×10⁻⁵ J",
+          "explain_ru": "Неверно: потерян знак заряда: $q$ отрицательный, поэтому работа отрицательна.",
+          "explain_ky": "Туура эмес: заряддын белгиси эске алынбай калган: $q$ терс, ошондуктан жумуш терс."
+        },
+        {
+          "id": "b",
+          "label": "−6.0×10⁻⁵ J",
+          "explain_ru": "Верно: $A = q(\\varphi_A - \\varphi_B) = -2 \\times 10^{-6} \\cdot 30 = -6 \\times 10^{-5}$ Дж.",
+          "explain_ky": "Туура: $A = q(\\varphi_A - \\varphi_B) = -2 \\times 10^{-6} \\cdot 30 = -6 \\times 10^{-5}$ Дж."
+        },
+        {
+          "id": "c",
+          "label": "−1.0×10⁻⁴ J",
+          "explain_ru": "Неверно: взят только потенциал точки A, а нужна разность $\\varphi_A - \\varphi_B$.",
+          "explain_ky": "Туура эмес: A чекитинин потенциалы гана алынган, ал эми $\\varphi_A - \\varphi_B$ айырмасы керек."
+        },
+        {
+          "id": "d",
+          "label": "−1.4×10⁻⁴ J",
+          "explain_ru": "Неверно: потенциалы сложены, а работа зависит от их разности.",
+          "explain_ky": "Туура эмес: потенциалдар кошулган, ал эми жумуш алардын айырмасынан көз каранды."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Работа поля равна $A = q(\\varphi_A - \\varphi_B)$.",
+        "$A = -2.0 \\times 10^{-6} \\cdot (50 - 20) = -6.0 \\times 10^{-5}$ Дж."
+      ],
+      "solution_ky": [
+        "Талаанын жумушу $A = q(\\varphi_A - \\varphi_B)$.",
+        "$A = -2.0 \\times 10^{-6} \\cdot (50 - 20) = -6.0 \\times 10^{-5}$ Дж."
+      ],
+      "terms": [
+        {
+          "en": "potential difference",
+          "ru": "разность потенциалов",
+          "ky": "потенциалдар айырмасы"
+        },
+        {
+          "en": "work",
+          "ru": "работа",
+          "ky": "жумуш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42324"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-002",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "equipotential-work",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A point charge is moved from one point to another on the same equipotential surface. Which statement is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The electric field does no work on the charge",
+          "explain_ru": "Верно: потенциалы точек равны, поэтому $A = q(\\varphi_1 - \\varphi_2) = 0$.",
+          "explain_ky": "Туура: чекиттердин потенциалдары барабар, ошондуктан $A = q(\\varphi_1 - \\varphi_2) = 0$."
+        },
+        {
+          "id": "b",
+          "label": "The electric field does work qφ, where φ is the potential of the surface",
+          "explain_ru": "Неверно: работа определяется разностью потенциалов, а не значением $\\varphi$ на поверхности.",
+          "explain_ky": "Туура эмес: жумуш беттеги $\\varphi$ маанисинен эмес, потенциалдар айырмасынан көз каранды."
+        },
+        {
+          "id": "c",
+          "label": "The work depends on the length of the path",
+          "explain_ru": "Неверно: поле потенциальное: работа не зависит от пути, только от начальной и конечной точек.",
+          "explain_ky": "Туура эмес: талаа потенциалдуу: жумуш жолдон эмес, башталгыч жана акыркы чекиттерден гана көз каранды."
+        },
+        {
+          "id": "d",
+          "label": "The field strength is zero everywhere on the surface",
+          "explain_ru": "Неверно: поле на эквипотенциальной поверхности есть, оно направлено перпендикулярно ей.",
+          "explain_ky": "Туура эмес: эквипотенциалдык бетте талаа бар, ал бетке перпендикуляр багытталган."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Для двух точек одной эквипотенциальной поверхности $\\varphi_1 = \\varphi_2$.",
+        "Тогда $A = q(\\varphi_1 - \\varphi_2) = 0$; поле при этом может быть не нулевым, оно перпендикулярно поверхности."
+      ],
+      "solution_ky": [
+        "Бир эле эквипотенциалдык беттин эки чекити үчүн $\\varphi_1 = \\varphi_2$.",
+        "Анда $A = q(\\varphi_1 - \\varphi_2) = 0$; талаа нөл болбошу мүмкүн, ал бетке перпендикуляр."
+      ],
+      "terms": [
+        {
+          "en": "equipotential surface",
+          "ru": "эквипотенциальная поверхность",
+          "ky": "эквипотенциалдык бет"
+        },
+        {
+          "en": "work",
+          "ru": "работа",
+          "ky": "жумуш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42331"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-003",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "uniform-field-voltage",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Two large parallel plates 4.0 mm apart are connected to a 12 V battery. What is the field strength between the plates? Neglect edge effects.",
+      "options": [
+        {
+          "id": "a",
+          "label": "3.0 V/m",
+          "explain_ru": "Неверно: миллиметры не переведены в метры.",
+          "explain_ky": "Туура эмес: миллиметрлер метрге которулган эмес."
+        },
+        {
+          "id": "b",
+          "label": "6.0×10³ V/m",
+          "explain_ru": "Неверно: значение удвоено из-за двух пластин, хотя $\\frac{U}{d}$ уже учитывает обе.",
+          "explain_ky": "Туура эмес: эки пластина үчүн деп маани эки эселенген, бирок $\\frac{U}{d}$ экөөнү тең эске алат."
+        },
+        {
+          "id": "c",
+          "label": "3.0×10³ V/m",
+          "explain_ru": "Верно: $E = \\frac{U}{d} = \\frac{12}{0.004} = 3000$ В/м.",
+          "explain_ky": "Туура: $E = \\frac{U}{d} = \\frac{12}{0.004} = 3000$ В/м."
+        },
+        {
+          "id": "d",
+          "label": "4.8×10⁻² V/m",
+          "explain_ru": "Неверно: напряжение умножено на расстояние, а нужно разделить.",
+          "explain_ky": "Туура эмес: чыңалуу аралыкка көбөйтүлгөн, ал эми бөлүү керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Поле между пластинами однородно, поэтому $U = Ed$.",
+        "$E = \\frac{12}{4.0 \\times 10^{-3}} = 3.0 \\times 10^{3}$ В/м."
+      ],
+      "solution_ky": [
+        "Пластиналардын ортосундагы талаа бир тектүү, ошондуктан $U = Ed$.",
+        "$E = \\frac{12}{4.0 \\times 10^{-3}} = 3.0 \\times 10^{3}$ В/м."
+      ],
+      "terms": [
+        {
+          "en": "uniform field",
+          "ru": "однородное поле",
+          "ky": "бир тектүү талаа"
+        },
+        {
+          "en": "voltage",
+          "ru": "напряжение",
+          "ky": "чыңалуу"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42326"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-004",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "point-charge-potential",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "What is the electric potential 0.30 m from a point charge of −6.0 nC? Take the potential at infinity as zero and k = 9.0×10⁹ N·m²/C².",
+      "options": [
+        {
+          "id": "a",
+          "label": "+180 V",
+          "explain_ru": "Неверно: потерян знак: около отрицательного заряда потенциал отрицательный.",
+          "explain_ky": "Туура эмес: белги жоголгон: терс заряддын жанында потенциал терс."
+        },
+        {
+          "id": "b",
+          "label": "−600 V",
+          "explain_ru": "Неверно: разделено на $r^2$: так считают напряжённость, а не потенциал.",
+          "explain_ky": "Туура эмес: $r^2$ ка бөлүнгөн: мындай жол менен потенциал эмес, чыңалыш эсептелет."
+        },
+        {
+          "id": "c",
+          "label": "−16.2 V",
+          "explain_ru": "Неверно: умножено на расстояние, а нужно разделить.",
+          "explain_ky": "Туура эмес: аралыкка көбөйтүлгөн, ал эми бөлүү керек."
+        },
+        {
+          "id": "d",
+          "label": "−180 V",
+          "explain_ru": "Верно: $\\varphi = k \\frac{q}{r} = \\frac{9 \\times 10^{9} \\cdot (-6 \\times 10^{-9})}{0.30} = -180$ В.",
+          "explain_ky": "Туура: $\\varphi = k \\frac{q}{r} = \\frac{9 \\times 10^{9} \\cdot (-6 \\times 10^{-9})}{0.30} = -180$ В."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "$\\varphi = k \\frac{q}{r}$, знак заряда сохраняется.",
+        "$\\varphi = \\frac{9 \\times 10^{9} \\cdot (-6 \\times 10^{-9})}{0.30} = -180$ В."
+      ],
+      "solution_ky": [
+        "$\\varphi = k \\frac{q}{r}$, заряддын белгиси сакталат.",
+        "$\\varphi = \\frac{9 \\times 10^{9} \\cdot (-6 \\times 10^{-9})}{0.30} = -180$ В."
+      ],
+      "terms": [
+        {
+          "en": "electric potential",
+          "ru": "электрический потенциал",
+          "ky": "электр потенциалы"
+        },
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42328"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-005",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "dipole-midpoint",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Two point charges +q and −q are a distance 2a apart; k is Coulomb's constant and the potential is zero at infinity. What are the potential φ and the field strength E midway between them?",
+      "options": [
+        {
+          "id": "a",
+          "label": "φ = 0, E = 0",
+          "explain_ru": "Неверно: поля обоих зарядов в середине направлены к отрицательному и не гасят друг друга.",
+          "explain_ky": "Туура эмес: ортодо эки заряддын талаасы тең терс зарядды көздөй багытталып, бирин бири жойбойт."
+        },
+        {
+          "id": "b",
+          "label": "φ = 0, E = 2kq/a²",
+          "explain_ru": "Верно: потенциалы $+\\frac{kq}{a}$ и $-\\frac{kq}{a}$ в сумме дают нуль, а напряжённости сонаправлены и складываются.",
+          "explain_ky": "Туура: $+\\frac{kq}{a}$ жана $-\\frac{kq}{a}$ потенциалдары жыйынды нөл берет, ал эми чыңалыштар бир багытта болуп кошулат."
+        },
+        {
+          "id": "c",
+          "label": "φ = 2kq/a, E = 0",
+          "explain_ru": "Неверно: перепутано: потенциал складывают как число со знаком, а напряжённость как вектор.",
+          "explain_ky": "Туура эмес: чаташтырылган: потенциал белгиси бар сан катары, чыңалыш вектор катары кошулат."
+        },
+        {
+          "id": "d",
+          "label": "φ = 2kq/a, E = 2kq/a²",
+          "explain_ru": "Неверно: потерян знак потенциала отрицательного заряда.",
+          "explain_ky": "Туура эмес: терс заряддын потенциалынын белгиси жоголгон."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Потенциалы: $\\varphi = \\frac{kq}{a} + \\frac{k(-q)}{a} = 0$.",
+        "Поле каждого заряда равно $\\frac{kq}{a^2}$ и направлено от $+q$ к $-q$, поэтому $E = \\frac{2kq}{a^2}$."
+      ],
+      "solution_ky": [
+        "Потенциалдар: $\\varphi = \\frac{kq}{a} + \\frac{k(-q)}{a} = 0$.",
+        "Ар бир заряддын талаасы $\\frac{kq}{a^2}$ жана $+q$ дан $-q$ ны көздөй багытталган, демек $E = \\frac{2kq}{a^2}$."
+      ],
+      "terms": [
+        {
+          "en": "electric potential",
+          "ru": "электрический потенциал",
+          "ky": "электр потенциалы"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42328"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-006",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "accelerating-voltage",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "An electron starts from rest and is accelerated through a potential difference of 100 V. What is its kinetic energy? e = 1.6×10⁻¹⁹ C.",
+      "options": [
+        {
+          "id": "a",
+          "label": "1.6×10⁻¹⁷ J",
+          "explain_ru": "Верно: $K = eU = 1.6 \\times 10^{-19} \\cdot 100 = 1.6 \\times 10^{-17}$ Дж, то есть 100 эВ.",
+          "explain_ky": "Туура: $K = eU = 1.6 \\times 10^{-19} \\cdot 100 = 1.6 \\times 10^{-17}$ Дж, башкача айтканда 100 эВ."
+        },
+        {
+          "id": "b",
+          "label": "8.0×10⁻¹⁸ J",
+          "explain_ru": "Неверно: лишняя половина: $\\frac{1}{2}$ стоит в $\\frac{mv^2}{2}$, а работа поля равна $eU$.",
+          "explain_ky": "Туура эмес: ашыкча жарым: $\\frac{1}{2}$ көбөйтүүчүсү $\\frac{mv^2}{2}$ туюнтмасында гана бар, талаанын жумушу $eU$."
+        },
+        {
+          "id": "c",
+          "label": "1.6×10⁻²¹ J",
+          "explain_ru": "Неверно: заряд разделён на напряжение, а нужно умножить.",
+          "explain_ky": "Туура эмес: заряд чыңалууга бөлүнгөн, ал эми көбөйтүү керек."
+        },
+        {
+          "id": "d",
+          "label": "100 J",
+          "explain_ru": "Неверно: это 100 эВ, а не 100 джоулей: нужно умножить на заряд электрона.",
+          "explain_ky": "Туура эмес: бул 100 эВ, 100 джоуль эмес: электрондун зарядына көбөйтүү керек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Вся работа поля идёт в кинетическую энергию: $K = eU$.",
+        "$K = 1.6 \\times 10^{-19} \\cdot 100 = 1.6 \\times 10^{-17}$ Дж."
+      ],
+      "solution_ky": [
+        "Талаанын бардык жумушу кинетикалык энергияга айланат: $K = eU$.",
+        "$K = 1.6 \\times 10^{-19} \\cdot 100 = 1.6 \\times 10^{-17}$ Дж."
+      ],
+      "terms": [
+        {
+          "en": "kinetic energy",
+          "ru": "кинетическая энергия",
+          "ky": "кинетикалык энергия"
+        },
+        {
+          "en": "potential difference",
+          "ru": "разность потенциалов",
+          "ky": "потенциалдар айырмасы"
+        },
+        {
+          "en": "electron-volt",
+          "ru": "электрон-вольт",
+          "ky": "электрон-вольт"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42324"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-007",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "potential-graph",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 80,
+      "figure_key": "electric-potential-graph",
+      "stem_en": "The graph shows how the potential φ varies along the x axis. What are the magnitudes of the field strength at x = 3 cm and at x = 4.5 cm?",
+      "options": [
+        {
+          "id": "a",
+          "label": "20 V/m and 10 V/m",
+          "explain_ru": "Неверно: взяты значения потенциала в этих точках, а напряжённость это скорость его изменения.",
+          "explain_ky": "Туура эмес: бул чекиттердеги потенциалдын маанилери алынган, ал эми чыңалыш анын өзгөрүү ылдамдыгы."
+        },
+        {
+          "id": "b",
+          "label": "0 and 20 V/m",
+          "explain_ru": "Неверно: сантиметры не переведены в метры: наклон 20 В на 1 см это 2000 В/м.",
+          "explain_ky": "Туура эмес: сантиметрлер метрге которулган эмес: 1 см ге 20 В эңкейиш 2000 В/м дегенди билдирет."
+        },
+        {
+          "id": "c",
+          "label": "1.0×10³ V/m and 2.0×10³ V/m",
+          "explain_ru": "Неверно: от 2 до 4 см потенциал не меняется, значит поля там нет.",
+          "explain_ky": "Туура эмес: 2 ден 4 см ге чейин потенциал өзгөрбөйт, демек ал жерде талаа жок."
+        },
+        {
+          "id": "d",
+          "label": "0 and 2.0×10³ V/m",
+          "explain_ru": "Верно: при $x = 3$ см потенциал постоянен и поле нулевое, а при $x = 4.5$ см $E = \\frac{20}{0.01} = 2000$ В/м.",
+          "explain_ky": "Туура: $x = 3$ см де потенциал туруктуу жана талаа нөл, ал эми $x = 4.5$ см де $E = \\frac{20}{0.01} = 2000$ В/м."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Напряжённость по модулю равна скорости изменения потенциала: $E = \\frac{|\\Delta \\varphi|}{\\Delta x}$.",
+        "От 2 до 4 см $\\varphi$ постоянен, значит $E = 0$.",
+        "От 4 до 5 см $\\varphi$ падает на 20 В за 0.01 м: $E = 2000$ В/м."
+      ],
+      "solution_ky": [
+        "Чыңалыштын чоңдугу потенциалдын өзгөрүү ылдамдыгына барабар: $E = \\frac{|\\Delta \\varphi|}{\\Delta x}$.",
+        "2 ден 4 см ге чейин $\\varphi$ туруктуу, демек $E = 0$.",
+        "4 төн 5 см ге чейин $\\varphi$ 0.01 м де 20 В азаят: $E = 2000$ В/м."
+      ],
+      "terms": [
+        {
+          "en": "electric potential",
+          "ru": "электрический потенциал",
+          "ky": "электр потенциалы"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42326"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-008",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "capacitor-changes",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A parallel-plate capacitor stays connected to a battery while the distance between its plates is doubled. What happens to the charge Q on a plate and to the field strength E between the plates?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Q halves, E stays the same",
+          "explain_ru": "Неверно: так вела бы себя напряжённость только при отключённой батарее; при постоянном напряжении $E = \\frac{U}{d}$ уменьшается вдвое.",
+          "explain_ky": "Туура эмес: E батарея ажыратылганда гана өзгөрбөйт; чыңалуу туруктуу болгондо $E = \\frac{U}{d}$ эки эсе азаят."
+        },
+        {
+          "id": "b",
+          "label": "Q stays the same, E halves",
+          "explain_ru": "Неверно: батарея держит напряжение, а заряд уходит с пластин, значит $Q$ меняется.",
+          "explain_ky": "Туура эмес: батарея чыңалууну туруктуу кармайт, заряд пластиналардан кетет, демек $Q$ өзгөрөт."
+        },
+        {
+          "id": "c",
+          "label": "Q and E both halve",
+          "explain_ru": "Верно: $U$ постоянно, $C$ вдвое меньше, поэтому $Q = CU$ и $E = \\frac{U}{d}$ вдвое меньше.",
+          "explain_ky": "Туура: $U$ туруктуу, $C$ эки эсе азаят, ошондуктан $Q = CU$ жана $E = \\frac{U}{d}$ эки эсе кичирейет."
+        },
+        {
+          "id": "d",
+          "label": "Q and E both double",
+          "explain_ru": "Неверно: при увеличении расстояния ёмкость уменьшается, а не растёт.",
+          "explain_ky": "Туура эмес: аралык чоңойгондо сыйымдуулук чоңойбойт, азаят."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Батарея поддерживает постоянное напряжение $U$.",
+        "$C = \\frac{\\varepsilon \\varepsilon_0 S}{d}$ уменьшается вдвое, значит $Q = CU$ уменьшается вдвое.",
+        "$E = \\frac{U}{d}$ тоже уменьшается вдвое."
+      ],
+      "solution_ky": [
+        "Батарея чыңалууну туруктуу кармайт.",
+        "$C = \\frac{\\varepsilon \\varepsilon_0 S}{d}$ эки эсе азаят, демек $Q = CU$ да эки эсе азаят.",
+        "$E = \\frac{U}{d}$ да эки эсе азаят."
+      ],
+      "terms": [
+        {
+          "en": "capacitor",
+          "ru": "конденсатор",
+          "ky": "конденсатор"
+        },
+        {
+          "en": "capacitance",
+          "ru": "электроёмкость",
+          "ky": "электр сыйымдуулук"
+        },
+        {
+          "en": "voltage",
+          "ru": "напряжение",
+          "ky": "чыңалуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42333"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-009",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "capacitor-energy",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A 2.0 μF capacitor is charged to a voltage of 300 V. How much energy is stored in it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "3.0×10⁻⁴ J",
+          "explain_ru": "Неверно: напряжение не возведено в квадрат: $W = \\frac{CU^2}{2}$.",
+          "explain_ky": "Туура эмес: чыңалуу квадратка көтөрүлгөн эмес: $W = \\frac{CU^2}{2}$."
+        },
+        {
+          "id": "b",
+          "label": "0.09 J",
+          "explain_ru": "Верно: $W = \\frac{CU^2}{2} = \\frac{2 \\times 10^{-6} \\cdot 300^2}{2} = 0.09$ Дж.",
+          "explain_ky": "Туура: $W = \\frac{CU^2}{2} = \\frac{2 \\times 10^{-6} \\cdot 300^2}{2} = 0.09$ Дж."
+        },
+        {
+          "id": "c",
+          "label": "0.18 J",
+          "explain_ru": "Неверно: пропущен множитель $\\frac{1}{2}$: напряжение растёт от 0 до $U$ во время зарядки.",
+          "explain_ky": "Туура эмес: $\\frac{1}{2}$ көбөйтүүчүсү калып калган: заряддоодо чыңалуу 0 дөн $U$ га чейин өсөт."
+        },
+        {
+          "id": "d",
+          "label": "9.0×10⁴ J",
+          "explain_ru": "Неверно: микрофарады не переведены в фарады.",
+          "explain_ky": "Туура эмес: микрофарадалар фарадага которулган эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Энергия конденсатора $W = \\frac{CU^2}{2}$.",
+        "$W = \\frac{2 \\times 10^{-6} \\cdot 9 \\times 10^{4}}{2} = 0.09$ Дж."
+      ],
+      "solution_ky": [
+        "Конденсатордун энергиясы $W = \\frac{CU^2}{2}$.",
+        "$W = \\frac{2 \\times 10^{-6} \\cdot 9 \\times 10^{4}}{2} = 0.09$ Дж."
+      ],
+      "terms": [
+        {
+          "en": "capacitor",
+          "ru": "конденсатор",
+          "ky": "конденсатор"
+        },
+        {
+          "en": "capacitance",
+          "ru": "электроёмкость",
+          "ky": "электр сыйымдуулук"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42395"
+        ]
+      }
+    }
+  ]
+}

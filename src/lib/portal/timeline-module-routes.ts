@@ -1,4 +1,5 @@
 import type { TimelineAppModule } from "./country-timeline.ts";
+import { CSCA_SESSIONS_HREF } from "./csca-path.ts";
 
 /**
  * Маршруты модулей кабинета для ссылок «Пути поступления» (контракт §3 п. 6).
@@ -12,5 +13,6 @@ import type { TimelineAppModule } from "./country-timeline.ts";
  * добавляют модуль одним шагом, иначе пропадёт паритет.
  */
 export const TIMELINE_MODULE_ROUTES: Readonly<Partial<Record<TimelineAppModule, string>>> = Object.freeze({
-  csca: "/portal/csca",
+  // Ссылка шага называется «CSCA: даты сессий и регистрация»: она ведёт к сессиям на вкладке «Об экзамене», а не к урокам.
+  csca: CSCA_SESSIONS_HREF,
 });

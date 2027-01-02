@@ -1,0 +1,139 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-geometrical-optics-011",
+      "topic_key": "m4-geometrical-optics",
+      "syllabus_point": "4.1",
+      "skill": "snells-law",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A ray in air hits the flat surface of a glass block (refractive index 1.5) at an angle of incidence of 30°. What is the sine of the angle of refraction? (sin 30° = 0.50)",
+      "options": [
+        {"id": "a", "label": "0.33", "explain_ru": "Верно: $\\sin r=\\sin 30^\\circ:1.5=0.50:1.5\\approx0.33$.", "explain_ky": "Туура: $\\sin r=\\sin 30^\\circ:1.5=0.50:1.5\\approx0.33$."},
+        {"id": "b", "label": "0.75", "explain_ru": "Неверно: синус умножили на $n$, а при входе в стекло угол уменьшается, нужно делить.", "explain_ky": "Туура эмес: синус $n$ ге көбөйтүлгөн, ал эми айнекке киргенде бурч кичирейет, бөлүү керек."},
+        {"id": "c", "label": "0.50", "explain_ru": "Неверно: луч на границе преломляется, поэтому угол меняется.", "explain_ky": "Туура эмес: нур чекте сынат, ошондуктан бурч өзгөрөт."},
+        {"id": "d", "label": "0.67", "explain_ru": "Неверно: это $1:1.5$, синус угла падения забыли.", "explain_ky": "Туура эмес: бул $1:1.5$, түшүү бурчунун синусу унутулган."}
+      ],
+      "answer_index": 0,
+      "solution_ru": ["Закон преломления: $\\sin i=n\\sin r$.", "$\\sin r=0.50:1.5\\approx0.33$."],
+      "solution_ky": ["Сынуу мыйзамы: $\\sin i=n\\sin r$.", "$\\sin r=0.50:1.5\\approx0.33$."],
+      "terms": [
+        {"en": "angle of incidence", "ru": "угол падения", "ky": "түшүү бурчу"},
+        {"en": "angle of refraction", "ru": "угол преломления", "ky": "сынуу бурчу"},
+        {"en": "refractive index", "ru": "показатель преломления", "ky": "сынуу көрсөткүчү"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-physics-wave-optics-011",
+      "topic_key": "m4-wave-optics",
+      "syllabus_point": "4.2",
+      "skill": "wave-nature-evidence",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Which observation is the clearest evidence that light behaves as a wave?",
+      "options": [
+        {"id": "a", "label": "The photoelectric effect", "explain_ru": "Неверно: фотоэффект, наоборот, показывает свойства частиц (фотонов).", "explain_ky": "Туура эмес: фотоэффект тескерисинче бөлүкчөлүк (фотондук) касиетти көрсөтөт."},
+        {"id": "b", "label": "Light travels in straight lines in air", "explain_ru": "Неверно: прямолинейное распространение можно объяснить и потоком частиц.", "explain_ky": "Туура эмес: түз сызык боюнча таралууну бөлүкчөлөрдүн агымы менен да түшүндүрсө болот."},
+        {"id": "c", "label": "Light is reflected by a mirror", "explain_ru": "Неверно: отражение объясняют и волны, и частицы, это не доказательство волновой природы.", "explain_ky": "Туура эмес: чагылууну толкундар да, бөлүкчөлөр да түшүндүрөт, бул толкундук табияттын далили эмес."},
+        {"id": "d", "label": "Interference and diffraction patterns", "explain_ru": "Верно: чередующиеся светлые и тёмные полосы возникают только при сложении волн.", "explain_ky": "Туура: кезектешкен жарык жана караңгы тилкелер толкундар кошулганда гана пайда болот."}
+      ],
+      "answer_index": 3,
+      "solution_ru": ["Интерференция и дифракция это характерные свойства волн.", "Свет даёт такие картины, значит он ведёт себя как волна."],
+      "solution_ky": ["Интерференция жана дифракция толкундардын мүнөздүү касиеттери.", "Жарык мындай сүрөттөрдү берет, демек ал толкун катары жүрөт."],
+      "terms": [
+        {"en": "wave", "ru": "волна", "ky": "толкун"},
+        {"en": "interference", "ru": "интерференция", "ky": "интерференция"},
+        {"en": "diffraction", "ru": "дифракция", "ky": "дифракция"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "own", "source": null, "modules": []}
+    },
+    {
+      "item_key": "csca-physics-photoelectric-011",
+      "topic_key": "m5-photoelectric",
+      "syllabus_point": "5.1",
+      "skill": "photon-energy-spectrum",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 30,
+      "figure_key": null,
+      "stem_en": "Which of the following kinds of radiation consists of photons with the greatest energy?",
+      "options": [
+        {"id": "a", "label": "Radio waves", "explain_ru": "Неверно: у радиоволн самая низкая частота и самые слабые фотоны.", "explain_ky": "Туура эмес: радиотолкундардын жыштыгы эң төмөн, фотондору эң алсыз."},
+        {"id": "b", "label": "Infrared light", "explain_ru": "Неверно: частота инфракрасного света ниже, чем у видимого.", "explain_ky": "Туура эмес: инфракызыл жарыктын жыштыгы көрүнгөн жарыктыкынан төмөн."},
+        {"id": "c", "label": "X-rays", "explain_ru": "Верно: у рентгеновских лучей самая высокая частота из перечисленных, а $E=hf$.", "explain_ky": "Туура: берилгендердин ичинен рентген нурларынын жыштыгы эң жогору, ал эми $E=hf$."},
+        {"id": "d", "label": "Green light", "explain_ru": "Неверно: энергия фотонов зелёного света в тысячи раз меньше рентгеновских.", "explain_ky": "Туура эмес: жашыл жарыктын фотондорунун энергиясы рентгендикинен миңдеген эсе аз."}
+      ],
+      "answer_index": 2,
+      "solution_ru": ["Энергия фотона $E=hf$ растёт с частотой.", "Из перечисленного наибольшая частота у рентгеновских лучей."],
+      "solution_ky": ["Фотондун энергиясы $E=hf$ жыштыкка жараша өсөт.", "Берилгендердин ичинен эң чоң жыштык рентген нурларында."],
+      "terms": [
+        {"en": "electromagnetic spectrum", "ru": "электромагнитный спектр", "ky": "электромагниттик спектр"},
+        {"en": "X-rays", "ru": "рентгеновские лучи", "ky": "рентген нурлары"},
+        {"en": "infrared", "ru": "инфракрасный", "ky": "инфракызыл"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42563"]}
+    },
+    {
+      "item_key": "csca-physics-atomic-structure-011",
+      "topic_key": "m5-atomic-structure",
+      "syllabus_point": "5.2",
+      "skill": "bohr-radius",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "In the Bohr model of hydrogen, the radius of the orbit with n = 3 is how many times the radius of the orbit with n = 1?",
+      "options": [
+        {"id": "a", "label": "3 times", "explain_ru": "Неверно: радиус пропорционален $n^2$, а не $n$.", "explain_ky": "Туура эмес: радиус $n$ ге эмес, $n^2$ ка пропорционалдуу."},
+        {"id": "b", "label": "9 times", "explain_ru": "Верно: $r_n=n^2r_1$, поэтому $r_3=9r_1$.", "explain_ky": "Туура: $r_n=n^2r_1$, демек $r_3=9r_1$."},
+        {"id": "c", "label": "6 times", "explain_ru": "Неверно: $3^2$ это 9, а не $2\\cdot3$.", "explain_ky": "Туура эмес: $3^2$ 9 га барабар, $2\\cdot3$ эмес."},
+        {"id": "d", "label": "27 times", "explain_ru": "Неверно: зависимость квадратичная, а не кубическая.", "explain_ky": "Туура эмес: көз карандылык квадраттык, кубдук эмес."}
+      ],
+      "answer_index": 1,
+      "solution_ru": ["В модели Бора $r_n=n^2r_1$.", "$r_3:r_1=3^2=9$."],
+      "solution_ky": ["Бордун моделинде $r_n=n^2r_1$.", "$r_3:r_1=3^2=9$."],
+      "terms": [
+        {"en": "Bohr model", "ru": "модель Бора", "ky": "Бордун модели"},
+        {"en": "orbit radius", "ru": "радиус орбиты", "ky": "орбитанын радиусу"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42596"]}
+    },
+    {
+      "item_key": "csca-physics-nuclear-011",
+      "topic_key": "m5-nuclear",
+      "syllabus_point": "5.3",
+      "skill": "isotopes",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 30,
+      "figure_key": null,
+      "stem_en": "Which pair of nuclei are isotopes of the same element? (A is the mass number, Z is the atomic number)",
+      "options": [
+        {"id": "a", "label": "A = 14, Z = 6 and A = 14, Z = 7", "explain_ru": "Неверно: у них разное $Z$, это разные элементы.", "explain_ky": "Туура эмес: алардын $Z$ и ар башка, булар ар башка элементтер."},
+        {"id": "b", "label": "A = 35, Z = 17 and A = 37, Z = 17", "explain_ru": "Верно: одинаковое $Z$ и разные массовые числа, это изотопы хлора.", "explain_ky": "Туура: $Z$ бирдей, массалык сандары ар башка, булар хлордун изотоптору."},
+        {"id": "c", "label": "A = 40, Z = 18 and A = 40, Z = 20", "explain_ru": "Неверно: массовое число одинаково, но элементы разные (аргон и кальций).", "explain_ky": "Туура эмес: массалык саны бирдей, бирок элементтер ар башка (аргон жана кальций)."},
+        {"id": "d", "label": "A = 23, Z = 11 and A = 24, Z = 12", "explain_ru": "Неверно: атомные номера различаются, это натрий и магний.", "explain_ky": "Туура эмес: атомдук номерлери ар башка, булар натрий менен магний."}
+      ],
+      "answer_index": 1,
+      "solution_ru": ["Изотопы имеют одно и то же $Z$, но разное $A$.", "Это пара с $Z=17$ и $A=35$, $A=37$."],
+      "solution_ky": ["Изотоптордун $Z$ и бирдей, $A$ сы ар башка.", "Бул $Z=17$, $A=35$ жана $A=37$ болгон жуп."],
+      "terms": [
+        {"en": "isotope", "ru": "изотоп", "ky": "изотоп"},
+        {"en": "mass number", "ru": "массовое число", "ky": "массалык сан"},
+        {"en": "atomic number", "ru": "атомный номер", "ky": "атомдук номер"}
+      ],
+      "status": "draft",
+      "origin": {"mode": "adapted", "source": "openstax-college-physics-2e", "modules": ["m42631"]}
+    }
+  ]
+}

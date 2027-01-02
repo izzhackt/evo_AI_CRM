@@ -1,0 +1,265 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-lab-safety-011",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "lab-conduct",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which of the following is a correct and safe laboratory action?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Holding your nose over the mouth of a test tube to smell a gas",
+          "explain_ru": "Неверно: так можно вдохнуть много ядовитого газа.",
+          "explain_ky": "Туура эмес: мындай ыкмада уулуу газды көп жутуп алууга болот."
+        },
+        {
+          "id": "b",
+          "label": "Heating a test tube with its mouth pointing at yourself",
+          "explain_ru": "Неверно: кипящая жидкость может выплеснуться прямо в лицо.",
+          "explain_ky": "Туура эмес: кайнаган суюктук түз бетке чачырашы мүмкүн."
+        },
+        {
+          "id": "c",
+          "label": "Blowing out an alcohol lamp after use",
+          "explain_ru": "Неверно: спиртовку не задувают: пламя может уйти внутрь; её накрывают колпачком.",
+          "explain_ky": "Туура эмес: спирт лампасын үйлөп өчүрбөйт: жалын ичине кирип кетиши мүмкүн; аны капкагы менен жабат."
+        },
+        {
+          "id": "d",
+          "label": "Wafting a little of the gas towards your nose with your hand",
+          "explain_ru": "Верно: ладонью подгоняют немного газа и нюхают осторожно, издалека.",
+          "explain_ky": "Туура: алакан менен бир аз газды желпип, алыстан этият жыттайт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "В лаборатории избегают прямого контакта с веществами и огнём.",
+        "Запах проверяют, подгоняя газ ладонью, а не поднося нос к горлышку."
+      ],
+      "solution_ky": [
+        "Лабораторияда заттар жана от менен түз байланыштан качышат.",
+        "Жытты мурунду идиштин оозуна такап эмес, алакан менен желпип текшеришет."
+      ],
+      "terms": [
+        {
+          "en": "waft",
+          "ru": "подгонять ладонью",
+          "ky": "алакан менен желпүү"
+        },
+        {
+          "en": "alcohol lamp",
+          "ru": "спиртовка",
+          "ky": "спирт лампасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-011",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "chlorine-test",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which test identifies chlorine gas?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It turns damp starch-iodide paper blue",
+          "explain_ru": "Верно: Cl₂ вытесняет йод, и крахмал синеет: Cl₂ + 2KI → 2KCl + I₂.",
+          "explain_ky": "Туура: Cl₂ йодду сүрүп чыгарат, крахмал көгөрөт: Cl₂ + 2KI → 2KCl + I₂."
+        },
+        {
+          "id": "b",
+          "label": "It turns damp red litmus paper permanently blue",
+          "explain_ru": "Неверно: красную бумагу синят основные газы; хлор обесцвечивает бумагу, а не синит.",
+          "explain_ky": "Туура эмес: кызыл кагазды негиздик газдар көгөртөт; хлор кагазды көгөртпөйт, түссүздөндүрөт."
+        },
+        {
+          "id": "c",
+          "label": "It makes a glowing splint burst into flame",
+          "explain_ru": "Неверно: так проверяют кислород.",
+          "explain_ky": "Туура эмес: ушундай жол менен кычкылтек текшерилет."
+        },
+        {
+          "id": "d",
+          "label": "It burns with a squeaky pop",
+          "explain_ru": "Неверно: так проверяют водород.",
+          "explain_ky": "Туура эмес: ушундай жол менен суутек текшерилет."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Хлор сильный окислитель: он окисляет I⁻ до I₂.",
+        "Йод с крахмалом даёт синий цвет: Cl₂ + 2KI → 2KCl + I₂."
+      ],
+      "solution_ky": [
+        "Хлор күчтүү кычкылдандыргыч: ал I⁻ иондорун I₂ге чейин кычкылдандырат.",
+        "Йод крахмал менен көк түс берет: Cl₂ + 2KI → 2KCl + I₂."
+      ],
+      "terms": [
+        {
+          "en": "starch-iodide paper",
+          "ru": "крахмал-йодидная бумага",
+          "ky": "крахмал-йодид кагазы"
+        },
+        {
+          "en": "chlorine",
+          "ru": "хлор",
+          "ky": "хлор"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-separation-011",
+      "topic_key": "m4-separation",
+      "syllabus_point": "4.3",
+      "skill": "sublimation",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Which method separates iodine from a dry mixture of iodine and sodium chloride?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Filtration",
+          "explain_ru": "Неверно: оба вещества твёрдые, фильтр их не разделит.",
+          "explain_ky": "Туура эмес: эки зат тең катуу, чыпка аларды бөлбөйт."
+        },
+        {
+          "id": "b",
+          "label": "Separating funnel",
+          "explain_ru": "Неверно: она разделяет только жидкости.",
+          "explain_ky": "Туура эмес: ал суюктуктарды гана бөлөт."
+        },
+        {
+          "id": "c",
+          "label": "Gentle heating and condensing the vapour on a cold surface",
+          "explain_ru": "Верно: I₂ возгоняется, а NaCl остаётся.",
+          "explain_ky": "Туура: I₂ сублимацияланат, NaCl калат."
+        },
+        {
+          "id": "d",
+          "label": "Strong heating to distil off the sodium chloride",
+          "explain_ru": "Неверно: NaCl кипит лишь при очень высокой температуре, а йод улетит первым.",
+          "explain_ky": "Туура эмес: NaCl өтө жогорку температурада гана кайнайт, ал эми йод биринчи учуп кетет."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Йод легко возгоняется при нагревании, NaCl нет.",
+        "Пары I₂ оседают на холодной поверхности кристаллами."
+      ],
+      "solution_ky": [
+        "Йод ысытканда оңой сублимацияланат, NaCl сублимацияланбайт.",
+        "I₂ буулары муздак бетке кристалл болуп чөгөт."
+      ],
+      "terms": [
+        {
+          "en": "sublimation",
+          "ru": "сублимация (возгонка)",
+          "ky": "сублимация"
+        },
+        {
+          "en": "iodine",
+          "ru": "иод",
+          "ky": "йод"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68768"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-industry-011",
+      "topic_key": "m4-industry",
+      "syllabus_point": "4.4",
+      "skill": "aluminium-production",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which metal is made industrially by electrolysis of its oxide dissolved in a molten salt?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Iron",
+          "explain_ru": "Неверно: железо получают в домне, восстанавливая оксид угарным газом.",
+          "explain_ky": "Туура эмес: темирди домна мешинде кычкылын ис газы менен калыбына келтирип алышат."
+        },
+        {
+          "id": "b",
+          "label": "Aluminium",
+          "explain_ru": "Верно: Al₂O₃ растворяют в расплавленном криолите и подвергают электролизу.",
+          "explain_ky": "Туура: Al₂O₃ балкытылган криолитте эритип, электролиздешет."
+        },
+        {
+          "id": "c",
+          "label": "Copper",
+          "explain_ru": "Неверно: медь получают из сульфидных руд плавкой, а электролизом очищают.",
+          "explain_ky": "Туура эмес: жезди сульфид кендеринен эритип алышат, электролиз менен тазалашат."
+        },
+        {
+          "id": "d",
+          "label": "Zinc",
+          "explain_ru": "Неверно: цинк получают восстановлением оксида или электролизом водного раствора, а не расплава.",
+          "explain_ky": "Туура эмес: цинкти кычкылын калыбына келтирип же суудагы эритменин электролизи менен алышат, балкыма менен эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Алюминий очень активен и коксом не восстанавливается.",
+        "Его получают электролизом Al₂O₃ в расплаве криолита: 2Al₂O₃ → 4Al + 3O₂↑."
+      ],
+      "solution_ky": [
+        "Алюминий абдан активдүү, аны кокс менен калыбына келтирүүгө болбойт.",
+        "Ал балкытылган криолиттеги Al₂O₃ электролизи менен алынат: 2Al₂O₃ → 4Al + 3O₂↑."
+      ],
+      "terms": [
+        {
+          "en": "cryolite",
+          "ru": "криолит",
+          "ky": "криолит"
+        },
+        {
+          "en": "molten salt",
+          "ru": "расплавленная соль",
+          "ky": "балкытылган туз"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68830"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,611 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-reaction-rate-001",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "average-rate",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The concentration of a reactant falls from 0.80 mol/L to 0.50 mol/L in 60 s. What is the average rate at which it is consumed?",
+   "options": [
+    {
+     "id": "a",
+     "label": "5.0×10⁻³ mol/(L·s)",
+     "explain_ru": "Верно: изменение концентрации 0.30 моль/л делят на 60 с.",
+     "explain_ky": "Туура: концентрациянын 0.30 моль/л өзгөрүшү 60 с ка бөлүнөт."
+    },
+    {
+     "id": "b",
+     "label": "1.3×10⁻² mol/(L·s)",
+     "explain_ru": "Неверно: на время разделили начальную концентрацию, а не её изменение.",
+     "explain_ky": "Туура эмес: убакытка концентрациянын өзгөрүшү эмес, баштапкы мааниси бөлүнгөн."
+    },
+    {
+     "id": "c",
+     "label": "8.3×10⁻³ mol/(L·s)",
+     "explain_ru": "Неверно: на время разделили конечную концентрацию, а нужна разность.",
+     "explain_ky": "Туура эмес: убакытка акыркы концентрация бөлүнгөн, а айырма керек."
+    },
+    {
+     "id": "d",
+     "label": "0.30 mol/(L·s)",
+     "explain_ru": "Неверно: это только изменение концентрации, на время его не разделили.",
+     "explain_ky": "Туура эмес: бул концентрациянын өзгөрүшү гана, ал убакытка бөлүнгөн эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Изменение концентрации: 0.80 − 0.50 = 0.30 моль/л.",
+    "Средняя скорость: 0.30/60 = 5.0·10⁻³ моль/(л·с)."
+   ],
+   "solution_ky": [
+    "Концентрациянын өзгөрүшү: 0.80 − 0.50 = 0.30 моль/л.",
+    "Орточо ылдамдык: 0.30/60 = 5.0·10⁻³ моль/(л·с)."
+   ],
+   "terms": [
+    {
+     "en": "average rate",
+     "ru": "средняя скорость",
+     "ky": "орточо ылдамдык"
+    },
+    {
+     "en": "concentration",
+     "ru": "концентрация",
+     "ky": "концентрация"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68786"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-002",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "collision-theory",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "According to collision theory, which collisions between reactant molecules lead to a reaction?",
+   "options": [
+    {
+     "id": "a",
+     "label": "every collision between reactant molecules",
+     "explain_ru": "Неверно: многие частицы просто отскакивают: столкновений гораздо больше, чем реакций.",
+     "explain_ky": "Туура эмес: көп бөлүкчөлөр жөн эле кайра серпилет: кагылышуу реакциядан алда канча көп."
+    },
+    {
+     "id": "b",
+     "label": "those with energy of at least Ea and a suitable orientation",
+     "explain_ru": "Верно: нужна и достаточная энергия, и подходящее расположение частиц.",
+     "explain_ky": "Туура: жетиштүү энергия да, бөлүкчөлөрдүн ылайыктуу жайгашуусу да керек."
+    },
+    {
+     "id": "c",
+     "label": "any with energy of at least Ea, whatever the orientation",
+     "explain_ru": "Неверно: одной энергии мало: при неудачной ориентации связи не перестраиваются.",
+     "explain_ky": "Туура эмес: энергия гана жетишсиз: багыт туура эмес болсо, байланыштар кайра түзүлбөйт."
+    },
+    {
+     "id": "d",
+     "label": "only those that happen on a catalyst surface",
+     "explain_ru": "Неверно: реакции идут и без катализатора, он лишь облегчает путь.",
+     "explain_ky": "Туура эмес: реакциялар катализаторсуз да жүрөт, ал жолду гана жеңилдетет."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Эффективным называют соударение, которое приводит к продуктам.",
+    "Для этого нужны энергия не меньше Ea и правильная ориентация."
+   ],
+   "solution_ky": [
+    "Продуктуларга алып келген кагылышуу натыйжалуу деп аталат.",
+    "Ал үчүн Ea дан кем эмес энергия жана туура багыт керек."
+   ],
+   "terms": [
+    {
+     "en": "effective collision",
+     "ru": "эффективное соударение",
+     "ky": "натыйжалуу кагылышуу"
+    },
+    {
+     "en": "activation energy",
+     "ru": "энергия активации",
+     "ky": "активдештирүү энергиясы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68793"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-003",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "relative-rates",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "In the reaction 2N₂O₅ → 4NO₂ + O₂, O₂ forms at a rate of 1.0×10⁻² mol/(L·s). At what rate is N₂O₅ consumed?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.0×10⁻² mol/(L·s)",
+     "explain_ru": "Неверно: скорости равны только при одинаковых коэффициентах.",
+     "explain_ky": "Туура эмес: ылдамдыктар коэффициенттер бирдей болгондо гана барабар."
+    },
+    {
+     "id": "b",
+     "label": "5.0×10⁻³ mol/(L·s)",
+     "explain_ru": "Неверно: коэффициент 2 перевернули: N₂O₅ расходуется быстрее, чем образуется O₂.",
+     "explain_ky": "Туура эмес: 2 коэффициенти тескери колдонулган: N₂O₅ O₂ пайда болгондон тезирээк сарпталат."
+    },
+    {
+     "id": "c",
+     "label": "4.0×10⁻² mol/(L·s)",
+     "explain_ru": "Неверно: это скорость образования NO₂, а не расхода N₂O₅.",
+     "explain_ky": "Туура эмес: бул N₂O₅ сарпталышы эмес, NO₂ пайда болуу ылдамдыгы."
+    },
+    {
+     "id": "d",
+     "label": "2.0×10⁻² mol/(L·s)",
+     "explain_ru": "Верно: на 1 моль O₂ расходуется 2 моль N₂O₅, значит скорость вдвое больше.",
+     "explain_ky": "Туура: 1 моль O₂ үчүн 2 моль N₂O₅ сарпталат, демек ылдамдык эки эсе чоң."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Скорости связаны коэффициентами: v(N₂O₅)/2 = v(O₂)/1.",
+    "Значит v(N₂O₅) = 2·1.0·10⁻² = 2.0·10⁻² моль/(л·с)."
+   ],
+   "solution_ky": [
+    "Ылдамдыктар коэффициенттер аркылуу байланышкан: v(N₂O₅)/2 = v(O₂)/1.",
+    "Демек v(N₂O₅) = 2·1.0·10⁻² = 2.0·10⁻² моль/(л·с)."
+   ],
+   "terms": [
+    {
+     "en": "rate of consumption",
+     "ru": "скорость расхода",
+     "ky": "сарпталуу ылдамдыгы"
+    },
+    {
+     "en": "stoichiometric coefficient",
+     "ru": "стехиометрический коэффициент",
+     "ky": "стехиометриялык коэффициент"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68786"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-004",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "rate-factors",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Equal masses of CaCO₃ react with excess HCl solution. In which experiment is the initial rate the highest?",
+   "options": [
+    {
+     "id": "a",
+     "label": "lumps, 1.0 mol/L HCl, 20 °C",
+     "explain_ru": "Неверно: крупные куски, самая низкая концентрация и температура: это самый медленный опыт.",
+     "explain_ky": "Туура эмес: чоң кесектер, эң төмөнкү концентрация жана температура: бул эң жай тажрыйба."
+    },
+    {
+     "id": "b",
+     "label": "powder, 1.0 mol/L HCl, 20 °C",
+     "explain_ru": "Неверно: порошок помогает, но концентрацию и температуру тоже можно повысить.",
+     "explain_ky": "Туура эмес: порошок жардам берет, бирок концентрацияны жана температураны да жогорулатса болот."
+    },
+    {
+     "id": "c",
+     "label": "powder, 2.0 mol/L HCl, 40 °C",
+     "explain_ru": "Верно: большая поверхность, высокая концентрация и температура вместе дают самую большую скорость.",
+     "explain_ky": "Туура: чоң бет, жогорку концентрация жана температура чогуу эң чоң ылдамдыкты берет."
+    },
+    {
+     "id": "d",
+     "label": "lumps, 2.0 mol/L HCl, 20 °C",
+     "explain_ru": "Неверно: концентрация выше, но поверхность кусков мала и температура низкая.",
+     "explain_ky": "Туура эмес: концентрация жогору, бирок кесектердин бети кичине жана температура төмөн."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Скорость растёт с поверхностью, концентрацией и температурой.",
+    "Только в одном опыте все три фактора максимальны: порошок, 2.0 моль/л, 40 °C."
+   ],
+   "solution_ky": [
+    "Ылдамдык беттин аянты, концентрация жана температура менен өсөт.",
+    "Бир гана тажрыйбада үч фактордун баары эң чоң: порошок, 2.0 моль/л, 40 °C."
+   ],
+   "terms": [
+    {
+     "en": "surface area",
+     "ru": "площадь поверхности",
+     "ky": "беттик аянт"
+    },
+    {
+     "en": "concentration",
+     "ru": "концентрация",
+     "ky": "концентрация"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68787"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-005",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "rate-law",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "For A + B → C the initial rates in mol/(L·s) are: 2.0×10⁻³ at [A] = 0.10, [B] = 0.10; 8.0×10⁻³ at [A] = 0.20, [B] = 0.10; 4.0×10⁻³ at [A] = 0.10, [B] = 0.20 (mol/L). What is the rate law?",
+   "options": [
+    {
+     "id": "a",
+     "label": "rate = k[A][B]",
+     "explain_ru": "Неверно: при удвоении [A] скорость выросла в 4 раза, а не в 2.",
+     "explain_ky": "Туура эмес: [A] эки эселенгенде ылдамдык 2 эмес, 4 эсе өстү."
+    },
+    {
+     "id": "b",
+     "label": "rate = k[A]²[B]",
+     "explain_ru": "Верно: удвоение [A] даёт в 4 раза большую скорость (порядок 2), удвоение [B] в 2 раза (порядок 1).",
+     "explain_ky": "Туура: [A] эки эселенсе ылдамдык 4 эсе (тартип 2), [B] эки эселенсе 2 эсе (тартип 1) өсөт."
+    },
+    {
+     "id": "c",
+     "label": "rate = k[A][B]²",
+     "explain_ru": "Неверно: порядки перепутаны: квадрат относится к A.",
+     "explain_ky": "Туура эмес: тартиптер алмашып калган: квадрат A затына таандык."
+    },
+    {
+     "id": "d",
+     "label": "rate = k[A]²[B]²",
+     "explain_ru": "Неверно: удвоение [B] увеличило скорость только в 2 раза, порядок по B равен 1.",
+     "explain_ky": "Туура эмес: [B] эки эселенгенде ылдамдык 2 гана эсе өстү, B боюнча тартип 1."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Опыты 1 и 2: [B] постоянна, [A] удвоилась, скорость выросла в 4 раза: порядок по A равен 2.",
+    "Опыты 1 и 3: [A] постоянна, [B] удвоилась, скорость выросла в 2 раза: порядок по B равен 1.",
+    "Значит rate = k[A]²[B]."
+   ],
+   "solution_ky": [
+    "1 жана 2-тажрыйба: [B] туруктуу, [A] эки эселенди, ылдамдык 4 эсе өстү: A боюнча тартип 2.",
+    "1 жана 3-тажрыйба: [A] туруктуу, [B] эки эселенди, ылдамдык 2 эсе өстү: B боюнча тартип 1.",
+    "Демек rate = k[A]²[B]."
+   ],
+   "terms": [
+    {
+     "en": "initial rate",
+     "ru": "начальная скорость",
+     "ky": "баштапкы ылдамдык"
+    },
+    {
+     "en": "rate law",
+     "ru": "кинетическое уравнение",
+     "ky": "кинетикалык теңдеме"
+    },
+    {
+     "en": "reaction order",
+     "ru": "порядок реакции",
+     "ky": "реакциянын тартиби"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68789"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-006",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "temperature-coefficient",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The rate of a reaction doubles for every 10 °C rise in temperature. By what factor does the rate increase when the temperature is raised from 20 °C to 50 °C?",
+   "options": [
+    {
+     "id": "a",
+     "label": "3",
+     "explain_ru": "Неверно: это число десятиградусных шагов, а скорость растёт в 2 раза на каждом.",
+     "explain_ky": "Туура эмес: бул он градустук кадамдардын саны, ал эми ылдамдык ар кадамда 2 эсе өсөт."
+    },
+    {
+     "id": "b",
+     "label": "6",
+     "explain_ru": "Неверно: коэффициенты перемножают, а не складывают: 2·3 неверно.",
+     "explain_ky": "Туура эмес: коэффициенттер кошулбайт, көбөйтүлөт: 2·3 туура эмес."
+    },
+    {
+     "id": "c",
+     "label": "16",
+     "explain_ru": "Неверно: шагов три (20-30, 30-40, 40-50), а не четыре.",
+     "explain_ky": "Туура эмес: кадамдар төртөө эмес, үчөө (20-30, 30-40, 40-50)."
+    },
+    {
+     "id": "d",
+     "label": "8",
+     "explain_ru": "Верно: три шага по 10 °C: 2³ = 8.",
+     "explain_ky": "Туура: 10 °C дан үч кадам: 2³ = 8."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Разность температур 30 °C это три шага по 10 °C.",
+    "Скорость растёт в 2³ = 8 раз."
+   ],
+   "solution_ky": [
+    "Температуралардын 30 °C айырмасы 10 °C дан үч кадам.",
+    "Ылдамдык 2³ = 8 эсе өсөт."
+   ],
+   "terms": [
+    {
+     "en": "temperature coefficient",
+     "ru": "температурный коэффициент",
+     "ky": "температуралык коэффициент"
+    },
+    {
+     "en": "reaction rate",
+     "ru": "скорость реакции",
+     "ky": "реакциянын ылдамдыгы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68787"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-007",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "energy-profile",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": "reaction-rate-energy-levels",
+   "stem_en": "The diagram shows the energy of a reaction in kJ/mol. What is the activation energy of the reverse reaction?",
+   "options": [
+    {
+     "id": "a",
+     "label": "30 kJ/mol",
+     "explain_ru": "Неверно: это разность энергий реагентов и продуктов, то есть величина ΔH.",
+     "explain_ky": "Туура эмес: бул реагенттер менен продуктулардын энергия айырмасы, башкача айтканда ΔH чоңдугу."
+    },
+    {
+     "id": "b",
+     "label": "80 kJ/mol",
+     "explain_ru": "Неверно: это энергия активации прямой реакции: 130 − 50.",
+     "explain_ky": "Туура эмес: бул түз реакциянын активдештирүү энергиясы: 130 − 50."
+    },
+    {
+     "id": "c",
+     "label": "110 kJ/mol",
+     "explain_ru": "Верно: обратная реакция начинается от продуктов: 130 − 20 = 110.",
+     "explain_ky": "Туура: тескери реакция продуктулардан башталат: 130 − 20 = 110."
+    },
+    {
+     "id": "d",
+     "label": "130 kJ/mol",
+     "explain_ru": "Неверно: энергию активации считают от уровня исходных для этого направления веществ, а не от нуля.",
+     "explain_ky": "Туура эмес: активдештирүү энергиясы нөлдөн эмес, ошол багыттагы баштапкы заттардын деңгээлинен эсептелет."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Энергия активации: разность между вершиной барьера и уровнем исходных веществ.",
+    "Для обратной реакции исходные вещества это продукты на уровне 20: 130 − 20 = 110 кДж/моль."
+   ],
+   "solution_ky": [
+    "Активдештирүү энергиясы: тоскоолдуктун чокусу менен баштапкы заттардын деңгээлинин айырмасы.",
+    "Тескери реакцияда баштапкы заттар 20 деңгээлиндеги продуктулар: 130 − 20 = 110 кДж/моль."
+   ],
+   "terms": [
+    {
+     "en": "activation energy",
+     "ru": "энергия активации",
+     "ky": "активдештирүү энергиясы"
+    },
+    {
+     "en": "reverse reaction",
+     "ru": "обратная реакция",
+     "ky": "тескери реакция"
+    },
+    {
+     "en": "enthalpy change",
+     "ru": "изменение энтальпии",
+     "ky": "энтальпиянын өзгөрүшү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68795"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-008",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "volume-effect",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "For 2NO(g) + O₂(g) → 2NO₂(g), rate = k[NO]²[O₂]. The volume of the vessel is halved at constant temperature. How does the initial rate change?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It doubles",
+     "explain_ru": "Неверно: при уменьшении объёма вдвое растут обе концентрации, а порядок по NO равен 2.",
+     "explain_ky": "Туура эмес: көлөм эки эсе азайганда эки концентрация тең өсөт, NO боюнча тартип 2."
+    },
+    {
+     "id": "b",
+     "label": "It becomes 4 times larger",
+     "explain_ru": "Неверно: учтён только квадрат [NO], а концентрация O₂ тоже удвоилась.",
+     "explain_ky": "Туура эмес: [NO] квадраты гана эске алынган, ал эми O₂ концентрациясы да эки эселенген."
+    },
+    {
+     "id": "c",
+     "label": "It does not change",
+     "explain_ru": "Неверно: количества веществ те же, но скорость зависит от концентраций.",
+     "explain_ky": "Туура эмес: заттардын саны ошол эле, бирок ылдамдык концентрацияга көз каранды."
+    },
+    {
+     "id": "d",
+     "label": "It becomes 8 times larger",
+     "explain_ru": "Верно: обе концентрации удваиваются: 2²·2 = 8.",
+     "explain_ky": "Туура: эки концентрация тең эки эселенет: 2²·2 = 8."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Объём вдвое меньше: все концентрации газов вдвое больше.",
+    "rate = k(2[NO])²(2[O₂]) = 8k[NO]²[O₂]."
+   ],
+   "solution_ky": [
+    "Көлөм эки эсе аз: газдардын бардык концентрациясы эки эсе чоң.",
+    "rate = k(2[NO])²(2[O₂]) = 8k[NO]²[O₂]."
+   ],
+   "terms": [
+    {
+     "en": "rate law",
+     "ru": "кинетическое уравнение",
+     "ky": "кинетикалык теңдеме"
+    },
+    {
+     "en": "volume",
+     "ru": "объём",
+     "ky": "көлөм"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68789"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-009",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "temperature-effect",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Why does raising the temperature by 10 °C usually increase the rate of a reaction several times?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The activation energy becomes smaller",
+     "explain_ru": "Неверно: энергия активации от температуры практически не зависит, меняется доля энергичных молекул.",
+     "explain_ky": "Туура эмес: активдештирүү энергиясы температурадан дээрлик көз каранды эмес, энергиялуу молекулалардын үлүшү өзгөрөт."
+    },
+    {
+     "id": "b",
+     "label": "Far more molecules reach the energy Ea",
+     "explain_ru": "Верно: заметно растёт доля молекул с энергией не меньше Ea, значит больше эффективных соударений.",
+     "explain_ky": "Туура: энергиясы Ea дан кем эмес молекулалардын үлүшү кыйла өсөт, демек натыйжалуу кагылышуулар көбөйөт."
+    },
+    {
+     "id": "c",
+     "label": "The collisions become twice as frequent at the same energies",
+     "explain_ru": "Неверно: частота соударений растёт лишь на несколько процентов, этого мало.",
+     "explain_ky": "Туура эмес: кагылышуулардын жыштыгы бир нече пайызга гана өсөт, бул аз."
+    },
+    {
+     "id": "d",
+     "label": "The enthalpy change of the reaction becomes larger",
+     "explain_ru": "Неверно: ΔH связана с энергией веществ и на скорость не влияет.",
+     "explain_ky": "Туура эмес: ΔH заттардын энергиясына байланыштуу жана ылдамдыкка таасир этпейт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "При нагревании растёт средняя энергия молекул.",
+    "Доля молекул, способных преодолеть барьер Ea, увеличивается намного сильнее, чем число соударений."
+   ],
+   "solution_ky": [
+    "Ысытканда молекулалардын орточо энергиясы өсөт.",
+    "Ea тоскоолдугун жеңе алган молекулалардын үлүшү кагылышуулардын санынан алда канча күчтүү өсөт."
+   ],
+   "terms": [
+    {
+     "en": "activation energy",
+     "ru": "энергия активации",
+     "ky": "активдештирүү энергиясы"
+    },
+    {
+     "en": "fraction of molecules",
+     "ru": "доля молекул",
+     "ky": "молекулалардын үлүшү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68793"
+    ]
+   }
+  }
+ ]
+}

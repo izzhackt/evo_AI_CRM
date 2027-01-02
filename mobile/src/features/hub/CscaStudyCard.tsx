@@ -1,6 +1,6 @@
 // Карточка CSCA на «Учёбе» (новый вид, 30.11.2026): шапка-переход в раздел (название с шевроном, дата и отсчёт до выбранного
 // студентом экзамена, без выбора - до ближайшего), блок «План до экзамена» (этап, пройденные темы, полоса) и кнопки: главная с
-// подписью «Следующего шага» раздела («Начать тест», «Продолжить»…) и «Повторить ошибки» - только когда на сегодня есть что
+// шагом раздела («Начать», «Продолжить») и «Повторить ошибки» - только когда на сегодня есть что
 // повторять. Чтение то же, что у раздела и карточки «Главной» (`learning_track_home_v1`). Не прочиталось - остаётся шапка-переход:
 // ошибку покажет сам раздел.
 import { NotebookPen, Redo2 } from "lucide-react-native";
@@ -10,10 +10,9 @@ import { useCscaHome } from "@/api/queries";
 import { cscaStudyView } from "@/features/hub/study-model";
 import { PrimaryButton, SecondaryButton } from "@/features/hub/controls";
 import { Chevron, HubCard, IconTile, ProgressLine, font } from "@/features/hub/parts";
-import { openNextStep } from "@/features/learning/csca/LessonsView";
-import { CSCA_TOPICS_FALLBACK } from "@/features/learning/csca/routes";
+import { CSCA_TOPICS_FALLBACK, openNextStep } from "@/features/learning/csca/routes";
 import { useLang } from "@/i18n/LangProvider";
-import { useOpenSection, useResetSection } from "@/shell/open-section";
+import { useEnterSection, useOpenSection } from "@/shell/open-section";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Skeleton } from "@/ui/CardParts";
 import { Text } from "@/ui/Text";
@@ -26,11 +25,8 @@ export function CscaStudyCard() {
   const data = home.data;
   // Раздел и шаг занятий - с начала стека CSCA: прежний урок не остаётся под новым, «назад» ведёт на главную CSCA.
   const openSection = useOpenSection();
-  const resetSection = useResetSection();
-  const openStep = (step: Parameters<typeof openNextStep>[0]) => {
-    resetSection("csca");
-    openNextStep(step);
-  };
+  const enterSection = useEnterSection();
+  const openStep = (step: Parameters<typeof openNextStep>[0]) => enterSection("csca", () => openNextStep(step));
   const view = data ? cscaStudyView(data, lang, c, { exam: m("shell.studyExam"), toExam: m("shell.studyToExam"), topicsDone: m("shell.studyTopicsDone") }) : null;
   // Без трека (программа не опубликована) плана и кнопок нет: шапка с датой экзамена, раздел сам скажет «Занятия готовятся».
   const plan = data !== undefined && data.modules.length > 0 && view !== null;

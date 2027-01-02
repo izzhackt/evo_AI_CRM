@@ -1,0 +1,595 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-momentum-001",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "impulse-gives-speed",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A 0.5 kg object starts from rest. A constant net force of 10 N acts on it for 0.2 s. What is its final speed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2.0 m/s",
+          "explain_ru": "Неверно: это импульс силы FΔt = 2 Н·с, его нужно ещё разделить на массу.",
+          "explain_ky": "Туура эмес: бул күч импульсу FΔt = 2 Н·с, аны дагы массага бөлүү керек."
+        },
+        {
+          "id": "b",
+          "label": "20 m/s",
+          "explain_ru": "Неверно: это ускорение F/m = 20 м/с², а не скорость.",
+          "explain_ky": "Туура эмес: бул F/m = 20 м/с² ылдамдануусу, ылдамдык эмес."
+        },
+        {
+          "id": "c",
+          "label": "4.0 m/s",
+          "explain_ru": "Верно: FΔt = 2 Н·с равно mv, значит, v = 2/0.5 = 4 м/с.",
+          "explain_ky": "Туура: FΔt = 2 Н·с mv көбөйтүндүсүнө барабар, демек v = 2/0.5 = 4 м/с."
+        },
+        {
+          "id": "d",
+          "label": "1.0 m/s",
+          "explain_ru": "Неверно: импульс умножили на массу, а нужно разделить.",
+          "explain_ky": "Туура эмес: импульс массага көбөйтүлгөн, ал эми бөлүү керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Импульс силы: $F\\Delta t=10\\cdot0.2=2$ Н·с.",
+        "Он равен изменению импульса: $mv-0=2$.",
+        "$v=\\frac{2}{0.5}=4$ м/с."
+      ],
+      "solution_ky": [
+        "Күч импульсу: $F\\Delta t=10\\cdot0.2=2$ Н·с.",
+        "Ал импульстун өзгөрүшүнө барабар: $mv-0=2$.",
+        "$v=\\frac{2}{0.5}=4$ м/с."
+      ],
+      "terms": [
+        {
+          "en": "impulse",
+          "ru": "импульс силы",
+          "ky": "күч импульсу"
+        },
+        {
+          "en": "momentum",
+          "ru": "импульс",
+          "ky": "импульс"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-002",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "stick-together-speed",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A 2 kg cart moving at 6 m/s on a smooth straight track hits a 4 kg cart at rest and sticks to it. What is their speed after the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2.0 m/s",
+          "explain_ru": "Верно: импульс сохраняется: 2·6 = (2 + 4)v, значит, v = 2 м/с.",
+          "explain_ky": "Туура: импульс сакталат: 2·6 = (2 + 4)v, демек v = 2 м/с."
+        },
+        {
+          "id": "b",
+          "label": "3.5 m/s",
+          "explain_ru": "Неверно: так вышло бы при сохранении кинетической энергии, но при слипании она теряется.",
+          "explain_ky": "Туура эмес: кинетикалык энергия сакталса ушундай чыкмак, бирок жабышканда ал жоголот."
+        },
+        {
+          "id": "c",
+          "label": "3.0 m/s",
+          "explain_ru": "Неверно: массу первой тележки забыли: двигаются обе, их масса 6 кг.",
+          "explain_ky": "Туура эмес: биринчи арабачанын массасы калып калган: экөө тең кыймылдайт, массасы 6 кг."
+        },
+        {
+          "id": "d",
+          "label": "6.0 m/s",
+          "explain_ru": "Неверно: скорость не остаётся прежней: тот же импульс делится на большую массу.",
+          "explain_ky": "Туура эмес: ылдамдык мурункудай калбайт: ошол эле импульс чоңураак массага туура келет."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Импульс сохраняется: $2\\cdot6=(2+4)v$.",
+        "$v=\\frac{12}{6}=2$ м/с."
+      ],
+      "solution_ky": [
+        "Импульс сакталат: $2\\cdot6=(2+4)v$.",
+        "$v=\\frac{12}{6}=2$ м/с."
+      ],
+      "terms": [
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        },
+        {
+          "en": "perfectly inelastic collision",
+          "ru": "абсолютно неупругое столкновение",
+          "ky": "абсолюттук серпилгичсиз кагылышуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-003",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "airbag-time",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "In a car crash an airbag reduces the force on a passenger. Which statement explains why?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It makes the total change in momentum of the passenger smaller",
+          "explain_ru": "Неверно: пассажир в любом случае останавливается, и изменение импульса то же самое.",
+          "explain_ky": "Туура эмес: жүргүнчү баары бир токтойт, импульсунун өзгөрүшү ошол эле бойдон калат."
+        },
+        {
+          "id": "b",
+          "label": "It shortens the time during which the passenger is brought to rest",
+          "explain_ru": "Неверно: чем короче время остановки, тем больше сила.",
+          "explain_ky": "Туура эмес: токтоо убактысы канчалык кыска болсо, күч ошончолук чоң болот."
+        },
+        {
+          "id": "c",
+          "label": "It removes the passenger's momentum without any force",
+          "explain_ru": "Неверно: импульс меняется только под действием силы.",
+          "explain_ky": "Туура эмес: импульс күчтүн аракети менен гана өзгөрөт."
+        },
+        {
+          "id": "d",
+          "label": "It increases the time over which the passenger's momentum changes",
+          "explain_ru": "Верно: изменение импульса то же, а время больше, поэтому средняя сила меньше.",
+          "explain_ky": "Туура: импульстун өзгөрүшү ошол эле, убакыт узагыраак, ошондуктан орточо күч кичине."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Импульс пассажира в любом случае меняется от начального значения до нуля.",
+        "Из $F=\\frac{\\Delta p}{\\Delta t}$ следует: чем больше $\\Delta t$, тем меньше сила."
+      ],
+      "solution_ky": [
+        "Жүргүнчүнүн импульсу кандай болбосун баштапкы маанисинен нөлгө чейин өзгөрөт.",
+        "$F=\\frac{\\Delta p}{\\Delta t}$ болгондуктан $\\Delta t$ канчалык чоң болсо, күч ошончолук кичине."
+      ],
+      "terms": [
+        {
+          "en": "impulse",
+          "ru": "импульс силы",
+          "ky": "күч импульсу"
+        },
+        {
+          "en": "momentum",
+          "ru": "импульс",
+          "ky": "импульс"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42159"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-004",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "rebound-momentum-change",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A 0.2 kg ball moving at 10 m/s hits a wall head-on and rebounds straight back at 8 m/s. What is the magnitude of the change in its momentum?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.4 kg·m/s",
+          "explain_ru": "Неверно: вычли модули скоростей, а направления противоположны.",
+          "explain_ky": "Туура эмес: ылдамдыктардын модулдары кемитилген, бирок багыттары карама-каршы."
+        },
+        {
+          "id": "b",
+          "label": "3.6 kg·m/s",
+          "explain_ru": "Верно: |Δp| = 0.2·(10 + 8) = 3.6 кг·м/с.",
+          "explain_ky": "Туура: |Δp| = 0.2·(10 + 8) = 3.6 кг·м/с."
+        },
+        {
+          "id": "c",
+          "label": "2.0 kg·m/s",
+          "explain_ru": "Неверно: это только начальный импульс, а нужно изменение.",
+          "explain_ky": "Туура эмес: бул баштапкы импульс гана, ал эми өзгөрүш керек."
+        },
+        {
+          "id": "d",
+          "label": "1.6 kg·m/s",
+          "explain_ru": "Неверно: это только конечный импульс, а нужно изменение.",
+          "explain_ky": "Туура эмес: бул акыркы импульс гана, ал эми өзгөрүш керек."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Направление к стене считаем положительным: $p_1=0.2\\cdot10=2$, $p_2=-0.2\\cdot8=-1.6$ кг·м/с.",
+        "$|\\Delta p|=|-1.6-2|=3.6$ кг·м/с."
+      ],
+      "solution_ky": [
+        "Дубалга карай багытты оң деп алабыз: $p_1=0.2\\cdot10=2$, $p_2=-0.2\\cdot8=-1.6$ кг·м/с.",
+        "$|\\Delta p|=|-1.6-2|=3.6$ кг·м/с."
+      ],
+      "terms": [
+        {
+          "en": "momentum",
+          "ru": "импульс",
+          "ky": "импульс"
+        },
+        {
+          "en": "vector quantity",
+          "ru": "векторная величина",
+          "ky": "вектордук чоңдук"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-005",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "impulse-from-graph",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": "momentum-force-time",
+      "stem_en": "The graph shows how the net force on a 0.5 kg ball, initially at rest, changes with time. What is the speed of the ball when the force stops acting?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4.0 m/s",
+          "explain_ru": "Верно: площадь под графиком ½·0.1·40 = 2 Н·с, и v = 2/0.5 = 4 м/с.",
+          "explain_ky": "Туура: графиктин астындагы аянт ½·0.1·40 = 2 Н·с, v = 2/0.5 = 4 м/с."
+        },
+        {
+          "id": "b",
+          "label": "8.0 m/s",
+          "explain_ru": "Неверно: взята площадь прямоугольника, а под графиком треугольник.",
+          "explain_ky": "Туура эмес: тик бурчтуктун аянты алынган, ал эми графиктин астында үч бурчтук."
+        },
+        {
+          "id": "c",
+          "label": "2.0 m/s",
+          "explain_ru": "Неверно: это импульс силы 2 Н·с, не разделённый на массу.",
+          "explain_ky": "Туура эмес: бул массага бөлүнбөгөн 2 Н·с күч импульсу."
+        },
+        {
+          "id": "d",
+          "label": "1.0 m/s",
+          "explain_ru": "Неверно: импульс силы умножили на массу вместо деления.",
+          "explain_ky": "Туура эмес: күч импульсу массага бөлүнгөн эмес, көбөйтүлгөн."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Импульс силы равен площади под графиком: $\\frac{1}{2}\\cdot0.1\\cdot40=2$ Н·с.",
+        "Изменение импульса: $mv=2$, значит, $v=\\frac{2}{0.5}=4$ м/с."
+      ],
+      "solution_ky": [
+        "Күч импульсу графиктин астындагы аянтка барабар: $\\frac{1}{2}\\cdot0.1\\cdot40=2$ Н·с.",
+        "Импульстун өзгөрүшү: $mv=2$, демек $v=\\frac{2}{0.5}=4$ м/с."
+      ],
+      "terms": [
+        {
+          "en": "impulse",
+          "ru": "импульс силы",
+          "ky": "күч импульсу"
+        },
+        {
+          "en": "graph",
+          "ru": "график",
+          "ky": "график"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42159"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-006",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "recoil-after-throw",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A skater of mass 50 kg stands at rest on frictionless ice holding a 5 kg ball. The skater throws the ball horizontally at 6 m/s relative to the ice. What is the speed of the skater just after the throw?",
+      "options": [
+        {
+          "id": "a",
+          "label": "6.0 m/s",
+          "explain_ru": "Неверно: массы конькобежца и мяча разные, поэтому и скорости разные.",
+          "explain_ky": "Туура эмес: коньки тебүүчү менен топтун массалары ар башка, ошондуктан ылдамдыктары да ар башка."
+        },
+        {
+          "id": "b",
+          "label": "60 m/s",
+          "explain_ru": "Неверно: отношение масс взято наоборот: тяжёлый конькобежец движется медленнее мяча.",
+          "explain_ky": "Туура эмес: массалардын катышы тескери алынган: оор коньки тебүүчү топтон жайыраак кыймылдайт."
+        },
+        {
+          "id": "c",
+          "label": "0.60 m/s",
+          "explain_ru": "Верно: импульс остаётся нулём: 50u = 5·6, значит, u = 0.6 м/с.",
+          "explain_ky": "Туура: импульс нөл бойдон калат: 50u = 5·6, демек u = 0.6 м/с."
+        },
+        {
+          "id": "d",
+          "label": "0.55 m/s",
+          "explain_ru": "Неверно: после броска мяч уже отдельно, поэтому делить надо на 50 кг, а не на 55 кг.",
+          "explain_ky": "Туура эмес: ыргыткандан кийин топ өзүнчө, ошондуктан 55 кг эмес, 50 кг массага бөлүү керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Вначале полный импульс равен нулю и должен остаться нулём.",
+        "$50u=5\\cdot6$, откуда $u=0.6$ м/с в сторону, противоположную мячу."
+      ],
+      "solution_ky": [
+        "Башында толук импульс нөл жана нөл бойдон калышы керек.",
+        "$50u=5\\cdot6$, мындан $u=0.6$ м/с, топтун багытына карама-каршы."
+      ],
+      "terms": [
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        },
+        {
+          "en": "isolated system",
+          "ru": "замкнутая система",
+          "ky": "туюк система"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-007",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "head-on-sticking",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A 3 kg ball moving to the right at 4 m/s collides head-on with a 1 kg ball moving to the left at 8 m/s, and the two balls stick together. What is their velocity just after the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "5.0 m/s to the right",
+          "explain_ru": "Неверно: импульсы сложили без учёта направлений, а их надо вычесть.",
+          "explain_ky": "Туура эмес: импульстар багыты эске алынбай кошулган, ал эми кемитүү керек."
+        },
+        {
+          "id": "b",
+          "label": "2.0 m/s to the left",
+          "explain_ru": "Неверно: это среднее скоростей, а массы шаров разные.",
+          "explain_ky": "Туура эмес: бул ылдамдыктардын орточосу, бирок шарлардын массалары ар башка."
+        },
+        {
+          "id": "c",
+          "label": "0 m/s",
+          "explain_ru": "Неверно: импульсы 12 и 8 кг·м/с не равны по модулю, поэтому не гасят друг друга.",
+          "explain_ky": "Туура эмес: 12 жана 8 кг·м/с импульстарынын модулдары барабар эмес, ошондуктан бири-бирин жоготпойт."
+        },
+        {
+          "id": "d",
+          "label": "1.0 m/s to the right",
+          "explain_ru": "Верно: суммарный импульс 12 − 8 = 4 кг·м/с, и v = 4/4 = 1 м/с вправо.",
+          "explain_ky": "Туура: жалпы импульс 12 − 8 = 4 кг·м/с, v = 4/4 = 1 м/с оңго."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Вправо считаем положительным: $p=3\\cdot4-1\\cdot8=4$ кг·м/с.",
+        "$v=\\frac{4}{3+1}=1$ м/с, вправо."
+      ],
+      "solution_ky": [
+        "Оң жакты оң багыт деп алабыз: $p=3\\cdot4-1\\cdot8=4$ кг·м/с.",
+        "$v=\\frac{4}{3+1}=1$ м/с, оңго."
+      ],
+      "terms": [
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        },
+        {
+          "en": "perfectly inelastic collision",
+          "ru": "абсолютно неупругое столкновение",
+          "ky": "абсолюттук серпилгичсиз кагылышуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42164"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-008",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "equal-mass-elastic",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "On a smooth straight track, cart A moving at 5 m/s collides elastically with an identical cart B that is at rest. Which statement describes their motion just after the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Both carts move forward at 2.5 m/s",
+          "explain_ru": "Неверно: так было бы при слипании, но тогда кинетическая энергия не сохранилась бы.",
+          "explain_ky": "Туура эмес: жабышып калса ушундай болмок, бирок анда кинетикалык энергия сакталмак эмес."
+        },
+        {
+          "id": "b",
+          "label": "Cart A stops and cart B moves forward at 5 m/s",
+          "explain_ru": "Верно: равные массы при упругом ударе обмениваются скоростями.",
+          "explain_ky": "Туура: массалары барабар телолор серпилгичтүү кагылышууда ылдамдыктарын алмашат."
+        },
+        {
+          "id": "c",
+          "label": "Cart A bounces back at 5 m/s and cart B stays at rest",
+          "explain_ru": "Неверно: импульс изменил бы знак, а он должен сохраниться.",
+          "explain_ky": "Туура эмес: импульс белгисин өзгөртүп калмак, ал эми ал сакталышы керек."
+        },
+        {
+          "id": "d",
+          "label": "Cart A keeps moving at 5 m/s and cart B also moves at 5 m/s",
+          "explain_ru": "Неверно: суммарный импульс удвоился бы, что невозможно без внешней силы.",
+          "explain_ky": "Туура эмес: жалпы импульс эки эсе чоңоюп кетмек, сырткы күчсүз бул мүмкүн эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "При упругом ударе сохраняются и импульс, и кинетическая энергия.",
+        "Для равных масс это значит: тележки обмениваются скоростями, поэтому A останавливается, а B движется со скоростью 5 м/с."
+      ],
+      "solution_ky": [
+        "Серпилгичтүү кагылышууда импульс да, кинетикалык энергия да сакталат.",
+        "Массалар барабар болгондо арабачалар ылдамдыктарын алмашат: A токтойт, B 5 м/с ылдамдык менен жылат."
+      ],
+      "terms": [
+        {
+          "en": "elastic collision",
+          "ru": "упругое столкновение",
+          "ky": "серпилгичтүү кагылышуу"
+        },
+        {
+          "en": "conservation of momentum",
+          "ru": "закон сохранения импульса",
+          "ky": "импульстун сакталуу мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42163"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-momentum-009",
+      "topic_key": "m1-momentum",
+      "syllabus_point": "1.3",
+      "skill": "energy-lost-sticking",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 100,
+      "figure_key": null,
+      "stem_en": "A 1 kg block sliding at 10 m/s on a smooth surface collides with a 4 kg block at rest and sticks to it. How much kinetic energy is lost in the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10 J",
+          "explain_ru": "Неверно: это кинетическая энергия после удара, а не потеря.",
+          "explain_ky": "Туура эмес: бул кагылышуудан кийинки кинетикалык энергия, жоготуу эмес."
+        },
+        {
+          "id": "b",
+          "label": "50 J",
+          "explain_ru": "Неверно: это энергия до удара: вся она не исчезает, тела продолжают двигаться.",
+          "explain_ky": "Туура эмес: бул кагылышууга чейинки энергия: анын баары жоголбойт, телолор кыймылын улантат."
+        },
+        {
+          "id": "c",
+          "label": "0 J",
+          "explain_ru": "Неверно: сохраняется импульс, а кинетическая энергия при слипании уменьшается.",
+          "explain_ky": "Туура эмес: импульс сакталат, ал эми жабышканда кинетикалык энергия азаят."
+        },
+        {
+          "id": "d",
+          "label": "40 J",
+          "explain_ru": "Верно: до удара 50 Дж, после 10 Дж, потеряно 40 Дж.",
+          "explain_ky": "Туура: кагылышууга чейин 50 Дж, кийин 10 Дж, 40 Дж жоголгон."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Скорость после удара: $v=\\frac{1\\cdot10}{1+4}=2$ м/с.",
+        "До удара $\\frac{1}{2}\\cdot1\\cdot10^2=50$ Дж, после $\\frac{1}{2}\\cdot5\\cdot2^2=10$ Дж.",
+        "Потеряно $50-10=40$ Дж."
+      ],
+      "solution_ky": [
+        "Кагылышуудан кийинки ылдамдык: $v=\\frac{1\\cdot10}{1+4}=2$ м/с.",
+        "Чейин $\\frac{1}{2}\\cdot1\\cdot10^2=50$ Дж, кийин $\\frac{1}{2}\\cdot5\\cdot2^2=10$ Дж.",
+        "$50-10=40$ Дж жоголгон."
+      ],
+      "terms": [
+        {
+          "en": "kinetic energy",
+          "ru": "кинетическая энергия",
+          "ky": "кинетикалык энергия"
+        },
+        {
+          "en": "perfectly inelastic collision",
+          "ru": "абсолютно неупругое столкновение",
+          "ky": "абсолюттук серпилгичсиз кагылышуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42164"
+        ]
+      }
+    }
+  ]
+}

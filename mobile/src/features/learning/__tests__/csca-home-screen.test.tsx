@@ -1,19 +1,25 @@
-// Главная CSCA как на вебе: вкладки «Об экзамене» (по умолчанию) и «Занятия», следующий шаг со значками, плитки-ссылки,
-// строки тестов, модули-аккордеоны; календарь сессий и вопросы на «Об экзамене»; подпись фото с автором и лицензией.
+// Главная CSCA как на вебе: вкладки «Занятия» (по умолчанию) и «Об экзамене», главный шаг с одной кнопкой, две строки под ним,
+// путь к экзамену с модулями-аккордеонами; календарь сессий и вопросы на «Об экзамене»; подпись фото с автором и лицензией.
 // Экран идёт по настоящему пути приложения (RPC-слой, разборщики веба) на поддельном транспорте; данные синтетические.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Linking, ScrollView } from "react-native";
 
-import { CscaHomeScreen, cscaTabFromParam } from "@/features/learning/csca/CscaHomeScreen";
+import { getPortalStrings } from "@web/lib/portal/i18n";
+
+import { CscaHomeScreen } from "@/features/learning/csca/CscaHomeScreen";
+import { CSCA_SUBJECT_STORAGE_KEY } from "@/features/learning/csca/subject-choice";
 import { renderPortal, testApi } from "@/test-fixtures/render";
 import { failure, fakeTransport } from "@/test-fixtures/universities";
 
 // Параметры маршрута как внешнее хранилище: тест меняет `?view=` у открытого экрана, как это делает новая ссылка.
-let mockSnapshot: { view?: string } = {};
+let mockSnapshot: { view?: string; step?: string } = {};
+// Навигация этого экрана: ей главная убирает параметр `step`, открыв шаг.
+const mockNavigation = { setParams: jest.fn() };
 const mockListeners = new Set<() => void>();
 const setView = (view?: string) => {
   mockSnapshot = view === undefined ? {} : { view };
@@ -30,6 +36,7 @@ jest.mock("expo-router", () => ({
       () => mockSnapshot,
     ),
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, navigate: jest.fn() }),
+  useNavigation: () => mockNavigation,
 }));
 
 const fx = (name: string) => JSON.parse(readFileSync(path.join(__dirname, "../../../test-fixtures/csca", `${name}.json`), "utf8"));
@@ -39,16 +46,25 @@ const homeAfter = (change: (raw: Record<string, any>) => void = () => undefined)
   return raw;
 };
 
+// Ученик после диагностики и урока; начатый пробный тест снят, чтобы главным был обычный следующий шаг.
+const homeNext = (change: (raw: Record<string, any>) => void = () => undefined) =>
+  homeAfter((raw) => {
+    for (const item of raw.tests) item.draft = null;
+    change(raw);
+  });
+
 async function open(home: unknown = homeAfter(), extra: Record<string, unknown> = {}, lang: "ru" | "ky" = "ru") {
   const { transport, calls } = fakeTransport({ learning_track_home_v1: home, ...extra });
   const view = await renderPortal(<CscaHomeScreen />, testApi(transport), lang);
   return { ...view, calls };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
   setView(undefined);
   jest.mocked(router.navigate).mockClear();
   jest.mocked(router.setParams).mockClear();
+  mockNavigation.setParams.mockClear();
 });
 
 describe("вкладки: как на вебе", () => {
@@ -60,54 +76,58 @@ describe("вкладки: как на вебе", () => {
     expect(router.navigate).toHaveBeenCalledWith("/study");
   });
 
-  it("без параметра открыта «Об экзамене», выбор вкладки не запоминается", async () => {
+  it("без параметра открыты «Занятия», выбор вкладки не запоминается", async () => {
     await open();
-    expect(await screen.findByTestId("csca-overview")).toBeTruthy();
-    expect(screen.queryByTestId("csca-lessons")).toBeNull();
-    expect(screen.getByTestId("csca-tab-about").props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId("csca-tab-lessons").props.accessibilityState).toMatchObject({ selected: false });
+    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
+    expect(screen.queryByTestId("csca-overview")).toBeNull();
+    expect(screen.getByTestId("csca-tab-lessons").props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId("csca-tab-about").props.accessibilityState).toMatchObject({ selected: false });
     // Группа вкладок названа для читалки, роль вкладок.
     expect(screen.getByTestId("csca-tab-group").props.accessibilityRole).toBe("tablist");
     expect(screen.getByTestId("csca-tab-group").props.accessibilityLabel).toBe("Разделы CSCA");
   });
 
-  it("заголовок «CSCA» с полным названием экзамена, «Об экзамене» первая вкладка", async () => {
+  it("заголовок «CSCA» с полным названием экзамена, «Занятия» первая вкладка", async () => {
     await open();
     expect(await screen.findByTestId("title-csca")).toHaveTextContent("CSCA");
     expect(screen.getByText("China Scholastic Competency Assessment")).toBeTruthy();
     const order = screen.getByTestId("csca-tab-group").children.map((child) => (typeof child === "object" && "props" in child ? (child.props as { testID?: string }).testID : null));
-    expect(order).toEqual(["csca-tab-about", "csca-tab-lessons"]);
+    expect(order).toEqual(["csca-tab-lessons", "csca-tab-about"]);
   });
 
-  it("?view=lessons открывает «Занятия»", async () => {
-    setView("lessons");
+  it("?view=about открывает «Об экзамене»; прежняя ссылка ?view=lessons и незнакомое значение - «Занятия»", async () => {
+    setView("about");
     await open();
+    expect(await screen.findByTestId("csca-overview")).toBeTruthy();
+    expect(screen.queryByTestId("csca-lessons")).toBeNull();
+    expect(screen.getByTestId("csca-tab-about").props.accessibilityState).toMatchObject({ selected: true });
+    await act(async () => setView("lessons"));
     expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
-    expect(screen.queryByTestId("csca-overview")).toBeNull();
-    expect(screen.getByTestId("csca-tab-lessons").props.accessibilityState).toMatchObject({ selected: true });
+    await act(async () => setView("unknown"));
+    expect(screen.getByTestId("csca-lessons")).toBeTruthy();
   });
 
   it("нажатие на вкладку открывает её и повторяет в параметре, чтобы следующая ссылка «К темам» меняла значение", async () => {
     await open();
-    await screen.findByTestId("csca-overview");
-    await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
-    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
-    expect(router.setParams).toHaveBeenLastCalledWith({ view: "lessons" });
+    await screen.findByTestId("csca-lessons");
     await fireEvent.press(screen.getByTestId("csca-tab-about"));
     expect(await screen.findByTestId("csca-overview")).toBeTruthy();
     expect(router.setParams).toHaveBeenLastCalledWith({ view: "about" });
+    await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
+    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
+    expect(router.setParams).toHaveBeenLastCalledWith({ view: "lessons" });
   });
 
   it("другая вкладка читается с начала: прокрутка возвращается к нулю; та же вкладка прокрутку не трогает", async () => {
     const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
     scrollTo.mockClear();
     await open();
-    await screen.findByTestId("csca-overview");
-    await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
-    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
-    await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
-    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await screen.findByTestId("csca-lessons");
     await fireEvent.press(screen.getByTestId("csca-tab-about"));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
+    await fireEvent.press(screen.getByTestId("csca-tab-about"));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
@@ -115,34 +135,25 @@ describe("вкладки: как на вебе", () => {
     const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
     scrollTo.mockClear();
     await open();
-    await screen.findByTestId("csca-overview");
-    // Другое значение параметра, но вкладка та же «Об экзамене»: сбрасывать нечего.
+    await screen.findByTestId("csca-lessons");
+    // Другое значение параметра, но вкладка та же «Занятия»: сбрасывать нечего.
     await act(async () => setView("unknown"));
     expect(scrollTo).not.toHaveBeenCalled();
-    await act(async () => setView("lessons"));
-    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
-    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
-    // И обратно: ссылка без параметра возвращает «Об экзамене» и тоже с начала.
-    await act(async () => setView(undefined));
+    await act(async () => setView("about"));
     expect(await screen.findByTestId("csca-overview")).toBeTruthy();
+    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
+    // И обратно: ссылка без параметра возвращает «Занятия» и тоже с начала.
+    await act(async () => setView(undefined));
+    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
-  it("новая ссылка на открытый раздел меняет вкладку", async () => {
-    await open();
-    await screen.findByTestId("csca-overview");
-    await act(async () => setView("lessons"));
-    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
-    // И обратно: ссылка без параметра возвращает «Об экзамене».
-    await act(async () => setView(undefined));
-    expect(await screen.findByTestId("csca-overview")).toBeTruthy();
-  });
-
-  it("внизу обеих вкладок: «Все задания написаны EVO», программа экзамена и лицензии", async () => {
+  it("внизу обеих вкладок: оговорка об оценке EVO, программа экзамена и лицензии", async () => {
+    setView("about");
     await open();
     await screen.findByTestId("csca-overview");
     const footer = () => within(screen.getByTestId("csca-footer"));
-    expect(footer().getByText(/Все задания написаны EVO/)).toBeTruthy();
+    expect(footer().getByText(getPortalStrings("csca", "ru").ownWork)).toBeTruthy();
     await waitFor(() => expect(footer().getByTestId("syllabus-link")).toBeTruthy());
     expect(footer().getByTestId("licenses-open")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("csca-tab-lessons"));
@@ -154,90 +165,88 @@ describe("вкладки: как на вебе", () => {
   });
 });
 
-describe("параметр ?view=", () => {
-  it.each([
-    ["lessons", "lessons"],
-    [undefined, "about"],
-    ["about", "about"],
-    ["", "about"],
-    ["Lessons", "about"],
-    ["lessons ", "about"],
-    ["unknown", "about"],
-    [["lessons"], "lessons"],
-    [["lessons", "about"], "lessons"],
-    [["about", "lessons"], "about"],
-    [[], "about"],
-  ] as [string | string[] | undefined, string][])("%j открывает «%s»", (view, tab) => {
-    expect(cscaTabFromParam(view)).toBe(tab);
-  });
-});
-
-describe("«Занятия»", () => {
-  beforeEach(() => {
-    setView("lessons");
-  });
-
-  it("следующий шаг: «Следующий шаг» над названием, значки и красная кнопка по состоянию; пояснения «почему» нет", async () => {
-    await open();
+describe("«Занятия»: главный шаг", () => {
+  it("урок дня: заголовок одной фразой, значки и красная кнопка «Продолжить», пояснения нет", async () => {
+    await open(homeNext());
     const title = await screen.findByTestId("next-step-title");
-    // Новый вид (01.12.2026): «Следующий шаг» подписью над названием; читалка слышит заголовок одной фразой, как на вебе.
     expect(title.props.accessibilityRole).toBe("header");
-    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Показательная и логарифмическая функции");
-    expect(within(title).getByText("Следующий шаг")).toBeTruthy();
-    expect(within(title).getByText("Показательная и логарифмическая функции")).toBeTruthy();
-    // Пояснение «почему этот шаг» у шага с кнопкой не рисуется (владелец 01.12.2026: заголовки, данные и кнопки).
-    expect(screen.queryByText("В этой теме пока больше ошибок, чем верных ответов.")).toBeNull();
+    expect(title.props.accessibilityLabel).toBe("Урок дня: Показательная и логарифмическая функции");
+    expect(within(title).getByText("Урок дня")).toBeTruthy();
     expect(screen.queryByTestId("next-step-why")).toBeNull();
     const meta = within(screen.getByTestId("next-step-meta"));
-    expect(meta.getByText("Практика")).toBeTruthy();
-    expect(meta.getByText("5 мин")).toBeTruthy();
-    expect(meta.getByText("Заданий: 3")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("next-step-action"));
+    for (const entry of ["Практика", "5 мин", "Заданий: 3"]) expect(meta.getByText(entry)).toBeTruthy();
+    const action = screen.getByTestId("next-step-action");
+    expect(action).toHaveTextContent("Продолжить");
+    await fireEvent.press(action);
     // С якорем: шаг открывают и из «Учёбы», под уроком должна лежать главная CSCA.
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } }, { withAnchor: true });
-    expect(screen.getByTestId("next-step-action")).toHaveTextContent("Начать практику");
   });
 
-  it("шаг без кнопки (опубликованные уроки пройдены): подсказка, куда идти дальше, остаётся словами", async () => {
-    await open(homeAfter((raw) => (raw.nextStep = null)));
+  it("переход с «Главной» с параметром `step`: шаг открывается поверх главной раздела, параметр сразу убирается", async () => {
+    mockSnapshot = { step: "lesson:22f0395c-b56d-5da0-8667-adec8f92a4e2" };
+    await open(homeNext());
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } }, { withAnchor: true }));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.setParams).toHaveBeenCalledWith({ step: undefined });
+  });
+
+  it("новый ученик: сначала диагностика с «Начать», под кнопкой ссылка на первый урок", async () => {
+    await open(fx("csca_home_fresh"));
     const title = await screen.findByTestId("next-step-title");
-    expect(title.props.accessibilityLabel).toBe("Следующий шаг: Опубликованные уроки пройдены");
+    expect(title.props.accessibilityLabel).toBe("Сначала: Диагностика");
+    expect(screen.getByTestId("next-step-why")).toBeTruthy();
+    expect(screen.getByTestId("next-step-action")).toHaveTextContent("Начать");
+    await fireEvent.press(screen.getByTestId("next-step-skip"));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: expect.any(String) } }, { withAnchor: true });
+    // Ошибок ещё нет: строки повторения нет.
+    expect(screen.queryByTestId("quick-review")).toBeNull();
+  });
+
+  it("идущий тест на время главнее урока, и второй кнопки у него в пути нет", async () => {
+    await open();
+    expect((await screen.findByTestId("next-step-title")).props.accessibilityLabel).toContain("Тест идёт: ");
+    expect(screen.getByTestId("next-step-action")).toHaveTextContent("Продолжить тест");
+    expect(screen.queryByTestId("test-open-csca-math-mock-1")).toBeNull();
+    expect(screen.getByTestId("test-open-csca-math-diagnostic-1")).toHaveTextContent("Пройти ещё раз");
+  });
+
+  it("всё опубликованное пройдено: подсказка словами и повторение ошибок вместо кнопки", async () => {
+    await open(homeAfter((raw) => {
+      raw.nextStep = null;
+      for (const item of raw.tests) {
+        item.draft = null;
+        item.lastResult = item.lastResult ?? { attemptId: "71b33fd0-e89b-4102-8374-182354aa8882", completion: "submitted", completedAt: raw.serverNow, itemsTotal: 6, answeredCount: 6, correctCount: 4, correctShare: 0.67 };
+      }
+    }));
+    expect((await screen.findByTestId("next-step-title")).props.accessibilityLabel).toBe("Опубликованные уроки пройдены");
     expect(screen.getByTestId("next-step-why")).toHaveTextContent("Вернитесь к ошибкам или пройдите пробный тест.");
     expect(screen.queryByTestId("next-step-action")).toBeNull();
+    await fireEvent.press(screen.getByTestId("next-step-review"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/csca/review", { withAnchor: true });
   });
 
-  it("три строки сводки ведут в прогресс, к ошибкам и к календарю сессий", async () => {
+  it("две строки под кнопкой: ошибки ведут к повторению, «До экзамена» - к сессиям", async () => {
     await open();
-    await screen.findByTestId("tile-topics");
-    expect(screen.getByTestId("tile-topics").props.accessibilityLabel).toBe("Темы: 1 / 28. С пройденным уроком");
-    expect(screen.getByTestId("tile-review").props.accessibilityLabel).toBe("Ошибки: 0. К повторению сегодня");
-    expect(screen.getByTestId("tile-exam").props.accessibilityLabel).toBe("Ближайший экзамен: 29 дней. 14 и 15 ноября 2026 г.");
-    // Число справа от названия строки, подпись под ним.
-    expect(screen.getByTestId("tile-topics-value")).toHaveTextContent("1 / 28");
-    expect(screen.getByTestId("tile-review-value")).toHaveTextContent("0");
-    expect(screen.getByTestId("tile-exam-value")).toHaveTextContent("29 дней");
-    expect(within(screen.getByTestId("tile-exam")).getByText("14 и 15 ноября 2026 г.")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("tile-topics"));
-    expect(router.navigate).toHaveBeenLastCalledWith("/csca/progress");
-    await fireEvent.press(screen.getByTestId("tile-review"));
+    const review = await screen.findByTestId("quick-review");
+    expect(review.props.accessibilityLabel).toBe("Ошибки. К повторению сегодня: 0");
+    expect(screen.getByTestId("quick-exam").props.accessibilityLabel).toBe("До экзамена: 29 дней. 14 и 15 ноября 2026 г.");
+    await fireEvent.press(review);
     expect(router.navigate).toHaveBeenLastCalledWith("/csca/review");
   });
 
-  it("плитка экзамена открывает «Об экзамене» к блоку сессий", async () => {
+  it("строка экзамена открывает «Об экзамене» к блоку сессий", async () => {
     await open();
-    await screen.findByTestId("tile-exam");
-    await fireEvent.press(screen.getByTestId("tile-exam"));
+    await fireEvent.press(await screen.findByTestId("quick-exam"));
     expect(await screen.findByTestId("csca-overview")).toBeTruthy();
     expect(router.setParams).toHaveBeenLastCalledWith({ view: "about" });
     expect(await screen.findByTestId("sessions-block")).toBeTruthy();
   });
 
-  it("плитка экзамена после перехода прокручивает к блоку сессий по местам блоков, один раз", async () => {
+  it("строка экзамена после перехода прокручивает к блоку сессий по местам блоков, один раз", async () => {
     const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
     scrollTo.mockClear();
     await open();
-    await screen.findByTestId("tile-exam");
-    await fireEvent.press(screen.getByTestId("tile-exam"));
+    await fireEvent.press(await screen.findByTestId("quick-exam"));
     await screen.findByTestId("sessions-block");
     // Экран сообщает места блоков: корень 16, вкладка 120 внутри него, календарь 300 внутри вкладки.
     const at = (y: number) => ({ nativeEvent: { layout: { x: 0, y, width: 358, height: 100 } } });
@@ -253,77 +262,33 @@ describe("«Занятия»", () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
-  it("плитка экзамена без сессий не оставляет прокрутку «на потом»: сессии, пришедшие позже, экран не прокручивают", async () => {
-    const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
-    let current = homeAfter((raw) => (raw.sessions = []));
-    const { client } = await open(() => current);
-    await fireEvent.press(await screen.findByTestId("tile-exam"));
-    expect(await screen.findByTestId("csca-overview")).toBeTruthy();
-    expect(screen.queryByTestId("sessions-block")).toBeNull();
-    // Сессии появились позже (обновление данных): блок встаёт на место и сообщает о нём.
-    current = homeAfter();
-    scrollTo.mockClear();
-    await act(async () => {
-      await client.invalidateQueries();
-    });
-    const block = await screen.findByTestId("sessions-block");
-    const at = (y: number) => ({ nativeEvent: { layout: { x: 0, y, width: 358, height: 100 } } });
-    await fireEvent(screen.getByTestId("csca-screen"), "layout", at(16));
-    await fireEvent(screen.getByTestId("csca-about"), "layout", at(120));
-    await fireEvent(block, "layout", at(300));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(scrollTo).not.toHaveBeenCalled();
-  });
-
-  it("плитка экзамена без сессий впереди: «Даты не опубликованы»", async () => {
+  it("без сессий впереди строки экзамена нет", async () => {
     await open(homeAfter((raw) => (raw.sessions = [])));
-    const tile = await screen.findByTestId("tile-exam");
-    expect(tile.props.accessibilityLabel).toBe("Ближайший экзамен. Даты не опубликованы");
-    // Числа нет - нет и точки-заглушки вместо него.
-    expect(screen.queryByTestId("tile-exam-value")).toBeNull();
-    expect(within(tile).queryByText("·")).toBeNull();
+    await screen.findByTestId("quick-review");
+    expect(screen.queryByTestId("quick-exam")).toBeNull();
   });
+});
 
-  it("тесты на время: строка с ссылкой на разбор по дню Бишкека и кнопки по состоянию", async () => {
-    await open(homeAfter((raw) => (raw.tests[0].lastResult.completedAt = "2026-10-16T18:30:00+00:00")));
-    await screen.findByTestId("test-row-csca-math-diagnostic-1");
-    const last = screen.getByTestId("test-last-csca-math-diagnostic-1");
-    expect(last).toHaveTextContent("17 октября: верно 0 из 3");
-    await fireEvent.press(last);
-    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: "1d2696aa-39b5-5b89-8f3e-e645a1b61dc2", attempt: "94c6025a-01d2-4d16-a9ee-ee0466ae6495" } });
-    expect(screen.getByTestId("test-open-csca-math-diagnostic-1")).toHaveTextContent("Пройти ещё раз");
-    expect(screen.getByTestId("test-open-csca-math-mock-1")).toHaveTextContent("Продолжить");
-    // Отдельной кнопки «Разбор» и слов «Можно завершить раньше» больше нет.
-    expect(screen.queryByText("Разбор")).toBeNull();
-    expect(screen.queryByText(/Можно завершить раньше|Без досрочной сдачи/)).toBeNull();
-    await fireEvent.press(screen.getByTestId("test-open-csca-math-mock-1"));
-    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: expect.any(String) } });
-  });
-
-  it("тесты на время: в кружке заголовка число тестов - по числу строк под ним", async () => {
-    await open();
-    const panel = within(await screen.findByTestId("csca-tests"));
-    const rows = panel.getAllByTestId(/^test-row-/);
-    expect(rows).toHaveLength(2);
-    expect(within(panel.getByRole("header", { name: "Тесты на время" }).parent!).getByText(String(rows.length))).toBeTruthy();
-  });
-
-  it("программа: модуль следующего шага раскрыт, остальные свёрнуты; «Пройдено X из Y»", async () => {
-    await open();
-    await screen.findByTestId("csca-program");
-    expect(within(screen.getByTestId("module-2")).getByText("Пройдено 1 из 11")).toBeTruthy();
-    expect(screen.getByTestId("topic-m2-exp-log")).toBeTruthy();
-    expect(screen.getByTestId("topic-m2-derivative")).toBeTruthy();
-    // Модуль 3 свёрнут: его тема с уроками видна только после нажатия на заголовок.
-    expect(screen.queryByTestId("topic-m3-line-circle")).toBeNull();
+describe("«Занятия»: путь к экзамену", () => {
+  it("диагностика, модули и пробный тест; модуль урока дня раскрыт и помечен «Вы здесь», остальные свёрнуты", async () => {
+    await open(homeNext());
+    const path = within(await screen.findByTestId("csca-path"));
+    expect(path.getByText("Путь к экзамену")).toBeTruthy();
+    expect(screen.getByTestId("path-progress")).toHaveTextContent("Пройдено тем: 1 из 28");
+    for (const id of ["stage-csca-math-diagnostic-1", "module-1", "module-2", "module-3", "module-4", "stage-csca-math-mock-1"]) expect(path.getByTestId(id)).toBeTruthy();
+    expect(screen.getByTestId("module-toggle-2").props.accessibilityState).toMatchObject({ expanded: true });
     expect(screen.getByTestId("module-toggle-3").props.accessibilityState).toMatchObject({ expanded: false });
+    expect(within(screen.getByTestId("module-2")).getByText("Вы здесь")).toBeTruthy();
+    expect(screen.getAllByText("Вы здесь")).toHaveLength(1);
+    expect(screen.getByLabelText("Пройдено")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("module-toggle-3"));
     expect(screen.getByTestId("topic-m3-line-circle")).toBeTruthy();
-    expect(screen.getByTestId("module-toggle-3").props.accessibilityState).toMatchObject({ expanded: true });
+    await fireEvent.press(screen.getByTestId("path-map"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/csca/progress");
   });
 
   it("тема одной строкой: слово состояния и кнопки урока и практики с минутами и отметкой", async () => {
-    await open();
+    await open(homeNext());
     const topic = within(await screen.findByTestId("topic-m2-exp-log"));
     expect(topic.getByText("Пробел")).toBeTruthy();
     const lesson = screen.getByTestId("lesson-csca-math-m2-exp-log-l1");
@@ -331,12 +296,20 @@ describe("«Занятия»", () => {
     expect(lesson).toHaveTextContent(/15 мин · Пройден$/);
     await fireEvent.press(screen.getByTestId("lesson-csca-math-m2-exp-log-p1"));
     expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } });
-    // Ни «Верно N из M последних», ни «Верно N из M» у урока в строке нет.
-    expect(screen.queryByText(/последних/)).toBeNull();
+  });
+
+  it("тест в пути: разбор прошлой попытки по дню Бишкека и повтор", async () => {
+    await open(homeNext((raw) => (raw.tests[0].lastResult.completedAt = "2026-10-16T18:30:00+00:00")));
+    const last = await screen.findByTestId("test-last-csca-math-diagnostic-1");
+    expect(last).toHaveTextContent("17 октября: верно 0 из 3");
+    await fireEvent.press(last);
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: "1d2696aa-39b5-5b89-8f3e-e645a1b61dc2", attempt: "94c6025a-01d2-4d16-a9ee-ee0466ae6495" } });
+    await fireEvent.press(screen.getByTestId("test-open-csca-math-diagnostic-1"));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/test/[formId]", params: { formId: "1d2696aa-39b5-5b89-8f3e-e645a1b61dc2" } });
   });
 
   it("темы без уроков одной строкой внутри модуля, список открывается по нажатию", async () => {
-    await open();
+    await open(homeNext());
     await screen.findByTestId("topic-m2-exp-log");
     expect(screen.getByText("Темы без уроков: 9")).toBeTruthy();
     expect(screen.queryByTestId("topic-m2-func-basics")).toBeNull();
@@ -345,19 +318,9 @@ describe("«Занятия»", () => {
     expect(screen.getByTestId("quiet-toggle-2").props.accessibilityState).toMatchObject({ expanded: true });
   });
 
-  it("описаний тем, «Около N из 48 заданий» и «Сегодня повторять нечего» на экране нет", async () => {
-    await open();
-    await screen.findByTestId("csca-program");
-    expect(screen.queryByText(/Около \d+ из 48/)).toBeNull();
-    expect(screen.queryByText(/Состояние темы считается/)).toBeNull();
-    expect(screen.queryByText("Сегодня повторять нечего")).toBeNull();
-    expect(screen.queryByText("Весь прогресс")).toBeNull();
-  });
-
-  it("сбой чтения: плашка с повтором; нет модулей: «Материалы готовятся»", async () => {
+  it("сбой чтения: плашка с повтором; обзор при этом открывается и без сети", async () => {
     await open(failure("XX000", 500));
     expect(await screen.findByTestId("csca-error")).toBeTruthy();
-    // Обзор при этом не зависит от сети: вкладка «Об экзамене» открывается.
     await fireEvent.press(screen.getByTestId("csca-tab-about"));
     expect(await screen.findByTestId("csca-overview")).toBeTruthy();
   });
@@ -379,6 +342,8 @@ describe("«Занятия»", () => {
 });
 
 describe("«Об экзамене»: календарь сессий на этой же вкладке", () => {
+  beforeEach(() => setView("about"));
+
   it("три сессии на виду, остальные под «Ещё сессии: N»; без вводной подписи про источник дат (Айвар 01.12.2026)", async () => {
     await open(homeAfter((raw) => (raw.sessions[5].verifiedOn = "2026-10-20")));
     const block = within(await screen.findByTestId("sessions-block"));
@@ -467,6 +432,8 @@ describe("«Об экзамене»: календарь сессий на это
 });
 
 describe("«Об экзамене»: обзор", () => {
+  beforeEach(() => setView("about"));
+
   it("вопросы свёрнуты; ответ «Когда проходит экзамен?» ведёт к блоку сессий", async () => {
     await open();
     await screen.findByTestId("sessions-block");
@@ -540,5 +507,63 @@ describe("«Об экзамене»: обзор", () => {
     expect(screen.getByTestId("overview-photo-hero")).toBeTruthy();
     expect(screen.queryByTestId("photo-credit-toggle")).toBeNull();
     expect(screen.queryByText(/Oli Liao|Pexels/, { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe("предмет: только открытые, выбор запоминается", () => {
+  const math = homeNext();
+  const physics = homeNext((raw) => {
+    raw.track = "csca-physics";
+  });
+  const byTrack = (args?: Record<string, unknown>) => (args?.p_track === "csca-physics" ? physics : math);
+  const tracks = (...list: string[]) => ({ learning_csca_tracks_v1: { tracks: list } });
+  const readTracks = (calls: { name: string; args?: Record<string, unknown> }[]) =>
+    calls.filter((call) => call.name === "learning_track_home_v1").map((call) => call.args?.p_track);
+
+  it("открыта одна математика: выбора нет", async () => {
+    await open(byTrack, tracks("csca-math"));
+    await screen.findByTestId("csca-lessons");
+    expect(screen.queryByTestId("csca-subject-group")).toBeNull();
+  });
+
+  it("выбор физики читает её путь, запоминается на телефоне и ведёт в уроки физики", async () => {
+    const { calls } = await open(byTrack, tracks("csca-math", "csca-physics"));
+    expect(await screen.findByTestId("csca-subject-math")).toHaveProp("accessibilityState", expect.objectContaining({ checked: true }));
+    await fireEvent.press(screen.getByTestId("csca-subject-physics"));
+    await waitFor(() => expect(readTracks(calls)).toContain("csca-physics"));
+    expect(router.setParams).toHaveBeenLastCalledWith({ subject: "physics" });
+    await waitFor(async () => expect(await AsyncStorage.getItem(CSCA_SUBJECT_STORAGE_KEY)).toBe("physics"));
+    await fireEvent.press(await screen.findByTestId("path-map"));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: "/csca/progress", params: { subject: "physics" } });
+    await fireEvent.press(screen.getByTestId("next-step-action"));
+    expect(router.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ subject: "physics" }) }),
+      { withAnchor: true },
+    );
+  });
+
+  it("запомненная физика открывается сама", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const { calls } = await open(byTrack, tracks("csca-math", "csca-physics"));
+    await waitFor(() => expect(screen.getByTestId("csca-subject-physics")).toHaveProp("accessibilityState", expect.objectContaining({ checked: true })));
+    expect(readTracks(calls)).toContain("csca-physics");
+  });
+
+  it("путь предмета не загрузился: выбор остаётся на виду, можно вернуться к математике", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const answer = (args?: Record<string, unknown>) => (args?.p_track === "csca-physics" ? failure("XX000", 500) : math);
+    await open(answer, tracks("csca-math", "csca-physics"));
+    await screen.findByTestId("csca-error");
+    await fireEvent.press(screen.getByTestId("csca-subject-math"));
+    expect(await screen.findByTestId("csca-lessons")).toBeTruthy();
+    expect(screen.queryByTestId("csca-error")).toBeNull();
+  });
+
+  it("запомненный, но закрытый предмет: открывается математика, чужой путь не читается", async () => {
+    await AsyncStorage.setItem(CSCA_SUBJECT_STORAGE_KEY, "physics");
+    const { calls } = await open(byTrack, tracks("csca-math"));
+    await screen.findByTestId("csca-lessons");
+    expect(screen.queryByTestId("csca-subject-group")).toBeNull();
+    expect(readTracks(calls)).not.toContain("csca-physics");
   });
 });

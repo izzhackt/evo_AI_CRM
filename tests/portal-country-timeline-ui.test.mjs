@@ -90,7 +90,8 @@ test("module routes match the app routes, so the CSCA step never links to a miss
     const routeFile = `src/app/(portal)/portal/${appModule}/page.tsx`;
     const exists = existsSync(new URL(`../${routeFile}`, import.meta.url));
     assert.equal(appModule in TIMELINE_MODULE_ROUTES, exists, `${appModule}: route ${exists ? "exists" : "missing"}`);
-    if (exists) assert.equal(TIMELINE_MODULE_ROUTES[appModule], `/portal/${appModule}`);
+    // Страница та же, а вкладка и якорь свои (CSCA ведёт к сессиям «Об экзамене»).
+    if (exists) assert.equal(new URL(TIMELINE_MODULE_ROUTES[appModule], "https://portal.invalid").pathname, `/portal/${appModule}`);
   }
 });
 
@@ -121,7 +122,7 @@ test("a module link stays in the app: same tab, no external icon, named by its l
   const link = (modules) => selectCountryTimeline("CN", { locale: "ru", today: "2026-10-16", modules })
     .steps.find((step) => step.id === "cn-2-exams").items.find((item) => item.id === "cn-2-03").links;
   assert.deepEqual(link(TIMELINE_MODULE_ROUTES).map(({ id, href, external }) => ({ id, href, external })), [
-    { id: "csca", href: "/portal/csca", external: false },
+    { id: "csca", href: "/portal/csca?view=about#cs-sessions", external: false },
   ]);
   assert.deepEqual(link(undefined).map(({ href, external }) => ({ href, external })), [{ href: "https://csca.cn", external: true }]);
 });

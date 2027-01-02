@@ -1,0 +1,599 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-equilibrium-001",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "dynamic-equilibrium",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Which statement is true for a reversible reaction at equilibrium?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Both the forward and reverse reactions have stopped",
+     "explain_ru": "Неверно: равновесие динамическое: обе реакции продолжаются.",
+     "explain_ky": "Туура эмес: тең салмактуулук динамикалуу: эки реакция тең жүрө берет."
+    },
+    {
+     "id": "b",
+     "label": "The forward and reverse rates are equal",
+     "explain_ru": "Верно: обе реакции идут с одной скоростью, поэтому концентрации постоянны.",
+     "explain_ky": "Туура: эки реакция бирдей ылдамдыкта жүрөт, ошондуктан концентрациялар туруктуу."
+    },
+    {
+     "id": "c",
+     "label": "The concentrations of reactants and products are equal",
+     "explain_ru": "Неверно: концентрации постоянны, но не обязательно равны друг другу.",
+     "explain_ky": "Туура эмес: концентрациялар туруктуу, бирок бири-бирине барабар болушу шарт эмес."
+    },
+    {
+     "id": "d",
+     "label": "All the reactants have turned into products",
+     "explain_ru": "Неверно: обратимая реакция не идёт до конца.",
+     "explain_ky": "Туура эмес: кайтымдуу реакция аягына чейин жүрбөйт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "В равновесии каждое вещество расходуется с той же скоростью, с какой образуется.",
+    "Поэтому концентрации не меняются, хотя реакции не прекращаются."
+   ],
+   "solution_ky": [
+    "Тең салмактуулукта ар бир зат кандай ылдамдыкта пайда болсо, ошондой эле ылдамдыкта сарпталат.",
+    "Ошондуктан реакциялар токтобосо да, концентрациялар өзгөрбөйт."
+   ],
+   "terms": [
+    {
+     "en": "dynamic equilibrium",
+     "ru": "динамическое равновесие",
+     "ky": "динамикалык тең салмактуулук"
+    },
+    {
+     "en": "reversible reaction",
+     "ru": "обратимая реакция",
+     "ky": "кайтымдуу реакция"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68797"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-002",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "k-expression",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "What is the equilibrium constant expression for C(s) + CO₂(g) ⇌ 2CO(g)?",
+   "options": [
+    {
+     "id": "a",
+     "label": "K = [CO]²/[CO₂]",
+     "explain_ru": "Верно: твёрдый углерод в выражение не входит, а коэффициент 2 становится степенью.",
+     "explain_ky": "Туура: катуу көмүртек туюнтмага кирбейт, ал эми 2 коэффициенти даража болот."
+    },
+    {
+     "id": "b",
+     "label": "K = [CO]²/([C][CO₂])",
+     "explain_ru": "Неверно: концентрацию твёрдого вещества в константу не включают.",
+     "explain_ky": "Туура эмес: катуу заттын концентрациясы константага кирбейт."
+    },
+    {
+     "id": "c",
+     "label": "K = [CO]/[CO₂]",
+     "explain_ru": "Неверно: коэффициент 2 при CO должен стать показателем степени.",
+     "explain_ky": "Туура эмес: CO алдындагы 2 коэффициенти даража көрсөткүчү болушу керек."
+    },
+    {
+     "id": "d",
+     "label": "K = [CO₂]/[CO]²",
+     "explain_ru": "Неверно: дробь перевёрнута: продукты пишут в числителе.",
+     "explain_ky": "Туура эмес: бөлчөк тескери жазылган: продуктулар алымга жазылат."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "В числителе концентрации продуктов, в знаменателе реагентов, каждая в степени коэффициента.",
+    "Твёрдый C не пишут: K = [CO]²/[CO₂]."
+   ],
+   "solution_ky": [
+    "Алымда продуктулардын, бөлүмдө реагенттердин концентрациялары, ар бири коэффициенти даражасында.",
+    "Катуу C жазылбайт: K = [CO]²/[CO₂]."
+   ],
+   "terms": [
+    {
+     "en": "equilibrium constant",
+     "ru": "константа равновесия",
+     "ky": "тең салмактуулук константасы"
+    },
+    {
+     "en": "heterogeneous equilibrium",
+     "ru": "гетерогенное равновесие",
+     "ky": "гетерогендик тең салмактуулук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68798"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-003",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "temperature-shift",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The forward reaction 2SO₂(g) + O₂(g) ⇌ 2SO₃(g) is exothermic. What happens when the temperature of the equilibrium mixture is raised?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It shifts to the right and K increases",
+     "explain_ru": "Неверно: так ведёт себя равновесие, в котором прямая реакция эндотермическая.",
+     "explain_ky": "Туура эмес: түз реакциясы эндотермикалык болгон тең салмактуулук ушундай жүрөт."
+    },
+    {
+     "id": "b",
+     "label": "It does not shift, only both rates increase",
+     "explain_ru": "Неверно: так действует катализатор, а нагревание смещает равновесие.",
+     "explain_ky": "Туура эмес: катализатор ушундай таасир этет, ал эми ысытуу тең салмактуулукту жылдырат."
+    },
+    {
+     "id": "c",
+     "label": "It shifts to the left and K decreases",
+     "explain_ru": "Верно: нагревание выгоднее обратной эндотермической реакции: SO₃ и K становятся меньше.",
+     "explain_ky": "Туура: ысытуу тескери эндотермикалык реакцияга жагымдуу: SO₃ саны жана K азаят."
+    },
+    {
+     "id": "d",
+     "label": "It shifts to the left and K stays the same",
+     "explain_ru": "Неверно: смещение из-за температуры всегда меняет и K.",
+     "explain_ky": "Туура эмес: температуранын таасиринен жылыш болсо, K дайыма өзгөрөт."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "При нагревании равновесие смещается в сторону эндотермической реакции, здесь это обратная.",
+    "Продукта становится меньше, поэтому K = [SO₃]²/([SO₂]²[O₂]) уменьшается."
+   ],
+   "solution_ky": [
+    "Ысытканда тең салмактуулук эндотермикалык реакция жакка, бул жерде тескери жакка жылат.",
+    "Продукту азайгандыктан K = [SO₃]²/([SO₂]²[O₂]) кичирейет."
+   ],
+   "terms": [
+    {
+     "en": "exothermic reaction",
+     "ru": "экзотермическая реакция",
+     "ky": "экзотермикалык реакция"
+    },
+    {
+     "en": "equilibrium shift",
+     "ru": "смещение равновесия",
+     "ky": "тең салмактуулуктун жылышы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68799"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-004",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "k-value",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "For H₂(g) + I₂(g) ⇌ 2HI(g) at equilibrium, [H₂] = 0.10, [I₂] = 0.40 and [HI] = 1.2 (all in mol/L). What is K?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.8×10⁻²",
+     "explain_ru": "Неверно: дробь перевёрнута: это константа обратной реакции.",
+     "explain_ky": "Туура эмес: бөлчөк тескери жазылган: бул тескери реакциянын константасы."
+    },
+    {
+     "id": "b",
+     "label": "2.9",
+     "explain_ru": "Неверно: в знаменателе концентрации перемножают, а не складывают.",
+     "explain_ky": "Туура эмес: бөлүмдөгү концентрацияларды кошуу эмес, көбөйтүү керек."
+    },
+    {
+     "id": "c",
+     "label": "30",
+     "explain_ru": "Неверно: концентрацию HI не возвели в квадрат.",
+     "explain_ky": "Туура эмес: HI концентрациясы квадратка көтөрүлгөн эмес."
+    },
+    {
+     "id": "d",
+     "label": "36",
+     "explain_ru": "Верно: K = 1.2²/(0.10·0.40) = 1.44/0.040 = 36.",
+     "explain_ky": "Туура: K = 1.2²/(0.10·0.40) = 1.44/0.040 = 36."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "K = [HI]²/([H₂][I₂]).",
+    "Подставляем: 1.2² = 1.44, 0.10·0.40 = 0.040, K = 36."
+   ],
+   "solution_ky": [
+    "K = [HI]²/([H₂][I₂]).",
+    "Маанилерди коёбуз: 1.2² = 1.44, 0.10·0.40 = 0.040, K = 36."
+   ],
+   "terms": [
+    {
+     "en": "equilibrium concentration",
+     "ru": "равновесная концентрация",
+     "ky": "тең салмактуулук концентрациясы"
+    },
+    {
+     "en": "equilibrium constant",
+     "ru": "константа равновесия",
+     "ky": "тең салмактуулук константасы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68801"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-005",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "ice-table",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "1.0 mol of H₂ and 1.0 mol of CO₂ react in a 1.0 L vessel: H₂(g) + CO₂(g) ⇌ H₂O(g) + CO(g). At equilibrium there is 0.60 mol of CO. What is K?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.25",
+     "explain_ru": "Верно: в равновесии CO и H₂O по 0.60, H₂ и CO₂ по 0.40: K = 0.36/0.16 = 2.25.",
+     "explain_ky": "Туура: тең салмактуулукта CO жана H₂O 0.60 тан, H₂ жана CO₂ 0.40 тан: K = 0.36/0.16 = 2.25."
+    },
+    {
+     "id": "b",
+     "label": "1.5",
+     "explain_ru": "Неверно: это отношение 0.60/0.40: второй продукт и второй реагент не учтены.",
+     "explain_ky": "Туура эмес: бул 0.60/0.40 катышы: экинчи продукт жана экинчи реагент эсепке алынган эмес."
+    },
+    {
+     "id": "c",
+     "label": "0.36",
+     "explain_ru": "Неверно: посчитан только числитель, на концентрации реагентов не разделили.",
+     "explain_ky": "Туура эмес: алым гана эсептелген, реагенттердин концентрацияларына бөлүнгөн эмес."
+    },
+    {
+     "id": "d",
+     "label": "0.44",
+     "explain_ru": "Неверно: дробь перевёрнута.",
+     "explain_ky": "Туура эмес: бөлчөк тескери жазылган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Образовалось по 0.60 моль H₂O и CO, израсходовано по 0.60 моль H₂ и CO₂.",
+    "В равновесии: [CO] = [H₂O] = 0.60, [H₂] = [CO₂] = 0.40 моль/л.",
+    "K = (0.60·0.60)/(0.40·0.40) = 2.25."
+   ],
+   "solution_ky": [
+    "0.60 моль H₂O жана CO пайда болду, H₂ жана CO₂ затынан 0.60 моль ден сарпталды.",
+    "Тең салмактуулукта: [CO] = [H₂O] = 0.60, [H₂] = [CO₂] = 0.40 моль/л.",
+    "K = (0.60·0.60)/(0.40·0.40) = 2.25."
+   ],
+   "terms": [
+    {
+     "en": "ICE table",
+     "ru": "таблица изменения концентраций",
+     "ky": "концентрациялардын өзгөрүү таблицасы"
+    },
+    {
+     "en": "equilibrium constant",
+     "ru": "константа равновесия",
+     "ky": "тең салмактуулук константасы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68801"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-006",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "pressure-shift",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "For which equilibrium does halving the volume of the vessel shift the position to the right?",
+   "options": [
+    {
+     "id": "a",
+     "label": "N₂O₄(g) ⇌ 2NO₂(g)",
+     "explain_ru": "Неверно: справа газа больше (2 моль против 1), сжатие сместит равновесие влево.",
+     "explain_ky": "Туура эмес: оң жакта газ көп (2 моль, сол жакта 1), кысуу тең салмактуулукту солго жылдырат."
+    },
+    {
+     "id": "b",
+     "label": "H₂(g) + I₂(g) ⇌ 2HI(g)",
+     "explain_ru": "Неверно: по обе стороны по 2 моль газа, объём не влияет на положение равновесия.",
+     "explain_ky": "Туура эмес: эки жакта тең 2 моль газ бар, көлөм тең салмактуулуктун абалына таасир этпейт."
+    },
+    {
+     "id": "c",
+     "label": "2SO₂(g) + O₂(g) ⇌ 2SO₃(g)",
+     "explain_ru": "Верно: слева 3 моль газа, справа 2: сжатие смещает равновесие к SO₃.",
+     "explain_ky": "Туура: сол жакта 3 моль газ, оң жакта 2: кысуу тең салмактуулукту SO₃ жакка жылдырат."
+    },
+    {
+     "id": "d",
+     "label": "CaCO₃(s) ⇌ CaO(s) + CO₂(g)",
+     "explain_ru": "Неверно: газ есть только справа, поэтому сжатие смещает равновесие влево.",
+     "explain_ky": "Туура эмес: газ оң жакта гана бар, ошондуктан кысуу тең салмактуулукту солго жылдырат."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Уменьшение объёма смещает равновесие туда, где меньше молей газа.",
+    "Справа молей газа меньше только в реакции 2SO₂ + O₂ ⇌ 2SO₃."
+   ],
+   "solution_ky": [
+    "Көлөмдүн азайышы тең салмактуулукту газдын моль саны аз жакка жылдырат.",
+    "Оң жакта газдын моль саны аз болгон жалгыз реакция: 2SO₂ + O₂ ⇌ 2SO₃."
+   ],
+   "terms": [
+    {
+     "en": "volume change",
+     "ru": "изменение объёма",
+     "ky": "көлөмдүн өзгөрүшү"
+    },
+    {
+     "en": "moles of gas",
+     "ru": "число молей газа",
+     "ky": "газдын моль саны"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68799"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-007",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "reaction-quotient",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "For A(g) ⇌ B(g), K = 4.0. A mixture has [A] = 0.50 mol/L and [B] = 3.0 mol/L. What happens at this temperature?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The net reaction forms more B",
+     "explain_ru": "Неверно: так было бы при Q < K, а здесь Q больше K.",
+     "explain_ky": "Туура эмес: Q < K болсо ушундай болмок, а мында Q K дан чоң."
+    },
+    {
+     "id": "b",
+     "label": "The net reaction forms more A",
+     "explain_ru": "Верно: Q = 3.0/0.50 = 6.0 > 4.0, поэтому часть B превращается обратно в A.",
+     "explain_ky": "Туура: Q = 3.0/0.50 = 6.0 > 4.0, ошондуктан B затынын бир бөлүгү кайра A га айланат."
+    },
+    {
+     "id": "c",
+     "label": "The mixture is already at equilibrium",
+     "explain_ru": "Неверно: Q = 6.0 не равно K = 4.0, равновесия ещё нет.",
+     "explain_ky": "Туура эмес: Q = 6.0 саны K = 4.0 гө барабар эмес, тең салмактуулук али жок."
+    },
+    {
+     "id": "d",
+     "label": "K rises until it equals 6.0",
+     "explain_ru": "Неверно: K зависит только от температуры: меняется состав, а не константа.",
+     "explain_ky": "Туура эмес: K температурага гана көз каранды: константа эмес, курам өзгөрөт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Отношение Q = [B]/[A] = 6.0.",
+    "Q больше K, поэтому идёт обратная реакция, пока Q не станет 4.0."
+   ],
+   "solution_ky": [
+    "Q = [B]/[A] катышы 6.0 го барабар.",
+    "Q K дан чоң, ошондуктан Q 4.0 болгуча тескери реакция жүрөт."
+   ],
+   "terms": [
+    {
+     "en": "reaction quotient",
+     "ru": "реакционное отношение Q",
+     "ky": "реакциялык катыш Q"
+    },
+    {
+     "en": "equilibrium constant",
+     "ru": "константа равновесия",
+     "ky": "тең салмактуулук константасы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68798"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-008",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "signs-of-equilibrium",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "2NO₂(g) ⇌ N₂O₄(g) takes place in a rigid closed vessel at constant temperature. Which observation shows that equilibrium has been reached?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The total pressure stops changing",
+     "explain_ru": "Верно: число молей газа меняется по ходу реакции, поэтому постоянное давление значит постоянный состав.",
+     "explain_ky": "Туура: реакция жүргөн сайын газдын моль саны өзгөрөт, ошондуктан туруктуу басым туруктуу курамды билдирет."
+    },
+    {
+     "id": "b",
+     "label": "The density of the gas mixture stops changing",
+     "explain_ru": "Неверно: объём и масса постоянны с самого начала, плотность не меняется и без равновесия.",
+     "explain_ky": "Туура эмес: көлөм менен масса башынан эле туруктуу, тыгыздык тең салмактуулуксуз деле өзгөрбөйт."
+    },
+    {
+     "id": "c",
+     "label": "The total mass of the gas stops changing",
+     "explain_ru": "Неверно: масса в закрытом сосуде сохраняется всегда.",
+     "explain_ky": "Туура эмес: жабык идиште масса дайыма сакталат."
+    },
+    {
+     "id": "d",
+     "label": "[NO₂] becomes equal to [N₂O₄]",
+     "explain_ru": "Неверно: в равновесии концентрации постоянны, но не обязательно равны.",
+     "explain_ky": "Туура эмес: тең салмактуулукта концентрациялар туруктуу, бирок барабар болушу шарт эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Постоянной должна стать величина, которая меняется, пока реакция идёт.",
+    "Из двух молей NO₂ получается один моль N₂O₄, поэтому при постоянном объёме давление меняется до равновесия."
+   ],
+   "solution_ky": [
+    "Реакция жүрүп жатканда өзгөргөн чоңдук гана туруктуу болуп калышы белги боло алат.",
+    "Эки моль NO₂ дан бир моль N₂O₄ пайда болот, ошондуктан туруктуу көлөмдө басым тең салмактуулукка чейин өзгөрөт."
+   ],
+   "terms": [
+    {
+     "en": "total pressure",
+     "ru": "общее давление",
+     "ky": "жалпы басым"
+    },
+    {
+     "en": "closed vessel",
+     "ru": "закрытый сосуд",
+     "ky": "жабык идиш"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-009",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "rate-and-yield",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "For N₂(g) + 3H₂(g) ⇌ 2NH₃(g) the forward reaction is exothermic. Which change increases both the reaction rate and the equilibrium yield of NH₃?",
+   "options": [
+    {
+     "id": "a",
+     "label": "raising the temperature",
+     "explain_ru": "Неверно: скорость растёт, но равновесие смещается влево и выход падает.",
+     "explain_ky": "Туура эмес: ылдамдык өсөт, бирок тең салмактуулук солго жылып, чыгыш азаят."
+    },
+    {
+     "id": "b",
+     "label": "adding an iron catalyst",
+     "explain_ru": "Неверно: катализатор ускоряет обе реакции, а выход не меняет.",
+     "explain_ky": "Туура эмес: катализатор эки реакцияны тең тездетет, чыгышты өзгөртпөйт."
+    },
+    {
+     "id": "c",
+     "label": "compressing the mixture",
+     "explain_ru": "Верно: концентрации растут (скорость выше), а равновесие смещается к NH₃, где меньше молей газа.",
+     "explain_ky": "Туура: концентрациялар өсөт (ылдамдык жогору), тең салмактуулук газдын моль саны аз NH₃ жакка жылат."
+    },
+    {
+     "id": "d",
+     "label": "lowering the temperature",
+     "explain_ru": "Неверно: выход растёт, но реакция идёт медленнее.",
+     "explain_ky": "Туура эмес: чыгыш өсөт, бирок реакция жайыраак жүрөт."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Выход растёт, если равновесие смещается вправо, скорость растёт с температурой, концентрацией и катализатором.",
+    "Одновременно оба эффекта даёт только сжатие: слева 4 моль газа, справа 2."
+   ],
+   "solution_ky": [
+    "Тең салмактуулук оңго жылса чыгыш өсөт, ал эми ылдамдык температура, концентрация жана катализатор менен өсөт.",
+    "Эки таасирди бир убакта кысуу гана берет: сол жакта 4 моль газ, оң жакта 2 моль."
+   ],
+   "terms": [
+    {
+     "en": "equilibrium yield",
+     "ru": "равновесный выход",
+     "ky": "тең салмактуулуктагы чыгыш"
+    },
+    {
+     "en": "pressure",
+     "ru": "давление",
+     "ky": "басым"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68799"
+    ]
+   }
+  }
+ ]
+}

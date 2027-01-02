@@ -25,7 +25,8 @@ const open = { audience: "prospect", lesson: lesson() };
 const signed = { audience: "prospect", lesson: lesson({ signedUp: true, signedUpAt: "2026-12-10T08:00:00Z", joinUrl: URL_OK }) };
 
 async function render(handlers: Record<string, unknown>, tier: "approved" | "assisted" = "approved") {
-  const fake = fakeTransport(handlers);
+  // Курсов в этих проверках нет: раздел с одним уроком.
+  const fake = fakeTransport({ portal_chinese_courses_v1: { audience: "prospect", courses: [] }, ...handlers });
   const view = await renderPortal(<ChineseScreen />, testApi(fake.transport, { tier }));
   return { ...fake, ...view };
 }
@@ -106,9 +107,10 @@ describe("без урока и записи уроков", () => {
     id: `42200000-0000-4000-8000-00000000010${n}`, title: `Урок ${n} · Приветствие`, url: `https://rec.example.invalid/${n}`, addedAt: "2026-12-10T08:00:00Z", ...patch,
   });
 
-  it("«Следующий урок скоро»; пока записей нет, раздела «Записи уроков» на экране нет вовсе", async () => {
+  it("ни урока, ни курсов: одно пустое состояние; пока записей нет, раздела «Записи уроков» на экране нет вовсе", async () => {
     await render({ portal_chinese_lesson_v1: { audience: "prospect", lesson: null, recordings: [] } });
-    expect(await screen.findByText("Следующий урок скоро")).toBeTruthy();
+    expect(await screen.findByTestId("chinese-empty")).toBeTruthy();
+    expect(screen.queryByTestId("chinese-lesson-card")).toBeNull();
     expect(screen.queryByText("Записи уроков")).toBeNull();
     expect(screen.queryByTestId("chinese-recordings")).toBeNull();
     expect(screen.queryByTestId("chinese-sign-up")).toBeNull();

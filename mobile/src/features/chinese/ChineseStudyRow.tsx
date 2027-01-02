@@ -1,10 +1,12 @@
-// Строка «Китайский» на «Учёбе» (09.12.2026): ведёт в раздел и одной строкой говорит, когда следующий урок или что запись есть.
-// Показывается, только когда раздел доступен студенту (`useChineseAccess`); сбой чтения строку не прячет: раздел сам покажет ошибку.
+// Строка «Китайский» на «Учёбе»: ведёт в раздел и одной строкой говорит главное — когда следующий урок или что запись есть
+// (на урок или курс), а без них — что набор на курсы открыт. Показывается, только когда раздел доступен студенту
+// (`useChineseAccess`); сбой чтения строку не прячет: раздел сам покажет ошибку.
 import { ChineseIcon } from "@/features/hub/language-icons";
 import { View } from "react-native";
 
 import { chineseLessonState, chineseLessonWhen } from "@web/lib/portal/chinese-lesson";
 
+import { useChineseCourses } from "@/features/chinese/course-queries";
 import { useChineseLesson } from "@/features/chinese/queries";
 import { Chevron, IconTile, NavCard, font } from "@/features/hub/parts";
 import { useLang } from "@/i18n/LangProvider";
@@ -17,9 +19,16 @@ export function ChineseStudyRow({ index }: { index: number }) {
   const c = t("chinese");
   const openSection = useOpenSection();
   const card = useChineseLesson().data;
+  const courses = useChineseCourses().data?.courses;
   const state = card ? chineseLessonState(card) : null;
   const when = card?.lesson ? chineseLessonWhen(card.lesson.startsAt, lang) : null;
-  const sub = state === "empty" ? c.emptyTitle : when ? (state === "signed" ? `${c.signedUp} · ${when}` : when) : null;
+  const mine = courses?.find((course) => course.signedUp);
+  const sub = when
+    ? state === "signed" ? `${c.signedUp} · ${when}` : when
+    : mine ? `${c.signedUp} · ${mine.title}`
+    : courses?.some((course) => course.open) ? c.coursesOpen
+    : state === "empty" && courses ? c.emptyAllTitle
+    : null;
   const title = shell["nav.chinese"];
   return (
     <EnterItem index={index}>

@@ -1,0 +1,344 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-metals-011",
+      "topic_key": "m2-metals",
+      "syllabus_point": "2.1",
+      "skill": "passivation",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Why can cold concentrated nitric acid be carried in aluminium tanks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A dense oxide film forms on the aluminium and stops further reaction",
+          "explain_ru": "Верно: холодная концентрированная HNO₃ пассивирует алюминий, плотная плёнка Al₂O₃ защищает металл.",
+          "explain_ky": "Туура: муздак концентрацияланган HNO₃ алюминийди пассивдештирет, тыгыз Al₂O₃ кабыкчасы металлды коргойт."
+        },
+        {
+          "id": "b",
+          "label": "Aluminium never reacts with any acid",
+          "explain_ru": "Неверно: алюминий реагирует, например, с соляной и разбавленной серной кислотой.",
+          "explain_ky": "Туура эмес: алюминий, мисалы, туз кислотасы жана суюлтулган күкүрт кислотасы менен реакцияга кирет."
+        },
+        {
+          "id": "c",
+          "label": "Aluminium comes after hydrogen in the activity series",
+          "explain_ru": "Неверно: алюминий стоит намного левее водорода.",
+          "explain_ky": "Туура эмес: алюминий суутектен кыйла солдо турат."
+        },
+        {
+          "id": "d",
+          "label": "Cold nitric acid is too weak an acid to react with metals",
+          "explain_ru": "Неверно: HNO₃ сильная кислота и сильный окислитель даже на холоде, дело в плёнке.",
+          "explain_ky": "Туура эмес: HNO₃ муздакта да күчтүү кислота жана күчтүү кычкылдандыргыч, кеп кабыкчада."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Концентрированная HNO₃ быстро окисляет поверхность алюминия.",
+        "Образуется плотная плёнка оксида, которая не пускает кислоту вглубь.",
+        "Это пассивация: так же ведёт себя железо, а из кислот так действует ещё и холодная концентрированная H₂SO₄."
+      ],
+      "solution_ky": [
+        "Концентрацияланган HNO₃ алюминийдин бетин тез кычкылдандырат.",
+        "Тыгыз оксид кабыкчасы пайда болуп, кислотаны ичкери өткөрбөйт.",
+        "Бул пассивация: темир да ушинтет, ал эми кислоталардан муздак концентрацияланган H₂SO₄ да ушундай таасир этет."
+      ],
+      "terms": [
+        {
+          "en": "passivation",
+          "ru": "пассивация",
+          "ky": "пассивация"
+        },
+        {
+          "en": "oxide film",
+          "ru": "оксидная плёнка",
+          "ky": "оксид кабыкчасы"
+        },
+        {
+          "en": "concentrated acid",
+          "ru": "концентрированная кислота",
+          "ky": "концентрацияланган кислота"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-011",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "nonmetal-properties",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which statement about non-metals is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ammonia is denser than air",
+          "explain_ru": "Неверно: NH₃ легче воздуха: 17 г/моль против 29 г/моль.",
+          "explain_ky": "Туура эмес: NH₃ абадан жеңил: 17 г/моль, ал эми абаныкы 29 г/моль."
+        },
+        {
+          "id": "b",
+          "label": "Chlorine is a yellow-green gas that is denser than air",
+          "explain_ru": "Верно: хлор жёлто-зелёный газ и тяжелее воздуха.",
+          "explain_ky": "Туура: хлор сары-жашыл газ жана абадан оор."
+        },
+        {
+          "id": "c",
+          "label": "Silicon occurs in nature mainly as the free element",
+          "explain_ru": "Неверно: кремний в природе есть только в соединениях: песок и силикаты.",
+          "explain_ky": "Туура эмес: кремний жаратылышта бирикмелерде гана болот: кум жана силикаттар."
+        },
+        {
+          "id": "d",
+          "label": "Carbon monoxide turns limewater milky",
+          "explain_ru": "Неверно: известковую воду мутит CO₂, а CO с ней не реагирует.",
+          "explain_ky": "Туура эмес: акиташ суусун CO₂ ылайландырат, ал эми CO аны менен реакцияга кирбейт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Проверяем каждое утверждение по свойствам вещества.",
+        "Молярная масса Cl₂ равна 71 г/моль, это больше средней молярной массы воздуха 29 г/моль.",
+        "Остальные утверждения неверны: NH₃ легче воздуха, кремний в природе есть только в соединениях, а известковую воду мутит CO₂."
+      ],
+      "solution_ky": [
+        "Ар бир ырастоону заттын касиети боюнча текшеребиз.",
+        "Cl₂ молярдык массасы 71 г/моль, бул абанын орточо молярдык массасы 29 г/моль ден чоң.",
+        "Калган ырастоолор туура эмес: NH₃ абадан жеңил, кремний жаратылышта бирикмелер түрүндө гана кездешет, акиташ суусун болсо CO₂ ылайландырат."
+      ],
+      "terms": [
+        {
+          "en": "non-metal",
+          "ru": "неметалл",
+          "ky": "металл эмес"
+        },
+        {
+          "en": "chlorine",
+          "ru": "хлор",
+          "ky": "хлор"
+        },
+        {
+          "en": "limewater",
+          "ru": "известковая вода",
+          "ky": "акиташ суусу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-acids-bases-salts-011",
+      "topic_key": "m2-acids-bases-salts",
+      "syllabus_point": "2.1",
+      "skill": "oxide-classification",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which pair lists a basic oxide first and an acidic oxide second?",
+      "options": [
+        {
+          "id": "a",
+          "label": "MgO, SO₃",
+          "explain_ru": "Верно: MgO основный оксид, а SO₃ кислотный.",
+          "explain_ky": "Туура: MgO негиздик оксид, ал эми SO₃ кислоталык."
+        },
+        {
+          "id": "b",
+          "label": "SO₂, CaO",
+          "explain_ru": "Неверно: порядок обратный, SO₂ кислотный, а CaO основный.",
+          "explain_ky": "Туура эмес: тартиби тескери, SO₂ кислоталык, ал эми CaO негиздик."
+        },
+        {
+          "id": "c",
+          "label": "Al₂O₃, CO₂",
+          "explain_ru": "Неверно: Al₂O₃ амфотерный, а не основный.",
+          "explain_ky": "Туура эмес: Al₂O₃ негиздик эмес, амфотердик."
+        },
+        {
+          "id": "d",
+          "label": "CaO, CO",
+          "explain_ru": "Неверно: CO не образует солей, это не кислотный оксид.",
+          "explain_ky": "Туура эмес: CO туз пайда кылбайт, ал кислоталык оксид эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Основные оксиды это оксиды металлов, реагирующие с кислотами.",
+        "Кислотные оксиды реагируют со щелочами: SO₃ кислотный, CO таковым не является, а Al₂O₃ амфотерный."
+      ],
+      "solution_ky": [
+        "Негиздик оксиддер кислоталар менен реакцияга кирүүчү металл оксиддери.",
+        "Кислоталык оксиддер щелочтор менен реакцияга кирет: SO₃ кислоталык, CO андай эмес, ал эми Al₂O₃ амфотердик."
+      ],
+      "terms": [
+        {
+          "en": "basic oxide",
+          "ru": "основный оксид",
+          "ky": "негиздик оксид"
+        },
+        {
+          "en": "acidic oxide",
+          "ru": "кислотный оксид",
+          "ky": "кислоталык оксид"
+        },
+        {
+          "en": "neutral oxide",
+          "ru": "несолеобразующий оксид",
+          "ky": "туз пайда кылбоочу оксид"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-redox-011",
+      "topic_key": "m2-redox",
+      "syllabus_point": "2.3",
+      "skill": "redox-roles",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Copper(II) oxide is heated in hydrogen: CuO + H₂ → Cu + H₂O. Which statement is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "H₂ is the oxidising agent",
+          "explain_ru": "Неверно: водород отдаёт электроны, это восстановитель.",
+          "explain_ky": "Туура эмес: суутек электрон берет, ал калыбына келтиргич."
+        },
+        {
+          "id": "b",
+          "label": "CuO is the oxidising agent",
+          "explain_ru": "Верно: медь из +2 в 0 принимает электроны, значит CuO окислитель.",
+          "explain_ky": "Туура: жез +2 ден 0 гө өтүп электрон алат, демек CuO кычкылдандыргыч."
+        },
+        {
+          "id": "c",
+          "label": "The Cu²⁺ ion loses electrons",
+          "explain_ru": "Неверно: ион Cu²⁺ принимает электроны и восстанавливается.",
+          "explain_ky": "Туура эмес: Cu²⁺ иону электрон алат жана калыбына келет."
+        },
+        {
+          "id": "d",
+          "label": "It is not a redox reaction because no O₂ gas takes part",
+          "explain_ru": "Неверно: важно изменение степеней окисления, а не участие газа O₂.",
+          "explain_ky": "Туура эмес: маанилүүсү O₂ газынын катышуусу эмес, кычкылдануу даражаларынын өзгөрүшү."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Медь: из +2 в 0, это восстановление. Водород: из 0 в +1, это окисление.",
+        "Окислитель принимает электроны, значит им является CuO."
+      ],
+      "solution_ky": [
+        "Жез: +2 ден 0 гө, бул калыбына келүү. Суутек: 0 дөн +1 ге, бул кычкылдануу.",
+        "Кычкылдандыргыч электрон алат, демек ал CuO."
+      ],
+      "terms": [
+        {
+          "en": "oxidising agent",
+          "ru": "окислитель",
+          "ky": "кычкылдандыргыч"
+        },
+        {
+          "en": "copper(II) oxide",
+          "ru": "оксид меди(II)",
+          "ky": "жез(II) оксиди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-ionic-011",
+      "topic_key": "m2-ionic",
+      "syllabus_point": "2.4",
+      "skill": "net-ionic-precipitation",
+      "difficulty": 1,
+      "pool": "diagnostic",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which net ionic equation describes what happens when BaCl₂ solution is mixed with Na₂SO₄ solution?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ba²⁺ + SO₄²⁻ → BaSO₄↓",
+          "explain_ru": "Верно: выпадает BaSO₄, а ионы Na⁺ и Cl⁻ не участвуют в реакции.",
+          "explain_ky": "Туура: BaSO₄ чөгөт, ал эми Na⁺ жана Cl⁻ иондору реакцияга катышпайт."
+        },
+        {
+          "id": "b",
+          "label": "Na⁺ + Cl⁻ → NaCl",
+          "explain_ru": "Неверно: NaCl растворим, эти ионы остаются в растворе.",
+          "explain_ky": "Туура эмес: NaCl эрийт, бул иондор эритмеде калат."
+        },
+        {
+          "id": "c",
+          "label": "BaCl₂ + SO₄²⁻ → BaSO₄↓ + 2Cl⁻",
+          "explain_ru": "Неверно: BaCl₂ в растворе распадается на ионы, и Cl⁻ нужно сократить.",
+          "explain_ky": "Туура эмес: BaCl₂ эритмеде иондорго ажырайт, Cl⁻ кыскартылышы керек."
+        },
+        {
+          "id": "d",
+          "label": "Ba²⁺ + 2Cl⁻ + 2Na⁺ + SO₄²⁻ → BaSO₄↓ + 2Na⁺ + 2Cl⁻",
+          "explain_ru": "Неверно: это полное ионное уравнение, ионы Na⁺ и Cl⁻ в нём не сокращены.",
+          "explain_ky": "Туура эмес: бул толук иондук теңдеме, анда Na⁺ жана Cl⁻ иондору кыскартылган эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Реагируют только ионы Ba²⁺ и SO₄²⁻: Ba²⁺ + SO₄²⁻ → BaSO₄↓.",
+        "Остальные ионы остаются в растворе и в сокращённое уравнение не входят."
+      ],
+      "solution_ky": [
+        "Ba²⁺ жана SO₄²⁻ иондору гана реакцияга кирет: Ba²⁺ + SO₄²⁻ → BaSO₄↓.",
+        "Калган иондор эритмеде калат жана кыскартылган теңдемеге кирбейт."
+      ],
+      "terms": [
+        {
+          "en": "net ionic equation",
+          "ru": "сокращённое ионное уравнение",
+          "ky": "кыскартылган иондук теңдеме"
+        },
+        {
+          "en": "precipitate",
+          "ru": "осадок",
+          "ky": "чөкмө"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

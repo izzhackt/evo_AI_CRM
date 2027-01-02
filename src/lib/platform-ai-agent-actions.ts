@@ -17,6 +17,7 @@ import {
   rejectAiLabProposal,
   resolveAiReviewItem,
   retryAiDocument,
+  saveAiChannel,
   saveAiMemory,
   saveAiMonthlyCap,
   saveAiRules,
@@ -115,6 +116,20 @@ export async function saveAiMemoryAction(previous: AiActionState, form: FormData
   const actor = await actorFor();
   if (!actor) return { status: "forbidden", requestId };
   return done(await saveAiMemory(actor, { enabled: action === "enable", expectedVersion: Number(expected), requestId }), requestId);
+}
+
+/** Канал помощника в чате («WhatsApp», «Instagram»): включить или выключить может только admin (решает база). */
+export async function saveAiChannelAction(previous: AiActionState, form: FormData): Promise<AiActionState> {
+  const fields = exactActionStringFields(form, ["request_id", "channel", "enabled"]);
+  const requestId = fields && parseSalesUuid(fields.get("request_id"));
+  const channel = fields?.get("channel");
+  const enabled = fields?.get("enabled");
+  if (!fields || !requestId || (channel !== "whatsapp" && channel !== "instagram") || (enabled !== "true" && enabled !== "false")) {
+    return { status: "invalid", requestId: requestId ?? previous.requestId };
+  }
+  const actor = await actorFor();
+  if (!actor) return { status: "forbidden", requestId };
+  return done(await saveAiChannel(actor, { channel, enabled: enabled === "true" }), requestId);
 }
 
 /**

@@ -4260,6 +4260,15 @@ SQL
       -f /workspace/supabase/tests/platform_csca_learning.sql
   fi
 
+  # CSCA physics and chemistry stay closed until the owner's release row (31.12.2026):
+  # the lists are empty and lesson/test reads and writes by id answer 42501. Matched by
+  # name, not number, so a renumbering at merge keeps the hook.
+  if [[ "$(basename "$migration")" == *_platform_csca_subject_releases.sql ]]; then
+    docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_csca_subject_releases.sql
+  fi
+
   # «Дописать и закрыть дела прямого импорта» (поручение владельца 17.10.2026):
   # matched by name, not number, so a renumbering at merge keeps the hook.
   # Members are modelled like production (coarse role NULL, the 244 bundles)
@@ -9385,6 +9394,32 @@ SQL
       exit 1
     fi
   fi
+  # Ящик Gmail для «Партнёров» (plan §6.2.3). Matched by name, not number. Right after the migration: a second apply
+  # refuses (b2b_gmail_already_applied), then the suite, insisting on its marker: only partner mail is stored, only the
+  # shared mailbox connects, a person sends exactly the text they saw, once.
+  if [[ "$(basename "$migration")" == *_platform_b2b_gmail.sql ]]; then
+    b2b_gmail_again_log="$(mktemp -t evo-b2b-gmail-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$b2b_gmail_again_log" 2>&1; then
+      echo "the B2B Gmail migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "b2b_gmail_already_applied" "$b2b_gmail_again_log"; then
+      echo "a second apply of the B2B Gmail migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$b2b_gmail_again_log" >&2
+      exit 1
+    fi
+    rm -f "$b2b_gmail_again_log"
+    b2b_gmail_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_b2b_gmail.sql </dev/null)"
+    printf '%s\n' "$b2b_gmail_log"
+    if ! grep -q 'B2B_GMAIL_SUITE_PASSED' <<<"$b2b_gmail_log"; then
+      echo "platform_b2b_gmail.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.
@@ -10344,6 +10379,82 @@ SQL
       exit 1
     fi
   fi
+  # Ночной режим «Помощника» через Wazzup: оба новых выключателя выключены, выключенное не отправляет, защита перед
+  # самой отправкой, эхо своего ответа, Instagram и партнёрские чаты. Matched by name. A second apply is refused
+  # (a547_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_wazzup.sql ]]; then
+    autosend_wazzup_again_log="$(mktemp -t evo-autosend-wazzup-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_wazzup_again_log" 2>&1; then
+      echo "the night Wazzup migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_wazzup_again_log"; then
+      echo "a second apply of the night Wazzup migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_wazzup_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_wazzup_again_log"
+    autosend_wazzup_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_wazzup.sql </dev/null)"
+    printf '%s\n' "$autosend_wazzup_log"
+    if ! grep -q 'AUTOSEND_WAZZUP_SUITE_PASSED' <<<"$autosend_wazzup_log"; then
+      echo "platform_ai_autosend_wazzup.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Пакеты в ночном режиме, часть 1: разрешение администратора, список для агента и снимок частей. Matched by name. A
+  # second apply is refused (a548_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_packages.sql ]]; then
+    autosend_packages_again_log="$(mktemp -t evo-autosend-packages-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_packages_again_log" 2>&1; then
+      echo "the night packages migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_packages_again_log"; then
+      echo "a second apply of the night packages migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_packages_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_packages_again_log"
+    autosend_packages_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_packages.sql </dev/null)"
+    printf '%s\n' "$autosend_packages_log"
+    if ! grep -q 'AUTOSEND_PACKAGES_SUITE_PASSED' <<<"$autosend_packages_log"; then
+      echo "platform_ai_autosend_packages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Пакеты в ночном режиме, часть 2: доставка частей той же цепочкой. Matched by name. A second apply is refused
+  # (a549_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_part_delivery.sql ]]; then
+    autosend_parts_again_log="$(mktemp -t evo-autosend-parts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_parts_again_log" 2>&1; then
+      echo "the night part delivery migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_parts_again_log"; then
+      echo "a second apply of the night part delivery migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_parts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_parts_again_log"
+    autosend_parts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_parts.sql </dev/null)"
+    printf '%s\n' "$autosend_parts_log"
+    if ! grep -q 'AUTOSEND_PARTS_SUITE_PASSED' <<<"$autosend_parts_log"; then
+      echo "platform_ai_autosend_parts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Лиды и конверсия» на «Сегодня» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite
   # proves the numbers by period, source and owner, amoCRM and telephony calls apart, partners not counted, the department
   # or own leads by role, and the refusals for curators and anon.
@@ -10542,6 +10653,31 @@ SQL
     printf '%s\n' "$knowledge_review_log"
     if ! grep -q 'AKR_KNOWLEDGE_REVIEW_FILTER_SUITE_PASSED' <<<"$knowledge_review_log"; then
       echo "platform_ai_knowledge_review_filter.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Курсы китайского с записью: a second apply is refused (chinese_courses_already_applied), then the suite, insisting
+  # on its marker.
+  if [[ "$(basename "$migration")" == *_platform_chinese_courses.sql ]]; then
+    chinese_courses_again_log="$(mktemp -t evo-chinese-courses-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$chinese_courses_again_log" 2>&1; then
+      echo "the Chinese courses migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "chinese_courses_already_applied" "$chinese_courses_again_log"; then
+      echo "a second apply of the Chinese courses migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$chinese_courses_again_log" >&2
+      exit 1
+    fi
+    rm -f "$chinese_courses_again_log"
+    chinese_courses_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_chinese_courses.sql </dev/null)"
+    printf '%s\n' "$chinese_courses_log"
+    if ! grep -q 'PCC_CHINESE_COURSES_SUITE_PASSED' <<<"$chinese_courses_log"; then
+      echo "platform_chinese_courses.sql did not reach its PASSED marker" >&2
       exit 1
     fi
   fi

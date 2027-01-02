@@ -9,8 +9,33 @@
  * темы, часы теста по серверному времени.
  */
 
-export const CSCA_TRACK = "csca-math" as const;
-export type CscaTrack = typeof CSCA_TRACK;
+/**
+ * Предметы раздела (31.12.2026): сегмент адреса и трек движка в порядке выбора. Сервер отдаёт только открытые
+ * (learning_csca_tracks_v1); закрытый предмет не читается и по прямому адресу.
+ */
+export const CSCA_SUBJECTS = ["math", "physics", "chemistry"] as const;
+export type CscaSubject = (typeof CSCA_SUBJECTS)[number];
+export type CscaTrack = `csca-${CscaSubject}`;
+export const cscaTrack = (subject: CscaSubject): CscaTrack => `csca-${subject}`;
+
+/** Трек математики: сессии экзамена и цель ученика лежат в нём. */
+export const CSCA_TRACK = "csca-math" satisfies CscaTrack;
+
+/** Cookie веба с выбранным предметом (приложение хранит его в своей памяти устройства). */
+export const CSCA_SUBJECT_COOKIE = "evo_csca_subject";
+
+export function cscaSubjectFromValue(value: unknown): CscaSubject | null {
+  return CSCA_SUBJECTS.find((subject) => subject === value) ?? null;
+}
+
+export function cscaSubjectOfTrack(track: string): CscaSubject | null {
+  return CSCA_SUBJECTS.find((subject) => cscaTrack(subject) === track) ?? null;
+}
+
+/** Предмет по ключу задания (`csca-physics-...`): по нему отправляются повторение и сообщение об ошибке. */
+export function cscaSubjectOfKey(itemKey: string): CscaSubject | null {
+  return CSCA_SUBJECTS.find((subject) => itemKey.startsWith(`${cscaTrack(subject)}-`)) ?? null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const KEY = /^[a-z0-9][a-z0-9-]{0,119}$/u;
@@ -94,6 +119,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
 function https(value: unknown): string {
   const result = str(value, 500);
   return /^https:\/\/[^\s"<>]+$/u.test(result) ? result : fail();
+}
+
+/** Ответ learning_csca_tracks_v1: открытые предметы в порядке выбора; незнакомые треки пропускаются. */
+export function parseCscaSubjects(value: unknown): CscaSubject[] {
+  where = "subjects";
+  const tracks = list(record(value).tracks, (track) => str(track, 40), 10);
+  return CSCA_SUBJECTS.filter((subject) => tracks.includes(cscaTrack(subject)));
 }
 
 // ---------------------------------------------------------------------------

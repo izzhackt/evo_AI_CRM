@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="280" fill="#ffffff"/>
+<line x1="60" y1="230" x2="378.4" y2="230.0" stroke="#191714" stroke-width="2"/>
+<polygon points="388,230 376.0,236.0 376.0,224.0" fill="#191714"/>
+<line x1="60" y1="230" x2="60.0" y2="31.6" stroke="#191714" stroke-width="2"/>
+<polygon points="60,22 66.0,34.0 54.0,34.0" fill="#191714"/>
+<line x1="170" y1="230" x2="170" y2="175" stroke="#6b6660" stroke-width="2" stroke-dasharray="5 5"/>
+<line x1="335" y1="230" x2="335" y2="175" stroke="#6b6660" stroke-width="2" stroke-dasharray="5 5"/>
+<line x1="60" y1="175" x2="170" y2="175" stroke="#6b6660" stroke-width="2" stroke-dasharray="5 5"/>
+<line x1="60" y1="65" x2="170" y2="65" stroke="#6b6660" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="170" y="65" width="165" height="110" stroke="#d70217" stroke-width="4" fill="none"/>
+<polygon points="261.5,65 243.5,74.0 243.5,56.0" fill="#d70217"/>
+<polygon points="335,129 326.0,111.0 344.0,111.0" fill="#d70217"/>
+<polygon points="243.5,175 261.5,166.0 261.5,184.0" fill="#d70217"/>
+<polygon points="170,111 179.0,129.0 161.0,129.0" fill="#d70217"/>
+<text x="170" y="252" font-size="17" fill="#191714" text-anchor="middle">2</text>
+<text x="335" y="252" font-size="17" fill="#191714" text-anchor="middle">5</text>
+<text x="48" y="181" font-size="17" fill="#191714" text-anchor="end">1</text>
+<text x="48" y="71" font-size="17" fill="#191714" text-anchor="end">3</text>
+<text x="72" y="30" font-size="17" fill="#191714" text-anchor="start">p, 10⁵ Pa</text>
+<text x="388" y="272" font-size="17" fill="#191714" text-anchor="end">V, 10⁻³ m³</text>
+</svg>

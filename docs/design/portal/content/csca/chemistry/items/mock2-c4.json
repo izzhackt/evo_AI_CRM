@@ -1,0 +1,679 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-bonding-031",
+   "topic_key": "m3-bonding",
+   "syllabus_point": "3.2",
+   "skill": "intermolecular-forces",
+   "difficulty": 1,
+   "pool": "mock",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "When solid iodine, I₂, sublimes, which attractions are overcome?",
+   "options": [
+    {
+     "id": "a",
+     "label": "covalent bonds between iodine atoms",
+     "explain_ru": "Неверно: молекулы I₂ остаются целыми и в паре, связь I-I не рвётся.",
+     "explain_ky": "Туура эмес: I₂ молекулалары буу абалында да бүтүн бойдон калат, I-I байланышы үзүлбөйт."
+    },
+    {
+     "id": "b",
+     "label": "ionic bonds between I⁺ and I⁻ ions",
+     "explain_ru": "Неверно: йод молекулярное вещество, ионов в нём нет.",
+     "explain_ky": "Туура эмес: йод молекулалык зат, анда иондор жок."
+    },
+    {
+     "id": "c",
+     "label": "hydrogen bonds between the molecules",
+     "explain_ru": "Неверно: в молекуле I₂ нет водорода, водородным связям неоткуда взяться.",
+     "explain_ky": "Туура эмес: I₂ молекуласында суутек жок, суутектик байланыш пайда боло албайт."
+    },
+    {
+     "id": "d",
+     "label": "dispersion forces between I₂ molecules",
+     "explain_ru": "Верно: кристалл I₂ держится слабыми дисперсионными силами, они и преодолеваются.",
+     "explain_ky": "Туура: I₂ кристаллы алсыз дисперсиялык күчтөр менен кармалат, ошол күчтөр жеңилет."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Йод: это молекулярный кристалл из неполярных молекул I₂.",
+    "При сублимации молекулы расходятся, не распадаясь на атомы."
+   ],
+   "solution_ky": [
+    "Йод уюлсуз I₂ молекулаларынан турган молекулалык кристалл.",
+    "Сублимацияда молекулалар атомдорго ажырабай эле бири-биринен алыстайт."
+   ],
+   "terms": [
+    {
+     "en": "sublimation",
+     "ru": "сублимация (возгонка)",
+     "ky": "сублимация"
+    },
+    {
+     "en": "dispersion forces",
+     "ru": "дисперсионные силы",
+     "ky": "дисперсиялык күчтөр"
+    },
+    {
+     "en": "molecular solid",
+     "ru": "молекулярный кристалл",
+     "ky": "молекулалык кристалл"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68770"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-bonding-032",
+   "topic_key": "m3-bonding",
+   "syllabus_point": "3.2",
+   "skill": "ionic-formula",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Element X has the electron arrangement 2,8,2 and element Y has 2,8,7. What are the formula and the type of bonding of the compound they form?",
+   "options": [
+    {
+     "id": "a",
+     "label": "XY, covalent",
+     "explain_ru": "Неверно: X отдаёт два электрона, а одному атому Y нужен только один.",
+     "explain_ky": "Туура эмес: X эки электрон берет, ал эми бир Y атомуна бир гана электрон керек."
+    },
+    {
+     "id": "b",
+     "label": "XY₂, ionic",
+     "explain_ru": "Верно: металл X отдаёт два электрона, два атома Y принимают по одному: получается ионное соединение XY₂.",
+     "explain_ky": "Туура: X металлы эки электрон берет, эки Y атому бирден электрон алат: XY₂ иондук бирикмеси пайда болот."
+    },
+    {
+     "id": "c",
+     "label": "X₂Y, ionic",
+     "explain_ru": "Неверно: заряды перепутаны: двухзарядный катион даёт X, а не Y.",
+     "explain_ky": "Туура эмес: заряддар алмашып калган: эки заряддуу катионду Y эмес, X берет."
+    },
+    {
+     "id": "d",
+     "label": "XY₂, covalent",
+     "explain_ru": "Неверно: формула верная, но металл с неметаллом образуют ионную связь.",
+     "explain_ky": "Туура эмес: формула туура, бирок металл менен металл эмес иондук байланыш түзөт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "X: металл с двумя внешними электронами, он отдаёт их и превращается в X²⁺.",
+    "Y: галоген, ему не хватает одного электрона, он образует Y⁻.",
+    "Чтобы соединение было электронейтральным, на один X²⁺ нужно два Y⁻: XY₂, связь ионная."
+   ],
+   "solution_ky": [
+    "X: сырткы катмарында эки электрону бар металл, аларды берип X²⁺ болот.",
+    "Y: галоген, ага бир электрон жетпейт, ал Y⁻ пайда кылат.",
+    "Бирикме электрдик жактан нейтралдуу болушу үчүн бир X²⁺ ионуна эки Y⁻ керек: XY₂, байланыш иондук."
+   ],
+   "terms": [
+    {
+     "en": "ionic bond",
+     "ru": "ионная связь",
+     "ky": "иондук байланыш"
+    },
+    {
+     "en": "electron arrangement",
+     "ru": "распределение электронов по слоям",
+     "ky": "электрондордун катмарлар боюнча жайгашуусу"
+    },
+    {
+     "en": "cation",
+     "ru": "катион",
+     "ky": "катион"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-bonding-033",
+   "topic_key": "m3-bonding",
+   "syllabus_point": "3.2",
+   "skill": "bond-angle",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Which list gives CH₄, NH₃ and H₂O in order of decreasing bond angle?",
+   "options": [
+    {
+     "id": "a",
+     "label": "H₂O > NH₃ > CH₄",
+     "explain_ru": "Неверно: порядок обратный: неподелённые пары сжимают углы, а не расширяют их.",
+     "explain_ky": "Туура эмес: тартип тескери: бөлүшүлбөгөн жуптар бурчтарды чоңойтпойт, кичирейтет."
+    },
+    {
+     "id": "b",
+     "label": "NH₃ > CH₄ > H₂O",
+     "explain_ru": "Неверно: у CH₄ нет неподелённых пар, его угол самый большой.",
+     "explain_ky": "Туура эмес: CH₄ молекуласында бөлүшүлбөгөн жуп жок, анын бурчу эң чоң."
+    },
+    {
+     "id": "c",
+     "label": "CH₄ > NH₃ > H₂O",
+     "explain_ru": "Верно: углы около 109.5°, 107° и 104.5°: чем больше неподелённых пар, тем меньше угол.",
+     "explain_ky": "Туура: бурчтар болжол менен 109.5°, 107° жана 104.5°: бөлүшүлбөгөн жуп канча көп болсо, бурч ошончо кичине."
+    },
+    {
+     "id": "d",
+     "label": "CH₄ > H₂O > NH₃",
+     "explain_ru": "Неверно: у воды две неподелённые пары, а у аммиака одна, поэтому угол в H₂O меньше.",
+     "explain_ky": "Туура эмес: сууда эки, аммиакта бир бөлүшүлбөгөн жуп бар, ошондуктан H₂O бурчу кичине."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "У всех трёх молекул вокруг центрального атома четыре электронные пары.",
+    "Неподелённая пара отталкивает сильнее, чем связывающая.",
+    "В CH₄ неподелённых пар нет, в NH₃ одна, в H₂O две, поэтому угол уменьшается."
+   ],
+   "solution_ky": [
+    "Үч молекуланын тең борбордук атомунун айланасында төрт электрондук жуп бар.",
+    "Бөлүшүлбөгөн жуп байланыш жубуна караганда күчтүүрөөк түртөт.",
+    "CH₄ молекуласында бөлүшүлбөгөн жуп жок, NH₃ молекуласында бирөө, H₂O молекуласында экөө, ошондуктан бурч кичирейет."
+   ],
+   "terms": [
+    {
+     "en": "bond angle",
+     "ru": "валентный угол",
+     "ky": "байланыш бурчу"
+    },
+    {
+     "en": "lone pair repulsion",
+     "ru": "отталкивание неподелённых пар",
+     "ky": "бөлүшүлбөгөн жуптардын түртүлүшү"
+    },
+    {
+     "en": "VSEPR theory",
+     "ru": "теория отталкивания электронных пар",
+     "ky": "электрондук жуптардын түртүлүү теориясы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68742"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-031",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "gas-volume-graph",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": "reaction-rate-gas-volume",
+   "stem_en": "Excess marble chips react with 50 cm³ of 1.0 mol/L HCl, and curve P shows the volume of CO₂. Which curve is obtained with the same chips and 50 cm³ of 2.0 mol/L HCl at the same temperature?",
+   "options": [
+    {
+     "id": "a",
+     "label": "curve P",
+     "explain_ru": "Неверно: кислота другой концентрации не может дать тот же график.",
+     "explain_ky": "Туура эмес: башка концентрациядагы кислота ошол эле графикти бере албайт."
+    },
+    {
+     "id": "b",
+     "label": "curve Q",
+     "explain_ru": "Верно: концентрация выше, значит начальная скорость больше, а HCl вдвое больше, поэтому CO₂ тоже вдвое больше.",
+     "explain_ky": "Туура: концентрация жогору, демек баштапкы ылдамдык чоң, HCl эки эсе көп, ошондуктан CO₂ да эки эсе көп."
+    },
+    {
+     "id": "c",
+     "label": "curve R",
+     "explain_ru": "Неверно: такая кривая получилась бы, если бы реакция только ускорилась, а количество HCl осталось тем же.",
+     "explain_ky": "Туура эмес: реакция гана тездеп, HCl саны ошол эле калса, ушундай ийри чыкмак."
+    },
+    {
+     "id": "d",
+     "label": "curve S",
+     "explain_ru": "Неверно: объём газа вдвое больше, но начальная скорость прежняя: рост концентрации не учтён.",
+     "explain_ky": "Туура эмес: газдын көлөмү эки эсе чоң, бирок баштапкы ылдамдык эски бойдон: концентрациянын өсүшү эске алынган эмес."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "HCl в недостатке, так как мрамор взят в избытке.",
+    "n(HCl) вдвое больше: объём CO₂ вдвое больше.",
+    "Концентрация выше: начальный наклон графика круче."
+   ],
+   "solution_ky": [
+    "Мрамор ашыкча алынгандыктан, HCl жетишсиз болот.",
+    "n(HCl) эки эсе көп: CO₂ көлөмү да эки эсе чоң.",
+    "Концентрация жогору: графиктин башындагы жантаюусу тикирээк."
+   ],
+   "terms": [
+    {
+     "en": "limiting reagent",
+     "ru": "лимитирующий реагент",
+     "ky": "чектөөчү реагент"
+    },
+    {
+     "en": "initial rate",
+     "ru": "начальная скорость",
+     "ky": "баштапкы ылдамдык"
+    },
+    {
+     "en": "volume of gas",
+     "ru": "объём газа",
+     "ky": "газдын көлөмү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-reaction-rate-032",
+   "topic_key": "m3-reaction-rate",
+   "syllabus_point": "3.3",
+   "skill": "exothermic-rate",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A freshly sanded magnesium strip is put into excess dilute HCl. The rate of hydrogen formation first rises and later falls. What is the main reason for the first rise?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The H⁺ concentration increases as magnesium dissolves",
+     "explain_ru": "Неверно: ионы H⁺ расходуются, их концентрация только уменьшается.",
+     "explain_ky": "Туура эмес: H⁺ иондору сарпталат, алардын концентрациясы азаят гана."
+    },
+    {
+     "id": "b",
+     "label": "The hydrogen formed acts as a catalyst",
+     "explain_ru": "Неверно: водород уходит из раствора и реакцию не ускоряет.",
+     "explain_ky": "Туура эмес: суутек эритмеден чыгып кетет жана реакцияны тездетпейт."
+    },
+    {
+     "id": "c",
+     "label": "The surface area of the strip keeps growing",
+     "explain_ru": "Неверно: ленточка растворяется, её поверхность со временем не растёт.",
+     "explain_ky": "Туура эмес: тасма эрийт, анын бети убакыт өткөн сайын чоңойбойт."
+    },
+    {
+     "id": "d",
+     "label": "The reaction is exothermic, so the solution warms up",
+     "explain_ru": "Верно: реакция выделяет тепло, при нагревании скорость растёт, пока расход H⁺ не возьмёт верх.",
+     "explain_ky": "Туура: реакция жылуулук бөлүп чыгарат, ысыганда ылдамдык өсөт, H⁺ сарпталышы басымдуулук кылганга чейин."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Реакция металла с кислотой экзотермическая: раствор нагревается.",
+    "В начале главную роль играет рост температуры, позже падение концентрации H⁺."
+   ],
+   "solution_ky": [
+    "Металлдын кислота менен реакциясы экзотермикалык: эритме ысыйт.",
+    "Башында негизги ролду температуранын өсүшү, кийинчерээк H⁺ концентрациясынын азайышы ойнойт."
+   ],
+   "terms": [
+    {
+     "en": "exothermic reaction",
+     "ru": "экзотермическая реакция",
+     "ky": "экзотермикалык реакция"
+    },
+    {
+     "en": "reaction rate",
+     "ru": "скорость реакции",
+     "ky": "реакциянын ылдамдыгы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-031",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "conversion",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "For A(g) ⇌ B(g), K = 3.0. A closed vessel initially contains only A. What percentage of A is converted into B at equilibrium?",
+   "options": [
+    {
+     "id": "a",
+     "label": "25%",
+     "explain_ru": "Неверно: 25% это доля A, оставшаяся в равновесии.",
+     "explain_ky": "Туура эмес: 25% бул тең салмактуулукта калган A нын үлүшү."
+    },
+    {
+     "id": "b",
+     "label": "33%",
+     "explain_ru": "Неверно: это 1/K, а не степень превращения.",
+     "explain_ky": "Туура эмес: бул айлануу даражасы эмес, 1/K."
+    },
+    {
+     "id": "c",
+     "label": "67%",
+     "explain_ru": "Неверно: так выходит по неверной формуле (K − 1)/K, а нужно x/(1 − x) = K.",
+     "explain_ky": "Туура эмес: (K − 1)/K туура эмес формуласы ушундай берет, x/(1 − x) = K болушу керек."
+    },
+    {
+     "id": "d",
+     "label": "75%",
+     "explain_ru": "Верно: [B]/[A] = x/(1 − x) = 3.0, откуда x = 0.75.",
+     "explain_ky": "Туура: [B]/[A] = x/(1 − x) = 3.0, мындан x = 0.75."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Пусть превратилась доля x исходного A: [B]/[A] = x/(1 − x).",
+    "x/(1 − x) = 3.0, значит x = 0.75, то есть 75%."
+   ],
+   "solution_ky": [
+    "Баштапкы A нын x үлүшү айлансын: [B]/[A] = x/(1 − x).",
+    "x/(1 − x) = 3.0, демек x = 0.75, башкача айтканда 75%."
+   ],
+   "terms": [
+    {
+     "en": "conversion",
+     "ru": "степень превращения",
+     "ky": "айлануу даражасы"
+    },
+    {
+     "en": "equilibrium constant",
+     "ru": "константа равновесия",
+     "ky": "тең салмактуулук константасы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-032",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "colour-change",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A gas syringe holds brown NO₂ and colourless N₂O₄ at equilibrium: 2NO₂(g) ⇌ N₂O₄(g). The plunger is quickly pushed in at constant temperature. What is seen?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The colour fades at once and keeps fading until it is colourless",
+     "explain_ru": "Неверно: сначала NO₂ сжимается в меньший объём, цвет темнеет, а не бледнеет.",
+     "explain_ky": "Туура эмес: адегенде NO₂ кичине көлөмгө кысылат, түс агарбайт, карарат."
+    },
+    {
+     "id": "b",
+     "label": "The colour darkens at once, then fades somewhat but stays darker than before",
+     "explain_ru": "Верно: [NO₂] сразу растёт, затем часть NO₂ превращается в N₂O₄, но концентрация остаётся выше исходной.",
+     "explain_ky": "Туура: [NO₂] дароо өсөт, анан бир бөлүгү N₂O₄ гө айланат, бирок концентрация баштапкыдан жогору бойдон калат."
+    },
+    {
+     "id": "c",
+     "label": "The colour darkens and then returns exactly to the original shade",
+     "explain_ru": "Неверно: смещение лишь частично ослабляет сжатие, прежняя концентрация не восстановится.",
+     "explain_ky": "Туура эмес: жылыш кысууну жарым-жартылай гана басаңдатат, мурунку концентрация калыбына келбейт."
+    },
+    {
+     "id": "d",
+     "label": "The colour becomes lighter than before and stays so",
+     "explain_ru": "Неверно: в меньшем объёме [NO₂] в итоге выше, чем до сжатия.",
+     "explain_ky": "Туура эмес: кичине көлөмдө [NO₂] акырында кысуудан мурункудан жогору болот."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Сжатие вдвое сразу увеличивает [NO₂], цвет темнеет.",
+    "Равновесие смещается к N₂O₄ (меньше молей газа), окраска слабеет, но [NO₂] всё равно больше исходной."
+   ],
+   "solution_ky": [
+    "Эки эсе кысуу [NO₂] концентрациясын дароо чоңойтот, түс карарат.",
+    "Тең салмактуулук N₂O₄ жакка (газдын моль саны аз) жылат, түс алсырайт, бирок [NO₂] баары бир баштапкыдан чоң."
+   ],
+   "terms": [
+    {
+     "en": "colour change",
+     "ru": "изменение окраски",
+     "ky": "түстүн өзгөрүшү"
+    },
+    {
+     "en": "Le Chatelier's principle",
+     "ru": "принцип Ле Шателье",
+     "ky": "Ле Шателье принциби"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-chemistry-2e",
+    "modules": [
+     "m68799"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-chemistry-equilibrium-033",
+   "topic_key": "m3-equilibrium",
+   "syllabus_point": "3.3",
+   "skill": "isotope-label",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "SO₂, O₂ and SO₃ are at equilibrium: 2SO₂(g) + O₂(g) ⇌ 2SO₃(g). A little O₂ labelled with ¹⁸O is added. Some time later, where is ¹⁸O found?",
+   "options": [
+    {
+     "id": "a",
+     "label": "only in O₂",
+     "explain_ru": "Неверно: равновесие динамическое: кислород всё время переходит в SO₃.",
+     "explain_ky": "Туура эмес: тең салмактуулук динамикалуу: кычкылтек дайыма SO₃ кө өтүп турат."
+    },
+    {
+     "id": "b",
+     "label": "only in SO₃",
+     "explain_ru": "Неверно: обратная реакция возвращает меченые атомы в SO₂ и O₂.",
+     "explain_ky": "Туура эмес: тескери реакция белгиленген атомдорду SO₂ жана O₂ ге кайтарат."
+    },
+    {
+     "id": "c",
+     "label": "in SO₂, O₂ and SO₃",
+     "explain_ru": "Верно: прямая и обратная реакции идут непрерывно, поэтому метка расходится по всем веществам.",
+     "explain_ky": "Туура: түз жана тескери реакциялар үзгүлтүксүз жүрөт, ошондуктан белги бардык заттарга тарайт."
+    },
+    {
+     "id": "d",
+     "label": "in SO₃ and O₂, but not in SO₂",
+     "explain_ru": "Неверно: при распаде SO₃ образуется и SO₂, который тоже получает метку.",
+     "explain_ky": "Туура эмес: SO₃ ажыраганда SO₂ да пайда болот, ал да белгини алат."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Равновесие динамическое: прямая и обратная реакции не прекращаются.",
+    "¹⁸O из O₂ попадает в SO₃, а при распаде SO₃ переходит и в SO₂, и в O₂."
+   ],
+   "solution_ky": [
+    "Тең салмактуулук динамикалуу: түз жана тескери реакциялар токтобойт.",
+    "¹⁸O O₂ дан SO₃ кө өтөт, ал эми SO₃ ажыраганда SO₂ жана O₂ ге да өтөт."
+   ],
+   "terms": [
+    {
+     "en": "isotope label",
+     "ru": "изотопная метка",
+     "ky": "изотоптук белги"
+    },
+    {
+     "en": "dynamic equilibrium",
+     "ru": "динамическое равновесие",
+     "ky": "динамикалык тең салмактуулук"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-031",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "mutual-hydrolysis",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Which pair of ions cannot stay together in large amounts in water because they hydrolyse each other?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Al³⁺ and HCO₃⁻",
+     "explain_ru": "Верно: гидролизы усиливают друг друга: выпадает Al(OH)₃ и выделяется CO₂.",
+     "explain_ky": "Туура: гидролиздер бири-бирин күчөтөт: Al(OH)₃ чөгүп, CO₂ бөлүнөт."
+    },
+    {
+     "id": "b",
+     "label": "Na⁺ and CO₃²⁻",
+     "explain_ru": "Неверно: ион Na⁺ не гидролизуется, ионы могут быть вместе.",
+     "explain_ky": "Туура эмес: Na⁺ иону гидролизденбейт, иондор чогуу боло алат."
+    },
+    {
+     "id": "c",
+     "label": "NH₄⁺ and SO₄²⁻",
+     "explain_ru": "Неверно: SO₄²⁻ не гидролизуется, раствор (NH₄)₂SO₄ устойчив.",
+     "explain_ky": "Туура эмес: SO₄²⁻ гидролизденбейт, (NH₄)₂SO₄ эритмеси туруктуу."
+    },
+    {
+     "id": "d",
+     "label": "Ba²⁺ and SO₄²⁻",
+     "explain_ru": "Неверно: они не уживаются из-за осадка BaSO₄, а не из-за гидролиза.",
+     "explain_ky": "Туура эмес: алар гидролизден эмес, BaSO₄ чөкмөсүнөн улам чогуу боло албайт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Al³⁺ создаёт кислую среду, HCO₃⁻ щелочную, и каждый гидролиз убирает продукты другого.",
+    "В итоге Al³⁺ + 3HCO₃⁻ → Al(OH)₃↓ + 3CO₂↑."
+   ],
+   "solution_ky": [
+    "Al³⁺ кислоталуу, HCO₃⁻ щелочтуу чөйрө түзөт, ар бир гидролиз экинчисинин продуктуларын алып кетет.",
+    "Жыйынтыгында Al³⁺ + 3HCO₃⁻ → Al(OH)₃↓ + 3CO₂↑."
+   ],
+   "terms": [
+    {
+     "en": "mutual hydrolysis",
+     "ru": "взаимный гидролиз",
+     "ky": "өз ара гидролиз"
+    },
+    {
+     "en": "precipitate",
+     "ru": "осадок",
+     "ky": "чөкмө"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-chemistry-electrolytes-032",
+   "topic_key": "m3-electrolytes",
+   "syllabus_point": "3.4",
+   "skill": "impurity-removal",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A CuSO₄ solution contains a little Fe₂(SO₄)₃. Which substance removes the iron as Fe(OH)₃ without bringing in new impurities?",
+   "options": [
+    {
+     "id": "a",
+     "label": "NaOH solution",
+     "explain_ru": "Неверно: в растворе остаются ионы Na⁺: это новая примесь.",
+     "explain_ky": "Туура эмес: эритмеде Na⁺ иондору калат: бул жаңы аралашма."
+    },
+    {
+     "id": "b",
+     "label": "ammonia solution",
+     "explain_ru": "Неверно: в растворе остаются ионы NH₄⁺: это новая примесь.",
+     "explain_ky": "Туура эмес: эритмеде NH₄⁺ иондору калат: бул жаңы аралашма."
+    },
+    {
+     "id": "c",
+     "label": "CuO powder",
+     "explain_ru": "Верно: CuO расходует H⁺, pH растёт и выпадает Fe(OH)₃, добавляется только Cu²⁺.",
+     "explain_ky": "Туура: CuO H⁺ ионун сарптайт, pH өсүп Fe(OH)₃ чөгөт, Cu²⁺ гана кошулат."
+    },
+    {
+     "id": "d",
+     "label": "iron powder",
+     "explain_ru": "Неверно: железо восстанавливает Fe³⁺ до Fe²⁺ и вытесняет медь: появляется FeSO₄.",
+     "explain_ky": "Туура эмес: темир Fe³⁺ ионун Fe²⁺ге чейин калыбына келтирет жана жезди сүрүп чыгарат: FeSO₄ пайда болот."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Ион Fe³⁺ гидролизуется: Fe³⁺ + 3H₂O ⇌ Fe(OH)₃ + 3H⁺.",
+    "CuO убирает H⁺: CuO + 2H⁺ → Cu²⁺ + H₂O, и равновесие смещается к осадку Fe(OH)₃.",
+    "Новых ионов не появляется: ионы Cu²⁺ уже есть в растворе."
+   ],
+   "solution_ky": [
+    "Fe³⁺ иону гидролизденет: Fe³⁺ + 3H₂O ⇌ Fe(OH)₃ + 3H⁺.",
+    "CuO H⁺ ионун алып кетет: CuO + 2H⁺ → Cu²⁺ + H₂O, тең салмактуулук Fe(OH)₃ чөкмөсүнө жылат.",
+    "Жаңы иондор пайда болбойт: эритмеде Cu²⁺ иондору мурун эле бар."
+   ],
+   "terms": [
+    {
+     "en": "impurity",
+     "ru": "примесь",
+     "ky": "аралашма"
+    },
+    {
+     "en": "hydrolysis",
+     "ru": "гидролиз",
+     "ky": "гидролиз"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

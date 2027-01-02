@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 
+import { ChineseCourses } from "@/components/portal/chinese/ChineseCourses";
 import { ChineseLessonCardView } from "@/components/portal/chinese/ChineseLessonCardView";
 import { getLocale } from "@/lib/i18n";
+import { readChineseCourses } from "@/lib/portal/chinese-course-source";
 import { chineseRecordingDate } from "@/lib/portal/chinese-lesson";
 import { requireChineseLessonPortalActor } from "@/lib/portal/chinese-lesson-access";
 import { readChineseLessonCard } from "@/lib/portal/chinese-lesson-source";
@@ -14,30 +16,37 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Раздел «Китайский» (миграция 417): ближайший бесплатный онлайн-урок и запись на него, ниже «Записи уроков» (422): ссылки,
- * которые задаёт администратор; пока их нет, раздела на странице нет. Видимость раздела решает `requireChineseLessonPortalActor` (то же правило,
- * что у пункта меню), а ссылку на урок отдаёт база только записавшемуся.
+ * Раздел «Китайский»: ближайший бесплатный урок (417, датированный, поэтому первым), курсы с записью (миграция курсов) и
+ * «Записи уроков» (422). Нет ни урока, ни курсов — одно честное пустое состояние. Видимость раздела решает
+ * `requireChineseLessonPortalActor`; ссылку на урок и запись на курс проверяет база.
  */
 export default async function ChinesePage() {
   const [, locale] = await Promise.all([requireChineseLessonPortalActor(), getLocale()]);
   const strings = getPortalStrings("chinese", locale);
-  const result = await readChineseLessonCard();
+  const [lesson, courses] = await Promise.all([readChineseLessonCard(), readChineseCourses()]);
+  const hasLesson = lesson.status === "ok" && lesson.card.lesson !== null;
+  const hasCourses = courses.status === "ok" && courses.list.courses.length > 0;
+  const failed = lesson.status !== "ok" || courses.status !== "ok";
 
   return (
     <main className="pt-page">
       <header className="pt-page-header">
         <h1 className="pt-page-title">{strings.title}</h1>
       </header>
-      {result.status === "ok" ? (
-        <ChineseLessonCardView initial={result.card} locale={locale} />
-      ) : (
-        <p role="alert" className="pt-alert">{strings.unavailable}</p>
-      )}
-      {result.status === "ok" && result.card.recordings.length > 0 ? (
+      {failed ? <p role="alert" className="pt-alert">{strings.unavailable}</p> : null}
+      {hasLesson && lesson.status === "ok" ? <ChineseLessonCardView initial={lesson.card} locale={locale} /> : null}
+      {courses.status === "ok" ? <ChineseCourses initial={courses.list} locale={locale} /> : null}
+      {!failed && !hasLesson && !hasCourses ? (
+        <div className="pt-empty" data-testid="chinese-empty">
+          <p className="pt-empty-title">{strings.emptyAllTitle}</p>
+          <p className="pt-empty-body">{strings.emptyAllBody}</p>
+        </div>
+      ) : null}
+      {lesson.status === "ok" && lesson.card.recordings.length > 0 ? (
         <section className="pt-chinese-records" aria-labelledby="chinese-records">
           <h2 id="chinese-records" className="pt-section-title">{strings.recordsHeading}</h2>
           <ul className="pt-chinese-record-list">
-            {result.card.recordings.map((item) => (
+            {lesson.card.recordings.map((item) => (
               <li key={item.id}>
                 <a className="pt-chinese-record" href={item.url} target="_blank" rel="noopener noreferrer">
                   <span className="pt-chinese-record-text">

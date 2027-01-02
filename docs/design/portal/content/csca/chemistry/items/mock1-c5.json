@@ -1,0 +1,455 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-lab-safety-021",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "measuring-volume",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "A student needs to measure 8.5 mL of a liquid. Which graduated cylinder is the most suitable?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A 25 mL cylinder",
+          "explain_ru": "Неверно: у большого цилиндра деления крупнее, точность ниже.",
+          "explain_ky": "Туура эмес: чоң цилиндрдин бөлүктөрү ирирээк, тактыгы төмөн."
+        },
+        {
+          "id": "b",
+          "label": "A 10 mL cylinder",
+          "explain_ru": "Верно: самый маленький цилиндр, вмещающий весь объём, даёт самые мелкие деления и наименьшую погрешность.",
+          "explain_ky": "Туура: бардык көлөм баткан эң кичине цилиндрдин бөлүктөрү эң майда жана катасы эң аз."
+        },
+        {
+          "id": "c",
+          "label": "A 50 mL cylinder",
+          "explain_ru": "Неверно: деления ещё крупнее: 8.5 мл отмерить неудобно.",
+          "explain_ky": "Туура эмес: бөлүктөрү андан да ири: 8.5 мл өлчөө кыйын."
+        },
+        {
+          "id": "d",
+          "label": "A 100 mL cylinder",
+          "explain_ru": "Неверно: у такого цилиндра цена деления около 1 мл, половину миллилитра не отмерить.",
+          "explain_ky": "Туура эмес: мындай цилиндрдин бөлүк баасы болжол менен 1 мл, жарым миллилитрди өлчөй албайсыз."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Берут самый маленький цилиндр, в который помещается весь нужный объём.",
+        "8.5 мл помещаются в цилиндр на 10 мл."
+      ],
+      "solution_ky": [
+        "Керектүү көлөм толук баткан эң кичине цилиндрди алышат.",
+        "8.5 мл 10 мл цилиндрге батат."
+      ],
+      "terms": [
+        {
+          "en": "graduated cylinder",
+          "ru": "мерный цилиндр",
+          "ky": "өлчөө цилиндри"
+        },
+        {
+          "en": "division",
+          "ru": "цена деления",
+          "ky": "бөлүк баасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-021",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "absorbing-gases",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Excess ammonia must be absorbed in water without the water being sucked back into the apparatus. Which arrangement is best?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A delivery tube dipping deep below the water surface",
+          "explain_ru": "Неверно: NH₃ растворяется так быстро, что вода поднимается по трубке назад.",
+          "explain_ky": "Туура эмес: NH₃ ушунчалык тез эригендиктен, суу түтүк менен артка көтөрүлөт."
+        },
+        {
+          "id": "b",
+          "label": "A delivery tube dipping into concentrated sulfuric acid",
+          "explain_ru": "Неверно: кислота тоже поглотит NH₃, но едкая жидкость так же засосётся назад.",
+          "explain_ky": "Туура эмес: кислота да NH₃ сиңирет, бирок жегич суюктук дагы артка соруулат."
+        },
+        {
+          "id": "c",
+          "label": "An inverted funnel with its rim just touching the water",
+          "explain_ru": "Верно: воронка широкая: когда вода в ней поднимается, край отрывается от воды и засасывание прекращается.",
+          "explain_ky": "Туура: куйгуч кең: ичиндеги суу көтөрүлгөндө, чети суудан ажырап, соруу токтойт."
+        },
+        {
+          "id": "d",
+          "label": "A sealed empty flask",
+          "explain_ru": "Неверно: газ не поглощается, а давление растёт.",
+          "explain_ky": "Туура эмес: газ сиңбейт, басым өсөт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "NH₃ очень растворим: при растворении давление в трубке падает и вода стремится вверх.",
+        "Край перевёрнутой воронки лишь касается воды: уровень в стакане падает, воздух входит, и засасывания нет."
+      ],
+      "solution_ky": [
+        "NH₃ абдан жакшы эрийт: эригенде түтүктөгү басым төмөндөп, суу өйдө умтулат.",
+        "Төңкөрүлгөн куйгучтун чети сууга тиер-тийбес: стакандагы деңгээл түшүп, аба кирет да, соруу токтойт."
+      ],
+      "terms": [
+        {
+          "en": "inverted funnel",
+          "ru": "перевёрнутая воронка",
+          "ky": "төңкөрүлгөн куйгуч"
+        },
+        {
+          "en": "suck-back",
+          "ru": "засасывание назад",
+          "ky": "артка соруу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-022",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "catalyst-oxygen",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "O₂ is made from hydrogen peroxide solution with a little MnO₂ powder. Which statement is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "MnO₂ is used up as a reactant",
+          "explain_ru": "Неверно: MnO₂ здесь катализатор, он не расходуется.",
+          "explain_ky": "Туура эмес: MnO₂ бул жерде катализатор, ал сарпталбайт."
+        },
+        {
+          "id": "b",
+          "label": "MnO₂ speeds up the reaction and its mass does not change",
+          "explain_ru": "Верно: это катализатор реакции 2H₂O₂ → 2H₂O + O₂↑.",
+          "explain_ky": "Туура: бул 2H₂O₂ → 2H₂O + O₂↑ реакциясынын катализатору."
+        },
+        {
+          "id": "c",
+          "label": "The mixture must be heated strongly before any gas forms",
+          "explain_ru": "Неверно: с катализатором реакция идёт и без нагревания.",
+          "explain_ky": "Туура эмес: катализатор менен реакция ысытуусуз эле жүрөт."
+        },
+        {
+          "id": "d",
+          "label": "O₂ is collected by displacing air with the jar mouth down",
+          "explain_ru": "Неверно: O₂ тяжелее воздуха: банку ставят отверстием вверх или собирают над водой.",
+          "explain_ky": "Туура эмес: O₂ абадан оор: банканы оозу өйдө кылышат же сууну сүрүп чогултушат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Разложение пероксида идёт без нагревания: 2H₂O₂ → 2H₂O + O₂↑.",
+        "MnO₂ катализатор: после реакции его столько же, сколько было."
+      ],
+      "solution_ky": [
+        "Пероксид ысытуусуз ажырайт: 2H₂O₂ → 2H₂O + O₂↑.",
+        "MnO₂ катализатор: реакциядан кийин ал баштапкыдай эле көлөмдө калат."
+      ],
+      "terms": [
+        {
+          "en": "hydrogen peroxide",
+          "ru": "пероксид водорода",
+          "ky": "суутектин пероксиди"
+        },
+        {
+          "en": "catalyst",
+          "ru": "катализатор",
+          "ky": "катализатор"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-separation-021",
+      "topic_key": "m4-separation",
+      "syllabus_point": "4.3",
+      "skill": "boiling-chips",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "Why are porous chips put into the flask before a distillation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To raise the boiling point of the liquid",
+          "explain_ru": "Неверно: кипелки температуру кипения не меняют.",
+          "explain_ky": "Туура эмес: кайнатуу таштары кайноо температурасын өзгөртпөйт."
+        },
+        {
+          "id": "b",
+          "label": "To act as a catalyst for vaporisation",
+          "explain_ru": "Неверно: испарение не химическая реакция, катализатор тут не нужен.",
+          "explain_ky": "Туура эмес: буулануу химиялык реакция эмес, катализатордун кереги жок."
+        },
+        {
+          "id": "c",
+          "label": "To absorb impurities in the liquid",
+          "explain_ru": "Неверно: для этого берут адсорбенты, а не кипелки.",
+          "explain_ky": "Туура эмес: бул үчүн кайнатуу таштары эмес, адсорбенттер алынат."
+        },
+        {
+          "id": "d",
+          "label": "To prevent sudden violent boiling",
+          "explain_ru": "Верно: в порах есть пузырьки воздуха, с них кипение идёт ровно.",
+          "explain_ky": "Туура: тешикчелерде аба көбүкчөлөрү бар, ошондуктан кайноо тегиз жүрөт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Без кипелок жидкость может перегреться и выплеснуться толчком.",
+        "Пористые кусочки дают начало пузырькам, и кипение идёт спокойно."
+      ],
+      "solution_ky": [
+        "Кайнатуу таштары болбосо суюктук ашыкча ысып, бир заматта атылып чыгышы мүмкүн.",
+        "Көзөнөктүү сыныктар көбүкчөлөрдүн башталышы болуп, кайноо тынч жүрөт."
+      ],
+      "terms": [
+        {
+          "en": "boiling chips",
+          "ru": "кипелки",
+          "ky": "кайнатуу таштары"
+        },
+        {
+          "en": "bumping",
+          "ru": "толчкообразное кипение",
+          "ky": "бир заматта катуу кайноо"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-separation-022",
+      "topic_key": "m4-separation",
+      "syllabus_point": "4.3",
+      "skill": "absolute-ethanol",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Industrial ethanol contains about 95% ethanol and 5% water. Which method gives nearly pure ethanol?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Add CaO, then distil",
+          "explain_ru": "Верно: CaO связывает воду: CaO + H₂O → Ca(OH)₂, а этанол отгоняют.",
+          "explain_ky": "Туура: CaO сууну байлап алат: CaO + H₂O → Ca(OH)₂, анан этанолду айдашат."
+        },
+        {
+          "id": "b",
+          "label": "Distil the mixture directly",
+          "explain_ru": "Неверно: этанол и вода образуют смесь с постоянной температурой кипения, 5% воды так не убрать.",
+          "explain_ky": "Туура эмес: этанол менен суу туруктуу кайноо температурасы бар аралашма пайда кылат, 5% сууну мындай жол менен кетире албайсыз."
+        },
+        {
+          "id": "c",
+          "label": "Add water and extract with CCl₄",
+          "explain_ru": "Неверно: добавленная вода только увеличит её долю.",
+          "explain_ky": "Туура эмес: кошулган суу анын үлүшүн гана көбөйтөт."
+        },
+        {
+          "id": "d",
+          "label": "Filter through filter paper",
+          "explain_ru": "Неверно: вода растворена в этаноле, фильтр её не задержит.",
+          "explain_ky": "Туура эмес: суу этанолдо эриген, чыпка аны кармай албайт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Смесь этанола с водой кипит при постоянной температуре, одной перегонкой её не разделить.",
+        "CaO реагирует с водой: CaO + H₂O → Ca(OH)₂; после этого отгоняют этанол."
+      ],
+      "solution_ky": [
+        "Этанол менен суунун аралашмасы туруктуу температурада кайнайт, жөн гана айдоо менен бөлүнбөйт.",
+        "CaO суу менен реакцияга кирет: CaO + H₂O → Ca(OH)₂; андан кийин этанолду айдашат."
+      ],
+      "terms": [
+        {
+          "en": "absolute ethanol",
+          "ru": "безводный этанол",
+          "ky": "суусуз этанол"
+        },
+        {
+          "en": "quicklime",
+          "ru": "негашёная известь",
+          "ky": "өчүрүлбөгөн акиташ"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-industry-021",
+      "topic_key": "m4-industry",
+      "syllabus_point": "4.4",
+      "skill": "ammonia-removal",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "In the Haber process, how is ammonia removed from the gas mixture leaving the reactor?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By dissolving it in dilute sodium hydroxide",
+          "explain_ru": "Неверно: щёлочь не связывает NH₃, а вода из раствора увлажнила бы газы.",
+          "explain_ky": "Туура эмес: жегич NH₃ кармабайт, ал эми эритмедеги суу газдарды нымдап коймок."
+        },
+        {
+          "id": "b",
+          "label": "By burning off the unreacted nitrogen and hydrogen",
+          "explain_ru": "Неверно: реагенты не сжигают: их возвращают в реактор.",
+          "explain_ky": "Туура эмес: реагенттер күйгүзүлбөйт: алар реакторго кайтарылат."
+        },
+        {
+          "id": "c",
+          "label": "By cooling, so that NH₃ liquefies while N₂ and H₂ stay gases",
+          "explain_ru": "Верно: NH₃ конденсируется намного легче N₂ и H₂ и стекает жидкостью.",
+          "explain_ky": "Туура: NH₃ N₂ жана H₂ газдарына караганда алда канча оңой конденсацияланып, суюктук болуп агып чыгат."
+        },
+        {
+          "id": "d",
+          "label": "By filtering the gas mixture",
+          "explain_ru": "Неверно: фильтр не разделяет газы.",
+          "explain_ky": "Туура эмес: чыпка газдарды бөлбөйт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Температура кипения NH₃ намного выше, чем у N₂ и H₂.",
+        "При охлаждении NH₃ сжижается, а непрореагировавшие газы возвращают в реактор."
+      ],
+      "solution_ky": [
+        "NH₃ кайноо температурасы N₂ жана H₂ газдарыныкынан алда канча жогору.",
+        "Муздатканда NH₃ суюктукка айланат, реакцияга кирбеген газдар реакторго кайтарылат."
+      ],
+      "terms": [
+        {
+          "en": "liquefy",
+          "ru": "сжижаться",
+          "ky": "суюктукка айлануу"
+        },
+        {
+          "en": "recycling",
+          "ru": "возврат в цикл",
+          "ky": "кайра айлантуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68799"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-industry-022",
+      "topic_key": "m4-industry",
+      "syllabus_point": "4.4",
+      "skill": "ammonia-oxidation",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 65,
+      "figure_key": null,
+      "stem_en": "Which equation shows the first step in making nitric acid from ammonia on a platinum-rhodium catalyst?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4NH₃ + 3O₂ → 2N₂ + 6H₂O",
+          "explain_ru": "Неверно: это горение NH₃ без катализатора: азот не переходит в оксид NO.",
+          "explain_ky": "Туура эмес: бул NH₃ катализаторсуз күйүшү: азот NO кычкылына өтпөйт."
+        },
+        {
+          "id": "b",
+          "label": "N₂ + O₂ → 2NO",
+          "explain_ru": "Неверно: это не из аммиака: так NO образуется лишь при очень высокой температуре.",
+          "explain_ky": "Туура эмес: бул аммиактан эмес: NO мындай жол менен өтө жогорку температурада гана пайда болот."
+        },
+        {
+          "id": "c",
+          "label": "2NH₃ + 2O₂ → N₂O + 3H₂O",
+          "explain_ru": "Неверно: получается N₂O, а для азотной кислоты нужен NO.",
+          "explain_ky": "Туура эмес: N₂O алынат, ал эми азот кислотасы үчүн NO керек."
+        },
+        {
+          "id": "d",
+          "label": "4NH₃ + 5O₂ → 4NO + 6H₂O",
+          "explain_ru": "Верно: на платино-родиевом катализаторе NH₃ окисляется до NO.",
+          "explain_ky": "Туура: платина-родий катализаторунда NH₃ NO газына чейин кычкылданат."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Катализатор направляет окисление в сторону NO: 4NH₃ + 5O₂ → 4NO + 6H₂O.",
+        "Дальше 2NO + O₂ → 2NO₂ и 3NO₂ + H₂O → 2HNO₃ + NO."
+      ],
+      "solution_ky": [
+        "Катализатор кычкылданууну NO тарапка багыттайт: 4NH₃ + 5O₂ → 4NO + 6H₂O.",
+        "Андан ары 2NO + O₂ → 2NO₂ жана 3NO₂ + H₂O → 2HNO₃ + NO."
+      ],
+      "terms": [
+        {
+          "en": "nitric acid",
+          "ru": "азотная кислота",
+          "ky": "азот кислотасы"
+        },
+        {
+          "en": "platinum-rhodium catalyst",
+          "ru": "платино-родиевый катализатор",
+          "ky": "платина-родий катализатору"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

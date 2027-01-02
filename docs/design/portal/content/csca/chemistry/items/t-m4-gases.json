@@ -1,0 +1,565 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-gases-001",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "oxygen-test",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 40,
+      "figure_key": null,
+      "stem_en": "A glowing wooden splint bursts into flame when it is put into a jar of gas. Which gas is in the jar?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Hydrogen",
+          "explain_ru": "Неверно: водород сам горит, но тлеющую лучинку не разжигает; его узнают по хлопку.",
+          "explain_ky": "Туура эмес: суутек өзү күйөт, бирок чоктуу таякчаны тутандырбайт; ал «пах» эткен үнү менен аныкталат."
+        },
+        {
+          "id": "b",
+          "label": "Carbon dioxide",
+          "explain_ru": "Неверно: CO₂ горения не поддерживает, лучинка гаснет.",
+          "explain_ky": "Туура эмес: CO₂ күйүүнү колдобойт, таякча өчөт."
+        },
+        {
+          "id": "c",
+          "label": "Oxygen",
+          "explain_ru": "Верно: кислород поддерживает горение, поэтому тлеющая лучинка вспыхивает.",
+          "explain_ky": "Туура: кычкылтек күйүүнү колдойт, ошондуктан чоктуу таякча күйүп кетет."
+        },
+        {
+          "id": "d",
+          "label": "Nitrogen",
+          "explain_ru": "Неверно: азот горения не поддерживает, лучинка гаснет.",
+          "explain_ky": "Туура эмес: азот күйүүнү колдобойт, таякча өчөт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Тлеющую лучинку разжигает газ, поддерживающий горение.",
+        "Это кислород."
+      ],
+      "solution_ky": [
+        "Чоктуу таякчаны күйүүнү колдогон газ тутандырат.",
+        "Бул кычкылтек."
+      ],
+      "terms": [
+        {
+          "en": "glowing splint",
+          "ru": "тлеющая лучинка",
+          "ky": "чоктуу жыгач таякча"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-002",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "gas-collection",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which method should be used to collect ammonia gas?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Over water, in an inverted jar full of water",
+          "explain_ru": "Неверно: NH₃ очень хорошо растворяется в воде, собрать его так нельзя.",
+          "explain_ky": "Туура эмес: NH₃ сууда абдан жакшы эрийт, мындай жол менен чогултууга болбойт."
+        },
+        {
+          "id": "b",
+          "label": "Air displacement, jar mouth up, delivery tube reaching the bottom",
+          "explain_ru": "Неверно: так собирают газы тяжелее воздуха, а NH₃ легче.",
+          "explain_ky": "Туура эмес: мындай жол менен абадан оор газдар чогултулат, ал эми NH₃ жеңил."
+        },
+        {
+          "id": "c",
+          "label": "Over saturated sodium chloride solution",
+          "explain_ru": "Неверно: NH₃ хорошо растворяется и в растворе соли; так иногда собирают Cl₂.",
+          "explain_ky": "Туура эмес: NH₃ туз эритмесинде да жакшы эрийт; мындай жол менен кээде Cl₂ чогултулат."
+        },
+        {
+          "id": "d",
+          "label": "Air displacement, jar mouth down, delivery tube reaching the top",
+          "explain_ru": "Верно: NH₃ (M = 17) легче воздуха и скапливается в верхней части перевёрнутой банки.",
+          "explain_ky": "Туура: NH₃ (M = 17) абадан жеңил жана төңкөрүлгөн банканын жогору жагына топтолот."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "M(NH₃) = 17 г/моль, у воздуха около 29: аммиак легче.",
+        "Он очень растворим в воде, поэтому его собирают вытеснением воздуха в банку отверстием вниз."
+      ],
+      "solution_ky": [
+        "M(NH₃) = 17 г/моль, абаныкы болжол менен 29: аммиак жеңил.",
+        "Ал сууда жакшы эрийт, ошондуктан абаны сүрүп, оозу ылдый банкага чогултулат."
+      ],
+      "terms": [
+        {
+          "en": "displacement of air",
+          "ru": "вытеснение воздуха",
+          "ky": "абаны сүрүп чыгаруу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-003",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "carbon-dioxide-preparation",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which pair of reagents is normally used to prepare carbon dioxide in a school laboratory?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Marble chips (CaCO₃) and dilute hydrochloric acid",
+          "explain_ru": "Верно: реакция идёт без нагревания и с удобной скоростью.",
+          "explain_ky": "Туура: реакция ысытпай эле жана ыңгайлуу ылдамдыкта жүрөт."
+        },
+        {
+          "id": "b",
+          "label": "Marble chips (CaCO₃) and dilute sulfuric acid",
+          "explain_ru": "Неверно: малорастворимый CaSO₄ покрывает мрамор, и реакция прекращается.",
+          "explain_ky": "Туура эмес: аз эрүүчү CaSO₄ мраморду каптап калат, реакция токтойт."
+        },
+        {
+          "id": "c",
+          "label": "Sodium carbonate powder and concentrated sulfuric acid",
+          "explain_ru": "Неверно: реакция идёт слишком бурно, а конц. кислота опасна.",
+          "explain_ky": "Туура эмес: реакция өтө катуу жүрөт, конц. кислота болсо коркунучтуу."
+        },
+        {
+          "id": "d",
+          "label": "Charcoal burned in air",
+          "explain_ru": "Неверно: получается смесь с большим количеством азота, чистый CO₂ не собрать.",
+          "explain_ky": "Туура эмес: азоту көп аралашма алынат, таза CO₂ чогултулбайт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Нужны твёрдое вещество и жидкость без нагревания: CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑.",
+        "С H₂SO₄ плохо растворимый CaSO₄ остановил бы реакцию."
+      ],
+      "solution_ky": [
+        "Ысытуусуз реакцияга кирген катуу зат менен суюктук керек: CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑.",
+        "H₂SO₄ менен аз эрүүчү CaSO₄ реакцияны токтотуп коймок."
+      ],
+      "terms": [
+        {
+          "en": "marble chips",
+          "ru": "кусочки мрамора",
+          "ky": "мрамор бөлүкчөлөрү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68834"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-004",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "generator-choice",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": "gases-generators",
+      "stem_en": "The figure shows three gas generators, A, B and C. Which gas is correctly prepared with generator B, which is not heated?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Oxygen, from solid KMnO₄",
+          "explain_ru": "Неверно: разложение KMnO₄ требует нагревания, нужен прибор A.",
+          "explain_ky": "Туура эмес: KMnO₄ ажыроосу үчүн ысытуу керек, A прибору алынат."
+        },
+        {
+          "id": "b",
+          "label": "Hydrogen, from Zn and dilute H₂SO₄",
+          "explain_ru": "Верно: твёрдое и жидкость реагируют без нагревания: Zn + H₂SO₄ → ZnSO₄ + H₂↑.",
+          "explain_ky": "Туура: катуу зат менен суюктук ысытпай эле реакцияга кирет: Zn + H₂SO₄ → ZnSO₄ + H₂↑."
+        },
+        {
+          "id": "c",
+          "label": "Ammonia, from solid NH₄Cl and Ca(OH)₂",
+          "explain_ru": "Неверно: это два твёрдых вещества с нагреванием: прибор A.",
+          "explain_ky": "Туура эмес: бул ысытыла турган эки катуу зат: A прибору."
+        },
+        {
+          "id": "d",
+          "label": "Chlorine, from MnO₂ and concentrated HCl",
+          "explain_ru": "Неверно: жидкость надо нагревать: прибор C.",
+          "explain_ky": "Туура эмес: суюктукту ысытуу керек: C прибору."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Прибор B: твёрдое вещество и жидкость, без нагревания.",
+        "Из перечисленного так получают водород: Zn + H₂SO₄ → ZnSO₄ + H₂↑."
+      ],
+      "solution_ky": [
+        "B прибору: катуу зат менен суюктук, ысытуусуз.",
+        "Жогорудагылардан ушундай жол менен суутек алынат: Zn + H₂SO₄ → ZnSO₄ + H₂↑."
+      ],
+      "terms": [
+        {
+          "en": "gas generator",
+          "ru": "прибор для получения газа",
+          "ky": "газ алуучу прибор"
+        },
+        {
+          "en": "zinc",
+          "ru": "цинк",
+          "ky": "цинк"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-005",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "sulfur-dioxide-test",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "A colorless gas with a choking smell turns magenta (fuchsin) solution colorless, and the color returns when the solution is heated. Which gas is it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Chlorine",
+          "explain_ru": "Неверно: хлор жёлто-зелёный, а обесцвеченный им раствор при нагревании цвет не возвращает.",
+          "explain_ky": "Туура эмес: хлор саргыч-жашыл, ал түссүздөндүргөн эритменин түсү ысытканда кайтып келбейт."
+        },
+        {
+          "id": "b",
+          "label": "Hydrogen chloride",
+          "explain_ru": "Неверно: HCl фуксин не обесцвечивает.",
+          "explain_ky": "Туура эмес: HCl фуксинди түссүздөндүрбөйт."
+        },
+        {
+          "id": "c",
+          "label": "Carbon dioxide",
+          "explain_ru": "Неверно: CO₂ фуксин не обесцвечивает и резкого запаха не имеет.",
+          "explain_ky": "Туура эмес: CO₂ фуксинди түссүздөндүрбөйт жана кескин жыты жок."
+        },
+        {
+          "id": "d",
+          "label": "Sulfur dioxide",
+          "explain_ru": "Верно: SO₂ образует с красителем непрочное бесцветное соединение, при нагревании цвет возвращается.",
+          "explain_ky": "Туура: SO₂ боёк менен туруксуз түссүз бирикме пайда кылат, ысытканда түс кайтып келет."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Хлор жёлто-зелёный, а газ бесцветный.",
+        "Обратимое обесцвечивание фуксина характерно для SO₂."
+      ],
+      "solution_ky": [
+        "Хлор саргыч-жашыл, ал эми газ түссүз.",
+        "Фуксиндин кайтуучу түссүздөнүшү SO₂ газына мүнөздүү."
+      ],
+      "terms": [
+        {
+          "en": "magenta solution",
+          "ru": "раствор фуксина",
+          "ky": "фуксин эритмеси"
+        },
+        {
+          "en": "sulfur dioxide",
+          "ru": "диоксид серы",
+          "ky": "күкүрт диоксиди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-006",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "drying-agents",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Which gas cannot be dried with concentrated sulfuric acid?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Carbon dioxide",
+          "explain_ru": "Неверно: CO₂ кислотный газ, с H₂SO₄ он не реагирует.",
+          "explain_ky": "Туура эмес: CO₂ кислоталык газ, H₂SO₄ менен реакцияга кирбейт."
+        },
+        {
+          "id": "b",
+          "label": "Chlorine",
+          "explain_ru": "Неверно: Cl₂ с концентрированной H₂SO₄ не реагирует.",
+          "explain_ky": "Туура эмес: Cl₂ концентрацияланган H₂SO₄ менен реакцияга кирбейт."
+        },
+        {
+          "id": "c",
+          "label": "Ammonia",
+          "explain_ru": "Верно: NH₃ основный газ и реагирует с кислотой: 2NH₃ + H₂SO₄ → (NH₄)₂SO₄.",
+          "explain_ky": "Туура: NH₃ негиздик газ, кислота менен реакцияга кирет: 2NH₃ + H₂SO₄ → (NH₄)₂SO₄."
+        },
+        {
+          "id": "d",
+          "label": "Hydrogen",
+          "explain_ru": "Неверно: H₂ в обычных условиях с H₂SO₄ не реагирует.",
+          "explain_ky": "Туура эмес: H₂ кадимки шартта H₂SO₄ менен реакцияга кирбейт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Осушитель не должен реагировать с газом.",
+        "Аммиак даёт с кислотой соль: 2NH₃ + H₂SO₄ → (NH₄)₂SO₄. Его сушат натронной известью."
+      ],
+      "solution_ky": [
+        "Кургатуучу зат газ менен реакцияга кирбеши керек.",
+        "Аммиак кислота менен туз берет: 2NH₃ + H₂SO₄ → (NH₄)₂SO₄. Аны натрон акиташы менен кургатышат."
+      ],
+      "terms": [
+        {
+          "en": "drying agent",
+          "ru": "осушитель",
+          "ky": "кургатуучу зат"
+        },
+        {
+          "en": "soda lime",
+          "ru": "натронная известь",
+          "ky": "натрон акиташы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-007",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "chlorine-purification",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": "gases-chlorine-train",
+      "stem_en": "In the chlorine apparatus shown, the bottles X and Y purify and dry the gas. Which liquids should they contain?",
+      "options": [
+        {
+          "id": "a",
+          "label": "X: saturated NaCl solution; Y: concentrated H₂SO₄",
+          "explain_ru": "Верно: насыщенный NaCl удаляет HCl и почти не растворяет Cl₂, затем конц. кислота сушит газ.",
+          "explain_ky": "Туура: каныккан NaCl HCl газын кетирет жана Cl₂ дээрлик эритпейт, анан конц. кислота газды кургатат."
+        },
+        {
+          "id": "b",
+          "label": "X: concentrated H₂SO₄; Y: saturated NaCl solution",
+          "explain_ru": "Неверно: после водного раствора газ снова влажный: сушить надо в конце.",
+          "explain_ky": "Туура эмес: суудагы эритмеден кийин газ кайра нымдуу болот: кургатуу аягында болушу керек."
+        },
+        {
+          "id": "c",
+          "label": "X: NaOH solution; Y: concentrated H₂SO₄",
+          "explain_ru": "Неверно: щёлочь поглотит сам хлор.",
+          "explain_ky": "Туура эмес: жегич хлордун өзүн сиңирип алат."
+        },
+        {
+          "id": "d",
+          "label": "X: water; Y: limewater",
+          "explain_ru": "Неверно: хлор реагирует и с водой, и с известковой водой, а сушить газ будет нечем.",
+          "explain_ky": "Туура эмес: хлор суу менен да, акиташ суусу менен да реакцияга кирет, газды кургатуучу зат калбайт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Газ из колбы содержит пары HCl и воды.",
+        "Насыщенный раствор NaCl задерживает HCl, но почти не растворяет Cl₂.",
+        "Затем концентрированная H₂SO₄ удаляет водяной пар."
+      ],
+      "solution_ky": [
+        "Колбадан чыккан газда HCl жана суу буулары бар.",
+        "Каныккан NaCl эритмеси HCl кармайт, бирок Cl₂ дээрлик эритпейт.",
+        "Андан кийин концентрацияланган H₂SO₄ суу буусун кетирет."
+      ],
+      "terms": [
+        {
+          "en": "wash bottle",
+          "ru": "промывная склянка",
+          "ky": "жуугуч склянка"
+        },
+        {
+          "en": "saturated solution",
+          "ru": "насыщенный раствор",
+          "ky": "каныккан эритме"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-008",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "collection-over-water",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "In which pair can both gases be collected over water?",
+      "options": [
+        {
+          "id": "a",
+          "label": "NH₃ and H₂",
+          "explain_ru": "Неверно: NH₃ очень растворим в воде.",
+          "explain_ky": "Туура эмес: NH₃ сууда абдан жакшы эрийт."
+        },
+        {
+          "id": "b",
+          "label": "O₂ and NO",
+          "explain_ru": "Верно: оба плохо растворимы и с водой не реагируют.",
+          "explain_ky": "Туура: экөө тең сууда начар эрийт жана суу менен реакцияга кирбейт."
+        },
+        {
+          "id": "c",
+          "label": "Cl₂ and O₂",
+          "explain_ru": "Неверно: Cl₂ растворяется и реагирует с водой.",
+          "explain_ky": "Туура эмес: Cl₂ сууда эрип, реакцияга кирет."
+        },
+        {
+          "id": "d",
+          "label": "HCl and CO",
+          "explain_ru": "Неверно: HCl очень растворим в воде.",
+          "explain_ky": "Туура эмес: HCl сууда абдан жакшы эрийт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Над водой собирают газы, которые мало растворимы и не реагируют с водой.",
+        "Это O₂ и NO; NH₃ и HCl растворяются очень хорошо, а Cl₂ заметно реагирует с водой."
+      ],
+      "solution_ky": [
+        "Сууда начар эриген жана суу менен реакцияга кирбеген газдар сууну сүрүп чогултулат.",
+        "Булар O₂ жана NO; NH₃ менен HCl абдан жакшы эрийт, Cl₂ суу менен байкаларлык реакцияга кирет."
+      ],
+      "terms": [
+        {
+          "en": "collection over water",
+          "ru": "собирание над водой",
+          "ky": "сууну сүрүп чогултуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-gases-009",
+      "topic_key": "m4-gases",
+      "syllabus_point": "4.2",
+      "skill": "safe-shutdown",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Oxygen is made by heating KMnO₄ in a test tube and collected over water. What is the correct way to finish the experiment?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Remove the burner first, then take the delivery tube out of the water",
+          "explain_ru": "Неверно: остывающий газ сжимается, вода засосётся в горячую пробирку, и она треснет.",
+          "explain_ky": "Туура эмес: муздаган газ кысылат, суу ысык түтүккө соруулуп, ал жарылат."
+        },
+        {
+          "id": "b",
+          "label": "Lift the gas jar out of the water first, then remove the burner",
+          "explain_ru": "Неверно: конец трубки всё равно остаётся в воде, и вода засосётся в пробирку.",
+          "explain_ky": "Туура эмес: түтүктүн учу дагы эле сууда калат, суу пробиркага соруулуп кетет."
+        },
+        {
+          "id": "c",
+          "label": "Pour cold water on the hot test tube, then take the tube out",
+          "explain_ru": "Неверно: горячее стекло от холодной воды лопнет.",
+          "explain_ky": "Туура эмес: ысык айнек суук суудан жарылат."
+        },
+        {
+          "id": "d",
+          "label": "Take the delivery tube out of the water first, then remove the burner",
+          "explain_ru": "Верно: тогда вода не попадёт обратно в пробирку.",
+          "explain_ky": "Туура: ошондо суу түтүккө кайра кирбейт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "После выключения нагрева газ остывает и давление в пробирке падает.",
+        "Поэтому сначала вынимают трубку из воды, а потом гасят горелку: 2KMnO₄ → K₂MnO₄ + MnO₂ + O₂↑."
+      ],
+      "solution_ky": [
+        "Ысытуу токтогондон кийин газ муздап, түтүктөгү басым төмөндөйт.",
+        "Ошондуктан адегенде түтүктү суудан чыгарып, анан горелканы өчүрүшөт: 2KMnO₄ → K₂MnO₄ + MnO₂ + O₂↑."
+      ],
+      "terms": [
+        {
+          "en": "delivery tube",
+          "ru": "газоотводная трубка",
+          "ky": "газ чыгаруучу түтүк"
+        },
+        {
+          "en": "suck-back",
+          "ru": "засасывание жидкости назад",
+          "ky": "суюктуктун артка соруулушу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

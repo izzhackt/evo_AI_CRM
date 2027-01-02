@@ -1,0 +1,646 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-derivatives-001",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "functional-group",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which of these compounds is an aldehyde?",
+      "options": [
+        {
+          "id": "a",
+          "label": "CH₃CH₂OH",
+          "explain_ru": "Неверно: это спирт: в нём группа −OH.",
+          "explain_ky": "Туура эмес: бул спирт: анда −OH тобу бар."
+        },
+        {
+          "id": "b",
+          "label": "CH₃COCH₃",
+          "explain_ru": "Неверно: это кетон: C=O стоит между двумя атомами углерода.",
+          "explain_ky": "Туура эмес: бул кетон: C=O эки көмүртек атомунун арасында турат."
+        },
+        {
+          "id": "c",
+          "label": "CH₃CHO",
+          "explain_ru": "Верно: группа −CHO стоит на конце цепи: это этаналь.",
+          "explain_ky": "Туура: −CHO тобу чынжырдын учунда турат: бул этаналь."
+        },
+        {
+          "id": "d",
+          "label": "CH₃COOH",
+          "explain_ru": "Неверно: это карбоновая кислота: в ней группа −COOH.",
+          "explain_ky": "Туура эмес: бул карбон кислотасы: анда −COOH тобу бар."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "В альдегидной группе −CHO атом C связан двойной связью с O и одинарной с H.",
+        "Из перечисленных веществ такая группа есть только у CH₃CHO, это этаналь.",
+        "CH₃COCH₃ это кетон, CH₃COOH кислота, а CH₃CH₂OH спирт."
+      ],
+      "solution_ky": [
+        "−CHO альдегид тобунда C атому O менен кош байланыш, H менен бир эселүү байланыш түзөт.",
+        "Берилген заттардын ичинен бул топ CH₃CHO затында гана бар, бул этаналь.",
+        "CH₃COCH₃ кетон, CH₃COOH кислота, ал эми CH₃CH₂OH спирт."
+      ],
+      "terms": [
+        {
+          "en": "aldehyde",
+          "ru": "альдегид",
+          "ky": "альдегид"
+        },
+        {
+          "en": "functional group",
+          "ru": "функциональная группа",
+          "ky": "функционалдык топ"
+        },
+        {
+          "en": "carbonyl group",
+          "ru": "карбонильная группа",
+          "ky": "карбонил тобу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68848"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-002",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "secondary-alcohol-oxidation",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Which organic product forms when propan-2-ol, CH₃CH(OH)CH₃, is oxidised by acidified potassium dichromate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Propanal, CH₃CH₂CHO",
+          "explain_ru": "Неверно: альдегид получается из первичного спирта, а пропан-2-ол вторичный.",
+          "explain_ky": "Туура эмес: альдегид биринчилик спирттен алынат, ал эми пропан-2-ол экинчилик спирт."
+        },
+        {
+          "id": "b",
+          "label": "Propanone, CH₃COCH₃",
+          "explain_ru": "Верно: вторичный спирт окисляется до кетона.",
+          "explain_ky": "Туура: экинчилик спирт кетонго чейин кычкылданат."
+        },
+        {
+          "id": "c",
+          "label": "Propanoic acid, CH₃CH₂COOH",
+          "explain_ru": "Неверно: кислота получается из первичного спирта через альдегид.",
+          "explain_ky": "Туура эмес: кислота биринчилик спирттен альдегид аркылуу алынат."
+        },
+        {
+          "id": "d",
+          "label": "Propene, CH₃CH=CH₂",
+          "explain_ru": "Неверно: пропен получается при дегидратации серной кислотой, а не при окислении.",
+          "explain_ky": "Туура эмес: пропен кычкылданууда эмес, күкүрт кислотасы менен дегидратацияда алынат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "В пропан-2-оле группа −OH стоит у атома C, связанного с двумя другими атомами C: спирт вторичный.",
+        "Вторичный спирт окисляется до кетона.",
+        "Получается пропанон CH₃COCH₃."
+      ],
+      "solution_ky": [
+        "Пропан-2-олдо −OH тобу башка эки C атому менен байланышкан C атомунда турат: спирт экинчилик.",
+        "Экинчилик спирт кетонго чейин кычкылданат.",
+        "Пропанон CH₃COCH₃ алынат."
+      ],
+      "terms": [
+        {
+          "en": "secondary alcohol",
+          "ru": "вторичный спирт",
+          "ky": "экинчилик спирт"
+        },
+        {
+          "en": "ketone",
+          "ru": "кетон",
+          "ky": "кетон"
+        },
+        {
+          "en": "oxidation",
+          "ru": "окисление",
+          "ky": "кычкылдануу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68848"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-003",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "esterification-product",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Ethanoic acid is heated with ethanol and concentrated sulfuric acid. What is the organic product?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ethyl ethanoate, CH₃COOCH₂CH₃",
+          "explain_ru": "Верно: кислота и спирт дают сложный эфир и воду.",
+          "explain_ky": "Туура: кислота менен спирт татаал эфир жана суу берет."
+        },
+        {
+          "id": "b",
+          "label": "Diethyl ether, CH₃CH₂OCH₂CH₃",
+          "explain_ru": "Неверно: простой эфир строится из двух молекул спирта, а здесь есть ещё и кислота.",
+          "explain_ky": "Туура эмес: жөнөкөй эфир эки спирт молекуласынан түзүлөт, ал эми мында кислота да бар."
+        },
+        {
+          "id": "c",
+          "label": "Methyl propanoate, CH₃CH₂COOCH₃",
+          "explain_ru": "Неверно: части перепутаны: от кислоты берётся CH₃CO, от спирта OC₂H₅.",
+          "explain_ky": "Туура эмес: бөлүктөр чаташтырылган: кислотадан CH₃CO, спирттен OC₂H₅ алынат."
+        },
+        {
+          "id": "d",
+          "label": "Ethanal, CH₃CHO",
+          "explain_ru": "Неверно: этаналь получается при окислении спирта, а не при этерификации.",
+          "explain_ky": "Туура эмес: этаналь этерификацияда эмес, спирттин кычкылданышында алынат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Кислота и спирт при нагревании с H₂SO₄ образуют сложный эфир: это этерификация.",
+        "От этановой кислоты берётся часть CH₃CO, от этанола часть OCH₂CH₃.",
+        "CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O."
+      ],
+      "solution_ky": [
+        "Кислота менен спирт H₂SO₄ катышында ысытканда татаал эфир түзөт: бул этерификация.",
+        "Этан кислотасынан CH₃CO бөлүгү, этанолдон OCH₂CH₃ бөлүгү алынат.",
+        "CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O."
+      ],
+      "terms": [
+        {
+          "en": "esterification",
+          "ru": "этерификация",
+          "ky": "этерификация"
+        },
+        {
+          "en": "ester",
+          "ru": "сложный эфир",
+          "ky": "татаал эфир"
+        },
+        {
+          "en": "catalyst",
+          "ru": "катализатор",
+          "ky": "катализатор"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68848"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-004",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "silver-mirror",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Which compound gives a silver mirror when warmed with Tollens' reagent (ammoniacal silver nitrate)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ethanol",
+          "explain_ru": "Неверно: спирт не даёт реакцию серебряного зеркала.",
+          "explain_ky": "Туура эмес: спирт күмүш күзгү реакциясын бербейт."
+        },
+        {
+          "id": "b",
+          "label": "Propanone",
+          "explain_ru": "Неверно: кетон не окисляется реактивом Толленса.",
+          "explain_ky": "Туура эмес: кетон Толленс реактиви менен кычкылданбайт."
+        },
+        {
+          "id": "c",
+          "label": "Ethanoic acid",
+          "explain_ru": "Неверно: у уксусной кислоты нет альдегидной группы.",
+          "explain_ky": "Туура эмес: уксус кислотасында альдегид тобу жок."
+        },
+        {
+          "id": "d",
+          "label": "Ethanal",
+          "explain_ru": "Верно: альдегид восстанавливает ион серебра до металла.",
+          "explain_ky": "Туура: альдегид күмүш ионун металлга чейин калыбына келтирет."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Реакцию серебряного зеркала даёт альдегидная группа.",
+        "Альдегид окисляется до соли кислоты, а ионы серебра восстанавливаются до металла.",
+        "Из перечисленных веществ альдегид только этаналь."
+      ],
+      "solution_ky": [
+        "Күмүш күзгү реакциясын альдегид тобу берет.",
+        "Альдегид кислотанын тузуна чейин кычкылданат, ал эми күмүш иондору металлга чейин калыбына келет.",
+        "Берилген заттардын ичинен этаналь гана альдегид."
+      ],
+      "terms": [
+        {
+          "en": "Tollens' reagent",
+          "ru": "реактив Толленса",
+          "ky": "Толленс реактиви"
+        },
+        {
+          "en": "silver mirror test",
+          "ru": "реакция серебряного зеркала",
+          "ky": "күмүш күзгү реакциясы"
+        },
+        {
+          "en": "aldehyde",
+          "ru": "альдегид",
+          "ky": "альдегид"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-005",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "acid-hydrogencarbonate",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which compound releases carbon dioxide gas when added to aqueous sodium hydrogencarbonate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ethanol",
+          "explain_ru": "Неверно: спирт гораздо более слабая кислота, чем угольная, и соль не разрушает.",
+          "explain_ky": "Туура эмес: спирт көмүр кислотасынан алда канча алсыз кислота жана тузду ажыратпайт."
+        },
+        {
+          "id": "b",
+          "label": "Ethanal",
+          "explain_ru": "Неверно: у альдегида нет кислотной группы, газ не выделяется.",
+          "explain_ky": "Туура эмес: альдегидде кислоталык топ жок, газ бөлүнбөйт."
+        },
+        {
+          "id": "c",
+          "label": "Ethanoic acid",
+          "explain_ru": "Верно: кислота сильнее угольной и вытесняет CO₂ из гидрокарбоната.",
+          "explain_ky": "Туура: кислота көмүр кислотасынан күчтүү жана гидрокарбонаттан CO₂ сүрүп чыгарат."
+        },
+        {
+          "id": "d",
+          "label": "Ethyl ethanoate",
+          "explain_ru": "Неверно: сложный эфир не кислота, CO₂ из гидрокарбоната он не выделяет.",
+          "explain_ky": "Туура эмес: татаал эфир кислота эмес, гидрокарбонаттан CO₂ бөлүп чыгарбайт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "CO₂ выделяется, когда кислота сильнее угольной вытесняет её из соли.",
+        "Такой кислотой здесь является только этановая.",
+        "CH₃COOH + NaHCO₃ → CH₃COONa + CO₂↑ + H₂O."
+      ],
+      "solution_ky": [
+        "Көмүр кислотасынан күчтүү кислота аны туздан сүрүп чыгарганда CO₂ бөлүнөт.",
+        "Мында андай кислота этан кислотасы гана.",
+        "CH₃COOH + NaHCO₃ → CH₃COONa + CO₂↑ + H₂O."
+      ],
+      "terms": [
+        {
+          "en": "carboxylic acid",
+          "ru": "карбоновая кислота",
+          "ky": "карбон кислотасы"
+        },
+        {
+          "en": "hydrogencarbonate",
+          "ru": "гидрокарбонат",
+          "ky": "гидрокарбонат"
+        },
+        {
+          "en": "carbon dioxide",
+          "ru": "углекислый газ",
+          "ky": "көмүр кычкыл газы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68848"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-006",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "alcohol-sodium-moles",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Excess sodium reacts with 0.2 mol of ethanol. How many moles of hydrogen gas, H₂, are formed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.05 mol",
+          "explain_ru": "Неверно: коэффициент 2 учтён дважды: H₂ в два раза меньше спирта, а не в четыре.",
+          "explain_ky": "Туура эмес: 2 коэффициенти эки жолу эсепке алынган: H₂ спирттен төрт эмес, эки эсе аз."
+        },
+        {
+          "id": "b",
+          "label": "0.1 mol",
+          "explain_ru": "Верно: по уравнению на 2 моль спирта приходится 1 моль H₂.",
+          "explain_ky": "Туура: теңдеме боюнча 2 моль спиртке 1 моль H₂ туура келет."
+        },
+        {
+          "id": "c",
+          "label": "0.2 mol",
+          "explain_ru": "Неверно: две молекулы спирта дают одну молекулу H₂, а не две.",
+          "explain_ky": "Туура эмес: эки спирт молекуласы эки эмес, бир H₂ молекуласын берет."
+        },
+        {
+          "id": "d",
+          "label": "0.4 mol",
+          "explain_ru": "Неверно: соотношение перевёрнуто: H₂ должно быть меньше, чем спирта.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: H₂ спирттен аз болушу керек."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Реакция: 2C₂H₅OH + 2Na → 2C₂H₅ONa + H₂↑.",
+        "На 2 моль этанола приходится 1 моль H₂.",
+        "0.2 моль этанола дают 0.1 моль H₂."
+      ],
+      "solution_ky": [
+        "Реакция: 2C₂H₅OH + 2Na → 2C₂H₅ONa + H₂↑.",
+        "2 моль этанолго 1 моль H₂ туура келет.",
+        "0.2 моль этанол 0.1 моль H₂ берет."
+      ],
+      "terms": [
+        {
+          "en": "sodium ethoxide",
+          "ru": "этоксид натрия",
+          "ky": "натрий этоксиди"
+        },
+        {
+          "en": "hydrogen gas",
+          "ru": "водород",
+          "ky": "суутек"
+        },
+        {
+          "en": "mole ratio",
+          "ru": "мольное соотношение",
+          "ky": "моль катышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-007",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "saponification",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Ethyl ethanoate is heated with aqueous sodium hydroxide until hydrolysis is complete. What are the organic products?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ethanoic acid and sodium ethoxide",
+          "explain_ru": "Неверно: в водной щёлочи свободная кислота не остаётся, а этоксид разлагается водой.",
+          "explain_ky": "Туура эмес: суулуу щелочто бош кислота калбайт, ал эми этоксид суу менен ажырайт."
+        },
+        {
+          "id": "b",
+          "label": "Ethanoic acid and ethanol",
+          "explain_ru": "Неверно: так идёт кислотный гидролиз: щёлочь же превращает кислоту в соль.",
+          "explain_ky": "Туура эмес: мындай кислоталык гидролизде болот: ал эми щелочь кислотаны тузга айлантат."
+        },
+        {
+          "id": "c",
+          "label": "Ethanal and sodium ethanoate",
+          "explain_ru": "Неверно: спиртовая часть эфира даёт спирт, а не альдегид.",
+          "explain_ky": "Туура эмес: эфирдин спирт бөлүгүнөн альдегид эмес, спирт алынат."
+        },
+        {
+          "id": "d",
+          "label": "Sodium ethanoate and ethanol",
+          "explain_ru": "Верно: щёлочь даёт соль кислоты и спирт.",
+          "explain_ky": "Туура: щелочь кислотанын тузун жана спиртти берет."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Щёлочь расщепляет сложный эфир на соль кислоты и спирт.",
+        "CH₃COOC₂H₅ + NaOH → CH₃COONa + C₂H₅OH.",
+        "Реакция необратима: соль кислоты уже не соединяется со спиртом."
+      ],
+      "solution_ky": [
+        "Щелочь татаал эфирди кислотанын тузуна жана спиртке ажыратат.",
+        "CH₃COOC₂H₅ + NaOH → CH₃COONa + C₂H₅OH.",
+        "Реакция кайтпас: кислотанын тузу кайра спирт менен бирикпейт."
+      ],
+      "terms": [
+        {
+          "en": "saponification",
+          "ru": "омыление",
+          "ky": "самындануу"
+        },
+        {
+          "en": "hydrolysis",
+          "ru": "гидролиз",
+          "ky": "гидролиз"
+        },
+        {
+          "en": "alkali",
+          "ru": "щёлочь",
+          "ky": "щелочь"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-008",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "dehydration",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Ethanol is heated with concentrated sulfuric acid at about 170 °C. What is the main organic product?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ethene, CH₂=CH₂",
+          "explain_ru": "Верно: от молекулы спирта отщепляется вода, и образуется двойная связь.",
+          "explain_ky": "Туура: спирт молекуласынан суу бөлүнүп, кош байланыш пайда болот."
+        },
+        {
+          "id": "b",
+          "label": "Diethyl ether, CH₃CH₂OCH₂CH₃",
+          "explain_ru": "Неверно: простой эфир преобладает при более низкой температуре, около 140 °C.",
+          "explain_ky": "Туура эмес: жөнөкөй эфир төмөнүрөөк, болжол менен 140 °C температурада көбүрөөк пайда болот."
+        },
+        {
+          "id": "c",
+          "label": "Ethanal, CH₃CHO",
+          "explain_ru": "Неверно: это продукт окисления, а серная кислота здесь отнимает воду.",
+          "explain_ky": "Туура эмес: бул кычкылдануунун продуктусу, ал эми мында күкүрт кислотасы сууну тартып алат."
+        },
+        {
+          "id": "d",
+          "label": "Ethane, CH₃CH₃",
+          "explain_ru": "Неверно: для этана нужно присоединить водород, а его здесь нет.",
+          "explain_ky": "Туура эмес: этан үчүн суутек кошуу керек, ал мында жок."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Концентрированная H₂SO₄ отнимает воду от спирта.",
+        "При 170 °C от одной молекулы отщепляется H₂O и образуется двойная связь.",
+        "C₂H₅OH → C₂H₄ + H₂O."
+      ],
+      "solution_ky": [
+        "Концентрацияланган H₂SO₄ спирттен сууну тартып алат.",
+        "170 °C температурада бир молекуладан H₂O бөлүнүп, кош байланыш пайда болот.",
+        "C₂H₅OH → C₂H₄ + H₂O."
+      ],
+      "terms": [
+        {
+          "en": "dehydration",
+          "ru": "дегидратация",
+          "ky": "дегидратация"
+        },
+        {
+          "en": "alkene",
+          "ru": "алкен",
+          "ky": "алкен"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68847"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-009",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "functional-isomers",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which compound is a structural isomer of ethanol, CH₃CH₂OH?",
+      "options": [
+        {
+          "id": "a",
+          "label": "CH₃OCH₃",
+          "explain_ru": "Верно: у диметилового эфира та же формула C₂H₆O, но другое строение.",
+          "explain_ky": "Туура: диметил эфиринин формуласы да C₂H₆O, бирок түзүлүшү башка."
+        },
+        {
+          "id": "b",
+          "label": "CH₃CHO",
+          "explain_ru": "Неверно: это C₂H₄O: водорода на два атома меньше.",
+          "explain_ky": "Туура эмес: бул C₂H₄O: суутек эки атомго аз."
+        },
+        {
+          "id": "c",
+          "label": "CH₃CH₂OCH₂CH₃",
+          "explain_ru": "Неверно: это C₄H₁₀O, другая молекулярная формула.",
+          "explain_ky": "Туура эмес: бул C₄H₁₀O, молекулалык формуласы башка."
+        },
+        {
+          "id": "d",
+          "label": "HOCH₂CH₂OH",
+          "explain_ru": "Неверно: это C₂H₆O₂: кислорода на атом больше.",
+          "explain_ky": "Туура эмес: бул C₂H₆O₂: кычкылтек бир атомго көп."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Формула этанола C₂H₆O.",
+        "Диметиловый эфир CH₃OCH₃ тоже C₂H₆O, но атомы соединены иначе.",
+        "Это изомеры разных классов: спирт и простой эфир."
+      ],
+      "solution_ky": [
+        "Этанолдун формуласы C₂H₆O.",
+        "CH₃OCH₃ диметил эфири да C₂H₆O, бирок атомдор башкача байланышкан.",
+        "Булар башка класстардын изомерлери: спирт жана жөнөкөй эфир."
+      ],
+      "terms": [
+        {
+          "en": "structural isomer",
+          "ru": "структурный изомер",
+          "ky": "структуралык изомер"
+        },
+        {
+          "en": "ether",
+          "ru": "простой эфир",
+          "ky": "жөнөкөй эфир"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68847"
+        ]
+      }
+    }
+  ]
+}

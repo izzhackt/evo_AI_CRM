@@ -29,9 +29,9 @@ import { HomeNews } from "./HomeNews";
  *
  * 08.11.2026 (по образцу «Главной» от пользователя): сверху приветствие с этапом дела (HomeHero, без изменений), ниже
  * две колонки. Слева «Что сделать сейчас» (HomeCase, assisted) или «Ваша анкета» (approved) и «Мои вузы»
- * (HomeFavorites). Справа карточка «Пути поступления» (снята 18.11.2026: путь целиком стоит под шапкой),
- * «Ближайшие даты» (HomeDates), «Что нового» (HomeNews, лента «Входящих», только assisted) и карточка
- * CSCA (`csca`, только при выбранном Китае). На узком экране колонки идут одна за другой.
+ * (HomeFavorites). Справа карточка «Пути поступления» (снята 18.11.2026: путь целиком стоит под шапкой), карточка
+ * CSCA (`csca`, только при выбранном Китае; 31.12.2026 первой в колонке: она ведёт учиться), «Ближайшие даты»
+ * (HomeDates) и «Что нового» (HomeNews, лента «Входящих», только assisted). На узком экране колонки идут одна за другой.
  *
  * #1355 (09.11.2026): это единственная домашняя страница кабинета (/portal; прежний /portal/home перенаправляется
  * сюда). Первым идёт «Что сделать сейчас». Под шапкой — заявка на рассмотрении и задача EVO (`info`), вместо
@@ -49,8 +49,7 @@ import { HomeNews } from "./HomeNews";
  * Правка 08.11.2026 (разбор вёрстки): без выбранной страны первым блоком под шапкой стоит выбор страны
  * (`countryChoice`, тот же CountryTimeline с выбором, что был до #1408), карточки пути в это время нет; выбрана страна —
  * выбор исчезает и на его месте в правой колонке встаёт карточка пути. Колонки две с 960 px; в одну колонку блоки
- * идут по смыслу, а не по колонкам: «Что сделать сейчас», путь, «Мой список», даты, новости, CSCA (data-slot и order
- * в CSS).
+ * идут по смыслу, а не по колонкам: «Что сделать сейчас», CSCA, «Мой список», даты, новости (data-slot и order в CSS).
  */
 export function HomeView({
   tier,
@@ -192,6 +191,7 @@ export function HomeView({
         </div>
 
         <div className="pt-home-side">
+          {csca ? <div className="pt-home-slot" data-slot="csca">{csca}</div> : null}
           <div className="pt-home-slot" data-slot="dates">
             <HomeDates items={dated} today={today} locale={locale} />
           </div>
@@ -200,7 +200,6 @@ export function HomeView({
               <HomeNews notifications={news} now={now} locale={locale} />
             </div>
           ) : null}
-          {csca ? <div className="pt-home-slot" data-slot="csca">{csca}</div> : null}
         </div>
       </div>
       {listInColumn ? null : list}

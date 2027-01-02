@@ -1,0 +1,667 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-atomic-structure-001",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "ion-particles",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "How many protons, neutrons and electrons are in the ion ³⁷Cl⁻? (The atomic number of Cl is 17.)",
+      "options": [
+        {
+          "id": "a",
+          "label": "17 protons, 20 neutrons, 18 electrons",
+          "explain_ru": "Верно: протонов столько, сколько Z, нейтронов 37 − 17 = 20, а заряд 1− добавляет один электрон.",
+          "explain_ky": "Туура: протондордун саны Z ге барабар, нейтрондор 37 − 17 = 20, ал эми 1− заряды бир электрон кошот."
+        },
+        {
+          "id": "b",
+          "label": "17 protons, 20 neutrons, 16 electrons",
+          "explain_ru": "Неверно: отрицательный заряд означает лишний электрон, а не недостающий.",
+          "explain_ky": "Туура эмес: терс заряд электрондун жетишпегенин эмес, ашыкча экенин билдирет."
+        },
+        {
+          "id": "c",
+          "label": "18 protons, 19 neutrons, 18 electrons",
+          "explain_ru": "Неверно: при образовании иона число протонов не меняется.",
+          "explain_ky": "Туура эмес: ион пайда болгондо протондордун саны өзгөрбөйт."
+        },
+        {
+          "id": "d",
+          "label": "17 protons, 37 neutrons, 18 electrons",
+          "explain_ru": "Неверно: 37 это массовое число, то есть сумма протонов и нейтронов.",
+          "explain_ky": "Туура эмес: 37 массалык сан, башкача айтканда протондор менен нейтрондордун суммасы."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Число протонов равно атомному номеру: 17.",
+        "Нейтронов A − Z = 37 − 17 = 20.",
+        "Заряд 1− означает один лишний электрон: 17 + 1 = 18."
+      ],
+      "solution_ky": [
+        "Протондордун саны атомдук номерге барабар: 17.",
+        "Нейтрондор: A − Z = 37 − 17 = 20.",
+        "1− заряды бир ашыкча электронду билдирет: 17 + 1 = 18."
+      ],
+      "terms": [
+        {
+          "en": "proton",
+          "ru": "протон",
+          "ky": "протон"
+        },
+        {
+          "en": "neutron",
+          "ru": "нейтрон",
+          "ky": "нейтрон"
+        },
+        {
+          "en": "electron",
+          "ru": "электрон",
+          "ky": "электрон"
+        },
+        {
+          "en": "anion",
+          "ru": "анион",
+          "ky": "анион"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68692"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-002",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "isotopes",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which pair consists of isotopes of the same element?",
+      "options": [
+        {
+          "id": "a",
+          "label": "¹⁴C and ¹⁴N",
+          "explain_ru": "Неверно: массовое число одно, но элементы разные: такие атомы называют изобарами, а не изотопами.",
+          "explain_ky": "Туура эмес: массалык саны бирдей, бирок элементтер башка: мындай атомдор изотоп эмес, изобар деп аталат."
+        },
+        {
+          "id": "b",
+          "label": "⁴⁰Ar and ⁴⁰Ca",
+          "explain_ru": "Неверно: у аргона Z = 18, у кальция Z = 20, значит это разные элементы.",
+          "explain_ky": "Туура эмес: аргондо Z = 18, кальцийде Z = 20, демек булар башка элементтер."
+        },
+        {
+          "id": "c",
+          "label": "¹²C and ¹³C",
+          "explain_ru": "Верно: это оба атомы углерода, нейтронов у них 6 и 7.",
+          "explain_ky": "Туура: экөө тең көмүртек атому, нейтрондору 6 жана 7."
+        },
+        {
+          "id": "d",
+          "label": "O₂ and O₃",
+          "explain_ru": "Неверно: это две аллотропные формы кислорода, а не разные атомы.",
+          "explain_ky": "Туура эмес: булар кычкылтектин эки аллотроптук формасы, эки башка атом эмес."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Изотопы это атомы с одним Z и разным числом нейтронов.",
+        "¹²C и ¹³C: Z = 6, нейтронов 6 и 7.",
+        "Остальные пары отличаются элементом или являются простыми веществами."
+      ],
+      "solution_ky": [
+        "Изотоптор Z бирдей, нейтрондорунун саны ар башка атомдор.",
+        "¹²C жана ¹³C: Z = 6, нейтрондору 6 жана 7.",
+        "Калган жуптар башка элементтерден же жөнөкөй заттардан турат."
+      ],
+      "terms": [
+        {
+          "en": "isotope",
+          "ru": "изотоп",
+          "ky": "изотоп"
+        },
+        {
+          "en": "atomic number",
+          "ru": "атомный номер",
+          "ky": "атомдук номер"
+        },
+        {
+          "en": "allotrope",
+          "ru": "аллотроп",
+          "ky": "аллотроп"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68692"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-003",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "electron-configuration",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "What is the ground-state electron configuration of a phosphorus atom (Z = 15)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1s² 2s² 2p⁶ 3s¹ 3p⁴",
+          "explain_ru": "Неверно: 3s нужно заполнить двумя электронами, прежде чем переходить на 3p.",
+          "explain_ky": "Туура эмес: 3p деңгээлчесине өтүүдөн мурда 3s эки электрон менен толушу керек."
+        },
+        {
+          "id": "b",
+          "label": "1s² 2s² 2p⁶ 3s² 3p³",
+          "explain_ru": "Верно: электроны занимают подуровни по порядку энергии, всего их 15.",
+          "explain_ky": "Туура: электрондор деңгээлчелерди энергия тартиби боюнча ээлейт, бардыгы 15."
+        },
+        {
+          "id": "c",
+          "label": "1s² 2s² 2p⁶ 3s² 3p⁵",
+          "explain_ru": "Неверно: это 17 электронов, то есть атом хлора.",
+          "explain_ky": "Туура эмес: бул 17 электрон, башкача айтканда хлор атому."
+        },
+        {
+          "id": "d",
+          "label": "1s² 2s² 2p⁵ 3s² 3p⁴",
+          "explain_ru": "Неверно: 2p нужно заполнить до 6 электронов, прежде чем переходить дальше.",
+          "explain_ky": "Туура эмес: андан ары өтүүдөн мурда 2p деңгээлчеси 6 электронго чейин толушу керек."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "У нейтрального атома фосфора 15 электронов.",
+        "По порядку заполняются 1s², 2s², 2p⁶, 3s²: это 12 электронов.",
+        "Остальные 3 электрона идут на 3p: 3p³."
+      ],
+      "solution_ky": [
+        "Фосфордун нейтралдуу атомунда 15 электрон бар.",
+        "Тартип боюнча 1s², 2s², 2p⁶, 3s² толот: бул 12 электрон.",
+        "Калган 3 электрон 3p деңгээлчесине барат: 3p³."
+      ],
+      "terms": [
+        {
+          "en": "electron configuration",
+          "ru": "электронная конфигурация",
+          "ky": "электрондук конфигурация"
+        },
+        {
+          "en": "ground state",
+          "ru": "основное состояние",
+          "ky": "негизги абал"
+        },
+        {
+          "en": "subshell",
+          "ru": "подуровень",
+          "ky": "деңгээлче"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68734"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-004",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "average-atomic-mass",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "An element has two isotopes: 60% of its atoms have mass number 69 and 40% have mass number 71. Using mass numbers as isotopic masses, what is its relative atomic mass?",
+      "options": [
+        {
+          "id": "a",
+          "label": "69.0",
+          "explain_ru": "Неверно: взята масса только самого распространённого изотопа.",
+          "explain_ky": "Туура эмес: эң көп таралган изотоптун массасы гана алынган."
+        },
+        {
+          "id": "b",
+          "label": "69.8",
+          "explain_ru": "Верно: средневзвешенное значение: 69 · 0.6 + 71 · 0.4.",
+          "explain_ky": "Туура: салмактанган орточо маани: 69 · 0.6 + 71 · 0.4."
+        },
+        {
+          "id": "c",
+          "label": "70.0",
+          "explain_ru": "Неверно: это простое среднее, оно не учитывает доли изотопов.",
+          "explain_ky": "Туура эмес: бул жөнөкөй орточо, изотоптордун үлүштөрү эске алынган эмес."
+        },
+        {
+          "id": "d",
+          "label": "70.2",
+          "explain_ru": "Неверно: доли изотопов перепутаны местами.",
+          "explain_ky": "Туура эмес: изотоптордун үлүштөрү орун алмаштырып коюлган."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Относительная атомная масса это среднее с учётом долей изотопов.",
+        "69 · 0.6 = 41.4 и 71 · 0.4 = 28.4.",
+        "Сумма: 41.4 + 28.4 = 69.8."
+      ],
+      "solution_ky": [
+        "Салыштырмалуу атомдук масса изотоптордун үлүштөрүн эске алган орточо маани.",
+        "69 · 0.6 = 41.4 жана 71 · 0.4 = 28.4.",
+        "Суммасы: 41.4 + 28.4 = 69.8."
+      ],
+      "terms": [
+        {
+          "en": "relative atomic mass",
+          "ru": "относительная атомная масса",
+          "ky": "салыштырмалуу атомдук масса"
+        },
+        {
+          "en": "isotope",
+          "ru": "изотоп",
+          "ky": "изотоп"
+        },
+        {
+          "en": "abundance",
+          "ru": "доля (распространённость)",
+          "ky": "үлүш (таралышы)"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68692"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-005",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "unpaired-electrons",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "How many unpaired electrons does a nitrogen atom (Z = 7) have in its ground state?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1",
+          "explain_ru": "Неверно: три электрона 2p занимают разные орбитали и не спариваются.",
+          "explain_ky": "Туура эмес: үч 2p электрону башка-башка орбиталдарды ээлейт жана жупташпайт."
+        },
+        {
+          "id": "b",
+          "label": "2",
+          "explain_ru": "Неверно: два неспаренных электрона у углерода и кислорода, а у азота их три.",
+          "explain_ky": "Туура эмес: эки жупташпаган электрон көмүртек менен кычкылтекте болот, ал эми азотто үчөө."
+        },
+        {
+          "id": "c",
+          "label": "3",
+          "explain_ru": "Верно: по правилу Хунда три электрона 2p стоят по одному на трёх орбиталях.",
+          "explain_ky": "Туура: Хунд эрежеси боюнча үч 2p электрону үч орбиталда бирден турат."
+        },
+        {
+          "id": "d",
+          "label": "5",
+          "explain_ru": "Неверно: 5 это все внешние электроны, два из них спарены на 2s.",
+          "explain_ky": "Туура эмес: 5 бардык сырткы электрондор, алардын экөө 2s орбиталында жупташкан."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Конфигурация азота: 1s² 2s² 2p³.",
+        "На 1s и 2s электроны спарены.",
+        "Три электрона 2p занимают три орбитали по одному, неспаренных три."
+      ],
+      "solution_ky": [
+        "Азоттун конфигурациясы: 1s² 2s² 2p³.",
+        "1s жана 2s орбиталдарында электрондор жупташкан.",
+        "Үч 2p электрону үч орбиталды бирден ээлейт, жупташпаганы үчөө."
+      ],
+      "terms": [
+        {
+          "en": "unpaired electron",
+          "ru": "неспаренный электрон",
+          "ky": "жупташпаган электрон"
+        },
+        {
+          "en": "Hund's rule",
+          "ru": "правило Хунда",
+          "ky": "Хунд эрежеси"
+        },
+        {
+          "en": "orbital",
+          "ru": "орбиталь",
+          "ky": "орбиталь"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68734"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-006",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "ion-configuration",
+      "difficulty": 3,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "What is the electron configuration of the Fe³⁺ ion? (The atomic number of Fe is 26.)",
+      "options": [
+        {
+          "id": "a",
+          "label": "[Ar] 3d⁵",
+          "explain_ru": "Верно: сначала уходят два электрона 4s, потом один 3d.",
+          "explain_ky": "Туура: адегенде эки 4s электрону, анан бир 3d электрону кетет."
+        },
+        {
+          "id": "b",
+          "label": "[Ar] 3d³ 4s²",
+          "explain_ru": "Неверно: электроны 4s уходят раньше, чем 3d.",
+          "explain_ky": "Туура эмес: 4s электрондору 3d электрондорунан мурда кетет."
+        },
+        {
+          "id": "c",
+          "label": "[Ar] 3d⁶",
+          "explain_ru": "Неверно: это Fe²⁺: убраны только два электрона.",
+          "explain_ky": "Туура эмес: бул Fe²⁺ иону: эки гана электрон алынган."
+        },
+        {
+          "id": "d",
+          "label": "[Ar] 3d⁴ 4s¹",
+          "explain_ru": "Неверно: нужно убрать оба электрона 4s и один 3d.",
+          "explain_ky": "Туура эмес: эки 4s электрону жана бир 3d электрону алынышы керек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Атом железа: [Ar] 3d⁶ 4s².",
+        "Переходный металл сначала теряет электроны 4s, потом 3d.",
+        "У Fe³⁺ убраны три электрона: [Ar] 3d⁵, подуровень заполнен наполовину."
+      ],
+      "solution_ky": [
+        "Темир атому: [Ar] 3d⁶ 4s².",
+        "Өткөөл металл адегенде 4s, анан 3d электрондорун жоготот.",
+        "Fe³⁺ ионунан үч электрон алынган: [Ar] 3d⁵, деңгээлче жарымына чейин толгон."
+      ],
+      "terms": [
+        {
+          "en": "transition metal",
+          "ru": "переходный металл",
+          "ky": "өткөөл металл"
+        },
+        {
+          "en": "cation",
+          "ru": "катион",
+          "ky": "катион"
+        },
+        {
+          "en": "electron configuration",
+          "ru": "электронная конфигурация",
+          "ky": "электрондук конфигурация"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68734"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-007",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "shell-capacity",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "What is the maximum number of electrons that the third electron shell (n = 3) can hold?",
+      "options": [
+        {
+          "id": "a",
+          "label": "8",
+          "explain_ru": "Неверно: 8 это заполненные 3s и 3p, а на третьем уровне есть ещё подуровень 3d.",
+          "explain_ky": "Туура эмес: 8 толгон 3s жана 3p, бирок үчүнчү деңгээлде 3d деңгээлчеси да бар."
+        },
+        {
+          "id": "b",
+          "label": "18",
+          "explain_ru": "Верно: ёмкость уровня равна 2n², то есть 2 · 9.",
+          "explain_ky": "Туура: деңгээлдин сыйымдуулугу 2n², башкача айтканда 2 · 9."
+        },
+        {
+          "id": "c",
+          "label": "32",
+          "explain_ru": "Неверно: 32 это ёмкость уровня n = 4.",
+          "explain_ky": "Туура эмес: 32 саны n = 4 деңгээлинин сыйымдуулугу."
+        },
+        {
+          "id": "d",
+          "label": "50",
+          "explain_ru": "Неверно: 50 получается при n = 5.",
+          "explain_ky": "Туура эмес: 50 саны n = 5 болгондо чыгат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Ёмкость уровня равна 2n².",
+        "При n = 3: 2 · 9 = 18.",
+        "Это подуровни 3s, 3p и 3d: 2 + 6 + 10."
+      ],
+      "solution_ky": [
+        "Деңгээлдин сыйымдуулугу 2n².",
+        "n = 3 болгондо: 2 · 9 = 18.",
+        "Бул 3s, 3p жана 3d деңгээлчелери: 2 + 6 + 10."
+      ],
+      "terms": [
+        {
+          "en": "electron shell",
+          "ru": "электронная оболочка",
+          "ky": "электрондук катмар"
+        },
+        {
+          "en": "subshell",
+          "ru": "подуровень",
+          "ky": "деңгээлче"
+        },
+        {
+          "en": "orbital",
+          "ru": "орбиталь",
+          "ky": "орбиталь"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68733"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-008",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "chromium-exception",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Which is the ground-state electron configuration of chromium (Z = 24)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[Ar] 3d⁴ 4s²",
+          "explain_ru": "Неверно: так было бы по простому порядку, но наполовину заполненный 3d выгоднее.",
+          "explain_ky": "Туура эмес: жөнөкөй тартип боюнча ушундай болмок, бирок жарымына чейин толгон 3d пайдалуураак."
+        },
+        {
+          "id": "b",
+          "label": "[Ar] 3d⁵ 4s¹",
+          "explain_ru": "Верно: один электрон переходит из 4s в 3d, и получается наполовину заполненный 3d.",
+          "explain_ky": "Туура: бир электрон 4s деңгээлчесинен 3d деңгээлчесине өтүп, жарымына чейин толгон 3d пайда болот."
+        },
+        {
+          "id": "c",
+          "label": "[Ar] 3d⁶",
+          "explain_ru": "Неверно: 4s полностью пуст: это не основное состояние.",
+          "explain_ky": "Туура эмес: 4s толугу менен бош: бул негизги абал эмес."
+        },
+        {
+          "id": "d",
+          "label": "[Ar] 4s² 4p⁴",
+          "explain_ru": "Неверно: 3d заполняется раньше 4p, пропускать его нельзя.",
+          "explain_ky": "Туура эмес: 3d деңгээлчеси 4p деңгээлчесинен мурда толот, аны аттап өтүүгө болбойт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "По простому порядку получилось бы [Ar] 3d⁴ 4s².",
+        "Энергии 3d и 4s близки, а наполовину заполненный 3d особенно устойчив.",
+        "Поэтому один электрон переходит в 3d: [Ar] 3d⁵ 4s¹."
+      ],
+      "solution_ky": [
+        "Жөнөкөй тартип боюнча [Ar] 3d⁴ 4s² чыкмак.",
+        "3d менен 4s энергиялары жакын, ал эми жарымына чейин толгон 3d өзгөчө туруктуу.",
+        "Ошондуктан бир электрон 3d деңгээлчесине өтөт: [Ar] 3d⁵ 4s¹."
+      ],
+      "terms": [
+        {
+          "en": "half-filled subshell",
+          "ru": "наполовину заполненный подуровень",
+          "ky": "жарымына чейин толгон деңгээлче"
+        },
+        {
+          "en": "transition metal",
+          "ru": "переходный металл",
+          "ky": "өткөөл металл"
+        },
+        {
+          "en": "electron configuration",
+          "ru": "электронная конфигурация",
+          "ky": "электрондук конфигурация"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68734"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-009",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "orbital-diagram",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": "atomic-structure-orbital-boxes",
+      "stem_en": "The orbital diagram of a neutral atom in its ground state is shown. Which element is it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Carbon",
+          "explain_ru": "Неверно: у углерода 6 электронов, а на схеме 8 стрелок.",
+          "explain_ky": "Туура эмес: көмүртекте 6 электрон бар, ал эми схемада 8 жебе."
+        },
+        {
+          "id": "b",
+          "label": "Nitrogen",
+          "explain_ru": "Неверно: у азота 7 электронов, и на каждой 2p-орбитали по одному.",
+          "explain_ky": "Туура эмес: азотто 7 электрон бар жана ар бир 2p орбиталында бирден."
+        },
+        {
+          "id": "c",
+          "label": "Fluorine",
+          "explain_ru": "Неверно: у фтора 9 электронов и две пары на 2p.",
+          "explain_ky": "Туура эмес: фтордо 9 электрон жана 2p деңгээлчесинде эки жуп бар."
+        },
+        {
+          "id": "d",
+          "label": "Oxygen",
+          "explain_ru": "Верно: стрелок 8, и конфигурация 1s² 2s² 2p⁴ принадлежит кислороду.",
+          "explain_ky": "Туура: жебе 8, ал эми 1s² 2s² 2p⁴ конфигурациясы кычкылтекке таандык."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Считаем стрелки: по 2 на 1s и 2s и 4 на 2p, всего 8.",
+        "В нейтральном атоме с 8 электронами Z = 8.",
+        "Это кислород: 1s² 2s² 2p⁴."
+      ],
+      "solution_ky": [
+        "Жебелерди санайбыз: 1s жана 2s деңгээлчелеринде экиден, 2p деңгээлчесинде 4, бардыгы 8.",
+        "8 электрону бар нейтралдуу атомдо Z = 8.",
+        "Бул кычкылтек: 1s² 2s² 2p⁴."
+      ],
+      "terms": [
+        {
+          "en": "orbital diagram",
+          "ru": "орбитальная диаграмма",
+          "ky": "орбиталдык диаграмма"
+        },
+        {
+          "en": "paired electrons",
+          "ru": "спаренные электроны",
+          "ky": "жупташкан электрондор"
+        },
+        {
+          "en": "Hund's rule",
+          "ru": "правило Хунда",
+          "ky": "Хунд эрежеси"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68734"
+        ]
+      }
+    }
+  ]
+}

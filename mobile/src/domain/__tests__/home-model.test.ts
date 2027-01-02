@@ -19,7 +19,7 @@ import { OVERVIEW_ROW, PAYMENT_ROW, SLOT_ID } from "@/test-fixtures/rpc-rows";
 
 describe("порядок блоков Главной (под шапкой пути)", () => {
   it("assisted со страной: задача, дело, «Мой список» выше дат, CSCA для Китая; блока «Что нового» нет", () => {
-    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["evo", "case", "list", "dates", "csca"]);
+    expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["evo", "case", "csca", "list", "dates"]);
     expect(homeSlots({ tier: "assisted", hasJourney: true, hasCsca: false, hasEvoTask: false })).toEqual(["case", "list", "dates"]);
   });
   it("без страны пути нет, выбор страны стоит выше блоков, список уходит под остальные (веб `listInColumn`)", () => {
@@ -29,7 +29,7 @@ describe("порядок блоков Главной (под шапкой пут
   });
   it("approved: одна «Ваша анкета»; без задачи EVO и новостей; список выше дат только у Китая", () => {
     expect(homeSlots({ tier: "approved", hasJourney: true, hasCsca: false, hasEvoTask: false })).toEqual(["case", "dates", "list"]);
-    expect(homeSlots({ tier: "approved", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["case", "list", "dates", "csca"]);
+    expect(homeSlots({ tier: "approved", hasJourney: true, hasCsca: true, hasEvoTask: true })).toEqual(["case", "csca", "list", "dates"]);
     expect(homeSlots({ tier: "approved", hasJourney: false, hasCsca: false, hasEvoTask: false })).toEqual(["case", "dates", "list"]);
   });
 });

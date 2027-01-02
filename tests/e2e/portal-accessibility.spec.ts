@@ -72,6 +72,9 @@ const EXPECTED_SURFACES = [
   "professions-evi-failure",
   "professions-evi-offline",
   "professions-evi-moods",
+  // 31.12.2026: «Занятия» CSCA главным экраном раздела (кнопка «Продолжить» и путь), в середине пути и у нового ученика.
+  "csca-lessons",
+  "csca-lessons-new",
 ] as const;
 
 test("static render produces every expected portal surface", () => {

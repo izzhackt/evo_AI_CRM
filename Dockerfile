@@ -155,6 +155,9 @@ COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/wazzup-ops.mjs
 # Funnel broadcast (migration 483): run by the host timer deploy/whatsapp-broadcast/ as
 # `docker exec evo-crm-app-1 node /app/funnel-broadcast.mjs`; sends nothing while broadcasts are switched off in the CRM.
 COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/funnel-broadcast.mjs ./funnel-broadcast.mjs
+# Gmail sync of «Партнёры»: run by the host timer deploy/b2b-gmail/ as
+# `docker exec evo-crm-app-1 node /app/b2b-gmail-sync.mjs`; does nothing until an administrator connects the mailbox.
+COPY --from=builder --chown=nextjs:nodejs --chmod=0555 /app/.next/b2b-gmail-sync.mjs ./b2b-gmail-sync.mjs
 
 USER nextjs
 

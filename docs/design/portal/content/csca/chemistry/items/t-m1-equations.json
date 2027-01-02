@@ -1,0 +1,312 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-chemistry-equations-001",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "formula-from-ions",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "What is the formula of aluminium sulfate?",
+   "options": [
+    {"id": "a", "label": "Al₂(SO₄)₃", "explain_ru": "Верно: два иона Al³⁺ дают заряд 6+, три иона SO₄²⁻ дают 6−, в сумме нуль.", "explain_ky": "Туура: эки Al³⁺ иону 6+ заряд берет, үч SO₄²⁻ иону 6−, суммасы нөл."},
+    {"id": "b", "label": "AlSO₄", "explain_ru": "Неверно: заряды 3+ и 2− не компенсируют друг друга.", "explain_ky": "Туура эмес: 3+ жана 2− заряддары бири-бирин теңдебейт."},
+    {"id": "c", "label": "Al₃(SO₄)₂", "explain_ru": "Неверно: индексы переставлены, получается 9+ и 4−.", "explain_ky": "Туура эмес: индекстердин орду алмашкан, 9+ жана 4− чыгат."},
+    {"id": "d", "label": "Al(SO₄)₃", "explain_ru": "Неверно: один ион Al³⁺ не уравновесит три иона SO₄²⁻ с общим зарядом 6−.", "explain_ky": "Туура эмес: бир Al³⁺ иону жалпы заряды 6− болгон үч SO₄²⁻ ионун теңдей албайт."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Ионы: Al³⁺ и SO₄²⁻.",
+    "Наименьшее общее кратное 3 и 2 равно 6: нужно 2 иона Al³⁺ и 3 иона SO₄²⁻.",
+    "Формула: Al₂(SO₄)₃."
+   ],
+   "solution_ky": [
+    "Иондор: Al³⁺ жана SO₄²⁻.",
+    "3 жана 2 үчүн эң кичине жалпы эселүү 6: 2 Al³⁺ иону жана 3 SO₄²⁻ иону керек.",
+    "Формуласы: Al₂(SO₄)₃."
+   ],
+   "terms": [
+    {"en": "valency", "ru": "валентность", "ky": "валенттүүлүк"},
+    {"en": "sulfate", "ru": "сульфат", "ky": "сульфат"},
+    {"en": "chemical formula", "ru": "химическая формула", "ky": "химиялык формула"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68698"]}
+  },
+  {
+   "item_key": "csca-chemistry-equations-002",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "balance-combustion",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "C₃H₈ burns completely to give CO₂ and H₂O. In the balanced equation with the smallest whole numbers, what is the coefficient of O₂?",
+   "options": [
+    {"id": "a", "label": "3", "explain_ru": "Неверно: коэффициент 3 стоит перед CO₂, а не перед O₂.", "explain_ky": "Туура эмес: 3 бул O₂ алдындагы эмес, CO₂ алдындагы коэффициент."},
+    {"id": "b", "label": "4", "explain_ru": "Неверно: коэффициент 4 стоит перед H₂O.", "explain_ky": "Туура эмес: 4 бул H₂O алдындагы коэффициент."},
+    {"id": "c", "label": "5", "explain_ru": "Верно: в продуктах 6 + 4 = 10 атомов кислорода, значит нужно 5 молекул O₂.", "explain_ky": "Туура: продуктуларда 6 + 4 = 10 кычкылтек атому бар, демек 5 O₂ молекуласы керек."},
+    {"id": "d", "label": "10", "explain_ru": "Неверно: число 10 равно числу атомов кислорода, а каждая молекула O₂ содержит два атома.", "explain_ky": "Туура эмес: 10 бул кычкылтек атомдорунун саны, ал эми ар бир O₂ молекуласында эки атом бар."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Углерод: 3 атома, поэтому 3CO₂.",
+    "Водород: 8 атомов, поэтому 4H₂O.",
+    "Кислород справа: 6 + 4 = 10 атомов, значит 5O₂.",
+    "C₃H₈ + 5O₂ → 3CO₂ + 4H₂O."
+   ],
+   "solution_ky": [
+    "Көмүртек: 3 атом, ошондуктан 3CO₂.",
+    "Суутек: 8 атом, ошондуктан 4H₂O.",
+    "Оң жакта кычкылтек: 6 + 4 = 10 атом, демек 5O₂.",
+    "C₃H₈ + 5O₂ → 3CO₂ + 4H₂O."
+   ],
+   "terms": [
+    {"en": "combustion", "ru": "горение", "ky": "күйүү"},
+    {"en": "coefficient", "ru": "коэффициент", "ky": "коэффициент"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68709"]}
+  },
+  {
+   "item_key": "csca-chemistry-equations-003",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "reaction-type",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Which type of reaction is Zn + CuSO₄ → ZnSO₄ + Cu?",
+   "options": [
+    {"id": "a", "label": "Combination", "explain_ru": "Неверно: при соединении из нескольких веществ получается одно.", "explain_ky": "Туура эмес: биригүүдө бир нече заттан бир зат пайда болот."},
+    {"id": "b", "label": "Single replacement", "explain_ru": "Верно: простое вещество Zn вытесняет медь из соединения.", "explain_ky": "Туура: жөнөкөй зат Zn бирикмедеги жезди сүрүп чыгарат."},
+    {"id": "c", "label": "Double replacement", "explain_ru": "Неверно: в реакции обмена частями обмениваются два сложных вещества.", "explain_ky": "Туура эмес: алмашуу реакциясында эки татаал зат бөлүктөрүн алмашат."},
+    {"id": "d", "label": "Decomposition", "explain_ru": "Неверно: при разложении из одного вещества получается несколько.", "explain_ky": "Туура эмес: ажыроодо бир заттан бир нече зат пайда болот."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Слева простое вещество и соединение, справа другое простое вещество и другое соединение.",
+    "Цинк занял место меди в сульфате.",
+    "Это реакция замещения."
+   ],
+   "solution_ky": [
+    "Сол жакта жөнөкөй зат жана бирикме, оң жакта башка жөнөкөй зат жана башка бирикме.",
+    "Цинк сульфаттагы жездин ордуна келди.",
+    "Бул орун басуу реакциясы."
+   ],
+   "terms": [
+    {"en": "single replacement", "ru": "реакция замещения", "ky": "орун басуу реакциясы"},
+    {"en": "reactant", "ru": "исходное вещество", "ky": "баштапкы зат"},
+    {"en": "product", "ru": "продукт реакции", "ky": "реакциянын продуктусу"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-equations-004",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "valency-from-formula",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "In which compound does iron have a valency of III?",
+   "options": [
+    {"id": "a", "label": "FeO", "explain_ru": "Неверно: кислород двухвалентен, значит железо здесь двухвалентно.", "explain_ky": "Туура эмес: кычкылтек эки валенттүү, демек бул жерде темир да эки валенттүү."},
+    {"id": "b", "label": "FeCl₂", "explain_ru": "Неверно: два хлорид-иона дают заряд 2−, значит железо двухвалентно.", "explain_ky": "Туура эмес: эки хлорид иону 2− заряд берет, демек темир эки валенттүү."},
+    {"id": "c", "label": "Fe₂(SO₄)₃", "explain_ru": "Верно: три сульфат-иона дают 6−, поэтому на каждый из двух атомов железа приходится 3+.", "explain_ky": "Туура: үч сульфат иону 6− берет, ошондуктан эки темир атомунун ар бирине 3+ туура келет."},
+    {"id": "d", "label": "FeSO₄", "explain_ru": "Неверно: один сульфат-ион имеет заряд 2−, значит у железа 2+.", "explain_ky": "Туура эмес: бир сульфат ионунун заряды 2−, демек темирдики 2+."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Соединение электронейтрально: сумма зарядов равна нулю.",
+    "В Fe₂(SO₄)₃ три иона SO₄²⁻ дают 6−.",
+    "Два атома железа должны дать 6+, значит каждый 3+."
+   ],
+   "solution_ky": [
+    "Бирикме электрдик жактан нейтралдуу: заряддардын суммасы нөлгө барабар.",
+    "Fe₂(SO₄)₃ формуласында үч SO₄²⁻ иону 6− берет.",
+    "Эки темир атому 6+ бериши керек, демек ар бири 3+."
+   ],
+   "terms": [
+    {"en": "valency", "ru": "валентность", "ky": "валенттүүлүк"},
+    {"en": "ion charge", "ru": "заряд иона", "ky": "иондун заряды"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-equations-005",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "count-atoms",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "How many atoms are there in one formula unit of (NH₄)₂SO₄?",
+   "options": [
+    {"id": "a", "label": "10", "explain_ru": "Неверно: так получается, если не учесть индекс 2 после скобки.", "explain_ky": "Туура эмес: кашаадан кийинки 2 индекси эске алынбаса ушундай чыгат."},
+    {"id": "b", "label": "11", "explain_ru": "Неверно: удвоены атомы азота, но не атомы водорода.", "explain_ky": "Туура эмес: азот атомдору эки эселенген, бирок суутек атомдору эселенген эмес."},
+    {"id": "c", "label": "14", "explain_ru": "Неверно: не посчитан атом серы.", "explain_ky": "Туура эмес: күкүрт атому эсепке кирбей калган."},
+    {"id": "d", "label": "15", "explain_ru": "Верно: N 2, H 8, S 1, O 4, всего 15 атомов.", "explain_ky": "Туура: N 2, H 8, S 1, O 4, баары 15 атом."}
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Индекс 2 после скобки умножает и N, и H: 2 атома N и 8 атомов H.",
+    "Ещё 1 атом S и 4 атома O.",
+    "Всего: 2 + 8 + 1 + 4 = 15."
+   ],
+   "solution_ky": [
+    "Кашаадан кийинки 2 индекси N менен H экөөнү тең көбөйтөт: 2 N атому жана 8 H атому.",
+    "Дагы 1 S атому жана 4 O атому.",
+    "Баары: 2 + 8 + 1 + 4 = 15."
+   ],
+   "terms": [
+    {"en": "formula unit", "ru": "формульная единица", "ky": "формулалык бирдик"},
+    {"en": "subscript", "ru": "индекс", "ky": "индекс"},
+    {"en": "ammonium", "ru": "аммоний", "ky": "аммоний"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-equations-006",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "balance-equation",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Aluminium burns in oxygen to form Al₂O₃. Which set of coefficients, in the order Al, O₂, Al₂O₃, balances the equation?",
+   "options": [
+    {"id": "a", "label": "4, 3, 2", "explain_ru": "Верно: с каждой стороны по 4 атома Al и по 6 атомов O.", "explain_ky": "Туура: эки жакта тең 4 Al атому жана 6 O атому бар."},
+    {"id": "b", "label": "2, 3, 1", "explain_ru": "Неверно: при одном Al₂O₃ справа только 3 атома O, а слева 6.", "explain_ky": "Туура эмес: бир Al₂O₃ болсо оң жакта 3 гана O атому, ал эми сол жакта 6."},
+    {"id": "c", "label": "4, 3, 4", "explain_ru": "Неверно: справа получается 8 атомов Al, а слева их 4.", "explain_ky": "Туура эмес: оң жакта 8 Al атому чыгат, ал эми сол жакта 4."},
+    {"id": "d", "label": "2, 1, 1", "explain_ru": "Неверно: атомы кислорода не сходятся, слева 2, справа 3.", "explain_ky": "Туура эмес: кычкылтек атомдору дал келбейт: сол жакта 2, оң жакта 3."}
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Кислород: в O₂ два атома, в Al₂O₃ три, общее кратное 6: нужно 3O₂ и 2Al₂O₃.",
+    "Справа 4 атома Al, значит слева 4Al.",
+    "4Al + 3O₂ → 2Al₂O₃."
+   ],
+   "solution_ky": [
+    "Кычкылтек: O₂ ичинде эки атом, Al₂O₃ ичинде үч атом, жалпы эселүү 6: 3O₂ жана 2Al₂O₃ керек.",
+    "Оң жакта 4 Al атому бар, демек сол жакта 4Al.",
+    "4Al + 3O₂ → 2Al₂O₃."
+   ],
+   "terms": [
+    {"en": "coefficient", "ru": "коэффициент", "ky": "коэффициент"},
+    {"en": "oxide", "ru": "оксид", "ky": "оксид"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "adapted", "source": "openstax-chemistry-2e", "modules": ["m68709"]}
+  },
+  {
+   "item_key": "csca-chemistry-equations-007",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "reaction-type",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Which equation represents a decomposition reaction?",
+   "options": [
+    {"id": "a", "label": "CaO + H₂O → Ca(OH)₂", "explain_ru": "Неверно: два вещества соединяются в одно, это реакция соединения.", "explain_ky": "Туура эмес: эки зат биригип бир зат пайда кылат, бул биригүү реакциясы."},
+    {"id": "b", "label": "CaCO₃ → CaO + CO₂", "explain_ru": "Верно: из одного вещества получаются два новых.", "explain_ky": "Туура: бир заттан эки жаңы зат пайда болот."},
+    {"id": "c", "label": "Mg + 2HCl → MgCl₂ + H₂↑", "explain_ru": "Неверно: магний замещает водород в кислоте, это реакция замещения.", "explain_ky": "Туура эмес: магний кислотадагы суутектин ордун басат, бул орун басуу реакциясы."},
+    {"id": "d", "label": "NaOH + HCl → NaCl + H₂O", "explain_ru": "Неверно: кислота и основание обмениваются ионами, это реакция обмена.", "explain_ky": "Туура эмес: кислота менен негиз иондорун алмашат, бул алмашуу реакциясы."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "При разложении одно вещество превращается в два или более.",
+    "Из всех уравнений только CaCO₃ → CaO + CO₂ начинается с одного вещества."
+   ],
+   "solution_ky": [
+    "Ажыроодо бир зат эки же андан көп затка айланат.",
+    "Бардык теңдемелердин ичинен CaCO₃ → CaO + CO₂ гана бир заттан башталат."
+   ],
+   "terms": [
+    {"en": "decomposition reaction", "ru": "реакция разложения", "ky": "ажыроо реакциясы"},
+    {"en": "combination reaction", "ru": "реакция соединения", "ky": "биригүү реакциясы"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-equations-008",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "check-balance",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "Which of these equations is correctly balanced?",
+   "options": [
+    {"id": "a", "label": "Cu + AgNO₃ → Cu(NO₃)₂ + Ag", "explain_ru": "Неверно: слева одна группа NO₃, а справа две.", "explain_ky": "Туура эмес: сол жакта бир NO₃ тобу, ал эми оң жакта экөө."},
+    {"id": "b", "label": "Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag", "explain_ru": "Верно: с каждой стороны 1 атом Cu, 2 атома Ag и 2 группы NO₃.", "explain_ky": "Туура: эки жакта тең 1 Cu атому, 2 Ag атому жана 2 NO₃ тобу бар."},
+    {"id": "c", "label": "2Cu + 2AgNO₃ → 2Cu(NO₃)₂ + 2Ag", "explain_ru": "Неверно: слева 2 группы NO₃, а справа 4.", "explain_ky": "Туура эмес: сол жакта 2 NO₃ тобу, ал эми оң жакта 4."},
+    {"id": "d", "label": "Cu + 2AgNO₃ → Cu(NO₃)₂ + Ag", "explain_ru": "Неверно: слева 2 атома Ag, а справа только 1.", "explain_ky": "Туура эмес: сол жакта 2 Ag атому, ал эми оң жакта 1 гана."}
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Группу NO₃ считаем целиком, атомы металлов по отдельности.",
+    "Равенство с обеих сторон есть только в уравнении Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag."
+   ],
+   "solution_ky": [
+    "NO₃ тобун бир бүтүн катары, металлдардын атомдорун өзүнчө эсептейбиз.",
+    "Эки жакта тең барабардык Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag теңдемесинде гана бар."
+   ],
+   "terms": [
+    {"en": "balanced equation", "ru": "уравненная реакция", "ky": "теңделген теңдеме"},
+    {"en": "nitrate", "ru": "нитрат", "ky": "нитрат"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  },
+  {
+   "item_key": "csca-chemistry-equations-009",
+   "topic_key": "m1-equations",
+   "syllabus_point": "1.2",
+   "skill": "sum-coefficients",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "Iron(III) oxide reacts with carbon monoxide: Fe₂O₃ + CO → Fe + CO₂. After balancing with the smallest whole numbers, what is the sum of all coefficients?",
+   "options": [
+    {"id": "a", "label": "4", "explain_ru": "Неверно: это сумма коэффициентов только левой части (1 и 3).", "explain_ky": "Туура эмес: бул сол жактагы коэффициенттердин гана суммасы (1 жана 3)."},
+    {"id": "b", "label": "8", "explain_ru": "Неверно: пропущен коэффициент 1 перед Fe₂O₃.", "explain_ky": "Туура эмес: Fe₂O₃ алдындагы 1 коэффициенти эсепке кирбей калган."},
+    {"id": "c", "label": "9", "explain_ru": "Верно: Fe₂O₃ + 3CO → 2Fe + 3CO₂, сумма 1 + 3 + 2 + 3 = 9.", "explain_ky": "Туура: Fe₂O₃ + 3CO → 2Fe + 3CO₂, суммасы 1 + 3 + 2 + 3 = 9."},
+    {"id": "d", "label": "18", "explain_ru": "Неверно: все коэффициенты удвоены, а нужны наименьшие.", "explain_ky": "Туура эмес: бардык коэффициенттер эки эселенген, ал эми эң кичинелери керек."}
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Слева 2 атома Fe, значит справа 2Fe.",
+    "Каждая молекула CO забирает один атом O из Fe₂O₃, поэтому нужны 3CO и 3CO₂.",
+    "Fe₂O₃ + 3CO → 2Fe + 3CO₂, сумма 1 + 3 + 2 + 3 = 9."
+   ],
+   "solution_ky": [
+    "Сол жакта 2 Fe атому бар, демек оң жакта 2Fe.",
+    "Ар бир CO молекуласы темир оксидинен бир кычкылтек атомун алат, ошондуктан 3CO жана 3CO₂ керек.",
+    "Fe₂O₃ + 3CO → 2Fe + 3CO₂, суммасы 1 + 3 + 2 + 3 = 9."
+   ],
+   "terms": [
+    {"en": "carbon monoxide", "ru": "угарный газ, оксид углерода(II)", "ky": "ис газы, көмүртек(II) оксиди"},
+    {"en": "coefficient", "ru": "коэффициент", "ky": "коэффициент"}
+   ],
+   "status": "draft",
+   "origin": {"mode": "own", "source": null, "modules": []}
+  }
+ ]
+}

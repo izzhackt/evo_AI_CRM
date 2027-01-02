@@ -107,6 +107,8 @@ const { HomeList } = require(join(ROOT, "src/components/portal/home/HomeList.tsx
 const { HomeFavorites } = require(join(ROOT, "src/components/portal/home/HomeFavorites.tsx"));
 const { CscaHomeCard } = require(join(ROOT, "src/components/portal/home/CscaHomeCard.tsx"));
 const { cscaHomeDates, selectCscaHomeCard } = require(join(ROOT, "src/lib/portal/csca-home-card.ts"));
+const { parseCscaHome } = require(join(ROOT, "src/lib/portal/csca.ts"));
+const { CscaLessonsView } = require(join(ROOT, "src/components/portal/csca/LessonsView.tsx"));
 // S4: «Путь поступления», настоящий контент src/content/timelines. С 08.11.2026 весь путь на «Поступлении»,
 // на «Главной» его карточка.
 const { CountryTimeline } = require(join(ROOT, "src/components/portal/home/CountryTimeline.tsx"));
@@ -115,6 +117,7 @@ const { TIMELINE_UNDECIDED, selectCountryTimeline } = require(join(ROOT, "src/li
 const { STUDY_COUNTRY_UNDECIDED, studyCountryOptions } = require(join(ROOT, "src/lib/study-countries.ts"));
 
 const PORTAL_CSS = readFileSync(join(ROOT, "src/app/(portal)/portal.css"), "utf8");
+const CSCA_CSS = readFileSync(join(ROOT, "src/app/(portal)/portal/csca/csca.css"), "utf8");
 
 /** Минимальный app-router для SSR клиентских компонентов с useRouter(). */
 const routerStub = {
@@ -127,14 +130,14 @@ const routerStub = {
   prefetch: () => {},
 };
 
-function renderSurface(title, node) {
+function renderSurface(title, node, extraCss = "") {
   const markup = renderToStaticMarkup(
     createElement(AppRouterContext.Provider, { value: routerStub }, node),
   );
   return [
     "<!DOCTYPE html>",
     '<html lang="ru">',
-    `<head><meta charset="utf-8" /><title>${title}</title><style>${PORTAL_CSS}</style></head>`,
+    `<head><meta charset="utf-8" /><title>${title}</title><style>${PORTAL_CSS}${extraCss}</style></head>`,
     '<body><div class="pt-shell"><div class="pt-body"><div class="pt-content v3-world">',
     markup,
     "</div></div></div></body></html>",
@@ -767,8 +770,9 @@ const homePreparationsFixture = [
 /** Своя анкета ученика до договора: отправлена 10 сентября, одобрена 12 сентября. */
 const homeApplicationFixture = { status: "approved", submittedAt: "2026-09-10T08:00:00Z", decidedAt: "2026-09-12T10:00:00Z" };
 
-/** Главная трека CSCA в той форме, что читает «Главная» (learning_track_home_v1): одна будущая сессия. */
+/** Главная трека CSCA в той форме, что читает «Главная» (learning_track_home_v1): программа из фикстуры, одна будущая сессия. */
 const cscaHomeFixture = {
+  ...parseCscaHome(require(join(ROOT, "tests/fixtures/portal-csca/track-home.json"))),
   today: "2026-09-20",
   serverNow: "2026-09-20T12:00:00Z",
   sessions: [
@@ -782,6 +786,7 @@ const cscaHomeFixture = {
       verifiedOn: "2026-09-01",
     },
   ],
+  targetSessionKey: null,
 };
 const homeChinaChoice = { country: "CN" };
 const homeCscaCard = selectCscaHomeCard({
@@ -813,6 +818,28 @@ const aiConsentGranted = {
 const aiConsentDeclined = { ...aiConsentGranted, status: "declined" };
 const aiConsentStrings = getPortalStrings("aiConsent", "ru");
 const consentGateStrings = getPortalStrings("consentGate", "ru");
+
+/** «Занятия» CSCA (31.12.2026): шапка и вкладки как на странице, ниже настоящий вид с фикстурой главной трека. */
+const cscaStrings = getPortalStrings("csca", "ru");
+const cscaLessonsSurface = (name, fixture) => ({
+  name,
+  html: renderSurface(
+    "CSCA — занятия — a11y",
+    createElement(
+      "main",
+      { className: "pt-page cs-page" },
+      createElement("header", { className: "cs-head" }, createElement("h1", { className: "cs-head-title" }, "CSCA")),
+      createElement(
+        "nav",
+        { className: "cs-tabs", "aria-label": cscaStrings.tabsLabel },
+        createElement("a", { className: "cs-tab", href: "/portal/csca", "aria-current": "true" }, cscaStrings["tab.lessons"]),
+        createElement("a", { className: "cs-tab", href: "/portal/csca?view=about" }, cscaStrings["tab.about"]),
+      ),
+      createElement(CscaLessonsView, { home: parseCscaHome(require(join(ROOT, fixture))), locale: "ru", strings: cscaStrings }),
+    ),
+    CSCA_CSS,
+  ),
+});
 
 const surfaces = [
   {
@@ -982,6 +1009,8 @@ const surfaces = [
           // Страны нет: выбор страны первым блоком под шапкой, карточки пути нет.
           journey: null,
           countryChoice: timelineChoose,
+          // Китай до договора: карточка CSCA с красной кнопкой на следующий шаг.
+          csca: createElement(CscaHomeCard, { view: homeCscaCard, primary: true }),
           locale: "ru",
           now: HOME_NOW,
         }),
@@ -1376,6 +1405,8 @@ const surfaces = [
       ),
     ),
   },
+  cscaLessonsSurface("csca-lessons", "tests/fixtures/portal-csca/track-home.json"),
+  cscaLessonsSurface("csca-lessons-new", "mobile/src/test-fixtures/csca/csca_home_fresh.json"),
 ];
 
 process.stdout.write(JSON.stringify(surfaces));

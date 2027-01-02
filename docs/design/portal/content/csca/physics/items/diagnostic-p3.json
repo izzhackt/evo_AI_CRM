@@ -1,0 +1,284 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-electric-field-011",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "charge-sharing",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Two identical small metal spheres carry charges of +6q and −2q. At a distance r they attract each other with a force F. The spheres are touched together and returned to the same distance r. What is the force between them now?",
+      "options": [
+        {
+          "id": "a",
+          "label": "F/3, repulsive",
+          "explain_ru": "Верно: суммарный заряд $+4q$ делится поровну, по $+2q$; сила $k \\frac{4 q^2}{r^2}$ это треть от $k \\frac{12 q^2}{r^2}$.",
+          "explain_ky": "Туура: жалпы $+4q$ заряды тең бөлүнүп, ар бирине $+2q$ тиет; $k \\frac{4 q^2}{r^2}$ күчү $k \\frac{12 q^2}{r^2}$ күчүнүн үчтөн бири."
+        },
+        {
+          "id": "b",
+          "label": "F/3, attractive",
+          "explain_ru": "Неверно: величина верна, но после касания заряды одного знака и отталкиваются.",
+          "explain_ky": "Туура эмес: чоңдугу туура, бирок тийгенден кийин заряддардын белгиси бирдей, алар түртүлүшөт."
+        },
+        {
+          "id": "c",
+          "label": "4F/3, repulsive",
+          "explain_ru": "Неверно: заряды сложены без учёта знаков: получено по $4q$ вместо $2q$.",
+          "explain_ky": "Туура эмес: заряддар белгиси эске алынбай кошулган: $2q$ нун ордуна $4q$ алынган."
+        },
+        {
+          "id": "d",
+          "label": "Zero, because the charges cancel out",
+          "explain_ru": "Неверно: заряды компенсируются только частично: остаётся $+4q$.",
+          "explain_ky": "Туура эмес: заряддар жарым-жартылай гана жоюлат: $+4q$ калат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Сначала $F = k \\frac{6q \\cdot 2q}{r^2} = k \\frac{12 q^2}{r^2}$.",
+        "После касания у каждого шарика $\\frac{6q - 2q}{2} = 2q$.",
+        "$F_1 = k \\frac{4 q^2}{r^2} = \\frac{F}{3}$, оба заряда положительные, это отталкивание."
+      ],
+      "solution_ky": [
+        "Башында $F = k \\frac{6q \\cdot 2q}{r^2} = k \\frac{12 q^2}{r^2}$.",
+        "Тийгенден кийин ар бир шарчада $\\frac{6q - 2q}{2} = 2q$.",
+        "$F_1 = k \\frac{4 q^2}{r^2} = \\frac{F}{3}$, эки заряд тең оң, бул түртүлүшүү."
+      ],
+      "terms": [
+        {
+          "en": "Coulomb's law",
+          "ru": "закон Кулона",
+          "ky": "Кулондун мыйзамы"
+        },
+        {
+          "en": "conservation of charge",
+          "ru": "закон сохранения заряда",
+          "ky": "заряддын сакталуу мыйзамы"
+        },
+        {
+          "en": "conductor",
+          "ru": "проводник",
+          "ky": "өткөргүч"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42300",
+          "m42308"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-011",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "speed-ratio",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A proton and an alpha particle (charge +2e, mass four times the proton mass) start from rest and are accelerated through the same potential difference. What is the ratio of the proton's final speed to the alpha particle's final speed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1 : 1",
+          "explain_ru": "Неверно: одинаковое напряжение не даёт одинаковой скорости: у частиц разные отношения заряда к массе.",
+          "explain_ky": "Туура эмес: бирдей чыңалуу бирдей ылдамдык бербейт: бөлүкчөлөрдө заряддын массага катышы ар башка."
+        },
+        {
+          "id": "b",
+          "label": "2 : 1",
+          "explain_ru": "Неверно: взято отношение $\\frac{q}{m}$ без корня: $v = \\sqrt{\\frac{2qU}{m}}$.",
+          "explain_ky": "Туура эмес: $\\frac{q}{m}$ катышы тамырсыз алынган: $v = \\sqrt{\\frac{2qU}{m}}$."
+        },
+        {
+          "id": "c",
+          "label": "1 : √2",
+          "explain_ru": "Неверно: отношение перевёрнуто: быстрее лёгкий протон.",
+          "explain_ky": "Туура эмес: катыш тескери жазылган: жеңил протон тезирээк."
+        },
+        {
+          "id": "d",
+          "label": "√2 : 1",
+          "explain_ru": "Верно: у альфа-частицы $\\frac{q}{m}$ вдвое меньше, а $v$ пропорциональна корню из него.",
+          "explain_ky": "Туура: альфа-бөлүкчөнүн $\\frac{q}{m}$ катышы эки эсе кичине, ал эми $v$ анын тамырына пропорциялаш."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Из $qU = \\frac{mv^2}{2}$ получаем $v = \\sqrt{\\frac{2qU}{m}}$.",
+        "Для альфа-частицы $\\frac{q}{m}$ равно $\\frac{2e}{4 m_p}$, это вдвое меньше, чем у протона.",
+        "Значит $\\frac{v_p}{v_\\alpha} = \\sqrt{2}$."
+      ],
+      "solution_ky": [
+        "$qU = \\frac{mv^2}{2}$ теңдемесинен $v = \\sqrt{\\frac{2qU}{m}}$.",
+        "Альфа-бөлүкчө үчүн $\\frac{q}{m}$ катышы $\\frac{2e}{4 m_p}$, бул протондукунан эки эсе кичине.",
+        "Демек $\\frac{v_p}{v_\\alpha} = \\sqrt{2}$."
+      ],
+      "terms": [
+        {
+          "en": "kinetic energy",
+          "ru": "кинетическая энергия",
+          "ky": "кинетикалык энергия"
+        },
+        {
+          "en": "potential difference",
+          "ru": "разность потенциалов",
+          "ky": "потенциалдар айырмасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42324"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-011",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "resistance-from-changes",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "When the voltage across a resistor is raised from 6.0 V to 9.0 V, the current through it increases by 0.20 A. The temperature does not change. What is the resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "30 Ω",
+          "explain_ru": "Неверно: начальное напряжение разделено на прирост тока.",
+          "explain_ky": "Туура эмес: баштапкы чыңалуу токтун өсүшүнө бөлүнгөн."
+        },
+        {
+          "id": "b",
+          "label": "45 Ω",
+          "explain_ru": "Неверно: конечное напряжение разделено на прирост тока.",
+          "explain_ky": "Туура эмес: акыркы чыңалуу токтун өсүшүнө бөлүнгөн."
+        },
+        {
+          "id": "c",
+          "label": "15 Ω",
+          "explain_ru": "Верно: у резистора $R = \\frac{\\Delta U}{\\Delta I} = \\frac{3.0}{0.20} = 15$ Ом.",
+          "explain_ky": "Туура: резистор үчүн $R = \\frac{\\Delta U}{\\Delta I} = \\frac{3.0}{0.20} = 15$ Ом."
+        },
+        {
+          "id": "d",
+          "label": "0.07 Ω",
+          "explain_ru": "Неверно: отношение перевёрнуто: $R = \\frac{\\Delta U}{\\Delta I}$.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: $R = \\frac{\\Delta U}{\\Delta I}$."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Из $U = IR$ при постоянном $R$ следует $\\Delta U = R \\Delta I$.",
+        "$R = \\frac{9.0 - 6.0}{0.20} = 15$ Ом."
+      ],
+      "solution_ky": [
+        "$R$ туруктуу болгондо $U = IR$ теңдемесинен $\\Delta U = R \\Delta I$ чыгат.",
+        "$R = \\frac{9.0 - 6.0}{0.20} = 15$ Ом."
+      ],
+      "terms": [
+        {
+          "en": "Ohm's law",
+          "ru": "закон Ома",
+          "ky": "Омдун мыйзамы"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42344"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-011",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "combined-resistance",
+      "difficulty": 2,
+      "pool": "diagnostic",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Three identical resistors, each of resistance R, are connected as follows: two in parallel, and this pair in series with the third. What is the total resistance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "R/3",
+          "explain_ru": "Неверно: так получилось бы, если бы все три были параллельны.",
+          "explain_ky": "Туура эмес: үчөө тең параллель болсо ушундай чыкмак."
+        },
+        {
+          "id": "b",
+          "label": "2R/3",
+          "explain_ru": "Неверно: так получилось бы, если бы пара была последовательной, а третий резистор параллелен ей.",
+          "explain_ky": "Туура эмес: экөө удаалаш туташып, үчүнчүсү аларга параллель болгондо ушундай чыкмак."
+        },
+        {
+          "id": "c",
+          "label": "3R",
+          "explain_ru": "Неверно: все три сложены, будто соединены последовательно.",
+          "explain_ky": "Туура эмес: үчөө тең удаалаш сыяктуу кошулган."
+        },
+        {
+          "id": "d",
+          "label": "3R/2",
+          "explain_ru": "Верно: пара даёт $\\frac{R}{2}$, вместе с третьим $\\frac{R}{2} + R = \\frac{3R}{2}$.",
+          "explain_ky": "Туура: жуп $\\frac{R}{2}$ берет, үчүнчүсү менен $\\frac{R}{2} + R = \\frac{3R}{2}$."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Две параллельные дают $\\frac{R}{2}$.",
+        "Последовательно с третьим: $\\frac{R}{2} + R = \\frac{3R}{2}$."
+      ],
+      "solution_ky": [
+        "Параллель экөө $\\frac{R}{2}$ берет.",
+        "Үчүнчүсү менен удаалаш: $\\frac{R}{2} + R = \\frac{3R}{2}$."
+      ],
+      "terms": [
+        {
+          "en": "series connection",
+          "ru": "последовательное соединение",
+          "ky": "удаалаш туташтыруу"
+        },
+        {
+          "en": "parallel connection",
+          "ru": "параллельное соединение",
+          "ky": "параллель туташтыруу"
+        },
+        {
+          "en": "equivalent resistance",
+          "ru": "эквивалентное сопротивление",
+          "ky": "эквиваленттүү каршылык"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42356"
+        ]
+      }
+    }
+  ]
+}

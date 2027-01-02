@@ -16,6 +16,7 @@ import {
   cscaWeakTopicLesson,
   testSavePayload,
   type CscaOptionId,
+  type CscaSubject,
   type CscaTopicNextLesson,
   type CscaTestAttempt,
   type CscaTestKind,
@@ -27,6 +28,7 @@ import {
   saveCscaTestAction,
   startCscaTestAction,
 } from "@/lib/portal/csca-actions";
+import { cscaTargetHref } from "@/lib/portal/csca-path";
 import { installAssessmentExitGuard } from "@/lib/student-assessment-exit-guard";
 
 import { durationLabel } from "./format";
@@ -95,6 +97,7 @@ export function TimedTestRunner({
   titles,
   initialResult,
   homeHref,
+  subject = "math",
   nextLessons,
 }: {
   form: TimedTestForm;
@@ -103,6 +106,7 @@ export function TimedTestRunner({
   titles: TitleMaps;
   initialResult: CscaTestAttempt | null;
   homeHref: string;
+  subject?: CscaSubject;
   /** Урок или практика каждой темы с уроками (§12): «Следующий шаг» итога. */
   nextLessons: Readonly<Record<string, CscaTopicNextLesson>>;
 }) {
@@ -134,6 +138,10 @@ export function TimedTestRunner({
   const dirtyRef = useRef(false);
   const savingRef = useRef<Promise<void> | null>(null);
   const retryRef = useRef<SaveRequest | null>(null);
+  // Сколько раз сервер не принял ответ так, как он на экране (конфликт, отказ, тест завершён в другом месте), и разбирается ли
+  // такой ответ сейчас (перечитываем попытку): в обоих случаях уход сам не продолжается.
+  const rejectionsRef = useRef(0);
+  const settlingRejectionRef = useRef(false);
   const lastSaveAtRef = useRef(0);
   const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizingRef = useRef(false);
@@ -192,7 +200,12 @@ export function TimedTestRunner({
   const reloadAttempt = useCallback(async (): Promise<CscaTestAttempt | null> => {
     const current = attemptRef.current;
     if (!current) return null;
-    const response = await readCscaTestAttemptAction(current.attemptId);
+    let response: Awaited<ReturnType<typeof readCscaTestAttemptAction>>;
+    try {
+      response = await readCscaTestAttemptAction(current.attemptId);
+    } catch {
+      return null; // нет связи
+    }
     const receivedAt = monoNow();
     if (!response.ok) return null;
     if (response.attempt.status === "completed") {
@@ -254,6 +267,12 @@ export function TimedTestRunner({
         offsetRef.current = laterClockOffset(offsetRef.current, clockOffsetMs(response.receipt.serverNow, receivedAt));
         // Пока шёл запрос, ученик мог выбрать ещё: тогда «Сохранено» неправда.
         setSaveStatus(dirtyRef.current ? "saving" : "saved");
+        // «Ещё не сохранён» перестало быть правдой: теперь из теста можно выйти. Как и «последние ответы не отправлены» после
+        // досрочного завершения без связи.
+        if (!dirtyRef.current) {
+          setNotice((shown) => (shown === strings.testExitBlocked ? strings.testExitSaved : shown));
+          setError((shown) => (shown === strings.finishUnsent ? null : shown));
+        }
         return;
       }
       if (response.code === "unavailable") {
@@ -264,25 +283,39 @@ export function TimedTestRunner({
         return;
       }
       retryRef.current = null;
-      if (response.code === "conflict") {
-        setNotice(strings.errorConflict);
-        await reloadAttempt();
-        setSaveStatus("saved");
-        return;
-      }
-      if (response.code === "test_completed") {
-        setSaveStatus("idle");
-        await reloadAttempt();
-        return;
-      }
       if (response.code === "deadline_passed") {
         // Срок держит сервер: отправляем то, что сохранено до срока.
         setSaveStatus("idle");
         void finalizeRef.current();
         return;
       }
-      setSaveStatus("idle");
-      setError(response.code === "denied" ? strings.errorDenied : strings.errorInvalid);
+      // Дальше сервер не принял ответ так, как он на экране: прежние слова об уходе («ещё не сохранён») уже не про это.
+      setNotice((shown) => (shown === strings.testExitBlocked || shown === strings.testExitSaved ? null : shown));
+      rejectionsRef.current += 1;
+      settlingRejectionRef.current = true;
+      try {
+        if (response.code === "conflict") {
+          setNotice(strings.errorConflict);
+          if ((await reloadAttempt()) === null) {
+            // Сохранённую версию не прочитать: тот же запрос повторится, а с ним и чтение. Уход пока остановлен.
+            retryRef.current = request;
+            setSaveStatus("retrying");
+            batchTimerRef.current = setTimeout(() => void flushRef.current(), RETRY_MS);
+            return;
+          }
+          setSaveStatus("saved");
+          return;
+        }
+        if (response.code === "test_completed") {
+          setSaveStatus("idle");
+          await reloadAttempt();
+          return;
+        }
+        setSaveStatus("idle");
+        setError(response.code === "denied" ? strings.errorDenied : strings.errorInvalid);
+      } finally {
+        settlingRejectionRef.current = false;
+      }
     })();
     savingRef.current = run;
     try {
@@ -304,6 +337,8 @@ export function TimedTestRunner({
    */
   const scheduleSave = useCallback(() => {
     dirtyRef.current = true;
+    // Новый ответ: прежнее «можно уйти» или «не сохранён» больше не про него.
+    setNotice((shown) => (shown === strings.testExitSaved || shown === strings.testExitBlocked ? null : shown));
     if (retryRef.current) return;
     setSaveStatus("pending");
     if (batchTimerRef.current) clearTimeout(batchTimerRef.current);
@@ -312,7 +347,7 @@ export function TimedTestRunner({
       batchTimerRef.current = null;
       void flush();
     }, Math.max(SAVE_ON_CHOICE_MS, SAVE_ON_MOVE_MS - sinceLast));
-  }, [flush]);
+  }, [flush, strings]);
 
   const finalize = useCallback(async () => {
     if (finalizingRef.current) return;
@@ -322,6 +357,7 @@ export function TimedTestRunner({
     setPhase("finishing");
     setConfirming(false);
     setError(null);
+    setNotice((shown) => (shown === strings.testExitBlocked || shown === strings.testExitSaved ? null : shown));
     try {
       // Сначала несохранённое (§7.4): повтор после сбоя, текущее состояние и
       // время на задании. Пока сервер принимает сохранения, тест не
@@ -428,7 +464,7 @@ export function TimedTestRunner({
     setNotice(null);
     setMinuteNotice("");
     setPhase("intro");
-    router.replace(`/portal/csca/math/test/${form.formId}`, { scroll: true });
+    router.replace(cscaTargetHref({ kind: "test", formId: form.formId }, subject), { scroll: true });
   }
 
   async function start() {
@@ -521,14 +557,27 @@ export function TimedTestRunner({
 
   useEffect(() => {
     if (phase !== "running" && phase !== "finishing") return;
+    const blocked = () => finalizingRef.current || savingRef.current !== null || dirtyRef.current || retryRef.current !== null;
     return installAssessmentExitGuard({
-      blocked: () => finalizingRef.current || savingRef.current !== null || dirtyRef.current || retryRef.current !== null,
-      notify: () => {
-        setNotice(strings.exitBlocked);
-        void flush();
+      blocked,
+      // Уход сразу после ответа: ждём, пока ответ сохранится. Переход по ссылке продолжаем сами; «назад» и выход из аккаунта
+      // повторить за ученика нельзя, о них говорим «нажмите ещё раз». Раньше переход просто останавливался с «дождитесь проверки
+      // ответа», хотя проверки здесь нет (проход ученика). Если сервер ответ не принял, остаёмся: видно сообщение об этом.
+      notify: (destination) => {
+        // Отказ сервера ещё разбирается: его сообщение на экране, уходить рано.
+        if (settlingRejectionRef.current) return;
+        const rejections = rejectionsRef.current;
+        setNotice(destination ? strings.testExitSaving : strings.saveSaving);
+        void Promise.race([flush({ settle: true }), wait(5_000)]).then(() => {
+          if (rejectionsRef.current !== rejections || finalizingRef.current) {
+            setNotice((shown) => (shown === strings.testExitSaving || shown === strings.saveSaving ? null : shown));
+          } else if (blocked()) setNotice(strings.testExitBlocked);
+          else if (destination) router.push(destination);
+          else setNotice(strings.testExitSaved);
+        });
       },
     });
-  }, [flush, phase, strings]);
+  }, [flush, phase, router, strings]);
 
   // Уход по ссылке кабинета, когда несохранённым осталось только время на
   // задании: сначала короткое сохранение, потом переход. Запрос, начатый
@@ -600,7 +649,7 @@ export function TimedTestRunner({
         actions={
           <>
             {weak ? (
-              <Link className="pt-btn cs-result-next" href={`/portal/csca/math/lesson/${weak.lessonId}`}>
+              <Link className="pt-btn cs-result-next" href={cscaTargetHref({ kind: "lesson", lessonId: weak.lessonId }, subject)}>
                 {formatPortalString(weak.kind === "lesson" ? strings.resultNextLesson : strings.resultNextPractice, {
                   title: ky ? weak.titleKy : weak.titleRu,
                 })}
@@ -666,7 +715,7 @@ export function TimedTestRunner({
           <p className="cs-test-bar-title">
             {formatPortalString(strings.answeredCount, { answered: String(answeredCount), total: String(total) })}
           </p>
-          <p className="cs-test-save" role="status">{phase === "finishing" ? (remaining === 0 ? strings.timeUp : strings.finishing) : saveText}</p>
+          <p className="cs-test-save" role="status" data-warn={saveStatus === "retrying" && phase !== "finishing" ? "" : undefined}>{phase === "finishing" ? (remaining === 0 ? strings.timeUp : strings.finishing) : saveText}</p>
         </div>
         <div className="cs-clock" data-low={low ? "" : undefined}>
           <span className="cs-clock-label">{strings.remaining}</span>

@@ -4,6 +4,9 @@
 // ошибок дальше слоя RPC не идут (docs/mobile/reference/ios-app-inventory.md §0).
 import {
   CSCA_TRACK,
+  cscaSubjectOfKey,
+  cscaSubjectOfTrack,
+  cscaTrack,
   parseCscaAnswerReceipt,
   parseCscaHome,
   parseCscaLessonAttempt,
@@ -23,12 +26,16 @@ import {
   type CscaProgress,
   type CscaReview,
   type CscaReviewReceipt,
+  type CscaSubject,
   type CscaTestAttempt,
   type CscaTestSaveReceipt,
 } from "@web/lib/portal/csca";
 
 import { PortalDecodeError } from "@/domain/portal-source";
 import { createWrite, RpcError, rpcRead, rpcWrite, type FrozenWrite, type RpcNamedFailure, type RpcTransport } from "@/lib/rpc";
+
+/** Трек по ключу задания (`csca-physics-...`); чужой ключ сервер всё равно отклонит. */
+const trackOfKey = (itemKey: string) => cscaTrack(cscaSubjectOfKey(itemKey) ?? "math");
 
 /** Разбор ответа; любая форма вне контракта это `PortalDecodeError` без данных. */
 function decoded<T>(parse: (value: unknown) => T, value: unknown): T {
@@ -44,19 +51,19 @@ export const readCscaHomeV1 = async (transport: RpcTransport): Promise<CscaHome>
 
 export const readCscaLessonV2 = async (transport: RpcTransport, lessonId: string): Promise<CscaLessonView> => {
   const view = decoded(parseCscaLessonView, await rpcRead(transport, "learning_lesson_v2", { p_lesson_id: lessonId }));
-  // Уроки «Английского» этот экран не рисует: чужой трек это «нет такого урока».
-  if (view.module.track !== CSCA_TRACK) throw new RpcError("forbidden", "42501");
+  // Уроки «Английского» этот экран не рисует: чужой трек это «нет такого урока». Закрытый предмет отклоняет сервер.
+  if (cscaSubjectOfTrack(view.module.track) === null) throw new RpcError("forbidden", "42501");
   return view;
 };
 
 export const readCscaTestAttemptV1 = async (transport: RpcTransport, attemptId: string): Promise<CscaTestAttempt> =>
   decoded(parseCscaTestAttempt, await rpcRead(transport, "learning_test_attempt_v1", { p_attempt_id: attemptId }));
 
-export const readCscaReviewV2 = async (transport: RpcTransport): Promise<CscaReview> =>
-  decoded(parseCscaReview, await rpcRead(transport, "learning_review_v2", { p_track: CSCA_TRACK }));
+export const readCscaReviewV2 = async (transport: RpcTransport, subject: CscaSubject = "math"): Promise<CscaReview> =>
+  decoded(parseCscaReview, await rpcRead(transport, "learning_review_v2", { p_track: cscaTrack(subject) }));
 
-export const readCscaProgressV1 = async (transport: RpcTransport): Promise<CscaProgress> =>
-  decoded(parseCscaProgress, await rpcRead(transport, "learning_track_progress_v1", { p_track: CSCA_TRACK }));
+export const readCscaProgressV1 = async (transport: RpcTransport, subject: CscaSubject = "math"): Promise<CscaProgress> =>
+  decoded(parseCscaProgress, await rpcRead(transport, "learning_track_progress_v1", { p_track: cscaTrack(subject) }));
 
 // ---- записи: замороженный запрос + повтор того же запроса при обрыве --------------------
 
@@ -100,12 +107,12 @@ export const sendTestSave = async (transport: RpcTransport, write: FrozenWrite):
   decoded(parseCscaTestSaveReceipt, await rpcWrite(transport, write));
 
 export const reviewWrite = (itemKey: string, selected: CscaOptionId, requestId?: string): FrozenWrite =>
-  createWrite("record_learning_review_v1", { p_track: CSCA_TRACK, p_item_key: itemKey, p_answer: { selected } }, { requestId });
+  createWrite("record_learning_review_v1", { p_track: trackOfKey(itemKey), p_item_key: itemKey, p_answer: { selected } }, { requestId });
 export const sendReview = async (transport: RpcTransport, write: FrozenWrite): Promise<CscaReviewReceipt> =>
   decoded(parseCscaReviewReceipt, await rpcWrite(transport, write));
 
 export const reportWrite = (itemKey: string, message: string, requestId?: string): FrozenWrite =>
-  createWrite("report_learning_item_v1", { p_track: CSCA_TRACK, p_item_key: itemKey, p_message: message }, { requestId });
+  createWrite("report_learning_item_v1", { p_track: trackOfKey(itemKey), p_item_key: itemKey, p_message: message }, { requestId });
 export const sendReport = async (transport: RpcTransport, write: FrozenWrite) =>
   decoded(parseCscaReportReceipt, await rpcWrite(transport, write));
 

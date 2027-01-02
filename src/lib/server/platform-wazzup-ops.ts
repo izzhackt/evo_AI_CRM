@@ -43,6 +43,8 @@ import {
  * [--confirm-last4 NNNN], transport <none|waha|wazzup> [--ai-trigger on|off] [--gemini on|off --owner-approved],
  * send <on|off> (ответы сотрудников из EVO через Wazzup; выключено по умолчанию и после любой смены пути; только при пути
  * wazzup; миграция 424),
+ * autoreply <on|off> (ночные автоответы помощника через Wazzup; выключено по умолчанию и после смены пути; `on` только при
+ * пути wazzup с включённой отправкой и с --owner-approved — это «да» владельца),
  * replay <id события>… [--token current|next] (проверка A6: сохранённые события по их идентификаторам; идентификаторы -
  * не секрет, пакет собирает база функцией `platform.whatsapp_intake_events_read_v1`, миграция 326).
  */
@@ -74,7 +76,7 @@ class OpsExit extends Error {
 const usage = (error: string): OpsExit => new OpsExit(2, error);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "bind-instagram", "transport", "send", "replay"];
+const COMMANDS: readonly string[] = ["set-key", "channels", "webhooks-get", "webhooks-patch", "bind-channel", "bind-instagram", "transport", "send", "autoreply", "replay"];
 /** Столько событий за одну команду `replay` (предел чтения базы `whatsapp_intake_events_read_v1`). */
 const REPLAY_MAX_EVENTS = 100;
 /** Элементов в одном POST повтора: тело пакета остаётся далеко под пределом маршрута (1 МиБ). */
@@ -223,7 +225,7 @@ function databaseCode(error: unknown): string {
   const text = isObject(error) ? `${String(error.message ?? "")} ${String(error.code ?? "")}` : "";
   for (const word of ["wazzup_channel_already_bound", "wazzup_channel_missing", "wazzup_channel_invalid_request",
     "wazzup_api_key_invalid_request", "whatsapp_transport_invalid_request", "whatsapp_transport_unknown_organization",
-    "obsolete Wazzup key binding"]) {
+    "whatsapp_transport_not_wazzup", "whatsapp_send_not_enabled", "obsolete Wazzup key binding"]) {
     if (text.includes(word)) return word.replace(/\s+/gu, "_");
   }
   return "database_error";
@@ -555,6 +557,34 @@ export async function runWazzupOps(
           command,
           transport: typeof data.transport === "string" ? data.transport : null,
           sendEnabled: data.sendEnabled,
+          version: typeof data.version === "number" ? data.version : null,
+        });
+        return 0;
+      }
+
+      case "autoreply": {
+        const parsed = parseArguments(args, [], ["owner-approved"]);
+        if (parsed.positional.length !== 1) throw usage("on_or_off_required");
+        const mode = parsed.positional[0];
+        if (mode !== "on" && mode !== "off") throw usage("on_or_off_required");
+        // Ночные ответы клиентам без человека: включение требует «да» владельца, выключение — нет.
+        if (mode === "on" && !parsed.flags.has("owner-approved")) throw usage("owner_approval_required");
+        if (mode === "off" && parsed.flags.has("owner-approved")) throw usage("unknown_flag");
+        const outcome = await service().client.schema("platform").rpc("whatsapp_transport_ai_autosend_v1", {
+          p_organization_id: service().config.organizationId,
+          p_enabled: mode === "on",
+          p_request_id: randomUUID(),
+        });
+        const data = outcome.error ? null : outcome.data;
+        if (!isObject(data) || typeof data.aiAutosendEnabled !== "boolean") {
+          throw new OpsExit(1, "autoreply_not_changed", { reason: databaseCode(outcome.error) });
+        }
+        deps.print({
+          ok: true,
+          command,
+          transport: typeof data.transport === "string" ? data.transport : null,
+          sendEnabled: data.sendEnabled === true,
+          aiAutosendEnabled: data.aiAutosendEnabled,
           version: typeof data.version === "number" ? data.version : null,
         });
         return 0;

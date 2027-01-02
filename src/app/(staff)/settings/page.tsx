@@ -25,6 +25,7 @@ import {
   readWhatsAppConnection,
 } from "@/lib/v3/settings-source";
 import { readAccountDeletionDetail, readAccountDeletionQueue, readOpenAccountDeletionCount } from "@/lib/v3/account-deletion-source";
+import { readB2bGmailView } from "@/lib/server/b2b-gmail";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Настройки" };
@@ -44,6 +45,7 @@ export default async function SettingsPart({
     cursor?: string;
     cursorId?: string;
     request?: string;
+    gmail?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -81,9 +83,13 @@ export default async function SettingsPart({
   // «Кураторы стран» (миграция 335): читается только в своём разделе.
   // «Видео» (миграция 390): только в своём разделе; право (системный администратор) проверяет база.
   const timelineVideosRead = section === "videos" ? readTimelineVideos(actor) : Promise.resolve(undefined);
+  // «Gmail для B2B»: подключает только настоящий администратор; в «Смотреть как» — только состояние.
+  const gmailRead = section === "integrations" && isAdmin
+    ? readB2bGmailView(actor.organizationId, actor.viewOnly || isStaffPreview(actor))
+    : Promise.resolve(undefined);
   const paymentDetailsRead = section === "payment" ? readPaymentDetailsAdmin(actor) : Promise.resolve(undefined);
   const countryCuratorsRead = section === "curators" ? readCountryCurators(actor) : Promise.resolve(undefined);
-  const [integrations, journalRead, journalFacets, gates, platform, staff, staffRoles, salesManagement, deletionQueue, deletionDetail, deletionOpen, telephony, whatsappConnection, reports, countryCurators, paymentDetails, timelineVideos] = await Promise.all([
+  const [integrations, journalRead, journalFacets, gates, platform, staff, staffRoles, salesManagement, deletionQueue, deletionDetail, deletionOpen, telephony, whatsappConnection, reports, countryCurators, paymentDetails, timelineVideos, gmail] = await Promise.all([
     telephonyRead.then((read) => readIntegrations(actor, new Date(), telephonyIntegrationFactsFrom(read))),
     isAdmin
       ? readJournal(actor, journalFilters, {
@@ -112,6 +118,7 @@ export default async function SettingsPart({
     countryCuratorsRead,
     paymentDetailsRead,
     timelineVideosRead,
+    gmailRead,
   ]);
 
   // Протухший курсор из адреса читается первой страницей; адрес при этом
@@ -153,6 +160,7 @@ export default async function SettingsPart({
         countryCurators,
         paymentDetails,
         timelineVideos,
+        b2bGmail: gmail ? { view: gmail, notice: params.gmail } : undefined,
         journal,
         journalStatus: journalRead.status,
         auditExportEnabled: readAuditExportEnabled(),

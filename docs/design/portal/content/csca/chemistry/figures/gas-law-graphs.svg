@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 336" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Four graphs of gas volume against temperature</title>
+<rect x="0" y="0" width="400" height="336" fill="#ffffff"/>
+<line x1="34" y1="140" x2="180" y2="140" stroke="#191714" stroke-width="2"/>
+<polygon points="188,140 178,135 178,145" fill="#191714"/>
+<line x1="34" y1="140" x2="34" y2="34" stroke="#191714" stroke-width="2"/>
+<polygon points="34,26 29,36 39,36" fill="#191714"/>
+<line x1="34" y1="88" x2="166" y2="88" stroke="#d70217" stroke-width="3" stroke-linecap="round"/>
+<text x="112" y="24" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">I</text>
+<text x="18" y="44" font-size="17" text-anchor="middle" fill="#191714">V</text>
+<text x="186" y="160" font-size="17" text-anchor="end" fill="#191714">T (K)</text>
+<text x="24" y="158" font-size="17" text-anchor="middle" fill="#191714">0</text>
+<line x1="234" y1="140" x2="380" y2="140" stroke="#191714" stroke-width="2"/>
+<polygon points="388,140 378,135 378,145" fill="#191714"/>
+<line x1="234" y1="140" x2="234" y2="34" stroke="#191714" stroke-width="2"/>
+<polygon points="234,26 229,36 239,36" fill="#191714"/>
+<path d="M246 40 Q258 116 368 126" fill="none" stroke="#d70217" stroke-width="3" stroke-linecap="round"/>
+<text x="312" y="24" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">II</text>
+<text x="218" y="44" font-size="17" text-anchor="middle" fill="#191714">V</text>
+<text x="386" y="160" font-size="17" text-anchor="end" fill="#191714">T (K)</text>
+<text x="224" y="158" font-size="17" text-anchor="middle" fill="#191714">0</text>
+<line x1="34" y1="308" x2="180" y2="308" stroke="#191714" stroke-width="2"/>
+<polygon points="188,308 178,303 178,313" fill="#191714"/>
+<line x1="34" y1="308" x2="34" y2="202" stroke="#191714" stroke-width="2"/>
+<polygon points="34,194 29,204 39,204" fill="#191714"/>
+<line x1="34" y1="268" x2="166" y2="216" stroke="#d70217" stroke-width="3" stroke-linecap="round"/>
+<text x="112" y="192" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">III</text>
+<text x="18" y="212" font-size="17" text-anchor="middle" fill="#191714">V</text>
+<text x="186" y="328" font-size="17" text-anchor="end" fill="#191714">T (K)</text>
+<text x="24" y="326" font-size="17" text-anchor="middle" fill="#191714">0</text>
+<line x1="234" y1="308" x2="380" y2="308" stroke="#191714" stroke-width="2"/>
+<polygon points="388,308 378,303 378,313" fill="#191714"/>
+<line x1="234" y1="308" x2="234" y2="202" stroke="#191714" stroke-width="2"/>
+<polygon points="234,194 229,204 239,204" fill="#191714"/>
+<line x1="234" y1="308" x2="366" y2="216" stroke="#d70217" stroke-width="3" stroke-linecap="round"/>
+<text x="312" y="192" font-size="18" font-weight="bold" text-anchor="middle" fill="#191714">IV</text>
+<text x="218" y="212" font-size="17" text-anchor="middle" fill="#191714">V</text>
+<text x="386" y="328" font-size="17" text-anchor="end" fill="#191714">T (K)</text>
+<text x="224" y="326" font-size="17" text-anchor="middle" fill="#191714">0</text>
+</svg>

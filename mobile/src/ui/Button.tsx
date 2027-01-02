@@ -63,7 +63,7 @@ export function Button({ label, onPress, variant = "primary", icon: Icon, busy =
 
 const styles = StyleSheet.create({
   base: { minHeight: 44, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderWidth: 1 },
-  label: { fontFamily: sansFont("semibold") },
+  label: { fontFamily: sansFont("semibold"), textAlign: "center" },
   // Значок и подпись в ряд; подпись при крупном шрифте переносится, а не вылезает из кнопки.
   row: { flexDirection: "row", gap: 6 },
   shrink: { flexShrink: 1 },

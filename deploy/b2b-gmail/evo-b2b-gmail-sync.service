@@ -1,0 +1,11 @@
+[Unit]
+Description=EVO B2B Gmail sync (partner mail only)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Does nothing until the mailbox is configured on the server and connected by an administrator in the CRM.
+# A oneshot unit never overlaps itself: the timer waits for it to end.
+ExecStart=/usr/bin/docker exec evo-crm-app-1 node /app/b2b-gmail-sync.mjs
+TimeoutStartSec=300

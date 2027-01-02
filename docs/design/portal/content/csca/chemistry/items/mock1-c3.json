@@ -1,0 +1,568 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-hydrocarbons-021",
+      "topic_key": "m2-hydrocarbons",
+      "syllabus_point": "2.2",
+      "skill": "combustion-formula",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "Complete combustion of 0.1 mol of a hydrocarbon gives 0.3 mol of CO₂ and 0.3 mol of H₂O. What is the molecular formula of the hydrocarbon?",
+      "options": [
+        {
+          "id": "a",
+          "label": "C₃H₄",
+          "explain_ru": "Неверно: в 0.3 моль воды 0.6 моль атомов H, то есть 6 на молекулу, а не 4.",
+          "explain_ky": "Туура эмес: 0.3 моль сууда 0.6 моль H атому бар, демек бир молекулага 4 эмес, 6 атом туура келет."
+        },
+        {
+          "id": "b",
+          "label": "C₃H₆",
+          "explain_ru": "Верно: на молекулу приходится 3 атома C и 6 атомов H.",
+          "explain_ky": "Туура: бир молекулада 3 C атому жана 6 H атому бар."
+        },
+        {
+          "id": "c",
+          "label": "C₃H₈",
+          "explain_ru": "Неверно: тогда из 0.1 моль вещества получилось бы 0.4 моль воды.",
+          "explain_ky": "Туура эмес: анда 0.1 моль заттан 0.4 моль суу чыкмак."
+        },
+        {
+          "id": "d",
+          "label": "C₆H₆",
+          "explain_ru": "Неверно: тогда из 0.1 моль вещества получилось бы 0.6 моль CO₂.",
+          "explain_ky": "Туура эмес: анда 0.1 моль заттан 0.6 моль CO₂ чыкмак."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Атомов C на молекулу: 0.3/0.1 = 3.",
+        "В 0.3 моль воды содержится 0.6 моль атомов H, значит на молекулу 0.6/0.1 = 6 атомов H.",
+        "Формула C₃H₆."
+      ],
+      "solution_ky": [
+        "Бир молекулага туура келген C атомдору: 0.3/0.1 = 3.",
+        "0.3 моль сууда 0.6 моль H атому бар, демек бир молекулада 0.6/0.1 = 6 H атому.",
+        "Формуласы C₃H₆."
+      ],
+      "terms": [
+        {
+          "en": "combustion analysis",
+          "ru": "анализ по продуктам сгорания",
+          "ky": "күйүү продуктылары боюнча анализ"
+        },
+        {
+          "en": "molecular formula",
+          "ru": "молекулярная формула",
+          "ky": "молекулалык формула"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-hydrocarbons-022",
+      "topic_key": "m2-hydrocarbons",
+      "syllabus_point": "2.2",
+      "skill": "cis-trans",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Which of these alkenes can exist as cis and trans isomers?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Propene, CH₃CH=CH₂",
+          "explain_ru": "Неверно: у крайнего атома двойной связи два одинаковых атома H.",
+          "explain_ky": "Туура эмес: кош байланыштын чеки атомунда эки бирдей H атому бар."
+        },
+        {
+          "id": "b",
+          "label": "But-1-ene, CH₃CH₂CH=CH₂",
+          "explain_ru": "Неверно: с одной стороны есть этильная группа, но на конце CH₂ два атома H.",
+          "explain_ky": "Туура эмес: бир тарабында этил тобу болсо да, CH₂ учунда эки бирдей H атому бар."
+        },
+        {
+          "id": "c",
+          "label": "2-Methylpropene, (CH₃)₂C=CH₂",
+          "explain_ru": "Неверно: у обоих атомов двойной связи по две одинаковые группы.",
+          "explain_ky": "Туура эмес: кош байланыштын эки атомунда тең эки бирдей топ бар."
+        },
+        {
+          "id": "d",
+          "label": "But-2-ene, CH₃CH=CHCH₃",
+          "explain_ru": "Верно: у каждого атома двойной связи есть H и CH₃, две разные группы.",
+          "explain_ky": "Туура: кош байланыштын ар бир атомунда H жана CH₃ эки башка топ бар."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Цис-транс изомерия возможна, если у каждого атома двойной связи две разные группы.",
+        "У бутена-2 у каждого из этих атомов есть H и CH₃.",
+        "У пропена, бутена-1 и 2-метилпропена хотя бы у одного атома две одинаковые группы."
+      ],
+      "solution_ky": [
+        "Цис-транс изомерия кош байланыштын ар бир атомунда эки башка топ болсо гана мүмкүн.",
+        "Бутен-2 молекуласында бул атомдордун ар биринде H жана CH₃ бар.",
+        "Пропен, бутен-1 жана 2-метилпропен молекулаларында жок дегенде бир атомдо эки бирдей топ бар."
+      ],
+      "terms": [
+        {
+          "en": "cis-trans isomerism",
+          "ru": "цис-транс изомерия",
+          "ky": "цис-транс изомерия"
+        },
+        {
+          "en": "double bond",
+          "ru": "двойная связь",
+          "ky": "кош байланыш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68846"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-021",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "aldehyde-reduction",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "Propanal, CH₃CH₂CHO, reacts with hydrogen over a nickel catalyst. What is the product?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Propan-1-ol, CH₃CH₂CH₂OH",
+          "explain_ru": "Верно: водород присоединяется по связи C=O, и альдегид даёт первичный спирт.",
+          "explain_ky": "Туура: суутек C=O байланышына кошулат жана альдегид биринчилик спирт берет."
+        },
+        {
+          "id": "b",
+          "label": "Propan-2-ol, CH₃CH(OH)CH₃",
+          "explain_ru": "Неверно: кислород остаётся на крайнем атоме углерода, а не переходит на средний.",
+          "explain_ky": "Туура эмес: кычкылтек четки көмүртек атомунда калат, ортоңкуга өтпөйт."
+        },
+        {
+          "id": "c",
+          "label": "Propanoic acid, CH₃CH₂COOH",
+          "explain_ru": "Неверно: это окисление альдегида, а с водородом идёт восстановление.",
+          "explain_ky": "Туура эмес: бул альдегиддин кычкылданышы, ал эми суутек менен калыбына келүү жүрөт."
+        },
+        {
+          "id": "d",
+          "label": "Propane, CH₃CH₂CH₃",
+          "explain_ru": "Неверно: кислород при таком гидрировании остаётся в молекуле.",
+          "explain_ky": "Туура эмес: мындай гидрлөөдө кычкылтек молекулада калат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Водород на никеле присоединяется по связи C=O: это восстановление.",
+        "CH₃CH₂CHO + H₂ → CH₃CH₂CH₂OH.",
+        "Получается первичный спирт пропан-1-ол."
+      ],
+      "solution_ky": [
+        "Никель катышында суутек C=O байланышына кошулат: бул калыбына келүү.",
+        "CH₃CH₂CHO + H₂ → CH₃CH₂CH₂OH.",
+        "Биринчилик спирт пропан-1-ол алынат."
+      ],
+      "terms": [
+        {
+          "en": "reduction",
+          "ru": "восстановление",
+          "ky": "калыбына келүү"
+        },
+        {
+          "en": "hydrogenation",
+          "ru": "гидрирование",
+          "ky": "гидрлөө"
+        },
+        {
+          "en": "primary alcohol",
+          "ru": "первичный спирт",
+          "ky": "биринчилик спирт"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68848"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-derivatives-022",
+      "topic_key": "m2-derivatives",
+      "syllabus_point": "2.2",
+      "skill": "ester-isomers",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "How many different esters have the molecular formula C₃H₆O₂?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1",
+          "explain_ru": "Неверно: пропущен один из двух эфиров: HCOOC₂H₅ или CH₃COOCH₃.",
+          "explain_ky": "Туура эмес: эки эфирдин бири калып калган: HCOOC₂H₅ же CH₃COOCH₃."
+        },
+        {
+          "id": "b",
+          "label": "2",
+          "explain_ru": "Верно: это этилметаноат и метилэтаноат.",
+          "explain_ky": "Туура: булар этилметаноат жана метилэтаноат."
+        },
+        {
+          "id": "c",
+          "label": "3",
+          "explain_ru": "Неверно: третий изомер C₃H₆O₂ это пропановая кислота, а она не эфир.",
+          "explain_ky": "Туура эмес: C₃H₆O₂ формуласынын үчүнчү изомери пропан кислотасы, ал эфир эмес."
+        },
+        {
+          "id": "d",
+          "label": "4",
+          "explain_ru": "Неверно: один и тот же эфир, записанный в двух направлениях, посчитан дважды.",
+          "explain_ky": "Туура эмес: эки багытта жазылган бир эле эфир эки жолу саналган."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Сложный эфир RCOOR′ с этой формулой содержит в сумме три атома C.",
+        "Кислота с 1 атомом C и спирт с 2: HCOOC₂H₅, этилметаноат.",
+        "Кислота с 2 атомами C и спирт с 1: CH₃COOCH₃, метилэтаноат.",
+        "Третьего варианта нет, значит эфиров два."
+      ],
+      "solution_ky": [
+        "Мындай формуладагы RCOOR′ татаал эфиринде жалпы үч C атому бар.",
+        "1 атом C бар кислота жана 2 атом C бар спирт: HCOOC₂H₅, этилметаноат.",
+        "2 атом C бар кислота жана 1 атом C бар спирт: CH₃COOCH₃, метилэтаноат.",
+        "Үчүнчү вариант жок, демек эфир экөө."
+      ],
+      "terms": [
+        {
+          "en": "ester",
+          "ru": "сложный эфир",
+          "ky": "татаал эфир"
+        },
+        {
+          "en": "isomer",
+          "ru": "изомер",
+          "ky": "изомер"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-021",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "rutherford-experiment",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "In Rutherford's experiment most alpha particles passed through a thin gold foil, but a few were deflected through large angles. What did this show?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The positive charge is spread evenly through the atom",
+          "explain_ru": "Неверно: это модель Томсона: она не объясняет сильных отклонений.",
+          "explain_ky": "Туура эмес: бул Томсондун модели: ал катуу четтөөлөрдү түшүндүрө албайт."
+        },
+        {
+          "id": "b",
+          "label": "Electrons move only in fixed circular orbits",
+          "explain_ru": "Неверно: орбиты позже предложил Бор, а этот опыт говорит о ядре.",
+          "explain_ky": "Туура эмес: орбиталарды кийинчерээк Бор сунуштаган, ал эми бул тажрыйба ядро жөнүндө айтат."
+        },
+        {
+          "id": "c",
+          "label": "The atom has a small, dense, positively charged nucleus",
+          "explain_ru": "Верно: редкие сильные отклонения даёт только маленькая тяжёлая положительная область.",
+          "explain_ky": "Туура: сейрек катуу четтөөлөрдү кичинекей, оор жана оң заряддуу аймак гана бере алат."
+        },
+        {
+          "id": "d",
+          "label": "The nucleus contains neutrons as well as protons",
+          "explain_ru": "Неверно: нейтроны позже открыл Чедвик другим опытом.",
+          "explain_ky": "Туура эмес: нейтрондорду кийинчерээк Чедвик башка тажрыйба менен ачкан."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Большинство частиц проходит насквозь, значит атом в основном пустой.",
+        "Редкие сильные отклонения означают, что внутри есть маленькая тяжёлая положительная часть.",
+        "Это атомное ядро."
+      ],
+      "solution_ky": [
+        "Бөлүкчөлөрдүн көбү тешип өтөт, демек атомдун көп бөлүгү боштук.",
+        "Сейрек катуу четтөөлөр ичинде кичинекей, оор, оң заряддуу бөлүк бар экенин билдирет.",
+        "Бул атомдун ядросу."
+      ],
+      "terms": [
+        {
+          "en": "alpha particle",
+          "ru": "альфа-частица",
+          "ky": "альфа-бөлүкчө"
+        },
+        {
+          "en": "nucleus",
+          "ru": "ядро",
+          "ky": "ядро"
+        },
+        {
+          "en": "deflection",
+          "ru": "отклонение",
+          "ky": "четтөө"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-chemistry-2e",
+        "modules": [
+          "m68687"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-chemistry-atomic-structure-022",
+      "topic_key": "m3-atomic-structure",
+      "syllabus_point": "3.1",
+      "skill": "occupied-orbitals",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "How many orbitals in a ground-state sulfur atom (Z = 16) contain at least one electron?",
+      "options": [
+        {
+          "id": "a",
+          "label": "7",
+          "explain_ru": "Неверно: на 3p посчитана только одна орбиталь вместо трёх.",
+          "explain_ky": "Туура эмес: 3p деңгээлчесинде үчтүн ордуна бир гана орбиталь саналган."
+        },
+        {
+          "id": "b",
+          "label": "8",
+          "explain_ru": "Неверно: четыре электрона 3p занимают три орбитали, а не две.",
+          "explain_ky": "Туура эмес: төрт 3p электрону эки эмес, үч орбиталды ээлейт."
+        },
+        {
+          "id": "c",
+          "label": "16",
+          "explain_ru": "Неверно: 16 это число электронов, а не орбиталей.",
+          "explain_ky": "Туура эмес: 16 орбиталдардын эмес, электрондордун саны."
+        },
+        {
+          "id": "d",
+          "label": "9",
+          "explain_ru": "Верно: это 1s, 2s, три 2p, 3s и три 3p.",
+          "explain_ky": "Туура: булар 1s, 2s, үч 2p, 3s жана үч 3p."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Конфигурация серы: 1s² 2s² 2p⁶ 3s² 3p⁴.",
+        "Заняты 1s, 2s, три 2p и 3s: это 6 орбиталей.",
+        "По правилу Хунда четыре электрона 3p занимают все три орбитали.",
+        "Всего 6 + 3 = 9."
+      ],
+      "solution_ky": [
+        "Күкүрттүн конфигурациясы: 1s² 2s² 2p⁶ 3s² 3p⁴.",
+        "1s, 2s, үч 2p жана 3s орбиталдары ээленген: бул 6 орбиталь.",
+        "Хунд эрежеси боюнча төрт 3p электрону үч орбиталдын баарын ээлейт.",
+        "Бардыгы 6 + 3 = 9."
+      ],
+      "terms": [
+        {
+          "en": "orbital",
+          "ru": "орбиталь",
+          "ky": "орбиталь"
+        },
+        {
+          "en": "Hund's rule",
+          "ru": "правило Хунда",
+          "ky": "Хунд эрежеси"
+        },
+        {
+          "en": "electron configuration",
+          "ru": "электронная конфигурация",
+          "ky": "электрондук конфигурация"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-periodic-law-021",
+      "topic_key": "m3-periodic-law",
+      "syllabus_point": "3.1",
+      "skill": "highest-oxide",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "An element in period 3 forms a highest oxide with the formula X₂O₅. Which element is X?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Al",
+          "explain_ru": "Неверно: алюминий даёт оксид Al₂O₃.",
+          "explain_ky": "Туура эмес: алюминий Al₂O₃ оксидин берет."
+        },
+        {
+          "id": "b",
+          "label": "Si",
+          "explain_ru": "Неверно: у кремния высший оксид SiO₂.",
+          "explain_ky": "Туура эмес: кремнийдин жогорку оксиди SiO₂."
+        },
+        {
+          "id": "c",
+          "label": "P",
+          "explain_ru": "Верно: фосфор из 15-й группы даёт высший оксид P₂O₅, степень окисления +5.",
+          "explain_ky": "Туура: 15-топтогу фосфор P₂O₅ жогорку оксидин берет, кычкылдануу даражасы +5."
+        },
+        {
+          "id": "d",
+          "label": "S",
+          "explain_ru": "Неверно: у серы высший оксид SO₃.",
+          "explain_ky": "Туура эмес: күкүрттүн жогорку оксиди SO₃."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "В X₂O₅ степень окисления X равна +5.",
+        "Высшая степень окисления +5 у элементов 15-й группы.",
+        "В 3-м периоде это фосфор."
+      ],
+      "solution_ky": [
+        "X₂O₅ кошулмасында X элементинин кычкылдануу даражасы +5.",
+        "Эң жогорку +5 даражасы 15-топтун элементтеринде болот.",
+        "3-мезгилде бул фосфор."
+      ],
+      "terms": [
+        {
+          "en": "highest oxide",
+          "ru": "высший оксид",
+          "ky": "жогорку оксид"
+        },
+        {
+          "en": "oxidation state",
+          "ru": "степень окисления",
+          "ky": "кычкылдануу даражасы"
+        },
+        {
+          "en": "group",
+          "ru": "группа",
+          "ky": "топ"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-periodic-law-022",
+      "topic_key": "m3-periodic-law",
+      "syllabus_point": "3.1",
+      "skill": "hydride-stability",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which of these hydrogen halides is the most stable to heating?",
+      "options": [
+        {
+          "id": "a",
+          "label": "HF",
+          "explain_ru": "Верно: связь H−F самая прочная: атом фтора самый маленький.",
+          "explain_ky": "Туура: H−F байланышы эң бекем: фтор атому эң кичине."
+        },
+        {
+          "id": "b",
+          "label": "HCl",
+          "explain_ru": "Неверно: связь H−Cl прочная, но слабее, чем H−F.",
+          "explain_ky": "Туура эмес: H−Cl байланышы бекем, бирок H−F байланышынан алсыз."
+        },
+        {
+          "id": "c",
+          "label": "HBr",
+          "explain_ru": "Неверно: атом брома крупнее, связь длиннее и слабее.",
+          "explain_ky": "Туура эмес: бром атому чоңураак, байланыш узунураак жана алсызыраак."
+        },
+        {
+          "id": "d",
+          "label": "HI",
+          "explain_ru": "Неверно: тяжелее не значит устойчивее: у HI связь самая слабая.",
+          "explain_ky": "Туура эмес: оор болуу туруктуураак болууну билдирбейт: HI байланышы эң алсыз."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Вниз по группе атом галогена увеличивается, и связь с водородом удлиняется.",
+        "Чем длиннее связь, тем она слабее и тем легче вещество разлагается при нагревании.",
+        "Самое устойчивое вещество HF."
+      ],
+      "solution_ky": [
+        "Топ боюнча төмөн карай галогендин атому чоңоюп, суутек менен байланыш узарат.",
+        "Байланыш канчалык узун болсо, ошончолук алсыз жана зат ысытканда жеңилирээк ажырайт.",
+        "Эң туруктуу зат HF."
+      ],
+      "terms": [
+        {
+          "en": "hydrogen halide",
+          "ru": "галогеноводород",
+          "ky": "галогендүү суутек"
+        },
+        {
+          "en": "bond strength",
+          "ru": "прочность связи",
+          "ky": "байланыштын бекемдиги"
+        },
+        {
+          "en": "thermal stability",
+          "ru": "термическая устойчивость",
+          "ky": "жылуулукка туруктуулук"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { parseStudentCountryChoice } from "../src/lib/portal/country-choice.ts";
@@ -7,19 +8,19 @@ import { COUNTRY_TIMELINES } from "../src/lib/portal/country-timeline.ts";
 import {
   CSCA_HOME_COUNTRY,
   CSCA_HOME_HREF,
+  CSCA_SESSIONS_HREF,
   cscaAvailableFor,
   cscaHomeDates,
   nearestCscaSession,
   selectCscaHomeCard,
 } from "../src/lib/portal/csca-home-card.ts";
-import { CSCA_OVERVIEW } from "../src/lib/portal/csca-overview.ts";
 import { parseCscaHome } from "../src/lib/portal/csca.ts";
 import { upcomingHomeDates } from "../src/lib/portal/home-dates.ts";
 import { PORTAL_DICTIONARIES } from "../src/lib/portal/i18n.ts";
 import { STUDY_COUNTRY_CODES } from "../src/lib/study-countries.ts";
 
-// Карточка CSCA на «Главной» (Q16, 18.10.2026): видна только при выбранном
-// Китае, одна строка обзора, ближайшая сессия, одно действие, без плашки ошибки.
+// Карточка CSCA на «Главной» (Q16, 18.10.2026; 31.12.2026 ведёт учиться): видна только при выбранном Китае, что дальше,
+// сколько тем пройдено, ближайшая сессия и одна кнопка на этот шаг, без плашки ошибки.
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fixture = (name) => JSON.parse(read(`tests/fixtures/portal-csca/${name}.json`));
 const strings = (locale) => ({
@@ -75,27 +76,54 @@ test("the card is hidden for every other choice, and without CSCA data it is hid
   assert.equal(card(choice("CN", "case"), null, "ky"), null);
 });
 
-test("China shows the title, the one summary line, the nearest session and one action", () => {
-  const view = card(choice("CN"), home());
+test("China shows the next step, the progress, the nearest session and one button to that step", () => {
+  const data = home();
+  const view = card(choice("CN"), data);
   assert.ok(view);
   assert.equal(view.title, "CSCA");
-  // Строка из src/content/csca/overview.json без правок и без новых утверждений.
-  assert.equal(view.summary, CSCA_OVERVIEW.summary.ru);
-  assert.equal(view.action, "К подготовке");
-  assert.equal(view.href, "/portal/csca");
-  assert.ok(existsSync(new URL("../src/app/(portal)/portal/csca/page.tsx", import.meta.url)), "the action does not lead to a missing page");
+  // Тот же шаг, что у кнопки «Продолжить» в разделе «CSCA».
+  const lesson = data.lessons.find((item) => item.lessonId === data.nextStep.lessonId);
+  assert.equal(view.next, `Урок дня: ${lesson.metadata.title_ru}`);
+  assert.deepEqual(view.progress, { label: `Пройдено тем: 1 из ${data.topics.length}`, done: 1, total: data.topics.length });
+  assert.equal(view.action, "Продолжить");
+  assert.deepEqual(view.target, { kind: "lesson", lessonId: lesson.lessonId });
+  assert.equal(view.href, `/portal/csca/math/lesson/${lesson.lessonId}`);
   assert.match(view.session.line, /^Ближайшая сессия: 14 и 15 ноября 2026 г\.$/u);
   // 16.10 → окно закрывается 21.10 по Бишкеку: пять дней, формы числа как в разделе.
   assert.equal(view.session.registration, "Регистрация закрывается через 5 дней");
   assert.equal(Object.isFrozen(view), true);
 });
 
+test("a new student is sent to the diagnostic with «Начать»; without a published program the card leads to the section", () => {
+  const fresh = card(choice("CN"), home((value) => {
+    for (const lessonRow of value.lessons) Object.assign(lessonRow, { completed: false, draftAttemptId: null });
+    for (const topic of value.topics) Object.assign(topic, { lessonCompleted: false, state: "not_started" });
+    for (const item of value.tests) Object.assign(item, { draft: null, lastResult: null });
+    value.review = { dueCount: 0, nextDueOn: null, activeCount: 0 };
+    const diagnostic = value.tests.find((item) => item.kind === "diagnostic");
+    value.nextStep = { kind: "test", formId: diagnostic.formId, formKey: diagnostic.formKey };
+    return value;
+  }));
+  assert.equal(fresh.next, "Сначала: Диагностика");
+  assert.equal(fresh.action, "Начать");
+  assert.match(fresh.href, /^\/portal\/csca\/math\/test\//u);
+
+  const empty = card(choice("CN"), home((value) => ({ ...value, modules: [], topics: [], lessons: [], tests: [], review: { dueCount: 0, nextDueOn: null, activeCount: 0 }, nextStep: null })));
+  assert.equal(empty.next, PORTAL_DICTIONARIES.csca.ru.emptyTitle);
+  assert.equal(empty.progress, null);
+  assert.equal(empty.action, "К подготовке");
+  assert.equal(empty.target, null);
+  assert.equal(empty.href, CSCA_HOME_HREF);
+});
+
 test("the Kyrgyz card carries the same parts in Kyrgyz", () => {
-  const view = card(choice("CN"), home(), "ky");
+  const data = home();
+  const view = card(choice("CN"), data, "ky");
   assert.ok(view);
   assert.equal(view.title, "CSCA");
-  assert.equal(view.summary, CSCA_OVERVIEW.summary.ky);
-  assert.equal(view.action, PORTAL_DICTIONARIES.home.ky.cscaAction);
+  const lesson = data.lessons.find((item) => item.lessonId === data.nextStep.lessonId);
+  assert.equal(view.next, `Күндүн сабагы: ${lesson.metadata.title_ky}`);
+  assert.equal(view.action, PORTAL_DICTIONARIES.csca.ky.continue);
   assert.match(view.session.line, /^Жакынкы сессия: /u);
   assert.equal(view.session.registration, "Каттоо 5 күндөн кийин жабылат");
 });
@@ -151,12 +179,12 @@ test("the nearest session skips finished ones and the card survives having none"
   const later = card(choice("CN"), home((value) => ({ ...value, serverNow: "2026-11-20T10:00:00+00:00", today: "2026-11-20" })));
   assert.match(later.session.line, /^Ближайшая сессия: 19 и 20 декабря 2026 г\.$/u);
   const none = card(choice("CN"), home((value) => ({ ...value, serverNow: "2027-07-01T10:00:00+00:00", today: "2027-07-01" })));
-  assert.ok(none, "no upcoming session: title, summary and action stay");
+  assert.ok(none, "no upcoming session: title, next step and button stay");
   assert.equal(none.session, null);
-  assert.equal(none.summary, CSCA_OVERVIEW.summary.ru);
+  assert.equal(none.action, "Продолжить");
   const empty = card(choice("CN"), home((value) => ({ ...value, sessions: [] })));
   assert.equal(empty.session, null);
-  assert.equal(empty.action, "К подготовке");
+  assert.equal(empty.action, "Продолжить");
 });
 
 test("«Ближайшие даты» get the official CSCA dates: last registration day and first exam day, China only", () => {
@@ -164,9 +192,9 @@ test("«Ближайшие даты» get the official CSCA dates: last registra
   const dates = cscaHomeDates({ choice: choice("CN"), home: home(), homeStrings: ru });
   // 2026-11: регистрация до 21.10 15:59 UTC — в Бишкеке это ещё 21.10; у сессии без окна регистрации — только экзамен.
   assert.deepEqual(dates.slice(0, 3), [
-    { day: "2026-10-21", title: "CSCA: регистрация закрывается", href: CSCA_HOME_HREF },
-    { day: "2026-11-14", title: "CSCA: экзамен", href: CSCA_HOME_HREF },
-    { day: "2026-12-19", title: "CSCA: экзамен", href: CSCA_HOME_HREF },
+    { day: "2026-10-21", title: "CSCA: регистрация закрывается", href: CSCA_SESSIONS_HREF },
+    { day: "2026-11-14", title: "CSCA: экзамен", href: CSCA_SESSIONS_HREF },
+    { day: "2026-12-19", title: "CSCA: экзамен", href: CSCA_SESSIONS_HREF },
   ]);
   // Окно и предел «Ближайших дат» те же: на 16.10 видны регистрация и ноябрьский экзамен, декабрь за 60 днями.
   assert.deepEqual(upcomingHomeDates(dates, "2026-10-16").map((item) => item.day), ["2026-10-21", "2026-11-14"]);
@@ -188,61 +216,33 @@ test("«Ближайшие даты» get the official CSCA dates: last registra
     }
   }
   assert.equal(cscaHomeDates({ choice: choice("CN"), home: home(), homeStrings: PORTAL_DICTIONARIES.home.ky })[0].title, "CSCA: каттоо жабылат");
-  // Страница передаёт их «Главной» одной строкой.
-  const page = read("src/app/(portal)/portal/page.tsx");
-  assert.match(page, /const cscaDates = cscaHomeDates\(\{ choice, home: cscaHome, homeStrings: strings \}\);/u);
-  assert.match(page, /dates=\{cscaDates\}/u);
 });
 
-test("the page reads the choice and the CSCA home in its single wave, only for China", () => {
-  const page = read("src/app/(portal)/portal/page.tsx");
-  const wave = page.match(/await Promise\.all\(\[\n([\s\S]*?)\n {2}\]\);/u);
-  assert.ok(wave, "home reads stay in one Promise.all");
-  // 18.11.2026: за выбором страны в той же цепочке читается и фото столицы (шапка пути), рядом с CSCA.
-  assert.match(wave[1], /readStudentCountryChoice\(\)\.catch\(\(\): null => null\)\.then\(async \(choice\) => \{/u);
-  assert.match(wave[1], /cscaHome: cscaAvailableFor\(choice\) \? await readCscaHome\(\)\.catch\(\(\): null => null\) : null,/u);
-  // Волна одна: после проверки студента только один Promise.all, ожидание не добавлено.
-  assert.equal(page.match(/await Promise\.all\(/gu)?.length, 2);
-  assert.equal(page.match(/readCscaHome\(/gu)?.length, 1);
-  assert.match(page, /selectCscaHomeCard\(\{\n\s+choice,\n\s+home: cscaHome,/u);
-  assert.match(page, /csca=\{cscaCard \? <CscaHomeCard view=\{cscaCard\} \/> : null\}/u);
-  assert.doesNotMatch(page, /\.rpc\(|\.schema\(/u);
-});
+// Настоящие компоненты «Главной» в отдельном процессе без react-server (как в portal-country-timeline-ui).
+let surfaces;
+const standBody = (name) => {
+  surfaces ??= JSON.parse(execFileSync(process.execPath, [new URL("./e2e/portal-static-render.cjs", import.meta.url).pathname], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  }));
+  const html = surfaces.find((surface) => surface.name === name)?.html ?? "";
+  assert.ok(html, `${name}: the surface is on the stand`);
+  return html.slice(html.indexOf("<body>"));
+};
+const cscaCardOf = (html) => html.match(/<article class="pt-home-card pt-home-csca">[\s\S]*?<\/article>/u)?.[0] ?? "";
 
-test("the card sits in the right column of the home, once for both tiers", () => {
-  // 03.11.2026: «Учёба и тесты» сняты с «Главной» (слово пользователя); карточка
-  // CSCA осталась — в правой колонке. 08.11.2026 (образец пользователя): правая
-  // колонка — путь, даты, «Что нового» и CSCA последней; «Мои вузы» — в левой.
-  const view = read("src/components/portal/home/HomeView.tsx");
-  // #1355: «Мои вузы» ушли в «Мой список» под колонками; в левой колонке «Что сделать сейчас».
-  const favorites = view.indexOf("<HomeCase");
-  const side = view.indexOf('<div className="pt-home-side">');
-  // 18.11.2026: карточки пути справа нет — путь целиком стоит под шапкой; справа даты, «Что нового» и CSCA.
-  const dates = view.indexOf("<HomeDates");
-  const news = view.indexOf("<HomeNews");
-  const card = view.indexOf("{csca}");
-  assert.ok(favorites > 0 && side > favorites, "the case card in the left column");
-  assert.ok(dates > side && news > dates && card > news, "dates, news, then CSCA");
-  assert.equal(view.match(/\{csca\}/gu)?.length, 1, "one place for both tiers");
-});
-
-test("the card is quiet markup: one heading, one link, no alert and no extra client code", () => {
-  const component = read("src/components/portal/home/CscaHomeCard.tsx");
-  assert.doesNotMatch(component, /^"use client";/u);
-  assert.doesNotMatch(component, /role="alert"|pt-alert|aria-live|useEffect|useState/u);
-  assert.match(component, /<article className="pt-home-card pt-home-csca">/u);
-  assert.equal(component.match(/<h3 /gu)?.length, 1);
-  assert.equal(component.match(/<IntentPrefetchLink/gu)?.length, 1);
-  assert.match(component, /<h3 id="home-csca" className="pt-home-card-title">\{view\.title\}<\/h3>/u);
-  assert.match(component, /aria-describedby="home-csca"/u);
-  assert.match(component, /className="pt-btn-ghost"/u);
-  assert.match(component, /view\.session \? \(/u);
-  // Срок регистрации уже стоит в «Ближайших датах»: в карточке он не повторяется (19.11.2026).
-  assert.doesNotMatch(component, /\{view\.session\.registration\}/u);
-  // Своих цветов и акцентов у карточки нет.
-  const css = read("src/app/(portal)/portal.css");
-  const rules = css.slice(css.indexOf(".pt-home-csca-session {"), css.indexOf("«Путь поступления» (S4"));
-  assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|rgb\(|var\(--pt-accent|var\(--pt-error/iu);
+test("on «Главная» the card is once, above the dates, with one button: red before the contract, quiet after it", () => {
+  for (const [name, buttonClass] of [["home-approved", "pt-btn"], ["home-assisted", "pt-btn-ghost"]]) {
+    const html = standBody(name);
+    assert.equal(html.split('id="home-csca"').length - 1, 1, `${name}: one card`);
+    assert.ok(html.indexOf('data-slot="csca"') < html.indexOf('data-slot="dates"'), `${name}: above the dates`);
+    const found = cscaCardOf(html);
+    const links = [...found.matchAll(/<a\b[^>]*>/gu)].map((match) => match[0]);
+    assert.equal(links.length, 1, `${name}: one link`);
+    assert.match(links[0], new RegExp(`class="${buttonClass}"`, "u"), name);
+    assert.match(links[0], /href="\/portal\/csca\/math\/lesson\//u, `${name}: straight to the next lesson`);
+    assert.doesNotMatch(found, /role="alert"|aria-live/u, name);
+  }
 });
 
 test("home strings exist in RU and KY, without dashes", () => {
@@ -257,6 +257,4 @@ test("home strings exist in RU and KY, without dashes", () => {
     // Слово «Подготовка» не входит в название раздела (план v2 §9.1): оно только в действии.
     assert.equal(PORTAL_DICTIONARIES.csca[locale].title, "CSCA");
   }
-  assert.equal(PORTAL_DICTIONARIES.home.ru.cscaAction, "К подготовке");
-  assert.equal(CSCA_HOME_HREF, "/portal/csca");
 });

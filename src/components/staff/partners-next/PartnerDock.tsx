@@ -7,6 +7,7 @@ import {
   B2B_ERROR_LABELS, B2B_REFUSAL_LABELS, type B2bChat, type B2bContact, type B2bMessageChannel, type B2bMessageKind, type B2bPartner,
   type B2bPending,
 } from "@/lib/v3/b2b";
+import { b2bGmailRepeatsDoubt, type B2bGmailSend } from "@/lib/v3/b2b-gmail";
 import { cn } from "@/lib/utils";
 
 import { NoteForm, ReplyForm, WriteForm } from "./ComposeForms";
@@ -20,8 +21,11 @@ type Mode = "write" | "reply" | "note";
  * Низ переписки: письмо, которое ждёт решения, или «Написать»; редкое — под «Ещё». Поля открываются здесь же, под перепиской, а не
  * в окне поверх неё. При «Не писать» писать нельзя — остаются ответ, заметка и «Разрешить писать».
  */
-export function PartnerDock({ partner, contacts, pending, chats, channel, kind, thread, awaitingSince = null, tall = false, readOnly }: Readonly<{
+export function PartnerDock({ partner, contacts, pending, chats, channel, kind, thread, gmail = null, awaitingSince = null, tall = false,
+  readOnly }: Readonly<{
   partner: B2bPartner; contacts: readonly B2bContact[]; pending: B2bPending | null; chats: readonly B2bChat[];
+  /** Отправка из общего ящика, если он подключён. */
+  gmail?: B2bGmailSend | null;
   channel: B2bMessageChannel; kind: B2bMessageKind; thread: string | null;
   /** Когда пришло входящее, на которое ещё не ответили. */
   awaitingSince?: string | null;
@@ -64,7 +68,8 @@ export function PartnerDock({ partner, contacts, pending, chats, channel, kind, 
   }
   const alert = refusal ?? message;
   // Причина уже написана в самом письме: после нажатия её не повторяем на экране, только читаем вслух.
-  const repeated = why !== null && (alert === B2B_REFUSAL_LABELS[why] || (why === "chat_not_started" && alert === B2B_ERROR_LABELS.no_chat));
+  const repeated = (why !== null && (alert === B2B_REFUSAL_LABELS[why] || (why === "chat_not_started" && alert === B2B_ERROR_LABELS.no_chat)))
+    || (alert !== null && b2bGmailRepeatsDoubt(alert, gmail));
   if (readOnly && !pending) return null;
   return (
     <div ref={dock} role="group" aria-label="Ответ партнёру" tabIndex={-1} data-testid="v3-partner-dock"
@@ -79,7 +84,7 @@ export function PartnerDock({ partner, contacts, pending, chats, channel, kind, 
       <div hidden={mode !== null} className={cn("mx-auto min-h-0 w-full max-w-[44rem] flex-col px-5 py-4", mode === null ? "flex" : "hidden")}>
         {pending ? (
           <PendingLetter key={pending.id} partnerId={partner.id} pending={pending} chats={chats} contacts={contacts} thread={thread}
-            readOnly={readOnly} onEdit={() => open("write")} onDone={done} onFail={fail} more={{ ...more, onReply: () => open("reply") }} />
+            gmail={gmail} readOnly={readOnly} onEdit={() => open("write")} onDone={done} onFail={fail} more={{ ...more, onReply: () => open("reply") }} />
         ) : (
           <div className="flex flex-wrap gap-2">
             {partner.doNotContact ? (

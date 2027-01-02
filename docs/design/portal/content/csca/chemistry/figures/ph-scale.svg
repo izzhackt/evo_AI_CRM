@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>pH scale from 0 to 14 at 25 degrees Celsius</title>
+<rect x="0" y="0" width="400" height="200" fill="#ffffff"/>
+<text x="100" y="30" font-size="17" font-weight="bold" text-anchor="middle" fill="#d70217">acidic</text>
+<text x="200" y="30" font-size="17" font-weight="bold" text-anchor="middle" fill="#191714">neutral</text>
+<text x="300" y="30" font-size="17" font-weight="bold" text-anchor="middle" fill="#191714">basic</text>
+<rect x="20" y="44" width="180" height="30" fill="#d70217" fill-opacity="0.22"/>
+<rect x="200" y="44" width="180" height="30" fill="#191714" fill-opacity="0.15"/>
+<rect x="20" y="44" width="360" height="30" fill="none" stroke="#191714" stroke-width="2"/>
+<line x1="200" y1="38" x2="200" y2="80" stroke="#191714" stroke-width="3"/>
+<path d="M20 74 v6 M45.7 74 v6 M71.4 74 v6 M97.1 74 v6 M122.9 74 v6 M148.6 74 v6 M174.3 74 v6 M225.7 74 v6 M251.4 74 v6 M277.1 74 v6 M302.9 74 v6 M328.6 74 v6 M354.3 74 v6 M380 74 v6" fill="none" stroke="#191714" stroke-width="1.5"/>
+<text x="20" y="97" font-size="16" text-anchor="middle" fill="#191714">0</text>
+<text x="45.7" y="97" font-size="16" text-anchor="middle" fill="#191714">1</text>
+<text x="71.4" y="97" font-size="16" text-anchor="middle" fill="#191714">2</text>
+<text x="97.1" y="97" font-size="16" text-anchor="middle" fill="#191714">3</text>
+<text x="122.9" y="97" font-size="16" text-anchor="middle" fill="#191714">4</text>
+<text x="148.6" y="97" font-size="16" text-anchor="middle" fill="#191714">5</text>
+<text x="174.3" y="97" font-size="16" text-anchor="middle" fill="#191714">6</text>
+<text x="200" y="97" font-size="16" font-weight="bold" text-anchor="middle" fill="#191714">7</text>
+<text x="225.7" y="97" font-size="16" text-anchor="middle" fill="#191714">8</text>
+<text x="251.4" y="97" font-size="16" text-anchor="middle" fill="#191714">9</text>
+<text x="277.1" y="97" font-size="16" text-anchor="middle" fill="#191714">10</text>
+<text x="302.9" y="97" font-size="16" text-anchor="middle" fill="#191714">11</text>
+<text x="328.6" y="97" font-size="16" text-anchor="middle" fill="#191714">12</text>
+<text x="354.3" y="97" font-size="16" text-anchor="middle" fill="#191714">13</text>
+<text x="380" y="97" font-size="16" text-anchor="middle" fill="#191714">14</text>
+<text x="20" y="128" font-size="16" text-anchor="start" fill="#6b6660">10<tspan dy="-7" font-size="13">0</tspan></text>
+<text x="110" y="128" font-size="16" text-anchor="middle" fill="#6b6660">[H⁺], mol/L</text>
+<text x="200" y="128" font-size="16" text-anchor="middle" fill="#6b6660">10<tspan dy="-7" font-size="13">−7</tspan></text>
+<text x="390" y="128" font-size="16" text-anchor="end" fill="#6b6660">10<tspan dy="-7" font-size="13">−14</tspan></text>
+<line x1="190" y1="152" x2="36" y2="152" stroke="#d70217" stroke-width="3"/>
+<polygon points="24,152 38,145 38,159" fill="#d70217"/>
+<line x1="210" y1="152" x2="364" y2="152" stroke="#191714" stroke-width="3"/>
+<polygon points="376,152 362,145 362,159" fill="#191714"/>
+<text x="110" y="180" font-size="16" text-anchor="middle" fill="#191714">more H⁺</text>
+<text x="290" y="180" font-size="16" text-anchor="middle" fill="#191714">more OH⁻</text>
+</svg>

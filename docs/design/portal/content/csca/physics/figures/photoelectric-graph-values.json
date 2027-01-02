@@ -1,0 +1,7 @@
+{
+  "figure_key": "photoelectric-graph-values",
+  "view_box": "0 0 420 330",
+  "alt_ru": "График максимальной кинетической энергии фотоэлектронов в эВ от частоты света в единицах 10¹⁴ Гц. Сплошная прямая идёт от точки (5; 0) до точки (10; 2), пунктирное продолжение пересекает вертикальную ось в точке −2 эВ.",
+  "alt_ky": "Фотоэлектрондордун эң чоң кинетикалык энергиясынын (эВ) жарыктын жыштыгынан (10¹⁴ Гц бирдигинде) көз карандылык графиги. Туташ түз сызык (5; 0) чекитинен (10; 2) чекитине чейин барат, үзүк сызык вертикалдуу окту −2 эВ чекитинде кесет.",
+  "alt_en": "Graph of the maximum kinetic energy of photoelectrons in eV against the frequency of light in units of 10¹⁴ Hz. The solid line runs from (5, 0) to (10, 2), and its dashed extension meets the vertical axis at −2 eV."
+}

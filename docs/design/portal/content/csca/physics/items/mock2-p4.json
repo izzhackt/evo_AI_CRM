@@ -1,0 +1,801 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-magnetic-force-031",
+   "topic_key": "m2-magnetic-force",
+   "syllabus_point": "2.3",
+   "skill": "loop-field-direction",
+   "difficulty": 1,
+   "pool": "mock",
+   "est_seconds": 50,
+   "figure_key": null,
+   "stem_en": "A circular wire loop lies flat in the plane of the page and carries a current counterclockwise. What is the direction of the magnetic field at the centre of the loop?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Into the page, away from the reader",
+     "explain_ru": "Неверно: так было бы при токе по часовой стрелке.",
+     "explain_ky": "Туура эмес: ток саат жебеси боюнча болсо, ушундай болмок."
+    },
+    {
+     "id": "b",
+     "label": "Out of the page, toward the reader",
+     "explain_ru": "Верно: пальцы правой руки идут по току против часовой стрелки, большой палец смотрит на нас.",
+     "explain_ky": "Туура: оң колдун манжалары ток боюнча саат жебесине каршы бүгүлөт, баш бармак бизди карайт."
+    },
+    {
+     "id": "c",
+     "label": "Clockwise around the loop",
+     "explain_ru": "Неверно: по окружности идёт ток, а поле в центре перпендикулярно плоскости витка.",
+     "explain_ky": "Туура эмес: айлана боюнча ток агат, ал эми борбордогу талаа оромдун тегиздигине перпендикуляр."
+    },
+    {
+     "id": "d",
+     "label": "The field at the centre is zero",
+     "explain_ru": "Неверно: вклады всех участков витка в центре направлены одинаково и складываются.",
+     "explain_ky": "Туура эмес: оромдун бардык бөлүктөрүнүн борбордогу салымы бир багытта болуп, кошулат."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Обхватите виток правой рукой так, чтобы пальцы шли вдоль тока.",
+    "Большой палец направлен к читателю: туда и смотрит поле в центре."
+   ],
+   "solution_ky": [
+    "Оромду оң кол менен манжалар ток боюнча бараткандай кылып кармаңыз.",
+    "Баш бармак окурманды карайт: борбордогу талаа да ошол жакка багытталган."
+   ],
+   "terms": [
+    {
+     "en": "circular loop",
+     "ru": "круговой виток",
+     "ky": "тегерек ором"
+    },
+    {
+     "en": "counterclockwise",
+     "ru": "против часовой стрелки",
+     "ky": "саат жебесине каршы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42382"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-magnetic-force-032",
+   "topic_key": "m2-magnetic-force",
+   "syllabus_point": "2.3",
+   "skill": "force-and-acceleration",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A rod of mass 120 g rests at right angles across two smooth horizontal rails 0.25 m apart. A uniform vertical magnetic field of 0.60 T fills the region, and a current of 4.0 A passes through the rod. What is the initial acceleration of the rod?",
+   "options": [
+    {
+     "id": "a",
+     "label": "5.0 m/s²",
+     "explain_ru": "Верно: $F = BIl = 0.60$ Н, $a = F/m = 0.60/0.12 = 5.0$ м/с².",
+     "explain_ky": "Туура: $F = BIl = 0.60$ Н, $a = F/m = 0.60/0.12 = 5.0$ м/с²."
+    },
+    {
+     "id": "b",
+     "label": "0.60 m/s²",
+     "explain_ru": "Неверно: это значение силы в ньютонах, её ещё надо разделить на массу.",
+     "explain_ky": "Туура эмес: бул күчтүн ньютондогу мааниси, аны дагы массага бөлүү керек."
+    },
+    {
+     "id": "c",
+     "label": "20 m/s²",
+     "explain_ru": "Неверно: забыта длина стержня между рельсами.",
+     "explain_ky": "Туура эмес: стержендин рельстердин ортосундагы узундугу унутулган."
+    },
+    {
+     "id": "d",
+     "label": "2.4 m/s²",
+     "explain_ru": "Неверно: перемножены только $B$ и $I$: забыты и длина, и масса.",
+     "explain_ky": "Туура эмес: $B$ менен $I$ гана көбөйтүлгөн: узундук да, масса да унутулган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Стержень перпендикулярен вертикальному полю, поэтому сила Ампера горизонтальна и равна $F = BIl$.",
+    "$F = 0.60 \\cdot 4.0 \\cdot 0.25 = 0.60$ Н.",
+    "Трения нет, значит $a = F/m = 0.60/0.12 = 5.0$ м/с²."
+   ],
+   "solution_ky": [
+    "Стержень вертикалдуу талаага перпендикуляр, ошондуктан Ампер күчү горизонталдуу жана $F = BIl$.",
+    "$F = 0.60 \\cdot 4.0 \\cdot 0.25 = 0.60$ Н.",
+    "Сүрүлүү жок, демек $a = F/m = 0.60/0.12 = 5.0$ м/с²."
+   ],
+   "terms": [
+    {
+     "en": "rails",
+     "ru": "рельсы",
+     "ky": "рельстер"
+    },
+    {
+     "en": "acceleration",
+     "ru": "ускорение",
+     "ky": "ылдамдануу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-lorentz-force-031",
+   "topic_key": "m2-lorentz-force",
+   "syllabus_point": "2.3",
+   "skill": "accelerating-voltage",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "Ions are accelerated from rest through a potential difference U and then enter a uniform magnetic field at right angles to it. If U is made four times larger, how does the radius of their circular path change?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It becomes 4 times larger",
+     "explain_ru": "Неверно: радиус пропорционален не $U$, а $\\sqrt U$: скорость растёт только вдвое.",
+     "explain_ky": "Туура эмес: радиус $U$ эмес, $\\sqrt U$ чоңдугуна пропорционалдуу: ылдамдык эки эсе гана өсөт."
+    },
+    {
+     "id": "b",
+     "label": "It becomes 2 times larger",
+     "explain_ru": "Верно: $r = \\frac{1}{B}\\sqrt{\\frac{2mU}{q}}$, радиус пропорционален $\\sqrt U$.",
+     "explain_ky": "Туура: $r = \\frac{1}{B}\\sqrt{\\frac{2mU}{q}}$, радиус $\\sqrt U$ чоңдугуна пропорционалдуу."
+    },
+    {
+     "id": "c",
+     "label": "It stays the same",
+     "explain_ru": "Неверно: при большем напряжении ионы быстрее, значит радиус больше.",
+     "explain_ky": "Туура эмес: чыңалуу чоң болгондо иондор тез болот, демек радиус чоңоёт."
+    },
+    {
+     "id": "d",
+     "label": "It becomes 2 times smaller",
+     "explain_ru": "Неверно: радиус растёт вместе со скоростью, а не убывает.",
+     "explain_ky": "Туура эмес: радиус ылдамдык менен кошо өсөт, азайбайт."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "$qU = \\frac{mv^2}{2}$, значит $v = \\sqrt{\\frac{2qU}{m}}$.",
+    "$r = \\frac{mv}{qB} = \\frac{1}{B}\\sqrt{\\frac{2mU}{q}}$.",
+    "При $4U$ радиус растёт в $\\sqrt 4 = 2$ раза."
+   ],
+   "solution_ky": [
+    "$qU = \\frac{mv^2}{2}$, демек $v = \\sqrt{\\frac{2qU}{m}}$.",
+    "$r = \\frac{mv}{qB} = \\frac{1}{B}\\sqrt{\\frac{2mU}{q}}$.",
+    "$4U$ болгондо радиус $\\sqrt 4 = 2$ эсе чоңоёт."
+   ],
+   "terms": [
+    {
+     "en": "accelerating voltage",
+     "ru": "ускоряющее напряжение",
+     "ky": "ылдамдатуучу чыңалуу"
+    },
+    {
+     "en": "radius of the path",
+     "ru": "радиус траектории",
+     "ky": "траекториянын радиусу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42375"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-lorentz-force-032",
+   "topic_key": "m2-lorentz-force",
+   "syllabus_point": "2.3",
+   "skill": "mass-spectrometer-separation",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "In a mass spectrometer, singly charged ions of masses 20 u and 22 u enter the magnetic field through the same slit with the same speed. Each completes a semicircle and hits a plate. The 20 u ions strike the plate 40 cm from the slit. How far apart are the two points where the ions strike?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.0 cm",
+     "explain_ru": "Неверно: это разность радиусов, а расстояние между точками равно разности диаметров.",
+     "explain_ky": "Туура эмес: бул радиустардын айырмасы, чекиттердин аралыгы диаметрлердин айырмасына барабар."
+    },
+    {
+     "id": "b",
+     "label": "8.0 cm",
+     "explain_ru": "Неверно: разность диаметров ещё раз удвоена.",
+     "explain_ky": "Туура эмес: диаметрлердин айырмасы дагы бир жолу эки эселенген."
+    },
+    {
+     "id": "c",
+     "label": "4.0 cm",
+     "explain_ru": "Верно: радиус пропорционален массе: для 22 u диаметр $40 \\cdot \\frac{22}{20} = 44$ см, разность 4.0 см.",
+     "explain_ky": "Туура: радиус массага пропорционалдуу: 22 u үчүн диаметр $40 \\cdot \\frac{22}{20} = 44$ см, айырмасы 4.0 см."
+    },
+    {
+     "id": "d",
+     "label": "44 cm",
+     "explain_ru": "Неверно: это расстояние от щели до точки удара ионов 22 u, а не расстояние между точками.",
+     "explain_ky": "Туура эмес: бул жылчыктан 22 u иондорунун тийген чекитине чейинки аралык, чекиттердин аралыгы эмес."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Скорость и заряд одинаковы, поэтому $r = \\frac{mv}{qB}$ пропорционален массе.",
+    "Ионы летят полуокружность: расстояние от щели равно диаметру.",
+    "Для 22 u: $40 \\cdot \\frac{22}{20} = 44$ см.",
+    "Разность: $44 - 40 = 4.0$ см."
+   ],
+   "solution_ky": [
+    "Ылдамдык менен заряд бирдей, ошондуктан $r = \\frac{mv}{qB}$ массага пропорционалдуу.",
+    "Иондор жарым айлана жасайт: жылчыктан аралык диаметрге барабар.",
+    "22 u үчүн: $40 \\cdot \\frac{22}{20} = 44$ см.",
+    "Айырма: $44 - 40 = 4.0$ см."
+   ],
+   "terms": [
+    {
+     "en": "mass spectrometer",
+     "ru": "масс-спектрометр",
+     "ky": "масс-спектрометр"
+    },
+    {
+     "en": "semicircle",
+     "ru": "полуокружность",
+     "ky": "жарым айлана"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42375"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-induction-031",
+   "topic_key": "m2-induction",
+   "syllabus_point": "2.4",
+   "skill": "average-emf-rotation",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A coil of 200 turns, each of area 50 cm², has its plane perpendicular to a uniform magnetic field of 0.40 T. It is turned in 0.10 s until its plane is parallel to the field. What is the average induced emf?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.40 V",
+     "explain_ru": "Неверно: изменение потока не разделено на время: это $NBS$.",
+     "explain_ky": "Туура эмес: агымдын өзгөрүшү убакытка бөлүнгөн эмес: бул $NBS$."
+    },
+    {
+     "id": "b",
+     "label": "0.02 V",
+     "explain_ru": "Неверно: забыто число витков.",
+     "explain_ky": "Туура эмес: ором саны унутулган."
+    },
+    {
+     "id": "c",
+     "label": "0 V",
+     "explain_ru": "Неверно: поле постоянно, но меняется угол, поэтому поток меняется.",
+     "explain_ky": "Туура эмес: талаа туруктуу, бирок бурч өзгөрөт, ошондуктан агым өзгөрөт."
+    },
+    {
+     "id": "d",
+     "label": "4.0 V",
+     "explain_ru": "Верно: поток меняется от $BS$ до нуля: $\\varepsilon = \\frac{NBS}{\\Delta t} = 4.0$ В.",
+     "explain_ky": "Туура: агым $BS$тен нөлгө чейин өзгөрөт: $\\varepsilon = \\frac{NBS}{\\Delta t} = 4.0$ В."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Вначале $\\Phi = BS = 0.40\\cdot 50\\times10^{-4} = 2.0\\times10^{-3}$ Вб, в конце $\\Phi = 0$.",
+    "$\\varepsilon = N\\frac{|\\Delta\\Phi|}{\\Delta t} = \\frac{200\\cdot 2.0\\times10^{-3}}{0.10} = 4.0$ В."
+   ],
+   "solution_ky": [
+    "Башында $\\Phi = BS = 0.40\\cdot 50\\times10^{-4} = 2.0\\times10^{-3}$ Вб, аягында $\\Phi = 0$.",
+    "$\\varepsilon = N\\frac{|\\Delta\\Phi|}{\\Delta t} = \\frac{200\\cdot 2.0\\times10^{-3}}{0.10} = 4.0$ В."
+   ],
+   "terms": [
+    {
+     "en": "average emf",
+     "ru": "средняя ЭДС",
+     "ky": "орточо ЭКК"
+    },
+    {
+     "en": "magnetic flux",
+     "ru": "магнитный поток",
+     "ky": "магнит агымы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42408"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-induction-032",
+   "topic_key": "m2-induction",
+   "syllabus_point": "2.4",
+   "skill": "loop-leaving-field",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A square loop with side 20 cm is pulled at a constant speed of 2.5 m/s out of a region of uniform magnetic field of 0.30 T. The field is perpendicular to the plane of the loop. The straight edge of the field region is parallel to one side of the loop, and the velocity is perpendicular to that edge. What is the induced emf while the loop is partly outside the field?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.30 V",
+     "explain_ru": "Неверно: учтены две стороны, но передняя сторона уже вышла из поля.",
+     "explain_ky": "Туура эмес: эки жак эске алынган, бирок алдыңкы жак талаадан чыгып кеткен."
+    },
+    {
+     "id": "b",
+     "label": "0.15 V",
+     "explain_ru": "Верно: ЭДС создаёт только сторона, оставшаяся в поле: $\\varepsilon = Bav = 0.30\\cdot 0.20\\cdot 2.5 = 0.15$ В.",
+     "explain_ky": "Туура: ЭККны талаада калган жак гана жаратат: $\\varepsilon = Bav = 0.30\\cdot 0.20\\cdot 2.5 = 0.15$ В."
+    },
+    {
+     "id": "c",
+     "label": "0.75 V",
+     "explain_ru": "Неверно: забыта длина стороны: это $Bv$.",
+     "explain_ky": "Туура эмес: жактын узундугу унутулган: бул $Bv$."
+    },
+    {
+     "id": "d",
+     "label": "0 V",
+     "explain_ru": "Неверно: поток через рамку убывает, значит ЭДС не равна нулю.",
+     "explain_ky": "Туура эмес: рамка аркылуу агым азаят, демек ЭКК нөл эмес."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Пока рамка выходит, площадь внутри поля убывает со скоростью $a v$.",
+    "$\\varepsilon = B\\frac{\\Delta S}{\\Delta t} = Bav = 0.30\\cdot 0.20\\cdot 2.5 = 0.15$ В."
+   ],
+   "solution_ky": [
+    "Рамка чыгып жатканда талаанын ичиндеги аянт $a v$ тездиги менен азаят.",
+    "$\\varepsilon = B\\frac{\\Delta S}{\\Delta t} = Bav = 0.30\\cdot 0.20\\cdot 2.5 = 0.15$ В."
+   ],
+   "terms": [
+    {
+     "en": "square loop",
+     "ru": "квадратная рамка",
+     "ky": "квадрат рамка"
+    },
+    {
+     "en": "induced emf",
+     "ru": "ЭДС индукции",
+     "ky": "индукциялык ЭКК"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-031",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "mass-of-one-molecule",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "What is the mass of one water molecule? The molar mass of water is 18 g/mol and Avogadro's number is 6.0×10²³ mol⁻¹.",
+   "options": [
+    {
+     "id": "a",
+     "label": "3.0×10⁻²³ kg",
+     "explain_ru": "Неверно: молярная масса не переведена из граммов в килограммы.",
+     "explain_ky": "Туура эмес: молярдык масса граммдан килограммга которулган эмес."
+    },
+    {
+     "id": "b",
+     "label": "1.1×10²⁵ kg",
+     "explain_ru": "Неверно: молярная масса умножена на число Авогадро вместо деления.",
+     "explain_ky": "Туура эмес: молярдык масса Авогадро санына бөлүнбөй, көбөйтүлгөн."
+    },
+    {
+     "id": "c",
+     "label": "3.0×10⁻²⁶ kg",
+     "explain_ru": "Верно: $m_0 = \\frac{M}{N_A} = \\frac{0.018}{6.0\\times10^{23}} = 3.0\\times10^{-26}$ кг.",
+     "explain_ky": "Туура: $m_0 = \\frac{M}{N_A} = \\frac{0.018}{6.0\\times10^{23}} = 3.0\\times10^{-26}$ кг."
+    },
+    {
+     "id": "d",
+     "label": "3.3×10²² kg",
+     "explain_ru": "Неверно: дробь перевёрнута: число Авогадро разделено на молярную массу.",
+     "explain_ky": "Туура эмес: бөлчөк тескери: Авогадро саны молярдык массага бөлүнгөн."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "$M = 18$ г/моль $= 0.018$ кг/моль.",
+    "$m_0 = \\frac{M}{N_A} = \\frac{0.018}{6.0\\times10^{23}} = 3.0\\times10^{-26}$ кг."
+   ],
+   "solution_ky": [
+    "$M = 18$ г/моль $= 0.018$ кг/моль.",
+    "$m_0 = \\frac{M}{N_A} = \\frac{0.018}{6.0\\times10^{23}} = 3.0\\times10^{-26}$ кг."
+   ],
+   "terms": [
+    {
+     "en": "molar mass",
+     "ru": "молярная масса",
+     "ky": "молярдык масса"
+    },
+    {
+     "en": "molecule",
+     "ru": "молекула",
+     "ky": "молекула"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-kinetic-theory-032",
+   "topic_key": "m3-kinetic-theory",
+   "syllabus_point": "3.1",
+   "skill": "energy-from-pressure",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A gas at a pressure of 1.0×10⁵ Pa contains 2.5×10²⁵ molecules per cubic metre. What is the average translational kinetic energy of one molecule?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4.0×10⁻²¹ J",
+     "explain_ru": "Неверно: взято отношение $p/n$, а это $kT$, не энергия $\\frac{3}{2}kT$.",
+     "explain_ky": "Туура эмес: $p/n$ катышы алынган, бул $kT$, ал эми $\\frac{3}{2}kT$ энергиясы эмес."
+    },
+    {
+     "id": "b",
+     "label": "1.2×10⁻²⁰ J",
+     "explain_ru": "Неверно: потерян множитель 1/2 в выражении $\\frac{3p}{2n}$.",
+     "explain_ky": "Туура эмес: $\\frac{3p}{2n}$ туюнтмасындагы 1/2 көбөйтүүчүсү жоголгон."
+    },
+    {
+     "id": "c",
+     "label": "2.7×10⁻²¹ J",
+     "explain_ru": "Неверно: дробь 3/2 перевёрнута в 2/3.",
+     "explain_ky": "Туура эмес: 3/2 бөлчөгү 2/3 болуп тескери алынган."
+    },
+    {
+     "id": "d",
+     "label": "6.0×10⁻²¹ J",
+     "explain_ru": "Верно: $\\bar E_k = \\frac{3p}{2n} = \\frac{3.0\\times10^{5}}{5.0\\times10^{25}} = 6.0\\times10^{-21}$ Дж.",
+     "explain_ky": "Туура: $\\bar E_k = \\frac{3p}{2n} = \\frac{3.0\\times10^{5}}{5.0\\times10^{25}} = 6.0\\times10^{-21}$ Дж."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Из $p = \\frac{2}{3}n\\bar E_k$ получаем $\\bar E_k = \\frac{3p}{2n}$.",
+    "$\\bar E_k = \\frac{3\\cdot 1.0\\times10^{5}}{2\\cdot 2.5\\times10^{25}} = 6.0\\times10^{-21}$ Дж."
+   ],
+   "solution_ky": [
+    "$p = \\frac{2}{3}n\\bar E_k$ барабардыгынан $\\bar E_k = \\frac{3p}{2n}$ чыгат.",
+    "$\\bar E_k = \\frac{3\\cdot 1.0\\times10^{5}}{2\\cdot 2.5\\times10^{25}} = 6.0\\times10^{-21}$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "average kinetic energy",
+     "ru": "средняя кинетическая энергия",
+     "ky": "орточо кинетикалык энергия"
+    },
+    {
+     "en": "number density",
+     "ru": "концентрация молекул",
+     "ky": "молекулалардын концентрациясы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42217"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-031",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "two-connected-bulbs",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 110,
+   "figure_key": null,
+   "stem_en": "Two identical rigid bulbs joined by a thin tube contain an ideal gas at 300 K and pressure p₀. One bulb is then heated to 600 K while the other is kept at 300 K. What is the new pressure?",
+   "options": [
+    {
+     "id": "a",
+     "label": "3p₀/2",
+     "explain_ru": "Неверно: взята средняя температура 450 К, а газ распределяется между колбами неравномерно.",
+     "explain_ky": "Туура эмес: орточо 450 К температурасы алынган, бирок газ колбаларга бирдей эмес бөлүнөт."
+    },
+    {
+     "id": "b",
+     "label": "2p₀",
+     "explain_ru": "Неверно: так было бы, если бы нагрели весь газ.",
+     "explain_ky": "Туура эмес: бүт газ ысытылса ушундай болмок."
+    },
+    {
+     "id": "c",
+     "label": "p₀",
+     "explain_ru": "Неверно: нагревание части газа всё равно повышает общее давление.",
+     "explain_ky": "Туура эмес: газдын бир бөлүгүн ысытуу жалпы басымды баары бир жогорулатат."
+    },
+    {
+     "id": "d",
+     "label": "4p₀/3",
+     "explain_ru": "Верно: число молей сохраняется: $\\frac{2p_0}{300} = \\frac{p}{600} + \\frac{p}{300}$, откуда $p = \\frac{4}{3}p_0$.",
+     "explain_ky": "Туура: молдордун саны сакталат: $\\frac{2p_0}{300} = \\frac{p}{600} + \\frac{p}{300}$, мындан $p = \\frac{4}{3}p_0$."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Обе колбы соединены, давление в них одинаково, а общее число молей сохраняется.",
+    "Вначале $n = \\frac{p_0\\cdot 2V}{R\\cdot 300}$. После: $n = \\frac{pV}{R\\cdot 600} + \\frac{pV}{R\\cdot 300}$.",
+    "Отсюда $p = \\frac{4}{3}p_0$."
+   ],
+   "solution_ky": [
+    "Колбалар туташтырылган, алардагы басым бирдей, ал эми молдордун жалпы саны сакталат.",
+    "Башында $n = \\frac{p_0\\cdot 2V}{R\\cdot 300}$. Кийин: $n = \\frac{pV}{R\\cdot 600} + \\frac{pV}{R\\cdot 300}$.",
+    "Мындан $p = \\frac{4}{3}p_0$."
+   ],
+   "terms": [
+    {
+     "en": "ideal gas",
+     "ru": "идеальный газ",
+     "ky": "идеалдуу газ"
+    },
+    {
+     "en": "connected vessels",
+     "ru": "сообщающиеся сосуды",
+     "ky": "туташ идиштер"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-032",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "two-step-process",
+   "difficulty": 2,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "An ideal gas in state A has pressure p and volume V. It is heated at constant volume until the pressure is 2p (state B). It then expands at constant temperature until the pressure is p again (state C). What is the volume in state C?",
+   "options": [
+    {
+     "id": "a",
+     "label": "V",
+     "explain_ru": "Неверно: давление вернулось к $p$, но температура выше, чем в A, поэтому объём другой.",
+     "explain_ky": "Туура эмес: басым $p$га кайтты, бирок температура A абалындагыдан жогору, ошондуктан көлөм башка."
+    },
+    {
+     "id": "b",
+     "label": "V/2",
+     "explain_ru": "Неверно: закон Бойля применён наоборот: при расширении объём растёт.",
+     "explain_ky": "Туура эмес: Бойлдун мыйзамы тескери колдонулган: кеңейүүдө көлөм чоңоёт."
+    },
+    {
+     "id": "c",
+     "label": "2V",
+     "explain_ru": "Верно: из B в C: $2pV = pV_C$, значит $V_C = 2V$.",
+     "explain_ky": "Туура: B абалынан C абалына өткөндө: $2pV = pV_C$, демек $V_C = 2V$."
+    },
+    {
+     "id": "d",
+     "label": "4V",
+     "explain_ru": "Неверно: удвоение учтено дважды: в B объём всё ещё V.",
+     "explain_ky": "Туура эмес: эки эселөө эки жолу эске алынган: B абалында көлөм дагы эле V."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "A в B: объём $V$ постоянен, в B давление $2p$.",
+    "B в C: $T$ постоянна, $p_BV_B = p_CV_C$.",
+    "$2p\\cdot V = p\\cdot V_C$, откуда $V_C = 2V$."
+   ],
+   "solution_ky": [
+    "A абалынан B абалына: $V$ көлөмү туруктуу, B абалында басым $2p$.",
+    "B абалынан C абалына: $T$ туруктуу, $p_BV_B = p_CV_C$.",
+    "$2p\\cdot V = p\\cdot V_C$, мындан $V_C = 2V$."
+   ],
+   "terms": [
+    {
+     "en": "isochoric process",
+     "ru": "изохорный процесс",
+     "ky": "изохоралык процесс"
+    },
+    {
+     "en": "isothermal process",
+     "ru": "изотермический процесс",
+     "ky": "изотермалык процесс"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-031",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "free-expansion",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "An ideal gas in a thermally insulated container expands freely into an evacuated part of the container. What happens to its temperature?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It stays the same.",
+     "explain_ru": "Верно: $Q = 0$ и газ не совершает работы ($W = 0$), значит $\\Delta U = Q + W = 0$ и температура не меняется.",
+     "explain_ky": "Туура: $Q = 0$ жана газ жумуш аткарбайт ($W = 0$), демек $\\Delta U = Q + W = 0$ жана температура өзгөрбөйт."
+    },
+    {
+     "id": "b",
+     "label": "It increases, because the molecules move into a larger space.",
+     "explain_ru": "Неверно: энергии газу никто не передаёт, поэтому нагреваться ему не от чего.",
+     "explain_ky": "Туура эмес: газга эч кандай энергия берилбейт, ошондуктан анын ысышына себеп жок."
+    },
+    {
+     "id": "c",
+     "label": "It decreases, because the gas expands.",
+     "explain_ru": "Неверно: охлаждает расширение с работой, а в пустоту газ расширяется без работы.",
+     "explain_ky": "Туура эмес: жумуш аткарып кеңейүү муздатат, боштукка болсо газ жумуш аткарбай кеңейет."
+    },
+    {
+     "id": "d",
+     "label": "It falls in inverse proportion to the new volume.",
+     "explain_ru": "Неверно: так менялась бы температура только в особом процессе, а здесь внутренняя энергия постоянна.",
+     "explain_ky": "Туура эмес: температура өзгөчө бир процессте гана ушинтип өзгөрмөк, бул жерде ички энергия туруктуу."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Сосуд теплоизолирован: $Q = 0$.",
+    "Расширению в пустоту ничего не противодействует: $W = 0$.",
+    "$\\Delta U = Q + W = 0$, значит $T$ не меняется."
+   ],
+   "solution_ky": [
+    "Идиш жылуулук өткөрбөйт: $Q = 0$.",
+    "Боштукка кеңейүүгө эч нерсе тоскоол болбойт: $W = 0$.",
+    "$\\Delta U = Q + W = 0$, демек $T$ өзгөрбөйт."
+   ],
+   "terms": [
+    {
+     "en": "free expansion",
+     "ru": "расширение в вакуум",
+     "ky": "боштукка кеңейүү"
+    },
+    {
+     "en": "internal energy",
+     "ru": "внутренняя энергия",
+     "ky": "ички энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-first-law-032",
+   "topic_key": "m3-first-law",
+   "syllabus_point": "3.3",
+   "skill": "work-comparison-processes",
+   "difficulty": 3,
+   "pool": "mock",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "An ideal gas starts in state A, and its volume is doubled. In which process does the gas do the most work?",
+   "options": [
+    {
+     "id": "a",
+     "label": "An isothermal process",
+     "explain_ru": "Неверно: при изотермическом расширении давление падает, площадь под графиком меньше.",
+     "explain_ky": "Туура эмес: изотермалык кеңейүүдө басым төмөндөйт, графиктин астындагы аянт кичине."
+    },
+    {
+     "id": "b",
+     "label": "An adiabatic process",
+     "explain_ru": "Неверно: при адиабатном расширении давление падает быстрее всего: площадь наименьшая.",
+     "explain_ky": "Туура эмес: адиабаталык кеңейүүдө басым баарынан тез төмөндөйт: аянт эң кичине."
+    },
+    {
+     "id": "c",
+     "label": "The work is the same whatever the process",
+     "explain_ru": "Неверно: конечный объём один, но давление по пути разное, значит и площади разные.",
+     "explain_ky": "Туура эмес: акыркы көлөм бирдей, бирок жол боюнча басым ар башка, демек аянттар да ар башка."
+    },
+    {
+     "id": "d",
+     "label": "An isobaric process",
+     "explain_ru": "Верно: давление всё время остаётся начальным, поэтому график идёт выше всех и площадь под ним наибольшая.",
+     "explain_ky": "Туура: басым дайыма баштапкы бойдон калат, ошондуктан график баарынан жогору өтөт жана анын астындагы аянт эң чоң."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Работа газа равна площади под графиком p(V) от $V$ до $2V$.",
+    "Изобара остаётся на начальном давлении, изотерма опускается ниже, адиабата ещё ниже.",
+    "Наибольшая площадь у изобарного процесса."
+   ],
+   "solution_ky": [
+    "Газдын жумушу p(V) графигинин астындагы $V$дан $2V$га чейинки аянтка барабар.",
+    "Изобара баштапкы басымда калат, изотерма ылдыйлайт, адиабата андан да ылдый.",
+    "Эң чоң аянт изобаралык процессте."
+   ],
+   "terms": [
+    {
+     "en": "work done by the gas",
+     "ru": "работа газа",
+     "ky": "газдын жумушу"
+    },
+    {
+     "en": "area under the graph",
+     "ru": "площадь под графиком",
+     "ky": "графиктин астындагы аянт"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

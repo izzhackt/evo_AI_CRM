@@ -131,6 +131,7 @@ aiSource.readAiLab = async () => ({ status: "available", data: ai.lab });
 aiSource.readAiExamples = async () => ai.examples;
 aiSource.readAiRules = async () => ai.rules;
 aiSource.readAiSpend = async () => ai.spend;
+aiSource.readAiChannels = async () => ai.channels;
 autosendSource.readAiAutosend = async () => ai.autosend(scenario.pause ? { paused: scenario.pause } : {});
 autosendSource.readAiAutosendJournal = async () => ai.journal;
 autosendSource.readAiAutosendSummary = async () => ai.summary;

@@ -1,0 +1,593 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-ideal-gas-001",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "boyle-law",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A gas at a pressure of 2.0×10⁵ Pa occupies 3.0 L. It is compressed at constant temperature to 1.0 L. What is its new pressure?",
+   "options": [
+    {
+     "id": "a",
+     "label": "6.7×10⁴ Pa",
+     "explain_ru": "Неверно: отношение объёмов перевёрнуто: при сжатии давление растёт.",
+     "explain_ky": "Туура эмес: көлөмдөрдүн катышы тескери алынган: кысканда басым өсөт."
+    },
+    {
+     "id": "b",
+     "label": "6.0×10⁵ Pa",
+     "explain_ru": "Верно: $p_1V_1 = p_2V_2$: объём уменьшился втрое, давление выросло втрое.",
+     "explain_ky": "Туура: $p_1V_1 = p_2V_2$: көлөм үч эсе азайды, басым үч эсе өстү."
+    },
+    {
+     "id": "c",
+     "label": "2.0×10⁵ Pa",
+     "explain_ru": "Неверно: постоянна температура, а не давление.",
+     "explain_ky": "Туура эмес: басым эмес, температура туруктуу."
+    },
+    {
+     "id": "d",
+     "label": "4.0×10⁵ Pa",
+     "explain_ru": "Неверно: давление умножено на разность объёмов вместо их отношения.",
+     "explain_ky": "Туура эмес: басым көлөмдөрдүн катышына эмес, айырмасына көбөйтүлгөн."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Изотермический процесс: $p_1V_1 = p_2V_2$.",
+    "$p_2 = 2.0\\times10^5\\cdot\\frac{3.0}{1.0} = 6.0\\times10^5$ Па."
+   ],
+   "solution_ky": [
+    "Изотермалык процесс: $p_1V_1 = p_2V_2$.",
+    "$p_2 = 2.0\\times10^5\\cdot\\frac{3.0}{1.0} = 6.0\\times10^5$ Па."
+   ],
+   "terms": [
+    {
+     "en": "isothermal process",
+     "ru": "изотермический процесс",
+     "ky": "изотермалык процесс"
+    },
+    {
+     "en": "compression",
+     "ru": "сжатие",
+     "ky": "кысуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-002",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "isochoric-heating",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A rigid container holds gas at a pressure of 1.5×10⁵ Pa and a temperature of 27 °C. The gas is heated to 127 °C. What is the new pressure?",
+   "options": [
+    {
+     "id": "a",
+     "label": "7.1×10⁵ Pa",
+     "explain_ru": "Неверно: давление умножено на отношение градусов Цельсия, 127/27.",
+     "explain_ky": "Туура эмес: басым Цельсий градустарынын катышына, 127/27ге көбөйтүлгөн."
+    },
+    {
+     "id": "b",
+     "label": "1.1×10⁵ Pa",
+     "explain_ru": "Неверно: отношение температур перевёрнуто: при нагревании давление растёт.",
+     "explain_ky": "Туура эмес: температуралардын катышы тескери алынган: ысытканда басым өсөт."
+    },
+    {
+     "id": "c",
+     "label": "2.0×10⁵ Pa",
+     "explain_ru": "Верно: $\\frac{p_1}{T_1} = \\frac{p_2}{T_2}$, в кельвинах $300$ и $400$: $p_2 = 2.0\\times10^5$ Па.",
+     "explain_ky": "Туура: $\\frac{p_1}{T_1} = \\frac{p_2}{T_2}$, кельвин менен $300$ жана $400$: $p_2 = 2.0\\times10^5$ Па."
+    },
+    {
+     "id": "d",
+     "label": "1.5×10⁵ Pa",
+     "explain_ru": "Неверно: в жёстком сосуде постоянен объём, а не давление.",
+     "explain_ky": "Туура эмес: катуу идиште басым эмес, көлөм туруктуу."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Объём постоянен: $\\frac{p_1}{T_1} = \\frac{p_2}{T_2}$.",
+    "$T_1 = 300$ К, $T_2 = 400$ К.",
+    "$p_2 = 1.5\\times10^5\\cdot\\frac{400}{300} = 2.0\\times10^5$ Па."
+   ],
+   "solution_ky": [
+    "Көлөм туруктуу: $\\frac{p_1}{T_1} = \\frac{p_2}{T_2}$.",
+    "$T_1 = 300$ К, $T_2 = 400$ К.",
+    "$p_2 = 1.5\\times10^5\\cdot\\frac{400}{300} = 2.0\\times10^5$ Па."
+   ],
+   "terms": [
+    {
+     "en": "isochoric process",
+     "ru": "изохорный процесс",
+     "ky": "изохоралык процесс"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-003",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "moles-from-state",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "How many moles of an ideal gas occupy 24.93 L at 300 K and a pressure of 1.0×10⁵ Pa? Take R = 8.31 J/(mol·K).",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.0 mol",
+     "explain_ru": "Верно: $n = \\frac{pV}{RT} = \\frac{1.0\\times10^5\\cdot 0.02493}{8.31\\cdot 300} = 1.0$.",
+     "explain_ky": "Туура: $n = \\frac{pV}{RT} = \\frac{1.0\\times10^5\\cdot 0.02493}{8.31\\cdot 300} = 1.0$."
+    },
+    {
+     "id": "b",
+     "label": "8.31 mol",
+     "explain_ru": "Неверно: пропущена газовая постоянная: это $pV/T$.",
+     "explain_ky": "Туура эмес: газ туруктуусу калып калган: бул $pV/T$."
+    },
+    {
+     "id": "c",
+     "label": "11 mol",
+     "explain_ru": "Неверно: вместо 300 К подставлено 27 (градусы Цельсия).",
+     "explain_ky": "Туура эмес: 300 Кдин ордуна 27 (Цельсий градусу) коюлган."
+    },
+    {
+     "id": "d",
+     "label": "1000 mol",
+     "explain_ru": "Неверно: литры не переведены в кубические метры.",
+     "explain_ky": "Туура эмес: литр куб метрге которулган эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$V = 24.93$ л $= 0.02493$ м³.",
+    "$n = \\frac{pV}{RT} = \\frac{2493}{2493} = 1.0$ моль."
+   ],
+   "solution_ky": [
+    "$V = 24.93$ л $= 0.02493$ м³.",
+    "$n = \\frac{pV}{RT} = \\frac{2493}{2493} = 1.0$ моль."
+   ],
+   "terms": [
+    {
+     "en": "equation of state",
+     "ru": "уравнение состояния",
+     "ky": "абал теңдемеси"
+    },
+    {
+     "en": "amount of substance",
+     "ru": "количество вещества",
+     "ky": "заттын саны"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42216"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-004",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "isobaric-heating",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A gas occupies 3.0 L at 27 °C. It is heated at constant pressure to 227 °C. What is its new volume?",
+   "options": [
+    {
+     "id": "a",
+     "label": "25 L",
+     "explain_ru": "Неверно: использованы градусы Цельсия: 227/27.",
+     "explain_ky": "Туура эмес: Цельсий градустары колдонулган: 227/27."
+    },
+    {
+     "id": "b",
+     "label": "1.8 L",
+     "explain_ru": "Неверно: отношение температур перевёрнуто.",
+     "explain_ky": "Туура эмес: температуралардын катышы тескери."
+    },
+    {
+     "id": "c",
+     "label": "3.0 L",
+     "explain_ru": "Неверно: постоянно давление, а не объём: при нагревании газ расширяется.",
+     "explain_ky": "Туура эмес: көлөм эмес, басым туруктуу: ысытканда газ кеңейет."
+    },
+    {
+     "id": "d",
+     "label": "5.0 L",
+     "explain_ru": "Верно: $\\frac{V_1}{T_1} = \\frac{V_2}{T_2}$: $3.0\\cdot\\frac{500}{300} = 5.0$ л.",
+     "explain_ky": "Туура: $\\frac{V_1}{T_1} = \\frac{V_2}{T_2}$: $3.0\\cdot\\frac{500}{300} = 5.0$ л."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Изобарный процесс: $\\frac{V_1}{T_1} = \\frac{V_2}{T_2}$.",
+    "$V_2 = 3.0\\cdot\\frac{500}{300} = 5.0$ л."
+   ],
+   "solution_ky": [
+    "Изобаралык процесс: $\\frac{V_1}{T_1} = \\frac{V_2}{T_2}$.",
+    "$V_2 = 3.0\\cdot\\frac{500}{300} = 5.0$ л."
+   ],
+   "terms": [
+    {
+     "en": "isobaric process",
+     "ru": "изобарный процесс",
+     "ky": "изобаралык процесс"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-005",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "combined-gas-law-factor",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "The pressure of a fixed amount of ideal gas is tripled and its volume is halved. By what factor is its absolute temperature multiplied?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.5",
+     "explain_ru": "Верно: $T \\propto pV$: $3\\cdot\\frac{1}{2} = 1.5$.",
+     "explain_ky": "Туура: $T \\propto pV$: $3\\cdot\\frac{1}{2} = 1.5$."
+    },
+    {
+     "id": "b",
+     "label": "6",
+     "explain_ru": "Неверно: объём уменьшился вдвое, а не увеличился: множитель объёма 1/2, а не 2.",
+     "explain_ky": "Туура эмес: көлөм эки эсе азайды, чоңойгон жок: көлөмдүн көбөйтүүчүсү 1/2, 2 эмес."
+    },
+    {
+     "id": "c",
+     "label": "2/3",
+     "explain_ru": "Неверно: отношение перевёрнуто.",
+     "explain_ky": "Туура эмес: катыш тескери алынган."
+    },
+    {
+     "id": "d",
+     "label": "3.5",
+     "explain_ru": "Неверно: изменения сложены, а их нужно перемножить.",
+     "explain_ky": "Туура эмес: өзгөрүүлөр кошулган, аларды көбөйтүү керек эле."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$pV = nRT$, при постоянном $n$ температура пропорциональна произведению $pV$.",
+    "$\\frac{T_2}{T_1} = \\frac{3p\\cdot V/2}{pV} = 1.5$."
+   ],
+   "solution_ky": [
+    "$pV = nRT$, $n$ туруктуу болгондо температура $pV$ көбөйтүндүсүнө пропорционалдуу.",
+    "$\\frac{T_2}{T_1} = \\frac{3p\\cdot V/2}{pV} = 1.5$."
+   ],
+   "terms": [
+    {
+     "en": "ideal gas",
+     "ru": "идеальный газ",
+     "ky": "идеалдуу газ"
+    },
+    {
+     "en": "absolute temperature",
+     "ru": "абсолютная температура",
+     "ky": "абсолюттук температура"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-006",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "p-t-graph-volumes",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": "ideal-gas-pt-lines",
+   "stem_en": "Equal amounts of an ideal gas are heated in two rigid containers, A and B. The figure shows the pressure in each container against absolute temperature. Which statement is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The volume of A is larger than the volume of B.",
+     "explain_ru": "Неверно: более крутая прямая означает меньший объём, а не больший.",
+     "explain_ky": "Туура эмес: тигирээк сызык чоң эмес, кичине көлөмдү билдирет."
+    },
+    {
+     "id": "b",
+     "label": "The volume of B is larger than the volume of A.",
+     "explain_ru": "Верно: наклон прямой $p(T)$ равен $nR/V$: у B он меньше, значит объём больше.",
+     "explain_ky": "Туура: $p(T)$ сызыгынын жантайышы $nR/V$ге барабар: B сызыгында ал кичине, демек бул идиштин көлөмү чоң."
+    },
+    {
+     "id": "c",
+     "label": "The volumes are equal because the amounts of gas are equal.",
+     "explain_ru": "Неверно: при равных объёмах и количествах прямые совпадали бы.",
+     "explain_ky": "Туура эмес: көлөм менен заттын саны барабар болсо, сызыктар дал келмек."
+    },
+    {
+     "id": "d",
+     "label": "At the same temperature the pressures in A and B are equal.",
+     "explain_ru": "Неверно: прямые различаются: при любой температуре давление в A больше.",
+     "explain_ky": "Туура эмес: сызыктар ар башка: каалаган температурада A идишиндеги басым чоң."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Из $pV = nRT$ следует $p = \\frac{nR}{V}T$.",
+    "У A прямая круче, значит $\\frac{nR}{V_A} > \\frac{nR}{V_B}$.",
+    "Следовательно $V_B > V_A$."
+   ],
+   "solution_ky": [
+    "$pV = nRT$ барабардыгынан $p = \\frac{nR}{V}T$.",
+    "A идишинин сызыгы тик, демек $\\frac{nR}{V_A} > \\frac{nR}{V_B}$.",
+    "Демек $V_B > V_A$."
+   ],
+   "terms": [
+    {
+     "en": "isochoric process",
+     "ru": "изохорный процесс",
+     "ky": "изохоралык процесс"
+    },
+    {
+     "en": "slope of a graph",
+     "ru": "наклон графика",
+     "ky": "графиктин жантайышы"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-007",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "density-ratio",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "What is the ratio of the density of oxygen (molar mass 32 g/mol) to the density of hydrogen (2 g/mol) at the same temperature and pressure?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1 : 1",
+     "explain_ru": "Неверно: равны числа молекул в равных объёмах, но массы молекул разные.",
+     "explain_ky": "Туура эмес: бирдей көлөмдө молекулалардын саны барабар, бирок массалары ар башка."
+    },
+    {
+     "id": "b",
+     "label": "4 : 1",
+     "explain_ru": "Неверно: извлечён корень, как для скоростей молекул, а плотность пропорциональна самой массе.",
+     "explain_ky": "Туура эмес: молекулалардын ылдамдыгындай тамыр алынган, тыгыздык болсо массанын өзүнө пропорционалдуу."
+    },
+    {
+     "id": "c",
+     "label": "16 : 1",
+     "explain_ru": "Верно: $\\rho = \\frac{pM}{RT}$: плотность пропорциональна молярной массе.",
+     "explain_ky": "Туура: $\\rho = \\frac{pM}{RT}$: тыгыздык молярдык массага пропорционалдуу."
+    },
+    {
+     "id": "d",
+     "label": "1 : 16",
+     "explain_ru": "Неверно: отношение перевёрнуто: кислород плотнее водорода.",
+     "explain_ky": "Туура эмес: катыш тескери: кычкылтек суутектен тыгызыраак."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "$\\rho = \\frac{m}{V} = \\frac{pM}{RT}$.",
+    "При равных $p$ и $T$: $\\frac{\\rho_{O_2}}{\\rho_{H_2}} = \\frac{32}{2} = 16$."
+   ],
+   "solution_ky": [
+    "$\\rho = \\frac{m}{V} = \\frac{pM}{RT}$.",
+    "$p$ жана $T$ бирдей болгондо: $\\frac{\\rho_{O_2}}{\\rho_{H_2}} = \\frac{32}{2} = 16$."
+   ],
+   "terms": [
+    {
+     "en": "density",
+     "ru": "плотность",
+     "ky": "тыгыздык"
+    },
+    {
+     "en": "molar mass",
+     "ru": "молярная масса",
+     "ky": "молярдык масса"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-008",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "piston-pressure",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A vertical cylinder of gas is closed at the top by a smooth piston of mass 10 kg and cross-sectional area 50 cm². Atmospheric pressure is 1.0×10⁵ Pa and g = 10 m/s². The piston is at rest. What is the pressure of the gas?",
+   "options": [
+    {
+     "id": "a",
+     "label": "1.0×10⁵ Pa",
+     "explain_ru": "Неверно: не учтён вес поршня.",
+     "explain_ky": "Туура эмес: поршендин салмагы эске алынган эмес."
+    },
+    {
+     "id": "b",
+     "label": "2.0×10⁴ Pa",
+     "explain_ru": "Неверно: учтён только поршень, без атмосферы.",
+     "explain_ky": "Туура эмес: атмосфера эсепке алынбай, поршень гана эске алынган."
+    },
+    {
+     "id": "c",
+     "label": "8.0×10⁴ Pa",
+     "explain_ru": "Неверно: давление поршня вычтено, а оно добавляется к атмосферному.",
+     "explain_ky": "Туура эмес: поршендин басымы кемитилген, ал эми атмосфералык басымга кошулат."
+    },
+    {
+     "id": "d",
+     "label": "1.2×10⁵ Pa",
+     "explain_ru": "Верно: $p = p_0 + \\frac{mg}{S} = 1.0\\times10^5 + 2.0\\times10^4 = 1.2\\times10^5$ Па.",
+     "explain_ky": "Туура: $p = p_0 + \\frac{mg}{S} = 1.0\\times10^5 + 2.0\\times10^4 = 1.2\\times10^5$ Па."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Поршень покоится: $pS = p_0S + mg$.",
+    "$S = 5.0\\times10^{-3}$ м², $\\frac{mg}{S} = \\frac{100}{5.0\\times10^{-3}} = 2.0\\times10^4$ Па.",
+    "$p = 1.2\\times10^5$ Па."
+   ],
+   "solution_ky": [
+    "Поршень тынч турат: $pS = p_0S + mg$.",
+    "$S = 5.0\\times10^{-3}$ м², $\\frac{mg}{S} = \\frac{100}{5.0\\times10^{-3}} = 2.0\\times10^4$ Па.",
+    "$p = 1.2\\times10^5$ Па."
+   ],
+   "terms": [
+    {
+     "en": "piston",
+     "ru": "поршень",
+     "ky": "поршень"
+    },
+    {
+     "en": "atmospheric pressure",
+     "ru": "атмосферное давление",
+     "ky": "атмосфералык басым"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-ideal-gas-009",
+   "topic_key": "m3-ideal-gas",
+   "syllabus_point": "3.2",
+   "skill": "gas-leak-fraction",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "Gas in a rigid cylinder is at 6.0×10⁵ Pa and 300 K. Some gas leaks out, and later the pressure is 3.0×10⁵ Pa at 250 K. What fraction of the original molecules remains in the cylinder?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.60",
+     "explain_ru": "Верно: $n \\propto \\frac{p}{T}$: $\\frac{3.0/250}{6.0/300} = 0.60$.",
+     "explain_ky": "Туура: $n \\propto \\frac{p}{T}$: $\\frac{3.0/250}{6.0/300} = 0.60$."
+    },
+    {
+     "id": "b",
+     "label": "0.50",
+     "explain_ru": "Неверно: учтено только изменение давления, а температура тоже изменилась.",
+     "explain_ky": "Туура эмес: басымдын өзгөрүшү гана эске алынган, температура да өзгөргөн."
+    },
+    {
+     "id": "c",
+     "label": "0.40",
+     "explain_ru": "Неверно: это доля молекул, которые вышли, а спрашивается, сколько осталось.",
+     "explain_ky": "Туура эмес: бул чыгып кеткен молекулалардын үлүшү, суралганы канчасы калгандыгы."
+    },
+    {
+     "id": "d",
+     "label": "0.42",
+     "explain_ru": "Неверно: температуры поставлены не в те места дроби.",
+     "explain_ky": "Туура эмес: температуралар бөлчөктө тескери орунга коюлган."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Объём не меняется, поэтому $n = \\frac{pV}{RT}$ пропорционально $\\frac{p}{T}$.",
+    "$\\frac{n_2}{n_1} = \\frac{p_2}{p_1}\\cdot\\frac{T_1}{T_2} = \\frac{3.0}{6.0}\\cdot\\frac{300}{250} = 0.60$."
+   ],
+   "solution_ky": [
+    "Көлөм өзгөрбөйт, ошондуктан $n = \\frac{pV}{RT}$ чоңдугу $\\frac{p}{T}$га пропорционалдуу.",
+    "$\\frac{n_2}{n_1} = \\frac{p_2}{p_1}\\cdot\\frac{T_1}{T_2} = \\frac{3.0}{6.0}\\cdot\\frac{300}{250} = 0.60$."
+   ],
+   "terms": [
+    {
+     "en": "leak",
+     "ru": "утечка",
+     "ky": "агып чыгуу"
+    },
+    {
+     "en": "amount of substance",
+     "ru": "количество вещества",
+     "ky": "заттын саны"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

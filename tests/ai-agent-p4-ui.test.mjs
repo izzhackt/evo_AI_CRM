@@ -8,7 +8,7 @@
 // решает база (275–277, supabase/tests/platform_ai_agent_p4.sql в ветке P4 SQL).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -20,6 +20,7 @@ import {
   AI_AUTOSEND_COPY,
   AI_AUTOSEND_LIMIT_CEILING,
   AI_AUTOSEND_OUTCOME_RU,
+  aiAutosendPartState,
   AI_AUTOSEND_SETTINGS_KEYS,
   aiAutosendAnswersHere,
   aiAutosendChatLine,
@@ -240,7 +241,7 @@ test("live test before three shadow nights: the link field is not offered, the r
   assert.match(read("src/components/staff/ai-agent-next/AiAutosendNext.tsx"), /liveTestLock=\{aiAutosendLiveTestLock\(state\)\}/u);
 });
 
-test("RPC names the CRM calls exist in the P4 schema (275–277): the chat read is ai_agent_autosend_conversation_v1", (t) => {
+test("RPC names the CRM calls exist in the autoresponder schema: the chat read is ai_agent_autosend_conversation_v1", (t) => {
   const files = ["src/lib/server/ai-agent-route-handlers.ts", "src/lib/v3/ai-agent-autosend-source.ts", "src/lib/server/ai-agent-send.ts"];
   const called = new Set(files.flatMap((file) => [...read(file).matchAll(/"(ai_(?:agent_)?autosend[a-z_]*_v1)"/gu)].map((match) => match[1])));
   assert.ok(called.has("ai_agent_autosend_conversation_v1") && !called.has("ai_agent_autosend_chat_v1"));
@@ -260,8 +261,12 @@ test("RPC names the CRM calls exist in the P4 schema (275–277): the chat read 
       return;
     }
   }
-  const defined = new Set([...sql.matchAll(/CREATE OR REPLACE FUNCTION platform\.(ai_(?:agent_)?autosend[a-z_]*_v1)\(/gu)].map((match) => match[1]));
-  for (const name of called) assert.ok(defined.has(name), `${name} is not a platform function of 275–277`);
+  // Ночной режим (пакеты и их части) добавляет свои функции позже 277; номер миграции временный — ищем по названию.
+  const night = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+    .filter((name) => /_platform_ai_autosend_[a-z_]+\.sql$/u.test(name)).map((name) => read(`supabase/migrations/${name}`)).join("\n");
+  const defined = new Set([...`${sql}\n${night}`.matchAll(/CREATE (?:OR REPLACE )?FUNCTION platform\.(ai_(?:agent_)?autosend[a-z_]*_v1)\(/gu)]
+    .map((match) => match[1]));
+  for (const name of called) assert.ok(defined.has(name), `${name} is not a platform function of the autoresponder`);
   // Коды итога, которые пишут маршрут отправки и закрытие зависших решений (277), имеют слова в журнале.
   for (const code of ["provider_restricted", "authorization_expired", "provider_down", "send_failed", "send_unknown", "lease_expired"]) {
     assert.equal(typeof AI_AUTOSEND_OUTCOME_RU[code], "string", code);
@@ -330,15 +335,59 @@ test("journal: 277 rows with text only for readable chats, outcome codes in word
   for (const code of ["intent_complaint", "intent_partnership", "plan_failed"]) {
     assert.doesNotMatch(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: code }), /[a-z]/i, `код ${code} показан словами`);
   }
-  assert.equal(aiAutosendJournalFinalReason(journal.items[3]), "Вместо ответа: some new reason");
+  assert.equal(aiAutosendJournalFinalReason(journal.items[3]), "Вместо ответа: нужен человек", "незнакомый код не показывается");
   assert.equal(journal.items[4].finalReasonCode, null);
   assert.equal(aiAutosendJournalFinalReason(journal.items[4]), null);
   assert.equal(aiAutosendJournalFinalReason(journal.items[0]), null);
-  assert.equal(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: "constructor" }), "Вместо ответа: constructor");
+  assert.equal(aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode: "constructor" }), "Вместо ответа: нужен человек");
+  assert.deepEqual(["intent_complaint", "intent_partnership"].map((finalReasonCode) =>
+    aiAutosendJournalFinalReason({ kind: "final_phrase", finalReasonCode })),
+  ["Вместо ответа: жалоба или возврат", "Вместо ответа: похоже на сотрудничество"]);
   assert.equal(aiAutosendJournalReason(journal.items[3]), "Отправка прервалась — проверьте в чате, дошло ли сообщение");
   assert.deepEqual(journal.next, { beforeCreatedAt: "2026-10-06T22:00:00Z", beforeId: ID(12) });
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "x", status: "sent" }] }), /ai_agent_shape_invalid/u);
   assert.throws(() => normalizeAiAutosendJournal({ items: [{ id: ID(1), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "maybe" }] }), /ai_agent_shape_invalid/u);
+});
+
+test("journal and summary: package parts say what went and why not; unknown shapes are dropped, not fatal", () => {
+  const [row] = normalizeAiAutosendJournal({ items: [{
+    id: ID(30), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent", mode: "live", kind: "answer",
+    parts: [
+      { index: 1, kind: "text", name: null, status: "sent", reasonCode: null, extra: "new column" },
+      { index: 2, kind: "file", name: "Программа.pdf", status: "failed", reasonCode: "file_unavailable" },
+      { index: 3, kind: "link", name: "Каталог.pdf", status: "skipped", reasonCode: "previous_part", reasonRu: "Предыдущая часть пакета не ушла" },
+      { index: 4, kind: "video-call", status: "sent" }, { index: 5, kind: "file", status: "new_state" }, "junk",
+    ],
+  }] }).items;
+  assert.deepEqual(row.parts.map((part) => [part.index, part.kind, aiAutosendPartState(part)]), [
+    [1, "text", { label: "Отправлено", reason: null, problem: false }],
+    [2, "file", { label: "Не отправлено", reason: "Файл недоступен", problem: true }],
+    [3, "link", { label: "Не отправлено", reason: "Предыдущая часть пакета не ушла", problem: false }],
+  ]);
+  // Код сбоя канала: знакомый — словами, незнакомый — без причины, а не сырым кодом из базы.
+  const [failed] = normalizeAiAutosendJournal({ items: [{
+    id: ID(32), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent",
+    parts: [
+      { index: 1, kind: "file", name: "Программа.pdf", status: "failed", reasonCode: "provider_rate_limited", reasonRu: "provider rate limited" },
+      { index: 2, kind: "file", name: "Каталог.pdf", status: "unknown", reasonCode: "new_provider_code", reasonRu: "new provider code" },
+      { index: 3, kind: "link", name: "Видео.mp4", status: "skipped", reasonCode: "new_database_reason", reasonRu: "Чат передан человеку" },
+    ],
+  }] }).items;
+  assert.deepEqual(failed.parts.map((part) => aiAutosendPartState(part).reason), ["Слишком частые сообщения — не принято", null,
+    "Чат передан человеку"]);
+  const old = normalizeAiAutosendJournal({ items: [{ id: ID(31), conversationId: ID(1), createdAt: "2026-10-06T22:00:00Z", status: "sent" }] });
+  assert.deepEqual(old.items[0].parts, []);
+
+  const item = (pack) => ({ conversationId: ID(1), considered: 1, answered: 1, package: pack });
+  const { summary } = normalizeAiAutosendSummary({ summary: {
+    id: ID(40), intervalStart: "2026-10-05T14:00:00Z", intervalEnd: "2026-10-06T03:00:00Z",
+    items: [item({ sent: 3, total: 4 }), item(null), item({ sent: 5, total: 4 }), { hidden: true, package: { sent: 2, total: 2 } }],
+  } });
+  assert.deepEqual(summary.items.map((entry) => entry.package), [{ sent: 3, total: 4 }, null, null, { sent: 2, total: 2 }]);
+  const statuses = (value) => normalizeAiAutosendSummary({ summary: { id: ID(40), intervalStart: "2026-10-05T14:00:00Z",
+    intervalEnd: "2026-10-06T03:00:00Z", items: [{ conversationId: ID(1), statuses: value }] } }).summary.items[0].delivery;
+  assert.deepEqual([statuses({ sent: 2, skipped: 1 }), statuses({ unknown: 1, sent: 1 }), statuses({ failed: 1, unknown: 1 }), statuses(undefined)],
+    [null, "unknown", "failed", null], "a failed or unconfirmed answer is named for a person");
 });
 
 test("summary: hidden chats keep only counts and reasons; reason codes in Russian; qualification keys of 275; no summary yet", () => {
@@ -350,7 +399,7 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
         { conversationId: ID(1), considered: 3, answered: 2, finalPhrase: true, callDate: "2026-10-06", statuses: { shadow: 3 },
           reasons: { limit_chat_hour: 1 }, qualification: { country: "Малайзия", grade_or_age: "11 класс", call_time: "после 18:00", phone: "+996" },
           taskId: null, taskSkipped: false, hidden: false },
-        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3 } },
+        { hidden: true, considered: 2, answered: 0, finalPhrase: false, statuses: { skipped: 2 }, reasons: { staff_active: 1, media_only: 1, "Bad code": 3, some_new_reason: 1, another_new_reason: 2 } },
       ],
     },
     shadowNights: 1,
@@ -363,7 +412,10 @@ test("summary: hidden chats keep only counts and reasons; reason codes in Russia
   assert.equal(hidden.conversationId, null);
   assert.equal(hidden.hidden, true);
   assert.deepEqual(hidden.qualification, {});
-  assert.deepEqual(hidden.reasons.map((reason) => reason.ru).sort(), ["В сообщении только медиа", "Сотрудник отвечал или был активен в чате последние 15 минут"]);
+  assert.deepEqual(hidden.reasons.map((reason) => reason.ru).sort(),
+    ["В сообщении только медиа", "Другая причина", "Сотрудник отвечал или был активен в чате последние 15 минут"]);
+  // Два незнакомых кода — одна строка с общей суммой, а не две одинаковые.
+  assert.deepEqual(hidden.reasons.filter((reason) => reason.ru === "Другая причина").map((reason) => reason.count), [3]);
   assert.deepEqual(read.summary.counts, { conversations: 2, considered: 5, answered: 2, finalPhrases: 1 });
   assert.equal(read.summary.shadow, true);
   assert.deepEqual(normalizeAiAutosendSummary({ summary: null, shadowNights: 0 }), { summary: null, shadowNights: 0 });

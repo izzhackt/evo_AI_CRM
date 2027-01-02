@@ -1,3 +1,4 @@
+import type { AiChannels } from "@/lib/v3/ai-agent-channels";
 import type { AiAgentSection, AiAutosendRoute, AiDocument, AiReviewFilter, AiRules, AiSettings, AiSpend } from "@/lib/v3/ai-agent";
 import type { AiAutosendJournal, AiAutosendState, AiAutosendSummaryRead } from "@/lib/v3/ai-agent-autosend";
 import type { AiDocumentDetail, AiDocumentPage, AiGoldenExample, AiLabState, AiReviewList } from "@/lib/v3/ai-agent-knowledge";
@@ -26,7 +27,7 @@ export type AiAgentNextBody =
   | Readonly<{ kind: "lab"; initial: AiLabState | null; featureOn: boolean; preview: boolean; requestIds: Readonly<{ discard: string; reject: string }>; examples: AiRead<Examples>; exampleIds: Readonly<Record<string, string>> }>
   | Readonly<{ kind: "rules"; read: AiRead<AiRules>; preview: boolean; editorRequestId: string; confirmRequestId: string; retryHref: string }>
   | Readonly<{ kind: "autosend"; read: AiRead<AiAutosendState>; route: AiAutosendRoute; journal: AiRead<AiAutosendJournal> | null; summary: AiRead<AiAutosendSummaryRead> | null; serverOn: boolean; preview: boolean; retryHref: string; requestIds: AiAutosendRequestIds }>
-  | Readonly<{ kind: "spend"; spend: AiRead<AiSpend>; settings: AiRead<AiSettings>; agentStatus: AiAgentStatus; preview: boolean; capRequestId: string; revokeRequestId: string; memoryRequestId: string; retryHref: string }>;
+  | Readonly<{ kind: "spend"; spend: AiRead<AiSpend>; settings: AiRead<AiSettings>; agentStatus: AiAgentStatus; preview: boolean; capRequestId: string; revokeRequestId: string; memoryRequestId: string; retryHref: string; channels: AiChannels | null; channelRequestId: string }>;
 
 export type AiAgentNextProps = Readonly<{
   section: AiAgentSection;

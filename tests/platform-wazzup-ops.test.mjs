@@ -477,6 +477,32 @@ test("send: on and off reach the database function with the organization; anythi
   assert.equal(refused.state.prints[0].error, "send_not_changed");
 });
 
+test("autoreply: turning night replies on needs the owner's approval flag, turning them off does not", async () => {
+  const answer = (enabled) => () => ({ data: { transport: "wazzup", sendEnabled: true, aiAutosendEnabled: enabled, version: 7, replayed: false }, error: null });
+  const calls = (state) => state.rpcCalls.filter((item) => item.fn === "whatsapp_transport_ai_autosend_v1");
+
+  const on = harness({ rpc: { whatsapp_transport_ai_autosend_v1: answer(true) } });
+  assert.equal(await on.run(["autoreply", "on", "--owner-approved"]), 0);
+  assert.deepEqual({ ...calls(on.state)[0].args, p_request_id: "x" }, { p_organization_id: ORGANIZATION_ID, p_enabled: true, p_request_id: "x" });
+  assert.deepEqual(on.state.prints, [{ ok: true, command: "autoreply", transport: "wazzup", sendEnabled: true, aiAutosendEnabled: true, version: 7 }]);
+
+  const off = harness({ rpc: { whatsapp_transport_ai_autosend_v1: answer(false) } });
+  assert.equal(await off.run(["autoreply", "off"]), 0);
+  assert.equal(calls(off.state)[0].args.p_enabled, false);
+
+  for (const argv of [["autoreply"], ["autoreply", "on"], ["autoreply", "maybe"], ["autoreply", "off", "--owner-approved"],
+    ["autoreply", "on", "--owner-approved", "--extra"]]) {
+    const h = harness();
+    assert.equal(await h.run(argv), 2, argv.join(" "));
+    assert.equal(calls(h.state).length, 0, argv.join(" "));
+  }
+
+  // Отказ базы (путь не wazzup, отправка сотрудников выключена) — ясное слово и причина, без сырого сообщения.
+  const refused = harness({ rpc: { whatsapp_transport_ai_autosend_v1: () => ({ data: null, error: { code: "55000", message: "whatsapp_send_not_enabled" } }) } });
+  assert.equal(await refused.run(["autoreply", "on", "--owner-approved"]), 1);
+  assert.deepEqual(refused.state.prints, [{ ok: false, error: "autoreply_not_changed", reason: "whatsapp_send_not_enabled" }]);
+});
+
 test("transport: Gemini for Wazzup chats needs the owner's explicit approval flag; turning it off does not", async () => {
   const configure = () => ({ data: { transport: "wazzup", aiTriggerEnabled: false, geminiEnabled: true, sendEnabled: false, version: 5, closedAlerts: 0 }, error: null });
   const without = harness({ rpc: { whatsapp_transport_configure_v1: configure } });

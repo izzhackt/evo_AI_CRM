@@ -1,11 +1,17 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import type { AiAutoPackage } from "@/lib/v3/ai-auto-packages";
 import { previewLine } from "@/lib/v3/quick-replies";
 import { quickReplyFilesSummary, type QuickReplyPackage } from "@/lib/v3/quick-reply-packages";
 
 /** Строка списка: название, начало текста и что приложено. */
-export function PackageRow({ pack, disabled, onOpen }: Readonly<{ pack: QuickReplyPackage; disabled: boolean; onOpen: () => void }>) {
+export function PackageRow({ pack, night = null, disabled, onOpen }: Readonly<{
+  pack: QuickReplyPackage;
+  night?: AiAutoPackage | null;
+  disabled: boolean;
+  onOpen: () => void;
+}>) {
   const summary = quickReplyFilesSummary(pack.files);
   const preview = previewLine(pack.body);
   return (
@@ -18,6 +24,9 @@ export function PackageRow({ pack, disabled, onOpen }: Readonly<{ pack: QuickRep
         </span>
         {pack.files.some((file) => !file.sendable) ? <span className="shrink-0 t-meta text-danger">Не отправится</span> : null}
         {summary ? <span className="shrink-0 t-meta text-fg-3">{summary}</span> : null}
+        {night?.state === "allowed" && !night.problem ? <Badge variant="outline">Автоответ</Badge> : null}
+        {night?.state === "allowed" && night.problem ? <span className="shrink-0 t-meta text-danger">Автоответ не отправит</span> : null}
+        {night?.state === "changed" ? <span className="shrink-0 t-meta text-danger">Автоответ снят</span> : null}
         {pack.source !== "shared" ? <Badge variant="outline">Мой</Badge> : null}
       </button>
     </li>

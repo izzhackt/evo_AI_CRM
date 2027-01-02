@@ -10406,6 +10406,82 @@ SQL
       exit 1
     fi
   fi
+  # Ночной режим «Помощника» через Wazzup: оба новых выключателя выключены, выключенное не отправляет, защита перед
+  # самой отправкой, эхо своего ответа, Instagram и партнёрские чаты. Matched by name. A second apply is refused
+  # (a547_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_wazzup.sql ]]; then
+    autosend_wazzup_again_log="$(mktemp -t evo-autosend-wazzup-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_wazzup_again_log" 2>&1; then
+      echo "the night Wazzup migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_wazzup_again_log"; then
+      echo "a second apply of the night Wazzup migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_wazzup_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_wazzup_again_log"
+    autosend_wazzup_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_wazzup.sql </dev/null)"
+    printf '%s\n' "$autosend_wazzup_log"
+    if ! grep -q 'AUTOSEND_WAZZUP_SUITE_PASSED' <<<"$autosend_wazzup_log"; then
+      echo "platform_ai_autosend_wazzup.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Пакеты в ночном режиме, часть 1: разрешение администратора, список для агента и снимок частей. Matched by name. A
+  # second apply is refused (a548_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_packages.sql ]]; then
+    autosend_packages_again_log="$(mktemp -t evo-autosend-packages-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_packages_again_log" 2>&1; then
+      echo "the night packages migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_packages_again_log"; then
+      echo "a second apply of the night packages migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_packages_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_packages_again_log"
+    autosend_packages_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_packages.sql </dev/null)"
+    printf '%s\n' "$autosend_packages_log"
+    if ! grep -q 'AUTOSEND_PACKAGES_SUITE_PASSED' <<<"$autosend_packages_log"; then
+      echo "platform_ai_autosend_packages.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
+  # Пакеты в ночном режиме, часть 2: доставка частей той же цепочкой. Matched by name. A second apply is refused
+  # (a549_already_applied), then the suite.
+  if [[ "$(basename "$migration")" == *_platform_ai_autosend_part_delivery.sql ]]; then
+    autosend_parts_again_log="$(mktemp -t evo-autosend-parts-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$autosend_parts_again_log" 2>&1; then
+      echo "the night part delivery migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "already_applied" "$autosend_parts_again_log"; then
+      echo "a second apply of the night part delivery migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$autosend_parts_again_log" >&2
+      exit 1
+    fi
+    rm -f "$autosend_parts_again_log"
+    autosend_parts_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_ai_autosend_parts.sql </dev/null)"
+    printf '%s\n' "$autosend_parts_log"
+    if ! grep -q 'AUTOSEND_PARTS_SUITE_PASSED' <<<"$autosend_parts_log"; then
+      echo "platform_ai_autosend_parts.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+  fi
   # «Лиды и конверсия» на «Сегодня» (31.12.2026). Matched by name, not number. A second apply is refused, then the suite
   # proves the numbers by period, source and owner, amoCRM and telephony calls apart, partners not counted, the department
   # or own leads by role, and the refusals for curators and anon.

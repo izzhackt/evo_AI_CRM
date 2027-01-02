@@ -27,6 +27,7 @@ import { ADMISSIONS_PIPELINE_DIRECTIONS, pipelineStepsFor } from "../src/lib/adm
 import { UNIVERSITY_LEVELS } from "../src/lib/platform-university-catalog.ts";
 import { catalogApplicationDegree } from "../src/lib/portal/catalog-preparations.ts";
 import { AI_AUTOSEND_REASON_RU } from "../src/lib/v3/ai-agent-autosend.ts";
+import { AI_CHANNEL_OFF_CODE } from "../src/lib/ai-agents/channels.ts";
 import { AI_WINDOW_UNAVAILABLE } from "../src/lib/v3/ai-agent.ts";
 import { B2B_LOG_LABELS } from "../src/lib/v3/b2b.ts";
 import {
@@ -1116,4 +1117,27 @@ test("the database's board steps are exactly the admissions board files, country
   }
   const fallback = /ELSE ARRAY\[([^\]]*)\]/u.exec(sql);
   assert.deepEqual(stepsOf(fallback?.[1] ?? ""), pipelineStepsFor(null).map((step) => step.key), "unknown country: the common board");
+});
+
+// Ночной режим «Помощника» через Wazzup: новые причины пропуска и код выключенного канала живут и в базе, и в интерфейсе.
+// Миграция ищется по названию (её номер временный).
+test("the night mode's new skip reasons and the channel-off code are the same in the database and in the interface", () => {
+  const directory = new URL("../supabase/migrations/", import.meta.url);
+  const migration = (suffix) => readFileSync(new URL(readdirSync(directory).find((name) => name.endsWith(suffix)), directory), "utf8");
+  const added = (source) => {
+    const start = source.search(/SELECT pg_temp\.a\d+_replace\('platform_private\.ai_autosend_reason_ru\(text\)'/u);
+    assert.notEqual(start, -1, "the migration extends the skip reasons");
+    const words = source.slice(start, source.indexOf("ELSE 'Пропущено агентом'$new$", start));
+    const pairs = [...words.matchAll(/WHEN '([a-z0-9_]+)' THEN '([^']+)'/gu)].map(([, code, text]) => [code, text]);
+    for (const [code, text] of pairs) assert.equal(AI_AUTOSEND_REASON_RU[code], text, code);
+    return pairs.map(([code]) => code).sort();
+  };
+  const source = migration("_platform_ai_autosend_wazzup.sql");
+  assert.deepEqual(added(source),
+    ["agents_off", "auto_send_off", "b2b_chat", "channel_down", "channel_off", "duplicate_of_unresolved", "instagram_comment",
+      "student_chat"]);
+  assert.deepEqual(added(migration("_platform_ai_autosend_packages.sql")), ["answer_not_sent", "package_unavailable", "previous_part"]);
+  assert.match(source, new RegExp(`RAISE EXCEPTION '${AI_CHANNEL_OFF_CODE}' USING ERRCODE = '42501'`, "u"));
+  // Окно называет ту же причину, что журнал, и добавляет, кто включает канал.
+  assert.ok(AI_WINDOW_UNAVAILABLE[AI_CHANNEL_OFF_CODE].startsWith(AI_AUTOSEND_REASON_RU.channel_off + "."));
 });

@@ -7,6 +7,8 @@ import { openPhoneCalls, phoneDismissKey, phoneTabTitle, visiblePhoneCalls, type
 import { usePhoneDial } from "./use-phone-dial";
 import { usePhonePoll } from "./use-phone-poll";
 
+export type PhonePanelPlace = Readonly<{ open: boolean; anchor: HTMLElement | null; pathname: string }>;
+
 type PhoneContextValue = Readonly<{
   phone: PhoneState;
   /** Звонки, которые сотрудник не закрыл: их окна живут, даже если сейчас не видны, — набранная заметка не пропадёт. */
@@ -17,6 +19,9 @@ type PhoneContextValue = Readonly<{
   canCreateLead: boolean;
   ownMembershipId: string;
   dialer: ReturnType<typeof usePhoneDial>;
+  /** Панель набора: у какой кнопки меню стоит и на какой странице её открыли. */
+  panel: PhonePanelPlace;
+  setPanel: (panel: PhonePanelPlace) => void;
   refresh: () => void;
   hide: (call: PhoneCall) => void;
   show: (call: PhoneCall) => void;
@@ -45,6 +50,7 @@ export function PhoneProvider({ initial, canCreateLead, ownMembershipId, childre
 }>) {
   const { phone, offsetMs, refresh } = usePhonePoll(initial);
   const dialer = usePhoneDial(refresh);
+  const [panel, setPanel] = useState<PhonePanelPlace>({ open: false, anchor: null, pathname: "" });
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   // Скрытое помнит вкладка: полная перезагрузка не возвращает закрытые окна. Читается после отрисовки — сервер его не знает.
   useEffect(() => {
@@ -76,7 +82,7 @@ export function PhoneProvider({ initial, canCreateLead, ownMembershipId, childre
   const value = useMemo(() => {
     if (!phone) return null;
     const open = openPhoneCalls(phone.calls, hidden);
-    return { phone, open, shown: visiblePhoneCalls(open, phone.dial !== null), offsetMs, canCreateLead, ownMembershipId, dialer, refresh, hide, show };
-  }, [phone, hidden, offsetMs, canCreateLead, ownMembershipId, dialer, refresh, hide, show]);
+    return { phone, open, shown: visiblePhoneCalls(open, phone.dial !== null), offsetMs, canCreateLead, ownMembershipId, dialer, panel, setPanel, refresh, hide, show };
+  }, [phone, hidden, offsetMs, canCreateLead, ownMembershipId, dialer, panel, refresh, hide, show]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

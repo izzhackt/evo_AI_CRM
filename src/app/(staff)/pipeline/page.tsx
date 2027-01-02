@@ -8,7 +8,7 @@ import { ManualLeadDisclosure, ManualLeadForm, ManualLeadTrigger } from "@/compo
 import { requireV3PageActor } from "@/lib/platform-guards";
 import { isStaffPreview } from "@/lib/platform-access";
 import type { ActivePlatformActor } from "@/lib/platform-auth";
-import { b2bFunnelColumn } from "@/lib/v3/b2b";
+import { b2bFunnelColumn, b2bLeadPartners } from "@/lib/v3/b2b";
 import { readB2bFunnel } from "@/lib/v3/b2b-source";
 import { parseClosedLeadsCursor, readClosedLeads, type ClosedLeadsPage } from "@/lib/platform-closure";
 import { readTestLeadIds } from "@/lib/platform-lead-test";
@@ -121,6 +121,7 @@ export default async function PipelinePart({
         unsorted={unsorted && { ...unsorted, rows: unsortedRows, requestIds: Object.fromEntries(unsorted.rows.map((row) => [row.leadId, randomUUID()])) }}
         hasUnsorted={unsortedRead !== null}
         partners={b2bFunnelColumn(partnerRead, query)}
+        leadPartners={b2bLeadPartners(partnerRead)}
       />
     </ManualLeadDisclosure>
   );

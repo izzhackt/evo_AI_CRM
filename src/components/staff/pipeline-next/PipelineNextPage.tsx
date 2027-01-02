@@ -12,6 +12,7 @@ import { BroadcastPanel } from "@/components/staff/pipeline-next/broadcast/Broad
 import { BroadcastProvider } from "@/components/staff/pipeline-next/broadcast/BroadcastProvider";
 import { BroadcastStrip } from "@/components/staff/pipeline-next/broadcast/BroadcastStrip";
 import { ClosedLeadsColumn } from "@/components/staff/pipeline-next/ClosedLeadsColumn";
+import { LeadPartnersContext } from "@/components/staff/pipeline-next/LeadPartnerLink";
 import { PipelineBoardNext } from "@/components/staff/pipeline-next/PipelineBoardNext";
 import { ClosedNarrowedNote, PipelineChips, PipelineNoColumns } from "@/components/staff/pipeline-next/PipelineChips";
 import { PipelineSearch } from "@/components/staff/pipeline-next/PipelineSearch";
@@ -20,7 +21,7 @@ import { pipelineFilterMenus, pipelineStageView, stageTickRows, stageViewWord } 
 import type { PipelineLead, PipelineStage } from "@/components/staff/pipeline-next/types";
 import { useStageTicks } from "@/components/staff/pipeline-next/useStageTicks";
 import type { PlatformSalesOwnerOption } from "@/lib/platform-sales-contract";
-import type { B2bFunnelColumn } from "@/lib/v3/b2b";
+import { b2bCooperation, type B2bFunnelColumn, type B2bLeadPartners } from "@/lib/v3/b2b";
 import { pipelineHref, type PipelineQuery } from "@/lib/v3/pipeline-query";
 import { closureWords } from "@/lib/v3/wording";
 
@@ -35,7 +36,7 @@ type Unsorted = ComponentProps<typeof PipelineBoardNext>["unsorted"];
  * и столбцы. Сервер отбирает поиском, сроком и ответственным и читает все этапы разом; отмеченные этапы доска отбирает здесь, без запроса.
  * Показывается через `PipelineNextLazy`.
  */
-export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, viewerId = null, today, actions, form, notes, canMove, canBroadcast = false, partners = null }: Readonly<{
+export function PipelineNextPage({ query, truncated, stages, leads, unsorted, hasUnsorted, ownerOptions, viewerId = null, today, actions, form, notes, canMove, canBroadcast = false, partners = null, leadPartners = {} }: Readonly<{
   query: PipelineQuery;
   /** Прочитаны не все лиды: чисел нет, частичное не выдаётся за общее. */
   truncated: boolean;
@@ -57,9 +58,12 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   canBroadcast?: boolean;
   /** Партнёры «Сотрудничества»: не лиды — в числах, отборе этапов и рассылке их нет. */
   partners?: B2bFunnelColumn;
+  /** Лиды, которые уже партнёры: одна карточка, карточка лида. */
+  leadPartners?: B2bLeadPartners;
 }>) {
   const ticks = useStageTicks(hasUnsorted);
-  const data = { stages, leads, unsorted, query, truncated };
+  const cooperation = b2bCooperation(partners, leadPartners, leads);
+  const data = { stages, leads: cooperation.leads, unsorted, query, truncated };
   const chosen = pipelineStageView(data, ticks.view);
   // Галочка отвечает сразу, а сотни карточек доски перерисовываются следом, не задерживая следующее нажатие.
   const board = pipelineStageView(data, useDeferredValue(ticks.view));
@@ -68,7 +72,7 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
   const resetHref = pipelineHref({ ...query, ...EMPTY_QUERY }, null);
   const stageWord = stageViewWord(rows, ticks.view);
   // Найденные партнёры при неотмеченном «Сотрудничестве»: пустой поиск не должен говорить, что никого нет.
-  const hiddenPartners = Array.isArray(partners) && !board.stages.some((stage) => stage.key === "partnership") ? partners.length : 0;
+  const hiddenPartners = Array.isArray(cooperation.column) && !board.stages.some((stage) => stage.key === "partnership") ? cooperation.column.length : 0;
   const toolbar = (
     <div className="flex min-w-0 items-center gap-2 @2xl:gap-3">
       <PipelineSearch query={query} stage={ticks.param} menus={menus} marked={stageWord !== null || chosenMenus(menus).length > 0} resetHref={resetHref}>
@@ -91,9 +95,9 @@ export function PipelineNextPage({ query, truncated, stages, leads, unsorted, ha
         {board.closedNarrowed ? <ClosedNarrowedNote /> : null}
         <BroadcastStrip />
         {board.stages.length === 0 && !board.unsorted && !board.closed ? (board.nothingTicked || !board.closedNarrowed ? <PipelineNoColumns nothingTicked={board.nothingTicked} query={query} /> : null)
-        : <PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
-            hiddenElsewhere={board.hiddenUnsorted + hiddenPartners} partners={partners} handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
-            trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} />}
+        : <LeadPartnersContext value={leadPartners}><PipelineBoardNext stages={board.stages} leads={board.leads} unsorted={board.unsorted} filteredStage={board.focus} ownerOptions={ownerOptions}
+            hiddenElsewhere={board.hiddenUnsorted + hiddenPartners} partners={cooperation.column} handedExpanded={query.handed === "all"} showOwner={query.assignment !== "mine"} today={today} canMove={canMove}
+            trailing={board.closed ? <ClosedLeadsColumn today={today} /> : undefined} /></LeadPartnersContext>}
         <BroadcastBar />
         <BroadcastPanel />
       </PageShell>

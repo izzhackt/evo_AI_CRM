@@ -8,6 +8,7 @@ import { LeadTestBadge } from "@/components/staff/LeadTestBadge";
 import type { DueWordView } from "@/components/staff/queue/due-bucket";
 import { shortPersonName } from "@/components/staff/queue/person-name";
 import { LeadStageMenu } from "@/components/staff/pipeline-next/drag/LeadStageMenu";
+import { LeadPartnerLink } from "@/components/staff/pipeline-next/LeadPartnerLink";
 import { LeadSourceIcon } from "@/components/staff/pipeline-next/LeadSourceIcon";
 import { OwnerDot } from "@/components/staff/pipeline-next/OwnerDot";
 import { LeadPhoto } from "@/components/staff/pipeline-next/LeadPhoto";
@@ -74,6 +75,8 @@ export function LeadCardNext({ lead, terminal, selected, today, href, onOpen, du
           </p>
           <LeadStageMenu lead={lead} />
         </div>
+        {/* Своей строкой: рядом с ответственным в колонке доски им вдвоём не хватает ширины. */}
+        <LeadPartnerLink leadId={lead.id} className="justify-self-start" />
         {terminal ? null : (
           <p className="flex min-w-0 items-baseline justify-end gap-2 t-meta">
             {lead.nextAction ? <span className="min-w-0 flex-1 truncate text-fg-2" title={lead.nextAction}>{lead.nextAction}</span> : null}

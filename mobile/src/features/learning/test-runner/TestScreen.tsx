@@ -112,6 +112,9 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
   useEffect(() => {
     if (phase === "result") invalidate();
   }, [phase, invalidate]);
+  // Начатая попытка уже лежит на сервере: главная CSCA, «Главная» и «Учёба» читаются заново сразу, а не когда кэш устареет,
+  // и предлагают «Продолжить тест». Ждём ответ `start()`, а не смену фазы: ученик мог уйти, пока шёл старт.
+  const begin = () => void session.start().finally(invalidate);
 
   // Читалке: за минуту до конца (веб: `minuteNotice` ровно при 60 с), «Время вышло» или «Подводим итог» при завершении, счёт
   // после итога и номер задания после перехода (веб переводит фокус на заголовок). Открытие прошлого итога ничего не говорит.
@@ -183,7 +186,7 @@ function TestFlow({ formId, subject, knownDraft, initialResult, form }: { formId
       scrollRef={scroller}
       onScrollY={page.onScrollY}
     >
-      {phase === "intro" || phase === "starting" ? <Intro form={form} subject={subject} state={state} onStart={() => void session.start()} /> : null}
+      {phase === "intro" || phase === "starting" ? <Intro form={form} subject={subject} state={state} onStart={begin} /> : null}
       {phase === "running" || phase === "finishing" ? <Runner session={session} state={state} page={page} /> : null}
       {phase === "result" && state.attempt ? <Result attempt={state.attempt} subject={subject} onRestart={() => session.restart()} /> : null}
     </StackPage>

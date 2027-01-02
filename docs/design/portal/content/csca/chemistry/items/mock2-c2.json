@@ -1,0 +1,752 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-metals-031",
+      "topic_key": "m2-metals",
+      "syllabus_point": "2.1",
+      "skill": "basic-carbonate-decomposition",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "The green patina on old copper is mainly Cu₂(OH)₂CO₃. Which substances form when it is heated?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cu, H₂O and CO₂",
+          "explain_ru": "Неверно: при простом нагревании медь не восстанавливается до металла, получается оксид.",
+          "explain_ky": "Туура эмес: жөн гана ысытканда жез металлга чейин калыбына келбейт, оксид алынат."
+        },
+        {
+          "id": "b",
+          "label": "CuCO₃ and H₂",
+          "explain_ru": "Неверно: гидроксидная часть даёт воду, а не водород.",
+          "explain_ky": "Туура эмес: гидроксид бөлүгү суутек эмес, суу берет."
+        },
+        {
+          "id": "c",
+          "label": "CuO, H₂ and CO",
+          "explain_ru": "Неверно: степени окисления не меняются, поэтому H₂ и CO не образуются.",
+          "explain_ky": "Туура эмес: кычкылдануу даражалары өзгөрбөйт, ошондуктан H₂ жана CO пайда болбойт."
+        },
+        {
+          "id": "d",
+          "label": "CuO, H₂O and CO₂",
+          "explain_ru": "Верно: основной карбонат разлагается на чёрный оксид меди(II), воду и углекислый газ.",
+          "explain_ky": "Туура: негиздик карбонат кара жез(II) оксидине, сууга жана көмүр кычкыл газына ажырайт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Это основная соль: при нагревании разлагаются и гидроксидная, и карбонатная части.",
+        "Cu₂(OH)₂CO₃ → 2CuO + H₂O + CO₂↑.",
+        "Степени окисления не меняются: это не окислительно-восстановительная реакция."
+      ],
+      "solution_ky": [
+        "Бул негиздик туз: ысытканда гидроксид бөлүгү да, карбонат бөлүгү да ажырайт.",
+        "Cu₂(OH)₂CO₃ → 2CuO + H₂O + CO₂↑.",
+        "Кычкылдануу даражалары өзгөрбөйт: бул кычкылдануу-калыбына келүү реакциясы эмес."
+      ],
+      "terms": [
+        {
+          "en": "basic salt",
+          "ru": "основная соль",
+          "ky": "негиздик туз"
+        },
+        {
+          "en": "thermal decomposition",
+          "ru": "термическое разложение",
+          "ky": "ысыктан ажыроо"
+        },
+        {
+          "en": "copper(II) oxide",
+          "ru": "оксид меди(II)",
+          "ky": "жез(II) оксиди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-metals-032",
+      "topic_key": "m2-metals",
+      "syllabus_point": "2.1",
+      "skill": "thermite-mass",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "In the thermite reaction, 8.1 g of aluminium reacts completely with excess iron(III) oxide. What mass of iron forms? (Al = 27, Fe = 56)",
+      "options": [
+        {
+          "id": "a",
+          "label": "8.4 g",
+          "explain_ru": "Неверно: число молей железа взято вдвое меньше, а на 1 моль Al приходится 1 моль Fe.",
+          "explain_ky": "Туура эмес: темирдин моль саны эки эсе аз алынган, ал эми 1 моль Al га 1 моль Fe туура келет."
+        },
+        {
+          "id": "b",
+          "label": "11.2 g",
+          "explain_ru": "Неверно: взято отношение 3 моль Al на 2 моль Fe, а в уравнении на 2 моль Al приходится 2 моль Fe.",
+          "explain_ky": "Туура эмес: 3 моль Al га 2 моль Fe катышы алынган, ал эми теңдемеде 2 моль Al га 2 моль Fe туура келет."
+        },
+        {
+          "id": "c",
+          "label": "16.8 g",
+          "explain_ru": "Верно: 0.3 моль Al даёт 0.3 моль Fe, это 16.8 г.",
+          "explain_ky": "Туура: 0.3 моль Al 0.3 моль Fe берет, бул 16.8 г."
+        },
+        {
+          "id": "d",
+          "label": "33.6 g",
+          "explain_ru": "Неверно: число молей железа удвоено, хотя коэффициенты при Al и Fe равны.",
+          "explain_ky": "Туура эмес: темирдин моль саны эки эселенген, ал эми Al менен Fe нин коэффициенттери барабар."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "n(Al) = 8.1 / 27 = 0.3 моль.",
+        "2Al + Fe₂O₃ → 2Fe + Al₂O₃: количество железа равно количеству алюминия.",
+        "m(Fe) = 0.3 × 56 = 16.8 г."
+      ],
+      "solution_ky": [
+        "n(Al) = 8.1 / 27 = 0.3 моль.",
+        "2Al + Fe₂O₃ → 2Fe + Al₂O₃: темирдин саны алюминийдин санына барабар.",
+        "m(Fe) = 0.3 × 56 = 16.8 г."
+      ],
+      "terms": [
+        {
+          "en": "thermite reaction",
+          "ru": "алюмотермия",
+          "ky": "алюмотермия"
+        },
+        {
+          "en": "iron(III) oxide",
+          "ru": "оксид железа(III)",
+          "ky": "темир(III) оксиди"
+        },
+        {
+          "en": "excess",
+          "ru": "избыток",
+          "ky": "ашыкча"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-031",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "sulfur-dioxide-bleaching",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "SO₂ is passed into a red fuchsin solution until it turns colourless. The colourless solution is then heated. What happens?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The red colour comes back",
+          "explain_ru": "Верно: отбеливание сернистым газом обратимо, при нагревании бесцветное вещество разлагается и цвет возвращается.",
+          "explain_ky": "Туура: күкүрт диоксиди менен агартуу кайтарымдуу, ысытканда түссүз зат ажырап, түс кайтып келет."
+        },
+        {
+          "id": "b",
+          "label": "The solution stays colourless",
+          "explain_ru": "Неверно: так ведёт себя отбеливание хлорной водой (HClO), оно необратимо.",
+          "explain_ky": "Туура эмес: хлор суусу (HClO) менен агартуу ушундай, ал кайтарымсыз."
+        },
+        {
+          "id": "c",
+          "label": "The solution turns blue",
+          "explain_ru": "Неверно: синий цвет даёт йод с крахмалом, а не фуксин с SO₂.",
+          "explain_ky": "Туура эмес: көк түстү йод крахмал менен берет, фуксин менен SO₂ эмес."
+        },
+        {
+          "id": "d",
+          "label": "A yellow precipitate of sulfur forms",
+          "explain_ru": "Неверно: сера здесь не выделяется, SO₂ не восстанавливается.",
+          "explain_ky": "Туура эмес: бул жерде күкүрт бөлүнбөйт, SO₂ калыбына келбейт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "SO₂ соединяется с красителем в бесцветное непрочное вещество.",
+        "При нагревании оно разлагается, SO₂ уходит, и красный цвет возвращается.",
+        "Отбеливание хлором идёт через окисление и необратимо."
+      ],
+      "solution_ky": [
+        "SO₂ боёк менен биригип, түссүз туруксуз зат пайда кылат.",
+        "Ысытканда ал ажырап, SO₂ учуп кетет жана кызыл түс кайтып келет.",
+        "Хлор менен агартуу кычкылдануу аркылуу жүрөт жана кайтарымсыз."
+      ],
+      "terms": [
+        {
+          "en": "fuchsin",
+          "ru": "фуксин",
+          "ky": "фуксин"
+        },
+        {
+          "en": "bleaching",
+          "ru": "отбеливание",
+          "ky": "агартуу"
+        },
+        {
+          "en": "reversible",
+          "ru": "обратимый",
+          "ky": "кайтарымдуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-032",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "nitrogen-inertness",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "Nitrogen is used as a protective gas in food packaging. What is the main reason?",
+      "options": [
+        {
+          "id": "a",
+          "label": "N₂ is much lighter than air",
+          "explain_ru": "Неверно: N₂ почти такой же по плотности, как воздух, и это не главное.",
+          "explain_ky": "Туура эмес: N₂ тыгыздыгы боюнча абага дээрлик барабар жана бул негизги себеп эмес."
+        },
+        {
+          "id": "b",
+          "label": "N₂ is a noble gas",
+          "explain_ru": "Неверно: азот не благородный газ, он стоит в 15-й группе.",
+          "explain_ky": "Туура эмес: азот инерттүү газ эмес, ал 15-топто турат."
+        },
+        {
+          "id": "c",
+          "label": "The N≡N triple bond is very strong, so N₂ reacts with difficulty",
+          "explain_ru": "Верно: для разрыва тройной связи нужно много энергии, поэтому при обычных условиях азот инертен.",
+          "explain_ky": "Туура: үч эселүү байланышты үзүү үчүн көп энергия керек, ошондуктан кадимки шартта азот инерттүү."
+        },
+        {
+          "id": "d",
+          "label": "N₂ dissolves very well in water",
+          "explain_ru": "Неверно: растворимость азота в воде мала, и к защите продуктов это не относится.",
+          "explain_ky": "Туура эмес: азоттун сууда эригичтиги аз жана бул продукттарды коргоого тиешеси жок."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "В молекуле N₂ тройная связь с очень большой энергией.",
+        "Поэтому при обычной температуре азот почти ни с чем не реагирует.",
+        "Это делает его дешёвой защитной средой."
+      ],
+      "solution_ky": [
+        "N₂ молекуласында энергиясы абдан чоң үч эселүү байланыш бар.",
+        "Ошондуктан кадимки температурада азот дээрлик эч нерсе менен реакцияга кирбейт.",
+        "Бул аны арзан коргоочу чөйрө кылат."
+      ],
+      "terms": [
+        {
+          "en": "nitrogen",
+          "ru": "азот",
+          "ky": "азот"
+        },
+        {
+          "en": "triple bond",
+          "ru": "тройная связь",
+          "ky": "үч эселүү байланыш"
+        },
+        {
+          "en": "inert",
+          "ru": "инертный",
+          "ky": "инерттүү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-nonmetals-033",
+      "topic_key": "m2-nonmetals",
+      "syllabus_point": "2.1",
+      "skill": "nitric-acid-light",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "Which concentrated acid is kept in brown bottles because light decomposes it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Hydrochloric acid",
+          "explain_ru": "Неверно: HCl светом не разлагается, ей достаточно плотно закрытой посуды.",
+          "explain_ky": "Туура эмес: HCl жарыктан ажырабайт, ага тыгыз жабылган идиш жетиштүү."
+        },
+        {
+          "id": "b",
+          "label": "Nitric acid",
+          "explain_ru": "Верно: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O, поэтому кислота желтеет на свету.",
+          "explain_ky": "Туура: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O, ошондуктан кислота жарыкта саргаят."
+        },
+        {
+          "id": "c",
+          "label": "Sulfuric acid",
+          "explain_ru": "Неверно: H₂SO₄ устойчива на свету, она лишь поглощает влагу.",
+          "explain_ky": "Туура эмес: H₂SO₄ жарыкта туруктуу, ал нымды гана сиңирет."
+        },
+        {
+          "id": "d",
+          "label": "Phosphoric acid",
+          "explain_ru": "Неверно: H₃PO₄ на свету не разлагается.",
+          "explain_ky": "Туура эмес: H₃PO₄ жарыкта ажырабайт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Азотная кислота на свету и при нагревании разлагается: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O.",
+        "Растворённый NO₂ окрашивает кислоту в жёлтый цвет, поэтому её держат в тёмной посуде."
+      ],
+      "solution_ky": [
+        "Азот кислотасы жарыкта жана ысытканда ажырайт: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O.",
+        "Эриген NO₂ кислотаны саргайтат, ошондуктан аны кара идиште сакташат."
+      ],
+      "terms": [
+        {
+          "en": "nitric acid",
+          "ru": "азотная кислота",
+          "ky": "азот кислотасы"
+        },
+        {
+          "en": "decomposition",
+          "ru": "разложение",
+          "ky": "ажыроо"
+        },
+        {
+          "en": "brown bottle",
+          "ru": "склянка из тёмного стекла",
+          "ky": "кара айнек идиш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-acids-bases-salts-031",
+      "topic_key": "m2-acids-bases-salts",
+      "syllabus_point": "2.1",
+      "skill": "mixed-oxide",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which of these oxides gives two different salts when it dissolves in dilute HCl?",
+      "options": [
+        {
+          "id": "a",
+          "label": "FeO",
+          "explain_ru": "Неверно: FeO даёт только FeCl₂.",
+          "explain_ky": "Туура эмес: FeO FeCl₂ гана берет."
+        },
+        {
+          "id": "b",
+          "label": "Fe₂O₃",
+          "explain_ru": "Неверно: Fe₂O₃ даёт только FeCl₃.",
+          "explain_ky": "Туура эмес: Fe₂O₃ FeCl₃ гана берет."
+        },
+        {
+          "id": "c",
+          "label": "CuO",
+          "explain_ru": "Неверно: CuO даёт только CuCl₂.",
+          "explain_ky": "Туура эмес: CuO CuCl₂ гана берет."
+        },
+        {
+          "id": "d",
+          "label": "Fe₃O₄",
+          "explain_ru": "Верно: в Fe₃O₄ железо есть в степенях +2 и +3, поэтому получаются FeCl₂ и FeCl₃.",
+          "explain_ky": "Туура: Fe₃O₄ те темир +2 жана +3 даражада, ошондуктан FeCl₂ жана FeCl₃ алынат."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Fe₃O₄ содержит Fe²⁺ и Fe³⁺ в отношении 1 : 2.",
+        "Fe₃O₄ + 8HCl → FeCl₂ + 2FeCl₃ + 4H₂O."
+      ],
+      "solution_ky": [
+        "Fe₃O₄ курамында Fe²⁺ жана Fe³⁺ 1 : 2 катышында.",
+        "Fe₃O₄ + 8HCl → FeCl₂ + 2FeCl₃ + 4H₂O."
+      ],
+      "terms": [
+        {
+          "en": "iron oxide",
+          "ru": "оксид железа",
+          "ky": "темир оксиди"
+        },
+        {
+          "en": "salt",
+          "ru": "соль",
+          "ky": "туз"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-acids-bases-salts-032",
+      "topic_key": "m2-acids-bases-salts",
+      "syllabus_point": "2.1",
+      "skill": "soil-neutralisation",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "The soil of a field is too acidic for the crop. Which substance should be spread on the field to correct this?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Slaked lime, Ca(OH)₂",
+          "explain_ru": "Верно: Ca(OH)₂ основание, он нейтрализует кислоту в почве и при этом дёшев.",
+          "explain_ky": "Туура: Ca(OH)₂ негиз, ал топурактагы кислотаны нейтралдайт жана арзан."
+        },
+        {
+          "id": "b",
+          "label": "Gypsum, CaSO₄",
+          "explain_ru": "Неверно: гипс это соль сильной кислоты, кислоту в почве он не нейтрализует.",
+          "explain_ky": "Туура эмес: гипс күчтүү кислотанын тузу, ал топурактагы кислотаны нейтралдабайт."
+        },
+        {
+          "id": "c",
+          "label": "Ammonium chloride, NH₄Cl",
+          "explain_ru": "Неверно: раствор NH₄Cl слабокислый и только усилит кислотность.",
+          "explain_ky": "Туура эмес: NH₄Cl эритмеси бир аз кислоталуу, ал кислоталуулукту күчөтөт."
+        },
+        {
+          "id": "d",
+          "label": "Table salt, NaCl",
+          "explain_ru": "Неверно: раствор NaCl нейтрален, а сама соль портит почву.",
+          "explain_ky": "Туура эмес: NaCl эритмеси нейтралдуу, ал эми туздун өзү топуракты бузат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Кислую почву исправляют веществом с основными свойствами.",
+        "Подходит гашёная известь: она нейтрализует кислоты почвы с образованием солей и воды."
+      ],
+      "solution_ky": [
+        "Кислоталуу топуракты негиздик касиети бар зат менен оңдошот.",
+        "Өчүрүлгөн акиташ туура келет: ал топурактын кислоталарын нейтралдап, туз жана суу пайда кылат."
+      ],
+      "terms": [
+        {
+          "en": "slaked lime",
+          "ru": "гашёная известь",
+          "ky": "өчүрүлгөн акиташ"
+        },
+        {
+          "en": "acidic soil",
+          "ru": "кислая почва",
+          "ky": "кислоталуу топурак"
+        },
+        {
+          "en": "neutralisation",
+          "ru": "нейтрализация",
+          "ky": "нейтралдашуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-redox-031",
+      "topic_key": "m2-redox",
+      "syllabus_point": "2.3",
+      "skill": "water-as-oxidiser",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "In which reaction does water act as the oxidising agent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2F₂ + 2H₂O → 4HF + O₂",
+          "explain_ru": "Неверно: здесь окислитель F₂, а вода восстановитель.",
+          "explain_ky": "Туура эмес: бул жерде F₂ кычкылдандыргыч, ал эми суу калыбына келтиргич."
+        },
+        {
+          "id": "b",
+          "label": "Cl₂ + H₂O ⇌ HCl + HClO",
+          "explain_ru": "Неверно: хлор сам и окислитель, и восстановитель, степени воды не меняются.",
+          "explain_ky": "Туура эмес: хлор өзү кычкылдандыргыч да, калыбына келтиргич да, суунун даражалары өзгөрбөйт."
+        },
+        {
+          "id": "c",
+          "label": "CaO + H₂O → Ca(OH)₂",
+          "explain_ru": "Неверно: это не окислительно-восстановительная реакция.",
+          "explain_ky": "Туура эмес: бул кычкылдануу-калыбына келүү реакциясы эмес."
+        },
+        {
+          "id": "d",
+          "label": "3Fe + 4H₂O(g) → Fe₃O₄ + 4H₂ (high temperature)",
+          "explain_ru": "Верно: водород воды из +1 восстанавливается до 0, значит вода окислитель.",
+          "explain_ky": "Туура: суунун суутеги +1 ден 0 гө калыбына келет, демек суу кычкылдандыргыч."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Вода окислитель, если водород в ней принимает электроны и выделяется H₂.",
+        "В 3Fe + 4H₂O(g) → Fe₃O₄ + 4H₂ водород переходит из +1 в 0."
+      ],
+      "solution_ky": [
+        "Эгер суудагы суутек электрон алып, H₂ бөлүнсө, суу кычкылдандыргыч болот.",
+        "3Fe + 4H₂O(g) → Fe₃O₄ + 4H₂ реакциясында суутек +1 ден 0 гө өтөт."
+      ],
+      "terms": [
+        {
+          "en": "oxidising agent",
+          "ru": "окислитель",
+          "ky": "кычкылдандыргыч"
+        },
+        {
+          "en": "steam",
+          "ru": "водяной пар",
+          "ky": "суу буусу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-redox-032",
+      "topic_key": "m2-redox",
+      "syllabus_point": "2.3",
+      "skill": "needs-oxidiser",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which change needs an oxidising agent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Fe²⁺ into Fe³⁺",
+          "explain_ru": "Верно: железо отдаёт электрон, и его должен принять окислитель.",
+          "explain_ky": "Туура: темир электрон берет, аны кычкылдандыргыч кабыл алышы керек."
+        },
+        {
+          "id": "b",
+          "label": "Cl₂ into Cl⁻",
+          "explain_ru": "Неверно: степень хлора падает с 0 до −1, это восстановление.",
+          "explain_ky": "Туура эмес: хлордун даражасы 0 дөн −1 ге төмөндөйт, бул калыбына келүү."
+        },
+        {
+          "id": "c",
+          "label": "CuO into Cu",
+          "explain_ru": "Неверно: медь из +2 в 0 восстанавливается, нужен восстановитель.",
+          "explain_ky": "Туура эмес: жез +2 ден 0 гө калыбына келет, калыбына келтиргич керек."
+        },
+        {
+          "id": "d",
+          "label": "Na₂CO₃ into CaCO₃",
+          "explain_ru": "Неверно: это реакция обмена, степени не меняются.",
+          "explain_ky": "Туура эмес: бул алмашуу реакциясы, даражалар өзгөрбөйт."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Окислитель нужен веществу, которое само окисляется, то есть повышает степень окисления.",
+        "Степень растёт только при переходе Fe²⁺ в Fe³⁺."
+      ],
+      "solution_ky": [
+        "Кычкылдандыргыч өзү кычкылданган, башкача айтканда даражасын жогорулаткан затка керек.",
+        "Даража Fe²⁺ иону Fe³⁺ ионуна өткөндө гана жогорулайт."
+      ],
+      "terms": [
+        {
+          "en": "oxidising agent",
+          "ru": "окислитель",
+          "ky": "кычкылдандыргыч"
+        },
+        {
+          "en": "iron ion",
+          "ru": "ион железа",
+          "ky": "темир иону"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-ionic-031",
+      "topic_key": "m2-ionic",
+      "syllabus_point": "2.4",
+      "skill": "iodide-test",
+      "difficulty": 1,
+      "pool": "mock",
+      "est_seconds": 35,
+      "figure_key": null,
+      "stem_en": "A solution gives a yellow precipitate with AgNO₃ solution. The precipitate does not dissolve in dilute HNO₃. Which ion is present?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cl⁻",
+          "explain_ru": "Неверно: AgCl белый, а не жёлтый.",
+          "explain_ky": "Туура эмес: AgCl сары эмес, ак."
+        },
+        {
+          "id": "b",
+          "label": "CO₃²⁻",
+          "explain_ru": "Неверно: Ag₂CO₃ растворяется в кислоте.",
+          "explain_ky": "Туура эмес: Ag₂CO₃ кислотада эрийт."
+        },
+        {
+          "id": "c",
+          "label": "SO₄²⁻",
+          "explain_ru": "Неверно: сульфат серебра не даёт жёлтого осадка.",
+          "explain_ky": "Туура эмес: күмүш сульфаты сары чөкмө бербейт."
+        },
+        {
+          "id": "d",
+          "label": "I⁻",
+          "explain_ru": "Верно: AgI жёлтый и не растворяется в азотной кислоте.",
+          "explain_ky": "Туура: AgI сары жана азот кислотасында эрибейт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "AgCl белый, AgBr кремовый, AgI жёлтый.",
+        "Жёлтый осадок, стойкий к HNO₃, даёт ион I⁻: Ag⁺ + I⁻ → AgI↓."
+      ],
+      "solution_ky": [
+        "AgCl ак, AgBr крем түстүү, AgI сары.",
+        "HNO₃ кислотасына туруктуу сары чөкмөнү I⁻ иону берет: Ag⁺ + I⁻ → AgI↓."
+      ],
+      "terms": [
+        {
+          "en": "iodide ion",
+          "ru": "йодид-ион",
+          "ky": "йодид иону"
+        },
+        {
+          "en": "silver halide",
+          "ru": "галогенид серебра",
+          "ky": "күмүш галогениди"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-ionic-032",
+      "topic_key": "m2-ionic",
+      "syllabus_point": "2.4",
+      "skill": "displacement-equation",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A copper wire is put into AgNO₃ solution. Which is the correct net ionic equation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cu + Ag⁺ → Cu²⁺ + Ag",
+          "explain_ru": "Неверно: заряд не уравнен, слева +1, справа +2.",
+          "explain_ky": "Туура эмес: заряд теңделген эмес, сол жакта +1, оң жакта +2."
+        },
+        {
+          "id": "b",
+          "label": "Cu + Ag⁺ → Cu⁺ + Ag",
+          "explain_ru": "Неверно: медь в этой реакции даёт Cu²⁺, а не Cu⁺.",
+          "explain_ky": "Туура эмес: бул реакцияда жез Cu⁺ эмес, Cu²⁺ берет."
+        },
+        {
+          "id": "c",
+          "label": "Cu + 2Ag⁺ → Cu²⁺ + 2Ag",
+          "explain_ru": "Верно: медь отдаёт 2 электрона, а два иона Ag⁺ принимают по одному.",
+          "explain_ky": "Туура: жез 2 электрон берет, ал эми эки Ag⁺ иону бирден алат."
+        },
+        {
+          "id": "d",
+          "label": "Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag",
+          "explain_ru": "Неверно: это молекулярное уравнение, а не ионное.",
+          "explain_ky": "Туура эмес: бул иондук эмес, молекулалык теңдеме."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Медь активнее серебра и вытесняет его из раствора соли.",
+        "Уравниваем электроны и заряды: Cu + 2Ag⁺ → Cu²⁺ + 2Ag."
+      ],
+      "solution_ky": [
+        "Жез күмүштөн активдүүрөөк жана аны туздун эритмесинен сүрүп чыгарат.",
+        "Электрондорду жана заряддарды теңдейбиз: Cu + 2Ag⁺ → Cu²⁺ + 2Ag."
+      ],
+      "terms": [
+        {
+          "en": "displacement reaction",
+          "ru": "реакция замещения",
+          "ky": "орун басуу реакциясы"
+        },
+        {
+          "en": "copper",
+          "ru": "медь",
+          "ky": "жез"
+        },
+        {
+          "en": "silver",
+          "ru": "серебро",
+          "ky": "күмүш"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

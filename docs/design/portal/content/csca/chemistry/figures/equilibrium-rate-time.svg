@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 270" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Both reaction rates jump by the same amount at time t1</title>
+<line x1="58" y1="230" x2="392" y2="230" stroke="#191714" stroke-width="2"/>
+<line x1="58" y1="230" x2="58" y2="40" stroke="#191714" stroke-width="2"/>
+<polygon points="400,230 390,225 390,235" fill="#191714"/>
+<polygon points="58,32 53,42 63,42" fill="#191714"/>
+<text x="20" y="32" font-size="17" text-anchor="start" fill="#191714">rate</text>
+<text x="392" y="258" font-size="17" text-anchor="end" fill="#191714">time</text>
+<path d="M 58.0 176.0 L 210.0 176.0" fill="none" stroke="#191714" stroke-width="7"/>
+<path d="M 210.0 104.0 L 378.0 104.0" fill="none" stroke="#191714" stroke-width="7"/>
+<path d="M 58.0 176.0 L 210.0 176.0" fill="none" stroke="#d70217" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M 210.0 104.0 L 378.0 104.0" fill="none" stroke="#d70217" stroke-width="3" stroke-dasharray="10 8"/>
+<line x1="210" y1="96" x2="210" y2="230" stroke="#6b6660" stroke-width="1.5" stroke-dasharray="5 5"/>
+<line x1="210" y1="176" x2="210" y2="110" stroke="#191714" stroke-width="3"/>
+<polygon points="210,106 204,118 216,118" fill="#191714"/>
+<text x="210" y="254" font-size="17" text-anchor="middle" fill="#191714">t₁</text>
+<line x1="110" y1="30" x2="146" y2="30" stroke="#191714" stroke-width="7"/>
+<text x="154" y="36" font-size="17" text-anchor="start" fill="#191714">forward</text>
+<line x1="260" y1="30" x2="296" y2="30" stroke="#d70217" stroke-width="3" stroke-dasharray="10 8"/>
+<text x="304" y="36" font-size="17" text-anchor="start" fill="#191714">reverse</text>
+</svg>

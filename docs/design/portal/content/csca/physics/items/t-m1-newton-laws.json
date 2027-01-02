@@ -1,0 +1,583 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-newton-laws-001",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "net-force-acceleration",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A 10 kg box rests on a frictionless floor. A force of 30 N pulls it to the right and a force of 10 N pulls it to the left. What is the magnitude of its acceleration?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4.0 m/s²",
+          "explain_ru": "Неверно: силы направлены противоположно, их нужно вычитать, а не складывать.",
+          "explain_ky": "Туура эмес: күчтөр карама-каршы багытталган, аларды кошпой, кемитүү керек."
+        },
+        {
+          "id": "b",
+          "label": "3.0 m/s²",
+          "explain_ru": "Неверно: учтена только сила 30 Н, а вторую пропустили.",
+          "explain_ky": "Туура эмес: 30 Н күч гана эске алынган, экинчиси калып калган."
+        },
+        {
+          "id": "c",
+          "label": "1.0 m/s²",
+          "explain_ru": "Неверно: взята только меньшая сила 10 Н.",
+          "explain_ky": "Туура эмес: кичине 10 Н күч гана алынган."
+        },
+        {
+          "id": "d",
+          "label": "2.0 m/s²",
+          "explain_ru": "Верно: равнодействующая 30 − 10 = 20 Н, и a = 20/10 = 2 м/с².",
+          "explain_ky": "Туура: тең таасир этүүчү күч 30 − 10 = 20 Н, a = 20/10 = 2 м/с²."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Равнодействующая: 30 − 10 = 20 Н вправо.",
+        "По второму закону $a=\\frac{F}{m}=\\frac{20}{10}=2$ м/с²."
+      ],
+      "solution_ky": [
+        "Тең таасир этүүчү күч: 30 − 10 = 20 Н оңго.",
+        "Экинчи мыйзам боюнча $a=\\frac{F}{m}=\\frac{20}{10}=2$ м/с²."
+      ],
+      "terms": [
+        {
+          "en": "net force",
+          "ru": "равнодействующая сила",
+          "ky": "тең таасир этүүчү күч"
+        },
+        {
+          "en": "Newton's second law",
+          "ru": "второй закон Ньютона",
+          "ky": "Ньютондун экинчи мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-002",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "third-law-collision",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A heavy truck and a small car collide head-on. How do the forces that the truck and the car exert on each other compare during the collision?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The truck exerts the larger force because it has more mass",
+          "explain_ru": "Неверно: по третьему закону силы взаимодействия равны по модулю при любых массах.",
+          "explain_ky": "Туура эмес: үчүнчү мыйзам боюнча өз ара аракет күчтөрүнүн модулдары массага карабай барабар."
+        },
+        {
+          "id": "b",
+          "label": "The two forces have equal magnitudes",
+          "explain_ru": "Верно: это пара сил третьего закона Ньютона: равны по модулю и противоположны по направлению.",
+          "explain_ky": "Туура: бул Ньютондун үчүнчү мыйзамындагы күчтөр жубу: модулдары барабар, багыттары карама-каршы."
+        },
+        {
+          "id": "c",
+          "label": "The car exerts the larger force because its acceleration is larger",
+          "explain_ru": "Неверно: большее ускорение легковой машины объясняется её меньшей массой, а не большей силой.",
+          "explain_ky": "Туура эмес: жеңил машинанын чоң ылдамдануусу анын массасы аздыгы менен түшүндүрүлөт, чоң күч менен эмес."
+        },
+        {
+          "id": "d",
+          "label": "It depends on which vehicle was moving faster",
+          "explain_ru": "Неверно: третий закон выполняется при любых скоростях.",
+          "explain_ky": "Туура эмес: үчүнчү мыйзам кандай ылдамдыкта болбосун аткарылат."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Тела действуют друг на друга с силами, равными по модулю и противоположными по направлению.",
+        "Ускорения различаются потому, что $a=F/m$, а массы разные."
+      ],
+      "solution_ky": [
+        "Телолор бири-бирине модулу боюнча барабар, багыты боюнча карама-каршы күчтөр менен аракет этет.",
+        "Ылдамдануулар ар башка, анткени $a=F/m$, ал эми массалар бирдей эмес."
+      ],
+      "terms": [
+        {
+          "en": "Newton's third law",
+          "ru": "третий закон Ньютона",
+          "ky": "Ньютондун үчүнчү мыйзамы"
+        },
+        {
+          "en": "collision",
+          "ru": "столкновение",
+          "ky": "кагылышуу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-003",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "constant-velocity-net-force",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A crate is pushed across a rough horizontal floor by a horizontal force of 50 N and moves at constant velocity. What is the magnitude of the net force on the crate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "50 N",
+          "explain_ru": "Неверно: толкающая сила 50 Н уравновешена трением, а равнодействующая это сумма всех сил.",
+          "explain_ky": "Туура эмес: 50 Н түртүү күчү сүрүлүү менен теңелет, ал эми тең таасир этүүчү күч бардык күчтөрдүн суммасы."
+        },
+        {
+          "id": "b",
+          "label": "100 N",
+          "explain_ru": "Неверно: трение направлено против толчка, поэтому силы не складываются.",
+          "explain_ky": "Туура эмес: сүрүлүү түртүүгө каршы багытталган, ошондуктан күчтөр кошулбайт."
+        },
+        {
+          "id": "c",
+          "label": "0 N",
+          "explain_ru": "Верно: скорость постоянна, ускорение равно нулю, значит, равнодействующая равна нулю.",
+          "explain_ky": "Туура: ылдамдык турактуу, ылдамдануу нөл, демек тең таасир этүүчү күч нөлгө барабар."
+        },
+        {
+          "id": "d",
+          "label": "Equal to the weight of the crate",
+          "explain_ru": "Неверно: сила тяжести уравновешена реакцией пола и не даёт движения по горизонтали.",
+          "explain_ky": "Туура эмес: оордук күчү полдун реакция күчү менен теңелет жана горизонталь боюнча кыймыл бербейт."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Постоянная скорость означает, что ускорение равно нулю.",
+        "По второму закону $F_{net}=ma=0$: сила 50 Н уравновешена трением той же величины."
+      ],
+      "solution_ky": [
+        "Турактуу ылдамдык ылдамдануу нөл экенин билдирет.",
+        "Экинчи мыйзам боюнча $F_{net}=ma=0$: 50 Н күч ошондой эле чоңдуктагы сүрүлүү менен теңелет."
+      ],
+      "terms": [
+        {
+          "en": "net force",
+          "ru": "равнодействующая сила",
+          "ky": "тең таасир этүүчү күч"
+        },
+        {
+          "en": "friction",
+          "ru": "сила трения",
+          "ky": "сүрүлүү күчү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-004",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "perpendicular-forces",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A 2 kg body on a smooth horizontal surface is pulled by two horizontal forces of 6 N and 8 N that act at right angles to each other. What is the magnitude of its acceleration?",
+      "options": [
+        {
+          "id": "a",
+          "label": "5 m/s²",
+          "explain_ru": "Верно: равнодействующая по теореме Пифагора 10 Н, и a = 10/2 = 5 м/с².",
+          "explain_ky": "Туура: Пифагор теоремасы боюнча тең таасир этүүчү 10 Н, a = 10/2 = 5 м/с²."
+        },
+        {
+          "id": "b",
+          "label": "7 m/s²",
+          "explain_ru": "Неверно: перпендикулярные силы складывают по теореме Пифагора, а не как числа 6 + 8.",
+          "explain_ky": "Туура эмес: перпендикуляр күчтөр 6 + 8 деп сандай кошулбайт, Пифагор теоремасы боюнча кошулат."
+        },
+        {
+          "id": "c",
+          "label": "1 m/s²",
+          "explain_ru": "Неверно: вычитать силы можно, только когда они противоположны, а здесь они перпендикулярны.",
+          "explain_ky": "Туура эмес: күчтөрдү кемитүү алар карама-каршы болгондо гана туура, ал эми мында алар перпендикуляр."
+        },
+        {
+          "id": "d",
+          "label": "10 m/s²",
+          "explain_ru": "Неверно: 10 это равнодействующая в ньютонах, её ещё нужно разделить на массу 2 кг.",
+          "explain_ky": "Туура эмес: 10 бул ньютон менен тең таасир этүүчү күч, аны дагы 2 кг массага бөлүү керек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Равнодействующая: $F=\\sqrt{6^2+8^2}=10$ Н.",
+        "$a=\\frac{F}{m}=\\frac{10}{2}=5$ м/с²."
+      ],
+      "solution_ky": [
+        "Тең таасир этүүчү күч: $F=\\sqrt{6^2+8^2}=10$ Н.",
+        "$a=\\frac{F}{m}=\\frac{10}{2}=5$ м/с²."
+      ],
+      "terms": [
+        {
+          "en": "net force",
+          "ru": "равнодействующая сила",
+          "ky": "тең таасир этүүчү күч"
+        },
+        {
+          "en": "perpendicular forces",
+          "ru": "перпендикулярные силы",
+          "ky": "перпендикуляр күчтөр"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-005",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "apparent-weight-lift",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A person of mass 60 kg stands on a scale in a lift that accelerates upward at 2 m/s². Take g = 10 m/s². What force does the scale read?",
+      "options": [
+        {
+          "id": "a",
+          "label": "480 N",
+          "explain_ru": "Неверно: так было бы при ускорении вниз, а здесь ускорение направлено вверх.",
+          "explain_ky": "Туура эмес: ылдамдануу ылдый болсо ушундай болмок, ал эми мында ылдамдануу өйдө багытталган."
+        },
+        {
+          "id": "b",
+          "label": "600 N",
+          "explain_ru": "Неверно: это только сила тяжести: при ускорении вверх реакция опоры больше неё.",
+          "explain_ky": "Туура эмес: бул оордук күчү гана: өйдө ылдамданууда таянычтын реакция күчү андан чоң."
+        },
+        {
+          "id": "c",
+          "label": "120 N",
+          "explain_ru": "Неверно: это только ma, а реакция опоры должна ещё уравновесить силу тяжести.",
+          "explain_ky": "Туура эмес: бул ma гана, таянычтын реакция күчү оордук күчүн да теңеши керек."
+        },
+        {
+          "id": "d",
+          "label": "720 N",
+          "explain_ru": "Верно: N − mg = ma, значит, N = 60·(10 + 2) = 720 Н.",
+          "explain_ky": "Туура: N − mg = ma, демек N = 60·(10 + 2) = 720 Н."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "На человека действуют сила тяжести вниз и реакция весов вверх.",
+        "Второй закон: $N-mg=ma$.",
+        "$N=m(g+a)=60\\cdot12=720$ Н."
+      ],
+      "solution_ky": [
+        "Кишиге ылдый оордук күчү жана өйдө таразанын реакция күчү аракет этет.",
+        "Экинчи мыйзам: $N-mg=ma$.",
+        "$N=m(g+a)=60\\cdot12=720$ Н."
+      ],
+      "terms": [
+        {
+          "en": "normal force",
+          "ru": "сила реакции опоры",
+          "ky": "таянычтын реакция күчү"
+        },
+        {
+          "en": "lift",
+          "ru": "лифт",
+          "ky": "лифт"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42132"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-006",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "third-law-pairs",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A book rests on a table. Which force forms a Newton's third law pair with the weight of the book, that is, with the Earth's gravitational pull on the book?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The normal force of the table on the book",
+          "explain_ru": "Неверно: эта сила и вес действуют на одно тело и уравновешивают друг друга, а пара третьего закона действует на разные тела.",
+          "explain_ky": "Туура эмес: бул күч менен салмак бир эле телого аракет этип, бири-бирин теңдештирет, ал эми үчүнчү мыйзамдын жубу ар башка телолорго аракет этет."
+        },
+        {
+          "id": "b",
+          "label": "The force of the book on the table",
+          "explain_ru": "Неверно: это взаимодействие книги и стола, а не книги и Земли.",
+          "explain_ky": "Туура эмес: бул китеп менен столдун өз ара аракети, китеп менен Жердики эмес."
+        },
+        {
+          "id": "c",
+          "label": "The gravitational pull of the book on the Earth",
+          "explain_ru": "Верно: те же два тела, книга и Земля: силы равны по модулю и противоположны.",
+          "explain_ky": "Туура: ошол эле эки тело, китеп менен Жер: күчтөрдүн модулдары барабар, багыттары карама-каршы."
+        },
+        {
+          "id": "d",
+          "label": "The normal force of the floor on the table",
+          "explain_ru": "Неверно: эта сила действует со стороны пола на стол и к весу книги не относится.",
+          "explain_ky": "Туура эмес: бул күч пол тараптан столго аракет этет, китептин салмагына тиешеси жок."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Пара сил третьего закона действует на два разных взаимодействующих тела.",
+        "Вес книги это притяжение Земли, действующее на книгу. Парная сила: притяжение книгой Земли."
+      ],
+      "solution_ky": [
+        "Үчүнчү мыйзамдагы күчтөр жубу өз ара аракеттешкен эки башка телого аракет этет.",
+        "Китептин салмагы Жердин китепти тартуусу. Жуп күч: китептин Жерди тартуусу."
+      ],
+      "terms": [
+        {
+          "en": "Newton's third law",
+          "ru": "третий закон Ньютона",
+          "ky": "Ньютондун үчүнчү мыйзамы"
+        },
+        {
+          "en": "gravitational force",
+          "ru": "сила тяжести",
+          "ky": "оордук күчү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-007",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "force-mass-scaling",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A force F gives a body of mass m an acceleration a. What acceleration does a force 3F give to a body of mass 2m?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1.5a",
+          "explain_ru": "Верно: a = F/m, поэтому новое ускорение равно 3F/(2m) = 1.5a.",
+          "explain_ky": "Туура: a = F/m, ошондуктан жаңы ылдамдануу 3F/(2m) = 1.5a."
+        },
+        {
+          "id": "b",
+          "label": "6a",
+          "explain_ru": "Неверно: массу нужно поставить в знаменатель, а не умножать на неё.",
+          "explain_ky": "Туура эмес: массаны бөлүүчүгө коюу керек, ага көбөйтүүгө болбойт."
+        },
+        {
+          "id": "c",
+          "label": "0.67a",
+          "explain_ru": "Неверно: множители перепутаны: сила стоит в числителе, масса в знаменателе.",
+          "explain_ky": "Туура эмес: көбөйтүүчүлөр алмашып калган: күч бөлүнүүчүдө, масса бөлүүчүдө турушу керек."
+        },
+        {
+          "id": "d",
+          "label": "3a",
+          "explain_ru": "Неверно: учтено изменение силы, но не массы.",
+          "explain_ky": "Туура эмес: күчтүн өзгөрүшү гана эске алынган, массаныкы эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "$a=\\frac{F}{m}$, поэтому $a_2=\\frac{3F}{2m}=1.5a$."
+      ],
+      "solution_ky": [
+        "$a=\\frac{F}{m}$, ошондуктан $a_2=\\frac{3F}{2m}=1.5a$."
+      ],
+      "terms": [
+        {
+          "en": "Newton's second law",
+          "ru": "второй закон Ньютона",
+          "ky": "Ньютондун экинчи мыйзамы"
+        },
+        {
+          "en": "mass",
+          "ru": "масса",
+          "ky": "масса"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-008",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "force-from-motion",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "A 1000 kg car starts from rest and reaches 20 m/s in 8 s with constant acceleration. What is the magnitude of the net force on it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "8000 N",
+          "explain_ru": "Неверно: массу умножили на время, а нужно на ускорение v/t.",
+          "explain_ky": "Туура эмес: масса убакытка көбөйтүлгөн, ал эми v/t ылдамдануусуна көбөйтүү керек."
+        },
+        {
+          "id": "b",
+          "label": "2.0×10⁴ N",
+          "explain_ru": "Неверно: это произведение массы на скорость, а не сила: ускорение не найдено.",
+          "explain_ky": "Туура эмес: бул массанын ылдамдыкка көбөйтүндүсү, күч эмес: ылдамдануу табылган эмес."
+        },
+        {
+          "id": "c",
+          "label": "400 N",
+          "explain_ru": "Неверно: скорость и время перепутаны: ускорение равно v/t = 20/8, а не t/v.",
+          "explain_ky": "Туура эмес: ылдамдык менен убакыт алмашкан: ылдамдануу v/t = 20/8, t/v эмес."
+        },
+        {
+          "id": "d",
+          "label": "2500 N",
+          "explain_ru": "Верно: a = 20/8 = 2.5 м/с², и F = 1000·2.5 = 2500 Н.",
+          "explain_ky": "Туура: a = 20/8 = 2.5 м/с², F = 1000·2.5 = 2500 Н."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "$a=\\frac{v}{t}=\\frac{20}{8}=2.5$ м/с².",
+        "$F=ma=1000\\cdot2.5=2500$ Н."
+      ],
+      "solution_ky": [
+        "$a=\\frac{v}{t}=\\frac{20}{8}=2.5$ м/с².",
+        "$F=ma=1000\\cdot2.5=2500$ Н."
+      ],
+      "terms": [
+        {
+          "en": "net force",
+          "ru": "равнодействующая сила",
+          "ky": "тең таасир этүүчү күч"
+        },
+        {
+          "en": "Newton's second law",
+          "ru": "второй закон Ньютона",
+          "ky": "Ньютондун экинчи мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-newton-laws-009",
+      "topic_key": "m1-newton-laws",
+      "syllabus_point": "1.2",
+      "skill": "inertia",
+      "difficulty": 1,
+      "pool": "practice",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "A bus brakes suddenly and a standing passenger lurches forward. Which is the best explanation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A forward force acts on the passenger during braking",
+          "explain_ru": "Неверно: вперёд пассажира ничто не толкает: он просто продолжает двигаться.",
+          "explain_ky": "Туура эмес: жүргүнчүнү алга эч нерсе түртпөйт: ал жөн эле кыймылын улантат."
+        },
+        {
+          "id": "b",
+          "label": "The passenger tends to keep moving with the velocity the bus had",
+          "explain_ru": "Верно: это инерция: тело стремится сохранить скорость, которая была у автобуса.",
+          "explain_ky": "Туура: бул инерция: тело автобустун мурунку ылдамдыгын сактап калууга умтулат."
+        },
+        {
+          "id": "c",
+          "label": "The floor of the bus pushes the passenger forward",
+          "explain_ru": "Неверно: сила трения от пола при торможении направлена назад.",
+          "explain_ky": "Туура эмес: тормоздоодо пол тараптан сүрүлүү күчү артка багытталат."
+        },
+        {
+          "id": "d",
+          "label": "The weight of the passenger points forward during braking",
+          "explain_ru": "Неверно: сила тяжести всегда направлена вниз и при торможении не меняется.",
+          "explain_ky": "Туура эмес: оордук күчү дайыма ылдый багытталат, тормоздоодо өзгөрбөйт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "До торможения пассажир двигался вместе с автобусом с той же скоростью.",
+        "Автобус замедляется, а тело пассажира по первому закону стремится сохранить прежнюю скорость."
+      ],
+      "solution_ky": [
+        "Тормоздоого чейин жүргүнчү автобус менен бирдей ылдамдыкта кыймылдаган.",
+        "Автобус жайлайт, ал эми жүргүнчүнүн денеси биринчи мыйзам боюнча мурунку ылдамдыгын сактоого умтулат."
+      ],
+      "terms": [
+        {
+          "en": "inertia",
+          "ru": "инерция",
+          "ky": "инерция"
+        },
+        {
+          "en": "Newton's first law",
+          "ru": "первый закон Ньютона",
+          "ky": "Ньютондун биринчи мыйзамы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

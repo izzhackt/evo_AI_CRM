@@ -66,7 +66,7 @@ describe("«Ошибки»: без вводной, пустое состояни
     expect(screen.getByText("Следующее повторение 17 октября. В банке заданий: 6.")).toBeTruthy();
     expect(screen.queryByText(REVIEW_LEAD)).toBeNull();
     await fireEvent.press(screen.getByTestId("review-to-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 
   it("банк пуст: заголовок пустого состояния и «К темам» остаются, тела «Банк ошибок пуст. Неверные ответы … попадут сюда» нет (владелец 02.12.2026)", async () => {
@@ -76,7 +76,7 @@ describe("«Ошибки»: без вводной, пустое состояни
     expect(screen.queryByText(/попадут сюда/)).toBeNull();
     expect(screen.queryByText(/Следующее повторение/)).toBeNull();
     await fireEvent.press(screen.getByTestId("review-to-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 
   it("банк пуст по-кыргызски: заголовок и кнопка на месте, «Каталар банкы бош…» нет", async () => {
@@ -175,7 +175,7 @@ describe("«Ошибки»: ответ", () => {
     expect(screen.getByTestId("review-done")).toHaveTextContent("Повторение на сегодня закончено");
     expect(screen.getByText("Верно 1 из 1.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("review-done-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
   });
 
   it("срок задания не наступил: текст без слов «Обновите страницу»", async () => {

@@ -320,7 +320,7 @@ describe("итог урока", () => {
     await fireEvent.press(sibling);
     expect(router.replace).toHaveBeenCalledWith({ pathname: "/csca/lesson/[lessonId]", params: { lessonId: "22f0395c-b56d-5da0-8667-adec8f92a4e2" } });
     await fireEvent.press(screen.getByTestId("lesson-to-topics"));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons" } });
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/csca", params: { view: "lessons", subject: "math" } });
     expect(screen.getByTestId("lesson-repeat")).toHaveTextContent("Пройти ещё раз");
   });
 

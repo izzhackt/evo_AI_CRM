@@ -1,0 +1,7 @@
+{
+ "figure_key": "waves-frequency-graph",
+ "view_box": "0 0 420 230",
+ "alt_ru": "График смещения y (см) от координаты x (м): синусоида начинается в нуле и идёт вверх, наибольшее значение 2 см, наименьшее −2 см, ось x пересекает при 1, 2, 3 и 4 м.",
+ "alt_ky": "y жылышуусунун (см) x координатасынан (м) графиги: синусоида нөлдөн башталып өйдө кетет, эң чоң мааниси 2 см, эң кичинеси −2 см, x огун 1, 2, 3 жана 4 метрде кесет.",
+ "alt_en": "Displacement y in cm against position x in m: a sine curve starts at zero going up, has maximum 2 cm and minimum minus 2 cm, and crosses the x axis at 1, 2, 3 and 4 m."
+}

@@ -1,0 +1,7 @@
+{
+ "figure_key": "circuits-emf",
+ "view_box": "0 0 400 264",
+ "alt_ru": "Схема: источник, внутри которого последовательно стоят ЭДС ε и внутреннее сопротивление r, питает внешний резистор R; вольтметр на клеммах источника показывает U = ε минус Ir.",
+ "alt_ky": "Чынжыр: ичинде ЭКК ε менен ички каршылык r удаалаш турган булак тышкы R резисторун азыктандырат; булактын клеммаларындагы вольтметр U = ε минус Ir ди көрсөтөт.",
+ "alt_en": "Circuit: a source with emf ε and internal resistance r in series inside it feeds an external resistor R; a voltmeter across the terminals reads U = ε minus Ir."
+}

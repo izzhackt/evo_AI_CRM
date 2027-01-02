@@ -1,0 +1,613 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-waves-001",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "energy-not-matter",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 35,
+   "figure_key": null,
+   "stem_en": "A cork floats on a lake while a water wave passes under it. Which statement describes the motion of the cork?",
+   "options": [
+    {
+     "id": "a",
+     "label": "It travels across the lake together with the wave",
+     "explain_ru": "Неверно: волна переносит энергию, а не вещество.",
+     "explain_ky": "Туура эмес: толкун затты эмес, энергияны алып өтөт."
+    },
+    {
+     "id": "b",
+     "label": "It stays completely at rest while the wave passes",
+     "explain_ru": "Неверно: волна приводит частицы воды в колебание, и пробка движется вместе с ними.",
+     "explain_ky": "Туура эмес: толкун суунун бөлүкчөлөрүн термелтет, тыгын да алар менен кошо кыймылдайт."
+    },
+    {
+     "id": "c",
+     "label": "It drifts steadily towards the source of the wave",
+     "explain_ru": "Неверно: постоянного сноса к источнику волна не создаёт.",
+     "explain_ky": "Туура эмес: толкун булакты карай туруктуу жылдырбайт."
+    },
+    {
+     "id": "d",
+     "label": "It oscillates about its original position while the wave energy moves on",
+     "explain_ru": "Верно: частицы колеблются около положения равновесия, а дальше уходит только энергия.",
+     "explain_ky": "Туура: бөлүкчөлөр тең салмактуулук абалынын тегерегинде термелет, алга энергия гана кетет."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Волна это перенос колебания и энергии.",
+    "Частицы среды не уходят вместе с волной.",
+    "Пробка колеблется около прежнего места."
+   ],
+   "solution_ky": [
+    "Толкун термелүүнү жана энергияны ташыйт.",
+    "Чөйрөнүн бөлүкчөлөрү толкун менен кетпейт.",
+    "Тыгын мурунку ордунун тегерегинде термелет."
+   ],
+   "terms": [
+    {
+     "en": "wave",
+     "ru": "волна",
+     "ky": "толкун"
+    },
+    {
+     "en": "cork",
+     "ru": "пробка",
+     "ky": "тыгын"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42248"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-002",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "wave-speed",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 40,
+   "figure_key": null,
+   "stem_en": "A wave has a frequency of 5.0 Hz and a wavelength of 0.40 m. What is its speed?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.08 m/s",
+     "explain_ru": "Неверно: длину волны разделили на частоту, а нужно умножить.",
+     "explain_ky": "Туура эмес: толкун узундугу жыштыкка бөлүнгөн, ал эми көбөйтүү керек."
+    },
+    {
+     "id": "b",
+     "label": "2.0 m/s",
+     "explain_ru": "Верно: $v = \\lambda f = 0.40\\cdot 5.0 = 2.0$ м/с.",
+     "explain_ky": "Туура: $v = \\lambda f = 0.40\\cdot 5.0 = 2.0$ м/с."
+    },
+    {
+     "id": "c",
+     "label": "5.4 m/s",
+     "explain_ru": "Неверно: величины сложили, а их нужно перемножить.",
+     "explain_ky": "Туура эмес: чоңдуктар кошулган, аларды көбөйтүү керек."
+    },
+    {
+     "id": "d",
+     "label": "12.5 m/s",
+     "explain_ru": "Неверно: частоту разделили на длину волны.",
+     "explain_ky": "Туура эмес: жыштык толкун узундугуна бөлүнгөн."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "$v = \\lambda f$.",
+    "$v = 0.40\\cdot 5.0 = 2.0$ м/с."
+   ],
+   "solution_ky": [
+    "$v = \\lambda f$.",
+    "$v = 0.40\\cdot 5.0 = 2.0$ м/с."
+   ],
+   "terms": [
+    {
+     "en": "frequency",
+     "ru": "частота",
+     "ky": "жыштык"
+    },
+    {
+     "en": "wavelength",
+     "ru": "длина волны",
+     "ky": "толкун узундугу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42248"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-003",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "boundary-frequency",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A sound wave passes from air into water. Which quantity of the wave stays the same?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Frequency",
+     "explain_ru": "Верно: частоту задаёт источник, и на границе сред она не меняется.",
+     "explain_ky": "Туура: жыштыкты булак берет жана чөйрөлөрдүн чегинде ал өзгөрбөйт."
+    },
+    {
+     "id": "b",
+     "label": "Speed",
+     "explain_ru": "Неверно: в воде звук распространяется намного быстрее, чем в воздухе.",
+     "explain_ky": "Туура эмес: үн сууда абага караганда алда канча тез таралат."
+    },
+    {
+     "id": "c",
+     "label": "Wavelength",
+     "explain_ru": "Неверно: при той же частоте и большей скорости длина волны увеличивается.",
+     "explain_ky": "Туура эмес: жыштык бирдей, ылдамдык чоң болгондо толкун узундугу узарат."
+    },
+    {
+     "id": "d",
+     "label": "Amplitude",
+     "explain_ru": "Неверно: часть энергии отражается на границе, поэтому амплитуда меняется.",
+     "explain_ky": "Туура эмес: энергиянын бир бөлүгү чектен чагылат, ошондуктан амплитуда өзгөрөт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "На границе сред колебания частиц происходят с частотой источника.",
+    "Скорость звука в воде другая, поэтому меняется длина волны.",
+    "Частота остаётся прежней."
+   ],
+   "solution_ky": [
+    "Чөйрөлөрдүн чегинде бөлүкчөлөр булактын жыштыгы менен термелет.",
+    "Суудагы үндүн ылдамдыгы башка, ошондуктан толкун узундугу өзгөрөт.",
+    "Жыштык мурдагыдай калат."
+   ],
+   "terms": [
+    {
+     "en": "sound",
+     "ru": "звук",
+     "ky": "үн"
+    },
+    {
+     "en": "boundary",
+     "ru": "граница сред",
+     "ky": "чөйрөлөрдүн чеги"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42256"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-004",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "frequency-from-graph",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": "waves-frequency-graph",
+   "stem_en": "The graph shows the shape of a wave at one instant. The wave speed is 4.0 m/s. What is the frequency of the wave?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.50 Hz",
+     "explain_ru": "Неверно: это $\\frac{\\lambda}{v} = 0.50$ с, то есть период в секундах, а не частота.",
+     "explain_ky": "Туура эмес: бул $\\frac{\\lambda}{v} = 0.50$ с, башкача айтканда мезгил (секунд менен), жыштык эмес."
+    },
+    {
+     "id": "b",
+     "label": "4.0 Hz",
+     "explain_ru": "Неверно: за длину волны приняли расстояние между соседними нулями, а это половина волны.",
+     "explain_ky": "Туура эмес: коңшу нөлдөрдүн аралыгы толкун узундугу деп алынган, ал эми бул жарым толкун."
+    },
+    {
+     "id": "c",
+     "label": "8.0 Hz",
+     "explain_ru": "Неверно: скорость умножили на длину волны, а нужно разделить.",
+     "explain_ky": "Туура эмес: ылдамдык толкун узундугуна көбөйтүлгөн, ал эми бөлүү керек."
+    },
+    {
+     "id": "d",
+     "label": "2.0 Hz",
+     "explain_ru": "Верно: по графику $\\lambda = 2.0$ м, поэтому $f = \\frac{v}{\\lambda} = 2.0$ Гц.",
+     "explain_ky": "Туура: графикте $\\lambda = 2.0$ м, ошондуктан $f = \\frac{v}{\\lambda} = 2.0$ Гц."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Полная волна на графике занимает 2.0 м: $\\lambda = 2.0$ м.",
+    "$f = \\frac{v}{\\lambda}$.",
+    "$f = \\frac{4.0}{2.0} = 2.0$ Гц."
+   ],
+   "solution_ky": [
+    "Графикте толук толкун 2.0 м аралыкты ээлейт: $\\lambda = 2.0$ м.",
+    "$f = \\frac{v}{\\lambda}$.",
+    "$f = \\frac{4.0}{2.0} = 2.0$ Гц."
+   ],
+   "terms": [
+    {
+     "en": "graph",
+     "ru": "график",
+     "ky": "график"
+    },
+    {
+     "en": "wavelength",
+     "ru": "длина волны",
+     "ky": "толкун узундугу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42248"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-005",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "particle-direction",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": "waves-particle-motion",
+   "stem_en": "The graph shows a transverse wave at one instant. The wave is travelling in the +x direction. In which direction is the particle at point P moving at this instant?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Up",
+     "explain_ru": "Неверно: вверх движутся частицы на переднем склоне горба, где график убывает.",
+     "explain_ky": "Туура эмес: өйдө жылган бөлүкчөлөр өркөчтүн алдыңкы капталында, график азайган жерде болот."
+    },
+    {
+     "id": "b",
+     "label": "To the right",
+     "explain_ru": "Неверно: частицы поперечной волны не движутся вдоль направления волны.",
+     "explain_ky": "Туура эмес: туурасынан толкундун бөлүкчөлөрү толкундун багыты боюнча жылбайт."
+    },
+    {
+     "id": "c",
+     "label": "Down",
+     "explain_ru": "Верно: через мгновение в точку P придёт смещение, которое сейчас левее, а оно ниже.",
+     "explain_ky": "Туура: бир аздан кийин P чекитине азыр сол жакта турган жылышуу келет, ал эми ал төмөнүрөөк."
+    },
+    {
+     "id": "d",
+     "label": "To the left",
+     "explain_ru": "Неверно: частицы не движутся горизонтально, они колеблются поперёк волны.",
+     "explain_ky": "Туура эмес: бөлүкчөлөр горизонталь жылбайт, толкунга туурасынан термелет."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Волна сдвигается вправо, не меняя формы.",
+    "Через мгновение в P окажется смещение, которое сейчас чуть левее P.",
+    "Левее P график ниже, значит частица P движется вниз."
+   ],
+   "solution_ky": [
+    "Толкун формасын өзгөртпөй оңго жылат.",
+    "Бир аздан кийин P чекитинде азыр P чекитинин бир аз сол жагындагы жылышуу болот.",
+    "P чекитинин сол жагында график төмөн, демек P бөлүкчөсү ылдый жылат."
+   ],
+   "terms": [
+    {
+     "en": "transverse wave",
+     "ru": "поперечная волна",
+     "ky": "туурасынан толкун"
+    },
+    {
+     "en": "particle",
+     "ru": "частица",
+     "ky": "бөлүкчө"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42248"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-006",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "longitudinal-wave",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 35,
+   "figure_key": null,
+   "stem_en": "Which of the following is a longitudinal wave?",
+   "options": [
+    {
+     "id": "a",
+     "label": "A wave on a plucked guitar string",
+     "explain_ru": "Неверно: частицы струны колеблются поперёк струны, это поперечная волна.",
+     "explain_ky": "Туура эмес: кылдын бөлүкчөлөрү кылга туурасынан термелет, бул туурасынан толкун."
+    },
+    {
+     "id": "b",
+     "label": "A sound wave in air",
+     "explain_ru": "Верно: частицы воздуха колеблются вдоль направления распространения звука.",
+     "explain_ky": "Туура: абанын бөлүкчөлөрү үндүн таралуу багыты боюнча термелет."
+    },
+    {
+     "id": "c",
+     "label": "A light wave",
+     "explain_ru": "Неверно: свет это поперечная электромагнитная волна.",
+     "explain_ky": "Туура эмес: жарык туурасынан электромагниттик толкун."
+    },
+    {
+     "id": "d",
+     "label": "A wave made by shaking a rope up and down",
+     "explain_ru": "Неверно: верёвка колеблется перпендикулярно направлению волны.",
+     "explain_ky": "Туура эмес: жип толкундун багытына перпендикуляр термелет."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "В продольной волне частицы колеблются вдоль направления волны.",
+    "Так распространяется звук в воздухе: сгущения и разрежения.",
+    "Остальные примеры поперечные."
+   ],
+   "solution_ky": [
+    "Узунунан толкунда бөлүкчөлөр толкундун багыты боюнча термелет.",
+    "Абадагы үн ушинтип таралат: коюлуу жана суюлуу аймактары.",
+    "Калган мисалдар туурасынан толкундар."
+   ],
+   "terms": [
+    {
+     "en": "longitudinal wave",
+     "ru": "продольная волна",
+     "ky": "узунунан толкун"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42248"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-007",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "path-difference",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "Two loudspeakers emit sound of wavelength 2.0 m in phase. A listener is 10 m from one speaker and 13 m from the other. What kind of interference occurs at the listener's position?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Destructive, because the path difference is 1.5 wavelengths",
+     "explain_ru": "Верно: разность хода 3 м это полторы длины волны, волны приходят в противофазе.",
+     "explain_ky": "Туура: 3 м жол айырмасы бир жарым толкун узундугу, толкундар карама-каршы фазада келет."
+    },
+    {
+     "id": "b",
+     "label": "Constructive, because the path difference is 1.5 wavelengths",
+     "explain_ru": "Неверно: полуцелое число длин волн даёт ослабление.",
+     "explain_ky": "Туура эмес: жарым бүтүн сандагы толкун узундугу алсыратууну берет."
+    },
+    {
+     "id": "c",
+     "label": "Constructive, because the path difference is 3 wavelengths",
+     "explain_ru": "Неверно: 3 это разность хода в метрах, а длина волны 2.0 м.",
+     "explain_ky": "Туура эмес: 3 бул метр менен жол айырмасы, ал эми толкун узундугу 2.0 м."
+    },
+    {
+     "id": "d",
+     "label": "No interference, because the sum of the distances is not a whole number of wavelengths",
+     "explain_ru": "Неверно: вид интерференции определяет разность расстояний, а не их сумма.",
+     "explain_ky": "Туура эмес: интерференциянын түрүн аралыктардын суммасы эмес, айырмасы аныктайт."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Разность хода: $\\Delta r = 13 - 10 = 3$ м.",
+    "$\\frac{\\Delta r}{\\lambda} = \\frac{3}{2.0} = 1.5$.",
+    "Полуцелое число длин волн означает ослабление."
+   ],
+   "solution_ky": [
+    "Жол айырмасы: $\\Delta r = 13 - 10 = 3$ м.",
+    "$\\frac{\\Delta r}{\\lambda} = \\frac{3}{2.0} = 1.5$.",
+    "Жарым бүтүн сандагы толкун узундугу алсыратууну билдирет."
+   ],
+   "terms": [
+    {
+     "en": "interference",
+     "ru": "интерференция",
+     "ky": "интерференция"
+    },
+    {
+     "en": "path difference",
+     "ru": "разность хода",
+     "ky": "жол айырмасы"
+    },
+    {
+     "en": "in phase",
+     "ru": "в одной фазе",
+     "ky": "бир фазада"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42249"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-008",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "standing-wave",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A string 1.2 m long is fixed at both ends. A standing wave with three loops is set up on it. What is the wavelength of the wave?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.40 m",
+     "explain_ru": "Неверно: это длина одной петли, а в длину волны входят две петли.",
+     "explain_ky": "Туура эмес: бул бир илмектин узундугу, ал эми толкун узундугуна эки илмек кирет."
+    },
+    {
+     "id": "b",
+     "label": "2.4 m",
+     "explain_ru": "Неверно: это длина волны основного тона, с одной петлёй.",
+     "explain_ky": "Туура эмес: бул бир илмектүү негизги тондун толкун узундугу."
+    },
+    {
+     "id": "c",
+     "label": "0.80 m",
+     "explain_ru": "Верно: в струну укладываются три полуволны: $\\frac{3\\lambda}{2} = 1.2$ м, $\\lambda = 0.80$ м.",
+     "explain_ky": "Туура: кылга толкун узундугунун жарымы үч жолу батат: $\\frac{3\\lambda}{2} = 1.2$ м, $\\lambda = 0.80$ м."
+    },
+    {
+     "id": "d",
+     "label": "3.6 m",
+     "explain_ru": "Неверно: длину струны умножили на число петель.",
+     "explain_ky": "Туура эмес: кылдын узундугу илмектердин санына көбөйтүлгөн."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Каждая петля стоячей волны равна половине длины волны.",
+    "$3\\cdot \\frac{\\lambda}{2} = 1.2$ м.",
+    "$\\lambda = 0.80$ м."
+   ],
+   "solution_ky": [
+    "Туруучу толкундун ар бир илмеги толкун узундугунун жарымына барабар.",
+    "$3\\cdot \\frac{\\lambda}{2} = 1.2$ м.",
+    "$\\lambda = 0.80$ м."
+   ],
+   "terms": [
+    {
+     "en": "standing wave",
+     "ru": "стоячая волна",
+     "ky": "туруучу толкун"
+    },
+    {
+     "en": "loop",
+     "ru": "петля (пучность)",
+     "ky": "илмек"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42249"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-waves-009",
+   "topic_key": "m1-waves",
+   "syllabus_point": "1.6",
+   "skill": "travel-time",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": null,
+   "stem_en": "A point on a rope completes 10 oscillations in 4.0 s, and neighbouring crests are 1.5 m apart. How long does it take the wave to travel 30 m along the rope?",
+   "options": [
+    {
+     "id": "a",
+     "label": "12 s",
+     "explain_ru": "Неверно: частоту 2.5 Гц приняли за скорость волны.",
+     "explain_ky": "Туура эмес: 2.5 Гц жыштык толкундун ылдамдыгы деп алынган."
+    },
+    {
+     "id": "b",
+     "label": "8.0 s",
+     "explain_ru": "Верно: $f = 2.5$ Гц, $v = \\lambda f = 3.75$ м/с, поэтому $t = \\frac{30}{3.75} = 8.0$ с.",
+     "explain_ky": "Туура: $f = 2.5$ Гц, $v = \\lambda f = 3.75$ м/с, ошондуктан $t = \\frac{30}{3.75} = 8.0$ с."
+    },
+    {
+     "id": "c",
+     "label": "20 s",
+     "explain_ru": "Неверно: длину волны 1.5 м приняли за скорость.",
+     "explain_ky": "Туура эмес: 1.5 м толкун узундугу ылдамдык деп алынган."
+    },
+    {
+     "id": "d",
+     "label": "50 s",
+     "explain_ru": "Неверно: периодом назвали 2.5 с, то есть отношение перевернули.",
+     "explain_ky": "Туура эмес: мезгил 2.5 с деп алынган, башкача айтканда катыш тескери коюлган."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Частота: $f = \\frac{10}{4.0} = 2.5$ Гц.",
+    "Скорость: $v = \\lambda f = 1.5\\cdot 2.5 = 3.75$ м/с.",
+    "Время: $t = \\frac{30}{3.75} = 8.0$ с."
+   ],
+   "solution_ky": [
+    "Жыштык: $f = \\frac{10}{4.0} = 2.5$ Гц.",
+    "Ылдамдык: $v = \\lambda f = 1.5\\cdot 2.5 = 3.75$ м/с.",
+    "Убакыт: $t = \\frac{30}{3.75} = 8.0$ с."
+   ],
+   "terms": [
+    {
+     "en": "oscillation",
+     "ru": "колебание",
+     "ky": "термелүү"
+    },
+    {
+     "en": "crest",
+     "ru": "горб (гребень)",
+     "ky": "толкундун өркөчү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  }
+ ]
+}

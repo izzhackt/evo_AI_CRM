@@ -1,0 +1,636 @@
+{
+ "schema": "evo.csca.science.items/0.1",
+ "items": [
+  {
+   "item_key": "csca-physics-work-energy-001",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "zero-work",
+   "difficulty": 1,
+   "pool": "lesson",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A man carries a 10 kg suitcase and walks 20 m along a level floor at constant speed. How much work is done on the suitcase by the upward force of the man's hand? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "2000 J",
+     "explain_ru": "Неверно: это 100 Н умножить на 20 м, но сила руки направлена вверх, а перемещение горизонтально.",
+     "explain_ky": "Туура эмес: бул 100 Н күчтү 20 м аралыкка көбөйтүү, бирок колдун күчү өйдө, ал эми орун которуу горизонталдуу."
+    },
+    {
+     "id": "b",
+     "label": "200 J",
+     "explain_ru": "Неверно: массу 10 кг умножили на 20 м. Масса не является силой, а при угле 90° работа всё равно нуль.",
+     "explain_ky": "Туура эмес: 10 кг масса 20 м аралыкка көбөйтүлгөн. Масса күч эмес, ал эми бурч 90° болгондо жумуш баары бир нөлгө барабар."
+    },
+    {
+     "id": "c",
+     "label": "0 J",
+     "explain_ru": "Верно: сила направлена вверх, перемещение горизонтальное, угол 90°, поэтому работа равна нулю.",
+     "explain_ky": "Туура: күч өйдө, орун которуу горизонталдуу, бурч 90°, ошондуктан жумуш нөлгө барабар."
+    },
+    {
+     "id": "d",
+     "label": "100 J",
+     "explain_ru": "Неверно: 100 это вес чемодана в ньютонах, а не работа. Сила перпендикулярна перемещению.",
+     "explain_ky": "Туура эмес: 100 бул чемодандын ньютон менен салмагы, жумуш эмес. Күч орун которууга перпендикуляр."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Сила руки направлена вертикально вверх, а перемещение горизонтально: угол $90^\\circ$.",
+    "Работа $W = Fs\\cos\\theta$, а $\\cos 90^\\circ = 0$.",
+    "Работа равна 0 Дж, как бы далеко ни шёл человек."
+   ],
+   "solution_ky": [
+    "Колдун күчү вертикалдуу өйдө, ал эми орун которуу горизонталдуу: бурч $90^\\circ$.",
+    "Жумуш $W = Fs\\cos\\theta$, ал эми $\\cos 90^\\circ = 0$.",
+    "Адам канча алыс барбасын, жумуш 0 Дж."
+   ],
+   "terms": [
+    {
+     "en": "work",
+     "ru": "работа",
+     "ky": "жумуш"
+    },
+    {
+     "en": "perpendicular",
+     "ru": "перпендикулярный",
+     "ky": "перпендикуляр"
+    },
+    {
+     "en": "displacement",
+     "ru": "перемещение",
+     "ky": "орун которуу"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42146"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-002",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "work-at-angle",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A force of 20 N pulls a box 5.0 m along a horizontal floor. The force is directed at 60° above the horizontal. How much work does this force do on the box?",
+   "options": [
+    {
+     "id": "a",
+     "label": "100 J",
+     "explain_ru": "Неверно: это $Fs$ без косинуса. Работу совершает только составляющая силы вдоль перемещения.",
+     "explain_ky": "Туура эмес: бул косинуссуз $Fs$. Жумушту күчтүн орун которуу боюнча гана түзүүчүсү аткарат."
+    },
+    {
+     "id": "b",
+     "label": "50 J",
+     "explain_ru": "Верно: $W = Fs\\cos 60^\\circ = 20 \\cdot 5.0 \\cdot 0.5 = 50$ Дж.",
+     "explain_ky": "Туура: $W = Fs\\cos 60^\\circ = 20 \\cdot 5.0 \\cdot 0.5 = 50$ Дж."
+    },
+    {
+     "id": "c",
+     "label": "87 J",
+     "explain_ru": "Неверно: взят синус, а вдоль горизонтального перемещения берут косинус угла с горизонталью.",
+     "explain_ky": "Туура эмес: синус алынган, ал эми горизонталдуу орун которуу боюнча горизонт менен түзүлгөн бурчтун косинусу алынат."
+    },
+    {
+     "id": "d",
+     "label": "200 J",
+     "explain_ru": "Неверно: на косинус нужно умножать, а не делить.",
+     "explain_ky": "Туура эмес: косинуска көбөйтүү керек, бөлүү эмес."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Угол между силой и перемещением равен $60^\\circ$.",
+    "$W = Fs\\cos\\theta = 20 \\cdot 5.0 \\cdot 0.5$.",
+    "$W = 50$ Дж."
+   ],
+   "solution_ky": [
+    "Күч менен орун которуунун ортосундагы бурч $60^\\circ$.",
+    "$W = Fs\\cos\\theta = 20 \\cdot 5.0 \\cdot 0.5$.",
+    "$W = 50$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "work",
+     "ru": "работа",
+     "ky": "жумуш"
+    },
+    {
+     "en": "force component",
+     "ru": "составляющая силы",
+     "ky": "күчтүн түзүүчүсү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42146"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-003",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "work-energy-theorem",
+   "difficulty": 2,
+   "pool": "lesson",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A 2.0 kg block slides on a horizontal surface. Its speed increases from 3.0 m/s to 5.0 m/s. What is the net work done on the block?",
+   "options": [
+    {
+     "id": "a",
+     "label": "4.0 J",
+     "explain_ru": "Неверно: в квадрат возвели разность скоростей, а нужно брать разность квадратов скоростей.",
+     "explain_ky": "Туура эмес: ылдамдыктардын айырмасы квадратка көтөрүлгөн, ал эми квадраттардын айырмасын алуу керек."
+    },
+    {
+     "id": "b",
+     "label": "25 J",
+     "explain_ru": "Неверно: это только конечная кинетическая энергия. Из неё нужно вычесть начальную, 9 Дж.",
+     "explain_ky": "Туура эмес: бул акыркы кинетикалык энергия гана. Андан баштапкы 9 Дж энергияны кемитүү керек."
+    },
+    {
+     "id": "c",
+     "label": "32 J",
+     "explain_ru": "Неверно: пропущен множитель одна вторая в формуле кинетической энергии.",
+     "explain_ky": "Туура эмес: кинетикалык энергиянын формуласындагы экиден бир көбөйтүүчүсү калтырылган."
+    },
+    {
+     "id": "d",
+     "label": "16 J",
+     "explain_ru": "Верно: изменение кинетической энергии равно 25 Дж минус 9 Дж, то есть 16 Дж.",
+     "explain_ky": "Туура: кинетикалык энергиянын өзгөрүшү 25 Дж минус 9 Дж, башкача айтканда 16 Дж."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Начальная энергия: $\\frac{1}{2}\\cdot 2.0\\cdot 3.0^2 = 9$ Дж.",
+    "Конечная энергия: $\\frac{1}{2}\\cdot 2.0\\cdot 5.0^2 = 25$ Дж.",
+    "По теореме о кинетической энергии $W = 25 - 9 = 16$ Дж."
+   ],
+   "solution_ky": [
+    "Баштапкы энергия: $\\frac{1}{2}\\cdot 2.0\\cdot 3.0^2 = 9$ Дж.",
+    "Акыркы энергия: $\\frac{1}{2}\\cdot 2.0\\cdot 5.0^2 = 25$ Дж.",
+    "Кинетикалык энергия жөнүндө теорема боюнча $W = 25 - 9 = 16$ Дж."
+   ],
+   "terms": [
+    {
+     "en": "net work",
+     "ru": "работа равнодействующей",
+     "ky": "тең таасир этүүчү күчтүн жумушу"
+    },
+    {
+     "en": "kinetic energy",
+     "ru": "кинетическая энергия",
+     "ky": "кинетикалык энергия"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42147"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-004",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "sign-of-work",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "A car moving east brakes with its wheels locked and slides, slowing down. Which statement about the work done on the car by the friction force is correct?",
+   "options": [
+    {
+     "id": "a",
+     "label": "The work is negative, because friction is opposite to the displacement",
+     "explain_ru": "Верно: угол между силой трения и перемещением 180°, косинус равен −1.",
+     "explain_ky": "Туура: сүрүлүү күчү менен орун которуунун ортосундагы бурч 180°, косинус −1 болот."
+    },
+    {
+     "id": "b",
+     "label": "The work is positive, because the car keeps moving east",
+     "explain_ru": "Неверно: знак работы зависит от угла между силой и перемещением, а не от стороны света.",
+     "explain_ky": "Туура эмес: жумуштун белгиси күч менен орун которуунун ортосундагы бурчка көз каранды, дүйнө тарабына эмес."
+    },
+    {
+     "id": "c",
+     "label": "The work is zero, because the friction force is horizontal",
+     "explain_ru": "Неверно: нулю равна работа силы, перпендикулярной перемещению, а трение направлено вдоль движения.",
+     "explain_ky": "Туура эмес: орун которууга перпендикуляр күчтүн жумушу гана нөл, ал эми сүрүлүү кыймыл сызыгы боюнча багытталган."
+    },
+    {
+     "id": "d",
+     "label": "The work is zero, because the car is slowing down",
+     "explain_ru": "Неверно: замедление как раз означает, что трение забирает кинетическую энергию отрицательной работой.",
+     "explain_ky": "Туура эмес: жайлоо сүрүлүү терс жумуш аткарып, кинетикалык энергияны алып жатканын билдирет."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "Машина движется на восток, а сила трения направлена на запад.",
+    "Угол между силой и перемещением $180^\\circ$, поэтому $W = -Fs$.",
+    "Работа отрицательна: кинетическая энергия уменьшается."
+   ],
+   "solution_ky": [
+    "Машина чыгышка жылат, ал эми сүрүлүү күчү батышка багытталган.",
+    "Күч менен орун которуунун ортосундагы бурч $180^\\circ$, ошондуктан $W = -Fs$.",
+    "Жумуш терс: кинетикалык энергия азаят."
+   ],
+   "terms": [
+    {
+     "en": "friction force",
+     "ru": "сила трения",
+     "ky": "сүрүлүү күчү"
+    },
+    {
+     "en": "negative work",
+     "ru": "отрицательная работа",
+     "ky": "терс жумуш"
+    },
+    {
+     "en": "to brake",
+     "ru": "тормозить",
+     "ky": "тормоздоо"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-005",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "average-power",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 60,
+   "figure_key": null,
+   "stem_en": "A crane lifts a 300 kg load vertically at constant speed through a height of 12 m in 20 s. What is the average useful power of the crane? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "0.18 kW",
+     "explain_ru": "Неверно: работу посчитали как массу на высоту без g. Сила, поднимающая груз, равна весу 3000 Н.",
+     "explain_ky": "Туура эмес: жумушта g эске алынбай, масса жолу бийиктик эсептелген. Жүктү көтөргөн күч салмакка барабар, ал 3000 Н."
+    },
+    {
+     "id": "b",
+     "label": "1.8 kW",
+     "explain_ru": "Верно: $P = \\frac{mgh}{t} = \\frac{300\\cdot 10\\cdot 12}{20} = 1800$ Вт, то есть 1.8 кВт.",
+     "explain_ky": "Туура: $P = \\frac{mgh}{t} = \\frac{300\\cdot 10\\cdot 12}{20} = 1800$ Вт, башкача айтканда 1.8 кВт."
+    },
+    {
+     "id": "c",
+     "label": "36 kW",
+     "explain_ru": "Неверно: 36 000 Дж это работа, а не мощность. Работу нужно разделить на время.",
+     "explain_ky": "Туура эмес: 36 000 Дж бул жумуш, кубаттуулук эмес. Жумушту убакытка бөлүү керек."
+    },
+    {
+     "id": "d",
+     "label": "0.15 kW",
+     "explain_ru": "Неверно: вес 3000 Н разделили на время 20 с, а высоту пропустили.",
+     "explain_ky": "Туура эмес: 3000 Н салмак 20 с убакытка бөлүнгөн, бийиктик калтырылган."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Груз поднимают с постоянной скоростью силой, равной весу: $mg = 3000$ Н.",
+    "Работа: $W = mgh = 3000\\cdot 12 = 36000$ Дж.",
+    "Средняя мощность: $P = \\frac{W}{t} = \\frac{36000}{20} = 1800$ Вт, то есть 1.8 кВт."
+   ],
+   "solution_ky": [
+    "Жүк туруктуу ылдамдык менен салмакка барабар күч менен көтөрүлөт: $mg = 3000$ Н.",
+    "Жумуш: $W = mgh = 3000\\cdot 12 = 36000$ Дж.",
+    "Орточо кубаттуулук: $P = \\frac{W}{t} = \\frac{36000}{20} = 1800$ Вт, башкача айтканда 1.8 кВт."
+   ],
+   "terms": [
+    {
+     "en": "average power",
+     "ru": "средняя мощность",
+     "ky": "орточо кубаттуулук"
+    },
+    {
+     "en": "load",
+     "ru": "груз",
+     "ky": "жүк"
+    },
+    {
+     "en": "to lift",
+     "ru": "поднимать",
+     "ky": "көтөрүү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42152"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-006",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "power-acceleration",
+   "difficulty": 3,
+   "pool": "practice",
+   "est_seconds": 100,
+   "figure_key": null,
+   "stem_en": "A 1500 kg car accelerates on a level road while its engine delivers a constant useful power of 45 kW. The total resistive force is 750 N. What is the acceleration of the car at the instant its speed is 15 m/s?",
+   "options": [
+    {
+     "id": "a",
+     "label": "0 m/s²",
+     "explain_ru": "Неверно: постоянная мощность не означает постоянную скорость. При 15 м/с тяга больше сопротивления.",
+     "explain_ky": "Туура эмес: туруктуу кубаттуулук туруктуу ылдамдык дегенди билдирбейт. 15 м/с ылдамдыкта тартуу күчү каршылыктан чоң."
+    },
+    {
+     "id": "b",
+     "label": "2.0 m/s²",
+     "explain_ru": "Неверно: не учтена сила сопротивления 750 Н.",
+     "explain_ky": "Туура эмес: 750 Н каршылык күчү эске алынган эмес."
+    },
+    {
+     "id": "c",
+     "label": "2.5 m/s²",
+     "explain_ru": "Неверно: силу сопротивления прибавили к тяге, а она направлена против движения.",
+     "explain_ky": "Туура эмес: каршылык күчү тартуу күчүнө кошулган, бирок ал кыймылга каршы багытталган."
+    },
+    {
+     "id": "d",
+     "label": "1.5 m/s²",
+     "explain_ru": "Верно: тяга $\\frac{45000}{15} = 3000$ Н, поэтому $a = \\frac{3000-750}{1500} = 1.5$ м/с².",
+     "explain_ky": "Туура: тартуу күчү $\\frac{45000}{15} = 3000$ Н, ошондуктан $a = \\frac{3000-750}{1500} = 1.5$ м/с²."
+    }
+   ],
+   "answer_index": 3,
+   "solution_ru": [
+    "Тяга из $P = Fv$: $F = \\frac{45000}{15} = 3000$ Н.",
+    "Равнодействующая: $3000 - 750 = 2250$ Н.",
+    "Ускорение: $a = \\frac{2250}{1500} = 1.5$ м/с²."
+   ],
+   "solution_ky": [
+    "$P = Fv$ формуласынан тартуу күчү: $F = \\frac{45000}{15} = 3000$ Н.",
+    "Тең таасир этүүчү күч: $3000 - 750 = 2250$ Н.",
+    "Ылдамдануу: $a = \\frac{2250}{1500} = 1.5$ м/с²."
+   ],
+   "terms": [
+    {
+     "en": "useful power",
+     "ru": "полезная мощность",
+     "ky": "пайдалуу кубаттуулук"
+    },
+    {
+     "en": "resistive force",
+     "ru": "сила сопротивления",
+     "ky": "каршылык күчү"
+    },
+    {
+     "en": "driving force",
+     "ru": "сила тяги",
+     "ky": "тартуу күчү"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-007",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "force-graph-work",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 90,
+   "figure_key": "work-energy-force-graph",
+   "stem_en": "A 5.0 kg block on a smooth horizontal surface starts to move from x = 0 with negligible speed. The graph shows the only horizontal force F acting on it as a function of its position x. What is the speed of the block at x = 5.0 m?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2.8 m/s",
+     "explain_ru": "Неверно: пропущен множитель одна вторая в кинетической энергии, получено $v^2 = 8$.",
+     "explain_ky": "Туура эмес: кинетикалык энергиядагы экиден бир көбөйтүүчүсү калтырылып, $v^2 = 8$ чыккан."
+    },
+    {
+     "id": "b",
+     "label": "4.5 m/s",
+     "explain_ru": "Неверно: площадь посчитана как 10 Н на 5 м, но на первых 2 м сила растёт, и там треугольник.",
+     "explain_ky": "Туура эмес: аянт 10 Н жолу 5 м деп эсептелген, бирок алгачкы 2 м аралыкта күч өсөт, ал жерде үч бурчтук."
+    },
+    {
+     "id": "c",
+     "label": "4.0 m/s",
+     "explain_ru": "Верно: площадь под графиком 10 + 30 = 40 Дж, а $40 = 2.5v^2$ даёт $v = 4.0$ м/с.",
+     "explain_ky": "Туура: графиктин астындагы аянт 10 + 30 = 40 Дж, ал эми $40 = 2.5v^2$ барабардыгынан $v = 4.0$ м/с."
+    },
+    {
+     "id": "d",
+     "label": "3.5 m/s",
+     "explain_ru": "Неверно: учтён только участок с постоянной силой, 30 Дж, а треугольник пропущен.",
+     "explain_ky": "Туура эмес: туруктуу күч болгон бөлүк, 30 Дж гана эсепке алынып, үч бурчтук калтырылган."
+    }
+   ],
+   "answer_index": 2,
+   "solution_ru": [
+    "Работа силы равна площади под графиком: треугольник $\\frac{1}{2}\\cdot 2\\cdot 10 = 10$ Дж.",
+    "Прямоугольник от 2 до 5 м: $10\\cdot 3 = 30$ Дж, всего 40 Дж.",
+    "Из $\\frac{1}{2}\\cdot 5.0\\cdot v^2 = 40$ получаем $v^2 = 16$ и $v = 4.0$ м/с."
+   ],
+   "solution_ky": [
+    "Күчтүн жумушу графиктин астындагы аянтка барабар: үч бурчтук $\\frac{1}{2}\\cdot 2\\cdot 10 = 10$ Дж.",
+    "2 метрден 5 метрге чейинки тик бурчтук: $10\\cdot 3 = 30$ Дж, баары 40 Дж.",
+    "$\\frac{1}{2}\\cdot 5.0\\cdot v^2 = 40$ барабардыгынан $v^2 = 16$ жана $v = 4.0$ м/с."
+   ],
+   "terms": [
+    {
+     "en": "area under the graph",
+     "ru": "площадь под графиком",
+     "ky": "графиктин астындагы аянт"
+    },
+    {
+     "en": "variable force",
+     "ru": "переменная сила",
+     "ky": "өзгөрмө күч"
+    },
+    {
+     "en": "smooth surface",
+     "ru": "гладкая поверхность",
+     "ky": "жылма бет"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42147"
+    ]
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-008",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "ke-ratio",
+   "difficulty": 1,
+   "pool": "practice",
+   "est_seconds": 45,
+   "figure_key": null,
+   "stem_en": "Object A has mass m and speed v. Object B has mass 2m and speed 0.50v. What is the ratio of the kinetic energy of A to that of B?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2 : 1",
+     "explain_ru": "Верно: энергия A равна $0.5mv^2$, энергия B равна $0.25mv^2$, поэтому отношение 2 : 1.",
+     "explain_ky": "Туура: A нерсесинин энергиясы $0.5mv^2$, B нерсесинин энергиясы $0.25mv^2$, ошондуктан катыш 2 : 1."
+    },
+    {
+     "id": "b",
+     "label": "1 : 1",
+     "explain_ru": "Неверно: равны импульсы, $mv = 2m\\cdot 0.5v$, а энергия зависит от квадрата скорости.",
+     "explain_ky": "Туура эмес: импульстар барабар, $mv = 2m\\cdot 0.5v$, бирок энергия ылдамдыктын квадратына көз каранды."
+    },
+    {
+     "id": "c",
+     "label": "1 : 2",
+     "explain_ru": "Неверно: отношение перевёрнуто, энергия A больше энергии B.",
+     "explain_ky": "Туура эмес: катыш тескери коюлган, A нерсесинин энергиясы B нерсесиникинен чоң."
+    },
+    {
+     "id": "d",
+     "label": "4 : 1",
+     "explain_ru": "Неверно: не учтено, что масса B вдвое больше.",
+     "explain_ky": "Туура эмес: B нерсесинин массасы эки эсе чоң экени эске алынган эмес."
+    }
+   ],
+   "answer_index": 0,
+   "solution_ru": [
+    "$E_A = \\frac{1}{2}mv^2$.",
+    "$E_B = \\frac{1}{2}\\cdot 2m\\cdot (0.5v)^2 = 0.25mv^2$.",
+    "Отношение $E_A : E_B = 2 : 1$."
+   ],
+   "solution_ky": [
+    "$E_A = \\frac{1}{2}mv^2$.",
+    "$E_B = \\frac{1}{2}\\cdot 2m\\cdot (0.5v)^2 = 0.25mv^2$.",
+    "Катыш $E_A : E_B = 2 : 1$."
+   ],
+   "terms": [
+    {
+     "en": "kinetic energy",
+     "ru": "кинетическая энергия",
+     "ky": "кинетикалык энергия"
+    },
+    {
+     "en": "ratio",
+     "ru": "отношение",
+     "ky": "катыш"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "own",
+    "source": null,
+    "modules": []
+   }
+  },
+  {
+   "item_key": "csca-physics-work-energy-009",
+   "topic_key": "m1-work-energy",
+   "syllabus_point": "1.4",
+   "skill": "braking-distance",
+   "difficulty": 2,
+   "pool": "practice",
+   "est_seconds": 75,
+   "figure_key": null,
+   "stem_en": "A car moving at 20 m/s on a level road brakes with locked wheels. The coefficient of kinetic friction between the tyres and the road is 0.50. How far does the car slide before it stops? Take g = 10 m/s².",
+   "options": [
+    {
+     "id": "a",
+     "label": "20 m",
+     "explain_ru": "Неверно: в знаменателе лишний множитель 2, ведь $\\mu gd = \\frac{v^2}{2}$ даёт $d = \\frac{v^2}{2\\mu g}$.",
+     "explain_ky": "Туура эмес: бөлүмдө ашыкча 2 бар, анткени $\\mu gd = \\frac{v^2}{2}$ барабардыгынан $d = \\frac{v^2}{2\\mu g}$."
+    },
+    {
+     "id": "b",
+     "label": "40 m",
+     "explain_ru": "Верно: $d = \\frac{v^2}{2\\mu g} = \\frac{400}{10} = 40$ м.",
+     "explain_ky": "Туура: $d = \\frac{v^2}{2\\mu g} = \\frac{400}{10} = 40$ м."
+    },
+    {
+     "id": "c",
+     "label": "80 m",
+     "explain_ru": "Неверно: пропущен множитель одна вторая в кинетической энергии.",
+     "explain_ky": "Туура эмес: кинетикалык энергиядагы экиден бир көбөйтүүчүсү калтырылган."
+    },
+    {
+     "id": "d",
+     "label": "2.0 m",
+     "explain_ru": "Неверно: вместо квадрата скорости подставлена сама скорость.",
+     "explain_ky": "Туура эмес: ылдамдыктын квадратынын ордуна ылдамдыктын өзү коюлган."
+    }
+   ],
+   "answer_index": 1,
+   "solution_ru": [
+    "Работа трения: $W = -\\mu mgd$.",
+    "По теореме о кинетической энергии $-\\mu mgd = 0 - \\frac{1}{2}mv^2$.",
+    "$d = \\frac{v^2}{2\\mu g} = \\frac{400}{10} = 40$ м."
+   ],
+   "solution_ky": [
+    "Сүрүлүү күчүнүн жумушу: $W = -\\mu mgd$.",
+    "Кинетикалык энергия жөнүндө теорема боюнча $-\\mu mgd = 0 - \\frac{1}{2}mv^2$.",
+    "$d = \\frac{v^2}{2\\mu g} = \\frac{400}{10} = 40$ м."
+   ],
+   "terms": [
+    {
+     "en": "coefficient of kinetic friction",
+     "ru": "коэффициент трения скольжения",
+     "ky": "тайгалануу сүрүлүүсүнүн коэффициенти"
+    },
+    {
+     "en": "braking distance",
+     "ru": "тормозной путь",
+     "ky": "тормоздук жол"
+    }
+   ],
+   "status": "draft",
+   "origin": {
+    "mode": "adapted",
+    "source": "openstax-college-physics-2e",
+    "modules": [
+     "m42150"
+    ]
+   }
+  }
+ ]
+}

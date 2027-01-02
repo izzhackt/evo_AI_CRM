@@ -216,7 +216,7 @@ export default async function StudentPortalHomePage({
             strings={getPortalStrings("timeline", locale)}
           />
         )}
-        csca={cscaCard ? <CscaHomeCard view={cscaCard} /> : null}
+        csca={cscaCard ? <CscaHomeCard view={cscaCard} primary={tier === "approved"} /> : null}
         locale={locale}
         now={now}
       />

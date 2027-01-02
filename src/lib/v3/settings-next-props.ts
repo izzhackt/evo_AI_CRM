@@ -28,6 +28,7 @@ export function settingsNextProps(input: Readonly<{
   hrefFor: (section: SectionKey, view: StaffView | null) => string;
   integrations: readonly IntegrationRow[];
   whatsappConnect?: SettingsNextProps["whatsapp"];
+  b2bGmail?: SettingsNextProps["b2bGmail"];
   staff?: StaffWorkspaceData;
   staffRoles?: StaffRoleWorkspace;
   staffOrganizationId: string;
@@ -70,6 +71,7 @@ export function settingsNextProps(input: Readonly<{
     section, staffView, nav, nowIso: input.now.toISOString(),
     integrations: input.integrations, integrationsHref: input.hrefFor("integrations", null), deletionOpen: input.deletionOpen,
     whatsapp: input.whatsappConnect,
+    b2bGmail: input.b2bGmail,
     staff: input.staff && input.staffRoles
       ? { data: input.staff, roles: input.staffRoles, organizationId: input.staffOrganizationId, selectedMemberId: input.selectedStaffMemberId, selectedRoleId: input.selectedStaffRoleId, selectedDepartmentId: input.selectedStaffDepartmentId }
       : undefined,

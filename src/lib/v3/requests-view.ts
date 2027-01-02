@@ -33,7 +33,7 @@ export function requestDisplayName(row: Pick<RequestRow, "source" | "personName"
 }
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatusFilter, string>> = { waiting: "Ждут разбора", all: "Включая разобранные" };
 export const REQUEST_SOURCE_WORDS: Readonly<Record<RequestRow["source"], string>> = {
-  website: "Сайт", whatsapp: "WhatsApp", instagram: "Instagram", phone_call: "Звонок", chinese_lesson: sourceWord("chinese_lesson") ?? "Китайский: урок", platform_application: "Анкета", portal_consultation: "Консультация",
+  website: "Сайт", whatsapp: "WhatsApp", instagram: "Instagram", phone_call: "Звонок", chinese_lesson: sourceWord("chinese_lesson") ?? "Китайский: урок", chinese_course: sourceWord("chinese_course") ?? "Китайский: курс", platform_application: "Анкета", portal_consultation: "Консультация",
 };
 const KIND_WORDS: Readonly<Record<RequestKind, string>> = {
   lead: "Заявки с сайта, WhatsApp и Instagram", application: "Анкеты", consultation: "Консультации с портала",
@@ -160,7 +160,7 @@ const ARRIVALS: Readonly<Record<Exclude<RequestSourceFilter, "all">, string>> = 
   whatsapp: "обращения из WhatsApp, когда он подключён",
   instagram: "обращения из Instagram",
   phone_call: "звонки с неизвестных номеров",
-  chinese_lesson: "записи на бесплатный урок китайского",
+  chinese_lesson: "записи на уроки и курсы китайского",
   platform_application: "анкеты поступающих с сайта",
   portal_consultation: "запросы консультаций с портала студента",
 };

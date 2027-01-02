@@ -1,0 +1,7 @@
+{
+  "figure_key": "uniform-acceleration-projectile",
+  "view_box": "0 0 400 290",
+  "alt_ru": "Тело брошено горизонтально с высоты h: траектория парабола. Горизонтальная составляющая скорости равна v₀ и не меняется, вертикальная растёт из-за g. Дальность x = v₀t.",
+  "alt_ky": "Тело h бийиктигинен горизонталдуу ыргытылган: траекториясы парабола. Ылдамдыктын горизонталдуу түзүүчүсү v₀ маанисине барабар жана өзгөрбөйт, вертикалдуу түзүүчүсү g себебинен өсөт. Учуу алыстыгы x = v₀t.",
+  "alt_en": "A body thrown horizontally from height h follows a parabola. The horizontal velocity component stays equal to v₀, the vertical one grows because of g. The range is x = v₀t."
+}

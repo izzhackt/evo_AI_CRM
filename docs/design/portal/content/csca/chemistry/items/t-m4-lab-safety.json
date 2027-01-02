@@ -1,0 +1,598 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-chemistry-lab-safety-001",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "apparatus-choice",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "Which piece of glassware is used to prepare exactly 250 mL of a solution of known concentration?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Graduated cylinder",
+          "explain_ru": "Неверно: мерный цилиндр отмеряет объём лишь приблизительно, точную концентрацию с ним не получить.",
+          "explain_ky": "Туура эмес: өлчөө цилиндри көлөмдү болжолдуу гана өлчөйт, так концентрация чыкпайт."
+        },
+        {
+          "id": "b",
+          "label": "Volumetric flask",
+          "explain_ru": "Верно: у мерной колбы есть метка на точный объём, для растворов точной концентрации берут именно её.",
+          "explain_ky": "Туура: өлчөө колбасында так көлөмдү көрсөткөн белги бар, так концентрациялуу эритме үчүн аны алышат."
+        },
+        {
+          "id": "c",
+          "label": "Beaker",
+          "explain_ru": "Неверно: стакан годится растворить вещество, но деления на нём очень грубые.",
+          "explain_ky": "Туура эмес: стакан затты эритүүгө жарайт, бирок андагы бөлүктөр өтө орой."
+        },
+        {
+          "id": "d",
+          "label": "Conical flask",
+          "explain_ru": "Неверно: коническая колба удобна для смешивания и титрования, точного объёма она не задаёт.",
+          "explain_ky": "Туура эмес: конус колба аралаштырууга жана титрлөөгө ыңгайлуу, бирок так көлөмдү бербейт."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Нужен точный объём и точная концентрация.",
+        "Такую точность даёт только мерная колба с меткой на 250 мл."
+      ],
+      "solution_ky": [
+        "Так көлөм жана так концентрация керек.",
+        "Мындай тактыкты 250 мл белгиси бар өлчөө колбасы гана берет."
+      ],
+      "terms": [
+        {
+          "en": "volumetric flask",
+          "ru": "мерная колба",
+          "ky": "өлчөө колбасы"
+        },
+        {
+          "en": "concentration",
+          "ru": "концентрация",
+          "ky": "концентрация"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-002",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "dilution-safety",
+      "difficulty": 1,
+      "pool": "lesson",
+      "est_seconds": 45,
+      "figure_key": null,
+      "stem_en": "What is the safe way to dilute concentrated sulfuric acid?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour water slowly into the concentrated acid while stirring",
+          "explain_ru": "Неверно: вода окажется на поверхности кислоты, вскипит и разбрызгает кислоту.",
+          "explain_ky": "Туура эмес: суу кислотанын бетинде калып, кайнап кетет да, кислотаны чачыратат."
+        },
+        {
+          "id": "b",
+          "label": "Pour the acid and the water into a dry beaker at the same time",
+          "explain_ru": "Неверно: одновременное смешивание не отводит тепло, а порядок здесь важен.",
+          "explain_ky": "Туура эмес: бир убакта куюу жылуулукту таратпайт, анын үстүнө тартип маанилүү."
+        },
+        {
+          "id": "c",
+          "label": "Pour the acid slowly into the water while stirring",
+          "explain_ru": "Верно: кислота тяжелее воды и опускается вниз, а большой объём воды поглощает тепло.",
+          "explain_ky": "Туура: кислота суудан оор болуп түбүнө кетет, көп суу жылуулукту сиңирет."
+        },
+        {
+          "id": "d",
+          "label": "Pour the acid into water in a closed bottle and shake it",
+          "explain_ru": "Неверно: в закрытой склянке от нагревания растёт давление, она может разорваться.",
+          "explain_ky": "Туура эмес: жабык идиште ысыгандан басым көтөрүлүп, идиш жарылышы мүмкүн."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "При разбавлении серной кислоты выделяется очень много тепла.",
+        "Поэтому кислоту тонкой струёй льют в воду и помешивают стеклянной палочкой."
+      ],
+      "solution_ky": [
+        "Күкүрт кислотасын суюлтканда абдан көп жылуулук бөлүнөт.",
+        "Ошондуктан кислотаны ичке агым кылып сууга куюп, айнек таякча менен аралаштырышат."
+      ],
+      "terms": [
+        {
+          "en": "dilute",
+          "ru": "разбавлять",
+          "ky": "суюлтуу"
+        },
+        {
+          "en": "concentrated acid",
+          "ru": "концентрированная кислота",
+          "ky": "концентрацияланган кислота"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-003",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "fire-safety",
+      "difficulty": 2,
+      "pool": "lesson",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which burning material must NOT be put out with water?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Paper in a waste bin",
+          "explain_ru": "Неверно: горящую бумагу тушить водой можно: она с водой не реагирует.",
+          "explain_ky": "Туура эмес: күйгөн кагазды суу менен өчүрүүгө болот: ал суу менен реакцияга кирбейт."
+        },
+        {
+          "id": "b",
+          "label": "A wooden splint",
+          "explain_ru": "Неверно: горящее дерево спокойно тушат водой.",
+          "explain_ky": "Туура эмес: күйгөн жыгачты суу менен өчүрсө болот."
+        },
+        {
+          "id": "c",
+          "label": "A cotton cloth",
+          "explain_ru": "Неверно: горящую ткань можно залить водой или накрыть мокрой тканью.",
+          "explain_ky": "Туура эмес: күйгөн кездемени суу менен өчүрсө же нымдуу чүпүрөк менен жапса болот."
+        },
+        {
+          "id": "d",
+          "label": "A piece of sodium",
+          "explain_ru": "Верно: натрий реагирует с водой и выделяет водород, который может взорваться; тушат сухим песком.",
+          "explain_ky": "Туура: натрий суу менен реакцияга кирип, жарылуучу суутек бөлүп чыгарат; аны кургак кум менен өчүрүшөт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Натрий реагирует с водой: 2Na + 2H₂O → 2NaOH + H₂↑.",
+        "Выделяющийся водород горюч, а реакция идёт с выделением тепла, поэтому берут сухой песок."
+      ],
+      "solution_ky": [
+        "Натрий суу менен реакцияга кирет: 2Na + 2H₂O → 2NaOH + H₂↑.",
+        "Бөлүнгөн суутек күйөт жана реакция жылуулук чыгарат, ошондуктан кургак кум колдонушат."
+      ],
+      "terms": [
+        {
+          "en": "sodium",
+          "ru": "натрий",
+          "ky": "натрий"
+        },
+        {
+          "en": "sand",
+          "ru": "песок",
+          "ky": "кум"
+        },
+        {
+          "en": "flammable",
+          "ru": "горючий",
+          "ky": "тез тутануучу"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-004",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "heating",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 50,
+      "figure_key": null,
+      "stem_en": "Which item can be heated directly over a flame, without a wire gauze?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Beaker",
+          "explain_ru": "Неверно: стакан греют на сетке, иначе дно нагревается неравномерно и трескается.",
+          "explain_ky": "Туура эмес: стаканды тор үстүндө ысытат, антпесе түбү бирдей ысыбай жарылат."
+        },
+        {
+          "id": "b",
+          "label": "Round-bottom flask",
+          "explain_ru": "Неверно: круглодонную колбу греют на сетке или в водяной бане.",
+          "explain_ky": "Туура эмес: жумуру түптүү колбаны тор үстүндө же суу мончосунда ысытат."
+        },
+        {
+          "id": "c",
+          "label": "Evaporating dish",
+          "explain_ru": "Верно: фарфоровая чашка выдерживает прямое пламя, в ней выпаривают растворы.",
+          "explain_ky": "Туура: фарфор чөйчөк түз жалынга чыдайт, анда эритмелерди буулантат."
+        },
+        {
+          "id": "d",
+          "label": "Volumetric flask",
+          "explain_ru": "Неверно: мерную колбу не греют совсем: нарушится точность объёма.",
+          "explain_ky": "Туура эмес: өлчөө колбасын такыр ысытпайт: көлөмдүн тактыгы бузулат."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Прямо в пламени греют пробирку, тигель и выпарительную чашку.",
+        "Колбы и стаканы ставят на сетку, а мерную посуду не греют вовсе."
+      ],
+      "solution_ky": [
+        "Сыноо түтүгү, тигель жана буулантуучу чөйчөк түз жалында ысытылат.",
+        "Колбалар менен стакандар тор үстүнө коюлат, өлчөөчү идиштер таптакыр ысытылбайт."
+      ],
+      "terms": [
+        {
+          "en": "evaporating dish",
+          "ru": "выпарительная чашка",
+          "ky": "буулантуучу чөйчөк"
+        },
+        {
+          "en": "wire gauze",
+          "ru": "проволочная сетка",
+          "ky": "металл тор"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-005",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "accident-response",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "A student spills sodium hydroxide solution on one hand. What should be done?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Rinse with plenty of water, then apply dilute boric acid solution",
+          "explain_ru": "Верно: щёлочь сначала смывают водой, а остаток нейтрализуют слабой борной кислотой.",
+          "explain_ky": "Туура: жегичти адегенде суу менен жууп, калганын алсыз бор кислотасы менен нейтралдаштырышат."
+        },
+        {
+          "id": "b",
+          "label": "Apply dilute hydrochloric acid, then rinse with water",
+          "explain_ru": "Неверно: соляная кислота сама повредит кожу, а нейтрализация даст лишнее тепло.",
+          "explain_ky": "Туура эмес: туз кислотасы өзү эле терини жабыркатат, нейтралдашууда ашыкча жылуулук бөлүнөт."
+        },
+        {
+          "id": "c",
+          "label": "Apply sodium hydrogencarbonate solution without rinsing first",
+          "explain_ru": "Неверно: раствор NaHCO₃ берут при попадании кислоты, и сначала всегда нужна вода.",
+          "explain_ky": "Туура эмес: NaHCO₃ эритмеси кислота тийгенде колдонулат, анын үстүнө адегенде дайыма суу керек."
+        },
+        {
+          "id": "d",
+          "label": "Wipe with a dry cloth and continue the work",
+          "explain_ru": "Неверно: сухая ткань не убирает щёлочь из кожи, ожог будет продолжаться.",
+          "explain_ky": "Туура эмес: кургак чүпүрөк теридеги жегичти кетирбейт, күйүк уланат."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Первое действие при попадании едкой жидкости: обильно смыть водой.",
+        "Остатки щёлочи затем нейтрализуют слабой кислотой, борной."
+      ],
+      "solution_ky": [
+        "Жегич суюктук тийгенде биринчи иш: көп суу менен жуу.",
+        "Андан кийин жегичтин калдыгын алсыз бор кислотасы менен нейтралдаштырышат."
+      ],
+      "terms": [
+        {
+          "en": "rinse",
+          "ru": "смывать, ополаскивать",
+          "ky": "жууп чайкоо"
+        },
+        {
+          "en": "boric acid",
+          "ru": "борная кислота",
+          "ky": "бор кислотасы"
+        },
+        {
+          "en": "alkali",
+          "ru": "щёлочь",
+          "ky": "жегич (щёлочь)"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-006",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "reagent-storage",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Why is a glass stopper not used for a bottle of sodium hydroxide solution?",
+      "options": [
+        {
+          "id": "a",
+          "label": "NaOH reacts with glass and releases hydrogen gas",
+          "explain_ru": "Неверно: при реакции щёлочи со стеклом водород не выделяется.",
+          "explain_ky": "Туура эмес: жегич айнек менен реакцияга киргенде суутек бөлүнбөйт."
+        },
+        {
+          "id": "b",
+          "label": "NaOH reacts with SiO₂ in the glass and the stopper gets stuck",
+          "explain_ru": "Верно: образуется клейкий силикат Na₂SiO₃, и пробка прилипает к горлышку.",
+          "explain_ky": "Туура: жабышкак Na₂SiO₃ силикаты пайда болуп, тыгын идиштин оозуна жабышып калат."
+        },
+        {
+          "id": "c",
+          "label": "Glass stoppers let light in, which decomposes NaOH",
+          "explain_ru": "Неверно: свет не разлагает гидроксид натрия.",
+          "explain_ky": "Туура эмес: жарык натрий гидроксидин ажыратпайт."
+        },
+        {
+          "id": "d",
+          "label": "NaOH solution evaporates through the glass joint",
+          "explain_ru": "Неверно: гидроксид натрия нелетуч, дело не в испарении.",
+          "explain_ky": "Туура эмес: натрий гидроксиди учуучу эмес, маселе бууланууда эмес."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "В стекле есть SiO₂, который реагирует со щёлочью: SiO₂ + 2NaOH → Na₂SiO₃ + H₂O.",
+        "Силикат склеивает пробку и горлышко, поэтому берут резиновую пробку."
+      ],
+      "solution_ky": [
+        "Айнектин курамында SiO₂ бар, ал жегич менен реакцияга кирет: SiO₂ + 2NaOH → Na₂SiO₃ + H₂O.",
+        "Силикат тыгынды идиштин оозуна жабыштырат, ошондуктан резина тыгын алышат."
+      ],
+      "terms": [
+        {
+          "en": "stopper",
+          "ru": "пробка",
+          "ky": "тыгын"
+        },
+        {
+          "en": "sodium silicate",
+          "ru": "силикат натрия",
+          "ky": "натрий силикаты"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-007",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "burette-reading",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": "lab-safety-burette",
+      "stem_en": "The figure shows part of a burette whose small divisions are 0.1 mL. Reading at the bottom of the meniscus, what is the volume shown?",
+      "options": [
+        {
+          "id": "a",
+          "label": "22.40 mL",
+          "explain_ru": "Неверно: так выходит, если считать деления снизу вверх, как в мерном цилиндре; в бюретке числа растут вниз.",
+          "explain_ky": "Туура эмес: бөлүктөрдү өлчөө цилиндриндегидей төмөндөн өйдө санаганда ушундай чыгат; бюреткада сандар ылдый өсөт."
+        },
+        {
+          "id": "b",
+          "label": "21.40 mL",
+          "explain_ru": "Неверно: здесь посчитаны четыре деления от отметки 22, но прибавлены к 21; считать надо от 21 вниз.",
+          "explain_ky": "Туура эмес: мында 22 белгисинен төрт бөлүк саналып, 21ге кошулган; 21ден ылдый санаш керек."
+        },
+        {
+          "id": "c",
+          "label": "21.06 mL",
+          "explain_ru": "Неверно: каждое малое деление равно 0.1 мл, а не 0.01 мл.",
+          "explain_ky": "Туура эмес: ар бир кичине бөлүк 0.01 мл эмес, 0.1 мл."
+        },
+        {
+          "id": "d",
+          "label": "21.60 mL",
+          "explain_ru": "Верно: нижняя точка мениска на шестом делении ниже отметки 21: 21 + 6 × 0.1 = 21.60 мл.",
+          "explain_ky": "Туура: менисктин эң төмөнкү чекити 21ден ылдыйкы алтынчы бөлүктө: 21 + 6 × 0.1 = 21.60 мл."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "Числа на бюретке растут вниз: от 21 к 22.",
+        "Нижняя точка мениска стоит на шестом малом делении после 21.",
+        "Отсчёт: 21 + 6 × 0.1 = 21.60 мл."
+      ],
+      "solution_ky": [
+        "Бюреткадагы сандар ылдый өсөт: 21ден 22ге.",
+        "Менисктин эң төмөнкү чекити 21ден кийинки алтынчы кичине бөлүктө турат.",
+        "Окуу: 21 + 6 × 0.1 = 21.60 мл."
+      ],
+      "terms": [
+        {
+          "en": "burette",
+          "ru": "бюретка",
+          "ky": "бюретка"
+        },
+        {
+          "en": "meniscus",
+          "ru": "мениск",
+          "ky": "мениск"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-008",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "volume-error",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "When adding the last water to a volumetric flask, a student looks down at the mark from above. How does the concentration of the final solution compare with the intended value?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is higher than intended",
+          "explain_ru": "Верно: при взгляде сверху мениск кажется дошедшим до метки раньше: воды меньше нормы, концентрация выше.",
+          "explain_ky": "Туура: жогорудан караганда мениск белгиге эрте жеткендей көрүнөт: суу нормадан аз, концентрация жогору."
+        },
+        {
+          "id": "b",
+          "label": "It is lower than intended",
+          "explain_ru": "Неверно: так было бы при взгляде снизу: тогда воды долили бы лишней.",
+          "explain_ky": "Туура эмес: ылдыйдан караганда гана ушундай болмок: анда суу ашыкча куюлмак."
+        },
+        {
+          "id": "c",
+          "label": "It is exactly as intended, because the mass of solute is unchanged",
+          "explain_ru": "Неверно: масса вещества верна, но объём меньше нормы, а концентрация зависит и от объёма.",
+          "explain_ky": "Туура эмес: заттын массасы туура, бирок көлөм нормадан аз, концентрация көлөмгө да көз каранды."
+        },
+        {
+          "id": "d",
+          "label": "It is exactly as intended, because the flask has only one mark",
+          "explain_ru": "Неверно: одна метка не спасает от ошибки: на неё надо смотреть на уровне глаз.",
+          "explain_ky": "Туура эмес: бир гана белги катадан сактабайт: ага көздүн деңгээлинде караш керек."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "При взгляде сверху вниз раствор перестают доливать раньше: объём меньше отмеченного.",
+        "Количество растворённого вещества то же, объём меньше, значит концентрация n/V больше задуманной."
+      ],
+      "solution_ky": [
+        "Жогорудан караганда суу куюу эртерээк токтотулат: көлөм белгиленгенден аз болот.",
+        "Эриген заттын саны ошол эле, көлөм аз, демек n/V концентрациясы ойлогондон чоң."
+      ],
+      "terms": [
+        {
+          "en": "volumetric flask",
+          "ru": "мерная колба",
+          "ky": "өлчөө колбасы"
+        },
+        {
+          "en": "meniscus",
+          "ru": "мениск",
+          "ky": "мениск"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-chemistry-lab-safety-009",
+      "topic_key": "m4-lab-safety",
+      "syllabus_point": "4.1",
+      "skill": "chemical-storage",
+      "difficulty": 2,
+      "pool": "practice",
+      "est_seconds": 55,
+      "figure_key": null,
+      "stem_en": "Which chemical is stored correctly?",
+      "options": [
+        {
+          "id": "a",
+          "label": "White phosphorus in a bottle of kerosene",
+          "explain_ru": "Неверно: белый фосфор заметно растворяется в органических жидкостях; его хранят под водой.",
+          "explain_ky": "Туура эмес: ак фосфор органикалык суюктуктарда байкаларлык эрийт; аны суунун астында сактайт."
+        },
+        {
+          "id": "b",
+          "label": "Sodium in a bottle of water",
+          "explain_ru": "Неверно: натрий бурно реагирует с водой; его хранят под керосином.",
+          "explain_ky": "Туура эмес: натрий суу менен күчтүү реакцияга кирет; аны керосиндин астында сактайт."
+        },
+        {
+          "id": "c",
+          "label": "Concentrated nitric acid in a brown bottle",
+          "explain_ru": "Верно: свет разлагает концентрированную HNO₃, поэтому её держат в тёмной склянке в прохладном месте.",
+          "explain_ky": "Туура: жарык концентрацияланган HNO₃ ажыратат, ошондуктан аны күңүрт идиште, салкын жерде сактайт."
+        },
+        {
+          "id": "d",
+          "label": "Hydrofluoric acid in a glass bottle",
+          "explain_ru": "Неверно: HF реагирует с SiO₂ стекла; нужна пластиковая посуда.",
+          "explain_ky": "Туура эмес: HF айнектеги SiO₂ менен реакцияга кирет; пластик идиш керек."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Азотная кислота разлагается на свету: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O.",
+        "Остальные варианты опасны: натрий реагирует с водой, белый фосфор растворяется, HF разъедает стекло."
+      ],
+      "solution_ky": [
+        "Азот кислотасы жарыкта ажырайт: 4HNO₃ → 4NO₂↑ + O₂↑ + 2H₂O.",
+        "Калган варианттар коркунучтуу: натрий суу менен реакцияга кирет, ак фосфор эрийт, HF айнекти жейт."
+      ],
+      "terms": [
+        {
+          "en": "brown bottle",
+          "ru": "тёмная склянка",
+          "ky": "күрөң айнек идиш"
+        },
+        {
+          "en": "kerosene",
+          "ru": "керосин",
+          "ky": "керосин"
+        },
+        {
+          "en": "hydrofluoric acid",
+          "ru": "плавиковая кислота",
+          "ky": "фтордуу суутек кислотасы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

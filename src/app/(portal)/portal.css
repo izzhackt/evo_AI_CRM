@@ -8660,11 +8660,11 @@ a.pt-pay-file {
 }
 
 .pt-home-slot[data-slot="case"] { order: 1; }
+.pt-home-slot[data-slot="csca"] { order: 2; }
 /* «Мой список» (18.11.2026): в одну колонку сразу за делом; весь путь стоит выше, под шапкой. */
 .pt-home-slot[data-slot="list"] { order: 3; }
 .pt-home-slot[data-slot="dates"] { order: 4; }
 .pt-home-slot[data-slot="news"] { order: 5; }
-.pt-home-slot[data-slot="csca"] { order: 6; }
 
 /* «Мой список» и весь путь под колонками «Главной» (#1355): во всю ширину, с тем же шагом, что между блоками. */
 .pt-home-list,
@@ -8710,15 +8710,6 @@ a.pt-pay-file {
   .pt-home-main > .pt-home-slot:last-child > :last-child,
   .pt-home-side > .pt-home-slot:last-child > :last-child {
     flex-grow: 1;
-  }
-
-  /*
-   * Короткую карточку CSCA не тянем (19.11.2026): под её двумя строками оставалась большая пустая плашка. Лучше колонка
-   * кончится раньше, чем на экране будет пустая карточка.
-   */
-  .pt-home-side > .pt-home-slot[data-slot="csca"]:last-child,
-  .pt-home-side > .pt-home-slot[data-slot="csca"]:last-child > :last-child {
-    flex-grow: 0;
   }
 
   .pt-home-main,
@@ -9656,16 +9647,40 @@ a.pt-pay-file {
   margin: 16px 0 0;
 }
 
-/* ---------- Карточка CSCA в «Продолжить» (Q16, 18.10.2026) ----------
- * Обычная карточка сетки (.pt-home-card): название, строка обзора, сессия и
- * одно действие. Срок регистрации здесь не повторяется: он стоит строкой в
- * «Ближайших датах» рядом (19.11.2026).
+/* ---------- Карточка CSCA на «Главной» (Q16, 18.10.2026; 31.12.2026 ведёт учиться) ----------
+ * Обычная карточка сетки (.pt-home-card): название, что дальше, сколько тем
+ * пройдено, сессия и одна кнопка на этот шаг. Срок регистрации здесь не
+ * повторяется: он стоит строкой в «Ближайших датах» рядом (19.11.2026).
  */
 
 /* Заголовок «CSCA» того же размера, что у соседних карточек колонки (08.11.2026). */
 .pt-home-csca .pt-home-card-title {
   font-size: var(--pt-size-body);
   line-height: 1.3;
+}
+
+/* Что дальше — главная строка карточки. */
+.pt-home-csca-next {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pt-home-csca-meter {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pt-radius-chip);
+  background: var(--pt-line);
+}
+
+.pt-home-csca-meter > span {
+  position: absolute;
+  inset: 0;
+  background: var(--pt-text);
+  transform-origin: left center;
 }
 
 .pt-home-csca-session {
@@ -13340,26 +13355,26 @@ a.pt-btn.pt-doc-guide-download:hover {
 }
 
 /*
- * «Главная» (18.11.2026): блоки колонок входят по очереди с шагом --pt-stagger в порядке чтения — дело, даты, список,
- * новости, CSCA (последний стартует на 120 мс, заканчивает к 320 мс).
+ * «Главная» (18.11.2026): блоки колонок входят по очереди с шагом --pt-stagger в порядке чтения — дело, CSCA, даты,
+ * список, новости (последний стартует на 120 мс, заканчивает к 320 мс).
  */
 .pt-home-columns .pt-home-slot {
   animation: pt-enter var(--pt-motion-base) var(--pt-ease-out) backwards;
 }
 
-.pt-home-columns .pt-home-slot[data-slot="dates"] {
+.pt-home-columns .pt-home-slot[data-slot="csca"] {
   animation-delay: calc(var(--pt-stagger) * 1);
 }
 
-.pt-home-columns .pt-home-slot[data-slot="list"] {
+.pt-home-columns .pt-home-slot[data-slot="dates"] {
   animation-delay: calc(var(--pt-stagger) * 2);
 }
 
-.pt-home-columns .pt-home-slot[data-slot="news"] {
+.pt-home-columns .pt-home-slot[data-slot="list"] {
   animation-delay: calc(var(--pt-stagger) * 3);
 }
 
-.pt-home-columns .pt-home-slot[data-slot="csca"] {
+.pt-home-columns .pt-home-slot[data-slot="news"] {
   animation-delay: calc(var(--pt-stagger) * 4);
 }
 
@@ -13713,4 +13728,52 @@ a.pt-btn.pt-doc-guide-download:hover {
 
 .pt-chinese-record-date {
   color: var(--pt-text-2);
+}
+
+/* ---------- «Китайский»: курсы с записью ---------- */
+
+.pt-chinese-courses {
+  margin-top: 32px;
+}
+
+/* Один курс — во всю ширину (как карточка урока), несколько — колонками. */
+.pt-chinese-course-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pt-chinese-course {
+  margin-top: 0;
+}
+
+.pt-chinese-course .pt-card-title {
+  overflow-wrap: anywhere;
+}
+
+.pt-chinese-program {
+  width: 100%;
+}
+
+.pt-chinese-program summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-chinese-program ol {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.pt-chinese-signed-note {
+  margin: 0;
+  font-weight: 600;
 }

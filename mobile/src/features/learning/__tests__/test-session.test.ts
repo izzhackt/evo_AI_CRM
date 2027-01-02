@@ -347,6 +347,31 @@ describe("сессия: закрытие экрана и возврат из с�
     expect(sent[0].args.p_answers).toEqual({ [keys[0]]: "a" });
   });
 
+  it("закрытие после обрыва досылает и замороженный повтор, и выбранное после него, без новых таймеров", async () => {
+    const { h, session, keys } = await running({ save_learning_test_v1: [NETWORK, NETWORK, NETWORK, saveReceipt(2), saveReceipt(3)] });
+    session.select(keys[0], "a");
+    await h.advance(SAVE_ON_CHOICE_MS + 10); // обрыв: замороженный запрос несёт один ответ
+    session.select(keys[1], "d");
+    session.dispose(); // раздел открыли заново раньше, чем сработал повтор
+    await flushMicrotasks();
+    const sent = saves(h.calls);
+    expect(sent[sent.length - 1].args.p_answers).toEqual({ [keys[0]]: "a", [keys[1]]: "d" });
+    expect(h.pendingTimers()).toBe(0);
+  });
+
+  it("закрытие без связи пробует один раз и больше ничего не шлёт", async () => {
+    const { h, session, keys } = await running({ save_learning_test_v1: [NETWORK] });
+    session.select(keys[0], "a");
+    await h.advance(SAVE_ON_CHOICE_MS + 10);
+    session.select(keys[1], "d");
+    const before = saves(h.calls).length;
+    session.dispose();
+    await h.advance(RETRY_MS * 3);
+    const after = saves(h.calls).slice(before);
+    expect(new Set(after.map((c) => c.args.p_request_id)).size).toBe(1);
+    expect(h.pendingTimers()).toBe(0);
+  });
+
   it("возврат из сна: отсчёт сверяется с сервером по свежему serverNow", async () => {
     const { h, session } = await running({
       learning_test_attempt_v1: [draftAttempt({ serverNow: "2026-10-16T10:40:09.712211+00:00", revision: 1 })],

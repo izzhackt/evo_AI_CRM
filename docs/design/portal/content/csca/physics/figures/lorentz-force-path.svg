@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<rect x="0" y="0" width="400" height="280" fill="#ffffff"/>
+<line x1="65" y1="50" x2="75" y2="60" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="60" x2="75" y2="50" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="115" x2="75" y2="125" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="125" x2="75" y2="115" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="180" x2="75" y2="190" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="190" x2="75" y2="180" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="245" x2="75" y2="255" stroke="#6b6660" stroke-width="2"/>
+<line x1="65" y1="255" x2="75" y2="245" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="50" x2="140" y2="60" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="60" x2="140" y2="50" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="115" x2="140" y2="125" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="125" x2="140" y2="115" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="180" x2="140" y2="190" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="190" x2="140" y2="180" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="245" x2="140" y2="255" stroke="#6b6660" stroke-width="2"/>
+<line x1="130" y1="255" x2="140" y2="245" stroke="#6b6660" stroke-width="2"/>
+<line x1="195" y1="115" x2="205" y2="125" stroke="#6b6660" stroke-width="2"/>
+<line x1="195" y1="125" x2="205" y2="115" stroke="#6b6660" stroke-width="2"/>
+<line x1="195" y1="180" x2="205" y2="190" stroke="#6b6660" stroke-width="2"/>
+<line x1="195" y1="190" x2="205" y2="180" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="50" x2="270" y2="60" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="60" x2="270" y2="50" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="115" x2="270" y2="125" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="125" x2="270" y2="115" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="180" x2="270" y2="190" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="190" x2="270" y2="180" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="245" x2="270" y2="255" stroke="#6b6660" stroke-width="2"/>
+<line x1="260" y1="255" x2="270" y2="245" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="50" x2="335" y2="60" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="60" x2="335" y2="50" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="115" x2="335" y2="125" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="125" x2="335" y2="115" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="180" x2="335" y2="190" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="190" x2="335" y2="180" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="245" x2="335" y2="255" stroke="#6b6660" stroke-width="2"/>
+<line x1="325" y1="255" x2="335" y2="245" stroke="#6b6660" stroke-width="2"/>
+<circle cx="200" cy="155" r="90" stroke="#191714" stroke-width="2" fill="none"/>
+<polygon points="214,65 196.0,74.0 196.0,56.0" fill="#d70217"/>
+<polygon points="186,245 204.0,236.0 204.0,254.0" fill="#d70217"/>
+<circle cx="136.4" cy="91.4" r="8" stroke="#191714" stroke-width="2" fill="#191714"/>
+<text x="12" y="24" font-size="16" fill="#6b6660" text-anchor="start">B: into the page</text>
+</svg>

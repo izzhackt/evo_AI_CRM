@@ -1,0 +1,7 @@
+{
+  "figure_key": "kinematics-xt-shapes",
+  "view_box": "0 0 400 330",
+  "alt_ru": "Четыре графика координаты от времени. 1: прямая вверх. 2: растущая кривая, наклон уменьшается. 3: растущая кривая, наклон увеличивается. 4: убывающая кривая, становится всё положе.",
+  "alt_ky": "Координатанын убакыттан көз карандылыгынын төрт графиги. 1: өйдө кеткен түз сызык. 2: өсүүчү ийри, жантайышы азаят. 3: өсүүчү ийри, жантайышы чоңоет. 4: кемүүчү ийри, барган сайын жайпак болот.",
+  "alt_en": "Four position-time graphs. 1: straight line going up. 2: rising curve whose slope decreases. 3: rising curve whose slope increases. 4: falling curve that becomes flatter."
+}

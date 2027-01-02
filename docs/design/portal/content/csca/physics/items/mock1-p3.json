@@ -1,0 +1,566 @@
+{
+  "schema": "evo.csca.science.items/0.1",
+  "items": [
+    {
+      "item_key": "csca-physics-electric-field-021",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "conductor-field",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 70,
+      "figure_key": null,
+      "stem_en": "A solid metal sphere of radius R carries a positive charge and is in electrostatic equilibrium. The field strength just outside its surface is E₀. What are the field strengths at distances R/2 and 2R from the center?",
+      "options": [
+        {
+          "id": "a",
+          "label": "4E₀ and E₀/4",
+          "explain_ru": "Неверно: формула точечного заряда не действует внутри проводника: там поле равно нулю.",
+          "explain_ky": "Туура эмес: чекиттик заряддын формуласы өткөргүчтүн ичинде иштебейт: ал жерде талаа нөл."
+        },
+        {
+          "id": "b",
+          "label": "E₀ and E₀/4",
+          "explain_ru": "Неверно: внутри проводника поле не такое, как у поверхности, а равно нулю.",
+          "explain_ky": "Туура эмес: өткөргүчтүн ичиндеги талаа беттегидей эмес, нөлгө барабар."
+        },
+        {
+          "id": "c",
+          "label": "Zero and E₀/2",
+          "explain_ru": "Неверно: принято, что поле убывает как $1/r$, а снаружи шара оно убывает как $1/r^2$.",
+          "explain_ky": "Туура эмес: талаа $1/r$ боюнча азаят деп алынган, ал эми шардын сыртында ал $1/r^2$ боюнча азаят."
+        },
+        {
+          "id": "d",
+          "label": "Zero and E₀/4",
+          "explain_ru": "Верно: внутри проводника поле равно нулю, а на расстоянии $2R$ от центра оно в 4 раза слабее, чем у поверхности.",
+          "explain_ky": "Туура: өткөргүчтүн ичинде талаа нөл, ал эми борбордон $2R$ аралыкта ал беттегиден 4 эсе алсыз."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "В равновесии поле внутри проводника равно нулю, поэтому на расстоянии $R/2$ оно нулевое.",
+        "Снаружи шар действует как точечный заряд в центре: $E = k \\frac{Q}{r^2}$.",
+        "У поверхности $E_0 = k \\frac{Q}{R^2}$, на расстоянии $2R$ это $\\frac{E_0}{4}$."
+      ],
+      "solution_ky": [
+        "Тең салмактуулукта өткөргүчтүн ичинде талаа нөл, ошондуктан $R/2$ аралыкта ал нөл.",
+        "Сыртта шар борборундагы чекиттик заряддай аракет этет: $E = k \\frac{Q}{r^2}$.",
+        "Беттин жанында $E_0 = k \\frac{Q}{R^2}$, $2R$ аралыкта бул $\\frac{E_0}{4}$."
+      ],
+      "terms": [
+        {
+          "en": "electrostatic equilibrium",
+          "ru": "электростатическое равновесие",
+          "ky": "электростатикалык тең салмактуулук"
+        },
+        {
+          "en": "conductor",
+          "ru": "проводник",
+          "ky": "өткөргүч"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "adapted",
+        "source": "openstax-college-physics-2e",
+        "modules": [
+          "m42317"
+        ]
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-field-022",
+      "topic_key": "m2-electric-field",
+      "syllabus_point": "2.1",
+      "skill": "vector-sum-of-forces",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 80,
+      "figure_key": null,
+      "stem_en": "Three identical positive point charges q are fixed at the corners of an equilateral triangle with side a; k is Coulomb's constant. What is the magnitude of the net electric force on one of the charges?",
+      "options": [
+        {
+          "id": "a",
+          "label": "√3·kq²/a²",
+          "explain_ru": "Верно: две силы по $k \\frac{q^2}{a^2}$ под углом 60° дают в сумме $\\sqrt{3}$ таких сил.",
+          "explain_ky": "Туура: ортосундагы бурч 60° болгон эки $k \\frac{q^2}{a^2}$ күчтүн жыйындысы ушундай $\\sqrt{3}$ күчкө барабар."
+        },
+        {
+          "id": "b",
+          "label": "2kq²/a²",
+          "explain_ru": "Неверно: модули сил просто сложены, а векторы направлены под углом 60°.",
+          "explain_ky": "Туура эмес: күчтөрдүн чоңдуктары эле кошулган, ал эми векторлордун ортосундагы бурч 60°."
+        },
+        {
+          "id": "c",
+          "label": "kq²/a²",
+          "explain_ru": "Неверно: взята одна из двух сил или угол между силами принят равным 120°.",
+          "explain_ky": "Туура эмес: эки күчтүн бирөө гана алынган же күчтөрдүн ортосундагы бурч 120° деп эсептелген."
+        },
+        {
+          "id": "d",
+          "label": "Zero",
+          "explain_ru": "Неверно: нулевая сила была бы на заряде в центре треугольника, а не в вершине.",
+          "explain_ky": "Туура эмес: нөл күч үч бурчтуктун борборундагы зарядда болмок, чокусундагы зарядда эмес."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Каждый из двух других зарядов отталкивает выбранный с силой $F_0 = k \\frac{q^2}{a^2}$.",
+        "Угол между этими силами равен 60°.",
+        "$F = 2 F_0 \\cos 30^{\\circ} = \\sqrt{3} k \\frac{q^2}{a^2}$."
+      ],
+      "solution_ky": [
+        "Калган эки заряддын ар бири тандалган зарядды $F_0 = k \\frac{q^2}{a^2}$ күчү менен түртөт.",
+        "Бул күчтөрдүн ортосундагы бурч 60°.",
+        "$F = 2 F_0 \\cos 30^{\\circ} = \\sqrt{3} k \\frac{q^2}{a^2}$."
+      ],
+      "terms": [
+        {
+          "en": "Coulomb's law",
+          "ru": "закон Кулона",
+          "ky": "Кулондун мыйзамы"
+        },
+        {
+          "en": "superposition",
+          "ru": "принцип суперпозиции",
+          "ky": "суперпозиция принциби"
+        },
+        {
+          "en": "resultant force",
+          "ru": "равнодействующая сила",
+          "ky": "жыйынды күч"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-021",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "equipotential-map",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": "electric-potential-equipotential",
+      "stem_en": "The figure shows equipotential lines of an electric field. Where is the field stronger, at P or at Q, and how much work does the field do on a +3.0 μC charge moved from P to Q?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Stronger at P; the work is 9.0×10⁻⁵ J",
+          "explain_ru": "Верно: около P эквипотенциали расположены гуще, а $A = q(\\varphi_P - \\varphi_Q) = 3 \\times 10^{-6} \\cdot 30$.",
+          "explain_ky": "Туура: P нун жанында эквипотенциалдар жышыраак, ал эми $A = q(\\varphi_P - \\varphi_Q) = 3 \\times 10^{-6} \\cdot 30$."
+        },
+        {
+          "id": "b",
+          "label": "Stronger at Q; the work is 9.0×10⁻⁵ J",
+          "explain_ru": "Неверно: где линии реже, поле слабее.",
+          "explain_ky": "Туура эмес: сызыктар сейрек жерде талаа алсызыраак."
+        },
+        {
+          "id": "c",
+          "label": "Stronger at P; the work is −9.0×10⁻⁵ J",
+          "explain_ru": "Неверно: положительный заряд идёт от большего потенциала к меньшему: работа поля положительна.",
+          "explain_ky": "Туура эмес: оң заряд потенциалы жогору чекиттен төмөн чекитке барат: талаанын жумушу оң."
+        },
+        {
+          "id": "d",
+          "label": "Stronger at Q; the work is 1.5×10⁻⁴ J",
+          "explain_ru": "Неверно: потенциалы сложены, а густота линий понята наоборот.",
+          "explain_ky": "Туура эмес: потенциалдар кошулган, сызыктардын жыштыгы да тескери түшүнүлгөн."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Где соседние эквипотенциали ближе друг к другу, поле сильнее: это около P.",
+        "$A = q(\\varphi_P - \\varphi_Q) = 3.0 \\times 10^{-6} \\cdot (40 - 10) = 9.0 \\times 10^{-5}$ Дж."
+      ],
+      "solution_ky": [
+        "Кошуна эквипотенциалдар жакын жайгашкан жерде талаа күчтүүрөөк: бул P нун жаны.",
+        "$A = q(\\varphi_P - \\varphi_Q) = 3.0 \\times 10^{-6} \\cdot (40 - 10) = 9.0 \\times 10^{-5}$ Дж."
+      ],
+      "terms": [
+        {
+          "en": "equipotential surface",
+          "ru": "эквипотенциальная поверхность",
+          "ky": "эквипотенциалдык бет"
+        },
+        {
+          "en": "work",
+          "ru": "работа",
+          "ky": "жумуш"
+        },
+        {
+          "en": "electric field strength",
+          "ru": "напряжённость поля",
+          "ky": "талаанын чыңалышы"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-electric-potential-022",
+      "topic_key": "m2-electric-potential",
+      "syllabus_point": "2.1",
+      "skill": "closest-approach",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 85,
+      "figure_key": null,
+      "stem_en": "A small particle with charge +2.0 μC and kinetic energy 0.45 J is very far from a fixed charge of +5.0 μC and moves straight toward it. What is the smallest distance between them? k = 9.0×10⁹ N·m²/C².",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.45 m",
+          "explain_ru": "Неверно: энергия приравнена к выражению силы с $r^2$, а нужна потенциальная энергия $k \\frac{Qq}{r}$.",
+          "explain_ky": "Туура эмес: энергия $r^2$ бар күчтүн туюнтмасына теңделген, ал эми $k \\frac{Qq}{r}$ потенциалдык энергиясы керек."
+        },
+        {
+          "id": "b",
+          "label": "0.20 m",
+          "explain_ru": "Верно: вся кинетическая энергия переходит в потенциальную: $r = \\frac{kQq}{K} = \\frac{0.09}{0.45}$.",
+          "explain_ky": "Туура: бардык кинетикалык энергия потенциалдыкка өтөт: $r = \\frac{kQq}{K} = \\frac{0.09}{0.45}$."
+        },
+        {
+          "id": "c",
+          "label": "0.40 m",
+          "explain_ru": "Неверно: потенциальная энергия посчитана дважды, для каждого заряда: она одна на пару.",
+          "explain_ky": "Туура эмес: потенциалдык энергия ар бир заряд үчүн эки жолу эсептелген: ал жуп үчүн бирөө."
+        },
+        {
+          "id": "d",
+          "label": "5.0 m",
+          "explain_ru": "Неверно: отношение перевёрнуто: чем больше энергия, тем ближе подходит частица.",
+          "explain_ky": "Туура эмес: катыш тескери алынган: энергия канчалык чоң болсо, бөлүкчө ошончолук жакын келет."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "В ближайшей точке частица останавливается: $K = k \\frac{Qq}{r}$.",
+        "$kQq = 9 \\times 10^{9} \\cdot 5 \\times 10^{-6} \\cdot 2 \\times 10^{-6} = 0.09$ Дж·м.",
+        "$r = \\frac{0.09}{0.45} = 0.20$ м."
+      ],
+      "solution_ky": [
+        "Эң жакын чекитте бөлүкчө токтойт: $K = k \\frac{Qq}{r}$.",
+        "$kQq = 9 \\times 10^{9} \\cdot 5 \\times 10^{-6} \\cdot 2 \\times 10^{-6} = 0.09$ Дж·м.",
+        "$r = \\frac{0.09}{0.45} = 0.20$ м."
+      ],
+      "terms": [
+        {
+          "en": "kinetic energy",
+          "ru": "кинетическая энергия",
+          "ky": "кинетикалык энергия"
+        },
+        {
+          "en": "potential energy",
+          "ru": "потенциальная энергия",
+          "ky": "потенциалдык энергия"
+        },
+        {
+          "en": "point charge",
+          "ru": "точечный заряд",
+          "ky": "чекиттик заряд"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-021",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "two-carrier-current",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 75,
+      "figure_key": null,
+      "stem_en": "In an electrolyte, each second 2.0×10¹⁸ singly charged positive ions moving to the right and 3.0×10¹⁸ singly charged negative ions moving to the left cross a fixed plane. What is the current? e = 1.6×10⁻¹⁹ C.",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.16 A, to the left",
+          "explain_ru": "Неверно: токи вычтены, хотя отрицательные ионы, идущие влево, дают ток вправо.",
+          "explain_ky": "Туура эмес: токтор кемитилген, бирок солго бараткан терс иондор да оңго ток берет."
+        },
+        {
+          "id": "b",
+          "label": "0.80 A, to the right",
+          "explain_ru": "Верно: $I = (2.0 + 3.0) \\times 10^{18} \\cdot 1.6 \\times 10^{-19} = 0.80$ А.",
+          "explain_ky": "Туура: $I = (2.0 + 3.0) \\times 10^{18} \\cdot 1.6 \\times 10^{-19} = 0.80$ А."
+        },
+        {
+          "id": "c",
+          "label": "0.80 A, to the left",
+          "explain_ru": "Неверно: величина верна, но ток направлен по движению положительных зарядов, то есть вправо.",
+          "explain_ky": "Туура эмес: чоңдугу туура, бирок ток оң заряддардын кыймылы боюнча, башкача айтканда оңго багытталат."
+        },
+        {
+          "id": "d",
+          "label": "0.32 A, to the right",
+          "explain_ru": "Неверно: учтены только положительные ионы.",
+          "explain_ky": "Туура эмес: оң иондор гана эске алынган."
+        }
+      ],
+      "answer_index": 1,
+      "solution_ru": [
+        "Отрицательные ионы, идущие влево, переносят ток вправо, как и положительные, идущие вправо.",
+        "За 1 с проходит $(2.0 + 3.0) \\times 10^{18} = 5.0 \\times 10^{18}$ элементарных зарядов.",
+        "$I = 5.0 \\times 10^{18} \\cdot 1.6 \\times 10^{-19} = 0.80$ А, вправо."
+      ],
+      "solution_ky": [
+        "Солго бараткан терс иондор оңго бараткан оң иондор сыяктуу эле оңго ток ташыйт.",
+        "1 с ичинде $(2.0 + 3.0) \\times 10^{18} = 5.0 \\times 10^{18}$ элементардык заряд өтөт.",
+        "$I = 5.0 \\times 10^{18} \\cdot 1.6 \\times 10^{-19} = 0.80$ А, оңго."
+      ],
+      "terms": [
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        },
+        {
+          "en": "ion",
+          "ru": "ион",
+          "ky": "ион"
+        },
+        {
+          "en": "electrolyte",
+          "ru": "электролит",
+          "ky": "электролит"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-ohm-law-022",
+      "topic_key": "m2-ohm-law",
+      "syllabus_point": "2.2",
+      "skill": "hot-filament",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A filament lamp is marked 6.0 V, 0.50 A, but its resistance measured when cold is 1.5 Ω. Which statement about its resistance during normal operation is correct?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is 1.5 Ω, because the resistance of a wire never changes",
+          "explain_ru": "Неверно: сопротивление металла зависит от температуры.",
+          "explain_ky": "Туура эмес: металлдын каршылыгы температурадан көз каранды."
+        },
+        {
+          "id": "b",
+          "label": "It is 3.0 Ω, because resistance equals voltage times current",
+          "explain_ru": "Неверно: сопротивление равно $\\frac{U}{I}$, а не $UI$.",
+          "explain_ky": "Туура эмес: каршылык $UI$ ге эмес, $\\frac{U}{I}$ ге барабар."
+        },
+        {
+          "id": "c",
+          "label": "It is 12 Ω, because resistance is directly proportional to voltage",
+          "explain_ru": "Неверно: сопротивление выросло из-за нагрева, а не из-за самого напряжения.",
+          "explain_ky": "Туура эмес: каршылык чыңалуунун өзүнөн эмес, ысыгандыктан өстү."
+        },
+        {
+          "id": "d",
+          "label": "It is 12 Ω, because the hot filament conducts worse than the cold one",
+          "explain_ru": "Верно: $R = \\frac{6.0}{0.50} = 12$ Ом; нить раскаляется, и сопротивление металла растёт.",
+          "explain_ky": "Туура: $R = \\frac{6.0}{0.50} = 12$ Ом; зым кызыйт жана металлдын каршылыгы өсөт."
+        }
+      ],
+      "answer_index": 3,
+      "solution_ru": [
+        "В рабочем режиме $R = \\frac{U}{I} = \\frac{6.0}{0.50} = 12$ Ом.",
+        "Это в 8 раз больше, чем в холодном состоянии: при нагревании сопротивление металла растёт."
+      ],
+      "solution_ky": [
+        "Иштөө режиминде $R = \\frac{U}{I} = \\frac{6.0}{0.50} = 12$ Ом.",
+        "Бул муздак абалдагыдан 8 эсе чоң: металлды ысытканда каршылыгы өсөт."
+      ],
+      "terms": [
+        {
+          "en": "filament lamp",
+          "ru": "лампа накаливания",
+          "ky": "ысытылуучу лампа"
+        },
+        {
+          "en": "resistance",
+          "ru": "сопротивление",
+          "ky": "каршылык"
+        },
+        {
+          "en": "temperature coefficient",
+          "ru": "температурный коэффициент сопротивления",
+          "ky": "каршылыктын температуралык коэффициенти"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-021",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "maximum-power",
+      "difficulty": 3,
+      "pool": "mock",
+      "est_seconds": 90,
+      "figure_key": null,
+      "stem_en": "A source with emf 18 V and internal resistance 3.0 Ω is connected to a variable resistor. What is the largest power the resistor can receive, and what is the efficiency of the circuit at that moment?",
+      "options": [
+        {
+          "id": "a",
+          "label": "27 W and 50%",
+          "explain_ru": "Верно: мощность максимальна при $R = r$: $I = 3.0$ А, $P = I^2 R = 27$ Вт, столько же греет источник.",
+          "explain_ky": "Туура: кубаттуулук $R = r$ болгондо эң чоң: $I = 3.0$ А, $P = I^2 R = 27$ Вт, ушунчасы булактын өзүн ысытат."
+        },
+        {
+          "id": "b",
+          "label": "27 W and 100%",
+          "explain_ru": "Неверно: при $R = r$ половина энергии выделяется внутри источника, КПД не 100%.",
+          "explain_ky": "Туура эмес: $R = r$ болгондо энергиянын жарымы булактын ичинде бөлүнөт, ПАК 100% эмес."
+        },
+        {
+          "id": "c",
+          "label": "108 W and 100%",
+          "explain_ru": "Неверно: это $\\frac{\\varepsilon^2}{r}$: короткое замыкание, на внешнем резисторе мощность тогда нулевая.",
+          "explain_ky": "Туура эмес: бул $\\frac{\\varepsilon^2}{r}$: кыска туташуу, анда тышкы резистордогу кубаттуулук нөл."
+        },
+        {
+          "id": "d",
+          "label": "54 W and 50%",
+          "explain_ru": "Неверно: это полная мощность источника $\\varepsilon I$, а внешнему резистору достаётся половина.",
+          "explain_ky": "Туура эмес: бул булактын толук кубаттуулугу $\\varepsilon I$, тышкы резисторго анын жарымы гана тиет."
+        }
+      ],
+      "answer_index": 0,
+      "solution_ru": [
+        "Мощность на резисторе максимальна, когда $R = r = 3.0$ Ом.",
+        "$I = \\frac{18}{3.0 + 3.0} = 3.0$ А, $P = I^2 R = 9.0 \\cdot 3.0 = 27$ Вт.",
+        "КПД равен $\\frac{R}{R + r} = 0.5$."
+      ],
+      "solution_ky": [
+        "Резистордогу кубаттуулук $R = r = 3.0$ Ом болгондо эң чоң.",
+        "$I = \\frac{18}{3.0 + 3.0} = 3.0$ А, $P = I^2 R = 9.0 \\cdot 3.0 = 27$ Вт.",
+        "ПАК $\\frac{R}{R + r} = 0.5$ ге барабар."
+      ],
+      "terms": [
+        {
+          "en": "electric power",
+          "ru": "мощность тока",
+          "ky": "токтун кубаттуулугу"
+        },
+        {
+          "en": "internal resistance",
+          "ru": "внутреннее сопротивление",
+          "ky": "ички каршылык"
+        },
+        {
+          "en": "efficiency",
+          "ru": "коэффициент полезного действия (КПД)",
+          "ky": "пайдалуу аракет коэффициенти (ПАК)"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    },
+    {
+      "item_key": "csca-physics-circuits-022",
+      "topic_key": "m2-circuits",
+      "syllabus_point": "2.2",
+      "skill": "current-division",
+      "difficulty": 2,
+      "pool": "mock",
+      "est_seconds": 60,
+      "figure_key": null,
+      "stem_en": "A 5.0 Ω resistor and a 15 Ω resistor are connected in parallel. The current through the 15 Ω resistor is 0.50 A. What is the total current?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0.50 A",
+          "explain_ru": "Неверно: в параллельных ветвях токи не равны, равны напряжения.",
+          "explain_ky": "Туура эмес: параллель бутактарда токтор эмес, чыңалуулар барабар."
+        },
+        {
+          "id": "b",
+          "label": "0.67 A",
+          "explain_ru": "Неверно: токи поделены прямо пропорционально сопротивлениям, а нужно обратно.",
+          "explain_ky": "Туура эмес: токтор каршылыктарга түз пропорциялаш бөлүштүрүлгөн, ал эми тескери пропорциялаш болуш керек."
+        },
+        {
+          "id": "c",
+          "label": "2.0 A",
+          "explain_ru": "Верно: напряжение $15 \\cdot 0.50 = 7.5$ В, через 5 Ом идёт 1.5 А, всего 2.0 А.",
+          "explain_ky": "Туура: чыңалуу $15 \\cdot 0.50 = 7.5$ В, 5 Ом аркылуу 1.5 А, баары 2.0 А."
+        },
+        {
+          "id": "d",
+          "label": "1.5 A",
+          "explain_ru": "Неверно: это ток только через резистор 5 Ом.",
+          "explain_ky": "Туура эмес: бул 5 Ом резистор аркылуу өткөн ток гана."
+        }
+      ],
+      "answer_index": 2,
+      "solution_ru": [
+        "Напряжение на обеих ветвях одинаково: $U = 0.50 \\cdot 15 = 7.5$ В.",
+        "Через 5.0 Ом: $\\frac{7.5}{5.0} = 1.5$ А.",
+        "Общий ток $1.5 + 0.50 = 2.0$ А."
+      ],
+      "solution_ky": [
+        "Эки бутактагы чыңалуу бирдей: $U = 0.50 \\cdot 15 = 7.5$ В.",
+        "5.0 Ом аркылуу: $\\frac{7.5}{5.0} = 1.5$ А.",
+        "Жалпы ток $1.5 + 0.50 = 2.0$ А."
+      ],
+      "terms": [
+        {
+          "en": "parallel connection",
+          "ru": "параллельное соединение",
+          "ky": "параллель туташтыруу"
+        },
+        {
+          "en": "current",
+          "ru": "сила тока",
+          "ky": "ток күчү"
+        }
+      ],
+      "status": "draft",
+      "origin": {
+        "mode": "own",
+        "source": null,
+        "modules": []
+      }
+    }
+  ]
+}

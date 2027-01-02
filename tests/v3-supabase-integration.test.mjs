@@ -38,6 +38,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "assistant-knowledge.ts", // разбор ответа и подписи отметки, без Supabase
+    "b2b-gmail.ts", // общий ящик «Gmail для B2B» (02.01.2027): разбор состояния и слова, без Supabase
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session
     "b2b.ts", // «Партнёры»: разбор ответов, коды и слова, без Supabase
     "board-layout.ts", // #1053 (25.09.2026)
@@ -59,6 +60,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2: город и стоимость в CRM (283, S3.5, 16.10.2026)
     "chat-focus.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "chinese-course-source.ts", // «Китайский»: курсы с записью в CRM (31.12.2026)
     "chinese-lesson-source.ts", // «Китайский»: урок и записи в CRM (417, 09.12.2026)
     "closed-leads-column.ts", // колонка «Проваленные» воронки (28.12.2026): запрос страницы к своему маршруту и склейка, без Supabase
     "command-palette-actions.ts", // #1085 (27.09.2026)
@@ -253,6 +255,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "case-task-result-source.ts", // результат выполненной задачи по студенту (QA 30.12.2026): RPC сотрудника от его имени
     "case-work-source.ts",
     "catalog-geography-source.ts", // «Университеты» v2 (283, S3.5, 16.10.2026)
+    "chinese-course-source.ts", // «Китайский»: курсы с записью в CRM (31.12.2026)
     "chinese-lesson-source.ts", // «Китайский»: урок и записи в CRM (417, 09.12.2026)
     "company-facts-source.ts", // «Факты компании» (381, 28.11.2026): RPC сотрудника от его имени
     "conversation-case-source.ts", // «Открыть дело» у чата куратора (492, 28.12.2026): RPC сотрудника от его имени

@@ -1,0 +1,7 @@
+{
+  "figure_key": "kinematics-vt-turn",
+  "view_box": "0 0 400 300",
+  "alt_ru": "График скорости от времени: 0-4 с скорость растёт от 0 до 8 м/с, 4-6 с постоянна, 6-10 с равномерно меняется от 8 до −8 м/с.",
+  "alt_ky": "Ылдамдыктын убакыттан көз карандылыгы: 0-4 с аралыгында ылдамдык 0-дөн өсүп 8 м/с болот, 4-6 с аралыгында турактуу, 6-10 с аралыгында бир калыпта өзгөрүп −8 м/с болот.",
+  "alt_en": "Velocity-time graph: from 0 to 4 s the velocity grows from 0 to 8 m/s, from 4 to 6 s it is constant, from 6 to 10 s it changes uniformly from 8 to −8 m/s."
+}

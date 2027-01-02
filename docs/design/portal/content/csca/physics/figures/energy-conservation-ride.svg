@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" width="400" height="240" font-family="Golos Text, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>Track with point A at 25 m and point C at 5.0 m above point B</title>
+<rect width="400" height="240" rx="12" fill="#ffffff"/>
+<line x1="15" y1="200" x2="385" y2="200" stroke="#6b6660" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="7 6"/>
+<path d="M40,50 C100,50 120,200 195,200 C260,200 265,170 320,170 L372,170" fill="none" stroke="#191714" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="52" cy="42" r="8" fill="#d70217" stroke="none" stroke-width="1.5"/>
+<circle cx="195" cy="200" r="5" fill="#191714" stroke="none" stroke-width="1.5"/>
+<circle cx="320" cy="170" r="5" fill="#191714" stroke="none" stroke-width="1.5"/>
+<text x="52" y="24" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">A</text>
+<text x="195" y="224" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">B</text>
+<text x="320" y="154" font-size="18" text-anchor="middle" fill="#191714" font-weight="600">C</text>
+<line x1="22" y1="200" x2="22" y2="60" stroke="#177245" stroke-width="2" stroke-linecap="round"/>
+<polygon points="22,50 27,60 17,60" fill="#177245"/>
+<line x1="22" y1="50" x2="40" y2="50" stroke="#177245" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="30" y="134" font-size="17" text-anchor="start" fill="#177245">25 m</text>
+<line x1="372" y1="200" x2="372" y2="182" stroke="#177245" stroke-width="2" stroke-linecap="round"/>
+<polygon points="372,172 377,182 367,182" fill="#177245"/>
+<text x="362" y="192" font-size="16" text-anchor="end" fill="#177245">5.0 m</text>
+</svg>

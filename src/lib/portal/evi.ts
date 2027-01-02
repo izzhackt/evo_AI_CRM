@@ -70,11 +70,17 @@ export type EviAnswer = Readonly<{
   links?: readonly EviLink[];
 }>;
 
-export type EviFailure = "consent" | "unavailable" | "limit" | "busy" | "invalid" | "error";
+/** `daily` — только на экране: сервер присылает `busy` с `untilTomorrow`, чтобы выпущенное приложение понимало ответ. */
+export type EviFailure = "consent" | "unavailable" | "limit" | "busy" | "daily" | "invalid" | "error";
 
 export type EviActionResult =
   | Readonly<{ ok: true; answer: EviAnswer }>
-  | Readonly<{ ok: false; reason: EviFailure }>;
+  /** `untilTomorrow` — у `busy`: ответы на сегодня кончились (суточный лимит в базе). */
+  | Readonly<{ ok: false; reason: Exclude<EviFailure, "daily">; untilTomorrow?: true }>;
+
+export function eviFailure(result: Extract<EviActionResult, { ok: false }>): EviFailure {
+  return result.reason === "busy" && result.untilTomorrow ? "daily" : result.reason;
+}
 
 /**
  * Одно действие, которым ученик выходит из сбоя: повторить тот же вопрос, начать заново или, пока Эви недоступен,
@@ -85,6 +91,7 @@ export type EviActionResult =
 export const EVI_FAILURE_ACTION = {
   error: "retry",
   busy: "retry",
+  daily: "catalog",
   limit: "restart",
   invalid: "restart",
   consent: "catalog",

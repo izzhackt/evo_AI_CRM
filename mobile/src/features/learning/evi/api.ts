@@ -46,9 +46,8 @@ export function parseEviActionResult(value: unknown): EviActionResult | null {
   if (!isRecord(value)) return null;
   if (value.ok === false) {
     const reason = value.reason;
-    return reason === "consent" || reason === "unavailable" || reason === "limit" || reason === "busy" || reason === "invalid" || reason === "error"
-      ? { ok: false, reason }
-      : null;
+    if (reason !== "consent" && reason !== "unavailable" && reason !== "limit" && reason !== "busy" && reason !== "invalid" && reason !== "error") return null;
+    return value.untilTomorrow === true ? { ok: false, reason, untilTomorrow: true } : { ok: false, reason };
   }
   const answer = value.ok === true ? value.answer : null;
   if (!isRecord(answer) || typeof answer.message !== "string" || answer.message.length === 0 || !isEviMood(answer.mood)) return null;

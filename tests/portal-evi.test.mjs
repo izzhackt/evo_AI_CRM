@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   EVI_BEAT,
+  eviFailure,
   EVI_FAILURE_ACTION,
   EVI_LIMITS,
   eviSpeakMs,
@@ -200,7 +201,11 @@ test("a new chat ignores replies that arrive for the old one", () => {
 });
 
 test("every failure has at most one recovery action, and the robot keeps a bounded beat", () => {
-  assert.deepEqual(EVI_FAILURE_ACTION, { error: "retry", busy: "retry", limit: "restart", invalid: "restart", consent: "catalog", unavailable: "catalog" });
+  assert.deepEqual(EVI_FAILURE_ACTION, { error: "retry", busy: "retry", daily: "catalog", limit: "restart", invalid: "restart", consent: "catalog", unavailable: "catalog" });
+  // Суточный лимит сервер присылает как «busy» с отметкой; на экране это отдельный сбой с одним действием «каталог».
+  assert.equal(eviFailure({ ok: false, reason: "busy", untilTomorrow: true }), "daily");
+  assert.equal(eviFailure({ ok: false, reason: "busy" }), "busy");
+  assert.equal(eviFailure({ ok: false, reason: "error" }), "error");
   assert.equal(eviSpeakMs(""), 800);
   assert.equal(eviSpeakMs(Array(10).fill("слово").join(" ")), 1000);
   assert.equal(eviSpeakMs(Array(100).fill("слово").join(" ")), 2400);
@@ -508,6 +513,12 @@ test("the conversation is kept while the cabinet is open, only in page memory, a
     assert.equal(restoredEviFailure(eviSnapshot(talk, options, failure), null), null, `${failure}: answered, nothing to retry`);
   }
   assert.equal(restoredEviFailure(eviSnapshot(asked, options, "limit"), "unavailable"), "unavailable", "an offline chat stays offline");
+  // «На сегодня ответы закончились» держится после возврата в тот же день по Бишкеку, на следующий вопрос можно повторить.
+  const noon = Date.parse("2027-01-01T06:00:00Z");
+  const daily = eviSnapshot(asked, options, "daily", noon);
+  assert.equal(restoredEviFailure(daily, null, Date.parse("2027-01-01T17:59:00Z")), "daily");
+  assert.equal(restoredEviFailure(daily, null, Date.parse("2027-01-01T18:00:00Z")), "error", "18:00 UTC is midnight in Bishkek");
+  assert.equal(restoredEviFailure(daily, "unavailable", noon), "unavailable");
   assert.equal(restoredEviFailure(null, null), null);
 
   const conversation = read("src/lib/portal/evi-conversation.ts");

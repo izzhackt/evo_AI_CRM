@@ -21,11 +21,12 @@ import { Text } from "@/ui/Text";
 
 type Strings = PortalStrings<"professions">;
 
-export const FAILURE_TEXT: Readonly<Record<EviFailure, "evi.unavailable" | "evi.limit" | "evi.busy" | "evi.invalid" | "evi.error">> = {
+export const FAILURE_TEXT: Readonly<Record<EviFailure, "evi.unavailable" | "evi.limit" | "evi.busy" | "evi.daily" | "evi.invalid" | "evi.error">> = {
   consent: "evi.unavailable",
   unavailable: "evi.unavailable",
   limit: "evi.limit",
   busy: "evi.busy",
+  daily: "evi.daily",
   invalid: "evi.invalid",
   error: "evi.error",
 };

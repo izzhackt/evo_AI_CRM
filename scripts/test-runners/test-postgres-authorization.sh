@@ -9498,6 +9498,37 @@ SQL
       exit 1
     fi
   fi
+  # Список «Сообщений» стоит по последнему сообщению (02.01.2027). Matched by name, not number. A second apply refuses
+  # (inbox_order_by_message_already_applied) and the suite insists on its marker; the older inbox suites then run again on the
+  # new body: preview, «Мои», «Неотвеченные».
+  if [[ "$(basename "$migration")" == *_platform_inbox_order_by_message.sql ]]; then
+    inbox_order_again_log="$(mktemp -t evo-inbox-order-again.XXXXXX)"
+    if docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f "/workspace/$migration" >"$inbox_order_again_log" 2>&1; then
+      echo "the inbox order migration applied twice" >&2
+      exit 1
+    fi
+    if ! grep -Fq "inbox_order_by_message_already_applied" "$inbox_order_again_log"; then
+      echo "a second apply of the inbox order migration failed for the wrong reason" >&2
+      sed -n '1,60p' "$inbox_order_again_log" >&2
+      exit 1
+    fi
+    rm -f "$inbox_order_again_log"
+    inbox_order_log="$(docker exec "$container_name" \
+      psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+      -f /workspace/supabase/tests/platform_inbox_order_by_message.sql </dev/null)"
+    printf '%s\n' "$inbox_order_log"
+    if ! grep -q 'A552_INBOX_ORDER_BY_MESSAGE_SUITE_PASSED' <<<"$inbox_order_log"; then
+      echo "platform_inbox_order_by_message.sql did not reach its PASSED marker" >&2
+      exit 1
+    fi
+    for inbox_suite in last_message_preview mine_by_lead_owner unanswered_first; do
+      docker exec "$container_name" \
+        psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$test_database" \
+        -f "/workspace/supabase/tests/platform_inbox_${inbox_suite}.sql" </dev/null
+    done
+  fi
   # «Чат ИИ-агента не зависает» (27.12.2026): остановленный или упавший запуск снова идёт. Matched by name, not number.
   # Right after the migration: a second apply refuses (a484_run_update_anchor_drift), then the suite, insisting on its
   # marker.

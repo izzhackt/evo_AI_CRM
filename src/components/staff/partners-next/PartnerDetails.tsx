@@ -27,7 +27,7 @@ export function PartnerDetailsBody({ card, readOnly, nowIso }: Props) {
  */
 export function PartnerDetails(props: Props) {
   return (
-    <div role="region" aria-label="Карточка партнёра" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto bg-surface focus-visible:-outline-offset-2!">
+    <div role="region" aria-label="Карточка партнёра" tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto bg-surface focus-visible:-outline-offset-2!">
       <div className="mx-auto max-w-[44rem]">
         <PartnerDetailsBody {...props} />
       </div>

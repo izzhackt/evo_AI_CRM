@@ -283,6 +283,17 @@ export function aiAutosendPauseReason(pause: AiAutosendPause): string {
 /** Причины решений и пропусков (275, `ai_autosend_reason_ru`) — для сводки, где база отдаёт коды. */
 export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.freeze({
   disabled: "Автоответчик выключен",
+  agents_off: "Все ИИ-агенты выключены",
+  channel_off: "Помощник выключен для этого канала",
+  b2b_chat: "Чат партнёра: ночной режим его не берёт",
+  student_chat: "Чат студента или клиента: ночной режим его не берёт",
+  auto_send_off: "Автоответы через Wazzup не разрешены",
+  channel_down: "Канал Wazzup не в работе",
+  instagram_comment: "Комментарий в Instagram, а не личное сообщение",
+  duplicate_of_unresolved: "Тот же текст уже отправлялся, а итог неизвестен",
+  package_unavailable: "Пакет для автоответа недоступен",
+  previous_part: "Предыдущая часть пакета не ушла",
+  answer_not_sent: "Ответ не отправился или не подтверждён",
   no_consent: "Нет согласия на передачу текстов провайдерам ИИ",
   ai_consent_missing: "Студент не дал согласия на ИИ-помощников",
   paused: "Автоответчик на паузе",
@@ -323,9 +334,25 @@ export const AI_AUTOSEND_REASON_RU: Readonly<Record<string, string>> = Object.fr
   blocked: "ИИ-модель отклонила запрос",
   budget: "Исчерпан месячный лимит ИИ",
   server_switch_off: "Отправка выключена на сервере",
+  not_live_test: "Чат убран из списка живого теста",
+  receive_only: "WhatsApp подключён только на чтение",
+  wazzup_ai_off: "Тексты чатов Wazzup не передаются в ИИ-модель",
+  error: "Пропущено агентом",
 });
+/** Незнакомый код базы на экран не выводится: говорим общими словами. */
 export function aiAutosendReasonRu(code: string): string {
-  return AI_AUTOSEND_REASON_RU[code] ?? code.replaceAll("_", " ");
+  return Object.hasOwn(AI_AUTOSEND_REASON_RU, code) ? AI_AUTOSEND_REASON_RU[code]! : "Другая причина";
+}
+/** Причины чата в сводке: одна подпись — одна строка, незнакомые коды вместе идут в «Другая причина». */
+function reasonCounts(reasons: Record<string, unknown>): readonly Readonly<{ ru: string; count: number }>[] {
+  const counts = new Map<string, number>();
+  for (const [code, value] of Object.entries(reasons)) {
+    const times = int(value, 1, 1_000_000);
+    if (!CODE.test(code) || !times) continue;
+    const ru = aiAutosendReasonRu(code);
+    counts.set(ru, (counts.get(ru) ?? 0) + times);
+  }
+  return Object.freeze(Array.from(counts, ([ru, count]) => Object.freeze({ ru, count })).sort((left, right) => right.count - left.count));
 }
 
 export const AI_AUTOSEND_COPY = Object.freeze({
@@ -569,13 +596,24 @@ export const AI_AUTOSEND_OUTCOME_RU: Readonly<Record<string, string>> = Object.f
   provider_unavailable: "WhatsApp недоступен",
   send_failed: "Не отправлено",
   send_unknown: "Итог отправки неизвестен",
+  /** Часть пакета: файла больше нет в хранилище или ссылка на него не выдана. */
+  file_unavailable: "Файл недоступен",
+  /** Отказы и сбои канала (Wazzup) — слова вместо кода. */
+  provider_rate_limited: "Слишком частые сообщения — не принято",
+  provider_forbidden: "Нет прав на отправку в этом канале",
+  provider_authentication_failed: "Нет доступа к каналу — проверьте подключение",
+  provider_network_failure: "Сбой связи — проверьте в чате, дошло ли",
+  provider_malformed_response: "Непонятный ответ канала — проверьте в чате, дошло ли",
+  provider_message_ambiguous: "Непонятный ответ канала — проверьте в чате, дошло ли",
+  configuration_invalid: "Канал не настроен",
+  invalid_request: "Канал не принял сообщение",
   /** 277: отправку взяли, но не завершили — сообщение могло и уйти. */
   lease_expired: "Отправка прервалась — проверьте в чате, дошло ли сообщение",
 });
 
 /**
  * Почему вместо ответа сказана финальная фраза — код агента (277,
- * `final_reason_code`) словами журнала. Незнакомый код — как у причин сводки.
+ * `final_reason_code`) словами журнала. Незнакомый код не показывается: «нужен человек».
  */
 export const AI_AUTOSEND_FINAL_REASON_RU: Readonly<Record<string, string>> = Object.freeze({
   qualified: "квалификация собрана",
@@ -621,7 +659,49 @@ export type AiAutosendJournalRow = Readonly<{
   text: string | null;
   textHidden: boolean;
   callDate: string | null;
+  /** Части пакета, приложенного к ответу (526); без пакета — пусто. */
+  parts: readonly AiAutosendJournalPart[];
 }>;
+
+const PART_STATUS_LABEL = Object.freeze({
+  pending: "Ждёт отправки", authorized: "Отправляется", sent: "Отправлено",
+  failed: "Не отправлено", unknown: "Итог неизвестен", skipped: "Не отправлено",
+});
+const PART_KINDS = Object.freeze(["text", "file", "link"] as const);
+
+export type AiAutosendJournalPart = Readonly<{
+  index: number;
+  kind: (typeof PART_KINDS)[number];
+  name: string | null;
+  status: keyof typeof PART_STATUS_LABEL;
+  reasonCode: string | null;
+  reasonRu: string | null;
+}>;
+
+/** Незнакомая часть пропускается: журнал читается и после новых видов и состояний. */
+function journalParts(value: unknown): readonly AiAutosendJournalPart[] {
+  return Object.freeze((Array.isArray(value) ? value : []).slice(0, 21).flatMap((raw) => {
+    if (!isObject(raw)) return [];
+    const index = int(raw.index, 1, 21);
+    const kind = PART_KINDS.find((item) => item === raw.kind);
+    if (!index || !kind || typeof raw.status !== "string" || !Object.hasOwn(PART_STATUS_LABEL, raw.status)) return [];
+    return [Object.freeze({
+      index, kind, name: text(raw.name, 200), status: raw.status as keyof typeof PART_STATUS_LABEL,
+      reasonCode: typeof raw.reasonCode === "string" && CODE.test(raw.reasonCode) ? raw.reasonCode : null,
+      reasonRu: text(raw.reasonRu, 300),
+    })];
+  }));
+}
+
+/** Слово состояния части и, если она не ушла, почему. `problem` — то, на что надо посмотреть человеку. */
+export function aiAutosendPartState(part: AiAutosendJournalPart): Readonly<{ label: string; reason: string | null; problem: boolean }> {
+  const code = part.status === "sent" ? null : part.reasonCode;
+  const problem = part.status === "failed" || part.status === "unknown";
+  // У кода сбоя без своих слов у базы их тоже нет — на экране был бы сам код; тогда хватает слова состояния.
+  const reason = !code ? null : Object.hasOwn(AI_AUTOSEND_OUTCOME_RU, code) ? AI_AUTOSEND_OUTCOME_RU[code]!
+    : problem ? null : part.reasonRu;
+  return { label: PART_STATUS_LABEL[part.status], reason, problem };
+}
 
 export type AiAutosendJournal = Readonly<{
   items: readonly AiAutosendJournalRow[];
@@ -654,6 +734,7 @@ export function normalizeAiAutosendJournal(value: unknown): AiAutosendJournal {
         text: body,
         textHidden: raw.textHidden === true && body === null,
         callDate: typeof raw.callDate === "string" && DATE.test(raw.callDate) ? raw.callDate : null,
+        parts: journalParts(raw.parts),
       });
     })),
     next: isObject(next) && iso(next.beforeCreatedAt) && uuid(next.beforeId)
@@ -675,7 +756,7 @@ export function aiAutosendJournalReason(row: Pick<AiAutosendJournalRow, "reasonR
 export function aiAutosendJournalFinalReason(row: Pick<AiAutosendJournalRow, "kind" | "finalReasonCode">): string | null {
   if (row.kind !== "final_phrase" || !row.finalReasonCode) return null;
   const code = row.finalReasonCode;
-  return `Вместо ответа: ${Object.hasOwn(AI_AUTOSEND_FINAL_REASON_RU, code) ? AI_AUTOSEND_FINAL_REASON_RU[code] : code.replaceAll("_", " ")}`;
+  return `Вместо ответа: ${Object.hasOwn(AI_AUTOSEND_FINAL_REASON_RU, code) ? AI_AUTOSEND_FINAL_REASON_RU[code] : "нужен человек"}`;
 }
 
 // ------------------------------------------------------------------ summary
@@ -701,6 +782,10 @@ export type AiAutosendSummaryItem = Readonly<{
   taskId: string | null;
   taskSkipped: boolean;
   qualification: Readonly<Partial<Record<AiAutosendQualificationKey, string>>>;
+  /** Части пакетов к отправленным ответам этого чата за ночь; null — пакета не было. */
+  package: Readonly<{ sent: number; total: number }> | null;
+  /** Ответ, о котором должен знать человек: не отправился или неизвестно, дошёл ли. */
+  delivery: "failed" | "unknown" | null;
 }>;
 
 export type AiAutosendSummary = Readonly<{
@@ -717,6 +802,13 @@ export type AiAutosendSummary = Readonly<{
 export type AiAutosendSummaryRead = Readonly<{ summary: AiAutosendSummary | null; shadowNights: number }>;
 
 const count = (value: unknown) => int(value, 0, 1_000_000) ?? 0;
+
+function summaryPackage(value: unknown): AiAutosendSummaryItem["package"] {
+  if (!isObject(value)) return null;
+  const total = int(value.total, 1, 1_000_000);
+  const sent = int(value.sent, 0, 1_000_000);
+  return total !== null && sent !== null && sent <= total ? Object.freeze({ sent, total }) : null;
+}
 
 /** Ответ `ai_agent_autosend_summary_v1` (277): `{summary, shadowNights}`; сводки ещё нет — `summary: null`. */
 export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRead {
@@ -743,6 +835,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
         const hidden = item.hidden === true;
         const qualification = !hidden && isObject(item.qualification) ? item.qualification : {};
         const reasons = isObject(item.reasons) ? item.reasons : {};
+        const statuses = isObject(item.statuses) ? item.statuses : {};
         return Object.freeze({
           conversationId: hidden ? null : uuid(item.conversationId) ?? invalid(),
           conversationTitle: null,
@@ -750,10 +843,7 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
           considered: count(item.considered),
           answered: count(item.answered),
           finalPhrase: item.finalPhrase === true,
-          reasons: Object.freeze(Object.entries(reasons).flatMap(([code, n]) => {
-            const times = int(n, 1, 1_000_000);
-            return CODE.test(code) && times ? [Object.freeze({ ru: aiAutosendReasonRu(code), count: times })] : [];
-          }).sort((left, right) => right.count - left.count)),
+          reasons: reasonCounts(reasons),
           callDate: !hidden && typeof item.callDate === "string" && DATE.test(item.callDate) ? item.callDate : null,
           taskId: hidden ? null : uuid(item.taskId),
           taskSkipped: !hidden && item.taskSkipped === true,
@@ -761,6 +851,8 @@ export function normalizeAiAutosendSummary(value: unknown): AiAutosendSummaryRea
             const answer = text(qualification[key], 140);
             return answer ? [[key, answer]] : [];
           }))),
+          package: summaryPackage(item.package),
+          delivery: count(statuses.failed) > 0 ? "failed" as const : count(statuses.unknown) > 0 ? "unknown" as const : null,
         });
       })),
     }),

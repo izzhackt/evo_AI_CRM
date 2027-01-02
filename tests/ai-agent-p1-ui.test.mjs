@@ -7,9 +7,16 @@
 // supabase/tests/platform_ai_agent_p1.sql и platform_ai_agent_answer_sources.sql.
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+import { AI_CHANNEL_COPY, normalizeAiChannels } from "../src/lib/v3/ai-agent-channels.ts";
 
 import {
   AI_AGENT_SECTIONS,
@@ -480,12 +487,14 @@ test("honest copy for every state of the window (plan §6.8)", () => {
 
 test("the chat window's unavailable states: one reason line, no consent, limit or spend pointers (owner, 08.10)", () => {
   // «давай без этого»: окно не отправляет к согласию, лимиту и расходам — только причина.
-  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_agents_off", "ai_consent_missing", "budget_exhausted", "claude_auth",
+  assert.deepEqual(Object.keys(AI_WINDOW_UNAVAILABLE).sort(), ["ai_agent_off", "ai_agents_off", "ai_channel_off", "ai_consent_missing", "budget_exhausted", "claude_auth",
     "claude_billing", "consent_required", "forbidden", "gemini_billing", "gemini_quota_day", "model_unpriced", "preview"]);
   for (const code of AI_BLOCKED_CODES) assert.ok(aiWindowUnavailable(code), code);
   for (const [code, text] of Object.entries(AI_WINDOW_UNAVAILABLE)) {
     // 25.10: the STUDENT's refusal is a fact the window states, not a pointer to a consent section (migration 320).
-    if (code !== "ai_consent_missing") assert.doesNotMatch(text, /«|настройк|согласи|Google Cloud|поднять|пополните|администратор|раздел/iu, `${code}: ${text}`);
+    if (code !== "ai_consent_missing") assert.doesNotMatch(text, /«|настройк|согласи|Google Cloud|поднять|пополните|раздел/iu, `${code}: ${text}`);
+    // Кто включает, сказано только у выключенного канала: продавцу без этого непонятно, куда идти.
+    if (code !== "ai_channel_off") assert.doesNotMatch(text, /администратор/iu, `${code}: ${text}`);
     assert.equal(aiErrorRetryable(code), false, `${code} has no «Попробовать снова»`);
   }
   // Миграция 320 (решение владельца 25.10): студент чата не разрешил ИИ-помощников - одна честная строка, без повтора.
@@ -509,6 +518,10 @@ test("the student's refusal (migration 320) reaches the window as its own code a
   // The database refuses the ticket with 42501 whose text is the code; any other 42501 stays «forbidden».
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_consent_missing" }), { status: "refused", code: "ai_consent_missing" });
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_agents_off" }), { status: "refused", code: "ai_agents_off" });
+  // Выключенный канал (WhatsApp или Instagram) — своя причина в окне, а не «нет доступа».
+  assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_channel_off" }), { status: "refused", code: "ai_channel_off" });
+  assert.match(aiWindowUnavailable("ai_channel_off"), /администратор/u, "the window says who can switch the channel on");
+  assert.equal(aiErrorRetryable("ai_channel_off"), false);
   assert.deepEqual(ticketRefusal({ code: "42501", message: "ai_conversation_unavailable" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "42501" }), { status: "refused", code: "forbidden" });
   assert.deepEqual(ticketRefusal({ code: "PT412", message: "ai_consent_required" }), { status: "refused", code: "consent_required" });
@@ -685,4 +698,61 @@ test("AI styles: own stylesheet right after staff.css, outside the shared blocks
   for (const selector of selectors) {
     for (const part of selector.split(/,(?![^(]*\))/u)) assert.match(part.trim(), /^\.v3-world /u, `${part.trim()}: inside the CRM world`);
   }
+});
+
+/* ---------------------------------------------------------------- переключатели каналов (план §4.2 п. 6) */
+
+const channelsRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+async function renderChannels() {
+  const dir = mkdtempSync(join(tmpdir(), "ai-channels-"));
+  try {
+    writeFileSync(join(dir, "entry.tsx"), `
+import { renderToStaticMarkup } from "react-dom/server";
+import { AiChannelSettings } from ${JSON.stringify(channelsRoot("src/components/staff/ai-agent/AiChannelSettings.tsx"))};
+const action = async (previous) => previous;
+export const html = (channels, preview = false) => renderToStaticMarkup(
+  <AiChannelSettings channels={channels} preview={preview} requestId="r" action={action} buttonClassName="b" />);`);
+    const outfile = join(dir, "out.cjs");
+    await build({
+      entryPoints: [join(dir, "entry.tsx")], outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
+      tsconfig: channelsRoot("tsconfig.json"), nodePaths: [channelsRoot("node_modules")], logLevel: "silent",
+      define: { "process.env.NODE_ENV": '"production"' },
+    });
+    return createRequire(channelsRoot("package.json"))(outfile).html;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("channel switches: tolerant read, strict shape", () => {
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: false, canManage: false, wazzupAutosend: false }),
+    { whatsapp: true, instagram: false, canManage: false, changes: {} });
+  const marked = { at: "2027-01-02T04:30:00+00:00", byName: "Пример Примеров" };
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: true, canManage: false, whatsappChange: null,
+    instagramChange: { ...marked, extra: 1 } }).changes, { instagram: marked });
+  assert.deepEqual(normalizeAiChannels({ whatsapp: true, instagram: true, canManage: false,
+    instagramChange: { at: "вчера", byName: "Пример" } }).changes, {}, "a broken mark is not shown");
+  for (const bad of [null, [], {}, { whatsapp: "true", instagram: false, canManage: false }, { whatsapp: true, instagram: false }]) {
+    assert.throws(() => normalizeAiChannels(bad), /ai_channels_invalid/u, JSON.stringify(bad));
+  }
+});
+
+test("channel switches: only the admin outside a role preview gets buttons; a failed read is said, not guessed", async () => {
+  const html = await renderChannels();
+  const admin = html({ whatsapp: true, instagram: false, canManage: true,
+    changes: { instagram: { at: "2027-01-02T04:30:00+00:00", byName: "Пример Примеров" } } });
+  assert.ok(admin.includes(AI_CHANNEL_COPY.changed("02.01.2027, 10:30", "Пример П.")), "who and when, Bishkek time");
+  assert.ok(admin.includes('title="Пример Примеров"'), "the full name in the hint");
+  assert.ok(admin.includes(AI_CHANNEL_COPY.untouched), "a channel nobody switched says so");
+  for (const [channel, enabled] of [["whatsapp", false], ["instagram", true]]) {
+    assert.ok(admin.includes(`aria-label="${AI_CHANNEL_COPY.action(channel, enabled)}"`), channel);
+    assert.match(admin, new RegExp(`name="channel" value="${channel}"[^>]*/><input type="hidden" name="enabled" value="${enabled}"`, "u"));
+  }
+  for (const markup of [html({ whatsapp: true, instagram: false, canManage: false, changes: {} }),
+    html({ whatsapp: true, instagram: false, canManage: true, changes: {} }, true)]) {
+    assert.doesNotMatch(markup, /<form|<button type="submit"/u);
+    assert.ok(markup.includes(AI_CHANNEL_COPY.on) && markup.includes(AI_CHANNEL_COPY.off), "the state is still shown");
+  }
+  assert.ok(html(null).includes(AI_CHANNEL_COPY.unavailable));
 });

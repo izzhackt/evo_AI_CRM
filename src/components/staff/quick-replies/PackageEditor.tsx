@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import type { AiAutoPackage } from "@/lib/v3/ai-auto-packages";
 import { QUICK_REPLY_BODY_LIMIT } from "@/lib/v3/quick-replies";
 import { QUICK_REPLY_TITLE_LIMIT } from "@/lib/v3/quick-replies-editor";
 import { quickReplyPackageProblem, type QuickReplyPackage } from "@/lib/v3/quick-reply-packages";
+import { AutoAnswerRow } from "./AutoAnswerRow";
 import { PackageFileList } from "./PackageFileList";
 import { usePackageDraft } from "./usePackageDraft";
 
@@ -18,8 +20,12 @@ import { usePackageDraft } from "./usePackageDraft";
  * Один пакет: название, текст и файлы. Администратор меняет общий пакет; у сотрудника продаж правка общего сохраняется как
  * его копия. «Убрать» спрашивает второй раз.
  */
-export function PackageEditor({ pack, canEditShared, onClose }: Readonly<{
+export function PackageEditor({ pack, night = null, stale = false, canEditShared, onClose }: Readonly<{
   pack: QuickReplyPackage | null;
+  /** Отметка «для автоответа» этого пакета; только администратору. */
+  night?: AiAutoPackage | null;
+  /** Пакет изменили, пока окно открыто: показано прежнее. */
+  stale?: boolean;
   canEditShared: boolean;
   onClose: () => void;
 }>) {
@@ -58,7 +64,9 @@ export function PackageEditor({ pack, canEditShared, onClose }: Readonly<{
             {draft.error || shown ? <p role="alert" className="t-body text-danger">{draft.error ?? shown}</p> : null}
           </fieldset>
           </form>
-        </GuardedBody></div>
+        </GuardedBody>
+          {night && pack && shared ? <AutoAnswerRow packageId={pack.id} item={night} stale={stale} unsaved={!draft.unchanged || draft.uploading} /> : null}
+        </div>
         <SheetFooter>
           {pack ? (
             <Button type="button" variant="destructive" disabled={blocked} className="sm:mr-auto"

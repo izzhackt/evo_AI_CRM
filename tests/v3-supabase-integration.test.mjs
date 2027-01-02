@@ -24,12 +24,17 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     // не внесли свои файлы сюда, P4 вносит все вместе со своими.
     "ai-agent-autosend-source.ts",
     "ai-agent-autosend.ts",
+    "ai-agent-channels.ts", // переключатели каналов помощника (ночной режим, 01.01.2027): разбор ответа базы, без Supabase
     "ai-agent-knowledge.ts",
     "ai-agent-memory.ts",
     "ai-agent-source.ts",
     "ai-agent.ts",
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "ai-agents-view.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    // Пакеты ночного автоответа (01.01.2027): разрешение администратора, чтение и действие сессией сотрудника.
+    "ai-auto-packages-actions.ts",
+    "ai-auto-packages-source.ts",
+    "ai-auto-packages.ts",
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "assistant-knowledge.ts", // разбор ответа и подписи отметки, без Supabase
@@ -236,6 +241,7 @@ test("V3 server adapters use the canonical Supabase runtime only", () => {
     "ai-agent-autosend-source.ts", // «ИИ-агент» P4 (07.10.2026)
     "ai-agent-source.ts", // «ИИ-агент» P1 (06.10.2026)
     "ai-agents-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
+    "ai-auto-packages-source.ts", // пакеты ночного автоответа (01.01.2027): RPC сотрудника от его имени
     "ai-consent-source.ts", // CI repair: added by later PRs (15–21.11.2026), previously unpinned
     "assistant-knowledge-source.ts", // отметка страницы «Базы знаний» для помощника (533): ai_agent_kb_pages_v1 / ai_agent_kb_mark_v1
     "b2b-source.ts", // «Партнёры» (B2B, 31.12.2026): platform.b2b_board_v1 / b2b_partner_v1 / b2b_command_v1, session

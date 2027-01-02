@@ -27,6 +27,8 @@ export type QuickReplyOutboundStorage = Readonly<{
 export type QuickReplyOutboundDependencies = Readonly<{
   blobBytes: (blob: unknown) => Promise<Uint8Array>;
   storage: () => QuickReplyOutboundStorage;
+  /** Чья авторизация: быстрого ответа сотрудника (по умолчанию) или части ночного пакета. Обе отвечают одной формой. */
+  lookup: "quick_reply_file_send_v1" | "ai_autosend_part_file_v1";
 }>;
 
 const LATIN: Readonly<Record<string, string>> = Object.fromEntries(
@@ -96,7 +98,7 @@ export async function resolveQuickReplyFileUrl(
   dependencies: Partial<QuickReplyOutboundDependencies> = {},
 ): Promise<string | null> {
   const { data, error } = await (serviceClient as ServiceRpc).schema("platform")
-    .rpc("quick_reply_file_send_v1", { p_organization_id: organizationId, p_authorization_id: authorizationId });
+    .rpc(dependencies.lookup ?? "quick_reply_file_send_v1", { p_organization_id: organizationId, p_authorization_id: authorizationId });
   if (error) throw new Error("quick_reply_file_lookup_failed");
   if (data === null) return null;
   // База до 506 тип не называет: тогда это PDF.

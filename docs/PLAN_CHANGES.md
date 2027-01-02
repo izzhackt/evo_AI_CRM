@@ -66412,3 +66412,9 @@ Reviewer notes: production has no page under review on 2027-01-02, so results do
 - Validation: SQL-набор `platform_inbox_order_by_message.sql` на настоящих командах (проекция Wazzup, `open_conversation_lead_v1`);
   без миграции он падает. Прежние наборы списка дают тот же результат, скорость на 3200 чатах прежняя. На боевой базе не
   проверялось.
+
+## 2027-01-02 · Gmail для B2B: инструкция после настройки в Google (ветка `docs/b2b-gmail-setup`)
+
+- Scope: только `deploy/b2b-gmail/README.md`. Режим Personal для ящика `@gmail.com` подтверждён в консоли Google; добавлено,
+  что галочку про ИИ-агента не ставят и что ключи приложение прочитает при следующем выпуске. Код не меняется.
+- Validation: шаги пройдены в консоли Google. Подключение ящика в CRM, синхронизация и отправка ещё не проверялись.
